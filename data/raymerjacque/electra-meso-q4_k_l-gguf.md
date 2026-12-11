@@ -2,87 +2,83 @@
 
 ## Resumen
 
-Electra-Meso es un ajuste fino del modelo base thinkingmachines/Inkling-2-Mini, desarrollado y mantenido por MakuluLinux para su sistema operativo AI-OS (nombre en clave Rift). El modelo parte de una arquitectura transformer con mezcla de expertos (MoE) de 26,4 mil millones de parámetros totales, de los cuales 3,4 mil millones están activos, y un diseño "looped" con 5,4 mil millones de parámetros efectivos. El ajuste se ha orientado a habilidades de escritorio de AI-OS Rift, prompts de identidad y marca, flujos de tool calling y ejemplos de Linux y programación.
+Electra-Meso es un ajuste fino (fine-tune) del modelo base `thinkingmachines/Inkling-2-Mini`, mantenido y desarrollado por MakuluLinux para su sistema operativo AI-OS, con nombre en clave Rift. El modelo se distribuye exclusivamente en formato GGUF con cuantizacion Q4_K_L, lo que lo orienta a inferencia local en equipos de escritorio y estaciones de trabajo con recursos moderados. Con 26.070.385.152 parametros totales y un repositorio de 17,8 GB, se situa en la categoria de modelos densos de tamano medio-grande.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso concreto de especialización de un modelo MoE para integrarse en un entorno de escritorio Linux con asistente integrado. Por otro, la distribución se realiza exclusivamente en formato GGUF con cuantización Q4_K_L, lo que lo orienta a inferencia local en CPU o GPU de gama media mediante llama.cpp y ecosistemas compatibles.
+El ajuste fino se ha orientado a habilidades de escritorio de AI-OS Rift, prompts de identidad y marca, flujos de trabajo con tool calling y ejemplos de Linux y programacion. Esto lo convierte en un modelo especializado para asistentes de sistema operativo y automatizacion de tareas tecnicas, mas que en un modelo de proposito general. La licencia Apache 2.0 facilita su uso comercial y su integracion en productos derivados.
 
-La información pública disponible es muy limitada: no hay datos de benchmarks, idiomas declarados, pipeline ni detalles sobre el dataset de ajuste más allá de la descripción cualitativa de la model card. Esta ficha refleja únicamente lo declarado por el autor y marca explícitamente como "no disponible" todo aquello que no se ha publicado.
+La relevancia actual del modelo reside en su enfoque: un LLM empaquetado como componente de un sistema operativo, con cuantizacion agresiva para despliegue en hardware de consumo y compatibilidad declarada con endpoints. No obstante, la informacion publica disponible es muy limitada: no se documentan idiomas soportados, resultados de benchmarks ni detalles del dataset de entrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y diseño "looped" (según model card) |
-| Parámetros totales | 26,4 mil millones |
-| Parámetros activos | 3,4 mil millones (5,4 mil millones efectivos por el diseño looped) |
+| Arquitectura | no disponible (modelo base: thinkingmachines/Inkling-2-Mini) |
+| Parametros totales | 26.070.385.152 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_L (única publicada en este repositorio) |
+| Tipos de cuantizacion | Q4_K_L (GGUF) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base thinkingmachines/Inkling-2-Mini: un transformer con mezcla de expertos de 26,4 mil millones de parámetros totales y 3,4 mil millones activos por token, con un mecanismo "looped" que eleva los parámetros efectivos a 5,4 mil millones. La model card no detalla el número de capas, la configuración de expertos, la dimensionalidad de las cabezas de atención ni la longitud de contexto nativa del base.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo. El autor indica que se trata de un fine-tune de `thinkingmachines/Inkling-2-Mini`, por lo que hereda la arquitectura del modelo base, que no se especifica en la model card. El recuento de parametros (26.070.385.152) corresponde a un modelo denso de aproximadamente 26 mil millones de parametros, aunque no se confirma si el modelo base emplea mezcla de expertos.
 
-El ajuste fino se realizó sobre cuatro ejes declarados: habilidades de escritorio de AI-OS Rift, prompts de identidad y marca, flujos de tool calling y ejemplos de Linux y programación. No se especifica el volumen de tokens de ajuste, la composición exacta del dataset, ni si se emplearon técnicas de RLHF, DPO o instrucción supervisada. Tampoco se documenta el proceso de cuantización más allá del resultado final en Q4_K_L.
+En cuanto al entrenamiento, la model card menciona que el ajuste fino se centro en habilidades de escritorio de AI-OS Rift, prompts de identidad y marca, flujos de tool calling y ejemplos de Linux y codigo. No se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica transformacion documentada es la cuantizacion posterior a Q4_K_L en formato GGUF.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general heredados del modelo base Inkling-2-Mini.
-- Tool calling y function calling, reforzados durante el ajuste fino según la model card.
-- Flujos de trabajo orientados a agentes de escritorio en Linux (AI-OS Rift).
-- Asistencia en programación y ejemplos de Linux, incluidos en el dataset de ajuste.
-- Respuestas alineadas con la identidad y marca de MakuluLinux y AI-OS.
-- Capacidades multilingües: no disponibles en la información publicada.
-- Modo thinking, visión o audio: no disponibles en la información publicada.
+- Generacion de texto conversacional, orientada a un asistente de escritorio integrado en el sistema operativo.
+- Tool calling y function calling, segun se declara en la model card como parte del ajuste fino.
+- Flujos de trabajo con agentes y razonamiento multi-paso orientados a tareas de escritorio.
+- Soporte de ejemplos de Linux y programacion, derivado del ajuste fino.
+- Prompts de identidad y marca especificos de AI-OS Rift.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento extendido (thinking): no disponible; la model card no menciona etiquetas think.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente de escritorio integrado en AI-OS Rift: el ajuste específico sobre habilidades de escritorio permite gestionar tareas del sistema operativo mediante tool calling, con respuestas alineadas con la identidad del producto.
-- Automatización de tareas en Linux: el modelo puede interpretar instrucciones en lenguaje natural y traducirlas en comandos o secuencias de acciones sobre el sistema, apoyándose en los ejemplos de Linux del ajuste.
-- Generación y explicación de código en entornos de desarrollo: útil para autocompletar, revisar o documentar scripts, aunque sin benchmarks publicados que confirmen su calidad frente a modelos de código especializados.
-- Integración en pipelines de CI/CD como asistente de revisión: su soporte de tool calling permite conectarlo a herramientas externas para consultar logs, abrir issues o proponer parches.
-- Despliegue local en estaciones de trabajo: al distribuirse en GGUF Q4_K_L, puede ejecutarse con llama.cpp u Ollama en equipos sin GPU dedicada de gama alta, lo que facilita prototipos y uso personal.
-- Personalización de marca y atención al usuario: los prompts de identidad incluidos en el ajuste permiten mantener un tono y una voz consistentes en asistentes de soporte o documentación de producto.
-- Experimentación con modelos MoE de tamaño medio: sirve como referencia para estudiar el comportamiento de un MoE de 26,4B totales y 3,4B activos cuantizado a 4 bits en tareas de agente.
+- Asistente de escritorio integrado en AI-OS Rift: el modelo puede gestionar conversaciones multi-turno y ejecutar acciones del sistema mediante tool calling, actuando como capa de interaccion natural del sistema operativo.
+- Automatizacion de tareas en Linux: gracias a los ejemplos de Linux incluidos en el ajuste fino, puede generar comandos de shell, scripts de administracion y diagnosticos de sistema a partir de instrucciones en lenguaje natural.
+- Asistencia a la programacion en entornos de desarrollo: puede generar y explicar fragmentos de codigo y apoyar tareas de depuracion dentro de un IDE o terminal, con integracion mediante endpoints compatibles.
+- Soporte tecnico de primer nivel: con capacidad conversacional y contexto de sistema, puede atender consultas de usuarios sobre configuracion y uso del escritorio, derivando los casos complejos.
+- Agentes de automatizacion de flujos de trabajo: el soporte de tool calling permite encadenar llamadas a herramientas del sistema en pipelines de tareas repetitivas, como gestion de archivos o monitorizacion.
+- Despliegue local en estaciones de trabajo: al distribuirse en GGUF Q4_K_L, puede ejecutarse en equipos sin GPU de datacenter, lo que facilita prototipos y despliegues en entornos de escritorio.
+- Personalizacion de marca y experiencia de usuario: los prompts de identidad permiten construir asistentes con una voz y personalidad coherentes con el producto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantización Q4_K_L sobre 26,4 mil millones de parámetros, el peso de los tensores ronda los 14-16 GB, por lo que se recomienda un mínimo de 16 GB de VRAM o de memoria unificada para cargar el modelo completo en GPU.
-- GPU recomendadas: A100 40 GB, H100, RTX 4090 (24 GB) o RTX 3090 (24 GB) para inferencia cómoda en GPU. En GPUs de 16 GB puede requerir offloading parcial a CPU.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y, con ajustes, en GPUs de 16 GB mediante offloading parcial de capas a CPU.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa, por lo que requerirían conversión a otro formato.
-- Latencia y throughput: no disponibles. Al ser un MoE con 3,4B parámetros activos, el coste por token es inferior al de un modelo denso de 26,4B, pero no se han publicado mediciones.
+- VRAM estimada para inferencia: el repositorio GGUF Q4_K_L ocupa 17,8 GB, por lo que se necesita al menos esa cantidad de memoria (GPU o RAM) para cargar los pesos, mas overhead de contexto y cache KV.
+- GPU recomendadas: no disponibles de forma especifica; por tamano, una GPU con 24 GB de VRAM (por ejemplo, RTX 4090 o A10G) es el minimo practico para carga completa en GPU.
+- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas de VRAM; en GPUs con menos memoria puede requerir offloading parcial a RAM del sistema.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; la model card menciona compatibilidad con endpoints.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Electra-Meso (Q4_K_L) | 26,4B totales / 3,4B activos | no disponible | Apache-2.0 | GGUF | Ajuste para AI-OS Rift |
-| thinkingmachines/Inkling-2-Mini | 26,4B totales / 3,4B activos | no disponible | Apache-2.0 | no disponible | Modelo base sin ajuste de marca |
-| Alternativas MoE de tamaño medio | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
+No se dispone de informacion suficiente sobre el modelo base ni sobre alternativas comparables en la documentacion proporcionada. Se indica "no disponible".
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con otros modelos de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Electra-Meso (Q4_K_L) | 26.070.385.152 | no disponible | Apache 2.0 | GGUF |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no es posible evaluar su calidad frente al modelo base ni frente a alternativas.
-- El ajuste fino está orientado a AI-OS Rift, lo que puede sesgar las respuestas hacia la identidad y marca de MakuluLinux en contextos donde no se desee.
-- Riesgo de alucinación inherente a los modelos de lenguaje, no cuantificado en la información disponible.
-- Idiomas soportados no declarados: se desconoce el rendimiento en castellano u otros idiomas distintos del inglés.
-- Longitud de contexto no documentada: no se puede garantizar el comportamiento en conversaciones largas o documentos extensos.
-- Solo se distribuye una cuantización Q4_K_L, lo que limita el ajuste fino entre calidad y tamaño para distintos hardware.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte documentado.
-- El repositorio no registra descargas ni interacciones, por lo que no hay evidencia de validación por parte de la comunidad.
+- Sesgos conocidos: no documentados; al ser un fine-tune especializado en un producto concreto, puede mostrar sesgos hacia el dominio de AI-OS Rift.
+- Riesgo de alucinacion: no evaluado; no hay benchmarks publicados que permitan estimar su fiabilidad en tareas de conocimiento general.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan documentados, lo que impide garantizar un comportamiento multilingue.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero el modelo base `thinkingmachines/Inkling-2-Mini` puede tener condiciones adicionales que deben verificarse antes de su explotacion.
+- Caveat para produccion: la informacion publica es escasa (sin benchmarks, sin ficha de datos de entrenamiento), por lo que se recomienda una evaluacion propia antes de desplegarlo en entornos criticos.
+- La cuantizacion Q4_K_L introduce perdida de precision respecto al modelo original, con posible degradacion en tareas de razonamiento complejo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/raymerjacque/Electra-Meso-Q4_K_L-GGUF
+- Hugging Face: https://huggingface.co/raymerjacque/Electra-Meso-Q4_K_L-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- MakuluLinux (sitio del mantenedor): no disponible en la información proporcionada
-- Paper o blog técnico: no disponible en la información proporcionada

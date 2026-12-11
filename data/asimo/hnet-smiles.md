@@ -2,102 +2,96 @@
 
 ## Resumen
 
-hnet-smiles es una familia de ocho modelos byte-level basados en la arquitectura H-Net, entrenados específicamente sobre representaciones SMILES de moléculas químicas. El autor, Asimo, publica los pesos en Hugging Face bajo licencia MIT. Cada variante comparte una arquitectura de dos etapas (bytes a piezas y piezas a grupos, con stacks de Transformer y un enrutador coseno) y un único corpus de entrenamiento, pero difieren en el objetivo de entrenamiento: predicción del siguiente byte, predicción de huella Morgan de 2.048 bits, regresión de 185 descriptores RDKit o relleno de fragmentos enmascarados.
+hnet-smiles es una familia de ocho modelos byte-level basados en la arquitectura H-Net (Hwang, Wang, Gu, arXiv:2507.07955) entrenados sobre representaciones SMILES de moleculas. El autor, Asimo, los publica como pesos PyTorch en formato safetensors bajo licencia MIT. No es un modelo de lenguaje general: es un conjunto de modelos quimicos pequenos, de entre 19,5 y 32,9 millones de parametros, disenados para estudiar como el objetivo de entrenamiento moldea la tokenizacion aprendida de una molecula.
 
-El modelo resuelve un problema concreto de la química computacional: aprender una tokenización (segmentación) de SMILES que sea coherente con la tarea downstream, en lugar de imponer una segmentación fija. La relevancia actual radica en que demuestra empíricamente cómo el objetivo de entrenamiento condiciona los cortes aprendidos (por ejemplo, el modelo de fragmentos enmascarados respeta los enlaces BRICS con preferencia +0.38, mientras que el de siguiente byte apenas los prefiere con -0.04).
+El interes tecnico reside en que los ocho modelos comparten arquitectura y dataset (90,9 millones de SMILES canonicos sin estereoquimica) pero difieren en la funcion de perdida: prediccion del siguiente byte, prediccion de huella Morgan de 2.048 bits, regresion de 185 descriptores RDKit o enmascarado de fragmentos. El resultado es que cada modelo segmenta las moleculas de forma distinta, lo que permite analizar empiricamente la relacion entre objetivo, tokenizacion y rendimiento en tareas quimicas.
 
-Los modelos son pequeños (entre 19,5M y 32,9M parámetros) y se distribuyen en formato safetensors junto con un `config.json` por carpeta. El repositorio ocupa 0,8 GB y la librería declarada es PyTorch. No se especifican idiomas naturales soportados, ya que el dominio de entrada son cadenas SMILES, no texto en lenguaje natural.
+Son modelos de investigacion, no de produccion: el propio autor advierte que son pequenos, que cubren una sola notacion (SMILES canonico) y que las capas externas son Transformer donde el paper original usa Mamba-2. No hay pipeline declarado en Hugging Face ni datos de idiomas, porque no procesan lenguaje natural.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | H-Net byte-level de dos etapas (bytes a piezas, piezas a grupos) con stacks Transformer y enrutador coseno |
-| Parametros totales | 19.555.520 a 32.901.248 según variante |
+| Arquitectura | H-Net byte-level en dos etapas (bytes a piezas a grupos, stacks Transformer, enrutador coseno) |
+| Parametros totales | 19.555.520 a 32.901.248 segun variante |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada de bytes con BOS, EOS, PAD y MASK; vocabulario de 260) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (dominio SMILES, no lenguaje natural) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural; entrada en SMILES canonico) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (+ config.json por carpeta) |
+| Formato de pesos | safetensors (con config.json por carpeta) |
 
-Variantes y métricas declaradas por el autor:
+Desglose por variante:
 
-| Carpeta | Objetivo | Parámetros | Métrica held-out |
+| Carpeta | Objetivo | Parametros | Metrica held-out |
 |---|---|---|---|
-| `next-byte-30m` | predecir siguiente byte (causal) | 30.342.784 | 0,7681 bits por byte |
-| `fingerprint-30m` | predecir huella Morgan 2.048 bits (radio 3) | 32.901.248 | Tanimoto 0,831 |
-| `descriptors-30m` | regresión de 185 descriptores RDKit | 30.991.673 | R² 0,998 |
-| `masked-fragments-30m` | rellenar bytes enmascarados (25-45%) | 30.342.784 | 92,8% de bytes enmascarados al 35% |
-| `next-byte-20m` | predecir siguiente byte | 19.555.520 | 0,7681 bits por byte |
-| `fingerprint-20m` | huella Morgan, cabeza lee una posición | 22.245.184 | Tanimoto 0,832 |
-| `descriptors-20m` | descriptores, cabeza lee una posición | 20.335.609 | R² 0,998 |
-| `masked-fragments-20m` | relleno de fragmentos enmascarados | 19.555.520 | 93,2% de bytes enmascarados al 35% |
+| next-byte-30m | siguiente byte, causal | 30.342.784 | 0,7681 bits por byte |
+| fingerprint-30m | huella Morgan 2.048 bits (radio 3) | 32.901.248 | Tanimoto 0,831 |
+| descriptors-30m | 185 descriptores RDKit | 30.991.673 | R² 0,998 |
+| masked-fragments-30m | relleno de bytes enmascarados (25-45%) | 30.342.784 | 92,8% de bytes enmascarados al 35% |
+| next-byte-20m | siguiente byte, causal | 19.555.520 | 0,7681 bits por byte |
+| fingerprint-20m | huella Morgan (cabeza sobre una posicion) | 22.245.184 | Tanimoto 0,832 |
+| descriptors-20m | 185 descriptores RDKit (cabeza sobre una posicion) | 20.335.609 | R² 0,998 |
+| masked-fragments-20m | relleno de bytes enmascarados | 19.555.520 | 93,2% de bytes enmascarados al 35% |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una H-Net byte-level de dos etapas: la primera convierte bytes en piezas y la segunda agrupa piezas en grupos, con stacks de Transformer en las capas externas y un enrutador coseno que decide los cortes. El paper de referencia (Hwang, Wang, Gu, arXiv:2507.07955) emplea Mamba-2 en esas capas externas, pero el autor indica explícitamente que esta implementación usa Transformer en su lugar. La entrada son bytes crudos con símbolos BOS, EOS, PAD y MASK, con un vocabulario de 260.
+Cada modelo implementa una H-Net en dos etapas: primero agrupa bytes en piezas y despues piezas en grupos, con stacks Transformer en las capas externas y un enrutador coseno que decide la segmentacion. La entrada son bytes crudos con simbolos BOS, EOS, PAD y MASK (vocabulario de 260). La ronda de 30M usa anchos 256/384/512, optimizador AdamW y 3 epocas (101.289 pasos); la de 20M usa anchos 256/320/384, optimizador Muon y 5 epocas (168.815 pasos). En la ronda de 30M las cabezas de huella y descriptores leen la media y el maximo sobre los bytes; en la de 20M leen una unica posicion.
 
-El entrenamiento se realizó en dos rondas. La ronda de 30M usa anchos 256/384/512, optimizador AdamW y 3 épocas (101.289 pasos). La ronda de 20M usa anchos 256/320/384, optimizador Muon y 5 épocas (168.815 pasos). En la ronda de 30M las cabezas de huella y descriptores leen la media y el máximo sobre bytes; en la de 20M leen una única posición. El corpus son 90.955.563 SMILES canónicos sin estereoquímica: PubChem (89,8M filas), COCONUT, ChEBI, LIPID MAPS y estructuras de librerías espectrales públicas. Se reservaron 50.000 filas como held-out.
-
-La innovación destacable es el análisis de segmentación aprendida: sobre 50.000 moléculas held-out se miden bytes por pieza, número de piezas distintas, porcentaje de átomos multicarácter divididos y preferencia por enlaces BRICS. Los resultados muestran que el objetivo de entrenamiento moldea los cortes: `masked-fragments-30m` produce 4,33 bytes por pieza, 14.928 piezas distintas, solo 0,4% de átomos multicarácter divididos y preferencia BRICS +0,38; en cambio `next-byte-30m` produce 2,75 bytes por pieza, 8.620 piezas distintas, 18% de átomos multicarácter divididos y preferencia BRICS -0,04.
+El dataset son 90.955.563 SMILES canonicos sin estereoquimica: PubChem (89,8M filas), COCONUT, ChEBI, LIPID MAPS y estructuras de librerias espectrales publicas, con 50.000 filas reservadas como held-out. No se documenta RLHF ni DPO; el entrenamiento es puramente supervisado sobre los cuatro objetivos. La innovacion destacable es el analisis de segmentacion aprendida: sobre 50.000 moleculas held-out, next-byte-30m produce 2,75 bytes por pieza y 8.620 piezas distintas, mientras masked-fragments-30m produce 4,33 bytes por pieza y 14.928 piezas, con una preferencia por enlaces BRICS de +0,38 frente a -0,04 del modelo causal.
 
 ## Capacidades
 
-- Predicción del siguiente byte en cadenas SMILES (variantes `next-byte-*`), con perplejidad expresada como bits por byte (0,7681).
-- Predicción de huella Morgan de 2.048 bits con radio 3 a partir de la cadena limpia (variantes `fingerprint-*`), con Tanimoto held-out de 0,831-0,832.
-- Regresión de 185 descriptores RDKit (variantes `descriptors-*`), con R² de 0,998.
-- Relleno de bytes enmascarados en fragmentos (variantes `masked-fragments-*`), con 92,8-93,2% de acierto al 35% de enmascaramiento.
-- Segmentación de SMILES en piezas y grupos, expuesta mediante las marcas `r["b"]` (inicio de pieza) y `r["bg"]` (inicio de grupo).
-- Extracción de representación del tronco principal mediante `r["main"]`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües de lenguaje natural; su dominio es exclusivamente químico y la notación es SMILES canónico sin estereoquímica.
+- Prediccion del siguiente byte sobre secuencias SMILES (next-byte).
+- Prediccion de huella molecular Morgan de 2.048 bits con radio 3 (fingerprint).
+- Regresion de 185 descriptores RDKit con R² de 0,998 en held-out (descriptors).
+- Relleno de bytes enmascarados, con fragmentos completos priorizados, al 92-93% de acierto a tasa de enmascarado del 35% (masked-fragments).
+- Segmentacion de moleculas en piezas y grupos mediante el enrutador coseno, expuesta en las salidas `r["b"]`, `r["bg"]` y `r["main"]`.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; solo SMILES canonico.
+- Capacidades especiales: ninguna de tipo thinking mode, vision o audio.
 
 ## Casos de uso
 
-- Tokenización química consciente de la tarea: usar `masked-fragments-30m` para segmentar SMILES en fragmentos que respetan enlaces BRICS (preferencia +0,38) y alimentar modelos downstream de química con una tokenización alineada con la estructura molecular.
-- Filtrado y deduplicación de librerías: emplear `fingerprint-30m` para generar huellas Morgan de 2.048 bits y calcular similitud Tanimoto (0,831 held-out) sin depender de RDKit en tiempo de inferencia, útil en pipelines de cribado virtual a gran escala.
-- Predicción rápida de descriptores: usar `descriptors-30m` para regresar 185 descriptores RDKit con R² 0,998 como aproximación barata en fases de pre-filtrado, reservando RDKit para la validación final.
-- Completado de SMILES parciales: `masked-fragments-30m` permite rellenar fragmentos enmascarados (92,8% de acierto al 35%), útil para reconstruir cadenas incompletas en procesos de limpieza de datos o para tareas de infilling en edición molecular.
-- Estudio de cómo el objetivo condiciona la representación: comparar las ocho variantes sobre el mismo corpus para analizar empíricamente qué segmentación emerge según la tarea, con métricas cuantitativas de bytes por pieza y preferencia BRICS.
-- Modelado de lenguaje químico ligero: `next-byte-30m` (30M parámetros, 0,7681 bits por byte) sirve como modelo base pequeño para generación de SMILES en entornos con recursos limitados o para inicializar modelos mayores.
-- Investigación en arquitecturas H-Net: el código y los pesos permiten reproducir y extender el análisis de segmentación aprendida a otros dominios o notaciones químicas.
+- Filtrado y validacion de SMILES en pipelines de quimioinformatica: los modelos next-byte permiten puntuar la probabilidad de una secuencia SMILES byte a byte (0,7681 bits por byte en held-out) para detectar cadenas malformadas o improbables antes de pasarlas a RDKit.
+- Busqueda de similitud molecular aproximada: la variante fingerprint predice la huella Morgan de 2.048 bits directamente desde la cadena, con Tanimoto de 0,83 en held-out, lo que permite precalcular similitudes sin ejecutar RDKit en cada consulta.
+- Prediccion rapida de propiedades: los modelos descriptors estiman 185 descriptores RDKit con R² de 0,998, utiles como aproximacion en cribados masivos donde el calculo completo de descriptores es el cuello de botella.
+- Completado de moleculas parciales: la variante masked-fragments rellena huecos en una cadena SMILES con un 92-93% de acierto a tasa del 35%, aplicable a tareas de reconstruccion de estructuras incompletas o generacion condicionada por fragmentos.
+- Investigacion sobre tokenizacion aprendida: los ocho modelos permiten comparar como distintos objetivos producen segmentaciones distintas (2,59 a 4,33 bytes por pieza) sobre el mismo corpus, un caso de estudio reproducible para quien investigue tokenizers quimicos.
+- Extraccion de subestructuras: la salida de segmentacion (`split` sobre `r["b"]`) descompone una molecula en piezas como `['CC(C)', 'S(=O)(=O)', 'CC', 'Sc', '1cccc', '(C(=O)O', ')c1']`, util para analisis de fragmentos o features en modelos posteriores.
+- Prototipado docente: con 20-33M de parametros y licencia MIT, sirven para ensenar arquitecturas byte-level y H-Net en cursos de machine learning aplicado a quimica.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados en benchmarks estándar de química (por ejemplo, MoleculeNet, MMLU, HumanEval o GSM8K). Los únicos datos disponibles son las métricas held-out internas por variante, ya recogidas en la tabla de especificaciones: bits por byte (0,7681), Tanimoto (0,831-0,832), R² (0,998) y porcentaje de acierto en relleno de bytes enmascarados (92,8-93,2%). No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Las unicas metricas documentadas son las de held-out por variante (bits por byte, Tanimoto, R² y porcentaje de bytes enmascarados recuperados), recogidas en la tabla de especificaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los modelos tienen entre 19,5M y 32,9M parámetros; en fp32 ocupan aproximadamente 78-132 MB de pesos, y en fp16 aproximadamente 39-66 MB. La VRAM real depende del tamaño de lote y de la longitud de las cadenas SMILES.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; una RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo es tan pequeño que la GPU dedicada no es imprescindible.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: el autor solo documenta PyTorch con el código del repositorio `DrHB/hnet-smiles` (`model.load` y `data.encode`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y probablemente no sean aplicables sin adaptación, dado que el modelo no es un LLM de texto estándar.
-- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño, se espera inferencia en milisegundos en GPU y decenas de milisegundos en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para cualquier variante (maximo 32,9M de parametros, unos 132 MB de pesos); el repo completo ocupa 0,8 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100.
+- Cabe en GPU consumer: si, en cualquier modelo con al menos 1-2 GB de VRAM, e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: el autor distribuye codigo PyTorch propio (`model.load` y `data.encode` desde el repositorio de GitHub); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card no cita alternativas directas de tokenización química ni de H-Nets aplicadas a SMILES. Como referencia arquitectónica, el paper original de H-Net (Hwang, Wang, Gu, arXiv:2507.07955) usa Mamba-2 en las capas externas, mientras que esta implementación usa Transformer, pero no se ofrecen métricas comparativas entre ambas.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| hnet-smiles (esta ficha) | 19,5M-32,9M | no disponible | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (H-Nets byte-level sobre SMILES) ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelos pequeños: el mayor tiene 32,9M parámetros, lo que limita su capacidad de generalización frente a modelos químicos de mayor escala.
-- Una sola notación: entrenados únicamente sobre SMILES canónicos sin estereoquímica; no cubren InChI, SDF ni SMILES con estereoquímica.
-- Arquitectura divergente del paper: usan Transformer en las capas externas donde el paper original emplea Mamba-2, por lo que los resultados no son directamente comparables con los del artículo.
-- Fuga de datos en la evaluación: el autor advierte que las moléculas de benchmark no se eliminaron del preentrenamiento, aunque ninguna etiqueta de benchmark estaba en el corpus. Las métricas held-out deben interpretarse con cautela.
-- Riesgo de alucinación: en las variantes generativas (`next-byte-*` y `masked-fragments-*`) el modelo puede producir SMILES sintácticamente válidos pero químicamente inválidos; no hay validación integrada.
-- Sin soporte de lenguaje natural: no es un modelo conversacional ni multilingüe; no admite tool calling ni agentes.
-- Licencia MIT: permite uso comercial sin restricciones adicionales, pero el autor no ofrece garantías ni soporte.
-- Sin cuantizaciones publicadas: no hay GGUF ni versiones optimizadas para despliegue en CPU o edge.
-- Documentación mínima: no se especifican longitudes de contexto máximas ni límites de longitud de cadena SMILES.
+- Modelos pequenos (19,5-32,9M de parametros) con capacidad limitada frente a modelos quimicos de mayor escala.
+- Cubren una sola notacion: SMILES canonico sin estereoquimica; no procesan InChI, SDF ni lenguaje natural.
+- Las capas externas son Transformer donde el paper original de H-Net usa Mamba-2, por lo que no reproducen exactamente la arquitectura de referencia.
+- Las moleculas de benchmark no se eliminaron del pretraining, aunque el autor afirma que ninguna etiqueta de benchmark estaba en el corpus; conviene tratar las metricas held-out con cautela.
+- Riesgo de alucinacion: en next-byte y masked-fragments el modelo puede generar secuencias SMILES sintacticamente plausibles pero quimicamente invalidas; requiere validacion con RDKit.
+- Sesgos de datos: el corpus esta dominado por PubChem (89,8M de 90,9M filas), lo que puede infrarepresentar quimica de nicho.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias ni soporte; es un artefacto de investigacion.
+- Sin pipeline declarado en Hugging Face, sin datos de idiomas y con cero descargas y likes en el momento de la consulta: ecosistema minimo y sin validacion externa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Asimo/hnet-smiles
-- Repositorio de código: https://github.com/DrHB/hnet-smiles
-- Post del autor: https://drhb.github.io/blogposts/posts/learned-cuts/
+- Modelo en Hugging Face: https://huggingface.co/Asimo/hnet-smiles
+- Codigo: https://github.com/DrHB/hnet-smiles
+- Post del autor: https://drhb.github.io/blog/posts/learned-cuts/
 - Paper H-Net: https://arxiv.org/abs/2507.07955

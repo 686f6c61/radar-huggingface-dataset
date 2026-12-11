@@ -2,51 +2,55 @@
 
 ## Resumen
 
-Morse-AI/Qwen4-35B-A3B-Uncensored-FP8 es un derivado del modelo Qwen4-35B-A3B-FP8 de Alibaba Qwen, publicado por Morse-AI bajo licencia Apache 2.0. Se trata de una variante "uncensored" (tambien etiquetada como "abliterated") en la que se ha eliminado o atenuado el alineamiento de seguridad del modelo original, orientada a casos de uso de red-teaming, investigacion de seguridad y despliegue local sin filtros editoriales. El modelo conserva la arquitectura MoE de la familia Qwen4 y el pipeline image-text-to-text, por lo que mantiene capacidades multimodales de entrada.
+Qwen4-35B-A3B-Uncensored-FP8 es una variante "abliterated" o sin censura del modelo Qwen4-35B-A3B-FP8 de Alibaba Qwen, publicada por el usuario Morse-AI en Hugging Face. Se trata de un modelo de arquitectura MoE (mixture of experts) con capacidades multimodales de entrada imagen-texto, distribuido en formato FP8 y pensado para ejecutarse con vLLM. El repositorio tiene acceso restringido: es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-El identificador comercial indica 35B de parametros totales con 3B activos (denominacion A3B), aunque el recuento real de tensores en safetensors asciende a 56.823.261.843 parametros, discrepancia habitual entre el nombre de marketing y el conteo efectivo de pesos (incluyendo embeddings y capas no activas por token). Los pesos se distribuyen en formato FP8 con un tamano de repositorio de 60,2 GB.
+El nombre comercial indica 35B de parametros totales con 3B activos, aunque el recuento real de los safetensors asciende a 56.823.261.843 parametros (unos 56,8 mil millones), discrepancia habitual en repositorios derivados de modelos base con cabezas adicionales o pesos duplicados en formato de cuantizacion. La modificacion "uncensored" implica que se han eliminado o atenuado los mecanismos de rechazo del modelo original, lo que lo orienta a tareas de red-teaming, investigacion sobre alineamiento y despliegue local sin filtros.
 
-El modelo se publica como acceso restringido (gated) en Hugging Face, requiere aceptar condiciones y esta pensado para despliegue con vLLM y transformers. Su relevancia actual radica en la combinacion de cuantizacion FP8 nativa, soporte declarado de tool calling, razonamiento y uso agentico, y la ausencia de filtros de seguridad, lo que lo hace atractivo para evaluacion de robustez y para entornos controlados.
+La relevancia de esta ficha es doble: por un lado documenta un derivado comunitario de una familia de modelos Qwen4 con soporte de razonamiento, tool calling y capacidades agenticas; por otro, advierte de que la informacion publica disponible es muy limitada (sin benchmarks, sin idiomas declarados y con cero likes), lo que obliga a tratar cualquier dato no verificado como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (tag `qwen4_moe`), multimodal image-text-to-text |
-| Parametros totales | 56.823.261.843 (segun safetensors); nombre comercial 35B |
-| Parametros activos | 3B (denominacion A3B del nombre del modelo) |
+| Arquitectura | Transformer MoE (tag `qwen4_moe`, `moe`) |
+| Parametros totales | 56.823.261.843 (segun safetensors); el nombre comercial indica 35B |
+| Parametros activos | 3B (segun el sufijo A3B del nombre; no verificado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (pesos publicados en FP8); no se documentan otras variantes |
+| Tipos de cuantizacion | FP8 (pesos en formato de 8 bits de coma flotante) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8) |
+| Formato de pesos | safetensors (FP8), compatible con transformers y vLLM |
+| Pipeline | image-text-to-text (multimodal entrada imagen + texto) |
+| Acceso | restringido (gated) en Hugging Face |
+| Tamano del repositorio | 60,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos (MoE) de la familia Qwen4, con aproximadamente 3B de parametros activos por token sobre un total nominal de 35B (56,8B segun el recuento real de tensores). Incorpora un codificador visual para entrada image-text-to-text, coherente con el pipeline declarado. Los pesos se publican directamente en FP8, lo que reduce el footprint a 60,2 GB de repositorio y facilita el despliegue en GPUs con soporte nativo de FP8 (H100, H200, B200 y, con conversion, A100 mediante kernels compatibles).
+El modelo se basa en Qwen/Qwen4-35B-A3B-FP8, un transformer de tipo mixture of experts con enrutamiento disperso (3B de parametros activos sobre un total nominal de 35B) y capacidad multimodal de entrada imagen-texto. La variante de Morse-AI conserva la arquitectura del modelo base y aplica una modificacion de tipo "abliterated", tecnica que suele consistir en la ablacion de direcciones de activacion asociadas a comportamientos de rechazo, con el objetivo de eliminar las negativas del modelo a responder determinadas peticiones.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni sobre las etapas de RLHF/DPO aplicadas en el modelo base Qwen4-35B-A3B-FP8. El proceso de "uncensoring"/abliteration consiste tipicamente en la modificacion de direcciones de activacion asociadas al rechazo, pero Morse-AI no documenta la metodologia concreta empleada en esta publicacion. Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o mecanismos de atencion alternativa.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el proceso de alineamiento (RLHF/DPO) ni las innovaciones tecnicas especificas del modelo base en la informacion proporcionada. Tampoco se documenta el procedimiento exacto de abliteracion aplicado ni si se realizo un ajuste fino posterior. Todo ello debe considerarse "no disponible".
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno.
-- Razonamiento (tag `reasoning`), presumiblemente con modo de pensamiento extendido, aunque la model card no detalla el formato.
-- Tool calling y function calling declarados en los tags.
-- Uso agentico y razonamiento multi-paso (tag `agentic`).
-- Entrada multimodal image-text-to-text (procesamiento de imagenes junto a texto).
-- Capacidades multilingues: no documentadas explicitamente; el modelo base Qwen suele cubrir multiples idiomas, pero no se confirma para este derivado.
-- Ausencia de filtros de rechazo (uncensored/abliterated), orientado a red-teaming.
-- Compatibilidad declarada con endpoints (`endpoints_compatible`) y despliegue en vLLM.
+- Razonamiento explicito (tag `reasoning` en el repositorio; el modelo base emplea etiquetas think).
+- Generacion y comprension de codigo.
+- Tool calling y function calling (tags `tool-calling`, `function-calling`).
+- Flujos agenticos y razonamiento multi-paso (tag `agentic`).
+- Entrada multimodal imagen-texto (pipeline `image-text-to-text`).
+- Uso en tareas de red-teaming y evaluacion de seguridad (tag `red-teaming`).
+- Despliegue local y en endpoints compatibles (tags `local`, `endpoints_compatible`).
+- Comportamiento sin censura: ausencia o atenuacion de rechazos ante peticiones que el modelo original bloquearia.
 
 ## Casos de uso
 
-- Red-teaming y evaluacion de seguridad: el modelo permite generar respuestas sin filtros para probar la robustez de sistemas de moderacion, clasificadores de contenido y guardrails propios antes de desplegarlos en produccion.
-- Investigacion sobre alineamiento: comparar las respuestas de este derivado con las del Qwen4-35B-A3B-FP8 original para estudiar el efecto del abliteration en dominios como refusal, sesgo y toxicidad.
-- Despliegue local en entornos controlados: con pesos FP8 y 60,2 GB, puede servirse en una unica GPU de 80 GB (H100, A100 80GB) mediante vLLM, adecuado para laboratorios que necesitan inferencia privada sin dependencia de APIs externas.
-- Pipelines agenticos con tool calling: integracion en flujos de automatizacion donde el modelo decide que herramienta invocar (APIs internas, busquedas, ejecucion de codigo) en entornos de desarrollo cerrados.
-- Procesamiento de documentos con imagenes: al aceptar image-text-to-text, puede extraer y razonar sobre informacion de capturas, diagramas o formularios escaneados en flujos internos de analisis.
-- Generacion de contenido creativo sin restricciones editoriales: escritura de ficcion, guiones o material de simulacion donde los filtros del modelo base resultan limitantes, siempre en contextos con revision humana.
-- Evaluacion comparativa de cuantizacion FP8: servir como referencia para medir la perdida de calidad frente al modelo base en tareas de razonamiento y codigo.
+- Red-teaming de sistemas de IA: el modelo sirve para generar respuestas adversarias y probar las defensas de clasificadores y filtros de seguridad en pipelines propios, aprovechando su condicion de variante sin censura.
+- Investigacion sobre alineamiento y seguridad: permite estudiar como cambia el comportamiento de un MoE multimodal al eliminar las direcciones de rechazo, comparando respuestas con el modelo base Qwen4-35B-A3B-FP8.
+- Despliegue local en estaciones de trabajo con GPU: al estar en FP8 y disenado para vLLM, puede servirse en una unica GPU de 80 GB (A100/H100) o en configuraciones multi-GPU consumer, sin depender de APIs externas.
+- Asistentes agenticos con tool calling: integrable en frameworks de agentes que requieran function calling y razonamiento multi-paso para automatizar tareas de desarrollo.
+- Procesamiento de documentos con imagenes: el pipeline image-text-to-text permite extraer y razonar sobre contenido visual (capturas, diagramas, formularios) en flujos internos de analisis.
+- Evaluacion comparativa de derivados comunitarios: util para medir la degradacion o el cambio de comportamiento que introduce la abliteracion frente al modelo original en tareas estandar.
+- Generacion de codigo en entornos controlados: puede emplearse en pipelines internos de CI/CD para sugerencias de codigo, siempre que se acepte el riesgo de contenido no filtrado.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +58,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos FP8 ocupan aproximadamente 56,8 GB, por lo que se necesita al menos una GPU de 80 GB para inferencia sin cuantizacion adicional (H100 80GB, A100 80GB, H200).
-- En GPUs consumer (RTX 4090 24GB, RTX 5090 32GB) no cabe en FP8 sin offloading a CPU o cuantizacion adicional a 4 bits, no documentada por el autor.
-- Despliegue recomendado: vLLM (soporte nativo de FP8 y MoE), con transformers como alternativa. No se confirma soporte de llama.cpp u Ollama para este formato.
-- Latencia y throughput: no disponibles; al ser MoE con 3B activos, el throughput por token deberia ser favorable respecto a un denso de 35B, pero no hay mediciones publicadas.
-- Almacenamiento: 60,2 GB de repositorio, mas espacio temporal para descarga y conversion.
+- VRAM estimada: el repositorio ocupa 60,2 GB en FP8; la inferencia requiere al menos ~65-70 GB de VRAM para pesos y overhead, y mas si se aumenta la longitud de contexto o el tamano de lote.
+- GPU recomendadas: NVIDIA H100 80 GB, A100 80 GB o H200 para servicio en una sola GPU; configuraciones multi-GPU (2x A100 40 GB o 2x RTX 4090 24 GB) para reparto de pesos, aunque el soporte de FP8 en consumer es limitado.
+- GPU consumer: no cabe en una RTX 4090 (24 GB) ni en una RTX 3090 sin cuantizacion adicional a 4 bits; con cuantizacion GGUF de 4 bits podria reducirse a ~30-35 GB, aun por encima de una sola consumer de gama alta.
+- Opciones de despliegue: vLLM (soporte nativo de FP8 y MoE), transformers; llama.cpp/Ollama requeririan conversion a GGUF no documentada en el repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Morse-AI/Qwen4-35B-A3B-Uncensored-FP8 | 56,8B totales / 3B activos | no disponible | Apache 2.0 | Derivado abliterated, FP8, gated |
-| Qwen/Qwen4-35B-A3B-FP8 (base) | 56,8B totales / 3B activos | no disponible | Apache 2.0 | Modelo original con alineamiento de seguridad |
-| Otros derivados uncensored de la familia Qwen | no disponible | no disponible | variable | No se dispone de datos verificables en la informacion proporcionada |
-
-No se dispone de informacion suficiente para comparar rendimiento numerico con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+|---|---|---|---|---|---|
+| Morse-AI/Qwen4-35B-A3B-Uncensored-FP8 | 56,8B totales (3B activos segun nombre) | no disponible | Apache 2.0 | Restringido | Variante abliterated multimodal FP8 |
+| Qwen/Qwen4-35B-A3B-FP8 | 35B (3B activos) | no disponible | Apache 2.0 | Publico (modelo base) | Modelo original alineado |
+| Otros derivados uncensored de la familia Qwen | no disponible | no disponible | no disponible | no disponible | No verificados en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo sin alineamiento de seguridad: puede generar contenido toxico, ilegal o peligroso; no debe exponerse a usuarios finales sin moderacion externa.
-- Riesgo elevado de alucinacion, comun en derivados abliterated donde la modificacion de activaciones puede degradar la coherencia.
-- No hay datos publicados sobre idiomas soportados ni sobre el impacto del abliteration en tareas multilingues.
-- Longitud de contexto no documentada; no asumir la del modelo base sin verificacion.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion al despliegue automatizado.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias y la responsabilidad legal del contenido generado recae en el desplegador.
-- Discrepancia entre el nombre (35B) y el recuento real (56,8B): planificar el hardware segun el conteo efectivo, no segun la denominacion comercial.
-- No se documenta la metodologia de uncensoring, lo que dificulta reproducir o auditar el proceso.
+- La eliminacion de rechazos puede producir contenido ofensivo, ilegal o peligroso; no es adecuado para aplicaciones de cara al publico sin moderacion externa.
+- Riesgo elevado de alucinacion, agravado por la falta de benchmarks publicados que validen su calidad.
+- No se declaran idiomas soportados; el rendimiento multilingue es desconocido.
+- Longitud de contexto no documentada; no debe asumirse la del modelo base sin verificacion.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede limitar la automatizacion de descargas en CI/CD.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario asume la responsabilidad legal del contenido generado por una variante sin censura.
+- Discrepancia entre el nombre (35B) y el recuento real de safetensors (56,8B): conviene verificar la configuracion antes de dimensionar hardware.
+- Sin likes ni documentacion adicional: la trazabilidad del proceso de abliteracion no esta publicada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Morse-AI/Qwen4-35B-A3B-Uncensored-FP8
+- Hugging Face: https://huggingface.co/Morse-AI/Qwen4-35B-A3B-Uncensored-FP8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Repositorio de vLLM: https://github.com/vllm-project/vllm
+- Repositorio de transformers: https://github.com/huggingface/transformers

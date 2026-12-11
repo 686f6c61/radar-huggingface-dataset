@@ -5,7 +5,7 @@
   "author": "Tonic",
   "url": "https://huggingface.co/Tonic/halo-ws-f-demo-ckpt100",
   "created_at": "2026-12-08T07:30:39.000Z",
-  "updated_at": "2026-12-08T07:53:30.000Z",
+  "updated_at": "2026-12-11T00:55:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -59,24 +59,24 @@
       "snippet": "Tonic est la plateforme médicale la plus sûre de toute l'Europe. Elle dispose d’un software marqué CE (Classe IIa), qui inclut des …Read more"
     },
     {
+      "title": "Tonic water - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tonic_water",
+      "snippet": "Tonic water is a carbonated soft drink in which quinine is dissolved. Originally used as a prophylactic against malaria, modern tonic …Read more"
+    },
+    {
       "title": "Tonic Web",
       "url": "https://web.tonicapp.com/fr",
       "snippet": "Tonic Web is the desktop version of Tonic App, offering clinical tools, news, games, and a virtual assistant for healthcare professionals."
     },
     {
-      "title": "Eau tonique — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Eau_tonique",
-      "snippet": "L’ eau tonique (parfois appelée tonic, provient de l'anglais tonic water) est une boisson gazeuse contenant de l'eau additionnée de …Read more"
+      "title": "Recette cocktail Gin Tonic - Destination Cocktails",
+      "url": "https://www.destinationcocktails.fr/recette/gin-tonic/",
+      "snippet": "Le tonic est une boisson gazeuse légèrement amère, rendue célèbre par la présence de quinine, extraite de l'écorce de quinquina. Il …Read more"
     },
     {
-      "title": "ToNIC - Toulouse neuro imaging center (Inserm)",
-      "url": "https://tonic.inserm.fr/",
-      "snippet": "Retrouvez ici la programmation des mercredis ToNIC, un ensemble de séminaires ouverts à toute la communauté scientifique. A 13h …Read more"
-    },
-    {
-      "title": "Tonic water - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tonic_water",
-      "snippet": "Tonic water is a carbonated soft drink in which quinine is dissolved. Originally used as a prophylactic against malaria, modern tonic …Read more"
+      "title": "Tonic : origine, bienfaits et idées pour le savourer autrement",
+      "url": "https://www.hysope.co/blog/tonic-origine-bienfaits-et-cocktails/",
+      "snippet": "Jul 29, 2025 · Découvrez les origines du tonic, ses bienfaits naturels et comment le déguster en Gin Tonic ou autrement. Un mixer …Read more"
     }
   ]
 }

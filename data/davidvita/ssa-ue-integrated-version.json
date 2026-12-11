@@ -38,16 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "DavidVita (ChunYoungJae) - Hugging Face",
-      "url": "https://huggingface.co/DavidVita",
-      "snippet": "AI & ML interests ... Recent Activity published a dataset about 7 hours ago ... updated a model about 1 month ago"
-    },
-    {
-      "title": "VITA-1.5: A Multimodal Large Language Model that Integrates Vision ...",
-      "url": "https://www.marktechpost.com/2025/01/05/vita-1-5-a-multimodal-large-language-model-that-integrates-vision-language-and-speech-through-a-carefully-designed-three-stage-training-methodology/",
-      "snippet": "Its open-source availability ensures that researchers and developers can build upon its foundation, advancing the field of multimodal AI. VITA-1.5 not only enhances current capabilities but also points toward a more integrated and interactive future for AI systems."
-    }
-  ]
+  "sources": []
 }

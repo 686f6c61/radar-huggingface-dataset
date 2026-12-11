@@ -2,49 +2,51 @@
 
 ## Resumen
 
-citeqa-qwen3-4b-grpo-h1-verifier-lora es un adaptador LoRA (PEFT) desarrollado por el usuario hksharma2004 para la competicion White Circle Halo. Se entrena sobre el checkpoint hksharma2004/citeqa-qwen3-4b-sft, que a su vez deriva de la familia Qwen3 de 4.000 millones de parametros. El objetivo del adaptador es especializar el modelo base en generacion de respuestas con citas verificables (grounded QA) para flujos de recuperacion aumentada (RAG), de modo que cada afirmacion generada quede anclada a un pasaje de la evidencia recuperada.
+Este repositorio contiene un adaptador LoRA (no un modelo completo) entrenado sobre `hksharma2004/citeqa-qwen3-4b-sft`, un modelo derivado de la familia Qwen3 con 4.000 millones de parametros. El adaptador se ha optimizado mediante GRPO (Group Relative Policy Optimization) offline con la herramienta Halo, y su funcion es reforzar el comportamiento de citacion verificable en tareas de question answering con recuperacion (grounded QA / RAG). El autor es `hksharma2004` y el trabajo se enmarca en la competicion White Circle Halo.
 
-El entrenamiento se realizo con GRPO (Group Relative Policy Optimization) en modo offline mediante la herramienta Halo, y la unica recompensa utilizada proviene de un verificador de citas. Es decir, el modelo se optimiza para que las citas que emite sean correctas segun ese verificador, no para maximizar una metrica generica de calidad. Este adaptador corresponde a la "rama de comparacion" del experimento; al fusionarse con el modelo base produce hksharma2004/citeqa-qwen3-4b-grpo-h1-verifier, cuya model card compara ambos resultados.
+El problema que aborda es concreto: que un modelo de QA sobre documentos recuperados genere respuestas acompanadas de citas que un verificador independiente pueda validar. La recompensa del entrenamiento GRPO proviene unicamente de ese verificador de citas, de modo que el adaptador aprende a producir atribuciones comprobables en lugar de afirmaciones sin respaldo. Es relevante para desarrolladores que construyen pipelines RAG y necesitan trazabilidad de las respuestas.
 
-El modelo es relevante para quienes trabajan en sistemas RAG que necesitan trazabilidad de fuentes: en lugar de un modelo generalista que cite de forma aproximada, se ofrece un adaptador pequeno (0,1 GB) que puede cargarse sobre Qwen3-4B y ajustar el comportamiento de citacion sin reentrenar el modelo completo. La licencia Apache 2.0 y el formato PEFT facilitan su integracion en pipelines existentes.
+El adaptador tiene rango 32 y alpha 64, se aplica sobre todas las proyecciones de atencion y MLP, y se entreno durante 1 epoch con tasa de aprendizaje 1e-5 sobre el dataset `hksharma2004/citeqa-grpo-h1-verifier`. Al fusionarse con el modelo base da lugar a `hksharma2004/citeqa-qwen3-4b-grpo-h1-verifier`, que es el artefacto destinado a inferencia directa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder-only (Qwen3-4B); rank 32, alpha 64, aplicado a todas las proyecciones de atencion y MLP |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base Qwen3-4B tiene 4.000 millones) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3 de 4B; rango 32, alpha 64, aplicado a todas las proyecciones de atencion y MLP |
+| Parametros totales | No disponible (el adaptador LoRA es un subconjunto; el modelo base es de 4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un transformer decoder-only de la familia Qwen3 con 4.000 millones de parametros. La configuracion LoRA usa rank 32 y alpha 64 sobre todas las proyecciones de atencion y MLP, lo que permite un ajuste relativamente amplio del comportamiento del modelo base sin modificar sus pesos originales. El entrenamiento consistio en 1 epoca con tasa de aprendizaje 1e-5 sobre el dataset hksharma2004/citeqa-grpo-h1-verifier.
+El adaptador se monta sobre un transformer decoder-only de la familia Qwen3 con 4.000 millones de parametros, previamente ajustado mediante SFT (`citeqa-qwen3-4b-sft`). Sobre esa base se aplica un LoRA de rango 32 y alpha 64 en todas las proyecciones de atencion y MLP, lo que permite modificar el comportamiento de generacion sin reentrenar los pesos completos.
 
-La innovacion principal es el uso de GRPO offline con una unica funcion de recompensa: un verificador de citas. Halo genera grupos de respuestas candidatas y el verificador puntua si las citas emitidas son correctas respecto a la evidencia, de modo que la optimizacion empuja al modelo hacia respuestas con citas verificables. No se documentan en la informacion disponible detalles sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO adicional.
+El entrenamiento utiliza GRPO offline con la herramienta Halo durante 1 epoch a una tasa de aprendizaje de 1e-5, sobre el dataset `citeqa-grpo-h1-verifier`. La particularidad metodologica es que la funcion de recompensa la aporta exclusivamente un verificador de citas: el modelo recibe senal de refuerzo en funcion de si las citas que genera pueden validarse contra las fuentes, no de una metrica generica de calidad. El resultado fusionado con el base es `citeqa-qwen3-4b-grpo-h1-verifier`. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion completa del dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Respuestas con citas verificables sobre evidencia recuperada (grounded QA), optimizadas mediante un verificador de citas.
-- Integracion en pipelines RAG: el modelo esta disenado para recibir contexto documental y citar los pasajes relevantes.
-- Formato de adaptador PEFT cargable con transformers y peft.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito en la informacion disponible.
-- Capacidad multilingue limitada al ingles segun la model card.
+- Generacion de texto conversacional en ingles con soporte de QA sobre contexto recuperado.
+- Citacion verificable: produce respuestas con atribuciones disenadas para ser comprobadas por un verificador externo.
+- Grounded QA / RAG: orientado a responder a partir de documentos recuperados en lugar de conocimiento parametrico.
+- Refuerzo por verificador: el comportamiento de citacion se ha optimizado con recompensa procedente de un checker de citas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (vision, audio, modo thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente con trazabilidad: el modelo puede generar respuestas a partir de una base de conocimiento recuperada y citar el fragmento exacto que respalda cada afirmacion, lo que facilita la auditoria de respuestas en entornos regulados.
-- Asistentes documentales internos: sobre un corpus de politicas o manuales, el adaptador produce respuestas con referencias a los pasajes fuente, reduciendo el riesgo de afirmaciones sin respaldo.
-- Verificacion de hechos en redaccion: integrado en un pipeline RAG, permite redactar borradores con citas que un revisor humano puede comprobar rapidamente contra los documentos citados.
-- Investigacion academica asistida: el modelo puede resumir literatura recuperada y anclar cada afirmacion a los papers o fragmentos correspondientes, agilizando la revision de fuentes.
-- Cumplimiento normativo y legal: en la generacion de resumenes de contratos o normativa, las citas verificables permiten justificar cada punto ante auditores.
-- Evaluacion de sistemas RAG: al ser un adaptador de comparacion en la competicion Halo, sirve como referencia para medir el efecto de optimizar exclusivamente la precision de citas frente a otras recompensas.
-- Prototipado rapido: al ocupar 0,1 GB y cargarse sobre Qwen3-4B con peft, permite experimentar con comportamiento de citacion en una GPU consumer sin desplegar modelos mayores.
+- Atencion al cliente sobre base documental: el adaptador permite que el modelo responda a consultas de usuarios citando el fragmento concreto de la politica o manual recuperado, de modo que el equipo de soporte puede auditar cada afirmacion contra la fuente original.
+- Asistentes de documentacion tecnica: integrado en un pipeline RAG, responde preguntas sobre APIs o guias internas adjuntando la referencia del documento empleado, lo que reduce el coste de revision manual por parte del equipo de ingenieria.
+- Verificacion de afirmaciones en investigación: para flujos donde un analista necesita comprobar rapidamente si una respuesta esta respaldada por las fuentes recuperadas, el modelo genera citas que el verificador del proyecto puede validar de forma automatica.
+- Generacion de respuestas auditables en entornos regulados: en dominios donde se exige trazabilidad (por ejemplo, cumplimiento normativo interno), el modelo produce respuestas con atribuciones comprobables en lugar de afirmaciones sin respaldo.
+- Evaluacion comparativa de estrategias de RL para citacion: el adaptador sirve como brazo de comparacion frente al modelo enviado a la competicion, util para equipos que investigan como distintas recompensas afectan al comportamiento de citacion en modelos de 4B.
+- Prototipado de sistemas RAG con modelos pequenos: al partir de un base de 4B y un adaptador ligero (repo de 0,1 GB), es adecuado para iterar rapidamente en entornos con recursos limitados antes de escalar a modelos mayores.
+- Investigación sobre GRPO offline: el setup (Halo, recompensa de verificador, LoRA de rango 32) sirve como referencia reproducible para estudiar el ajuste por refuerzo con recompensas programaticas en modelos de 4B.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador ocupa 0,1 GB; el modelo base Qwen3-4B requiere aproximadamente 8-9 GB en FP16 (sin cuantizar) y en torno a 3-4 GB en cuantizacion de 4 bits, aunque estos valores no se detallan en la informacion proporcionada.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano del modelo base, una RTX 4090 o A100 son opciones razonables, pero no se confirma.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano del modelo base, aunque no se documenta explicitamente.
-- Opciones de despliegue: carga con transformers y peft segun el ejemplo de la model card; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: depende del modelo base Qwen3 de 4B. En precision completa (fp16/bf16) se situa en torno a 8-10 GB; con cuantizacion de 4 bits puede bajar a unos 3-4 GB. El adaptador LoRA anade una sobrecarga minima.
+- GPU recomendadas: A100, H100 o L40S para despliegue en produccion con throughput alto; RTX 4090 o RTX 3090 para desarrollo e inferencia individual.
+- Cabe en GPU de consumo: si, el modelo base de 4B en cuantizacion 4-bit o 8-bit cabe en tarjetas consumer con 8 GB o mas de VRAM, aunque el adaptador debe cargarse junto al base.
+- Opciones de despliegue: transformers con PEFT (carga del adaptador segun el ejemplo de la model card), vLLM o TGI tras fusionar el adaptador con el base, llama.cpp u Ollama si se convierte a GGUF.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| citeqa-qwen3-4b-grpo-h1-verifier-lora | Adaptador LoRA sobre Qwen3-4B | no disponible | GRPO con recompensa de verificador de citas | Apache 2.0 | Hugging Face |
-| citeqa-qwen3-4b-sft (modelo base del adaptador) | 4.000 millones | no disponible | SFT sobre Qwen3-4B | no disponible | Hugging Face |
-| citeqa-qwen3-4b-grpo-h1-verifier (fusion del adaptador) | 4.000 millones | no disponible | GRPO con verificador de citas, pesos fusionados | no disponible | Hugging Face |
+| citeqa-qwen3-4b-grpo-h1-verifier-lora (este) | 4B (base) + LoRA r32 | No disponible | Grounded QA con recompensa de verificador de citas | Apache 2.0 | Hugging Face (adaptador) |
+| citeqa-qwen3-4b-sft | 4B | No disponible | SFT base de la familia citeqa | Apache 2.0 | Hugging Face |
+| citeqa-qwen3-4b-grpo-h1-verifier | 4B | No disponible | Version fusionada del adaptador con el base | Apache 2.0 | Hugging Face |
+| Qwen3-4B (base original) | 4B | No disponible | Modelo generalista | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo se ha entrenado y evaluado en ingles; su comportamiento en castellano u otros idiomas no esta documentado.
-- Al optimizarse unicamente con la recompensa de un verificador de citas, puede priorizar la citabilidad sobre la calidad global de la respuesta; el equilibrio entre ambas no se ha publicado.
-- Riesgo de alucinacion: aunque el objetivo es anclar las respuestas a la evidencia, un verificador imperfecto puede dejar pasar citas incorrectas o fomentar respuestas que citan pasajes poco relevantes.
-- No se documentan sesgos conocidos del adaptador ni del modelo base en la informacion disponible.
-- La longitud de contexto soportada no se especifica; para RAG con documentos largos conviene verificar el limite real del modelo base.
-- El adaptador depende de la version concreta de Qwen3-4B sobre la que se entreno (hksharma2004/citeqa-qwen3-4b-sft); cargarlo sobre otros checkpoints puede degradar el comportamiento.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base y del dataset de entrenamiento antes de un uso comercial en produccion.
-- Con 0 descargas y 1 like en el momento de la consulta, no existe validacion comunitaria independiente del adaptador.
+- Es un adaptador LoRA, no un modelo autonomo: requiere cargar el modelo base `hksharma2004/citeqa-qwen3-4b-sft` para funcionar.
+- Solo soporta ingles segun los metadatos del repositorio.
+- El entrenamiento se limita a 1 epoch sobre un dataset especifico; el ajuste puede ser limitado y muy orientado al dominio de citacion.
+- La recompensa proviene unicamente de un verificador de citas, lo que puede favorecer respuestas con citas validas pero potencialmente menos utiles o naturales.
+- Riesgo de alucinacion inherente a modelos de 4B y a tareas RAG: una cita verificable no garantiza que la afirmacion sea correcta en todos los casos.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y del dataset de entrenamiento antes de desplegar en produccion.
+- El modelo esta vinculado a una competicion (White Circle Halo); su mantenimiento y soporte futuro no estan garantizados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hksharma2004/citeqa-qwen3-4b-grpo-h1-verifier-lora
-- Modelo base SFT: https://huggingface.co/hksharma2004/citeqa-qwen3-4b-sft
+- Repositorio del adaptador: https://huggingface.co/hksharma2004/citeqa-qwen3-4b-grpo-h1-verifier-lora
+- Modelo base (SFT): https://huggingface.co/hksharma2004/citeqa-qwen3-4b-sft
 - Modelo fusionado: https://huggingface.co/hksharma2004/citeqa-qwen3-4b-grpo-h1-verifier
 - Dataset de entrenamiento: https://huggingface.co/datasets/hksharma2004/citeqa-grpo-h1-verifier
+- Demo y writeup: https://huggingface.co/spaces/hksharma2004/citeqa
 - Herramienta Halo: https://github.com/whitecircle/halo

@@ -2,52 +2,54 @@
 
 ## Resumen
 
-Baselines-Qwen3-8B es una colección de políticas de referencia para agentes que juegan a Freeciv, entrenadas mediante aprendizaje por refuerzo sobre el modelo base Qwen/Qwen3-8B. El autor, CivMarshmallow, publica estos checkpoints como línea base (baseline) del artículo *Rome Wasn't Built in One Turn: Replay-Grounded Reward Signals for Long-Horizon Freeciv Agents*, en el que se comparan dos señales de recompensa: una recompensa dispersa (sparse) basada únicamente en la puntuación terminal del juego y una recompensa densa (scoreboard) basada en la puntuación corriente de Freeciv.
+Baselines-Qwen3-8B es una colección de políticas de agente entrenadas por CivMarshmallow para jugar a Freeciv, el clásico juego de estrategia por turnos de código abierto. El modelo parte de Qwen/Qwen3-8B y se ajusta mediante aprendizaje por refuerzo con dos funciones de recompensa de referencia (sparse y scoreboard) descritas en el artículo "Rome Wasn't Built in One Turn: Replay-Grounded Reward Signals for Long-Horizon Freeciv Agents". Su propósito es servir como línea base reproducible frente a la política principal CivMarshmallow, que emplea una recompensa basada en replay evaluada por un juez (CivTelescope).
 
-El modelo no es un modelo de propósito general, sino un artefacto de investigación: 24 checkpoints finales (2 esquemas de recompensa × 4 fases de entrenamiento × 3 semillas) que sirven para medir la ganancia de puntuación en un conjunto de evaluación de 45 posiciones por fase. El agente usa Qwen3-8B con el modo de razonamiento (thinking) desactivado y se entrena con un calendario de cuatro fases (rem20, rem40, rem80, rem120), donde remN indica que quedan N turnos en una partida de 120 turnos, partiendo cada fase del checkpoint final de la anterior.
+El repositorio no contiene un único modelo, sino 24 checkpoints organizados en dos familias de recompensa (sparse y scoreboard), cuatro fases de entrenamiento (rem20, rem40, rem80 y rem120, donde remN indica los turnos restantes de una partida de 120 turnos) y tres semillas (43, 44 y 45). Cada fase arranca desde el checkpoint final de la anterior, configurando un currículo progresivo de horizonte temporal. El agente opera con el modo de razonamiento (thinking) de Qwen3 desactivado.
 
-La relevancia es metodológica: proporciona un punto de comparación reproducible frente a las políticas CivMarshmallow y el juez CivTelescope del mismo autor, y permite estudiar cómo distintas señales de recompensa afectan al rendimiento en horizontes largos de decisión. La licencia es Apache 2.0 y el repositorio ocupa 393,2 GB, ya que contiene todos los checkpoints.
+La relevancia de esta publicación es metodológica: proporciona puntos de comparación controlados para estudiar cómo distintas señales de recompensa afectan al rendimiento en tareas de horizonte largo con recompensas dispersas, un problema abierto en el entrenamiento de agentes con modelos de lenguaje. El tamaño del repositorio (409,5 GB) refleja la acumulación de 24 checkpoints completos de un modelo de 8 mil millones de parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B); ajustada con RL para agente de juego |
-| Parametros totales | 8 000 millones (aproximado, segun el modelo base Qwen3-8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen3-8B; no especificada en la model card) |
-| Tipos de cuantizacion | no disponible (checkpoints publicados en bfloat16) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B); no se detalla en la model card |
+| Parametros totales | 8 mil millones (modelo base Qwen3-8B) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (los checkpoints se publican en bfloat16) |
 | Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (carga con transformers y `torch_dtype="bfloat16"`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-8B, un transformer decoder-only de aproximadamente 8 000 millones de parámetros. Sobre esa base, el autor aplica aprendizaje por refuerzo con dos funciones de recompensa: sparse, que solo utiliza la puntuación terminal disponible al final de la partida, y scoreboard, que emplea la puntuación corriente de Freeciv como recompensa densa. El agente opera con el modo thinking desactivado.
+La arquitectura subyacente es la de Qwen3-8B, un transformer decoder-only de 8 mil millones de parámetros, sin modificaciones estructurales indicadas. El ajuste se realiza mediante aprendizaje por refuerzo sobre el entorno Freeciv, con el modo de razonamiento desactivado. Se emplean dos recompensas: sparse, que solo utiliza la puntuación terminal al final de la partida, y scoreboard, que usa la puntuación actual de Freeciv como recompensa densa. El entrenamiento sigue el mismo calendario que CivMarshmallow: cuatro fases con horizontes decrecientes (rem120, rem80, rem40 y rem20), cada una inicializada desde el checkpoint final de la fase previa, y repetido con tres semillas para estimar la varianza.
 
-El entrenamiento sigue un calendario de cuatro fases (rem20, rem40, rem80, rem120) sobre partidas de 120 turnos, donde cada fase arranca desde el checkpoint final de la fase precedente. Se entrenan tres semillas por configuración (43, 44 y 45), lo que da un total de 24 checkpoints finales organizados en la estructura `<reward>/<phase>/seed<seed>/`. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas adicionales como DPO o decodificación especulativa.
+La innovación principal no reside en la arquitectura, sino en el protocolo experimental: la evaluación se realiza sobre un conjunto de 45 posiciones por fase, midiendo la ganancia G como el cambio en la puntuación terminal media respecto al punto de partida de la fase. Los resultados muestran que la recompensa scoreboard domina en horizontes cortos (rem20: 2,72 frente a 0,53 de sparse), mientras que sparse rinde mejor en rem40 (7,11 frente a 3,68). La política principal CivMarshmallow supera a ambas líneas base en rem80 (8,94), lo que respalda la utilidad de la recompensa basada en replay.
 
 ## Capacidades
 
-- Generación de texto y razonamiento dentro del dominio del juego Freeciv (no es un modelo de propósito general).
-- Toma de decisiones secuenciales multi-turno como agente de juego, con horizonte de hasta 120 turnos.
-- Política entrenada con recompensa sparse (puntuación terminal) o scoreboard (puntuación densa), según el checkpoint elegido.
-- Ejecución con el modo thinking desactivado de Qwen3-8B.
-- Capacidades multilingües: solo inglés declarado en la model card.
-- No se documentan en la información disponible capacidades de tool calling, function calling, visión, audio ni agentes de propósito general más allá del entorno Freeciv.
+- Juego de Freeciv por turnos: selección de acciones de agente en un entorno de estrategia 4X con estado parcialmente observable.
+- Planificación a horizonte largo: entrenado explícitamente para partidas de hasta 120 turnos con currículo de horizonte decreciente.
+- Generación de decisiones en formato de lenguaje natural o estructurado, heredada de las capacidades de Qwen3-8B.
+- Modo de razonamiento desactivado: el agente no emite cadenas de pensamiento largas, lo que reduce latencia por turno.
+- Capacidades generales de Qwen3-8B (generación de texto, código, matemáticas) potencialmente preservadas, aunque no evaluadas en esta model card.
+- Soporte de tool calling y function calling: no documentado para esta variante.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por refuerzo para agentes de juego: usar los checkpoints como línea base frente a nuevas señales de recompensa en Freeciv, comparando la ganancia de puntuación por fase.
-- Estudio de recompensas dispersas frente a densas: los pares sparse/scoreboard permiten aislar el efecto de la señal de recompensa en el mismo calendario de entrenamiento y semillas.
-- Reproducibilidad de experimentos: las tres semillas por configuración permiten estimar varianza y validar resultados de forma estadística.
-- Evaluación de transferencia entre fases: los checkpoints rem20, rem40, rem80 y rem120 permiten analizar cómo evoluciona la política a medida que se alarga el horizonte restante.
-- Comparación con políticas CivMarshmallow y el juez CivTelescope: sirven como referencia para medir mejoras relativas en el conjunto de evaluación de 45 posiciones por fase.
-- Docencia y divulgación sobre RL en entornos de decisión de largo horizonte: el repositorio estructurado por recompensa, fase y semilla facilita experimentos controlados.
+- Investigación en aprendizaje por refuerzo con LLM: el repositorio ofrece 24 checkpoints con semillas y fases controladas, lo que permite reproducir experimentos y medir varianza entre semillas sin reentrenar.
+- Estudio de diseño de recompensas: comparar sparse frente a scoreboard en un mismo entorno permite aislar el efecto de la densidad de recompensa en el rendimiento final.
+- Línea base para nuevos agentes de Freeciv: cualquier política nueva puede evaluarse contra estos checkpoints usando el mismo protocolo de ganancia G sobre los conjuntos de 45 posiciones.
+- Currículo de horizonte temporal: los checkpoints rem120, rem80, rem40 y rem20 sirven para estudiar cómo evoluciona la competencia del agente a medida que se reduce el horizonte de decisión.
+- Evaluación de jueces automáticos: junto con CivTelescope, permiten analizar la correlación entre recompensas heurísticas (scoreboard) y recompensas basadas en modelo juez.
+- Docencia y divulgación: ejemplos reproducibles de RL con LLM en un entorno de juego de código abierto, con instrucciones de descarga selectiva por subcarpeta para limitar el consumo de disco.
 
 ## Benchmarks y rendimiento
 
-Ganancia de fase retenida G: cambio en la puntuación terminal media sobre el conjunto de evaluación de 45 posiciones de cada fase, promediado sobre tres semillas.
+Ganancia de fase G (cambio en la puntuación terminal media sobre el conjunto de evaluación de 45 posiciones de cada fase, promediado sobre tres semillas):
 
 | Recompensa | rem20 | rem40 | rem80 | rem120 |
 |---|---|---|---|---|
@@ -57,34 +59,40 @@ Ganancia de fase retenida G: cambio en la puntuación terminal media sobre el co
 | scoreboard → CivTelescope (CivMarshmallow) | – | – | – | **5,21** |
 | sparse → CivTelescope (CivMarshmallow) | – | – | – | 5,15 |
 
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros).
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo de 8 000 millones de parámetros en bfloat16 se requiere del orden de 16 GB solo para pesos, más memoria para contexto y estados de inferencia.
-- GPU recomendadas: no especificadas en la información disponible; por tamaño, cabría en GPU de 24 GB o más (por ejemplo, RTX 4090, A100, H100) en bfloat16, y en GPU de consumo menores con cuantización, aunque el autor no publica versiones cuantizadas.
-- Cabe en GPU de consumo: previsiblemente sí en modelos con 24 GB o más en bfloat16; no confirmado por el autor.
-- Opciones de despliegue: carga mediante `transformers` con `AutoModelForCausalLM.from_pretrained` y `subfolder` para seleccionar el checkpoint; descarga selectiva con `hf download --include`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 16 GB para los pesos de un checkpoint de 8 mil millones de parámetros, más memoria para caché KV y estado del entorno.
+- VRAM estimada en cuantización de 8 bits: en torno a 8-9 GB; en 4 bits, en torno a 5-6 GB (estimaciones a partir del tamaño del modelo base, no verificadas para estos checkpoints).
+- GPU recomendadas: A100 40/80 GB o H100 para evaluación por lotes de múltiples semillas y fases; RTX 4090 (24 GB) suficiente para un checkpoint individual en bfloat16.
+- Cabe en GPU de consumo: sí, en RTX 4090 o RTX 3090 en bfloat16, y en GPUs de 8-12 GB con cuantización.
+- Opciones de despliegue: transformers (método indicado en la model card con `subfolder`), vLLM y TGI para servir el modelo base; llama.cpp/Ollama requerirían conversión a GGUF, no documentada.
+- Almacenamiento: el repositorio completo ocupa 409,5 GB; la descarga selectiva por subcarpeta (`--include "sparse/rem40/seed43/*"`) reduce el consumo a un único checkpoint de unos 16 GB.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (G en rem120) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (G en rem80) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Baselines-Qwen3-8B (sparse) | ~8 000 M | no disponible | 2,87 | apache-2.0 | Hugging Face |
-| Baselines-Qwen3-8B (scoreboard) | ~8 000 M | no disponible | 4,87 | apache-2.0 | Hugging Face |
-| CivMarshmallow-Qwen3-8B (CivTelescope) | ~8 000 M | no disponible | 2,77 (5,21 con scoreboard → CivTelescope) | no disponible | Hugging Face |
-| Qwen3-8B (base) | ~8 000 M | no disponible | no disponible | no disponible | Hugging Face |
+| Baselines-Qwen3-8B (sparse) | 8B | no disponible | 5,04 | Apache 2.0 | Hugging Face |
+| Baselines-Qwen3-8B (scoreboard) | 8B | no disponible | 0,83 | Apache 2.0 | Hugging Face |
+| CivMarshmallow-Qwen3-8B | 8B | no disponible | 8,94 | Apache 2.0 | Hugging Face |
+| Qwen3-8B (base, sin ajuste RL) | 8B | no disponible | no disponible | Apache 2.0 | Hugging Face |
+
+La comparación directa con otros agentes de Freeciv entrenados con RL no está disponible en la información proporcionada. La referencia natural es CivMarshmallow-Qwen3-8B, que emplea la misma arquitectura y calendario de entrenamiento pero una recompensa basada en replay.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio específico: entrenado exclusivamente para Freeciv; su uso fuera de ese entorno no está validado.
-- Solo inglés declarado; no se garantiza comportamiento en otros idiomas.
-- Riesgo de alucinación y de decisiones subóptimas fuera de la distribución de entrenamiento, especialmente en fases con horizontes distintos a los entrenados.
-- Resultados dependientes de la semilla: las ganancias se promedian sobre tres semillas y varían notablemente entre fases (por ejemplo, sparse pasa de 0,53 en rem20 a 7,11 en rem40).
-- Repositorio de gran tamaño (393,2 GB) por contener 24 checkpoints; conviene descargar solo el subdirectorio necesario.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-8B puede tener condiciones adicionales que deben verificarse en su propia model card.
-- No se documentan cuantizaciones oficiales, por lo que el despliegue en hardware limitado requiere conversión manual no soportada por el autor.
+- Especialización estrecha: los checkpoints están ajustados para Freeciv; su rendimiento en tareas generales de lenguaje no se ha evaluado y puede degradarse respecto a Qwen3-8B.
+- Modo de razonamiento desactivado: no se beneficia de las cadenas de pensamiento de Qwen3, lo que puede limitar tareas que requieran deliberación explícita.
+- Idioma: solo inglés según la model card.
+- Sesgos: no documentados; al heredar de Qwen3-8B, puede arrastrar sesgos del corpus de preentrenamiento, no evaluados en el contexto de juego.
+- Alucinación: no evaluada; en un entorno de agente, las acciones inválidas o inconsistentes con el estado del juego son un riesgo operativo.
+- Varianza entre semillas: los resultados se promedian sobre tres semillas, pero la dispersión individual no se publica, lo que dificulta juzgar la estabilidad de un checkpoint concreto.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-8B y las dependencias del entorno Freeciv deben verificarse por separado.
+- Tamaño del repositorio: 409,5 GB complican la descarga completa; es necesario usar descarga selectiva por subcarpeta.
+- Fecha de creación futura (2026-10-30): conviene verificar la vigencia y el mantenimiento del repositorio antes de usarlo en producción.
 
 ## Enlaces
 

@@ -2,75 +2,84 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-240-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de artefactos auxiliares publicado por el usuario AI-KSK como complemento del episodio 240 de su serie de tutoriales sobre generación automática de contenido con IA. El repositorio contiene ficheros JSON exportados desde ComfyUI (manifiestos de segmentos, transcripciones ASR, informes de alineación y colas de TTS en cinco idiomas), no pesos de un modelo entrenado. La model card lo describe explícitamente como "workflows de tutorial, no productos empaquetados".
+AI-KSK/ksk-video-240-comfyui-workflows no es un modelo de IA, sino un repositorio de recursos asociado al episodio 240 del tutorial de AI-KSK sobre ComfyUI. El contenido describe un flujo de trabajo de creacion automatica que combina Gemma 4 con Hermes Skills para organizar prompts, descomponer tareas y encadenar la generacion de imagenes y video en ComfyUI. El autor indica explicitamente que el workflow JSON redistribuible de ComfyUI no esta disponible en el momento de la publicacion.
 
-El contenido del episodio gira en torno a la organización de prompts y la descomposición de tareas mediante Gemma 4 y Hermes Skills, encadenando después ComfyUI para generación de imagen y vídeo. Los ficheros del repositorio reflejan un pipeline de localización de vídeo: segmentación de audio, transcripción automática (ASR), alineación, traducción a inglés, japonés, coreano, portugués y español, y generación de voz (TTS) por idioma.
+El repositorio no contiene pesos de modelo, tokenizador, configuracion de arquitectura ni datos de entrenamiento. Se trata de material divulgativo (enlaces a un video de Bilibili y a un recurso alojado en Quark) con fines de tutorial. Cualquier evaluacion tecnica del "modelo" debe hacerse sobre los componentes que menciona (Gemma 4 y Hermes Skills), no sobre este repositorio.
 
-Por tanto, esta ficha documenta un repositorio de recursos de workflow, no un modelo con arquitectura, parámetros o contexto propios. Todos los campos relativos a especificaciones de modelo se marcan como no disponibles, y los benchmarks no aplican.
+Dado que no hay informacion sobre parametros, contexto, licencia o idiomas, esta ficha documenta la ausencia de datos tecnicos y advierte de que el contenido incluye enlaces de afiliado y promociones, algo relevante para quien lo evalue como recurso de produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; repositorio de workflows JSON de ComfyUI) |
+| Arquitectura | no disponible (repositorio de recursos, no de pesos) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible como modelo; los artefactos cubren inglés, japonés, coreano, portugués y español |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible; los ficheros son JSON (`.json`) y una transcripción ASR (`.mp3.raw_asr.json`) |
+| Formato de pesos | no disponible (no se distribuyen pesos; el workflow JSON de ComfyUI no esta disponible) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene pesos ni código de entrenamiento. Los 24 ficheros listados en la model card son exportaciones de estado intermedio de un pipeline de producción de vídeo: transcripción ASR en bruto, informe de alineación, segmentos ASR, manifiestos de segmentos por idioma, segmentos traducidos y colas de TTS pendientes por idioma.
+No se describe ninguna arquitectura de modelo en el repositorio. El contenido es la descripcion de un tutorial que propone un flujo de trabajo con Gemma 4 y Hermes Skills para orquestar prompts y tareas hacia ComfyUI. No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, RLHF, DPO ni innovaciones tecnicas de atencion o decodificacion.
 
-Según la model card, el flujo conceptual del episodio combina Gemma 4 y Hermes Skills para orquestar prompts y descomponer tareas, y utiliza ComfyUI como motor de generación de imagen y vídeo. El repositorio no incluye los grafos de ComfyUI en sí, sino los datos auxiliares que alimentan ese pipeline. Los workflows referencian modelos que deben existir previamente en el entorno de ejecución del usuario.
+El repositorio tampoco incluye el workflow JSON de ComfyUI que el tutorial promete; el autor lo declara no disponible. Por tanto, no es posible reproducir el pipeline a partir de este recurso.
 
 ## Capacidades
 
-- No es un modelo: no genera texto, código ni imágenes por sí mismo.
-- Proporciona artefactos de segmentación y alineación de audio listos para consumo por herramientas externas.
-- Incluye manifiestos y colas TTS para cinco idiomas: inglés, japonés, coreano, portugués y español.
-- Sirve como referencia reproducible de un pipeline de localización de vídeo con ASR, traducción y TTS.
-- Requiere que el usuario disponga de ComfyUI y de los modelos referenciados en los workflows para ejecutar el flujo completo.
-- No incluye soporte de tool calling, agentes ni razonamiento multi-paso a nivel de modelo.
+- No aplica: el repositorio no contiene un modelo con capacidades de generacion, razonamiento, codigo o vision.
+- El tutorial menciona el uso de Gemma 4 y Hermes Skills como componentes para organizar prompts y descomponer tareas, pero no documenta sus capacidades concretas.
+- No se documenta soporte de tool calling, function calling, agentes ni multi-step reasoning en este repositorio.
+- No se documentan capacidades multilingues del supuesto modelo.
+- No se documenta thinking mode, vision ni audio.
 
 ## Casos de uso
 
-- Reconstrucción del pipeline del episodio 240: cargar los JSON de segmentos y manifiestos en ComfyUI para reproducir el flujo de generación de vídeo descrito en el tutorial.
-- Estudio de un pipeline de localización multilingüe: los ficheros `merge_segments_*` y `segment_manifest_*` muestran la estructura de datos esperada para orquestar traducción a cinco idiomas.
-- Integración de ASR con TTS: la transcripción `a70c1637f74b2cf66d0539e3db507f82.mp3.raw_asr.json` y los `tts_pending_*` sirven como plantilla para encadenar reconocimiento de voz y síntesis.
-- Validación de alineación temporal: `alignment_report.json` puede usarse como referencia para comprobar la sincronía entre segmentos de audio y texto.
-- Punto de partida para automatización de doblaje: los manifiestos por idioma permiten adaptar el flujo a otros idiomas añadiendo nuevos ficheros de segmentos.
-- Material didáctico: útil para quienes siguen la serie AI-KSK y quieren inspeccionar los datos intermedios del proceso explicado en el vídeo de Bilibili.
+- Divulgacion de flujos de trabajo en ComfyUI: el repositorio sirve como punto de entrada al episodio 240 del tutorial de AI-KSK, con enlace al video de Bilibili y a un recurso en Quark.
+- Referencia para orquestacion de prompts: el tutorial propone combinar Gemma 4 con Hermes Skills para estructurar prompts y descomponer tareas antes de enviarlas a ComfyUI.
+- Estudio de pipelines de generacion de imagen y video: el episodio describe un encadenamiento de generacion de imagenes y video en ComfyUI, util como ejemplo conceptual.
+- Material docente: puede usarse como ejemplo de automatizacion creativa con IA en cursos o talleres, siempre que se verifiquen los componentes por separado.
+- Evaluacion critica de recursos divulgativos: el repositorio incluye enlaces de afiliado y promociones, lo que lo convierte en un caso de estudio sobre transparencia en contenidos tecnicos.
+- No recomendado como base de produccion: al no incluir workflow JSON ni pesos, no es adecuado para pipelines de produccion sin reconstruir el flujo desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no contiene un modelo evaluable.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No aplica al repositorio en sí: son ficheros JSON de pequeño tamaño que no requieren GPU para inspeccionarse.
-- Para ejecutar los workflows referenciados se necesita una instalación funcional de ComfyUI y los modelos que estos referencian, que no se detallan en la información disponible.
-- VRAM, GPU recomendadas, opciones de despliegue y métricas de latencia o throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (no se distribuyen pesos).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el tutorial menciona ComfyUI, pero el workflow JSON redistribuible no esta disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen alternativas comparables en la misma categoría porque el repositorio no es un modelo, sino un conjunto de artefactos de workflow asociados a un episodio concreto de una serie de tutoriales.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AI-KSK/ksk-video-240-comfyui-workflows | no disponible | no disponible | no disponible | no disponible | repositorio de recursos, sin pesos ni workflow JSON |
+| Gemma 4 (mencionado en el tutorial) | no disponible | no disponible | no disponible | no disponible | no verificado en este repositorio |
+| Hermes Skills (mencionado en el tutorial) | no disponible | no disponible | no disponible | no disponible | no verificado en este repositorio |
+
+No se dispone de datos verificables para comparar este repositorio con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable para inferencia; no debe tratarse como tal en catálogos o pipelines.
-- Los workflows hacen referencia a modelos externos que deben existir en el entorno; sin ellos, los ficheros no son funcionales.
-- La model card indica explícitamente que son workflows de tutorial, no productos empaquetados, por lo que no hay garantía de soporte ni mantenimiento.
-- Licencia no disponible: no se puede confirmar el uso comercial de los artefactos.
-- El repositorio se declara independiente y sin afiliación con los autores de los modelos referenciados ni con RunningHub.
-- Sin descargas ni likes en el momento de la consulta; sin validación por parte de la comunidad.
-- Contiene ficheros duplicados (`translated_segments.json` aparece cinco veces), lo que puede dificultar la reutilización directa.
-- No hay información sobre sesgos, alucinación o limitaciones idiomáticas porque no hay modelo subyacente en el repositorio.
+- No es un modelo de IA: es un repositorio de recursos de tutorial sin pesos, tokenizador ni configuracion.
+- El workflow JSON de ComfyUI no esta disponible, por lo que el pipeline no es reproducible desde este repositorio.
+- Licencia no disponible: no se puede confirmar el uso comercial de los contenidos.
+- Idiomas no disponibles: el tutorial esta en chino, pero no se documenta soporte multilingue de ningun componente.
+- Contiene enlaces de afiliado y promociones (88API) sin verificar, lo que introduce un sesgo comercial en el material.
+- Los enlaces a Quark y Bilibili pueden requerir acceso a servicios externos y no son auditables desde el repositorio.
+- No se puede evaluar riesgo de alucinacion ni sesgos del supuesto modelo porque no se distribuye ninguno.
+- El autor declara no tener afiliacion con los autores de los modelos ni con RunningHub.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-240-comfyui-workflows
-- Vídeo del episodio en Bilibili: https://www.bilibili.com/video/BV15d5867EhX/
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-240-comfyui-workflows
+- Video tutorial en Bilibili: https://www.bilibili.com/video/BV15d5867EhX/
+- Recurso en Quark: https://pan.quark.cn/s/8ff04b02b91b?pwd=ya3V#/list/share
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

@@ -5,7 +5,7 @@
   "author": "altslate",
   "url": "https://huggingface.co/altslate/indic-zeroshot-large",
   "created_at": "2026-12-10T21:50:08.000Z",
-  "updated_at": "2026-12-10T21:51:59.000Z",
+  "updated_at": "2026-12-11T05:52:32.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-classification",
@@ -27,6 +27,7 @@
   ],
   "tags": [
     "transformers",
+    "onnx",
     "safetensors",
     "xlm-roberta",
     "text-classification",
@@ -51,7 +52,7 @@
     "ur",
     "en",
     "base_model:MoritzLaurer/bge-m3-zeroshot-v2.0",
-    "base_model:finetune:MoritzLaurer/bge-m3-zeroshot-v2.0",
+    "base_model:quantized:MoritzLaurer/bge-m3-zeroshot-v2.0",
     "license:mit",
     "endpoints_compatible",
     "region:us"
@@ -61,11 +62,12 @@
   "trending_score": 0,
   "parameters": 567756802,
   "parameters_human": "567.8M",
-  "storage_bytes": 1157714012,
-  "storage_human": "1.2 GB",
+  "storage_bytes": 5929114084,
+  "storage_human": "5.9 GB",
   "context_length": null,
   "base_model": "MoritzLaurer/bge-m3-zeroshot-v2.0",
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": false,

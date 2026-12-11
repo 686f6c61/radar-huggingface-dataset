@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MXFP8 es una cuantizacion de precision mixta del modelo vision-lenguaje Qwen/Qwen4-35B-A3B, publicada por el usuario mph y generada con NVIDIA TensorRT Model Optimizer (ModelOpt) v0.48.0. El objetivo es reducir el peso en disco y en memoria del modelo original manteniendo la mayor parte de la capacidad: el checkpoint ocupa unos 57 GiB frente a los aproximadamente 101,8 GB del repositorio completo, y los pesos residentes en una sola GPU se quedan en torno a 38 GiB.
+Qwen4-35B-A3B-MXFP8 es una cuantización de precisión mixta del modelo vision-lenguaje Qwen4-35B-A3B desarrollado por el equipo Qwen (Alibaba). La conversión la ha publicado el usuario mph en Hugging Face utilizando NVIDIA TensorRT Model Optimizer (ModelOpt) v0.48.0. El modelo base es un transformer híbrido de tipo MoE con 40 capas que combina 30 capas Gated DeltaNet (atención lineal) con 10 capas de atención dispersa, 256 expertos enrutados con top-8 más un experto compartido, hiper-conexiones de 4 vías, una capa PLE y una cabeza MTP de una capa. El contexto alcanza 1.048.576 tokens.
 
-El modelo subyacente es un transformer MoE multimodal de la familia Qwen4: 40 capas (30 Gated DeltaNet y 10 de atencion dispersa), 256 expertos enrutados con top-8 mas un experto compartido, conexiones hiper- 4-way, una capa PLE, una cabeza MTP de una capa y una longitud de contexto de 1.048.576 tokens. El nombre comercial (35B-A3B) alude a los parametros activos por token, aunque el recuento real de safetensors asciende a 56.823.261.809 parametros totales.
+La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de gran contexto en una única GPU profesional de 96 GiB, algo inviable con los pesos en BF16. La receta MXFP8 almacena pesos y activaciones en FP8 (E4M3) con escalas E8M0 compartidas cada 32 elementos, de forma dinámica y sin calibración, y deja en BF16 las partes sensibles: torre de visión, embeddings, routers MoE, experto compartido, Gated DeltaNet y la cabeza MTP.
 
-La relevancia de esta publicacion es practica: permite servir un modelo multimodal de contexto muy largo en una unica GPU de 96 GiB (verificado en RTX PRO 6000 Blackwell) con vLLM, decodificacion especulativa MTP y cache KV en NVFP4, algo que el checkpoint BF16 original no permite con la misma holgura. La licencia Apache 2.0 facilita su uso comercial.
+El checkpoint ocupa unos 57 GiB en disco, con aproximadamente 38 GiB de pesos residentes en GPU y la tabla PLE N-gram en FP8 (unos 19,1 GiB) fijada en RAM de host y recolectada por token. Está verificado sobre una NVIDIA RTX PRO 6000 Blackwell con la imagen `vllm/vllm-openai:qwen4`, usando caché KV NVFP4 y decodificación especulativa MTP con 3 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Qwen4MoeForConditionalGeneration): 40 capas (30 Gated DeltaNet, 10 atencion dispersa), 256 expertos enrutados top-8 + experto compartido, hiper-conexiones 4-way, capa PLE, cabeza MTP de 1 capa |
-| Parametros totales | 56.823.261.809 (segun safetensors) |
-| Parametros activos | 35B-A3B segun la denominacion del modelo base (dato no verificado en la informacion disponible) |
+| Arquitectura | Transformer híbrido MoE con vision tower: 40 capas (30 Gated DeltaNet + 10 atención dispersa), 256 expertos enrutados top-8 + experto compartido, hiper-conexiones 4 vías, capa PLE, cabeza MTP de 1 capa |
+| Parametros totales | 56.823.261.809 (según safetensors) |
+| Parametros activos | No disponible (top-8 de 256 expertos enrutados, más experto compartido) |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | MXFP8 (FP8 E4M3 con escala E8M0 compartida por bloque de 32 elementos) en atencion dispersa y expertos enrutados; tabla PLE N-gram en FP8 (float8_e4m3fn); resto en BF16; cache KV NVFP4 y cache del indexador QSA en FP8 en despliegue |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | MXFP8 (E4M3 con escalas E8M0 por bloque de 32) en atención dispersa y expertos enrutados; FP8 (float8_e4m3fn) en la tabla PLE N-gram; BF16 en el resto; caché KV NVFP4; caché del indexador QSA en FP8 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers), configuracion de cuantizacion modelopt en hf_quant_config.json |
+| Formato de pesos | safetensors (transformers, quant_method: modelopt, MIXED_PRECISION) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina capas Gated DeltaNet (atencion lineal con estado recurrente) con capas de atencion dispersa, lo que da un modelo hibrido orientado a contextos muy largos. El bloque MoE tiene 256 expertos enrutados con seleccion top-8 mas un experto compartido siempre activo, y el modelo incorpora hiper-conexiones de 4 vias, una capa PLE con tabla N-gram de embeddings y una cabeza MTP (multi-token prediction) de una capa que habilita decodificacion especulativa. El componente visual se mantiene en BF16 en esta cuantizacion.
+El modelo base Qwen4-35B-A3B es un `Qwen4MoeForConditionalGeneration` de tipo vision-lenguaje. Su tronco combina 30 capas de Gated DeltaNet (atención lineal con estado recurrente) y 10 capas de atención dispersa, lo que reduce el coste computacional del contexto largo frente a un transformer denso. La capa MoE contiene 256 expertos enrutados con activación top-8 más un experto compartido, y se apoya en hiper-conexiones de 4 vías para mejorar el flujo de gradiente y la estabilidad. Incluye además una capa PLE (tabla N-gram de embeddings) y una cabeza MTP de una capa para decodificación especulativa.
 
-Sobre el entrenamiento del modelo base no se proporciona informacion en la model card: no hay datos sobre numero de tokens, composicion del dataset ni si hubo RLHF o DPO. Lo que si se detalla es el proceso de cuantizacion: receta dinamica y sin calibracion con ModelOpt v0.48.0, que aplica MXFP8 a las proyecciones q/k/v/o de la atencion dispersa, al indexador QSA (index_qk_proj) y a las proyecciones gate/up/down de los expertos enrutados. La tabla PLE N-gram se toma directamente del checkpoint FP8 oficial de Qwen (128 shards de 160.003.584 elementos, unos 19,1 GiB) y se inserta en lugar de la tabla BF16. Permanecen en BF16 el torre de vision, los embeddings de tokens, lm_head, las hiper-conexiones, Gated DeltaNet, el experto compartido, los routers MoE, las proyecciones conv1d/key/value del PLE y la cabeza MTP.
+Esta ficha concreta no aporta información sobre el volumen de tokens de entrenamiento ni sobre el pipeline de alineación (RLHF/DPO) del modelo base. La innovación técnica de esta publicación es la receta de cuantización: MXFP8 dinámico y sin calibración sobre proyecciones q/k/v/o de la atención dispersa, el indexador QSA y las proyecciones gate/up/down de los expertos enrutados, manteniendo en BF16 la torre de visión, embeddings, routers, experto compartido, Gated DeltaNet y cabeza MTP. La tabla PLE se toma directamente en FP8 del checkpoint oficial `Qwen4-35B-A3B-FP8` y se inserta en lugar de la versión BF16. No se almacenan escalas KV en el checkpoint: la receta se apoya en las escalas QAT de Qwen4.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento configurable mediante reasoning_effort (none lo desactiva, high lo activa).
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con torre de vision en BF16.
-- Tool calling y function calling, con parser qwen4 integrado en vLLM y soporte de auto tool choice.
-- Razonamiento multi-paso y uso como agente, con parser de razonamiento dedicado.
-- Contexto extremadamente largo de 1.048.576 tokens, adecuado para documentos completos o historiales extensos.
-- Decodificacion especulativa mediante la cabeza MTP con 3 tokens de borrador.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo solo texto disponible al servir con --language-model-only, que omite la torre de vision.
+- Generación de texto y razonamiento multi-turno con ventana de hasta 1.048.576 tokens.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`) mediante torre de visión en BF16.
+- Tool calling y function calling: la imagen de vLLM incluye los parsers `qwen4` para tool-call y razonamiento.
+- Razonamiento multi-paso y modo de pensamiento, gestionado por el reasoning parser de Qwen4.
+- Decodificación especulativa MTP con 3 tokens borrador para acelerar la generación.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Servido opcional solo texto mediante `--language-model-only`, prescindiendo de la torre de visión.
 
 ## Casos de uso
 
-- Analisis de documentos largos: con 1.048.576 tokens de contexto se pueden ingerir informes completos, expedientes o libros tecnicos en una sola peticion sin trocear, y el modo de razonamiento permite extraer conclusiones estructuradas.
-- Atencion al cliente multimodal: el modelo acepta imagenes y texto, de modo que puede gestionar conversaciones multi-turno donde el usuario adjunta capturas o fotos de producto, manteniendo el historial largo dentro de la ventana de contexto.
-- Agentes con tool calling en produccion: el parser qwen4 y --enable-auto-tool-choice permiten conectarlo a APIs externas para tareas de orquestacion, consulta de bases de datos o automatizacion de flujos, con decodificacion especulativa para reducir latencia.
-- Generacion y revision de codigo asistida por imagen: puede recibir diagramas de arquitectura o capturas de errores junto con el codigo y razonar sobre ellos, integrable en pipelines de CI/CD mediante el endpoint compatible con OpenAI de vLLM.
-- Procesamiento de documentacion tecnica con imagenes: extraccion de informacion de manuales, planos o graficos combinando la torre de vision con el contexto largo para correlacionar figuras y texto.
-- Despliegue en una sola GPU: al ocupar unos 38 GiB de pesos residentes y caber el contexto completo en una RTX PRO 6000 Blackwell de 96 GiB con cache NVFP4, es viable para equipos con una unica GPU profesional en lugar de un cluster.
-- Investigacion sobre cuantizacion: sirve como referencia reproducible de recetas MXFP8 con ModelOpt sobre arquitecturas MoE hibridas, comparando comportamiento frente al BF16 y al FP8 oficiales.
+- Análisis de documentos extensos: el contexto de 1.048.576 tokens permite ingerir informes, contratos o bases de código completas en una sola pasada sin fragmentación, aprovechando las capas Gated DeltaNet para contener el coste de atención.
+- Asistentes con memoria de conversación prolongada: la ventana completa y la caché KV NVFP4 permiten mantener unas 6 secuencias concurrentes a longitud máxima en una GPU de 96 GiB, adecuado para atención al cliente multi-sesión.
+- Agentes autónomos con tool calling: los parsers `qwen4` de tool-call y razonamiento en vLLM permiten integrar el modelo en pipelines de agentes que encadenan llamadas a APIs y razonamiento multi-paso.
+- Procesamiento de imágenes en producción: la torre de visión en BF16 posibilita tareas de image-text-to-text (descripción, extracción de datos de capturas o documentos escaneados) sin degradar la calidad visual por la cuantización.
+- Generación y revisión de código en CI/CD: el soporte de tool calling y contexto largo permite analizar repositorios completos y proponer parches dentro de pipelines automatizados.
+- Despliegue en una sola GPU profesional: con unos 38 GiB de pesos residentes y la tabla PLE en RAM de host, encaja en una RTX PRO 6000 Blackwell de 96 GiB, lo que abarata el coste frente a configuraciones multi-GPU.
+- Investigación sobre cuantización: sirve como referencia reproducible de una receta MXFP8 con ModelOpt sobre un MoE multimodal, útil para estudiar el impacto de la precisión mixta en calidad y latencia.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Checkpoint en disco: aproximadamente 57 GiB.
-- Pesos residentes en GPU: aproximadamente 38 GiB; la tabla PLE FP8 (unos 19,1 GiB) permanece fijada en RAM del host y se recolecta por token.
-- GPU verificada: NVIDIA RTX PRO 6000 Blackwell (SM 12.0, 96 GiB). Con --gpu-memory-utilization 0.95 cabe el contexto completo de 1.048.576 tokens y hay espacio para unas 6 secuencias concurrentes de longitud maxima.
-- Kernels: FlashInferCutlassMxfp8LinearKernel para q/k/v/o y el indexador QSA; MarlinExperts (W8A16) para los expertos enrutados, porque los kernels MXFP8 MoE de SM100 requieren compute capability 10.x y no se seleccionan en SM 12.0.
-- Cache: KV en NVFP4 y cache del indexador QSA en FP8; el checkpoint no almacena escalas KV y se apoya en las escalas QAT de Qwen4.
-- Despliegue: imagen vllm/vllm-openai:qwen4 con frontend Rust (VLLM_USE_RUST_FRONTEND=1), --trust-remote-code, --enable-prefix-caching, --max-num-seqs 256, --kv-cache-dtype nvfp4, --attention-config.indexer_kv_dtype fp8 y --speculative-config con method mtp y 3 tokens especulativos.
-- Cabe en GPU de consumo: no disponible; no se documenta soporte en GPUs consumer ni en llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: unos 38 GiB de pesos residentes en GPU; la tabla PLE FP8 (unos 19,1 GiB) permanece en RAM de host y se recolecta por token. Hay que reservar espacio adicional para la caché KV NVFP4.
+- GPU verificada: NVIDIA RTX PRO 6000 Blackwell (SM 12.0, 96 GiB) con la imagen `vllm/vllm-openai:qwen4`.
+- Los kernels MXFP8 de MoE para SM100 requieren compute capability 10.x; en SM 12.0 se seleccionan `MarlinExperts` (W8A16) para los expertos enrutados y `FlashInferCutlassMxfp8LinearKernel` para atención dispersa y el indexador QSA.
+- Cabe en GPU de consumo: no disponible en la información proporcionada; el tamaño de pesos residentes y la necesidad de RAM de host para la tabla PLE apuntan a GPUs profesionales.
+- Despliegue: vLLM con la imagen `qwen4` (frontend Rust opcional con `VLLM_USE_RUST_FRONTEND=1`), `--trust-remote-code`, `--enable-prefix-caching`, `--kv-cache-dtype nvfp4`, `--attention-config.indexer_kv_dtype fp8`, `--gpu-memory-utilization 0.95` y decodificación especulativa MTP con 3 tokens.
+- Con utilización de memoria 0.95 cabe el contexto completo de 1.048.576 tokens con espacio para unas 6 secuencias concurrentes a longitud máxima.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MXFP8 (este) | 56,8B totales | 1.048.576 | MXFP8 + BF16 mixto, PLE FP8 | Apache 2.0 | Hugging Face, vLLM |
-| Qwen/Qwen4-35B-A3B | no disponible en la informacion | 1.048.576 | BF16 | Apache 2.0 (segun modelo base) | Hugging Face |
-| Qwen/Qwen4-35B-A3B-FP8 | no disponible en la informacion | 1.048.576 | FP8 | Apache 2.0 (segun modelo base) | Hugging Face |
+| Qwen4-35B-A3B-MXFP8 (esta ficha) | 56,8 mil millones | 1.048.576 | MXFP8 + FP8 PLE, BF16 parcial | Apache 2.0 | Hugging Face, vLLM |
+| Qwen/Qwen4-35B-A3B (base) | 56,8 mil millones | 1.048.576 | BF16 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B-FP8 | No disponible | 1.048.576 | FP8 | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
+La diferencia principal frente al modelo base es el menor uso de VRAM y el soporte de caché KV NVFP4; frente a la versión FP8 oficial, esta receta aplica MXFP8 por bloques de 32 en atención dispersa y expertos enrutados y reutiliza la tabla PLE FP8 del checkpoint oficial.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion MXFP8 es dinamica y sin calibracion; puede introducir degradacion frente al BF16 en tareas sensibles, aunque no se documentan mediciones.
-- La tabla PLE queda en RAM del host y se recolecta por token, lo que anade latencia y dependencia de la memoria del sistema; no es un modelo puramente residente en GPU.
-- Los kernels MXFP8 MoE de SM100 no se seleccionan en SM 12.0, por lo que en esa GPU los expertos usan MarlinExperts W8A16 en lugar del camino MXFP8 nativo.
-- El checkpoint no almacena escalas KV y depende de las escalas QAT del modelo Qwen4 original; cambios en el runtime pueden afectar a la calidad de la cache NVFP4.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; como todo modelo generativo, puede producir contenido incorrecto, especialmente en tareas de extraccion sobre contextos muy largos.
-- Idiomas soportados: no disponible; no se puede garantizar el comportamiento multilingue sin evaluacion.
-- Requiere la imagen vLLM especifica qwen4 y --trust-remote-code, lo que limita la portabilidad a otros servidores de inferencia.
-- El modelo base y esta cuantizacion se publican bajo Apache 2.0, pero conviene revisar las condiciones del modelo base Qwen4-35B-A3B antes de un uso comercial.
+- Sesgos conocidos: no disponibles en la información proporcionada; conviene evaluar sesgos del modelo base antes de producción.
+- Riesgo de alucinación: inherente a los modelos generativos; no se documentan evaluaciones específicas en esta ficha.
+- Idiomas soportados: no disponibles; la cobertura multilingüe debe validarse empíricamente.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base y de los componentes de terceros (ModelOpt, kernels de vLLM).
+- La receta MXFP8 no almacena escalas KV y depende de las escalas QAT de Qwen4; cambios en el runtime o en la versión de vLLM pueden afectar la calidad.
+- Los kernels MXFP8 de MoE para SM100 no se seleccionan en SM 12.0; en esa GPU se usa MarlinExperts W8A16, lo que puede alterar el rendimiento esperado.
+- La tabla PLE en RAM de host añade latencia de recolección por token y requiere suficiente memoria del sistema.
+- Es necesario dejar margen para la caché KV NVFP4; con utilización de memoria superior a 0.95 puede no caber el contexto completo.
+- Verificado únicamente con la imagen `vllm/vllm-openai:qwen4`; otros runtimes (llama.cpp, TGI, Ollama) no están documentados para este checkpoint.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mph/Qwen4-35B-A3B-MXFP8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo base en FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- NVIDIA TensorRT Model Optimizer (ModelOpt): https://github.com/NVIDIA/TensorRT-Model-Optimizer
+- Versión FP8 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- NVIDIA TensorRT Model Optimizer: https://github.com/NVIDIA/TensorRT-Model-Optimizer

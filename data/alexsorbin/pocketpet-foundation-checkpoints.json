@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Instagram",
-      "url": "https://www.instagram.com/",
-      "snippet": "Create an account or log in to Instagram - Share what you're into with the people who get you."
-    },
-    {
-      "title": "Instagram (@instagram) • Instagram photos and videos",
-      "url": "https://www.instagram.com/instagram/",
-      "snippet": "687M Followers, 296 Following, 8,586 Posts - Instagram (@instagram) on Instagram: \"Discover what's new on Instagram 🔎 \""
-    },
-    {
-      "title": "Instagram – Wikipedia",
-      "url": "https://de.wikipedia.org/wiki/Instagram",
-      "snippet": "Im Juni 2018 wurde Instagram TV (IGTV) eingeführt, ein Bereich, der inzwischen in Instagram Video aufgegangen ist. Seitdem ist es …"
-    },
-    {
-      "title": "Instagram - Facebook",
-      "url": "https://www.facebook.com/instagram/",
-      "snippet": "Instagram. 68,298,602 followers · 426,265 talking about this. Discover what's new on Instagram 🔎"
-    },
-    {
-      "title": "Instagram - Meta",
-      "url": "https://www.meta.com/instagram/",
-      "snippet": "We want Instagram to be a place where people can be inspired every day. We foster a safe and welcoming community where people …"
-    }
-  ]
+  "sources": []
 }

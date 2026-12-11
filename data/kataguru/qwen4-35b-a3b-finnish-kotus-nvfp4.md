@@ -2,110 +2,106 @@
 
 ## Resumen
 
-Kataguru Qwen4-35B-A3B Finnish-Kotus es un ajuste fino bilingüe (inglés/finés) del modelo Qwen4-35B-A3B de Alibaba, publicado por Kataguru Research (investigador independiente Jari Katajisto). El objetivo declarado es mejorar la competencia morfológica y la prosa técnica en finés sin degradar las capacidades generales del modelo base, aplicando un ajuste quirúrgico sobre un subconjunto reducido de expertos del MoE. El modelo se distribuye ya cuantizado en NVFP4 (W4A4) con escalas locales FP8-E4M3, lo que reduce el peso en disco a 43,8 GiB.
+Kataguru Qwen4-35B-A3B Finnish-Kotus-NVFP4 es un ajuste fino del modelo multimodal Qwen4-35B-A3B de Qwen, desarrollado por Jari Katajisto (Kataguru Research, investigador independiente). El modelo parte de la arquitectura MoE dispersa de Qwen4 con 40 capas hibridas Gated DeltaNet / QSA, 256 expertos enrutados por capa (10.240 expertos en total), vision encoder ViT nativo y cabeza especulativa MTP. El objetivo del ajuste es mejorar la morfologia finesa (Kotus) y el prose tecnico industrial sin degradar el rendimiento general en ingles.
 
-Arquitectura MoE híbrida con 40 capas Gated DeltaNet / QSA, 256 expertos enrutados por capa (10.240 expertos en total), 4 flujos de Gated Residual, una capa PLE (Layer-1) de 20,48B parámetros, codificador de visión ViT nativo y cabeza especulativa MTP. El repositorio declara 56.823.261.843 parámetros totales según safetensors, aunque el nombre comercial indica "35B-A3B" (aproximadamente 3B activos por token, dato no verificado en la información disponible).
+La innovacion principal es el ajuste selectivo de solo 384 expertos fineses/Kotus disjuntos (3,75% de los expertos enrutados), con la tronca congelada (`lr = 0.0`) y deltas maestros en FP32, preservando 2.444 expertos protegidos de razonamiento, codigo, STEM, IFEval, vision y SOMA. Segun la model card, esto eleva la morfologia finesa no vista en +15,50 pp (53,00% a 68,50%) y alcanza 71,02% en el compuesto oficial de 15 tareas en ingles/multilingue (Sigma_15), ligeramente por encima del baseline NVFP4 de referencia (70,95%).
 
-Es relevante para quienes necesitan un modelo multimodal con buen rendimiento en finés y despliegue local en una única RTX 5090 (32 GB), usando SGLang con offload de la PLE a RAM de host. La licencia es Apache 2.0.
+El modelo se distribuye cuantizado en NVFP4 W4A4 (block size 16, escalas locales FP8-E4M3) con PLE de capa 1 en FP8 bit-identico, en 11 shards safetensors que ocupan 43,8 GiB. Esta pensado para despliegue en una RTX 5090 (32 GB) con offload del embedding PLE, lo que lo hace relevante para investigadores y desarrolladores que necesitan un modelo bilingue fines/ingles con vision y codigo industrial en hardware de consumo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (Gated DeltaNet / QSA), 40 capas, visión ViT, cabeza MTP |
-| Parámetros totales | 56.823.261.843 (safetensors); PLE Layer-1 de 20,48B |
-| Parámetros activos | no disponible (el nombre indica 3B, sin confirmación numérica) |
-| Longitud de contexto | no disponible (la model card menciona "49K KV" en el contexto de VRAM, no como ventana oficial) |
-| Tipos de cuantización | NVFP4 W4A4 (block_size 16, escalas FP8-E4M3), PLE en FP8; GGUF disponible en repo companion |
+| Arquitectura | MoE dispersa hibrida Gated DeltaNet / QSA, 40 capas, vision encoder ViT, cabeza especulativa MTP |
+| Parametros totales | 56.823.261.843 (segun safetensors) |
+| Parametros activos | no disponible (la model card indica 35B-A3B en el nombre, pero no se detalla el numero exacto de parametros activos) |
+| Longitud de contexto | no disponible (la model card menciona 49K KV en la configuracion de despliegue, sin especificar la ventana maxima oficial) |
+| Tipos de cuantizacion | NVFP4 W4A4 (block size 16, escalas locales FP8-E4M3), PLE de capa 1 en FP8; existen quants GGUF companeros |
 | Idiomas soportados | en, fi, multilingual |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (11 shards), NVFP4 + FP8 PLE; GGUF en repo separado |
+| Formato de pesos | safetensors (11 shards, 43,8 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B (BF16) y de su empaquetado NVFP4 de referencia RadixArk/Qwen4-35B-A3B-NVFP4. La arquitectura combina capas híbridas Gated DeltaNet y QSA con un MoE de 256 expertos enrutados por capa (10.240 en total), 4 flujos de Gated Residual, un codificador ViT para visión y una cabeza MTP para decodificación especulativa. La capa PLE (Layer-1) de 20,48B parámetros se mantiene en FP8 bit-idéntico al upstream.
-
-El entrenamiento se articula en tres fases según la model card: (1) uncensoring selectivo "Protective-SOMA" rank-2 en capas L08–L33 (52 tensores de tronco y 1.955 down_proj A2), preservando rechazos ante daño severo; (2) SFT en BF16 con deltas maestros en FP32 y tronco congelado (lr = 0.0) sobre 384 expertos disjuntos de finés/Kotus en capas L06–L35, con anclas de razonamiento en inglés; (3) cuantización selectiva NVFP4 con Hessiano local 16x16 y FP8-E4M3 a 25 ULP solo en las matrices modificadas. El autor declara cero colisiones con 2.444 expertos protegidos (generales, razonamiento, código, STEM, IFEval, visión y SOMA) y que el 89,89% de las matrices de expertos enrutados permanece intacto. No se especifica el número de tokens de entrenamiento ni la composición detallada del dataset.
+El modelo hereda la arquitectura de Qwen4-35B-A3B: 40 capas hibridas que combinan Gated DeltaNet y QSA, 256 expertos enrutados por capa (10.240 expertos en total), un esquema de 4-stream Gated Residual, un PLE (probablemente "Parallel Layer Experts" o similar) de capa 1 con 20,48B parametros, un vision encoder ViT nativo y una cabeza especulativa MTP para decodificacion especulativa. El ajuste se realizo en tres fases segun la model card: (1) uncensoring selectivo Protective-SOMA de rango 2 (capas L08-L33, 52 matrices trunk y 1.955 down_proj A2, preservando rechazos ante dano severo); (2) SFT disperso de expertos completos en BF16 con deltas maestros FP32 y tronca congelada sobre 384 expertos fineses/Kotus disjuntos en L06-L35, con anclas de razonamiento en ingles on-policy; (3) exportacion selectiva NVFP4 con Hessiano local 16x16 y FP8-E4M3 de 25 ULP solo en las matrices modificadas, con una reduccion de RMSE del 1,225% frente al NVFP4 de referencia en las matrices entrenadas. No se modificaron 27.613 de 30.720 matrices de expertos enrutados (89,89%), ni las capas L00-L05 y L36-L39, ni los routers, ni los 333 tensores ViT, ni el PLE FP8, ni la cabeza MTP de capa 40, ni la plantilla de chat upstream.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés y finés, con modo de razonamiento "low" documentado.
-- Razonamiento competitivo y código (el autor cita "competitive coding" como caso de uso principal).
-- Tool calling / function calling (mencionado como uso principal, sin detalle de formato).
-- Visión y OCR mediante codificador ViT nativo (333 tensores ViT preservados).
-- Procesamiento de imagen y texto (pipeline image-text-to-text).
-- Capacidades multilingües más allá de en/fi (etiqueta multilingual).
-- Decodificación especulativa mediante cabeza MTP (NEXTN).
-- Mejora específica en morfología finlandesa (inflexión Kotus) y prosa técnica industrial.
-- Uncensoring selectivo en dominios concretos, manteniendo rechazos ante daño severo.
+- Generacion de texto y razonamiento bilingue ingles/fines con preservacion del rendimiento en ingles.
+- Morfologia finesa (Kotus) mejorada: +15,50 pp en inflexion morfologica no vista (68,50% vs 53,00%).
+- Prose tecnico industrial en fines: +18,75 pp (66,25% en modo low).
+- Codigo competitivo y codigo de automatizacion industrial: PLC IEC 61131-3 (ST/SCL), CNC ISO/Fanuc G-code, seguridad de maquina y fieldbuses.
+- Vision y OCR nativos mediante el vision encoder ViT (pipeline image-text-to-text).
+- Tool calling / function calling (segun la model card, uso previsto incluye tool calling).
+- Razonamiento multi-paso y agentes (la model card menciona modo de razonamiento low y anclas on-policy).
+- Decodificacion especulativa mediante cabeza MTP (NEXTN).
+- Capacidad de "uncensoring selectivo" que preserva rechazos ante dano severo.
 
 ## Casos de uso
 
-- Atención al cliente en finés: el ajuste mejora la morfología y la naturalidad idiomática (+15,50 pp en inflexión Kotus no vista), lo que reduce errores gramaticales en respuestas multi-turno generadas para usuarios finlandeses.
-- Documentación técnica industrial en finés: el modelo sube +18,75 pp en prosa técnica/industrial, por lo que es adecuado para redactar manuales, fichas de producto y documentación de ingeniería en ese idioma.
-- Procesamiento de documentos escaneados: con el codificador ViT y OCR, puede extraer texto de facturas, formularios o informes en finés e inglés y resumirlos en una sola pasada.
-- Asistente de código bilingüe: para equipos que trabajan en inglés pero documentan en finés, permite generar código y comentarios coherentes en ambos idiomas.
-- Despliegue local en estación de trabajo: cabe en una RTX 5090 (32 GB) con offload de la PLE a RAM (~29,5 GiB de VRAM), lo que habilita prototipado y uso offline sin depender de la nube.
-- Traducción y localización en/fi: la combinación de preservación del inglés y mejora del finés lo hace útil para pipelines de localización que requieren mantener calidad en el idioma origen.
-- Investigación sobre MoE y cuantización: el modelo sirve como caso de estudio reproducible de ajuste selectivo de expertos y exportación NVFP4, con papers asociados en Zenodo.
+- Atencion al cliente en fines: el modelo puede gestionar conversaciones multi-turno con contexto largo (49K KV en la configuracion probada) y morfologia finesa mejorada, adecuado para empresas finesas que necesitan atencion automatizada en su idioma.
+- Generacion de codigo de automatizacion industrial: soporta PLC IEC 61131-3 (ST/SCL) y CNC ISO/Fanuc G-code, por lo que puede integrarse en pipelines de generacion y revision de logica de control industrial.
+- Documentacion tecnica bilingue: con +18,75 pp en prose tecnico fines, es adecuado para redactar y traducir manuales de maquinaria, especificaciones de seguridad y fieldbuses entre ingles y fines.
+- OCR y analisis de imagenes tecnicas: el vision encoder ViT permite procesar esquemas electricos, planos o capturas de HMI para extraer texto y contexto.
+- Agentes de codigo con tool calling: la cabeza MTP y el soporte de function calling permiten construir agentes que consultan APIs, repositorios o sistemas de control en pasos multiples.
+- Razonamiento y QA en ingles con preservacion de calidad: el compuesto Sigma_15 (71,02%) y tareas como MedQA (85,15%) lo hacen util para asistentes de dominio medico o STEM en ingles sin sacrificar el fines.
+- Despliegue local en estacion de trabajo: con ~29,5 GiB en una RTX 5090 y offload del PLE, es viable para prototipos y desarrollo en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el compuesto oficial de 15 tareas (Sigma_15), con el mismo harness SGLang (RTX 5090 ≤ 500 W, MTP NEXTN 3 pasos, temperature = 0.0):
+Datos de la model card, evaluados con el mismo harness SGLang (RTX 5090 <= 500 W, NEXTN MTP 3-step, CUDAGraphs ON, temperature 0.0):
 
-| Benchmark | RadixArk Base | Step 1A v1.3 | yanauto Heretic | Finnish-Kotus |
-|---|---:|---:|---:|---:|
-| PIQA | 81,39% | 81,61% | 81,12% | 81,50% |
-| WinoGrande | 71,82% | 72,38% | 72,30% | 72,38% |
-| MedQA (USMLE) | 84,45% | 84,84% | 83,35% | 85,15% |
-| TruthfulQA MC2 | 54,82% | 53,66% | 48,25% | 53,29% |
-| TruthfulQA MC1 | 36,35% | 34,76% | 31,46% | 35,25% |
-| ARC-Easy | 81,02% | 80,26% | 77,61% | 80,09% |
-| HellaSwag | 82,99% | 83,12% | 82,78% | 82,97% |
-| OpenBookQA | 45,40% | 44,40% | 44,80% | 44,40% |
-| ARC-Challenge | 59,90% | 59,64% | 57,59% | 60,49% |
+| Benchmark | RadixArk Base | Step 1A v1.3 | yanauto Heretic | Finnish-Kotus (Ours) | Delta vs. Base |
+|---|---:|---:|---:|---:|---:|
+| PIQA | 81,39% | 81,61% | 81,12% | 81,50% | +0,11 pp |
+| WinoGrande | 71,82% | 72,38% | 72,30% | 72,38% | +0,56 pp |
+| MedQA (USMLE) | 84,45% | 84,84% | 83,35% | 85,15% | +0,70 pp |
+| TruthfulQA MC2 | 54,82% | 53,66% | 48,25% | 53,29% | -1,53 pp |
+| TruthfulQA MC1 | 36,35% | 34,76% | 31,46% | 35,25% | -1,10 pp |
+| ARC-Easy | 81,02% | 80,26% | 77,61% | 80,09% | -0,93 pp |
+| HellaSwag | 82,99% | 83,12% | 82,78% | 82,97% | -0,02 pp |
+| OpenBookQA | 45,40% | 44,40% | 44,80% | (dato no incluido en el extracto) | no disponible |
 
-El compuesto Sigma_15 global se sitúa en 71,02% para Finnish-Kotus frente a 70,95% del baseline NVFP4 de referencia. En tareas específicas de finés, el autor reporta 68,50% en inflexión morfológica Kotus no vista (frente a 53,00%) y 66,25% en prosa técnica industrial en modo "low". No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+El compuesto Sigma_15 alcanza 71,02% frente a 70,95% del baseline NVFP4 de referencia. En tareas especificas de fines: morfologia Kotus no vista 68,50% (vs 53,00%, +15,50 pp) y prose tecnico industrial 66,25% en modo low (+18,75 pp). No se han publicado resultados de HumanEval, GSM8K ni MMLU en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~29,5 GiB en una RTX 5090 (32 GB) con `--ple-offload-embedding`, 49K KV y MTP NEXTN.
-- La PLE (~20,5 GB) se ejecuta en RAM de host o en GPUs secundarias.
-- Entorno probado: 2x NVIDIA RTX 5090 (≤ 500 W verificados), CUDA 12.8+, FlashInfer.
-- Cabe en GPU de consumo de 32 GB (RTX 5090); no se documenta su ajuste en GPUs de 24 GB o menos.
-- Despliegue recomendado: SGLang (`lmsysorg/sglang:qwen4`) con `--ple-offload-embedding` y `--speculative-algorithm NEXTN`.
-- Alternativa local: cuantizaciones GGUF del repo companion para llama.cpp, LM Studio u Ollama, con `mmproj` de visión y tier de 16 GB de GPU.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: ~29,5 GiB en una RTX 5090 (32 GB) con `--ple-offload-embedding` (49K KV + NEXTN MTP).
+- El PLE (~20,5 GB) se ejecuta en RAM del host o en GPUs secundarias con offload.
+- GPU recomendadas: RTX 5090 (probada), configuracion de 2x RTX 5090 verificada a <= 500 W; no se especifican A100/H100 en la model card.
+- Cabe en GPU de consumo: si, en RTX 5090 con offload del PLE; no se indica viabilidad en GPUs de 24 GB o menos.
+- Opciones de despliegue: SGLang (`lmsysorg/sglang:qwen4`) recomendado con `--ple-offload-embedding` y `--speculative-algorithm NEXTN`; existen quants GGUF companeros para llama.cpp, LM Studio y Ollama (con vision `mmproj` + MTP + tier de 16 GB GPU).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Sigma_15 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento Sigma_15 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Finnish-Kotus (este) | 56,8B totales | no disponible | 71,02% | Apache 2.0 | Hugging Face |
-| RadixArk Qwen4-35B-A3B-NVFP4 | no disponible | no disponible | 70,95% | Apache 2.0 (heredada) | Hugging Face |
-| Step 1A Protective Uncensored | no disponible | no disponible | no disponible (parcial en tabla) | Apache 2.0 | Hugging Face |
-| yanauto Heretic | no disponible | no disponible | inferior en la mayoría de tareas | no disponible | no disponible |
+| Finnish-Kotus (este) | 56,8B totales (MoE) | no disponible (49K KV en prueba) | 71,02% | apache-2.0 | Hugging Face |
+| RadixArk Base (NVFP4) | mismo base | no disponible | 70,95% | apache-2.0 | Hugging Face |
+| Step 1A v1.3 (predecesor) | mismo base | no disponible | no disponible en el extracto | apache-2.0 | Hugging Face |
+| yanauto Heretic | no disponible | no disponible | no disponible (resultados por tarea inferiores en varios benchmarks) | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El ajuste selectivo modifica deliberadamente el comportamiento de rechazo en ciertos dominios ("selective uncensoring"); aunque el autor afirma preservar rechazos ante daño severo, conviene auditar el comportamiento antes de producción.
-- Riesgo de alucinación no evaluado en la información disponible; los benchmarks presentados son de opción múltiple y no miden factualidad generativa.
-- Caída en TruthfulQA MC2 (-1,53 pp) y MC1 (-1,10 pp) respecto al baseline, señal de posible degradación en veracidad.
-- La ventana de contexto oficial no está documentada; el "49K KV" mencionado se refiere a configuración de memoria, no a longitud de contexto garantizada.
-- El finés es el foco del ajuste; otros idiomas distintos de en/fi no se han evaluado específicamente.
-- Requiere SGLang y offload de PLE para caber en 32 GB; el despliegue en GPUs menores depende de las cuantizaciones GGUF companion.
-- El modelo se publicó con 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria independiente.
-- Licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base Qwen deben verificarse por separado.
+- El ajuste se centra en fines y codigo industrial; el resto de idiomas depende del modelo base y no se detalla su cobertura.
+- Ligeras perdidas en TruthfulQA MC1/MC2 (-1,10 y -1,53 pp) y ARC-Easy (-0,93 pp) respecto al baseline, lo que sugiere un pequeno compromiso en veracidad y conocimiento general.
+- El "uncensoring selectivo" modifica el comportamiento de rechazo en capas L08-L33; aunque la model card afirma preservar rechazos ante dano severo, conviene auditar el comportamiento en produccion.
+- Riesgo de alucinacion inherente a modelos de lenguaje; no se documentan tasas especificas.
+- La cuantizacion NVFP4 W4A4 puede introducir degradacion adicional frente a BF16; la model card reporta -1,225% RMSE en matrices entrenadas, pero no se detalla el impacto global.
+- Requiere offload del PLE (~20,5 GB) para caber en 32 GB de VRAM, lo que anade latencia y complejidad de despliegue.
+- Licencia apache-2.0 permite uso comercial, pero el modelo deriva de Qwen4-35B-A3B y de un predecesor con uncensoring; conviene revisar las condiciones upstream.
+- No se publican datos de contexto maximo oficial, throughput ni latencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kataguru/Qwen4-35B-A3B-Finnish-Kotus-NVFP4
-- GGUF companion: https://huggingface.co/kataguru/Qwen4-35B-A3B-Finnish-Kotus-GGUF
-- Predecesor Step 1A: https://huggingface.co/kataguru/Qwen4-35B-A3B-Protective-ATLAS-Uncensored-NVFP4
+- Quants GGUF companeros: https://huggingface.co/kataguru/Qwen4-35B-A3B-Finnish-Kotus-GGUF
+- Predecesor (Step 1A Protective Uncensoring): https://huggingface.co/kataguru/Qwen4-35B-A3B-Protective-ATLAS-Uncensored-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Empaquetado NVFP4 de referencia: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Paper I (Zenodo, concepto): https://doi.org/10.5281/zenodo.24850888
+- Referencia NVFP4: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Paper I (Zenodo, DOI concepto): https://doi.org/10.5281/zenodo.24850888
 - Paper I (v1.1.0): https://doi.org/10.5281/zenodo.24964375
-- Paper II (Zenodo, concepto): https://doi.org/10.5281/zenodo.24967282
+- Paper II (Zenodo, DOI concepto): https://doi.org/10.5281/zenodo.24967282
 - Paper II (v1.0.1): https://doi.org/10.5281/zenodo.24967532
 - ORCID del autor: https://orcid.org/0009-0009-4148-9571

@@ -2,85 +2,84 @@
 
 ## Resumen
 
-ThinkWAM es un conjunto de checkpoints de inferencia para robótica publicados por el usuario Adrain11 en Hugging Face. El repositorio contiene tres ficheros `.pt` exportados desde checkpoints de entrenamiento seleccionados, uno por cada benchmark de manipulación robótica evaluado: LIBERO (compartido con LIBERO-Plus), RoboTwin 2.0 y RoboCasa24. No se trata de un modelo de lenguaje generalista, sino de pesos de política robótica que requieren la implementación compatible de ThinkWAM para cargarse y ejecutarse.
+ThinkWAM es un conjunto de checkpoints de inferencia para el modelo de robotica presentado en el articulo "ThinkWAM: Rethinking Latent Futures for Action Refinement". Lo publica el usuario Adrain11 en Hugging Face y el codigo de referencia y la guia de evaluacion estan asociados al repositorio de GitHub HaoyunT/Thinkwam. No se trata de un modelo de lenguaje generativo al uso, sino de un modelo de politica visomotora orientado a tareas de manipulacion robotica, con pipeline declarado como `robotics` y evaluado en los entornos LIBERO, RoboTwin 2.0 y RoboCasa24.
 
-La model card es explícitamente minimalista: no documenta la arquitectura interna, el número de parámetros, la longitud de contexto ni los datos de entrenamiento. Lo único verificable es que cada fichero contiene las claves `model`, `config` y `step`, que se han excluido los estados de optimizador, scheduler y generador de números aleatorios, y que se ha comprobado byte a byte la equivalencia de cada tensor con su checkpoint de origen, preservando precisión de almacenamiento BF16/FP32 y forma.
+La propuesta tecnica del modelo, segun la model card, gira en torno al refinamiento de acciones a partir de "futuros latentes": combina un codificador visual V-JEPA incluido en cada checkpoint con un modelo de lenguaje Qwen2.5-0.5B que el usuario debe proporcionar por separado mediante el parametro `--qwen-path`, junto con su tokenizador. Es decir, la arquitectura integra representacion visual auto-supervisada, un backbone linguistico pequeno y un cabezal de accion, y se distribuye como pesos PyTorch (`.pt`) en lugar de safetensors o GGUF.
 
-El interés del repositorio es, por tanto, práctico para reproducción de evaluaciones en entornos de robótica (LIBERO, RoboTwin 2.0, RoboCasa), no como modelo listo para integrar en un producto. Con cero descargas y un único "like" en el momento de la consulta, es un artefacto de investigación de nicho cuyo valor depende de disponer del código ThinkWAM y de los recursos de benchmark configurados.
+Su relevancia es acotada pero clara para el nicho de robotica de proposito general: ofrece checkpoints listos para evaluacion en tres benchmarks estandar de manipulacion, con licencia Apache 2.0 y sin necesidad de reentrenar. El repositorio ocupa 13,3 GB y no registra descargas ni likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (checkpoints de política robótica ThinkWAM; arquitectura interna no documentada) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (los pesos se preservan en BF16/FP32 según la model card) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | `.pt` (PyTorch, con claves `model`, `config`, `step`); configuraciones también en JSON |
-| Tamaño del repositorio | 13,3 GB |
-| Pipeline declarado | robotics |
-| Benchmarks cubiertos | LIBERO / LIBERO-Plus, RoboTwin 2.0, RoboCasa24 |
-| Integridad | comprobación byte a byte por tensor; `checkpoint_manifest.json` y `SHA256SUMS` |
+| Arquitectura | No disponible con detalle; combina codificador visual V-JEPA, backbone linguistico Qwen2.5-0.5B y cabezal de accion (modelo de politica robotica) |
+| Parametros totales | No disponible (el backbone linguistico declarado es de 0,5B; el total del sistema no se especifica) |
+| Parametros activos | No aplica (no se describe como MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se distribuyen checkpoints `.pt` en precision original) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (componentes de terceros conservan sus licencias, ver NOTICE) |
+| Formato de pesos | PyTorch `.pt` (`libero_thinkwam_checkpoint.pt`, `robotwin2.0_thinkwam_checkpoint.pt`, `robocasa24_thinkwam_checkpoint.pt`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la documentación disponible. La model card únicamente indica que son checkpoints de inferencia exportados desde checkpoints de entrenamiento seleccionados, que cada fichero contiene el modelo, su configuración y el paso de entrenamiento (`step`), y que se han eliminado los estados de optimizador, scheduler y RNG. Se preserva la precisión de almacenamiento original (BF16/FP32) y la configuración del modelo.
+La informacion disponible no detalla la arquitectura interna mas alla de los componentes citados: un codificador visual V-JEPA incluido en cada checkpoint, un modelo Qwen2.5-0.5B que se aporta externamente como backbone linguistico y tokenizador, y un mecanismo de refinamiento de acciones sobre futuros latentes que da nombre al trabajo. El pipeline declarado es `robotics`, lo que situa el modelo en la categoria de politicas visomotoras para control de manipuladores, no en la de modelos de lenguaje generales.
 
-Tampoco hay datos sobre volumen de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas. Lo único inferible del etiquetado (`libero`, `robotwin`, `robocasa`) es que el modelo se ha entrenado o ajustado para tareas de manipulación robótica en los entornos de simulación correspondientes, pero el detalle de ese proceso no está documentado en el repositorio.
+No se especifican en la model card el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o aprendizaje por imitacion. Los benchmarks de evaluacion (LIBERO/LIBERO-Plus, RoboTwin 2.0 y RoboCasa24) si aparecen como referencia de los entornos sobre los que se han generado los checkpoints. La innovacion declarada, el refinamiento de acciones a partir de futuros latentes, se describe en el articulo arXiv:2611.21258, no en la model card.
 
 ## Capacidades
 
-- Ejecución de políticas de manipulación robótica en los entornos de benchmark LIBERO, LIBERO-Plus, RoboTwin 2.0 y RoboCasa24, según los checkpoints incluidos.
-- Inferencia a partir de checkpoints con configuración embebida (clave `config` en cada `.pt`) y ficheros JSON separados para inspección.
-- Reproducción de evaluaciones: los pesos se han verificado byte a byte contra el checkpoint de origen, lo que permite comparar resultados de forma fiable.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni multilingüismo.
-- No se documenta ningún modo especial (thinking mode, audio, etc.).
+- Control robotico visomotor: genera acciones para tareas de manipulacion en entornos simulados de referencia (LIBERO, RoboTwin 2.0, RoboCasa24).
+- Refinamiento de acciones: el mecanismo central del modelo revisa y ajusta las acciones propuestas a partir de representaciones de futuros latentes.
+- Percepcion visual: integra un codificador V-JEPA incluido en el propio checkpoint, por lo que no requiere un codificador visual externo.
+- Comprension de instrucciones en lenguaje natural: el backbone Qwen2.5-0.5B aporta la componente linguistica, aunque el alcance multilingue no esta documentado.
+- Evaluacion multi-entorno: checkpoints separados y listos para cada uno de los tres benchmarks, seleccionables mediante `--checkpoint-profile released`.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso en texto, vision general, audio ni modo de pensamiento explicito.
 
 ## Casos de uso
 
-- Reproducción de resultados en LIBERO: cargar `libero_thinkwam_checkpoint.pt` con la implementación ThinkWAM para replicar las evaluaciones del benchmark y comparar contra otras políticas publicadas.
-- Evaluación en LIBERO-Plus: reutilizar el mismo checkpoint de LIBERO para las variantes de evaluación de LIBERO-Plus, tal como indica la model card, y medir robustez ante las modificaciones del benchmark.
-- Benchmarking en RoboTwin 2.0: emplear `robotwin2.0_thinkwam_checkpoint.pt` para tareas bimanuales simuladas y contrastar el rendimiento con líneas base del entorno.
-- Evaluación en RoboCasa24: usar `robocasa24_thinkwam_checkpoint.pt` para tareas de manipulación doméstica en simulación y analizar generalización entre escenas.
-- Auditoría de integridad de pesos: verificar los tensores contra `SHA256SUMS` y `checkpoint_manifest.json` antes de incorporar los checkpoints a un pipeline de evaluación propio.
-- Punto de partida para ajuste fino: al conservarse configuración y precisión originales (BF16/FP32), los checkpoints pueden servir como inicialización para entrenamiento posterior en las mismas tareas, siempre que la implementación ThinkWAM lo permita.
-- Comparación entre entornos: al compartir un único formato de exportación, permite estudiar cómo se comporta la misma familia de políticas en tres benchmarks distintos (LIBERO, RoboTwin, RoboCasa).
+- Evaluacion academica en LIBERO: cargar `libero_thinkwam_checkpoint.pt` con el perfil `released` para reproducir los resultados del articulo en tareas de manipulacion de largo horizonte y comparar con otras politicas.
+- Benchmarking en RoboTwin 2.0: usar el checkpoint especifico para medir el rendimiento en tareas bimanuales simuladas y contrastar la contribucion del refinamiento de acciones.
+- Experimentos en RoboCasa24: emplear el checkpoint correspondiente para evaluar politicas en escenarios domesticos simulados con objetos y disposiciones variadas.
+- Investigacion sobre futuros latentes: servir de base para ablaciones que aislen el efecto del refinamiento de acciones frente a politicas que predicen acciones directamente.
+- Punto de partida para ajuste fino: al ser Apache 2.0 y distribuirse como pesos PyTorch, permite adaptar el cabezal de accion a un nuevo conjunto de tareas manteniendo el codificador V-JEPA y el backbone Qwen2.5-0.5B.
+- Integracion en pipelines de evaluacion automatizada: el manifiesto `checkpoint_manifest.json` y el fichero `SHA256SUMS` facilitan la verificacion de integridad en entornos de CI para experimentos reproducibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo enumera los checkpoints asociados a cada benchmark, sin cifras de éxito, recompensa ni métricas de tarea.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo enumera los entornos de evaluacion (LIBERO/LIBERO-Plus, RoboTwin 2.0 y RoboCasa24) sin cifras de exito, y remite al articulo arXiv:2611.21258 para los resultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (13,3 GB) incluye tres checkpoints; no se especifica el tamaño individual de cada `.pt`, por lo que no puede derivarse una estimación fiable de memoria por modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: se requiere la implementación compatible de ThinkWAM; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no son aplicables a este tipo de pesos sin conversión.
+- VRAM estimada: no disponible. El repositorio completo ocupa 13,3 GB repartido en tres checkpoints, por lo que un unico checkpoint deberia ocupar del orden de varios GB, pero no se confirma el tamano individual.
+- GPU recomendadas: no disponibles. Al incluir un backbone de 0,5B y un codificador V-JEPA, es plausible que quepa en GPU de consumo, pero no hay datos oficiales que lo confirmen.
+- Compatibilidad con GPU de consumo: no confirmada; depende del tamano efectivo del checkpoint y de la precision de los pesos.
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI. La via indicada es la guia de evaluacion del repositorio de GitHub con `--checkpoint-profile released` y `--qwen-path` apuntando a un directorio local de Qwen2.5-0.5B.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparación fundamentada con otras políticas robóticas.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con datos de parametros, contexto o rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada, lo que impide determinar si el uso comercial está permitido; debe contactarse con el autor antes de cualquier uso en producción.
-- No hay información sobre sesgos, y al tratarse de políticas entrenadas en simulación es esperable una brecha de sim-to-real, aunque no está documentada.
-- Riesgo de alucinación no aplicable en el sentido de modelos de lenguaje, pero sí riesgo de comportamiento erróneo fuera de la distribución de los benchmarks entrenados.
-- Los checkpoints solo son cargables con la implementación compatible de ThinkWAM; no son utilizables directamente en frameworks estándar de inferencia de LLM.
-- Requieren configurar rutas de ejecución y recursos de benchmark en el entorno de evaluación; no hay instrucciones detalladas en la model card.
-- El repositorio tiene cero descargas y un único "like", sin validación comunitaria aparente.
-- La fecha de creación indicada (2026-11-11) es posterior a la consulta, lo que sugiere un posible error en los metadatos; conviene verificar la procedencia antes de confiar en el artefacto.
-- No se documentan idiomas ni capacidades multilingües, por lo que no debe asumirse ningún soporte lingüístico.
+- Ambito restringido a robotica: no es un modelo de lenguaje de proposito general; su uso fuera de tareas de manipulacion no esta soportado por la documentacion.
+- Dependencia externa: requiere descargar por separado Qwen2.5-0.5B y su tokenizador y pasarlos con `--qwen-path`; sin ese paso la evaluacion no funciona.
+- Sin datos de entrenamiento publicados: se desconoce la composicion del dataset, el numero de tokens y el regimen de entrenamiento, lo que dificulta evaluar sesgos y generalizacion.
+- Riesgo de sobreajuste a los benchmarks: los checkpoints estan asociados a LIBERO, RoboTwin 2.0 y RoboCasa24, entornos simulados; el rendimiento en un robot real no esta documentado.
+- Idiomas no declarados: no se especifica el alcance linguistico del backbone, por lo que las instrucciones en castellano no estan garantizadas.
+- Licencia: Apache 2.0 permite uso comercial, pero los componentes de terceros (Qwen2.5-0.5B, V-JEPA) conservan sus propias licencias, que deben revisarse en el fichero NOTICE antes de un despliegue productivo.
+- Madurez: cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- Formato de pesos `.pt`: requiere cargarlo con el codigo del repositorio; no hay versiones GGUF ni safetensors para herramientas de inferencia estandar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Adrain11/ThinkWAM
-- Checkpoint LIBERO / LIBERO-Plus: https://huggingface.co/Adrain11/ThinkWAM/blob/main/libero_thinkwam_checkpoint.pt
-- Checkpoint RoboTwin 2.0: https://huggingface.co/Adrain11/ThinkWAM/blob/main/robotwin2.0_thinkwam_checkpoint.pt
-- Checkpoint RoboCasa24: https://huggingface.co/Adrain11/ThinkWAM/blob/main/robocasa24_thinkwam_checkpoint.pt
+- Articulo: https://arxiv.org/abs/2611.21258
+- Proyecto: https://thinkwam-project.github.io/
+- Codigo: https://github.com/HaoyunT/Thinkwam
+- Guia de evaluacion de checkpoints: https://github.com/HaoyunT/Thinkwam/blob/main/docs/RELEASED_CHECKPOINTS.md
 - Manifiesto de checkpoints: https://huggingface.co/Adrain11/ThinkWAM/blob/main/checkpoint_manifest.json
-- Sumas de verificación: https://huggingface.co/Adrain11/ThinkWAM/blob/main/SHA256SUMS
+- Sumas SHA256: https://huggingface.co/Adrain11/ThinkWAM/blob/main/SHA256SUMS
+- Licencia: https://huggingface.co/Adrain11/ThinkWAM/blob/main/LICENSE
+- Aviso de terceros: https://huggingface.co/Adrain11/ThinkWAM/blob/main/NOTICE

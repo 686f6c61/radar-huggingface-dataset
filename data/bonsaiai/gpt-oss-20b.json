@@ -5,7 +5,7 @@
   "author": "bonsaiai",
   "url": "https://huggingface.co/bonsaiai/gpt-oss-20b",
   "created_at": "2026-12-08T14:44:32.000Z",
-  "updated_at": "2026-12-08T16:43:25.000Z",
+  "updated_at": "2026-12-10T21:33:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

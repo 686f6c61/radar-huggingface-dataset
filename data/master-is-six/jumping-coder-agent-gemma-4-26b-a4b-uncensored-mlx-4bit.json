@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-4bit",
   "created_at": "2026-12-09T12:32:59.000Z",
-  "updated_at": "2026-12-10T05:21:55.000Z",
+  "updated_at": "2026-12-11T01:45:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -38,8 +38,8 @@
     "conversational",
     "en",
     "zh",
-    "base_model:master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored",
-    "base_model:quantized:master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored",
+    "base_model:google/gemma-4-26B-A4B-it",
+    "base_model:quantized:google/gemma-4-26B-A4B-it",
     "license:apache-2.0",
     "region:us"
   ],
@@ -48,10 +48,10 @@
   "trending_score": 0,
   "parameters": 25805936206,
   "parameters_human": "25.81B",
-  "storage_bytes": 30723907490,
-  "storage_human": "30.7 GB",
+  "storage_bytes": 15378038558,
+  "storage_human": "15.4 GB",
   "context_length": null,
-  "base_model": "master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored",
+  "base_model": "google/gemma-4-26B-A4B-it, master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored",
   "formats": [
     "mlx",
     "safetensors"

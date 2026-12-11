@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "firstoff/animalmind-cat-classifier",
+  "slug": "firstoff-animalmind-cat-classifier",
+  "author": "firstoff",
+  "url": "https://huggingface.co/firstoff/animalmind-cat-classifier",
+  "created_at": "2026-06-23T12:12:39.000Z",
+  "updated_at": "2026-12-11T11:12:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "transformers",
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "vit",
+    "image-classification",
+    "pytorch",
+    "animalmind",
+    "biology",
+    "pawra",
+    "pt",
+    "dataset:oxford-iiit-pet",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 17,
+  "trending_score": 0,
+  "parameters": 85807884,
+  "parameters_human": "85.8M",
+  "storage_bytes": 8581373601,
+  "storage_human": "8.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

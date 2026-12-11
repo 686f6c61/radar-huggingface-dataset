@@ -2,83 +2,95 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, publicado por DavidAU, no contiene un modelo de lenguaje, sino una guía técnica exhaustiva para maximizar el rendimiento de modelos de IA generativa en todas las modalidades de cuantización (GGUF, EXL2, GPTQ, HQQ, AWQ) y en precisión completa. Se trata de un documento de referencia comunitaria, con 232 likes y licencia Apache 2.0, que recopila prácticas recomendadas para configurar samplers, parámetros de generación, selección de cuantización y ajuste fino de la operación del modelo en aplicaciones como llama.cpp, LM Studio, SillyTavern, KoboldCpp, Ollama y text-generation-webui.
+Este repositorio no contiene un modelo de lenguaje con pesos entrenados, sino una guía técnica extensa publicada por DavidAU sobre cómo maximizar el rendimiento de modelos LLM (en cualquier tipo de cuantización: GGUF, EXL2, full precision) mediante la configuración adecuada de samplers, parámetros de generación y system prompts. El autor la mantiene como documento de referencia para la comunidad de inferencia local, con más de 290 likes y actualizaciones periódicas desde noviembre de 2024.
 
-La guía aborda desde la elección del tipo de cuantización (IQ vs Q, imatrix, neo-imatrix) hasta la configuración de system prompts para activar modos de razonamiento o mejorar la coherencia. También incluye secciones específicas para modelos MoE (Mixture of Experts), gestión de expertos activos y conversión de modelos regulares en modelos de razonamiento mediante adaptadores y MergeKit. Su relevancia actual radica en que la comunidad open source necesita orientación práctica para extraer el máximo rendimiento de modelos cada vez más grandes en hardware limitado, y este documento cubre ese vacío con instrucciones detalladas y enlaces a herramientas complementarias.
+El documento aborda problemas prácticos recurrentes en el despliegue local: selección entre cuantizaciones IQ y Q, uso de imatrix y "neo imatrix", configuración de samplers avanzados (top-k, top-p, min-p, typical, DRY, XTC, etc.), ajuste de coherencia y seguimiento de instrucciones, y corrección de salidas incoherentes o "gibberish". También incluye guías para activar y controlar el modo de razonamiento en modelos que lo soportan mediante system prompts.
 
-No se trata de un modelo entrenado, por lo que no tiene arquitectura, parámetros ni pesos. Es una guía de configuración y optimización, útil para desarrolladores e investigadores que despliegan modelos locales.
+Es relevante porque centraliza recomendaciones aplicables a familias amplias de modelos (Llama 2/3/3.1/3.2, Gemma/Gemma 2/Gemma 3, Mistral, Mixtral y arquitecturas MoE) y a múltiples frontends de inferencia (llama.cpp server, LM Studio, SillyTavern, KoboldCpp, Ollama, text-generation-webui, Backyard). No obstante, al no ser un modelo, las filas de especificaciones sobre parámetros, contexto o benchmarks no aplican y se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (guia tecnica, no modelo) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Cubre todos: GGUF (IQ, Q, imatrix, neo-imatrix), EXL2, GPTQ, HQQ, AWQ y precision completa (F16, BF16) |
-| Idiomas soportados | No especificado (el contenido esta en ingles) |
+| Arquitectura | No aplica (repositorio documental, no contiene pesos de modelo) |
+| Parametros totales | No aplica / no disponible |
+| Parametros activos | No aplica / no disponible |
+| Longitud de contexto | No aplica / no disponible |
+| Tipos de cuantizacion | Cubre GGUF (Q, IQ, imatrix, neo imatrix), EXL2 y full precision como objeto de la guía |
+| Idiomas soportados | No disponible (documentación en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No aplica (no contiene pesos) |
+| Formato de pesos | No contiene pesos; la guía trata safetensors, GGUF y EXL2 de terceros |
 
 ## Arquitectura y entrenamiento
 
-No aplica. Este repositorio no contiene un modelo entrenado ni pesos. Es un documento de referencia que recopila configuraciones de samplers, parámetros de generación y estrategias de cuantización para modelos existentes. El autor, DavidAU, es un creador prolífico de modelos en Hugging Face (más de 1500 modelos creados con MergeKit) y ha publicado esta guía como complemento a sus propios modelos, aunque su contenido es aplicable a cualquier modelo GGUF o EXL2.
+No hay arquitectura de red neuronal ni proceso de entrenamiento asociado a este repositorio: es un documento técnico (model card extendida) sin artefactos de modelo. La guía cubre conceptualmente arquitecturas transformer densas y MoE (menciona explícitamente Mixtral y modelos MoE), y describe cómo ajustar samplers y parámetros para distintos tipos de cuantización, incluyendo el uso de imatrix y "neo imatrix" para mejorar la calidad de los GGUF.
 
-La guía se estructura en secciones que cubren: selección de cuantización (comparativa entre IQ y Q, uso de imatrix), configuración de samplers avanzados (temperature, top-p, top-k, repetition penalty, etc.), ajuste de parámetros específicos para aplicaciones (llama.cpp server, LM Studio, SillyTavern, KoboldCpp, Ollama), gestión de modelos MoE (activación de expertos), y uso de system prompts para controlar el razonamiento o mejorar la calidad de la generación. También incluye enlaces a herramientas complementarias como "AI Autocorrect" y guías para convertir modelos regulares en modelos de razonamiento.
+Las innovaciones que documenta no son de entrenamiento sino de inferencia: control de generación mediante system prompts, "model generation steering", activación selectiva de expertos en modelos MoE, y técnicas para convertir un modelo estándar en un modelo con razonamiento simulado mediante rol de sistema. Cita tres referencias arXiv (2007.14966, 2306.17806, 2210.15191) como base de algunas de las técnicas descritas.
 
 ## Capacidades
 
-- Guia completa de configuracion de samplers y parametros de generacion para modelos LLM.
-- Explicacion detallada de tipos de cuantizacion: IQ1_S, IQ2, Q4_K_M, Q5, Q8, F16, etc., con recomendaciones segun hardware y caso de uso.
-- Instrucciones para configurar system prompts en LM Studio, SillyTavern, Ollama y KoboldCpp.
-- Seccion dedicada a modelos MoE: como activar o desactivar expertos y ajustar el numero de expertos activos.
-- Guia para convertir modelos regulares en modelos de razonamiento/thinking mediante adaptadores y MergeKit.
-- Trucos para corregir "gibberish" (texto sin sentido) en cuantizaciones bajas.
-- Recomendaciones para mejorar la coherencia, el seguimiento de instrucciones y la calidad de la generacion en role-play y chat.
-- Enlaces a software complementario: AI Autocorrect, Auto Creative Enhancement y Low Quant Optimization.
+- Guía de selección de cuantizaciones: compara IQ frente a Q, y explica cuándo usar imatrix o neo imatrix según el modelo y el hardware.
+- Configuración de samplers y parámetros: valores recomendados y ajustes avanzados para mejorar coherencia y seguimiento de instrucciones.
+- Corrección de salidas incoherentes: procedimientos para diagnosticar y corregir "gibberish" en modelos cuantizados.
+- Activación y control de modo razonamiento: instrucciones para habilitar razonamiento mediante system prompts en modelos que lo soportan, con etiquetas think.
+- Gestión de modelos MoE: cómo ajustar el número de expertos activos en distintas aplicaciones.
+- Guías por aplicación: instrucciones específicas para llama.cpp server, LM Studio, SillyTavern, KoboldCpp, Ollama, text-generation-webui y Backyard.
+- Referencias cruzadas a otros documentos del autor sobre autocorrección, modelos de razonamiento y configuración de system prompts.
+- No incluye capacidades de generación propias: no hay inferencia asociada al repositorio.
 
 ## Casos de uso
 
-- Optimizacion de modelos locales en hardware limitado: un desarrollador con una GPU de 8 GB puede usar la guia para seleccionar la cuantizacion adecuada (por ejemplo, Q4_K_M) y ajustar los samplers para mantener coherencia sin sacrificar velocidad.
-- Configuracion de servidores de inferencia: la seccion sobre llama.cpp server y text-generation-webui permite a equipos de produccion ajustar parametros como contexto, batch size y samplers para maximizar throughput.
-- Ajuste de modelos para role-play y narrativa: usuarios de SillyTavern pueden aplicar las recomendaciones de samplers (temperature, repetition penalty) para obtener respuestas mas creativas y menos repetitivas.
-- Activacion de modo razonamiento en modelos estandar: investigadores pueden seguir las instrucciones para convertir un modelo base en un modelo de razonamiento usando adaptadores y MergeKit, sin necesidad de reentrenar.
-- Gestion de modelos MoE en produccion: la guia explica como controlar el numero de expertos activos en modelos como Mixtral, permitiendo equilibrar rendimiento y consumo de memoria.
-- Correccion de problemas de generacion en cuantizaciones bajas: desarrolladores que despliegan modelos en dispositivos edge pueden aplicar los "fixes" para evitar texto incoherente o "gibberish".
-- Evaluacion comparativa de cuantizaciones: la guia ayuda a decidir entre IQ y Q quants segun la tarea, documentando diferencias de calidad y velocidad.
+- Puesta a punto de inferencia local: un desarrollador que ejecuta un GGUF en llama.cpp puede consultar la guía para elegir entre IQ y Q y fijar samplers que reduzcan incoherencias.
+- Despliegue en LM Studio o KoboldCpp: la guía detalla dónde introducir system prompts y cómo configurar parámetros en cada frontend, útil para estandarizar entornos de pruebas.
+- Role-play y generación creativa: los ajustes de samplers y coherencia están orientados a mejorar la calidad en conversaciones largas en SillyTavern.
+- Activación de razonamiento en modelos estándar: un equipo puede usar los system prompts documentados para simular razonamiento paso a paso sin cambiar de modelo.
+- Optimización de modelos MoE: ajustar el número de expertos activos para equilibrar calidad y consumo de VRAM en Mixtral y similares.
+- Diagnóstico de calidad tras cuantizar: cuando un modelo cuantizado produce salidas degradadas, la guía ofrece pautas para identificar si el problema es de cuantización, sampler o prompt.
+- Formación interna: material de referencia para equipos que necesitan documentar configuraciones reproducibles de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La guia no incluye metricas cuantitativas de rendimiento, sino recomendaciones cualitativas basadas en la experiencia del autor y la comunidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No aplica directamente, ya que no es un modelo. Sin embargo, la guia proporciona recomendaciones de hardware para ejecutar modelos cuantizados:
-
-- Explica que cuantizaciones como Q4_K_M o Q5_K_M son adecuadas para GPUs consumer de 8-12 GB (RTX 3060, RTX 4070).
-- Para cuantizaciones mas bajas (IQ2, IQ1) sugiere que pueden ejecutarse en CPU o GPUs con menos de 6 GB.
-- Recomienda el uso de llama.cpp y LM Studio para inferencia en CPU/GPU mixta, y vLLM o TGI para despliegue en servidores con multiples GPUs.
-- No proporciona cifras de latencia o throughput especificas.
+- No aplica al repositorio en sí: no contiene pesos ni requiere GPU para su consulta.
+- La guía cubre configuraciones para GPU consumer y de servidor, así como ejecución en CPU mediante llama.cpp.
+- Los requisitos concretos dependen del modelo y la cuantización sobre los que se apliquen las recomendaciones (no especificados en el repositorio).
+- Herramientas de despliegue mencionadas: llama.cpp server, LM Studio, KoboldCpp, Ollama, text-generation-webui, SillyTavern, Backyard.
+- Latencia y throughput: no disponibles (dependen del modelo objetivo).
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo, por lo que no existe una comparativa directa con otros modelos. Como guia, podria compararse con documentacion oficial de herramientas como llama.cpp o LM Studio, pero no se dispone de datos para establecer una comparacion estructurada.
+| Repositorio | Tipo | Contenido | Licencia | Utilidad |
+|---|---|---|---|---|
+| DavidAU/Maximizing-Model-Performance... | Documentación | Guía de samplers, cuantizaciones y parámetros | Apache 2.0 | Referencia práctica para inferencia local |
+| DavidAU/How-To-Use-Reasoning-Thinking-Models-and-Create-Them | Documentación | Guía de modelos de razonamiento y adaptadores | Apache 2.0 | Complementaria para modo thinking |
+| DavidAU/How-To-Set-and-Manage-MOE-Mix-of-Experts-Model-Activation-of-Experts | Documentación | Gestión de expertos en MoE | Apache 2.0 | Complementaria para modelos MoE |
+
+No se dispone de comparación con guías equivalentes de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos ni arquitectura, por lo que no puede utilizarse para inferencia directa.
-- Contenido en ingles: aunque la ficha esta en castellano, el documento original esta escrito en ingles, lo que puede limitar su accesibilidad.
-- Basado en experiencia comunitaria: las recomendaciones son subjetivas y pueden no funcionar igual en todos los modelos o versiones de software.
-- Posible obsolescencia: la guia se actualizo por ultima vez en julio de 2025, pero las herramientas y modelos evolucionan rapidamente; algunas configuraciones pueden quedar desactualizadas.
-- Sin garantias: al ser un documento no oficial, no hay soporte ni validacion cientifica de las afirmaciones.
-- Riesgo de malas practicas: seguir las recomendaciones sin entender los fundamentos puede llevar a configuraciones suboptimas o a un rendimiento degradado.
+- No es un modelo: no puede descargarse ni ejecutarse como tal; su valor es exclusivamente documental.
+- Las recomendaciones son heurísticas del autor y pueden no generalizar a todos los modelos o versiones de software.
+- Parte del contenido enlaza a otros repositorios del mismo autor, con posible dependencia de su mantenimiento.
+- La model card incluye HTML y formato promocional; conviene extraer solo el contenido técnico.
+- No hay validación independiente de los ajustes recomendados ni benchmarks que respalden las afirmaciones de mejora.
+- Licencia Apache 2.0 permite uso comercial del texto, pero no otorga derechos sobre los modelos de terceros a los que hace referencia.
+- La documentación está en inglés y puede quedar desactualizada respecto a nuevas versiones de llama.cpp o frontends.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/DavidAU/Maximizing-Model-Performance-All-Quants-Types-And-Full-Precision-by-Samplers_Parameters
-- Ficha en aimodels.fyi: https://www.aimodels.fyi/models/huggingFace/maximizing-model-performance-all-quants-types-and-full-precision-by-samplers-parameters-davidau
-- Ficha en modelindex.dev: https://modelindex.dev/models/DavidAU/Maximizing-Model-Performance-All-Quants-Types-And-Full-Precision-by-Samplers_Parameters
-- Herramienta complementaria AI Autocorrect: https://huggingface.co/DavidAU/AI_Autocorrect__Auto-Creative-Enhancement__Auto-Low-Quant-Optimization__gguf-exl2-hqq-SOFTWARE
-- Guia de modelos de razonamiento: https://huggingface.co/DavidAU/How-To-Use-Reasoning-Thinking-Models-and-Create-Them
-- Guia de gestion de MoE: https://huggingface.co/DavidAU/How-To-Set-and-Manage-MOE-Mix-of-Experts-Model-Activation-of-Experts
+- Repositorio principal: https://huggingface.co/DavidAU/Maximizing-Model-Performance-All-Quants-Types-And-Full-Precision-by-Samplers_Parameters
+- Perfil del autor: https://huggingface.co/DavidAU
+- Colecciones del autor: https://huggingface.co/DavidAU/collections
+- FAQs y soporte: https://huggingface.co/DavidAU/support
+- Documento sobre autocorrección y optimización de cuantizaciones bajas: https://huggingface.co/DavidAU/AI_Autocorrect__Auto-Creative-Enhancement__Auto-Low-Quant-Optimization__gguf-exl2-hqq-SOFTWARE
+- Documento sobre modelos de razonamiento: https://huggingface.co/DavidAU/How-To-Use-Reasoning-Thinking-Models-and-Create-Them
+- Documento sobre activación de expertos MoE: https://huggingface.co/DavidAU/How-To-Set-and-Manage-MOE-Mix-of-Experts-Model-Activation-of-Experts
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ollama (README con system message): https://github.com/ollama/ollama/blob/main/README.md
+- Paper arXiv 2007.14966: https://arxiv.org/abs/2007.14966
+- Paper arXiv 2306.17806: https://arxiv.org/abs/2306.17806
+- Paper arXiv 2210.15191: https://arxiv.org/abs/2210.15191

@@ -2,93 +2,88 @@
 
 ## Resumen
 
-Gemma 4 26B (A4B) es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por Google, derivado de la misma investigación y tecnología empleadas en los modelos Gemini. Esta ficha concreta, publicada por la comunidad `litert-community`, no es el modelo original en formato de pesos estándar, sino una versión cuantizada y empaquetada en formato `.litertlm` para su ejecución en el runtime LiteRT-LM de Google, orientado a despliegue local en web y escritorio. El modelo base es `google/gemma-4-26B-A4B-it`, la variante instruida (chat) de 26 mil millones de parámetros totales con 4 mil millones de parámetros activos por token.
+Gemma 4 26B-A4B-it en formato LiteRT-LM es la distribucion optimizada para despliegue en dispositivo (desktop y web) del modelo multimodal de Google `google/gemma-4-26B-A4B-it`. Se trata de un modelo de arquitectura mixta de expertos (MoE) de 26.000 millones de parametros totales con aproximadamente 4.000 millones de parametros activos por token (de ahi el sufijo A4B), disenado para ejecutarse localmente sin conexion a internet en equipos de sobremesa con GPU dedicada o Apple Silicon.
 
-La relevancia de esta distribución radica en que permite ejecutar un modelo de 26B con activación dispersa directamente en hardware de consumo, sin necesidad de conexión a internet ni de infraestructura de servidor. LiteRT-LM es una capa de orquestación construida sobre LiteRT (el runtime multiplataforma de Google) que aporta aceleración por hardware mediante XNNPack para CPU y ML Drift para GPU, además de gestión de caché KV, plantillas de prompt y soporte de function calling. Es la misma pila tecnológica que alimenta la aplicación de demostración Google AI Edge Gallery.
+El repositorio lo mantiene la comunidad `litert-community` y empaqueta los pesos en el formato `.litertlm`, propio del framework LiteRT-LM de Google, que actua como capa de orquestacion sobre el runtime LiteRT (XNNPack para CPU, ML Drift para GPU y TensorRT-RTX para GPUs NVIDIA). La cuantizacion es QAT con pesos int4 por bloques y activaciones en coma flotante, lo que reduce el fichero unificado a 16,9 GB.
 
-El modelo se distribuye como una cuantización QAT (quantization-aware training) con pesos int4 por bloques y activaciones en coma flotante, optimizada específicamente para GPU. El repositorio ocupa 104,1 GB, aunque el archivo del modelo en disco ronda los 16,4 GB según los benchmarks publicados. La versión actual de LiteRT-LM soporta texto y visión; la predicción multi-token se anuncia para una actualización futura.
+Su relevancia actual radica en que permite ejecutar un modelo de clase 26B MoE con vision y decodificacion especulativa Multi-Token Prediction (MTP) en hardware de consumo, manteniendo acceso privado a IA generativa sin dependencia de la nube. La licencia Apache 2.0 facilita su integracion comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer, basada en la familia Gemma 4 de Google |
-| Parámetros totales | 26 mil millones (26B) |
-| Parámetros activos | 4 mil millones (A4B) |
-| Longitud de contexto | Hasta 256k tokens (según la model card); benchmarks de escritorio realizados con 16.384 tokens |
-| Tipos de cuantización | QAT con pesos int4 por bloques y activaciones float (optimizada para GPU) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), multimodal (texto y vision) |
+| Parametros totales | 26.000 millones (aproximado, segun denominacion del modelo) |
+| Parametros activos | aproximadamente 4.000 millones por token (A4B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | QAT con pesos int4 por bloques y activaciones float |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM) |
+| Formato de pesos | `.litertlm` (LiteRT-LM); variantes unificada y GPU-especifica |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de mezcla de expertos (MoE) con 26 mil millones de parámetros totales y 4 mil millones activos por token, lo que permite un coste computacional por token comparable al de un modelo denso de 4B pese a disponer de la capacidad representacional de un modelo mucho mayor. Esta ficha es una conversión cuantizada del modelo base `google/gemma-4-26B-A4B-it`, por lo que las características de entrenamiento (composición del dataset, número de tokens, uso de RLHF o DPO) corresponden al modelo original de Google y no se detallan en la información disponible para esta distribución.
+El modelo subyacente es un transformer de mezcla de expertos con capacidad multimodal (texto e imagen) desarrollado por Google a partir de la misma investigacion que los modelos Gemini. La variante A4B activa aproximadamente 4.000 millones de parametros por token sobre un total de 26.000 millones, lo que equilibra calidad y coste computacional en inferencia. Los detalles sobre numero de tokens de entrenamiento, composicion del dataset y etapas de alineacion (RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
-La innovación técnica principal de este paquete es el formato `.litertlm` y su integración con LiteRT-LM, que añade capas especializadas de GenAI sobre el runtime LiteRT: gestión de caché KV, plantillas de prompt y function calling. La cuantización es de tipo QAT (quantization-aware training) con pesos int4 por bloques y activaciones en coma flotante, un esquema pensado para maximizar el rendimiento en GPU manteniendo la calidad. La versión actual soporta texto y visión; el soporte de predicción multi-token está anunciado pero no disponible todavía.
+La contribucion especifica de este repositorio es el empaquetado y la optimizacion para el runtime LiteRT-LM. Incluye dos innovaciones tecnicas destacables: por un lado, decodificacion especulativa Multi-Token Prediction (MTP) con modo `adaptive`, que especula tokens cuando resulta medido mas rapido que la decodificacion plana; por otro, un fichero unificado que selecciona backend en tiempo de ejecucion (TensorRT-RTX en GPUs NVIDIA RTX serie 30 o superior, Apple Metal via ML Drift en Apple Silicon). La cuantizacion QAT int4 por bloques con activaciones float preserva precision mientras reduce el peso a 16,9 GB.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional en modo instruido (sufijo `-it`).
-- Procesamiento de visión: la versión actual de LiteRT-LM soporta entrada de imágenes (requiere LiteRT-LM v0.19.1 o superior).
-- Soporte de function calling / tool calling, integrado en la capa LiteRT-LM.
-- Ejecución local sin conexión a internet, con privacidad de datos al no enviar información a servidores externos.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de razonamiento extendido (thinking mode): no disponible en la información proporcionada.
-- Predicción multi-token: anunciada para una actualización futura, no disponible en la versión actual.
+- Generacion de texto y razonamiento en conversaciones multi-turno.
+- Comprension de imagenes (vision) integrada en el mismo fichero de modelo.
+- Decodificacion especulativa MTP para acelerar la generacion.
+- Soporte de plantillas de prompt y function calling a traves de las APIs de LiteRT-LM.
+- Ejecucion totalmente local y offline, sin enviar datos a la nube.
+- Despliegue multiplataforma: Linux, Windows 11 (x64 y ARM64), macOS (Apple Silicon) y web mediante WebGPU.
+- Capacidades multilingues: no detalladas en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes de escritorio con privacidad: al ejecutarse íntegramente en local mediante LiteRT-LM, el modelo permite construir asistentes que procesan documentos y conversaciones sin enviar datos a la nube, adecuado para entornos con requisitos de confidencialidad.
-- Aplicaciones web en el navegador: la distribución incluye soporte para web (Chrome) con contexto de hasta 256k tokens, lo que permite desplegar funcionalidades de IA generativa directamente en el cliente sin backend.
-- Procesamiento de documentos con imágenes: gracias al soporte de visión, puede emplearse para extraer y razonar sobre información de capturas, formularios o diagramas en aplicaciones de escritorio.
-- Automatización con herramientas: el soporte de function calling permite integrar el modelo en flujos que invocan APIs o funciones locales, como agentes de escritorio que consultan el sistema de archivos o servicios internos.
-- Prototipado e investigación en edge computing: investigadores pueden evaluar el comportamiento de un MoE de 26B en hardware de consumo (RTX 4090, M4 Max) sin infraestructura de servidor, con throughput medido de 76-86 tokens/s en decodificación.
-- Demostraciones y formación: la existencia de una demo web en Hugging Face Spaces y de la app Google AI Edge Gallery facilita mostrar capacidades de IA generativa local en entornos educativos o de evaluación.
+- Asistente de escritorio privado: el modelo se ejecuta de forma local en un portatil o torre con GPU, gestionando conversaciones multi-turno sin enviar datos a servidores externos, lo que resulta adecuado para entornos con requisitos de confidencialidad.
+- Analisis de documentos e imagenes en local: gracias a la vision integrada, puede extraer informacion de capturas, diagramas o fotos sin conexion, util en auditoria o trabajo de campo.
+- Generacion de codigo asistida en el IDE: mediante function calling y las APIs de LiteRT-LM, puede integrarse en herramientas de desarrollo que necesiten autocompletado o explicacion de codigo sin latencia de red.
+- Prototipado rapido de aplicaciones de IA en navegador: la variante GPU con soporte WebGPU permite desplegar inferencia en el navegador para demos o productos web ligeros.
+- Automatizacion de tareas ofimaticas: redaccion, resumen y reescritura de textos ejecutados en el propio equipo, aprovechando la ventana de contexto del modelo para documentos de extension media.
+- Investigacion en eficiencia de inferencia: el formato LiteRT-LM y la decodificacion MTP lo convierten en una plataforma para medir rendimiento de cuantizacion int4 y aceleracion por hardware en GPUs de consumo.
+- Atencion al cliente en kioscos o dispositivos edge: al no requerir internet, puede desplegarse en terminales locales con GPU para responder consultas frecuentes de forma privada.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a rendimiento de inferencia (no a benchmarks de calidad como MMLU o HumanEval). Los benchmarks de escritorio se realizaron con 8.192 tokens de prefill y 512 de decodificación, contexto de 16.384 tokens, mediante LiteRT-LM CLI.
-
-| Dispositivo | Backend | Prefill (tokens/s) | Decode (tokens/s) | Tiempo de inicialización (s) | Tamaño del modelo (MB) |
-|---|---|---|---|---|---|
-| NVIDIA 4090 24 GB (Linux) | GPU | 4487 | 86 | 27,89 | 16392 |
-| MacBook Pro 2024 M4 Max 48 GB (macOS) | GPU | 1430 | 77 | 8,83 | 16392 |
-| NVIDIA 5080 16 GB (Windows) | GPU | 1676 | 76 | 35,40 | 16392 |
-
-En web (Chrome), con 1.024 tokens de prefill y 256 de decodificación y contexto de 1.280 tokens, la model card indica que el modelo puede soportar hasta 256k de contexto, pero los datos numéricos de esa tabla no están completos en la información disponible.
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 16,2 GB de memoria GPU en macOS (M4 Max) según la model card; el archivo del modelo ocupa unos 16,4 GB en disco.
-- GPU recomendadas y verificadas: NVIDIA RTX 4090 (24 GB), NVIDIA RTX 5080 (16 GB) y Apple M4 Max (48 GB unificada).
-- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más de VRAM (RTX 5080 verificado); en macOS con memoria unificada de 48 GB.
-- Requisito de software: LiteRT-LM v0.17.1 o superior en escritorio; v0.19.1 o superior para visión.
-- Opciones de despliegue: LiteRT-LM CLI en escritorio (Linux, macOS, Windows) y navegador Chrome para web. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: decodificación de 76-86 tokens/s en las GPU verificadas; prefill de 1.430 a 4.487 tokens/s según dispositivo; tiempo de inicialización entre 8,83 s (M4 Max) y 35,40 s (RTX 5080).
+- VRAM estimada: minimo 16 GB de VRAM para la variante unificada con TensorRT-RTX en GPUs NVIDIA RTX serie 30 o superior.
+- Tamano de fichero: 16,9 GB (unificada) y 16,4 GB (GPU-especifica), lo que condiciona la memoria disponible.
+- GPUs recomendadas: NVIDIA RTX serie 30 o superior (16 GB VRAM minimo) con TensorRT-RTX; Apple Silicon con aceleracion Metal; GPUs compatibles con WebGPU para la variante web.
+- Cabe en GPU de consumo: si, en modelos con al menos 16 GB de VRAM (por ejemplo, gamas altas de RTX 30/40 y equivalentes).
+- Opciones de despliegue: CLI de LiteRT-LM (`litert-lm run`), paquetes pip/uv (`litert-lm-nightly`, `ai-edge-litert-sdk-nvidia-nightly`), integracion con WebGPU en navegador y la app Google AI Edge Gallery.
+- Latencia y throughput: no disponibles; la decodificacion especulativa MTP con modo `adaptive` esta disenada para mejorar el throughput cuando se mide ventajosa.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de modelos alternativos comparables de la misma categoría (MoE de tamaño medio para edge) ni sus especificaciones, por lo que no es posible establecer una comparación rigurosa sin inventar datos.
+| Modelo | Parametros | Contexto | Formato / despliegue | Licencia |
+|---|---|---|---|---|
+| Gemma 4 26B-A4B-it (LiteRT-LM, este repo) | 26B totales / ~4B activos | no disponible | `.litertlm`, LiteRT-LM (desktop y web) | Apache 2.0 |
+| google/gemma-4-26B-A4B-it (original) | 26B totales / ~4B activos | no disponible | safetensors (Hugging Face) | Apache 2.0 |
+| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible |
+
+La comparacion con otras familias de modelos MoE de tamano similar no puede completarse con la informacion proporcionada; los datos de rendimiento de terceros no estan disponibles.
 
 ## Limitaciones y advertencias
 
-- La información sobre idiomas soportados no está disponible; no se puede garantizar un rendimiento multilingüe equilibrado.
-- Al ser una conversión cuantizada a int4, puede existir una degradación de calidad respecto al modelo base `google/gemma-4-26B-A4B-it` en tareas sensibles a la precisión numérica.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas en esta distribución.
-- La predicción multi-token no está disponible en la versión actual, lo que puede limitar el throughput en comparación con implementaciones futuras.
-- Dependencia de un runtime propietario de facto (LiteRT-LM) y de versiones mínimas concretas (v0.17.1 / v0.19.1), lo que restringe la portabilidad frente a formatos como GGUF.
-- El repositorio ocupa 104,1 GB, muy superior al tamaño del archivo del modelo, lo que puede complicar la descarga y el almacenamiento.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base de Google para uso comercial, ya que la model card enlaza a la ficha original.
-- No se documentan sesgos conocidos específicos en la información disponible.
+- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones especificas de fidelidad en esta informacion.
+- Sesgos conocidos: no documentados en la informacion disponible; deben evaluarse antes de uso en produccion.
+- Idiomas soportados no especificados; conviene validar el rendimiento en castellano antes de desplegar.
+- Longitud de contexto no declarada, lo que limita la planificacion de cargas con documentos largos.
+- La variante unificada con TensorRT-RTX, Apple Metal y MTP requiere la build nocturna `litert-lm-nightly` (Python 3.11 o superior) hasta la version estable v0.21.0; la variante GPU requiere v0.17.1 o superior (v0.19.1 para vision).
+- Dependencia del ecosistema LiteRT-LM: no es compatible directamente con vLLM, llama.cpp u Ollama, lo que restringe las opciones de integracion.
+- Requiere hardware con al menos 16 GB de VRAM para la ruta TensorRT-RTX; en equipos inferiores el rendimiento puede degradarse.
+- Licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base de Google.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/litert-community/gemma-4-26B-A4B-it-litert-lm
+- Repositorio Hugging Face: https://huggingface.co/litert-community/gemma-4-26B-A4B-it-litert-lm
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Documentación de LiteRT-LM: https://ai.google.dev/edge/litert-lm/overview
-- CLI de LiteRT-LM: https://ai.google.dev/edge/litert-lm/cli
-- Aplicaciones de ejemplo: https://github.com/google-ai-edge/litert-samples
-- Demo web en Hugging Face Spaces: https://huggingface.co/spaces/tylermullen/Gemma4
+- Documentacion de la CLI de LiteRT-LM: https://ai.google.dev/edge/litert-lm/cli
+- Documentacion de NVIDIA TensorRT-RTX: https://docs.nvidia.com/deeplearning/tensorrt-rtx/latest/index.html

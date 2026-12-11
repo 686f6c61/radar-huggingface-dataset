@@ -2,110 +2,116 @@
 
 ## Resumen
 
-`LegumMagister/nf4-grouped-gemm` no es un modelo de lenguaje, sino un kernel de Triton publicado en Hugging Face Hub bajo el mecanismo `kernels`. Implementa una multiplicacion matricial agrupada (grouped GEMM) para los expertos de una capa mixture-of-experts (MoE) manteniendo los pesos en formato NF4 de bitsandbytes, de modo que todos los expertos se ejecutan en un unico lanzamiento de kernel, igual que hace `torch._grouped_mm` con bf16.
+`nf4-grouped-gemm` es un kernel de Triton desarrollado por LegumMagister que resuelve un hueco concreto en la inferencia y el entrenamiento de modelos de mezcla de expertos (MoE) cuantizados en 4 bits. Concretamente, implementa una GEMM agrupada que multiplica los tokens de un lote por los expertos de una capa MoE cuyos pesos estan almacenados en el formato NF4 de bitsandbytes, ejecutando todos los expertos en un unico lanzamiento de kernel, de forma analoga a como `torch._grouped_mm` opera con bf16.
 
-El problema que resuelve es concreto: en A100 y H100 no existe un kernel agrupado nativo para NF4. Con `load_in_4bit`, transformers deja los pesos fusionados de los expertos en bf16, y recorrer los expertos uno a uno con bitsandbytes resulta muy lento. Este kernel almacena los expertos a aproximadamente 4,13 bits por peso (4 veces menos memoria que bf16) y los procesa en una sola invocacion agrupada, lo que reduce el coste frente al bucle por experto entre 3 y 14 veces.
+El problema que aborda es real: en A100 y H100 no existe un kernel agrupado nativo para NF4. Con `load_in_4bit`, transformers deja los pesos fusionados de los expertos en bf16, y recorrer los expertos uno a uno con bitsandbytes resulta lento. Este kernel almacena los expertos a aproximadamente 4,13 bits por peso (cuatro veces menos memoria que bf16) y los procesa en un solo lanzamiento agrupado, con un camino adaptativo que elige entre el kernel NF4 agrupado (para decodificacion, pocas filas por experto) y una desquantizacion en un solo lanzamiento seguida de `torch._grouped_mm` en bf16 (para prefill y entrenamiento).
 
-Es relevante porque cubre un hueco de infraestructura en el despliegue de modelos MoE cuantizados a 4 bits en GPUs Hopper y Ampere, donde NVFP4 solo esta disponible de forma nativa en Blackwell. El codigo se distribuye con licencia Apache 2.0 y se carga directamente desde el Hub mediante `kernels.get_kernel`.
+No es un modelo de lenguaje, sino una pieza de infraestructura orientada a acelerar modelos MoE cuantizados como Qwen3-30B-A3B o Beam-1.0-501B-A23B. Su relevancia radica en que reduce el coste de memoria de los expertos sin sacrificar el rendimiento en decodificacion, y en que ofrece una ruta de entrenamiento QLoRA con perdidas equivalentes a bitsandbytes y una mejora de throughput medible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Kernel Triton (grouped GEMM) para capas MoE con pesos NF4 |
-| Parametros totales | no disponible (no es un modelo) |
-| Parametros activos | no disponible (no es un modelo) |
+| Arquitectura | Kernel de computo (GEMM agrupada) en Triton para capas MoE; no es un modelo neuronal |
+| Parametros totales | no disponible (no aplica; es un kernel) |
+| Parametros activos | no disponible (no aplica) |
 | Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | NF4 de bitsandbytes con doble cuantizacion (indice de 4 bits, absmax de 8 bits por bloque de 64, escala FP32 por cada 256 absmax); aproximadamente 4,13 bits por peso |
+| Tipos de cuantizacion | NF4 de bitsandbytes (4 bits con absmax de 8 bits por cada 64 valores y escala FP32 por cada 256 absmax, doble cuantizacion); entrada en bf16 y fp16 |
 | Idiomas soportados | no disponible (no aplica) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | bytes NF4 de bitsandbytes, compatibles bit a bit con `bitsandbytes.functional.dequantize_4bit`; entrada y salida en bf16/fp16 |
+| Formato de pesos | Compatible con los bytes NF4 de bitsandbytes; entrada `[E, N, K]` en bf16; salida bf16 |
 
 ## Arquitectura y entrenamiento
 
-El componente es un kernel escrito en Triton que implementa `out[filas del experto e] = x[filas de e] @ W[e].T` para un tensor de pesos `[E, N, K]`. La decodificacion NF4 se hace en registros: cada tile de 64 elementos en la dimension K se desempaqueta, se consulta en una tabla de 16 cuantiles de una normal y se alimenta a los tensor cores bf16 mediante `tl.dot`. Las escalas por bloque se precalculan una vez en FP32, exactamente como las calcula bitsandbytes.
+El repositorio implementa un kernel de Triton con dos rutas internas. En decodificacion (hasta aproximadamente 4 filas por experto) usa un programa por experto, tile en N y particion en K (split-K) con acumulacion atomica en fp32 y sin mapa de tiles. En prefill emplea tiles de 16 a 128 filas de un mismo experto, localizados dentro del kernel mediante busqueda binaria sobre el recuento de tiles por experto, sin sincronizacion con el host. En ambas rutas, cada tile de K de 64 elementos se descomprime y se resuelve por tabla en registros antes de alimentar los tensor cores bf16 mediante `tl.dot`.
 
-Dispone de dos rutas segun el regimen de inferencia. En decodificacion (pocas filas por experto) lanza un programa por experto, tile de N y slice de K con split-K y acumulacion atomica en fp32, sin tile map. En prefill usa tiles de 16 a 128 filas de un mismo experto, localizados dentro del kernel mediante busqueda binaria sobre el conteo de tiles por experto, sin sincronizacion con el host. La API expone `NF4Weights(experts)` para cuantizar y `nf4_grouped_mm(x, offsets, w)`, donde `offsets` son las filas acumuladas por experto.
+El formato de pesos es el NF4 nativo de bitsandbytes: un indice de 4 bits sobre 16 cuantiles de una normal, un absmax de 8 bits por cada 64 valores y una escala FP32 por cada 256 absmax. Las escalas por bloque se precalculan una vez en FP32 exactamente como lo hace bitsandbytes, de modo que `w.dequantize()` es identico bit a bit a `bitsandbytes.functional.dequantize_4bit`. La funcion `nf4_dequantize` realiza un unico lanzamiento de Triton sobre toda la pila empaquetada, con 4096 bytes por programa y la misma aritmetica que el kernel.
 
-No hay entrenamiento implicado: es infraestructura de inferencia. La validacion de correccion compara contra `dequantize_4bit` seguido de matmul bf16, con expertos desiguales y vacios, N y K no multiplos del tile, entradas bf16 y fp16, cada caso ejecutado dos veces; el peor error relativo es 3,5e-3 (redondeo bf16) y los valores desquantizados son identicos bit a bit a los de bitsandbytes.
+No hay datos de entrenamiento en el sentido de un modelo; el entrenamiento relevante es el soporte de QLoRA: `nf4_moe_mm` proporciona el gradiente de la entrada a traves de la misma desquantizacion, manteniendo los pesos NF4 congelados, como en QLoRA. La validacion de correccion compara contra `dequantize_4bit` seguido de matmul bf16 en expertos desiguales y vacios, con N y K no multiplos del tile, entradas bf16 y fp16 y cada caso ejecutado dos veces; el peor error relativo es 3,5e-3 (redondeo bf16) y los valores desquantizados son identicos bit a bit a los de bitsandbytes.
 
 ## Capacidades
 
-- Multiplicacion agrupada de tokens por expertos MoE con pesos NF4 en un unico lanzamiento de kernel.
-- Compatibilidad bit a bit con el formato NF4 de bitsandbytes, lo que permite reutilizar pesos ya cuantizados con `quantize_4bit`.
-- Soporte de expertos con distinto numero de filas, incluidos expertos vacios.
-- Soporte de dimensiones N y K no multiplas del tile.
+- GEMM agrupada de tokens por expertos MoE con pesos en NF4, todos los expertos en un unico lanzamiento.
+- Ruta adaptativa `nf4_moe_mm`: kernel NF4 agrupado para decodificacion (hasta unas 4 filas por experto) y desquantizacion en un lanzamiento mas `torch._grouped_mm` en bf16 para lotes mayores.
+- Desquantizacion completa de la pila de expertos en un solo lanzamiento (`nf4_dequantize`), devolviendo `[E, N, K]` en bf16.
+- Soporte de autograd para el gradiente de la entrada (pesos NF4 congelados, estilo QLoRA).
+- Compatibilidad bit a bit con el formato NF4 de bitsandbytes para los pesos y las escalas.
+- Soporte de expertos desiguales y vacios, y de dimensiones N y K no multiplos del tile.
 - Soporte de entradas en bf16 y fp16.
-- Dos rutas especializadas: decodificacion (split-K con acumulacion atomica fp32) y prefill (tiles de 16 a 128 filas con busqueda binaria en kernel).
-- Carga directa desde el Hub mediante `kernels.get_kernel("LegumMagister/nf4-grouped-gemm")`.
-- No incluye generacion de texto, vision, audio, tool calling ni razonamiento: es un operador de bajo nivel.
+- Distribucion mediante `kernels.get_kernel` de Hugging Face.
 
 ## Casos de uso
 
-- Despliegue de modelos MoE cuantizados a 4 bits en A100 y H100: sustituye el bucle por experto de bitsandbytes en la proyeccion de expertos, con una reduccion de memoria de aproximadamente 4 veces respecto a bf16 y una aceleracion de 3 a 14 veces frente al enfoque secuencial.
-- Servicio de inferencia con Qwen3-30B-A3B u otras arquitecturas de 128 expertos y top-8: el kernel esta ajustado a las formas de experto de ese modelo (gate_up 128 x 1536 x 2048 y down 128 x 2048 x 768), por lo que se puede integrar directamente en la ruta de expertos de un servidor tipo vLLM o TGI que soporte kernels personalizados.
-- Reduccion de huella de VRAM en GPUs de 80 GB: al almacenar los expertos a 4,13 bits por peso, permite alojar modelos MoE que en bf16 no caben o libera memoria para cache KV y mayor batch.
-- Decodificacion interactiva de baja latencia: la ruta de decodificacion (1 a 8 tokens por experto) mantiene tiempos de 0,042 a 0,245 ms por proyeccion, adecuados para generacion token a token.
-- Prefill de lote medio: con 64 a 512 tokens por experto el kernel tarda entre 0,303 y 1,112 ms por proyeccion, lo que lo hace util en procesamiento por lotes de prompts.
-- Investigacion en cuantizacion de MoE: sirve como referencia de implementacion y como banco de pruebas para comparar estrategias de layout de pesos y pipelining de cargas antes de portar a Marlin o FLUTE.
-- Prototipado de kernels en Triton: el codigo y los tests de correccion (`tests/test_and_benchmark.py`) sirven de base para experimentos con otras precisiones o formas de tile.
+- Inferencia de modelos MoE cuantizados en 4 bits en A100 y H100: el kernel cubre el hueco entre el bf16 agrupado nativo y el NVFP4 nativo de Blackwell, permitiendo servir modelos como Qwen3-30B-A3B con expertos en NF4 en una sola GPU.
+- Decodificacion interactiva de baja latencia: con pocas filas por experto, el kernel agrupado lee solo los pesos de 4 bits de los expertos con tokens y supera en 2 a 7 veces a la alternativa de desquantizar y agrupar, lo que reduce el tiempo por token en generacion.
+- Servicio de chat con contexto largo: al mantener los expertos a unos 4,13 bits por peso, se libera memoria para la cache KV y se pueden sostener ventanas de contexto mayores en el mismo hardware.
+- Ajuste fino QLoRA de modelos MoE: la ruta de entrenamiento con desquantizacion en un lanzamiento mas GEMM bf16 agrupada reduce el bloque de expertos de 36,3 ms a 23,0 ms por capa y eleva el throughput de 3.870 a 4.390 tokens por segundo en 4x H100 con paralelismo de expertos.
+- Integracion en pipelines de transformers con `load_in_4bit`: sustituye el bucle experto a experto por bitsandbytes, que es de 6 a 16 veces mas lento en todos los tamanos medidos.
+- Investigacion sobre cuantizacion de MoE: sirve como referencia reproducible para comparar estrategias de desquantizacion, layouts de tensor cores y esquemas de escalas por bloque en hardware Ampere y Hopper.
+- Prototipado de kernels: su implementacion con split-K, acumulacion atomica y busqueda binaria de tiles en el kernel es un ejemplo practico para desarrollar variantes tipo Marlin o FLUTE.
 
 ## Benchmarks y rendimiento
 
-Medido en una NVIDIA H100 80GB HBM3 con las formas de experto de Qwen3-30B-A3B (128 expertos, top-8). Tiempos en milisegundos por proyeccion:
+Medidos en una NVIDIA H100 80GB HBM3 con las formas de experto de Qwen3-30B-A3B (128 expertos, top-8), en milisegundos por proyeccion.
 
-| Proyeccion | Tokens | bf16 grouped | bnb, experto a experto | NF4 grouped | vs bf16 | vs bnb |
-|---|---|---|---|---|---|---|
-| gate_up 128 x 1536 x 2048 | 1 | 0,033 | 0,389 | 0,061 | 0,54x | 6,4x |
-| gate_up 128 x 1536 x 2048 | 8 | 0,110 | 1,867 | 0,245 | 0,45x | 7,6x |
-| gate_up 128 x 1536 x 2048 | 64 | 0,230 | 4,512 | 0,521 | 0,44x | 8,7x |
-| gate_up 128 x 1536 x 2048 | 512 | 0,300 | 5,859 | 1,112 | 0,27x | 5,3x |
-| gate_up 128 x 1536 x 2048 | 4096 | 0,530 | 5,362 | 2,007 | 0,26x | 2,7x |
-| down 128 x 2048 x 768 | 1 | 0,024 | 0,385 | 0,042 | 0,57x | 9,2x |
-| down 128 x 2048 x 768 | 8 | 0,067 | 1,634 | 0,121 | 0,55x | 13,5x |
-| down 128 x 2048 x 768 | 64 | 0,141 | 4,198 | 0,303 | 0,46x | 13,9x |
-| down 128 x 2048 x 768 | 512 | 0,164 | 5,138 | 0,578 | 0,28x | 8,9x |
-| down 128 x 2048 x 768 | 4096 | 0,297 | 5,273 | 1,053 | 0,28x | 5,0x |
+| Proyeccion | Tokens | bf16 agrupado | bnb, experto a experto | Kernel NF4 agrupado | Desempaquetar + agrupar | nf4_moe_mm | nf4_moe_mm fwd+bwd |
+|---|---|---|---|---|---|---|---|
+| gate_up 128 x 1536 x 2048 | 1 | 0,033 | 0,357 | 0,062 | 0,414 | 0,061 | 0,483 |
+| | 8 | 0,116 | 2,251 | 0,263 | 0,502 | 0,263 | 0,766 |
+| | 64 | 0,238 | 4,458 | 0,586 | 0,625 | 0,582 | 1,214 |
+| | 512 | 0,300 | 5,660 | 1,111 | 0,682 | 0,691 | 1,404 |
+| | 4096 | 0,532 | 5,968 | 2,020 | 0,916 | 0,943 | 2,014 |
+| down 128 x 2048 x 768 | 1 | 0,022 | 0,384 | 0,044 | 0,217 | 0,045 | 0,271 |
+| | 8 | 0,076 | 2,056 | 0,140 | 0,268 | 0,141 | 0,410 |
+| | 64 | 0,141 | 4,541 | 0,303 | 0,333 | 0,303 | 0,637 |
+| | 512 | 0,165 | 5,650 | 0,578 | 0,362 | 0,360 | 0,729 |
+| | 4096 | 0,297 | 5,817 | 1,046 | 0,489 | 0,491 | 1,025 |
 
-El propio autor indica que el kernel aun no supera a bf16: lee pesos a 110-330 GB/s frente a los 3,35 TB/s del H100, porque las cargas no estan suficientemente pipelined. La siguiente iteracion prevista es un enfoque estilo Marlin/FLUTE con copias asincronas y layout de pesos precalculado offline para los tensor cores.
+Entrenamiento QLoRA con Beam-1.0-501B-A23B en 4x H100, paralelismo de expertos (64 expertos por GPU, unas 512 filas por experto), LoRA r16 en atencion y MLP densos, gradient checkpointing y 4k tokens por GPU:
+
+| Metrica | bitsandbytes | Este formato + desquantizacion en un lanzamiento (+ SwiGLU Triton fusionado) |
+|---|---|---|
+| Bloque de expertos MoE, forward + recomputo + backward, una capa | 36,3 ms | 23,0 ms (1,58x) |
+| Paso de entrenamiento completo, 52 capas | 4,23 s | 3,73 s (1,13x) |
+| Throughput | 3.870 tok/s | 4.390 tok/s |
+| Memoria pico por GPU | 73,3 GiB | 74,8 GiB (escalas por bloque en bf16) |
+
+Observaciones del autor: en decodificacion (hasta unas 4 filas por experto) el kernel agrupado gana por 2 a 7 veces a desempaquetar y agrupar; en prefill y entrenamiento (32 filas o mas por experto) gana desempaquetar y agrupar, hasta 2,1 veces, porque escribir los pesos bf16 una vez cuesta menos que desempaquetarlos de nuevo por cada tile de filas. El kernel lee pesos a 110-330 GB/s frente a los 3,35 TB/s del H100, por lo que una version estilo Marlin o FLUTE (copias asincronas y layout offline para tensor cores) seria necesaria para ganar en ese rango. Frente a ejecutar bitsandbytes experto a experto, `nf4_moe_mm` es de 6 a 16 veces mas rapido en todos los tamanos.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA con tensor cores bf16; el benchmark de referencia se hizo en una H100 80GB HBM3.
-- VRAM: depende del modelo MoE al que se aplique, no del kernel. Los pesos de los expertos ocupan aproximadamente una cuarta parte que en bf16 (4,13 bits por peso).
-- GPUs objetivo segun el autor: A100 y H100, donde no existe alternativa nativa agrupada para NF4. En Blackwell existe NVFP4 nativo.
-- No se documenta compatibilidad con GPUs de consumo (RTX 4090, etc.); no disponible.
-- Despliegue: se carga con `kernels.get_kernel` desde el Hub y se invoca como operador dentro de un runtime de PyTorch. No se documenta integracion con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 0,042-0,061 ms por proyeccion con 1 token; 1,053-2,007 ms con 4096 tokens (H100, formas indicadas).
-- Ancho de banda efectivo de lectura de pesos: 110-330 GB/s, muy por debajo del pico del H100.
+- VRAM: no aplica como modelo; el ahorro es de aproximadamente 4,13 bits por peso de experto frente a bf16, es decir, unas 4 veces menos memoria para el bloque de expertos.
+- GPU validadas: NVIDIA H100 80GB HBM3 para los benchmarks; el autor situa el objetivo en A100 y H100, donde no hay NF4 nativo.
+- GPU no soportadas de forma nativa: Blackwell dispone de NVFP4 nativo, lo que reduce el interes de esta ruta.
+- Cabe en GPU de consumo: no disponible; no se han publicado mediciones en RTX 4090 u otras GPU consumer.
+- Despliegue: se obtiene con `kernels.get_kernel("LegumMagister/nf4-grouped-gemm")`; se integra con pesos generados por `bitsandbytes.functional.quantize_4bit` y con el ecosistema transformers.
+- Throughput medido en entrenamiento: 4.390 tok/s en 4x H100 con Beam-1.0-501B-A23B.
+- Latencia: 0,061 ms por proyeccion gate_up con 1 token y 0,045 ms en down, en H100.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Tipo | Precision de pesos | Ejecucion agrupada | Memoria de expertos | Licencia |
+| Alternativa | Tipo | Cuantizacion | Rendimiento relativo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `LegumMagister/nf4-grouped-gemm` | Kernel Triton | NF4 (~4,13 bits) | Si, un lanzamiento | ~4x menor que bf16 | Apache 2.0 |
-| `torch._grouped_mm` | Kernel nativo PyTorch | bf16 | Si | Referencia (1x) | BSD (PyTorch) |
-| bitsandbytes NF4 experto a experto | Bucle Python + kernels bnb | NF4 | No | ~4x menor que bf16 | MIT |
-| NVFP4 nativo (Blackwell) | Kernel nativo de hardware | FP4 | Si | Menor que bf16 | no disponible |
-
-Frente a `torch._grouped_mm` en bf16, este kernel es entre 0,26x y 0,57x la velocidad pero usa una cuarta parte de la memoria. Frente al bucle de bitsandbytes, es entre 2,7x y 13,9x mas rapido. Frente a NVFP4 nativo, no hay datos comparativos publicados.
+| `torch._grouped_mm` en bf16 | Kernel nativo agrupado | bf16 (16 bits por peso) | Mas rapido en prefill y lotes grandes (0,532 frente a 0,943 ms con 4096 tokens en gate_up); mas lento en decodificacion con 1 token (0,033 frente a 0,061 ms) y usa 4 veces mas memoria | Nativa en PyTorch | Incluida en PyTorch |
+| bitsandbytes experto a experto | Bucle de desquantizacion NF4 | NF4 | De 6 a 16 veces mas lento que `nf4_moe_mm` en todos los tamanos (0,357 frente a 0,061 ms con 1 token) | Apache 2.0 | Ampliamente disponible |
+| NVFP4 nativo en Blackwell | Kernel nativo de 4 bits | NVFP4 | No disponible en la informacion proporcionada | No disponible | Solo en Blackwell |
+| Marlin / FLUTE | Kernels de cuantizacion para tensor cores | 4 bits con layout offline | No medido en este repositorio; el autor los cita como la via para ganar en prefill | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No supera a bf16 en velocidad: el autor lo reconoce explicitamente y atribuye la brecha al pipelining insuficiente de las cargas de pesos.
-- Solo se han publicado mediciones en H100; no hay datos para A100, aunque el autor la menciona como GPU objetivo.
-- Requiere que los pesos esten en el formato NF4 de bitsandbytes y que los tokens esten ordenados por experto con offsets acumulados; la integracion en un runtime existente exige adaptar el enrutamiento.
-- No es un modelo: no genera texto ni tiene capacidades cognitivas, por lo que no aplican sesgos, alucinacion ni limitaciones de idioma. Cualquier evaluacion de calidad debe hacerse sobre el modelo MoE subyacente.
-- Sin descargas ni likes en el momento de la consulta y creado en 2026-11-05; madurez y mantenimiento no verificables.
-- No se documenta soporte para GPUs de consumo ni para precisiones distintas de bf16/fp16 en la entrada.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre los pesos NF4 subyacentes depende de la licencia del modelo original.
-- No hay informacion sobre latencia en produccion con concurrencia, ni sobre comportamiento con expertos desbalanceados a gran escala.
+- No es un modelo de lenguaje: no genera texto ni tiene capacidades cognitivas; es exclusivamente un kernel de computo.
+- En prefill y entrenamiento con 32 filas o mas por experto, la ruta del kernel NF4 pierde frente a desempaquetar y agrupar (hasta 2,1 veces), por lo que `nf4_moe_mm` cambia de ruta segun el tamano de lote.
+- El ancho de banda de lectura de pesos del kernel (110-330 GB/s) esta muy por debajo de los 3,35 TB/s del H100; sin copias asincronas y layout offline para tensor cores no compite en el rango de prefill.
+- La mejora de 1,58x en el bloque de expertos incluye un SwiGLU Triton fusionado que no forma parte de este repositorio; la desquantizacion en un lanzamiento por si sola aporta 1,28x.
+- El uso de escalas por bloque en bf16 para ahorrar memoria rompe la equivalencia bit a bit con bitsandbytes; `NF4Weights` las mantiene en FP32 para garantizarla.
+- Solo se han publicado mediciones en H100; no hay datos de latencia ni de correccion en A100, RTX 4090 u otras GPU.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que su madurez y soporte comunitario son limitados.
+- La licencia Apache 2.0 permite uso comercial, pero no se ofrece garantia alguna sobre el comportamiento en produccion.
+- Al ser un kernel de bajo nivel, errores en los offsets acumulados por experto o en el orden de los tokens pueden producir resultados silenciosamente incorrectos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LegumMagister/nf4-grouped-gemm
-- Repositorio de kernels de Hugging Face (mecanismo `kernels`): https://github.com/huggingface/kernels
-- bitsandbytes: https://github.com/bitsandbytes-foundation/bitsandbytes
-- Triton: https://github.com/triton-lang/triton
-- Paper de NF4 (QLoRA): https://arxiv.org/abs/2305.14314
-- Marlin (referencia de kernels 4-bit para tensor cores): https://github.com/IST-DASLab/marlin
+- Tests y benchmarks citados en la model card: `tests/test_and_benchmark.py` del repositorio
+- bitsandbytes (formato NF4 y `dequantize_4bit`): no disponible en la informacion proporcionada
+- Paper, blog o demo adicionales: no disponible en la informacion proporcionada

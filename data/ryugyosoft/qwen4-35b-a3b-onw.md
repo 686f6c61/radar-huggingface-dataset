@@ -2,98 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-onw es una conversión del modelo Qwen/Qwen4-35B-A3B de Alibaba Cloud, realizada por el usuario ryugyosoft, para ejecutarse exclusivamente sobre la NPU integrada de los procesadores Intel Core Ultra mediante el motor onw. El modelo original es un transformer híbrido de tipo MoE con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, que combina 30 capas de Gated DeltaNet con 10 capas de atención con compuertas, 256 expertos (8 activos más un experto compartido), hyper-connections de cuatro flujos residuales y embeddings de n-gramas. La conversión preserva la modalidad texto e imagen (pipeline image-text-to-text) y se distribuye en formato OpenVINO con grafos precompilados para NPU.
+Qwen4-35B-A3B-onw es una conversión del modelo Qwen4-35B-A3B de Alibaba Cloud (Qwen) al formato del motor onw, un runtime que permite ejecutar LLM exclusivamente sobre la NPU integrada de los procesadores Intel Core Ultra. El modelo resultante mantiene la arquitectura MoE original (35B parámetros totales, unos 3B activos por token) y añade soporte multimodal texto-imagen, pero sus pesos y grafos de computación están recompilados para el acelerador neuronal de Intel, no para GPU.
 
-La relevancia de esta ficha reside en que demuestra la viabilidad de ejecutar un modelo multimodal de 35B parámetros en hardware de consumo sin GPU dedicada, apoyándose únicamente en la NPU de Intel. El repositorio ocupa 31,1 GB e incluye los pesos cuantizados, los 41 segmentos de grafo para NPU, la capa MTP de predicción especulativa, la tabla de embeddings de n-gramas y el encoder visual. El modelo base es de diciembre de 2026 y la conversión se publicó el 5 de diciembre de 2026.
+La relevancia de esta ficha es doble: por un lado documenta un ejemplo poco habitual de despliegue de un MoE de gran tamaño sobre hardware de consumo sin GPU dedicada; por otro, expone las decisiones de cuantización (INT4 rotado asimétrico en expertos, INT8 en atención) necesarias para que un modelo de esta familia quepa en un working set de 23 GB. El repositorio incluye tanto los pesos como los grafos compilados por segmentos, y se distribuye bajo licencia Apache 2.0.
 
-La licencia es Apache 2.0, igual que el modelo original, y los idiomas declarados son japonés e inglés, aunque el modelo base de Qwen es multilingüe por naturaleza. La conversión está pensada para Windows 11 y Ubuntu sobre procesadores Meteor Lake, Arrow Lake, Lunar Lake y Panther Lake.
+El autor es ryugyosoft, que también mantiene el motor onw. El modelo base es Qwen/Qwen4-35B-A3B y la conversión incorpora innovaciones propias de Qwen4 como las hyper-connections, el n-gram embedding y la atención dispersa QSA, además de una capa MTP para decodificación especulativa.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE: 30 capas Gated DeltaNet + 10 capas de atención con compuertas, hyper-connections de 4 flujos residuales, embeddings de n-gramas, capa MTP |
+| Arquitectura | MoE híbrida: 30 capas Gated DeltaNet + 10 capas de atención con gate, hyper-connections, n-gram embedding, QSA (atención dispersa), capa MTP |
 | Parametros totales | 35B |
 | Parametros activos | ~3B por token (8 de 256 expertos + experto compartido) |
-| Longitud de contexto | No disponible explícitamente; QSA aproxima atención dispersa más allá de 2.048 tokens; consumo de ~10 MB por cada 1K tokens de contexto |
-| Tipos de cuantizacion | INT4 asimétrico por filas con rotación Hadamard para expertos (GPTQ en gate/up); INT4 GPTQ con escalas de 128 para DeltaNet y experto compartido; INT8 para atención, hyper-connections y capa de salida; embeddings INT4; tabla n-gram IQ4_NL |
-| Idiomas soportados | Japonés, inglés (declarados); el modelo base Qwen es multilingüe |
+| Longitud de contexto | No disponible de forma explícita; QSA opera desde 2.048 tokens y se documentan pruebas a 4K, 12K y 32K |
+| Tipos de cuantizacion | Expertos INT4 asimétrico por fila con rotación Hadamard; DeltaNet y experto compartido INT4 GPTQ rotado (escalas de 128); atención e hyper-connections INT8; salida INT8; embeddings INT4; tabla n-gram IQ4_NL; ViT INT8 |
+| Idiomas soportados | Japonés (ja), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (`.xml` + `.bin`), `experts.bin`, `shared.bin`, `ple_table.bin`, `vision.xml`, `mtp_vocab.npy` |
+| Formato de pesos | OpenVINO (grafos XML + binarios .bin por segmento), qsa.npz, engine.json, tokenizador y configuración del repo original |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base Qwen4-35B-A3B mantiene la forma de capas de Qwen3.6 (30 capas DeltaNet, 10 capas de atención, MoE de 256 expertos) e incorpora tres innovaciones: hyper-connections que mantienen cuatro flujos residuales paralelos y los mezclan por bloque mediante gates de bajo rango; embeddings de n-gramas en la segunda capa que consultan una tabla de 160 millones de filas indexada por hash de los 2-3 tokens anteriores y añaden 16 filas al residual tras gate y convolución; y una capa MTP (multi-token prediction) con una capa de atención y 256 expertos que predice el siguiente token para decodificación especulativa. La puerta de salida de DeltaNet pasa de silu a sigmoid. La atención dispersa QSA se comporta como atención densa hasta 2.048 tokens y aproxima la atención completa más allá (diferencia KL de 0,007 frente a fp32 hasta 4.000 tokens).
+El modelo hereda la estructura de Qwen4: 40 capas en total, de las cuales 30 son Gated DeltaNet y 10 son atención con gate, con un MoE de 256 expertos del que se activan 8 más un experto compartido por token. Sobre esa base, Qwen4 introduce cuatro corrientes residuales que se mezclan por bloque mediante hyper-connections (normalización por corriente, gate de bajo rango y media ponderada), un n-gram embedding en la segunda capa que consulta una tabla de 160 millones de filas con hash de los últimos 2-3 tokens y extrae 16 filas por paso, y un cambio en la puerta de salida de DeltaNet de silu a sigmoid. La atención dispersa QSA agrupa claves en bloques de 4 y cada token atiende a los 512 bloques mejor puntuados (2.048 tokens) más el bloque final incompleto, con un indexador de 4 cabezas × 128 dimensiones.
 
-La conversión a onw reentrena la cuantización con especial cuidado porque Qwen4 es muy sensible a la cuantización: un INT4 estándar como el de Qwen3.6 producía una divergencia de 30 veces respecto a fp32. Los expertos se rotan con matriz de Hadamard y signos aleatorios antes de aplicar INT4 asimétrico por filas (KL 0,077 frente a 0,154 con INT4 simétrico por filas), y gate/up se ajustan con GPTQ. DeltaNet y el experto compartido usan INT4 con rotación y GPTQ con escalas de 128, calibrado con unos 4.000 tokens de texto. No se dispone de información sobre el dataset de entrenamiento original ni sobre el proceso de RLHF/DPO del modelo base en la información proporcionada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La model card describe el proceso de conversión y cuantización, no el entrenamiento original. Sí se detalla la calibración de GPTQ para DeltaNet y el experto compartido, realizada con unos 4.000 tokens de texto (README y código fuente de onwx). La capa MTP (1 capa de atención + 256 expertos) permite decodificación especulativa con aciertos del 85% en código, 70% en inglés y 60% en japonés.
 
 ## Capacidades
 
 - Generación de texto conversacional en japonés e inglés.
-- Comprensión de imágenes: el ViT de Qwen4 (27 capas, misma estructura que Qwen3.6) procesa entradas de 512×512 píxeles y genera 256 tokens visuales en la NPU.
-- Razonamiento multi-paso y conversaciones multi-turno.
-- Tool calling / function calling: validado con 9 de 9 llamadas correctas en pruebas con dos herramientas, en japonés e inglés, con y sin modo de pensamiento, en NPU 3720, Panther Lake y Lunar Lake.
-- Decodificación especulativa mediante la capa MTP: acierta el siguiente token en ~85% en código, ~70% en inglés y ~60% en japonés, verificando dos tokens por cómputo de NPU.
-- Modo de pensamiento (thinking) disponible, según las pruebas de tool calling que distinguen "sin pensamiento / low / con pensamiento".
-- API compatible con OpenAI en `http://localhost:8000/v1`.
+- Comprensión de imágenes: ViT de 27 capas que procesa 512×512 píxeles y produce 256 tokens visuales.
+- Razonamiento multi-paso y tool calling: probado con 2 herramientas en japonés e inglés, con y sin modo de pensamiento, con 9 aciertos de 9 en la formación correcta de llamadas.
+- Modo de pensamiento (thinking) con niveles sin / low / activado, según la descripción de las pruebas de tool calling.
+- Decodificación especulativa mediante capa MTP (activable con ONW_MTP).
+- Atención de contexto largo mediante QSA, con coste de atención en NPU constante a partir de 2.048 tokens.
+- Servidor compatible con la API de OpenAI en http://localhost:8000/v1.
+- Capacidades multilingües limitadas a los idiomas declarados (ja, en); no se documentan otros.
 
 ## Casos de uso
 
-- Asistente conversacional local sin GPU: el modelo se ejecuta íntegramente en la NPU de un Core Ultra, con ~23 GB de memoria de trabajo en Arrow Lake y 13-15 tok/s en Panther Lake, adecuado para portátiles sin tarjeta gráfica dedicada.
-- Automatización de atención al cliente en japonés e inglés: el soporte multi-turno y la ventana de contexto con consumo de ~10 MB por 1K tokens permiten conversaciones largas en equipos con 24-64 GB de RAM.
-- Procesamiento de documentos con imágenes: el encoder visual integrado permite extraer información de capturas, formularios o diagramas de 512×512 directamente en la NPU, sin enviar datos a la nube.
-- Integración en pipelines de desarrollo con tool calling: la tasa de acierto 9/9 en llamadas a funciones y su compatibilidad con la API de OpenAI permiten usarlo como backend local en herramientas de CI/CD o asistentes de código.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local sobre NPU con Apache 2.0, es apto para organizaciones que no pueden enviar datos a servicios externos.
-- Prototipado de agentes multi-paso: la capa MTP y el modo de pensamiento permiten razonamiento encadenado con latencia reducida en Panther Lake (hasta +19% de generación con MTP activo).
-- Evaluación de modelos multimodales en hardware Intel: útil para investigadores que quieran medir el comportamiento de un MoE de 35B en NPU sin infraestructura de GPU.
+- Asistente local en portátiles con Intel Core Ultra: el modelo corre íntegramente en NPU con un working set de 23 GB, lo que permite tener un asistente conversacional privado sin GPU dedicada ni conexión a la nube.
+- Análisis de documentos e imágenes en el dispositivo: la entrada image-text-to-text permite adjuntar capturas o escaneos y hacer preguntas sobre ellos, procesando la imagen en la NPU con el ViT INT8.
+- Automatización de escritorio con tool calling: los 9/9 aciertos en formación de llamadas con dos herramientas lo hacen apto para integrarse en flujos que invocan APIs locales mediante el servidor OpenAI-compatible.
+- Generación asistida de código en entornos sin GPU: con una tasa de acierto MTP del 85% en código, la decodificación especulativa acelera la generación en máquinas Panther Lake con RAM suficiente.
+- Procesamiento por lotes de prompts largos: con 130 tok/s de prefill en NPU 5010 para 2.000 tokens, es viable clasificar o resumir lotes moderados de texto en local.
+- Despliegue en entornos con requisitos de soberanía de datos: al ejecutarse sin red y con pesos Apache 2.0, encaja en escenarios donde el texto no puede salir del equipo.
+- Prototipado de agentes con contexto largo: QSA mantiene el coste de atención en NPU constante más allá de 2.048 tokens, útil para conversaciones multi-turno extensas en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos de rendimiento medidos por el autor son los siguientes:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card proporciona métricas de calidad de cuantización y rendimiento de inferencia:
 
-| Métrica | NPU 3720 (Arrow Lake) | NPU 5010 (Panther Lake, 64 GB) | NPU 4000 (Lunar Lake, 16 GB) |
+| Metrica | NPU 3720 (Arrow Lake, Core Ultra 9 285HX) | NPU 5010 (Panther Lake, 64 GB) | NPU 4000 (Lunar Lake, 16 GB) |
 |---|---|---|---|
 | Generación (chat) | ~5,4 tok/s | ~13-15 tok/s (con MTP) | ~7-8,5 tok/s (expertos desde SSD) |
-| Prompt de 2.000 tokens | ~34 s (~60 tok/s) | ~15,5 s (~130 tok/s) | ~77 s (~26 tok/s) |
+| Prefill 2.000 tokens | ~34 s (~60 tok/s) | ~15,5 s (~130 tok/s) | ~77 s (~26 tok/s) |
 | KL frente a fp32 | 0,096 | 0,090 | 0,091 |
-| Memoria de trabajo | ~23 GB | ~23-26 GB | ~6 GB (4 GB de expertos en memoria) |
+| Coincidencia primera candidata | 89-90% | 89-90% | 89-90% |
+| Working set | ~23 GB | ~23-26 GB | ~6 GB (4 GB de expertos en memoria) |
 | Compilación inicial NPU | ~50 min | ~25 min | ~8-13 min |
 
-La coincidencia del primer candidato es del 89-90% y la precisión en prompts con definiciones de herramientas es unas 10 veces más sensible a la cuantización que el texto plano.
+Datos adicionales: la cuantización INT4 rotada y asimétrica reduce el KL de 0,154 (INT4 simétrico por fila) a 0,077 en expertos. QSA acelera la generación a 32K en un 19% en NPU 3720 y un 8% en Panther Lake, pero la ralentiza un 27% en Lunar Lake. La aproximación sin QSA presenta KL de 0,010 a 4K tokens y 0,027 a 12K tokens frente a fp32.
 
 ## Requisitos de hardware
 
-- NPU Intel integrada en Core Ultra (Meteor Lake, Arrow Lake, Lunar Lake, Panther Lake); no requiere GPU dedicada.
-- Memoria de trabajo: ~23 GB en Arrow Lake, ~23-26 GB en Panther Lake, ~6 GB en Lunar Lake con 16 GB de RAM (expertos leídos desde SSD).
-- Crecimiento de memoria: ~10 MB por cada 1K tokens de contexto.
-- Almacenamiento: descarga de ~31 GB (11,5 GB corresponden a la tabla de n-gramas).
-- Sistemas operativos: Windows 11 o Ubuntu.
-- Motor: onw 3.8.0 o superior; primera compilación para NPU entre 8 y 50 minutos según plataforma; arranques posteriores en decenas de segundos.
-- Despliegue: ventana de onw, servidor OpenAI-compatible en `localhost:8000/v1`, o cliente Python con el SDK de OpenAI.
-- No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que los pesos son grafos OpenVINO específicos de NPU.
-- Existe una variante alternativa `Qwen4-35B-A3B-nf4-onw` con DeltaNet y experto compartido en NF4, algo más rápida y precisa en Lunar Lake y posteriores.
+- NPU integrada en Intel Core Ultra de Meteor Lake, Arrow Lake, Lunar Lake o Panther Lake; Windows 11 o Ubuntu.
+- Working set de ~23 GB en Arrow Lake y ~23-26 GB en Panther Lake; ~6 GB en Lunar Lake (expertos leídos desde SSD).
+- RAM recomendada: 24 GB o más para mantener los expertos en memoria y activar MTP; por debajo, los expertos se leen de SSD y el prefill avanza en bloques de 16 tokens.
+- Descarga de ~31 GB (11,5 GB corresponden a la tabla n-gram).
+- No requiere GPU dedicada; el motor onw 3.8.0 o superior gestiona la ejecución sobre NPU.
+- Despliegue mediante el motor onw (instalación vía PowerShell o curl) y exposición como servidor OpenAI-compatible en el puerto 8000.
+- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el formato es específico de OpenVINO/onw.
+- Consumo de memoria adicional de ~10 MB por cada 1.000 tokens de contexto.
+- La compilación inicial para NPU tarda entre 8 y 50 minutos según el chip; las arrancadas posteriores reutilizan el resultado y tardan decenas de segundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-onw | 35B | ~3B | No disponible (QSA >2.048) | Apache 2.0 | NPU Intel Core Ultra |
-| Qwen/Qwen4-35B-A3B (base) | 35B | ~3B | No disponible | Apache 2.0 | GPU (fp32/bf16) |
-| Qwen4-35B-A3B-nf4-onw | 35B | ~3B | No disponible | Apache 2.0 | NPU Intel (Lunar Lake+) |
+| Qwen4-35B-A3B-onw | 35B totales, ~3B activos | No disponible (QSA desde 2.048 tokens) | Apache 2.0 | NPU Intel Core Ultra | Hugging Face, motor onw |
+| Qwen4-35B-A3B (base) | 35B totales, ~3B activos | No disponible | Apache 2.0 | GPU | Hugging Face |
+| Qwen4-35B-A3B-nf4-onw | 35B totales, ~3B activos | No disponible | Apache 2.0 | NPU Intel Lunar Lake o posterior | Hugging Face, motor onw |
+| Qwen4-35B-A3B-GGUF (Unsloth) | 35B totales, ~3B activos | No disponible | Apache 2.0 | CPU/GPU con llama.cpp | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+La variante nf4-onw del mismo autor aplica NF4 a DeltaNet y al experto compartido, resultando algo más rápida y precisa en Lunar Lake y posteriores con el mismo tamaño de descarga. La versión GGUF de Unsloth sirve para despliegues en CPU/GPU y es la fuente de la tabla n-gram IQ4_NL empleada aquí.
 
 ## Limitaciones y advertencias
 
-- Solo se ejecuta sobre NPU Intel con el motor onw; no es portable a GPU, CPU genérica ni otros runtimes.
-- Idiomas declarados limitados a japonés e inglés; el rendimiento en castellano no está verificado.
-- Mayor sensibilidad a la cuantización en prompts con definiciones de herramientas (unas 10 veces más que el texto), lo que puede degradar el tool calling en producción.
-- El contexto efectivo no está documentado; más allá de 2.048 tokens la atención es aproximada (QSA), con posible pérdida de precisión en contextos largos.
-- La decodificación MTP está desactivada en NPU 3720 y cuando los expertos se leen desde SSD, por lo que el rendimiento cae en esos casos.
-- El modelo puede alucinar; no se han publicado evaluaciones de sesgo en la información disponible.
-- La primera compilación para NPU puede tardar hasta 50 minutos, lo que afecta al despliegue inicial.
-- Licencia Apache 2.0 permite uso comercial, pero los pesos derivan de Qwen/Qwen4-35B-A3B de Alibaba Cloud y la tabla n-gram proviene del GGUF de Unsloth; conviene verificar las condiciones de ambos orígenes.
-- En equipos con menos de 24 GB de RAM, el prompt se procesa en bloques de 16 tokens, lo que reduce el throughput.
+- Idiomas limitados a japonés e inglés según la model card; el rendimiento en castellano no está documentado.
+- Sensibilidad alta a la cuantización: el propio autor señala que Qwen4 empeora ~30 veces más que Qwen3.6 con INT4 estándar, de ahí el esquema rotado y asimétrico.
+- Los prompts con definiciones de herramientas sufren el impacto de la cuantización unas 10 veces más que el texto plano, según la model card; conviene validar el tool calling en el caso de uso concreto.
+- Riesgo de alucinación no cuantificado en la información disponible; no hay benchmarks de veracidad.
+- La latencia de generación es baja (5,4-15 tok/s) comparada con GPU, lo que limita su uso interactivo exigente.
+- El contexto máximo no se declara explícitamente; las pruebas documentadas llegan a 32K tokens y QSA introduce aproximaciones (KL 0,010 a 4K y 0,027 a 12K frente a atención completa).
+- Dependencia total del motor onw y del stack OpenVINO; no es portable a otros runtimes sin reconversión.
+- La primera compilación para NPU puede tardar hasta 50 minutos en Arrow Lake.
+- La tabla n-gram (11,5 GB) se mantiene en disco y se consulta por filas; el rendimiento depende de la velocidad del almacenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero los pesos derivan de Qwen4-35B-A3B y de la tabla n-gram de Unsloth, ambos Apache 2.0.
 
 ## Enlaces
 
@@ -101,4 +105,4 @@ No se dispone de datos de benchmarks comparativos con otros modelos de la misma 
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Motor onw: https://huggingface.co/ryugyosoft/onw
 - Variante NF4: https://huggingface.co/ryugyosoft/Qwen4-35B-A3B-nf4-onw
-- GGUF de Unsloth (origen de la tabla n-gram): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- GGUF de Unsloth (fuente de la tabla n-gram): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

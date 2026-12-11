@@ -2,84 +2,93 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-168-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados por el canal AI-KSK como material complementario del episodio 168. El contenido consiste en ficheros JSON que orquestan nodos de ComfyUI para tareas de generación y edición de imagen con el modelo Z-Image Base, así como para el procesamiento de subtítulos y segmentación de audio en varios idiomas.
+AI-KSK/ksk-video-168-comfyui-workflows no es un modelo de IA, sino un repositorio de ficheros de flujo de trabajo (workflows) de ComfyUI publicados como acompanamiento del episodio 168 del canal AI-KSK. El contenido consiste en exports JSON de ComfyUI que orquestan pipelines de generacion y edicion de imagen basados en el modelo Z-Image Base, junto con utilidades de segmentacion y traduccion de subtitulos y manifiestos de sintesis de voz (TTS) en varios idiomas. El repositorio lo mantiene el usuario AI-KSK y no tiene vinculo con los autores de los modelos que referencia.
 
-El repositorio incluye tres workflows principales de imagen (inpainting local, ampliación y "limpieza + ampliación" con reescalado por bloques hasta cerca de 4K), además de pipelines auxiliares para fusionar segmentos de subtítulos, gestionar manifiestos de segmentación y encolar tareas de TTS en japonés, coreano, portugués y español. El material está pensado como tutorial reproducible, no como producto empaquetado: los workflows referencian modelos y nodos que deben existir previamente en el entorno del usuario.
+El material se centra en tres flujos principales: relleno local (inpainting) con Z-Image Base, ampliacion (upscaling) de imagen y un flujo combinado de "lavado" y ampliacion por teselas que persigue resoluciones cercanas a 4K. Segun la model card, el procedimiento usa Qwen3-VL para describir la imagen de origen y generar una variacion antes de ampliarla por bloques, comparando la variacion con la entrada para distinguir reinterpretacion de simple escalado.
 
-Por su naturaleza, la relevancia es práctica y educativa para quienes trabajan con ComfyUI y quieren reproducir el flujo del episodio, pero no aporta pesos, arquitectura ni capacidades de modelo propias. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, un tamaño de 0.0 GB y no declara licencia, idiomas ni pipeline.
+Es relevante unicamente como material didactico y de referencia para quienes repliquen el tutorial del video: no contiene pesos, no es ejecutable de forma autonoma y depende de que el entorno ComfyUI disponga de los modelos referenciados (Z-Image Base, Qwen3-VL y los nodos correspondientes). El tamano del repositorio es de 0,0 GB, lo que confirma que solo aloja ficheros JSON y recursos ligeros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows ComfyUI en JSON, no un modelo) |
+| Arquitectura | no disponible (no es un modelo; conjunto de workflows JSON de ComfyUI) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los workflows auxiliares cubren japonés, coreano, portugués y español) |
+| Idiomas soportados | no disponible (los workflows incluyen manifiestos de subtitulos en japones, coreano, portugues y espanol) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (ficheros `.json` de workflow; no contiene pesos) |
+| Formato de pesos | no disponible (ficheros .json de workflow de ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado ni pesos. Se trata de un conjunto de 22 ficheros JSON de workflow para ComfyUI, más 6 imágenes de portada. Los tres primeros workflows (`Z Image base局部重绘.json`, `Z Image base放大.json`, `Z Image base洗图放大.json`) están orientados a edición y ampliación de imagen con Z-Image Base; el resto (`merge_segments*.json`, `segment_manifest_*.json`, `source_segments_from_srt_sorted.json`, `translated_segments.json`, `tts_pending_*.json`) conforma un pipeline de segmentación, traducción y TTS multilingüe.
+No aplica: el repositorio no contiene un modelo entrenado ni pesos. Los artefactos son exports de grafos de ComfyUI en formato JSON que describen nodos, conexiones y parametros de inferencia. Los flujos principales invocan Z-Image Base para inpainting y upscaling, y Qwen3-VL para la descripcion y variacion de la imagen de entrada; el resto de ficheros son utilidades de postproduccion de audio y subtitulos (merge_segments, segment_manifest, tts_pending, translated_segments) para japones, coreano, portugues y espanol.
 
-No hay información sobre datos de entrenamiento, RLHF/DPO ni innovaciones de arquitectura, porque no es un modelo. La model card indica explícitamente que son "workflows de tutorial, no productos empaquetados" y que referencian modelos que deben existir en el entorno.
+No hay informacion sobre datos de entrenamiento, tokens, RLHF/DPO ni innovaciones de arquitectura propias, porque el autor no entrena ningun modelo. La unica logica tecnica destacable es la organizacion del pipeline: descripcion con modelo vision-lenguaje, generacion de variacion, ampliacion por teselas y comparacion cualitativa entre variacion y original antes de validar el resultado cercano a 4K.
 
 ## Capacidades
 
-- Orquestación de flujos de ComfyUI para generación y edición de imagen con Z-Image Base.
-- Inpainting / repintado local de regiones de imagen (workflow `Z Image base局部重绘.json`).
-- Ampliación de imagen (upscaling) mediante nodos de ComfyUI (workflow `Z Image base放大.json`).
-- Flujo combinado de "limpieza" (洗图, probablemente reescalado/refinado) y ampliación por bloques hasta cerca de 4K (workflow `Z Image base洗图放大.json`).
-- Fusión de segmentos de subtítulos en varios idiomas: japonés, coreano, portugués y español.
-- Gestión de manifiestos de segmentación por idioma.
-- Preparación de colas de TTS (`tts_pending_*.json`) para los cuatro idiomas cubiertos.
-- No incluye tool calling, agentes, razonamiento multi-paso ni capacidades de modelo propiamente dichas: son ficheros de configuración.
+- Orquestacion de pipelines de generacion y edicion de imagen en ComfyUI mediante grafos JSON.
+- Relleno local (inpainting) sobre imagenes de entrada con Z-Image Base.
+- Ampliacion de imagen por teselas orientada a resoluciones cercanas a 4K.
+- Flujo combinado de reinterpretacion ("lavado") y ampliacion, con comparacion entre variacion y original.
+- Descripcion y variacion de imagen asistida por Qwen3-VL segun la model card.
+- Utilidades de segmentacion y fusion de subtitulos en japones, coreano, portugues y espanol.
+- Manifiestos de TTS pendiente para los mismos cuatro idiomas.
+- No incluye tool calling, agentes, razonamiento multi-paso ni capacidades de texto propias: esas funciones dependen de los modelos externos que invoca.
 
 ## Casos de uso
 
-- Reproducción del episodio 168: cargar los JSON en ComfyUI para replicar exactamente el flujo mostrado en el vídeo, útil para quienes siguen el tutorial y quieren comparar resultados.
-- Edición local de imágenes: usar `Z Image base局部重绘.json` para repintar regiones concretas (por ejemplo, eliminar objetos o corregir detalles) sin regenerar la imagen completa, aprovechando el inpainting de Z-Image Base.
-- Ampliación a alta resolución: emplear `Z Image base放大.json` para reescalar imágenes de salida de Z-Image Base y obtener versiones de mayor resolución para impresión o publicación.
-- Pipeline de "limpieza + ampliación": usar `Z Image base洗图放大.json` para procesar por bloques y acercarse a 4K, útil en flujos de restauración o preparación de material gráfico.
-- Localización de subtítulos: combinar `source_segments_from_srt_sorted.json`, `segment_manifest_*.json` y `merge_segments_*.json` para segmentar un SRT, traducir y reensamblar subtítulos en japonés, coreano, portugués o español.
-- Generación de audio TTS multilingüe: usar los `tts_pending_*.json` como cola de trabajos para sintetizar voz en los cuatro idiomas cubiertos, integrándolos en un pipeline de doblaje o narración.
-- Base para experimentación: servir como plantilla para construir workflows propios de ComfyUI que combinen edición de imagen y procesamiento de subtítulos/TTS.
+- Replicar el tutorial del episodio 168: cargar los JSON en ComfyUI para reproducir paso a paso el flujo de inpainting, ampliacion y comparacion descrito en el video.
+- Restauracion y relleno de zonas danadas: usar "Z Image base局部重绘.json" para sustituir regiones concretas de una imagen manteniendo el resto intacto.
+- Ampliacion de material grafico para impresion o publicacion: emplear "Z Image base放大.json" para escalar por teselas y evitar perdida de detalle en resoluciones altas.
+- Reinterpretacion estilistica controlada: combinar descripcion con Qwen3-VL y generacion de variacion para producir alternativas de una imagen y compararlas con el original antes de decidir.
+- Localizacion de contenido audiovisual: usar los manifiestos y ficheros merge_segments para reensamblar subtitulos traducidos al japones, coreano, portugues o espanol.
+- Preparacion de doblaje o narracion: emplear los ficheros tts_pending_*.json como cola de trabajo para sintesis de voz por idioma.
+- Base para experimentacion propia: tomar los grafos como plantilla y sustituir nodos o modelos para adaptarlos a otros pipelines de edicion de imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene métricas de calidad, latencia ni throughput; los resultados dependen del modelo Z-Image Base y de los nodos que se carguen en el entorno ComfyUI del usuario.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en el repositorio; depende enteramente de los modelos referenciados (Z-Image Base y nodos auxiliares) y de la resolución de trabajo.
-- GPU recomendadas: no disponible; para flujos de imagen con upscaling a ~4K se requiere habitualmente una GPU con VRAM suficiente para el modelo base más los nodos de ampliación, pero el repositorio no especifica cifras.
-- ¿Cabe en GPU de consumo? no disponible; depende de los modelos que se carguen, no del repositorio en sí.
-- Opciones de despliegue: ComfyUI (requisito implícito, al ser workflows en JSON). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este contenido.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible en el repositorio; depende enteramente de los modelos externos que carguen los workflows (Z-Image Base y Qwen3-VL) y de su cuantizacion.
+- GPU recomendadas: no disponibles; el autor no especifica minimos. Para ejecutar Z-Image Base y Qwen3-VL en ComfyUI se requerira hardware capaz de alojar ambos modelos, pero no hay cifras publicadas en esta ficha.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion proporcionada.
+- Opciones de despliegue: ComfyUI es el unico entorno previsto; los flujos tambien se ofrecen como plantillas alojadas en RunningHub y espejos en ModelScope y Civitai.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo y no tiene equivalentes directos en la categoría de modelos de IA. Como material comparable cabría citar otros repositorios de workflows de ComfyUI publicados por canales de tutoriales, pero no se dispone de datos en la información proporcionada para establecer una comparativa rigurosa.
+No disponible. Este repositorio no es un modelo y no existen alternativas equivalentes directas con parametros, contexto o rendimiento comparables en la informacion proporcionada. Como referencia de categoria, cabria compararlo con otros repositorios de workflows de ComfyUI, pero no se dispone de datos de esos repositorios en la informacion facilitada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, arquitectura ni parámetros; no puede ejecutarse por sí mismo.
-- Dependencia de terceros: los workflows referencian modelos y nodos que deben existir en el entorno ComfyUI del usuario; si faltan, los flujos fallarán.
-- Licencia no declarada: al no especificarse licencia, no hay garantía de uso comercial; conviene contactar con el autor antes de reutilizar el material en producción.
-- Contenido tutorial: la propia model card advierte que son "workflows de tutorial, no productos empaquetados".
-- Sin datos de rendimiento ni de calidad: no hay benchmarks que permitan evaluar la eficacia de los flujos.
-- Repositorio vacío en métricas: 0 descargas y 0 likes, tamaño 0.0 GB, sin pipeline ni idiomas declarados; la madurez y el mantenimiento no están contrastados.
-- Enlaces a RunningHub con códigos de invitación: son enlaces promocionales del autor; no implican afiliación con los autores de los modelos ni con RunningHub.
-- Fechas de creación y actualización (2026-11-15) posteriores a la fecha habitual de consulta; verificar la vigencia de los enlaces y del contenido antes de usarlo.
+- No es un modelo: no contiene pesos ni puede ejecutarse de forma autonoma; requiere ComfyUI y los modelos referenciados instalados en el entorno.
+- Los workflows referencian modelos que deben existir previamente; si falta alguno, los grafos fallaran al cargar o al ejecutar.
+- El autor los describe explicitamente como workflows de tutorial, no como productos empaquetados.
+- Licencia no declarada: no hay garantia de uso comercial ni de redistribucion de los ficheros JSON.
+- El repositorio incluye enlaces de afiliado (RunningHub y 88API) y el autor declara posibles comisiones; conviene tenerlo en cuenta al seguir los enlaces.
+- El autor indica no estar afiliado a los creadores de los modelos ni a RunningHub.
+- No hay informacion sobre sesgos, alucinacion o limitaciones idiomaticas propias, ya que el contenido no es un modelo generativo.
+- Los enlaces a recursos externos (Quark, RunningHub, ModelScope, Civitai) pueden cambiar o dejar de estar disponibles sin aviso.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad registrada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-168-comfyui-workflows
-- YouTube: https://youtu.be/JPA_qq5YusE
-- Bilibili: https://www.bilibili.com/video/BV1D96wBxECM/
-- RunningHub (post 1): https://www.runninghub.cn/post/2016771278450991105/?inviteCode=rh-v1111
-- RunningHub (post 2): https://www.runninghub.cn/post/2016768153547710466/?inviteCode=rh-v1111
-- RunningHub (post 3): https://www.runninghub.cn/post/2016774612377407489/?inviteCode=rh-v1111
+- Video en YouTube: https://youtu.be/JPA_qq5YusE
+- Video en Bilibili: https://www.bilibili.com/video/BV1D96wBxECM/
+- Recursos del video (Quark): https://pan.quark.cn/s/7f51e959b863
+- Workflow inpainting en RunningHub: https://www.runninghub.ai/post/2072999276500000768?inviteCode=rh-v1111
+- Workflow ampliacion en RunningHub: https://www.runninghub.ai/post/2072999276986540032?inviteCode=rh-v1111
+- Workflow lavado y ampliacion en RunningHub: https://www.runninghub.ai/post/2072999275992489984?inviteCode=rh-v1111
+- RunningHub adicional 1: https://www.runninghub.cn/post/2016771278450991105/?inviteCode=rh-v1111
+- RunningHub adicional 2: https://www.runninghub.cn/post/2016768153547710466/?inviteCode=rh-v1111
+- RunningHub adicional 3: https://www.runninghub.cn/post/2016774612377407489/?inviteCode=rh-v1111
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-168-comfyui-workflows
+- Civitai (inpainting local): https://civitai.com/models/3064842
+- Civitai (reconstruccion y ampliacion por teselas): https://civitai.com/models/3068312
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

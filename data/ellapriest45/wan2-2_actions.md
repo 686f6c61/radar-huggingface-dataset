@@ -2,80 +2,78 @@
 
 ## Resumen
 
-EllaPriest45/Wan2.2_Actions es un modelo de generación de vídeo alojado en Hugging Face por el usuario EllaPriest45. Según la model card, se trata de una copia de respaldo de contenido relacionado con Wan2.2 publicado originalmente en Civitai, con el objetivo de preservarlo ante una posible eliminación. El repositorio tiene un tamaño de 287,2 GB, lo que sugiere que contiene pesos completos o cuantizados de un modelo de vídeo de gran escala. No se dispone de información oficial sobre arquitectura, licencia o capacidades específicas, ya que el autor no ha proporcionado una descripción técnica detallada.
+Wan2.2_Actions es un repositorio de Hugging Face publicado por el usuario EllaPriest45 que, segun su propia model card, constituye unicamente una copia de seguridad ("backup") de material relacionado con Wan2.2 alojado en Civitai, con la intencion de preservarlo ante una posible eliminacion. El autor declara explicitamente que todos los creditos corresponden a los autores originales y no aporta documentacion tecnica propia, ni descripcion de arquitectura, ni instrucciones de uso.
 
-El nombre "Actions" sugiere que podría tratarse de una variante de Wan2.2 especializada en la generación de acciones o movimientos en vídeo, pero no hay confirmación en los datos disponibles. Wan2.2 es una familia de modelos de vídeo de código abierto desarrollada por Wan-Video, conocida por su eficiencia en generación de vídeo de alta definición a 720p y 24 fps, con soporte para texto-a-vídeo e imagen-a-vídeo. Este repositorio podría contener una adaptación o fine-tuning de dicha familia, aunque no se puede verificar sin acceso a los archivos.
+Wan2.2 es la familia de modelos de generacion de video de Alibaba (Wan-Video), pero la informacion proporcionada sobre este repositorio concreto no permite confirmar que variante, checkpoint o adaptador (LoRA, finetune) contiene. El nombre "Actions" sugiere un conjunto de pesos orientado a la generacion de movimientos o acciones, aunque no se dispone de evidencia documental en la model card.
+
+El repositorio tiene un tamano de 286,4 GB, lo que es coherente con pesos de un modelo de video de gran tamano en precision completa o alta, pero no se dispone de ficha tecnica, licencia declarada, idiomas soportados ni pipeline asociado. Su relevancia actual es limitada como artefacto de preservacion, no como modelo documentado para evaluacion o produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (presumiblemente difusion para video, segun la familia Wan2.2; no confirmado) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de 287,2 GB, probablemente safetensors o GGUF) |
+| Formato de pesos | no disponible (el tamano del repo, 286,4 GB, sugiere safetensors o similar, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura, el proceso de entrenamiento o los datos utilizados para este modelo. El autor solo indica que es un "backup" de contenido de Civitai relacionado con Wan2.2. Dado el tamaño del repositorio (287,2 GB), es plausible que contenga pesos de un modelo de vídeo de gran escala, posiblemente basado en la arquitectura Wan2.2, que emplea un VAE con compresión 16×16×4 y soporta generación de vídeo a 720p. Sin embargo, no se puede confirmar ninguna característica técnica sin acceso a los archivos o a una descripción del autor.
+No se dispone de informacion sobre la arquitectura en la model card proporcionada. El nombre del repositorio hace referencia a Wan2.2, familia de modelos de generacion de video de Alibaba, que en sus versiones publicas emplea difusion latente sobre un VAE de video con transformer de difusion (DiT) y atencion completa sobre tokens espaciotemporales. Sin embargo, no hay confirmacion de que este repositorio contenga un checkpoint base, un finetune o un adaptador LoRA de esa familia.
+
+Tampoco se dispone de datos sobre el corpus de entrenamiento, numero de tokens o fotogramas, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas especificas. La model card se limita a indicar que es una copia de seguridad de material de Civitai y a ceder los creditos a los autores originales.
 
 ## Capacidades
 
-No se dispone de información verificada sobre las capacidades específicas de este modelo. Por el nombre y el contexto, podría estar orientado a la generación de vídeo con acciones o movimientos, pero no hay evidencia concreta. Las capacidades de la familia Wan2.2 en general incluyen:
-
-- Generación de vídeo a partir de texto (text-to-video) e imagen (image-to-video).
-- Resolución de 720p a 24 fps.
-- Compresión eficiente mediante VAE con ratio 16×16×4.
-- Ejecución en GPUs de consumo como la RTX 4090.
-
-No obstante, estas capacidades no están confirmadas para este repositorio específico.
+- No se han documentado capacidades en la model card proporcionada.
+- Por el nombre "Actions" y la referencia a Wan2.2, podria tratarse de pesos orientados a generacion de video con movimiento o acciones concretas, pero no hay confirmacion.
+- No hay informacion sobre soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No hay informacion sobre capacidades multilingues.
+- No hay informacion sobre modos especiales (thinking, vision, audio).
 
 ## Casos de uso
 
-Dado que no se dispone de información técnica verificada, no es posible enumerar casos de uso concretos con garantías. Si el modelo es efectivamente una variante de Wan2.2, podría emplearse en:
+- Preservacion de artefactos: el repositorio puede servir para conservar pesos que de otro modo podrian desaparecer de Civitai; su unico proposito declarado es el backup.
+- Auditoria de procedencia: un equipo puede inspeccionar el contenido del repositorio para verificar que pesos contiene y con que licencia se distribuyeron originalmente.
+- Archivado interno: una organizacion podria mantener una copia controlada del material para reproducibilidad de experimentos previos, siempre que la licencia original lo permita.
+- Investigacion sobre modelos de video: si los pesos resultan ser de Wan2.2, podrian utilizarse para experimentos de generacion de video, aunque sin documentacion ni garantias.
+- Comparacion de checkpoints: util para estudiar diferencias entre variantes de la familia Wan2.2 si se dispone de otras copias documentadas.
+- Formacion y docencia: como ejemplo de practicas de preservacion y de los riesgos de depender de plataformas de terceros para distribuir pesos.
 
-- Generación de vídeo creativo para marketing y publicidad.
-- Prototipado rápido de animaciones y motion graphics.
-- Creación de contenido para redes sociales.
-- Investigación en generación de vídeo condicionada por acciones.
-- Desarrollo de herramientas de edición de vídeo asistida por IA.
-- Simulación de escenarios para entrenamiento de agentes.
-
-Estas aplicaciones son hipotéticas y dependen de la naturaleza real del modelo, que no ha sido documentada.
+En todos los casos, la ausencia de licencia declarada y de documentacion tecnica impide recomendar su uso en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos sobre MMLU, HumanEval, GSM8K ni métricas de generación de vídeo (como FVD o IS) para este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de información sobre requisitos de hardware específicos para este modelo. Dado el tamaño del repositorio (287,2 GB), se puede inferir que la inferencia requerirá una GPU con una cantidad significativa de VRAM, probablemente en el rango de 24 GB o más, dependiendo de la cuantización. Sin embargo, no se puede especificar con precisión sin conocer la arquitectura y el número de parámetros.
+- VRAM estimada para inferencia: no disponible; el tamano del repo (286,4 GB) impide alojarlo completo en GPUs de consumo sin cuantizacion o descarga parcial.
+- GPU recomendadas: no disponible; para pesos de ese tamano serian necesarios multiples aceleradores (A100/H100) o estrategias de offload, sin confirmacion.
+- Cabe en GPU de consumo: no disponible; improbable en configuracion completa.
+- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni difusers.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa fiable. El modelo parece estar relacionado con Wan2.2, pero no se conocen sus especificaciones exactas. Alternativas en el espacio de generación de vídeo de código abierto incluyen:
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Wan2.2 (base) | 5B (TI2V) | no disponible | Apache 2.0 (según repo oficial) | Hugging Face |
-| EllaPriest45/Wan2.2_Actions | no disponible | no disponible | no disponible | Hugging Face |
-
-No se puede establecer una comparación significativa sin datos del modelo en cuestión.
+No disponible. No se dispone de informacion suficiente para identificar la variante concreta de Wan2.2 ni para compararla con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No hay información verificada sobre sesgos, alucinaciones o limitaciones de contexto.
-- La licencia no está especificada, por lo que el uso comercial es incierto y requiere consultar al autor.
-- El repositorio es un backup de contenido de Civitai, lo que implica que puede contener pesos modificados o no oficiales.
-- No se garantiza la integridad o seguridad de los archivos al ser una copia no oficial.
-- El tamaño del repositorio (287,2 GB) implica costes de almacenamiento y descarga considerables.
+- La model card no documenta arquitectura, licencia, idiomas ni uso previsto; no es una ficha tecnica utilizable.
+- No se declara licencia, por lo que el uso comercial es incierto y potencialmente restringido por los terminos originales de Wan2.2 o de Civitai.
+- El repositorio es una copia de material de terceros; la procedencia y los derechos de redistribucion no estan verificados.
+- El tamano de 286,4 GB dificulta la descarga, el almacenamiento y la verificacion de integridad.
+- Riesgo de contener pesos no auditados o modificados respecto al original.
+- No hay garantias de mantenimiento, actualizacion ni soporte por parte del autor.
+- No debe utilizarse en produccion sin verificar previamente la licencia original y la integridad de los pesos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/EllaPriest45/Wan2.2_Actions
-- Repositorio oficial de Wan2.2 en GitHub: https://github.com/Wan-Video/Wan2.2
-- Guía de Wan 2.2 en ComfyUI: https://www.thundercompute.com/blog/wan-2-2-comfyui-ai-video-model
+- Repositorio en Hugging Face: https://huggingface.co/EllaPriest45/Wan2.2_Actions
+- Wan2.2 (familia original de Alibaba): no disponible en la informacion proporcionada
+- Civitai: no disponible en la informacion proporcionada

@@ -2,85 +2,93 @@
 
 ## Resumen
 
-zils-lite-lnj1 es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-0.8B, desarrollado por el usuario Charlie320 y publicado en Hugging Face bajo licencia Apache-2.0. Forma parte del pool de modelos denominado "Zils d3-lite soup" asociado a la subnet 127 de Bittensor, un ecosistema de modelos de decisión orientados a tareas de clasificación y elección estructurada. El modelo se distribuye como "body" (cuerpo) dentro de una arquitectura de dos componentes típica de este tipo de pools, donde el cuerpo procesa el lenguaje y la torre de visión se hereda del modelo padre.
+zils-lite-lnj1 es un fine-tune de Qwen/Qwen3.5-0.8B publicado por el usuario Charlie320 en Hugging Face, concebido como "body" (cuerpo de pesos) para el pool de modelos tipo soup denominado d3-lite, asociado a la subnet 127 de Bittensor bajo el proyecto Zils. El modelo parte de la media aritmetica uniforme de dos cuerpos previos del soup del 14 de noviembre de 2026 (VadymPikulyk/zils-lite-dh2 y qhoenix/zils-lite-decision-avg-abc), sobre la que se aplica un unico entrenamiento LoRA de rango 64 que posteriormente se fusiona en los pesos base.
 
-El modelo parte de la media uniforme de pesos de dos cuerpos previos (VadymPikulyk/zils-lite-dh2 y qhoenix/zils-lite-decision-avg-abc), sobre la que se aplica un LoRA de rango 64 que se fusiona posteriormente. El resultado es un modelo de aproximadamente 853 millones de parámetros en BF16, entrenado específicamente para emitir decisiones tipadas en formato de examen. Su relevancia radica en su especialización: no es un modelo conversacional generalista, sino un componente de un pipeline de decisión con datos de entrenamiento curados y filtrados por licencia comercial.
+El modelo tiene 852.985.920 parametros en formato safetensors (BF16), lo que lo situa en la categoria sub-1B, y conserva la torre de vision del modelo padre segun la model card. Su proposito declarado es servir como modelo de decision dentro del ecosistema Zils, con pesos de lenguaje entrenados sobre un corpus de aproximadamente 109.000 filas compuesto por items de examen en formato de decision y decisiones tipadas.
 
-El tamaño compacto (sub-1000M de parámetros) y la licencia permisiva lo hacen adecuado para despliegues con recursos limitados, aunque su naturaleza de modelo de decisión restringe los casos de uso a tareas estructuradas dentro del ecosistema Zils. No se dispone de información publicada sobre benchmarks, idiomas soportados ni longitud de contexto.
+Es relevante ahora por dos motivos: por un lado, ilustra el patron de entrenamiento colaborativo tipo soup que se esta extendiendo en subnets de Bittensor, donde varios autores aportan cuerpos de pesos que se promedian y refinan; por otro, su licencia Apache-2.0 y su tamano reducido lo hacen candidato a despliegue en hardware modesto, aunque la informacion publica sobre rendimiento es practicamente inexistente (0 descargas y 0 likes en el momento de la consulta).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-0.8B), con torre de visión heredada del padre |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-0.8B); incluye torre de vision heredada del padre |
 | Parametros totales | 852.985.920 |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | no disponible (no se declara como MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Idiomas soportados | no disponible (la model card no declara lista de idiomas) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
+| Tamano del repo | 1,7 GB |
+| Modelo base | Qwen/Qwen3.5-0.8B |
+| Metodo de ajuste | LoRA rango 64, lr 5e-5, ~1 epoca, fusionado en la media de pesos |
+| Fecha de creacion | 2026-11-14 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo Qwen/Qwen3.5-0.8B, un transformer de aproximadamente 853 millones de parámetros. El modelo se construye en dos fases: primero se calcula la media uniforme de los pesos de dos cuerpos previos del pool (VadymPikulyk/zils-lite-dh2 y qhoenix/zils-lite-decision-avg-abc), ambos Apache-2.0; después se entrena un LoRA de rango 64 con anchor 0.1 y learning rate 5e-5 durante aproximadamente una época, que se fusiona en el punto de partida. Los pesos de lenguaje se entrenan, mientras que la torre de visión se mantiene del modelo padre. El formato de pesos es BF16.
+La arquitectura subyacente es la de Qwen/Qwen3.5-0.8B, un transformer denso de aproximadamente 853 millones de parametros. Sobre esa base, el autor construye el punto de partida mediante un "model soup": la media uniforme de los pesos de VadymPikulyk/zils-lite-dh2 y qhoenix/zils-lite-decision-avg-abc, ambos Apache-2.0 y a su vez derivados de otros cuerpos del mismo ecosistema. Sobre esa media se ejecuta un unico entrenamiento LoRA de rango 64 con tasa de aprendizaje 5e-5 durante aproximadamente una epoca, que despues se fusiona en los pesos del start. La model card indica que los pesos de lenguaje estan entrenados y que la torre de vision procede del modelo padre.
 
-Los datos de entrenamiento suman aproximadamente 109.000 filas de dos fuentes. La primera son ítems de decisión en formato de examen generados con la receta pública de autoría de Zils (scripts/author_exam.py) por Claude Opus y por un modelo abierto local, a partir únicamente de particiones públicas de entrenamiento, más las respuestas del profesor de relevo público de Zils. La segunda son 63.840 decisiones tipadas provenientes de la partición de entrenamiento de tasksource/tasksource-jev-typed-decisions, filtradas para incluir solo filas marcadas como license_use: commercial, con texto mayoritariamente ASCII y un máximo de 200 filas por dataset de origen (413 fuentes en total). No se utilizaron ítems de examen de validadores, ítems de examen semilla públicos ni datos de clientes.
+Los datos de entrenamiento suman unas 109.000 filas con dos componentes. El primero son items de examen en formato de decision generados con la receta publica de autoria de Zils (scripts/author_exam.py) por Claude Opus y por un modelo abierto local, a partir de filas de datasets publicos: splits de entrenamiento para las familias de tareas conocidas y filas de pools publicos de tareas de nuevo dominio (ficheros de tareas BIG-bench y splits de validacion/test de otros datasets publicos, excluyendo las tareas BIG-bench usadas en los examenes semilla publicos). El segundo son 63.840 decisiones tipadas del split de entrenamiento de tasksource/tasksource-jev-typed-decisions, filtradas a filas con licencia de uso comercial, texto mayoritariamente ASCII y un maximo de 200 filas por dataset de origen (413 fuentes). La model card declara explicitamente que no se usaron items de examen del validador, ni items de examenes semilla publicos, ni datos de clientes. No se documenta el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de decisiones tipadas en formato de examen, orientada a tareas de elección estructurada dentro del ecosistema Zils.
-- Procesamiento de lenguaje natural heredado del modelo base Qwen/Qwen3.5-0.8B.
-- Capacidad de visión heredada de la torre del modelo padre (aunque no se detalla su alcance ni resolución).
-- No se documenta soporte de tool calling ni function calling en la información disponible.
-- No se documenta soporte explícito de agentes ni razonamiento multi-paso.
-- No se detallan capacidades multilingües específicas; los idiomas soportados figuran como no disponibles.
-- No se documenta modo de razonamiento (thinking mode) ni capacidades de audio.
+- Generacion de texto y razonamiento en formato de decision: el modelo esta ajustado para producir decisiones tipadas y respuestas en formato de examen, que es el formato central de su corpus de entrenamiento.
+- Vision: hereda la torre de vision del modelo padre Qwen/Qwen3.5-0.8B, aunque la model card no detalla el alcance ni la calidad de esta capacidad tras el fine-tune.
+- Capacidades multilingues: no disponibles; la model card no declara idiomas y el corpus de decisiones tipadas se filtro a texto mayoritariamente ASCII.
+- Tool calling / function calling: no disponible; no se documenta soporte explicito.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo esta orientado a tareas de decision de un solo paso segun la descripcion del pool.
+- Modo thinking: no disponible; no se menciona en la informacion proporcionada.
+- Capacidades especiales: el modelo se presenta como "decision-model" dentro del pool d3-lite de la subnet 127 de Bittensor, sin otras capacidades declaradas.
 
 ## Casos de uso
 
-- Clasificación de decisiones estructuradas: el modelo puede emitir decisiones tipadas en formato de examen, adecuado para pipelines de evaluación automatizada dentro de la subnet 127 de Bittensor, donde se integra como cuerpo del pool d3-lite.
-- Evaluación de modelos en entornos de investigación: sirve como componente de referencia para comparar el rendimiento de distintos cuerpos dentro de un mismo pool, dado que comparte punto de partida con otros modelos.
-- Filtrado y etiquetado de datos con criterios de licencia comercial: su entrenamiento con filas filtradas por license_use: commercial lo hace apropiado para tareas de clasificación en entornos donde la trazabilidad de licencias es relevante.
-- Prototipado de sistemas de decisión con recursos limitados: con menos de 1.000 millones de parámetros y pesos en BF16 (1,7 GB de repositorio), puede desplegarse en una única GPU de gama media para experimentación rápida.
-- Investigación sobre mezcla de pesos (model soup): su construcción a partir de la media de dos cuerpos previos más un LoRA fusionado lo convierte en un caso de estudio para técnicas de merging y ajuste eficiente.
-- Evaluación comparativa de técnicas de ajuste: al documentarse el LoRA (rango 64, anchor 0.1, lr 5e-5, una época), puede utilizarse como referencia reproducible en estudios sobre fine-tuning de bajo rango en modelos pequeños.
+- Evaluacion de decisiones tipadas en pipelines de datos: el modelo puede clasificar y generar decisiones en el formato Zils, lo que permite integrarlo en flujos que necesiten etiquetado estructurado de filas de datasets publicos similares a los de entrenamiento.
+- Prototipado de modelos de decision en sub-1B: con 853 millones de parametros y pesos BF16, sirve como punto de partida para experimentar con tecnicas de soup y LoRA en entornos con recursos limitados.
+- Investigacion sobre model soups: el repositorio documenta de forma trazable la cadena de modelos base y el metodo de promediado, lo que lo convierte en un caso de estudio util para reproducir experimentos de merging de pesos.
+- Despliegue en hardware de consumo: al ser un modelo sub-1B, puede ejecutarse en GPU consumer con cuantizacion, aunque el autor no publica versiones cuantizadas ni instrucciones de despliegue.
+- Tareas de vision de proposito general: si la torre de vision se conserva funcional tras el fine-tune, podria usarse para tareas basicas de descripcion de imagenes, aunque esta capacidad no esta validada en la informacion disponible.
+- Experimentacion con Bittensor subnet 127: el modelo esta pensado como cuerpo candidato para el pool d3-lite, por lo que su uso natural es la participacion en ese ecosistema de validacion y mineria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 1,7 GB solo para pesos, más overhead de activaciones y caché KV; se estima un mínimo práctico de 4-6 GB para contexto corto, aunque no se dispone de cifras oficiales.
-- GPU recomendadas: no disponible de forma específica; por tamaño, cabría en GPUs consumer como RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 4090 (24 GB).
-- Cabe en GPU consumer: sí, por el tamaño del modelo (sub-1000M de parámetros), aunque no se documentan requisitos oficiales.
-- Opciones de despliegue: no se documentan explícitamente; por formato safetensors y arquitectura derivada de Qwen, sería compatible con frameworks estándar como vLLM, TGI o transformers, pero no se confirma en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 1,7 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, entre 2 y 4 GB segun longitud de contexto y batch.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 0,9 GB de pesos; en 4 bits, alrededor de 0,5 GB, aunque el autor no publica versiones GGUF ni cuantizadas.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM deberia poder ejecutar el modelo en BF16 con contexto corto; para mayor throughput, GPU de datacenter como A100 o H100 no aportan ventaja significativa dado el tamano.
+- Cabe en GPU consumer: si, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares, siempre que se disponga de una implementacion compatible con la arquitectura Qwen3.5.
+- Opciones de despliegue: no disponibles en la informacion proporcionada; al no publicarse versiones GGUF, llama.cpp u Ollama requeririan conversion previa. vLLM o TGI dependerian de que la arquitectura Qwen3.5-0.8B este soportada en la version correspondiente.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| zils-lite-lnj1 | 852.985.920 | no disponible | Apache-2.0 | Hugging Face | Fine-tune de decisión del pool Zils d3-lite |
-| VadymPikulyk/zils-lite-dh2 | no disponible | no disponible | Apache-2.0 | Hugging Face | Cuerpo previo del mismo pool, usado como punto de partida |
-| qhoenix/zils-lite-decision-avg-abc | no disponible | no disponible | Apache-2.0 | Hugging Face | Cuerpo previo del mismo pool, usado como punto de partida |
-| Qwen/Qwen3.5-0.8B | no disponible (≈0,8B) | no disponible | no disponible | Hugging Face | Modelo base del que deriva la arquitectura |
+| zils-lite-lnj1 | 852.985.920 | no disponible | apache-2.0 | Hugging Face, 0 descargas | Fine-tune de decision sobre soup de Qwen3.5-0.8B |
+| Qwen/Qwen3.5-0.8B | ~0,8B | no disponible | no disponible en la informacion | Hugging Face | Modelo base del que deriva |
+| VadymPikulyk/zils-lite-dh2 | no disponible | no disponible | apache-2.0 | Hugging Face | Cuerpo previo del soup, componente del start |
+| qhoenix/zils-lite-decision-avg-abc | no disponible | no disponible | apache-2.0 | Hugging Face | Cuerpo previo del soup, componente del start |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en decisiones tipadas: no es un modelo conversacional generalista y su uso fuera del ecosistema Zils puede producir resultados pobres o incoherentes.
-- Riesgo de alucinación: al ser un fine-tune sobre un modelo pequeño, puede generar decisiones incorrectas o inventar categorías no presentes en los datos de entrenamiento.
-- Sesgos conocidos: no se documentan análisis de sesgo; los datos de entrenamiento provienen de fuentes públicas filtradas por licencia comercial, lo que puede introducir sesgos de selección.
-- Limitaciones de contexto e idioma: no se dispone de información sobre la longitud de contexto efectiva ni sobre los idiomas soportados; el filtro "mostly-ASCII" en los datos sugiere un sesgo hacia el inglés.
-- Restricciones de licencia: el modelo es Apache-2.0, pero cada fila de entrenamiento conserva la licencia de su dataset de origen (tasksource/tasksource-jev-typed-decisions); es necesario verificar los términos de los datasets fuente antes de su reutilización.
-- Caveat para producción: no se han publicado benchmarks ni evaluaciones independientes, por lo que su rendimiento real en producción es desconocido; se recomienda validación propia antes de desplegarlo.
-- El repositorio contiene únicamente pesos; no se incluyen scripts de inferencia ni tokenizador documentado en la información disponible.
+- Ausencia total de validacion publica: 0 descargas y 0 likes, sin benchmarks ni evaluaciones independientes; no hay evidencia de calidad fuera del corpus de entrenamiento.
+- Riesgo de sobreajuste al formato de examen: el corpus esta compuesto casi exclusivamente por items de decision y decisiones tipadas, lo que puede degradar el rendimiento en generacion de texto abierto.
+- Sesgos desconocidos: no se documenta analisis de sesgos; el filtrado a texto mayoritariamente ASCII en el componente de decisiones tipadas puede introducir un sesgo linguistico hacia el ingles.
+- Riesgo de alucinacion: no evaluado; al ser un modelo pequeno y especializado, la generacion de hechos fuera de su dominio es especialmente propensa a errores.
+- Limitaciones de idioma: no se declara soporte multilingue y el corpus de decisiones tipadas se filtro a ASCII, por lo que el rendimiento en castellano no esta garantizado.
+- Restricciones de licencia: los pesos son Apache-2.0, pero la model card advierte que cada fila de tasksource/tasksource-jev-typed-decisions conserva la licencia de su dataset de origen; es necesario revisar los terminos de esas fuentes antes de reutilizar el modelo con fines comerciales.
+- Dependencia de la arquitectura Qwen3.5: el despliegue requiere que la libreria de inferencia soporte esa arquitectura; no se publican versiones GGUF ni cuantizadas.
+- Trazabilidad del soup: el modelo es el resultado de promediar pesos de terceros y de un LoRA posterior; los autores originales de los cuerpos base no participan necesariamente en este repositorio, lo que complica la atribucion y el soporte.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Charlie320/zils-lite-lnj1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Cuerpo previo 1: https://huggingface.co/VadymPikulyk/zils-lite-dh2
-- Cuerpo previo 2: https://huggingface.co/qhoenix/zils-lite-decision-avg-abc
+- Cuerpo previo del soup: https://huggingface.co/VadymPikulyk/zils-lite-dh2
+- Cuerpo previo del soup: https://huggingface.co/qhoenix/zils-lite-decision-avg-abc
 - Dataset de decisiones tipadas: https://huggingface.co/datasets/tasksource/tasksource-jev-typed-decisions

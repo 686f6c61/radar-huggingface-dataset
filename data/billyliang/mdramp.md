@@ -2,74 +2,90 @@
 
 ## Resumen
 
-MDRAMP es un repositorio publicado en Hugging Face por el usuario BillyLiang bajo licencia Apache 2.0. La model card asociada no contiene ninguna descripción técnica, ni un README explicativo, ni documentación sobre el propósito, la arquitectura o los datos de entrenamiento del modelo. El repositorio únicamente declara la licencia y la región de publicación (US), sin especificar la tarea o pipeline al que está destinado.
+MDRAMP es un conjunto de pesos y artefactos de inferencia para el cribado computacional de peptidos antimicrobianos (AMP). Lo publica el usuario BillyLiang en Hugging Face bajo licencia Apache 2.0, y forma parte del ecosistema del proyecto de software MDRAMP alojado en GitHub, que fija la revision concreta de estos assets mediante un manifiesto de descarga. No es un modelo de lenguaje generalista: es una pila de modelos especializados (expertos de actividad, membrana e interaccion proteica, un cabezal de estimacion de MIC y una politica generativa autorregresiva) orientada a puntuar y disenar secuencias peptidicas.
 
-No se dispone de información sobre el número de parámetros, la longitud de contexto, la arquitectura interna ni los idiomas soportados. El nombre del repositorio sugiere alguna relación con AMP (posiblemente *Antimicrobial Peptides*, dado el prefijo "MDR", que en el ámbito biomédico se asocia a *multidrug resistance*), pero esta interpretación es especulativa y no está confirmada por ninguna documentación oficial del autor.
+El repositorio expone dos roles. BaseModel agrupa expertos y un generador autorregresivo entrenados con datos publicos, con un panel de referencia de 575 proteinas; sus puntuaciones de actividad requieren calibracion. FinalModel incorpora expertos calibrados, un cabezal de MIC entrenado con preferencias, un panel reducido de 162 secuencias proteicas representativas de cuatro especies bacterianas y una politica de generacion preentrenada que se reutiliza y se reordena con el modelo de puntuacion actual.
 
-Dado que el repositorio no incluye pesos visibles documentados, ni tarjeta de modelo sustantiva, ni métricas publicadas, esta ficha se limita a reflejar los metadatos disponibles y a señalar explícitamente los vacíos de información. Cualquier evaluación práctica del modelo requeriría inspeccionar directamente los archivos del repositorio y contactar con el autor.
+La relevancia del artefacto esta en su enfoque de evaluacion: el autor documenta una validacion de sensibilidad del panel proteico (correlacion de Spearman de 0,9982 frente al conjunto completo de 205 accesiones elegibles y de 0,7696 frente al panel anterior de 575 proteinas sobre 200 sondas publicas), pero reconoce explicitamente que la validacion independiente de las predicciones de MIC para peptidos nuevos sigue abierta. El tamano del repositorio es de 2,0 GB y la libreria declarada es PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Pila de modelos: expertos de actividad, membrana e interaccion proteica; cabezal de MIC sobre embeddings ESM3; politica generativa autorregresiva |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Idiomas soportados | no aplica (modelo sobre secuencias de proteinas y peptidos, no texto natural) |
+| Licencia | Apache 2.0 (los recursos externos de ESM3 quedan sujetos a su propia licencia y condiciones de acceso) |
+| Formato de pesos | pesos PyTorch; manifiesto con tamanos y hashes SHA-256 en `checksums.json`; assets externos referenciados en `external_assets.json` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer, un modelo MoE, una arquitectura híbrida o cualquier otra variante. Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composición del corpus, la existencia de fases de RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+La arquitectura no es un transformer unico, sino una composicion de componentes con roles diferenciados. BaseModel contiene expertos que producen puntuaciones de prior de actividad, de membrana y de interaccion proteina-proteina, junto con un generador autorregresivo entrenado sobre datos publicos. FinalModel anade la calibracion de los expertos de actividad e interaccion, comparte el experto de membrana, incorpora un cabezal de MIC y conserva una politica de generacion preentrenada que se reutiliza en lugar de reentrenarse.
 
-La ausencia de documentación impide determinar si el repositorio contiene pesos entrenados, un conjunto de datos, código auxiliar o únicamente una plantilla vacía. Cualquier afirmación sobre el proceso de entrenamiento sería una inferencia no respaldada por la información disponible.
+El cabezal de MIC combina embeddings de ESM3, 32 descriptores escalados y las salidas de tres expertos. Segun la model card, sus valores predichos reflejan etiquetas ajustadas y preferencias de ranking, lo que implica un entrenamiento con senal de preferencia sobre el objetivo de estimacion. El generador no se entrena de cero: se apoya en una politica existente y FinalModel reordena su salida con el modelo de puntuacion vigente. El panel de referencia proteico varia entre roles: 575 proteinas en BaseModel y 162 secuencias distintas de cuatro especies bacterianas en FinalModel, tres de ellas procedentes de la Database of Essential Genes (DEG) y una de un proteoma de referencia de UniProt. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO mas alla de la mencion a preferencias de ranking.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas del modelo.
-- No hay información sobre generación de texto, razonamiento, código, matemáticas o visión.
-- No se ha confirmado soporte de *tool calling* ni de *function calling*.
-- No se ha confirmado soporte para flujos agénticos o razonamiento multi-paso.
-- No se ha especificado cobertura multilingüe.
-- No se ha documentado ningún modo especial (modo *thinking*, audio, visión u otros).
+- Puntuacion de secuencias peptidicas con fines de investigacion en peptidos antimicrobianos.
+- Estimacion de concentracion inhibitoria minima (MIC) mediante un cabezal calibrado sobre embeddings ESM3 y descriptores derivados.
+- Puntuacion de prior de actividad, de interaccion con membrana y de interaccion proteica a traves de expertos especializados.
+- Generacion autorregresiva de secuencias peptidicas candidatas, con reordenacion posterior por el modelo de puntuacion.
+- Evaluacion de sensibilidad frente a paneles de proteinas de referencia de distinto tamano (575 y 162 proteinas; conjunto completo de 205 accesiones elegibles).
+- Integracion con el software MDRAMP mediante linea de comandos (`python main.py predict --input demo/predict.fasta`).
+- No soporta tool calling, function calling, agentes multi-paso, vision, audio ni capacidades multilingues de texto natural; su dominio es la secuencia proteica.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin conocer la naturaleza, el tamaño y las capacidades del modelo. La información disponible no permite determinar si MDRAMP es un modelo de lenguaje, un modelo especializado en dominios científicos, un conjunto de datos o un artefacto auxiliar. Cualquier propuesta de aplicación práctica sería especulativa y contraria al principio de no inventar datos.
-
-Para poder definir casos de uso sería necesario que el autor publicase una model card con la tarea objetivo, los datos de entrenamiento y ejemplos de uso, o bien que un tercero inspeccionase los archivos del repositorio y realizase una evaluación empírica.
+- Cribado virtual de bibliotecas de peptidos: el modelo puntua cada secuencia candidata con los expertos de actividad, membrana e interaccion, lo que permite priorizar un subconjunto reducido antes de la sintesis y el ensayo en laboratorio.
+- Priorizacion de candidatos con estimacion de MIC: el cabezal de FinalModel ordena peptidos por actividad antimicrobiana esperada, util para decidir que compuestos entran en la siguiente fase experimental.
+- Generacion de peptidos candidatos: la politica autorregresiva propone secuencias nuevas que despues se reordenan con el modelo de puntuacion, alimentando ciclos de diseno-evaluacion.
+- Analisis de especificidad por especie bacteriana: el panel de 162 proteinas representativas de cuatro especies permite evaluar como cambia la puntuacion de interaccion segun el proteoma de referencia empleado.
+- Reproduccion de experimentos computacionales: los checksums SHA-256 y el manifiesto de assets externos permiten fijar la revision exacta de pesos y recursos ESM3 para replicar resultados.
+- Filtrado previo en pipelines de descubrimiento de farmacos: integrado en el software MDRAMP, el modelo actua como etapa de scoring automatizada dentro de un flujo mayor de seleccion de candidatos.
+- Auditoria de sensibilidad del panel de referencia: los resultados de correlacion de rangos permiten estudiar cuanto depende la clasificacion de candidatos del panel proteico elegido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Evaluacion | Resultado |
+|---|---|
+| Correlacion de rangos de puntuacion de interaccion, panel de 162 representantes frente a las 205 accesiones elegibles (200 sondas publicas) | Spearman 0,9982 |
+| Correlacion de rangos frente al panel anterior de 575 proteinas (200 sondas publicas) | Spearman 0,7696 |
+| Validacion independiente de predicciones de MIC para peptidos nuevos | Abierta, no completada |
+
+Los resultados publicados en la informacion disponible corresponden exclusivamente a la sensibilidad del panel proteico, no al rendimiento predictivo del modelo frente a mediciones experimentales de MIC. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) porque no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 2,0 GB, pero parte del peso corresponde a recursos externos de ESM3 cuyo consumo no se detalla.
+- GPU recomendadas: no disponible. La model card no especifica requisitos de GPU para el scoring ni para el generador.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; la presencia de embeddings ESM3 y de varios expertos sugiere que conviene verificar el consumo real antes de desplegar en tarjetas de gama media.
+- Opciones de despliegue: el software MDRAMP con sus dependencias PyTorch y el snapshot de ESM3 instalado en `assets/shared/esm3/`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la categoría, el tamaño ni la tarea del modelo, no es posible identificar alternativas comparables con rigor. Cualquier comparación con modelos concretos sería una invención.
+| Modelo | Enfoque | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MDRAMP | Scoring y generacion de peptidos antimicrobianos con expertos y cabezal de MIC sobre ESM3 | no disponible | no disponible | Apache 2.0 | Hugging Face y GitHub |
+| ESM3 | Modelo de proteinas de uso general; MDRAMP depende de sus embeddings | no disponible en la informacion proporcionada | no disponible | Licencia propia de ESM3, con posibles requisitos de acceso autenticado | Disponible a traves de su distribucion original |
+
+No se dispone de datos suficientes en la informacion proporcionada para comparar MDRAMP con otras herramientas especializadas de prediccion de AMP o de MIC en terminos de parametros, contexto o rendimiento predictivo.
 
 ## Limitaciones y advertencias
 
-- La model card está vacía de contenido técnico: no hay descripción, ni ejemplos, ni instrucciones de uso.
-- Se desconoce si el repositorio contiene pesos utilizables o únicamente metadatos.
-- No hay información sobre sesgos, por lo que no se puede evaluar su comportamiento en dominios sensibles.
-- El riesgo de alucinación no puede caracterizarse sin conocer la arquitectura y los datos de entrenamiento.
-- No se ha especificado la cobertura idiomática ni las limitaciones de contexto.
-- La licencia Apache 2.0 permite uso comercial y modificación, pero la ausencia de documentación sobre el origen de los datos impide verificar la procedencia y las obligaciones asociadas a los mismos.
-- El repositorio registra cero descargas y cero *likes*, lo que sugiere que no ha sido validado por la comunidad.
-- No debe utilizarse en producción sin una evaluación previa por parte del equipo adoptante.
+- Las salidas del modelo no constituyen una medicion experimental de MIC, ni evidencia de eficacia clinica, ni una garantia de seguridad para el hospedador; la propia model card lo advierte de forma explicita.
+- La validacion independiente de las predicciones de MIC para peptidos nuevos esta pendiente, por lo que el rendimiento predictivo real no esta cuantificado.
+- Las puntuaciones de BaseModel requieren calibracion; usar ese rol sin calibrar puede producir estimaciones de actividad sesgadas.
+- La correlacion de rangos cae de 0,9982 a 0,7696 al comparar con el panel anterior de 575 proteinas, lo que indica sensibilidad relevante a la eleccion del panel de referencia.
+- La dependencia de ESM3 introduce restricciones adicionales: sus recursos pueden exigir una cuenta autenticada y estan sujetos a su licencia y condiciones de acceso originales, distintas de la Apache 2.0 del repositorio.
+- El repositorio no declara idiomas ni contexto textual porque su dominio son secuencias proteicas; no debe emplearse como modelo de lenguaje.
+- No se documentan sesgos conocidos, riesgos de alucinacion en el sentido habitual ni restricciones comerciales adicionales mas alla de las derivadas de ESM3.
+- Para produccion, conviene fijar la revision exacta mediante `checksums.json` y `external_assets.json` y verificar la integridad de los pesos antes de desplegar.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/BillyLiang/MDRAMP
-- No se han encontrado en la búsqueda web papers, blogs, repositorios de código ni demos adicionales asociados a este modelo.
+- Software MDRAMP en GitHub: https://github.com/SiyiPeng66/MDRAMP

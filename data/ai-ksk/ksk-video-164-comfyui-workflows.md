@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-164-comfyui-workflows` no es un modelo de lenguaje ni un modelo generativo entrenado, sino un repositorio de ficheros de workflow de ComfyUI publicados por el canal AI-KSK como material complementario del episodio 164. El repositorio contiene un único flujo de trabajo (`（AnyLight).json`) y tres imágenes de portada, y su función es reproducir la demostración del vídeo: la integración de AnyLight con renderizado físico en Blender para controlar la iluminación de escenas generadas por IA.
+`AI-KSK/ksk-video-164-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de artefactos complementarios publicado por el creador de contenido AI-KSK para acompanar el episodio 164 de su serie de tutoriales en video. El repositorio contiene un unico flujo de trabajo de ComfyUI en formato JSON (`（AnyLight).json`) junto con tres imagenes de portada, y su proposito es permitir a los espectadores reproducir la demostracion del video sobre transferencia de iluminacion mediante la tecnica AnyLight.
 
-El contenido está orientado a un caso de uso muy concreto: sustituir el alumbrado estocástico de los modelos de difusión por una iluminación derivada de un render 3D, de modo que las oclusiones y sombras complejas sean deterministas y controlables. El repositorio menciona a Qwen2511 en el título de la model card, pero no incluye pesos, checkpoints ni configuración de entrenamiento.
+El contenido gira en torno a un flujo de trabajo que combina un render fisico de la guia de iluminacion en Blender con la transferencia de luz desde una imagen de referencia hacia una imagen objetivo, usando el modelo AnyLight sobre infraestructura de RunningHub. El autor menciona en el titulo la expresion "Qwen2511", que sugiere el uso de un modelo de la familia Qwen como base del pipeline, aunque la model card no documenta parametros, arquitectura ni pesos del propio modelo.
 
-Para un desarrollador o investigador, este repositorio es relevante únicamente como artefacto reproducible de un tutorial de ComfyUI: no aporta un modelo evaluable, no declara licencia y su tamaño es de 0,0 GB, por lo que no contiene pesos. Cualquier evaluación de capacidades, benchmarks o rendimiento debe hacerse sobre los modelos referenciados dentro del workflow (no incluidos aquí), no sobre este repositorio.
+Por tanto, esta ficha describe un repositorio de workflows y no un modelo entrenado: no hay pesos, no hay tarjeta de arquitectura, no hay datos de entrenamiento y no hay benchmarks. El valor del repositorio es practico (reproducibilidad del tutorial) y su relevancia es la de un recurso educativo para usuarios de ComfyUI interesados en control de iluminacion fisicamente guiado. El tamano del repositorio es de 0.0 GB, lo que confirma que no contiene pesos de modelo.
 
 ## Especificaciones tecnicas
 
@@ -19,32 +19,32 @@ Para un desarrollador o investigador, este repositorio es relevante únicamente 
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene ficheros `.json` de workflow e imágenes, no pesos) |
+| Formato de pesos | no disponible (el repositorio contiene archivos JSON de workflow e imagenes de portada) |
 
 ## Arquitectura y entrenamiento
 
-No aplica en sentido estricto: el repositorio no contiene un modelo entrenado. Lo que contiene es un grafo de nodos de ComfyUI exportado en JSON que orquesta modelos externos que deben estar instalados en el entorno del usuario, tal como advierte la propia model card ("ComfyUI workflow exports referencing models that must exist in the environment"). El flujo del episodio 164 se centra en AnyLight, una técnica que utiliza renderizado físico en Blender para imponer la iluminación sobre la generación de imagen, en lugar de dejar que el modelo de difusión la genere de forma aleatoria.
+No aplica en el sentido habitual: el repositorio no incluye pesos ni documentacion de arquitectura de un modelo. El artefacto principal es un grafo de ComfyUI serializado en JSON que orquesta nodos de inferencia, presumiblemente incluyendo un modelo de generacion de imagen o video (referenciado como AnyLight y, segun el titulo del autor, asociado a "Qwen2511") y utilidades de render externo en Blender.
 
-No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF o DPO, porque el repositorio no documenta ningún proceso de entrenamiento. Tampoco se documentan innovaciones de inferencia propias (decodificación especulativa, atención lineal, etc.); la única innovación descrita es de flujo de trabajo: el acoplamiento de un render 3D con el pipeline de difusión para obtener control de oclusión y sombreado.
+El flujo descrito en la model card es el siguiente: primero se renderiza en Blender una guia de iluminacion fisica; despues, AnyLight transfiere la luz de una segunda imagen (referencia) sobre la primera imagen (objetivo); finalmente se desplaza la fuente de luz a la derecha y se realiza un segundo render para comparar la direccion de las sombras sobre el sujeto. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineamiento (RLHF/DPO), porque el repositorio no entrena ningun modelo.
 
 ## Capacidades
 
-- Reproducción de un workflow de ComfyUI concreto (`（AnyLight).json`) para la demostración del episodio 164.
-- Integración conceptual de renderizado físico en Blender como fuente de iluminación para generación de imagen.
-- Control de oclusiones y sombras complejas en escenas generadas, según la descripción del autor.
-- No incluye capacidades de generación de texto, razonamiento, código, matemáticas, visión o audio por sí mismo.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documentan capacidades multilingües; la model card está redactada en chino e inglés.
-- No se documenta modo thinking, visión, audio ni ninguna capacidad especial del repositorio.
+- Reproduccion de un pipeline de transferencia de iluminacion entre imagenes mediante AnyLight dentro de ComfyUI.
+- Integracion de render fisico externo (Blender) como guia de iluminacion para condicionar la generacion.
+- Control de la direccion de la luz y comparacion de sombras entre dos renders sucesivos.
+- Exportacion e importacion de workflows de ComfyUI en formato JSON, reutilizables y editables por el usuario.
+- Dependencia de modelos externos que deben existir previamente en el entorno de ComfyUI (el repositorio no los empaqueta).
+- No se documentan capacidades de texto, codigo, matematicas, vision general, tool calling ni agentes, ya que no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproducción de tutoriales: cargar `（AnyLight).json` en una instalación de ComfyUI con los modelos referenciados ya presentes permite replicar paso a paso la demostración del episodio 164 y comparar el resultado con el vídeo.
-- Estudio de control de iluminación: usar el workflow como punto de partida para experimentar con iluminación derivada de un render de Blender en lugar de prompts de luz, evaluando la estabilidad de sombras y oclusiones entre ejecuciones.
-- Docencia de pipelines de difusión: emplear el grafo como ejemplo didáctico de cómo se encadenan nodos de render 3D y nodos de muestreo en ComfyUI.
-- Base para variantes propias: modificar el JSON para sustituir los modelos referenciados por otros disponibles en el entorno, manteniendo la lógica de acoplamiento entre render físico y generación.
-- Auditoría de dependencias: inspeccionar el JSON para identificar qué checkpoints, LoRAs y nodos personalizados requiere el flujo antes de desplegarlo en un entorno de producción o en un servicio alojado.
-- Referencia para integración con RunningHub: el autor enlaza una publicación en RunningHub, de modo que el workflow puede contrastarse con la ejecución alojada allí para verificar diferencias de comportamiento.
+- Reproduccion de tutoriales de iluminacion: un usuario de ComfyUI importa `（AnyLight).json` y sigue el video para replicar la transferencia de luz, lo que resulta util porque el workflow ya viene preconfigurado con los nodos y conexiones del episodio.
+- Estudio de control de sombras: el flujo permite mover la fuente de luz y comparar la direccion de las sombras, adecuado para artistas que necesitan validar coherencia fisica en composiciones generadas.
+- Previsualizacion de iluminacion en produccion audiovisual: combinando el render de Blender con la transferencia de AnyLight se pueden generar variantes de iluminacion sobre un sujeto sin repetir sesiones fotograficas.
+- Docencia de tecnicas hibridas 3D/IA: el repositorio sirve como material de clase para explicar como una guia fisica condiciona un modelo generativo, gracias a que el flujo es inspeccionable en JSON.
+- Prototipado rapido de escenas: equipos de diseno pueden iterar sobre la direccion de la luz en minutos reutilizando el grafo, en lugar de construir el pipeline desde cero.
+- Base para workflows derivados: desarrolladores pueden tomar el JSON como punto de partida y sustituir nodos o modelos, ya que el formato es texto plano y versionable en git.
+- Referencia para integracion con RunningHub: el autor enlaza el workflow alojado en RunningHub, lo que facilita ejecutarlo en la nube sin montar el entorno local.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +52,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende por completo de los modelos que referencie el workflow, que no se listan en la información proporcionada.
-- GPU recomendadas: no disponible por la misma razón.
-- Compatibilidad con GPU de consumo: no determinable sin conocer los modelos referenciados; el repositorio en sí (0,0 GB) no impone requisitos propios.
-- Opciones de despliegue: ComfyUI es el entorno de ejecución previsto; el autor menciona además RunningHub como plataforma alojada. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- VRAM estimada: no disponible; depende de los modelos externos que el workflow invoque y que no se especifican en el repositorio.
+- GPU recomendadas: no disponible por la misma razon; el requisito real lo impone el modelo de generacion subyacente (AnyLight / "Qwen2511"), no el repositorio de workflows.
+- Compatibilidad con GPU de consumo: no disponible; el repositorio en si (JSON e imagenes) no requiere GPU, pero su ejecucion depende del modelo referenciado.
+- Opciones de despliegue: ComfyUI como orquestador, con posibilidad de ejecucion en la nube mediante RunningHub segun los enlaces del autor; no se documentan vLLM, llama.cpp, Ollama ni TGI porque no aplican a este tipo de artefacto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo de artefacto | Contenido | Licencia | Pesos incluidos |
+| Repositorio | Tipo de artefacto | Contenido | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| AI-KSK/ksk-video-164-comfyui-workflows | Workflow de ComfyUI | 1 JSON + 3 portadas | no disponible | No |
-| Repositorios de workflows de ComfyUI de otros canales | Workflow de ComfyUI | JSON y ejemplos | variable, a menudo no disponible | No |
-| Repositorios de modelos de difusión en Hugging Face | Pesos de modelo | safetensors/GGUF | variable | Sí |
+| AI-KSK/ksk-video-164-comfyui-workflows | Workflows de ComfyUI | 1 JSON + 3 portadas | no disponible | Hugging Face, ModelScope, Civitai |
+| Repositorios de workflows ComfyUI de otros creadores | Workflows de ComfyUI | JSON variables | habitualmente no disponible | Hugging Face, Civitai |
+| Modelos de transferencia de iluminacion (p. ej. AnyLight) | Modelo de difusion | Pesos y model card | no disponible en esta ficha | RunningHub / repositorios del autor |
 
-No se dispone de información sobre repositorios comparables concretos dentro de la información proporcionada; la comparativa anterior es categórica, no nominal.
+No se dispone de datos de rendimiento ni de parametros para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni modelo: no puede evaluarse como modelo de IA ni ejecutarse de forma autónoma.
-- El workflow referencia modelos que deben existir en el entorno; sin ellos, el JSON no es funcional y puede fallar al cargar nodos personalizados.
-- Licencia no declarada: no hay base explícita para uso comercial del workflow ni de las imágenes de portada; debe consultarse al autor antes de reutilizarlo en producción.
-- El autor indica explícitamente que son "tutorial workflows, not packaged products", por lo que no hay garantía de mantenimiento, versionado ni compatibilidad con futuras versiones de ComfyUI.
-- El autor declara no estar afiliado a los autores de los modelos referenciados ni a RunningHub; la publicación en RunningHub incluye un código de invitación, lo que introduce un posible interés promocional.
-- La model card mezcla chino e inglés y no documenta sesgos, riesgos de alucinación ni limitaciones idiomáticas del contenido generado, que dependerán de los modelos subyacentes.
-- No se documentan restricciones de contexto ni de idioma porque no aplica a un repositorio de workflows.
+- No es un modelo: no contiene pesos, no se puede cargar con `transformers`, `diffusers` ni motores de inferencia, y no admite cuantizacion.
+- Dependencia de modelos externos: el workflow referencia modelos que deben existir en el entorno de ComfyUI; sin ellos, el JSON no se ejecuta.
+- Naturaleza de tutorial: el autor indica explicitamente que son "tutorial workflows, not packaged products", por lo que no hay garantia de mantenimiento ni soporte.
+- Licencia no disponible: no se especifican terminos de uso comercial, redistribucion ni atribucion, lo que supone un riesgo legal para uso en produccion.
+- Enlaces de afiliado: la model card incluye enlaces con codigo de referido (RunningHub y 88API) y declara que el autor puede recibir una comision; conviene tenerlo en cuenta al evaluar recomendaciones.
+- Independencia: el autor declara no estar afiliado a los autores de los modelos ni a RunningHub.
+- Idioma y documentacion: la model card esta mayoritariamente en ingles con fragmentos en chino; no hay documentacion tecnica detallada del pipeline.
+- Ausencia de benchmarks y de validacion externa: no hay evidencia publicada de calidad o fidelidad de la transferencia de iluminacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-164-comfyui-workflows
-- Publicación en RunningHub: https://www.runninghub.cn/post/2014246399210164226/?inviteCode=rh-v1111
-- Vídeo en YouTube: https://youtu.be/zeD5FLeon9U
-- Vídeo en Bilibili: https://www.bilibili.com/video/BV1drzNBTE8M/
+- Video original en Bilibili: https://www.bilibili.com/video/BV1drzNBTE8M/
+- Video original en YouTube: https://youtu.be/zeD5FLeon9U
+- Workflow AnyLight en RunningHub: https://www.runninghub.ai/post/2072999284536287232?inviteCode=rh-v1111
+- Recursos del video (Quark): https://pan.quark.cn/s/20c6f6f8d87b
+- RunningHub (post adicional): https://www.runninghub.cn/post/2014246399210164226/?inviteCode=rh-v1111
+- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-164-comfyui-workflows
+- Mirror en Civitai: https://civitai.com/models/3066025
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

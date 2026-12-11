@@ -52,31 +52,5 @@
   "renamed_to": "Seedyai/Snapjudge",
   "renamed_at": "2026-11-11T02:27:16.034Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Terranova Wall - wall.alperia.eu",
-      "url": "https://wall.alperia.eu/fwall/",
-      "snippet": "Terranova Wall - wall.alperia.eu ... Terranova Wall"
-    },
-    {
-      "title": "Alperia Identity Portal",
-      "url": "https://customer.alperia.eu/",
-      "snippet": "Identity broker based on AWS Amplify"
-    },
-    {
-      "title": "Alperia Area Riservata",
-      "url": "https://customer.alperia.eu/?gclid=Cj0KCQjw8e",
-      "snippet": "Area Riservata Alperia"
-    },
-    {
-      "title": "Servizi online Gas e Luce | Alperia",
-      "url": "https://www.alperia.eu/servizi-online/",
-      "snippet": "Attraverso la nostra area clienti e con l’app, hai i tuoi contratti e le tue bollette sempre a portata di mano. Sei già cliente? Vuoi pagare …"
-    },
-    {
-      "title": "Alperia Identity Portal",
-      "url": "https://portal.idp.alperia.eu/",
-      "snippet": "Effettua il primo accesso all’area clienti Alperia. Per registrarti ti servirà il codice cliente che trovi sulla prima pagina della bolletta e il …"
-    }
-  ]
+  "sources": []
 }

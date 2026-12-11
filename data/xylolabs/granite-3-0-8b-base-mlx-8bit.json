@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/granite-3.0-8b-base-MLX-8bit",
   "created_at": "2026-12-03T11:52:49.000Z",
-  "updated_at": "2026-12-08T03:58:31.000Z",
+  "updated_at": "2026-12-10T09:34:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 86,
+  "downloads_30d": 89,
   "trending_score": 0,
   "parameters": 8170835968,
   "parameters_human": "8.17B",

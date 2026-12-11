@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Sign in to your Zoho Account",
-      "url": "https://www.zoho.com/login.html",
-      "snippet": "Run your entire business with Zoho’s suite of online productivity tools and SaaS applications. Trusted by over 150 million users …"
-    },
-    {
-      "title": "Zoho Mail Login - Sign in to your Zoho Mail account",
-      "url": "https://www.zoho.com/mail/login.html",
-      "snippet": "Log in to Zoho Mail to manage your email, contacts, and business communication. Fast, secure access. Don’t have an account? Sign …"
-    },
-    {
-      "title": "Sign in to Zoho CRM | Zoho CRM Login",
-      "url": "https://www.zoho.com/crm/login.html",
-      "snippet": "Login to Zoho CRM, an online CRM system to manage your sales, marketing & support in one platform. Sign up for a free trial now!"
-    },
-    {
-      "title": "Sign in to your Zoho One Account",
-      "url": "https://www.zoho.com/one/login.html",
-      "snippet": "Sign in to access your apps. Manage org level info into customized tabs and get easy access to all your admin level needs with the …"
-    },
-    {
-      "title": "Sign in to your Zoho Sign account | Zoho Sign Login",
-      "url": "https://www.zoho.com/sign/login.html",
-      "snippet": "Zoho Sign’s login page. Sign in to access your apps."
-    }
-  ]
+  "sources": []
 }

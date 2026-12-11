@@ -2,84 +2,100 @@
 
 ## Resumen
 
-El repositorio `ColinGPT9/clips-studio-releases` no contiene un modelo de inteligencia artificial, sino el payload de instalación de Clips Studio, una aplicación de escritorio de código abierto para Windows que automatiza la edición de clips verticales a partir de vídeos largos. Desarrollada por ColinGPT9, la herramienta permite pegar un enlace de Twitch, Kick o YouTube, detectar los momentos destacados, recortarlos con seguimiento de sujeto, añadir subtítulos y títulos, y ofrece un editor para corregir el resultado. Todo el procesamiento se realiza en local, sin subir vídeo ni audio a la nube.
+Clips Kitty (anteriormente Clips Studio) es una aplicacion de escritorio de codigo abierto para Windows que automatiza el recorte de clips a partir de emisiones de Twitch, Kick y YouTube. El repositorio `ColinGPT9/clips-studio-releases` no contiene un modelo de IA: es el canal de distribucion del instalador de la aplicacion, alojado en Hugging Face porque los assets de release de GitHub tienen un limite de 2 GiB y el payload ronda los 215 GB de contenido empaquetado en artefactos comprimidos (107,6 GB de tamano de repositorio).
 
-El repositorio existe porque los assets de GitHub tienen un límite de 2 GiB por archivo y el instalador empaquetado supera ese tamaño. El payload incluye la aplicación, el motor Python, FFmpeg, el runtime de Ollama y los pesos de seguimiento y transcripción. El único componente que se descarga en el primer arranque es el modelo de lenguaje, que se licencia al usuario final en lugar de distribuirse dentro del instalador. La licencia del repositorio es AGPL-3.0 y su tamaño es de 25,3 GB.
+La aplicacion integra un pipeline completo que combina transcripcion automatica, un modelo de lenguaje ejecutado localmente mediante Ollama, seguimiento de sujeto para reencuadre vertical y un editor manual de correccion. Todo el procesamiento ocurre en la maquina del usuario: ni el video, ni la transcripcion, ni las inferencias del modelo de lenguaje salen del equipo. Esta ficha documenta el repositorio de distribucion y el producto que contiene, no un modelo de pesos publicados.
 
-## Especificaciones técnicas
+Es relevante ahora porque ejemplifica un patron creciente de distribucion de software de IA en Hugging Face como CDN de payloads binarios, y porque muestra una arquitectura de inferencia 100 % local para tareas de edicion de video asistida por LLM, un caso de uso con requisitos de privacidad estrictos.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no aplicable (no es un modelo de IA) |
-| Parámetros totales | no aplicable |
-| Parámetros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable |
-| Tipos de cuantización | no aplicable |
-| Idiomas soportados | no disponibles (la aplicación genera subtítulos; no se especifican idiomas en la información proporcionada) |
-| Licencia | AGPL-3.0 (los componentes incluidos mantienen sus propias licencias, ver NOTICE) |
-| Formato de pesos | no aplicable (contiene instaladores: `.nsis.7z`, `.zip` y `latest.yml`) |
+| Arquitectura | No aplicable: repositorio de distribucion de software, no un modelo |
+| Parametros totales | No disponible (el modelo de lenguaje se descarga aparte en el primer arranque) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (gestionados por el runtime Ollama) |
+| Idiomas soportados | No disponible |
+| Licencia | AGPL-3.0 (componentes empaquetados conservan sus propias licencias, ver NOTICE) |
+| Formato de pesos | No aplicable; artefactos: `.nsis.7z`, `.zip`, `latest.yml` |
+| Tamano del repositorio | 107,6 GB |
+| Plataforma | Windows x64 |
+| Componentes empaquetados | Aplicacion, motor Python, FFmpeg, runtime Ollama, pesos de seguimiento y transcripcion |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo de lenguaje ni un sistema de IA entrenado. Es un repositorio de distribución de software: aloja el instalador de Clips Studio, una aplicación que combina un motor Python, FFmpeg, el runtime de Ollama y pesos de seguimiento y transcripción. La aplicación usa un modelo de lenguaje que se descarga por separado en el primer lanzamiento, y que es el único componente de IA generativa del sistema. No hay datos de entrenamiento, arquitectura de red ni proceso de ajuste en este repositorio.
+No se trata de un modelo entrenado, por lo que no existen datos de entrenamiento, tokens procesados ni fases de RLHF o DPO que documentar. El repositorio contiene exclusivamente artefactos de instalacion: un paquete NSIS comprimido en 7z que descarga el instalador web, un fichero `latest.yml` con version y hash SHA512 para el actualizador interno, y una alternativa offline en ZIP que se ejecuta sin instalador.
+
+La arquitectura del producto es un pipeline local por etapas: descarga del video de origen, transcripcion con pesos incluidos en el instalador, seleccion de momentos mediante un modelo de lenguaje servido por el runtime Ollama embebido, reencuadre vertical con seguimiento de sujeto, generacion de subtitulos y titulos, y una interfaz de edicion para correccion manual. La unica pieza que no viaja en el instalador es el modelo de lenguaje, que se obtiene en el primer arranque por motivos de licenciamiento: sus terminos vinculan a quien lo descarga, no son transferibles dentro de un paquete binario.
 
 ## Capacidades
 
-La aplicación Clips Studio, cuyo payload se distribuye aquí, ofrece las siguientes capacidades:
-
-- Detección multimodal de momentos destacados en vídeos largos (Twitch, Kick, YouTube).
-- Recorte automático a formato vertical con seguimiento de sujeto (speaker-aware face tracking).
-- Generación de subtítulos y títulos para los clips.
-- Editor integrado para corregir los resultados automáticos.
-- Chat de edición con IA para ajustar los clips mediante lenguaje natural.
-- Procesamiento 100 % local: el vídeo, la transcripción y el modelo de lenguaje nunca salen del equipo.
-- Instalador web de aproximadamente 1 MB que descarga el payload de este repositorio y verifica su integridad mediante SHA512.
+- Deteccion automatica de momentos destacados en directos y videos largos de Twitch, Kick y YouTube.
+- Reencuadre automatico a formato vertical con seguimiento de sujeto para publicacion en redes.
+- Transcripcion automatica del audio y generacion de subtitulos incrustados.
+- Generacion de titulos y textos descriptivos para los clips.
+- Editor integrado para corregir recortes, subtitulos y titulos producidos por el pipeline.
+- Procesamiento completamente offline una vez descargado el modelo de lenguaje: sin subida de video, audio ni transcripciones.
+- Actualizacion automatica mediante el fichero `latest.yml` con verificacion SHA512.
+- Distribucion alternativa via Microsoft Store con firma de Microsoft, o instalador web de aproximadamente 1 MB.
 
 ## Casos de uso
 
-- Creación de Shorts para YouTube, Reels para Instagram y TikToks a partir de streams largos: el usuario pega el enlace del directo y la aplicación genera automáticamente clips verticales listos para publicar, con detección de momentos destacados y subtítulos.
-- Edición de clips para creadores de contenido que quieren recortar momentos virales sin perder tiempo en la edición manual: el modelo de detección identifica picos de emoción o eventos relevantes en vídeos de varias horas.
-- Producción de contenido para redes sociales desde el propio PC, sin coste por clip ni suscripción mensual: a diferencia de herramientas como OpusClip, no hay tarifa por vídeo ni límite de creación.
-- Transcripción y subtitulado automático de vídeos largos: la aplicación escribe los subtítulos de forma editable, lo que permite corregir errores y exportar el resultado.
-- Generación de títulos y descripciones para los clips: el modelo de lenguaje local produce sugerencias de texto para acompañar el vídeo publicado.
-- Edición de vídeo asistida por IA en equipos sin conexión a internet: el sistema funciona íntegramente en local, lo que garantiza privacidad y no depende de servicios en la nube.
+- Creacion de contenido para redes a partir de directos: un streamer pega la URL de su emision en Twitch o Kick y obtiene clips verticales con subtitulos listos para publicar, sin subir el material a servicios de terceros.
+- Edicion de clips en entornos con requisitos de confidencialidad: al ejecutarse integramente en local, es apto para material bajo embargo o con derechos que impiden su procesamiento en la nube.
+- Produccion de resumenes de sesiones largas: la deteccion de momentos combinada con la transcripcion permite extraer fragmentos relevantes de emisiones de varias horas.
+- Flujos de trabajo para equipos de community management: el editor permite que una persona distinta de la que genero el clip ajuste encuadre y textos antes de la publicacion.
+- Despliegue en equipos sin conectividad estable: la variante ZIP offline evita depender de descargas en el primer uso, salvo la del modelo de lenguaje.
+- Evaluacion de pipelines locales de IA para video: sirve como referencia de integracion de FFmpeg, Ollama y modelos de vision en una aplicacion de escritorio empaquetada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Este repositorio no contiene un modelo de IA, por lo que no existen métricas de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se especifican requisitos mínimos de hardware en la información proporcionada. Sin embargo, se puede inferir lo siguiente:
-
-- El instalador empaqueta un motor Python, FFmpeg y el runtime de Ollama, por lo que se requiere un PC con Windows (x64) con al menos 8 GB de RAM para el sistema operativo y el runtime.
-- La carga del modelo de lenguaje se realiza mediante Ollama, por lo que se necesita espacio en disco adicional para el modelo descargado en el primer arranque.
-- La detección de momentos destacados y el seguimiento de sujeto requieren una GPU compatible con CUDA para un rendimiento razonable; sin GPU, el procesamiento será lento pero posible en CPU.
-- El tamaño del payload es de 25,3 GB, más el modelo de lenguaje descargado posteriormente, por lo que se recomienda un disco con al menos 40 GB libres.
-- Las opciones de despliegue son limitadas: la aplicación está diseñada para ejecutarse en local en Windows; no hay soporte para servidores ni contenedores en la información disponible.
+- Sistema operativo: Windows x64 (unica plataforma soportada).
+- Espacio en disco: el payload ronda los 215 GB de contenido empaquetado en artefactos que suman 107,6 GB en el repositorio; el instalador web descarga ese volumen, por lo que se recomienda reservar espacio equivalente mas margen para el modelo de lenguaje y los archivos temporales de video.
+- VRAM: no disponible. Depende del modelo de lenguaje que se descargue en el primer arranque y del runtime Ollama; no se especifican minimos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: aplicacion de escritorio nativa, instalador web NSIS, paquete ZIP portable, Microsoft Store y contenedor Docker para el motor Python en tareas de desarrollo (documentado en el repositorio de GitHub).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No aplicable. Este repositorio no es un modelo de IA, sino un paquete de instalación de una aplicación. No existen modelos comparables en el sentido de arquitecturas de lenguaje o visión. En su lugar, se puede comparar la aplicación con herramientas comerciales de clipping como OpClip, pero no es el objeto de esta ficha.
+| Producto | Tipo | Ejecucion | Licencia | Distribucion |
+|---|---|---|---|---|
+| Clips Kitty | Aplicacion de recorte de video con IA | Local en Windows | AGPL-3.0 | Microsoft Store, instalador web, ZIP, Hugging Face como CDN |
+| Opus Clip | Servicio SaaS de recorte de video | Nube | Propietaria | Web |
+| Descript | Editor de video con transcripcion | Nube y escritorio | Propietaria | Descarga directa |
+| Whisper (referencia) | Modelo de transcripcion | Local o nube | MIT | Hugging Face, GitHub |
+
+La comparacion con servicios SaaS es estructural: Clips Kitty prioriza privacidad y coste cero de inferencia a cambio de exigir hardware local y descargas de gran volumen.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no se puede cargar ni usar como un modelo de lenguaje o visión. Los archivos del repositorio no son pesos ni safetensors.
-- No se deben descargar los archivos directamente: el payload no es utilizable por sí solo; es necesario ejecutar el instalador web (Web Setup) de aproximadamente 1 MB, que descarga y verifica el payload automáticamente.
-- Licencia AGPL-3.0: si se redistribuye o modifica el código de la aplicación, el código fuente de la modificación debe publicarse bajo la misma licencia. Los componentes incluidos (FFmpeg, Ollama, etc.) tienen sus propias licencias; consultar el archivo NOTICE.
-- Dependencia de descarga externa: el modelo de lenguaje no se incluye en el payload y se descarga en el primer arranque, lo que requiere conexión a internet en ese momento.
-- Sistema operativo: la aplicación está diseñada para Windows; no hay soporte oficial para macOS o Linux en la información proporcionada.
-- Riesgo de alucinación en la IA generativa: aunque la aplicación es local, el modelo de lenguaje puede generar títulos o subtítulos erróneos, por lo que se recomienda revisión humana antes de publicar.
-- Privacidad: aunque el procesamiento es local, el usuario debe tener en cuenta que la aplicación descarga un modelo de lenguaje de un proveedor externo en el primer arranque; ese modelo está sujeto a la licencia de su creador.
+- El repositorio no contiene un modelo: descargar los ficheros directamente no produce ningun resultado utilizable. Debe usarse el instalador o el paquete ZIP.
+- Solo disponible para Windows x64; no hay builds para macOS ni Linux.
+- El modelo de lenguaje no se incluye en el instalador y se descarga en el primer arranque, lo que requiere conectividad inicial y aceptacion de la licencia correspondiente.
+- El volumen de descarga (del orden de 107,6 GB en artefactos) puede ser prohibitivo en conexiones limitadas.
+- La licencia AGPL-3.0 impone obligaciones de publicacion del codigo fuente a quien modifique y distribuya la aplicacion, o la ofrezca como servicio en red.
+- Los componentes empaquetados (FFmpeg, Ollama, pesos de seguimiento y transcripcion) conservan sus propias licencias; es necesario revisar el fichero NOTICE antes de un uso comercial.
+- La calidad de la deteccion de momentos y del reencuadre depende de los modelos subyacentes; no se han publicado metricas objetivas de precision.
+- Riesgo de alucinacion en los titulos y textos generados por el modelo de lenguaje, que deben revisarse antes de publicar.
+- Sin datos publicados sobre sesgos, idiomas soportados ni rendimiento medido.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/ColinGPT9/clips-studio-releases
-- Repositorio de GitHub (fuente, issues, contribuciones): https://github.com/ColinGPT9/clips-studio
-- Página de releases de GitHub (descarga del instalador): https://github.com/ColinGPT9/clips-studio/releases
-- Sitio web del proyecto: https://colingpt9.github.io/clips-studio/
-- Space de Hugging Face: https://huggingface.co/spaces/ColinGPT9/Clips-Studio
-- Documentación de arquitectura: https://github.com/ColinGPT9/clips-studio/blob/main/ARCHITECTURE.md
-- Guía de contribución: https://github.com/ColinGPT9/clips-studio/blob/main/CONTRIBUTING.md
-- Guía de Docker para el motor Python: https://github.com/ColinGPT9/clips-studio/blob/main/docs/DOCKER.md
-- Archivo NOTICE con licencias de componentes: https://github.com/ColinGPT9/clips-studio/blob/main/NOTICE
+- Repositorio en Hugging Face: https://huggingface.co/ColinGPT9/clips-studio-releases
+- Codigo fuente en GitHub: https://github.com/ColinGPT9/clips-studio
+- Documentacion de arquitectura: https://github.com/ColinGPT9/clips-studio/blob/main/ARCHITECTURE.md
+- Guia de contribucion: https://github.com/ColinGPT9/clips-studio/blob/main/CONTRIBUTING.md
+- Imagen de contenedor del motor: https://github.com/ColinGPT9/clips-studio/blob/main/docs/DOCKER.md
+- Aviso de licencias de componentes: https://github.com/ColinGPT9/clips-studio/blob/main/NOTICE
+- Ultima release: https://github.com/ColinGPT9/clips-studio/releases/latest
+- Microsoft Store: https://apps.microsoft.com/detail/9NB6XT7DSQZZ
+- Sitio web: https://colingpt9.github.io/clips-studio/
+- Space en Hugging Face: https://huggingface.co/spaces/ColinGPT9/Clips-Studio

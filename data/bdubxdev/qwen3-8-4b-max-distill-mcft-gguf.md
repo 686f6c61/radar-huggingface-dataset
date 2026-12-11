@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Qwen3.8-4b-Max-Distill-MCFT-GGUF es una distribucion en formato GGUF de un modelo de lenguaje de aproximadamente 4.326 millones de parametros, publicada por el usuario bdubxdev. El modelo parte del repositorio unsloth/Qwen3.5-4B-GGUF y ha sido sometido a un proceso de ajuste fino (fine-tuning) sobre el dataset r0b0tlab/qwen3.8-max-distillation-50k, un conjunto de 50.000 ejemplos de destilacion. La nomenclatura "MCFT" (Multi-Component Fine-Tuning, segun la propia model card) sugiere una estrategia de ajuste en varias fases orientada a revitalizar modelos de generacion anterior.
+Qwen3.8-4b-Max-Distill-MCFT-GGUF es una distribucion en formato GGUF de un ajuste fino del modelo Qwen3.5-4B, publicada por el usuario bdubxdev bajo la etiqueta "MotorClaw FineTune" (MCFT). El modelo base es el Qwen3.5-4B de Unsloth, sobre el que se ha aplicado un ajuste fino supervisado utilizando el dataset de destilacion qwen3.8-max-distillation-50k del autor r0b0tlab. El resultado se distribuye exclusivamente en formato GGUF para su uso con llama.cpp y herramientas compatibles.
 
-El modelo se distribuye exclusivamente en formato GGUF, lo que lo hace directamente utilizable con llama.cpp y sus derivados. Incluye un proyector multimodal (mmproj) que habilita capacidades de vision, por lo que se etiqueta como vision-language-model. La model card menciona dos ficheros: un GGUF F16 del modelo principal y un mmproj F16 para el codificador visual.
+El modelo conserva la naturaleza multimodal del base, incluyendo un proyector de vision independiente (mmproj) para tareas de imagen y texto. Con 4.326.350.848 parametros totales (aproximadamente 4,3 mil millones), se posiciona en el segmento de modelos pequenos, aptos para hardware de consumo. La ventana de contexto por defecto es de 131.072 tokens, ampliable hasta 262.144 segun la model card.
 
-La relevancia de esta publicacion es limitada pero practica: ofrece una variante afinada de un modelo Qwen de 4B en un formato listo para inferencia local, con soporte multimodal y compatibilidad con endpoints. No obstante, la documentacion es muy escasa: no se detallan hiperparametros, composicion del dataset, resultados de evaluacion ni condiciones de licencia.
+La relevancia de esta publicacion radica en su orientacion practica: ofrece cuantizaciones listas para usar (desde F16 hasta Q3_K_M) y una integracion directa con llama.cpp mediante el flag `--jinja` y el cliente multimodal `llama-mtmd-cli`. No obstante, la informacion sobre licencia, idiomas y resultados de benchmarks es limitada en la model card, lo que condiciona su evaluacion en entornos de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.5-4B), con proyector multimodal |
+| Arquitectura | Transformer (derivada de Qwen3.5-4B), multimodal con proyector de vision |
 | Parametros totales | 4.326.350.848 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16 (ficheros publicados); otras cuantizaciones no disponibles |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 131.072 tokens por defecto; ampliable a 262.144 |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (modelo principal F16 y mmproj F16) |
+| Formato de pesos | GGUF (incluye mmproj F16 para vision) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer derivado de Qwen3.5-4B, con un proyector multimodal (mmproj) que permite el procesamiento de imagenes junto con texto. El modelo base procede del repositorio de Unsloth, y la conversion a GGUF se realizo con las herramientas de Unsloth. El ajuste fino se llevo a cabo sobre el dataset r0b0tlab/qwen3.8-max-distillation-50k, compuesto por 50.000 ejemplos de destilacion, aunque no se especifican la composicion exacta, el numero de tokens de entrenamiento ni la metodologia de destilacion (que modelo profesor se uso, por ejemplo).
+El modelo se basa en la arquitectura del Qwen3.5-4B, un transformer denso de aproximadamente 4,3 mil millones de parametros con soporte multimodal mediante un proyector de vision separado (mmproj). La distribucion GGUF ha sido generada con Unsloth, herramienta que facilita la conversion y cuantizacion de pesos para llama.cpp. El ajuste fino MCFT se ha realizado sobre el dataset qwen3.8-max-distillation-50k, un conjunto de destilacion de 50.000 muestras publicado por r0b0tlab.
 
-La model card no aporta informacion sobre el numero de tokens de entrenamiento, la mezcla de datos, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El termino "MCFT" se presenta como una estrategia de ajuste fino multicomponente, pero sin detalle tecnico. Tampoco se indica si el fine-tuning preservo o modifico las capacidades multimodales del modelo base.
+No se especifican en la model card el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card tampoco detalla innovaciones tecnicas adicionales mas alla de la conversion a GGUF y la preservacion del proyector de vision para inferencia multimodal. La nomenclatura "Distill" sugiere un proceso de destilacion de conocimiento, pero no se aportan detalles metodologicos.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, con soporte de plantilla Jinja (`--jinja`).
-- Procesamiento multimodal de imagenes mediante el proyector mmproj, invocable con `llama-mtmd-cli`.
-- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere integracion con APIs compatibles con OpenAI.
-- Ejecucion local mediante llama.cpp y llama-cpp.
-- Capacidades de razonamiento y codigo: no confirmadas explicitamente en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking: no disponible.
+- Generacion de texto conversacional en formato multi-turno.
+- Razonamiento y respuesta a instrucciones (modelo ajustado por instrucciones).
+- Capacidades multimodales de vision y lenguaje mediante el proyector mmproj (cliente `llama-mtmd-cli`).
+- Compatibilidad con plantillas de chat mediante el flag `--jinja` de llama.cpp.
+- Soporte de contexto largo (131.072 tokens por defecto, hasta 262.144).
+- Inferencia local en CPU y GPU a traves de llama.cpp y llama-cpp.
+- Compatibilidad declarada con endpoints (tag `endpoints_compatible`).
+- No se documenta soporte explicito de tool calling, function calling ni modos de razonamiento extendido (thinking) en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede desplegarse en un equipo de sobremesa con llama.cpp y gestionar dialogos multi-turno en formato chat, gracias a su tamano de 4B que permite inferencia en CPU o GPU consumer.
-- Descripcion de imagenes y VQA: con el proyector mmproj, puede emplearse para responder preguntas sobre imagenes en aplicaciones de accesibilidad o catalogacion automatica, usando `llama-mtmd-cli`.
-- Prototipado rapido de aplicaciones LLM: al ser compatible con endpoints, sirve como backend de bajo coste para probar integraciones con SDKs compatibles con OpenAI antes de migrar a modelos mayores.
-- Fine-tuning adicional y experimentacion: al estar disponible en F16 GGUF, puede servir como base para nuevas destilaciones o ajustes en el ecosistema llama.cpp.
-- Educacion e investigacion: util para estudiar tecnicas de destilacion y fine-tuning sobre modelos de 4B en entornos con recursos limitados.
-- Procesamiento de documentos con imagenes: combinando texto e imagen, puede extraer informacion de capturas, diagramas o formularios en flujos locales sin enviar datos a la nube.
-- Chatbot de soporte en entornos air-gapped: su formato GGUF permite ejecucion totalmente offline, adecuado para organizaciones que no pueden usar APIs externas.
+- Asistente conversacional local: el modelo puede gestionar dialogos multi-turno con contexto largo gracias a su ventana de 131.072 tokens, adecuado para despliegues en estaciones de trabajo sin conexion a la nube.
+- Analisis de documentos extensos: con contexto ampliable a 262.144 tokens, permite resumir o extraer informacion de informes, contratos o articulos largos en una sola pasada.
+- Procesamiento de imagenes con descripcion textual: mediante el proyector mmproj y `llama-mtmd-cli`, se puede usar para captioning, respuesta a preguntas sobre imagenes o extraccion de datos de capturas y fotografias.
+- Prototipado rapido en llama.cpp: las cuantizaciones Q4_K_M (2,8 GB) y Q5_K_M (3,2 GB) permiten ejecutar el modelo en tarjetas de 8-10 GB, ideal para pruebas de concepto y desarrollo local.
+- Educacion y experimentacion: su tamano reducido y su formato GGUF lo hacen apropiado para entornos docentes donde se ensena inferencia de LLM en hardware asequible.
+- Chatbot de soporte en entornos con requisitos de privacidad: al ejecutarse localmente, los datos no salen del dispositivo, lo que encaja en escenarios con datos sensibles.
+- Generacion de contenido asistida por imagen: combinando texto e imagen, puede redactar descripciones de producto o resenas a partir de fotografias.
 
 ## Benchmarks y rendimiento
 
@@ -55,38 +54,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en F16: aproximadamente 8,6 GB solo para los pesos (4.326 millones de parametros x 2 bytes), mas overhead de contexto y del proyector multimodal; en la practica, se recomienda al menos 12 GB de VRAM para F16 con contexto moderado.
-- Cuantizaciones inferiores (Q8, Q5, Q4) no estan publicadas en el repositorio, aunque podrian generarse a partir del F16; en Q4 el modelo ocuparia alrededor de 2,5-3 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 o H100 para mayor throughput.
-- Cabe en GPU consumer: si, en modelos con 8-12 GB o mas de VRAM para F16; en cuantizaciones menores cabria en GPUs de 4-6 GB.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli`), llama-cpp-python, Ollama (previa conversion o importacion), y servidores compatibles con endpoints.
-- Latencia y throughput: no disponibles.
+- VRAM estimada segun cuantizacion:
+  - F16 (8,1 GB): requiere al menos 10-12 GB de VRAM para inferencia comoda.
+  - Q8_0 (4,6 GB): aproximadamente 6-8 GB de VRAM.
+  - Q6_K (3,6 GB): aproximadamente 5-6 GB de VRAM.
+  - Q5_K_M (3,2 GB): aproximadamente 4,5-5,5 GB de VRAM.
+  - Q4_K_M (2,8 GB): aproximadamente 4-5 GB de VRAM; recomendado como opcion equilibrada.
+  - Q3_K_M (2,4 GB): aproximadamente 3,5-4,5 GB de VRAM.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, A100 y H100 para mayores contextos y throughput.
+- Cabe en GPU de consumo: si, desde Q3_K_M en tarjetas de 4-6 GB y Q4_K_M/Q5_K_M en tarjetas de 8-10 GB.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli`), llama-cpp-python, Ollama y otros frontends compatibles con GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen3.8-4b-Max-Distill-MCFT-GGUF | 4,326 M | no disponible | no disponible | GGUF F16 + mmproj | Fine-tuning sobre dataset de destilacion de 50k |
-| Qwen3.5-4B (base, Unsloth) | ~4B | no disponible | segun modelo base Qwen | GGUF | Modelo original sin el ajuste MCFT |
-| Modelos Qwen de 4B de la familia oficial | ~4B | variable segun version | Apache 2.0 en versiones previas de Qwen | safetensors, GGUF | Referencia de la familia; datos no confirmados para esta version |
+| Qwen3.8-4b-Max-Distill-MCFT-GGUF | 4,3 B | 131.072 (hasta 262.144) | Si (mmproj) | no disponible | GGUF |
+| Qwen3.5-4B (base, Unsloth) | ~4 B | no disponible en esta ficha | Si | no disponible | GGUF |
+| Qwen2.5-3B-Instruct | 3,1 B | 32.768 | No | Apache 2.0 | safetensors, GGUF |
+| Llama 3.2 3B Instruct | 3,2 B | 131.072 | No | Llama 3.2 Community License | safetensors, GGUF |
 
-La comparativa se limita a la familia de origen, ya que no se dispone de datos de rendimiento del modelo ajustado ni de especificaciones verificadas de la version 3.5/3.8 de Qwen.
+La comparativa se limita a modelos de tamano similar; no se dispone de datos de rendimiento del modelo evaluado para contrastar benchmarks con las alternativas.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en la informacion disponible, lo que impide confirmar si se permite uso comercial; es imprescindible verificar la licencia del modelo base Qwen3.5-4B antes de cualquier despliegue en produccion.
-- No se documentan sesgos conocidos, pero al derivar de un modelo entrenado con datos web, es probable que herede sesgos sociales y culturales del modelo base.
-- Riesgo de alucinacion inherente a modelos de 4B, especialmente en tareas de razonamiento complejo o conocimiento factual.
-- La longitud de contexto no esta especificada; no se puede garantizar el rendimiento en conversaciones o documentos largos.
-- Los idiomas soportados no estan declarados; el rendimiento fuera del ingles y el chino (idiomas habituales en la familia Qwen) es incierto.
-- El fine-tuning sobre un dataset de destilacion de 50k ejemplos puede degradar capacidades del modelo base si el dataset no cubre todos los dominios; no hay evaluacion que lo confirme.
-- El repositorio tiene 0 likes y una documentacion minima; la trazabilidad del proceso de entrenamiento es baja.
-- El tag `vision-language-model` y el fichero mmproj indican capacidades multimodales, pero no se detalla la resolucion de imagen soportada ni la calidad del ajuste multimodal.
-- El tamano del repositorio (17,5 GB) sugiere que puede contener multiples ficheros o duplicados; conviene revisar la lista de ficheros antes de descargar.
+- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base Qwen3.5-4B y del dataset de destilacion antes de usarlo en produccion.
+- Idiomas soportados no documentados: se desconoce el grado de cobertura multilingue y la calidad en castellano.
+- Riesgo de alucinacion inherente a modelos de 4 B de parametros, especialmente en tareas de razonamiento complejo o datos factuales.
+- El ajuste fino con un dataset de destilacion de 50.000 muestras puede introducir sesgos o estilos propios del dataset; no se documenta la composicion ni el filtrado.
+- La model card mezcla nombres ("Qwen3.8-Max-4B", "Qwen3.5-4B") y no aclara la relacion exacta con el modelo base, lo que dificulta la trazabilidad.
+- No se documentan capacidades de tool calling ni modos de razonamiento extendido; conviene validarlas experimentalmente antes de integrarlas en agentes.
+- El contexto de 131.072 tokens puede degradar la calidad en las posiciones mas lejanas; se recomienda evaluar el rendimiento real con pruebas propias.
+- El tamano del repositorio (51 GB) implica descargas considerables; conviene seleccionar solo el archivo de cuantizacion necesario.
+- Sin resultados de benchmarks publicados, la evaluacion comparativa con alternativas queda pendiente de pruebas propias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bdubxdev/Qwen3.8-4b-Max-Distill-MCFT-GGUF
-- Modelo base en GGUF (Unsloth): https://huggingface.co/unsloth/Qwen3.5-4B-GGUF
-- Dataset de fine-tuning: https://huggingface.co/datasets/r0b0tlab/qwen3.8-max-distillation-50k
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- Modelo base (Unsloth Qwen3.5-4B-GGUF): https://huggingface.co/unsloth/Qwen3.5-4B-GGUF
+- Dataset de ajuste fino: https://huggingface.co/datasets/r0b0tlab/qwen3.8-max-distillation-50k
+- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- llama.cpp: no disponible en la model card (referencia generica: https://github.com/ggml-org/llama.cpp)

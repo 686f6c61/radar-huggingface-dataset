@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "tanphongsudo/ai2026-exp10-720-s60-half-04cb5d0360",
+  "slug": "tanphongsudo-ai2026-exp10-720-s60-half-04cb5d0360",
+  "author": "tanphongsudo",
+  "url": "https://huggingface.co/tanphongsudo/ai2026-exp10-720-s60-half-04cb5d0360",
+  "created_at": "2026-12-11T08:31:52.000Z",
+  "updated_at": "2026-12-11T08:34:05.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "conversational",
+    "vi",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:finetune:Qwen/Qwen3.5-2B",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2213241664,
+  "parameters_human": "2.21B",
+  "storage_bytes": 4446548203,
+  "storage_human": "4.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Brettapps/trifecta-bro-v1 · Hugging Face",
-      "url": "https://huggingface.co/Brettapps/trifecta-bro-v1",
-      "snippet": "This model is also wired as the Brettapps/trifecta-bro/v1 identity in the Trifecta-Bro LM Studio / Obsidian-vault backend. The HF-published code is the canonical, dependency-light inference implementation."
-    },
-    {
-      "title": "Brettapps/trifecta-pro · Hugging Face",
-      "url": "https://huggingface.co/Brettapps/trifecta-pro",
-      "snippet": "Brettapps / trifecta-pro like 0 Joblib Model card FilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "Gemini — Google DeepMind",
-      "url": "https://deepmind.google/models/gemini/",
-      "snippet": "Gemini 3.5 Flash-Lite has proven incredibly fast and reliable. Ultimately, the model unlocks direct accessibility, giving users a highly responsive option they can choose on demand for smooth, uninterrupted execution.\" Ashwin Kannan, Principal AI Engineer, Palo Alto Networks"
-    },
-    {
-      "title": "ModelPlay — Build, Backtest & Track Sports Betting Models",
-      "url": "https://modelplay.ai/",
-      "snippet": "Build your own machine-learning sports betting models for WNBA, MLB, NFL and tennis. Honest out-of-sample backtests, calibrated value picks, and live tracked results."
-    },
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/",
-      "snippet": "Meet Gemini, Google&#x27;s AI assistant. Get help with writing, planning, brainstorming, and more. Experience the power of generative AI."
-    }
-  ]
+  "sources": []
 }

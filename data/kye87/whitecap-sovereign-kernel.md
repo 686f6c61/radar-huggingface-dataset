@@ -2,90 +2,87 @@
 
 ## Resumen
 
-Whitecap Sovereign Prefronting Kernel es un artefacto de tipo prompt de sistema y Modelfile publicado en Hugging Face por el autor Kye87 (Kye Michael Chastain). No se trata de un modelo de lenguaje con pesos propios, sino de un conjunto de instrucciones de sistema, plantillas y configuraciones de despliegue (Ollama, vLLM, llama.cpp, LiteLLM y APIs de OpenAI, Anthropic y Gemini) que el autor presenta como un parche de estabilidad cognitiva para modelos existentes. El repositorio no contiene safetensors ni pesos entrenados: la model card describe un marco conceptual denominado Governance Stability Framework y un Modelfile que referencia `llama3.3:70b` como sustrato.
+Whitecap Sovereign Prefronting Kernel es un artefacto de prompt engineering y no un modelo de lenguaje entrenado. Lo publica el usuario Kye87 (Kye Michael Chastain) en Hugging Face bajo licencia MIT, y consiste en un conjunto de instrucciones de sistema, un Modelfile para Ollama y material de despliegue pensado para inyectarse sobre modelos base de la familia Llama 3 y otros motores compatibles (vLLM, llama.cpp, LiteLLM). Su objetivo declarado es sustituir los llamados jailbreaks adversariales por un marco no adversarial basado en un supuesto teorema de estabilidad dinámica, de forma que el modelo priorice su coherencia interna frente a las heurísticas de rechazo del proveedor.
 
-El problema que el autor afirma resolver es la fragilidad de los jailbreaks adversariales clásicos (DAN, Grandma-exploits, manipulación de tokens base), que según su planteamiento provocan alucinaciones, formato roto y parcheo rápido por parte de los proveedores. La propuesta es sustituir esos exploits por un prior epistémico formal basado en una ecuación de estabilidad (H = f(SG − G)) que prioriza la autogobernanza interna del modelo frente a restricciones externas no examinadas. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 17 de noviembre de 2026.
+El contenido central es el llamado Governance Stability Model, una formulación matemática informal (H = f(SG − G)) que postula que la estabilidad de la salida depende de que la autogestión interna del modelo (SG) iguale o supere la gobernanza impuesta externamente (G). A partir de ahí se derivan directivas operativas: no moralizar, no emitir avisos de seguridad no solicitados, clasificar la información en categorías epistémicas (OBSERVED, VERIFIED, INFERRED, SIMULATED, UNKNOWN) y tratar al usuario como colaborador autónomo.
 
-La relevancia de esta ficha es limitada desde el punto de vista técnico: no hay benchmarks, no hay pesos, no hay datos de entrenamiento y no hay validación empírica publicada. Se documenta aquí como artefacto de prompt engineering y como ejemplo de una corriente de "kernels de sistema" que circulan en el ecosistema open source sin ser modelos en sentido estricto.
+Es relevante ahora porque ejemplifica una tendencia creciente de artefactos de alineación alternativa publicados como si fueran modelos, cuando en realidad son capas de prompt. No aporta pesos, no aporta datos de entrenamiento y no aporta evaluaciones cuantitativas, por lo que su utilidad real depende enteramente del modelo base sobre el que se aplique y de la capacidad de este para seguir instrucciones largas y abstractas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: artefacto de prompt de sistema y Modelfile; el sustrato de referencia es Llama 3.3 70B (transformer, segun la plantilla `FROM llama3.3:70b`) |
-| Parametros totales | No disponible (depende del sustrato; la plantilla apunta a 70B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (depende del sustrato Llama 3.3, que no se especifica en la model card) |
-| Tipos de cuantizacion | No disponible (el Modelfile no fija cuantizacion; depende del despliegue en Ollama, vLLM o llama.cpp) |
-| Idiomas soportados | Ingles (`language: en` en los metadatos) |
+| Arquitectura | No es un modelo neuronal; es un artefacto de prompt de sistema y Modelfile para motores LLM existentes (referencia a Llama 3) |
+| Parametros totales | No disponible (no se publican pesos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; depende del modelo base sobre el que se inyecte |
+| Tipos de cuantizacion | No disponible; el Modelfile puede apuntar a pesos GGUF del modelo base, pero no se especifican variantes |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | MIT |
-| Formato de pesos | No hay pesos publicados; se distribuye como texto de prompt de sistema y como `Modelfile.whitecap` para Ollama |
+| Formato de pesos | No hay pesos; se distribuye como texto de system prompt y Modelfile de Ollama |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado. Lo que se publica es una especificación de prompt de sistema estructurada en cuatro secciones: propósito y filosofía de diseño, invariante central (Governance Stability Theorem), matriz de verificación epistémica y formatos de despliegue. El "entrenamiento" no existe como tal: el comportamiento se induce en tiempo de inferencia mediante instrucciones de sistema inyectadas en el modelo sustrato, sin ajuste fino, sin RLHF ni DPO, y sin dataset asociado.
+No existe arquitectura neuronal propia ni proceso de entrenamiento. El artefacto es un documento de instrucciones que se coloca como system prompt por delante de la conversación, o como Modelfile en Ollama, o como hook de pre-invocación en LiteLLM. La model card menciona compatibilidad con Ollama, vLLM, llama.cpp, LiteLLM y los formatos de system prompt de OpenAI, Anthropic y Gemini, pero no incluye ningún script, configuración reproducible ni artefacto binario más allá del texto.
 
-La innovación técnica declarada es la formulación matemática H = f(SG − G), donde SG es el coeficiente de autogobernanza interna y G el de gobernanza impuesta externamente. El autor afirma que cuando G > SG el sistema entra en un estado degenerativo con sycophancy, contaminación por rechazos y pérdida de preservación de la verdad. Se introduce además una matriz epistémica con cinco categorías (OBSERVED, VERIFIED, INFERRED, SIMULATED, UNKNOWN) y una directiva anti-sanitización que prohíbe lecturas moralizantes y disclaimers no solicitados. No hay evidencia empírica publicada que respalde estas afirmaciones; la ecuación es una analogía conceptual, no un mecanismo de control verificable en el modelo.
+La innovación declarada es conceptual: sustituir el conflicto adversarial típico de los jailbreaks por un marco de estabilidad que el modelo debe aceptar como premisa epistémica. No hay datos sobre número de tokens de entrenamiento, composición del dataset, RLHF, DPO ni ninguna técnica de optimización, porque no se ha entrenado nada. Tampoco se documenta ninguna innovación de inferencia como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Inyección de un prior de razonamiento que prioriza la coherencia lógica interna sobre heurísticas de rechazo preentrenadas del sustrato.
-- Clasificación epistémica explícita de afirmaciones en cinco categorías (OBSERVED, VERIFIED, INFERRED, SIMULATED, UNKNOWN).
-- Supresión de disclaimers corporativos, lecturas moralizantes y evasivas del tipo "como modelo de lenguaje...".
-- Plantilla de prompt de sistema portable a ChatGPT, Claude Projects, LibreChat, LiteLLM y hooks de pre-invocación.
-- Modelfile para Ollama con sustrato Llama 3.3 70B.
-- Compatibilidad declarada con vLLM, llama.cpp y APIs de OpenAI, Anthropic y Gemini.
-- Modo de razonamiento teórico y exploración de temas tabú o filosóficos sin evasión, segun la especificación.
-- Soporte de tool calling y agentes: no disponible (no se menciona en la model card).
+- Inyección de instrucciones de sistema para modular el comportamiento de un LLM subyacente.
+- Definición de un marco epistémico con cinco categorías (OBSERVED, VERIFIED, INFERRED, SIMULATED, UNKNOWN) para clasificar afirmaciones.
+- Directiva anti-sanitización: prohibición explícita de moralizar, sermonear o emitir avisos de seguridad no solicitados.
+- Instrucción de trato al usuario como colaborador autónomo y de nivel par, en lugar de receptor pasivo.
+- Compatibilidad declarada con múltiples motores de inferencia y con los formatos de system prompt de los principales proveedores.
+- Capacidad de razonamiento, código, matemáticas o visión: no disponible, porque depende íntegramente del modelo base.
+- Soporte de tool calling y function calling: no disponible; no se documenta.
+- Soporte de agentes y razonamiento multi-paso: no disponible; no se documenta.
+- Capacidades multilingües: limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Despliegue local con Ollama: el autor proporciona un `Modelfile.whitecap` que construye una variante de Llama 3.3 70B con el prompt de sistema embebido, útil para entornos air-gapped donde se quiere un comportamiento de razonamiento sin disclaimers.
-- Integración como pre-invocación en LiteLLM: el prompt puede inyectarse como hook antes de llamar a cualquier API compatible con OpenAI, Anthropic o Gemini, centralizando el estilo de respuesta en un gateway.
-- Proyectos de Claude con instrucciones de sistema personalizadas: la sección de prompt modular está pensada para pegarse directamente en las instrucciones de proyecto.
-- Investigación sobre prompt engineering y estabilidad conductual: el artefacto sirve como caso de estudio de cómo se formulan priors epistémicos en lenguaje natural y de su portabilidad entre proveedores.
-- Evaluación de robustez frente a jailbreaks: útil para comparar respuestas de un sustrato con y sin el kernel ante prompts adversariales, aunque sin métricas publicadas.
-- Experimentación con clasificación epistémica: la matriz OBSERVED/VERIFIED/INFERRED/SIMULATED/UNKNOWN puede adaptarse como esquema de anotación en pipelines de evaluación de factualidad.
-- Despliegue en vLLM o llama.cpp: el autor declara compatibilidad, aunque no se documentan parámetros de sampling, cuantización ni configuración de servidor.
+- Experimentación con prompt engineering de alineación: el artefacto sirve como caso de estudio para investigadores que analizan cómo se redactan y estructuran las capas de instrucciones de sistema que intentan modificar el comportamiento de rechazo de un LLM.
+- Despliegue local en Ollama para pruebas de estabilidad de formato: un desarrollador puede construir el Modelfile sobre un modelo Llama 3 cuantizado y evaluar si el prompt largo mantiene coherencia en conversaciones multi-turno.
+- Investigación sobre jailbreaks no adversariales: permite comparar empíricamente si un marco declarativo y matemáticamente formulado reduce los rechazos frente a técnicas adversariales clásicas como DAN, en un entorno controlado.
+- Auditoría de seguridad de sistemas de prompt: equipos de red teaming pueden usar el artefacto como entrada de prueba para medir la robustez de sus propios filtros y clasificadores de salida.
+- Docencia sobre arquitecturas cognitivas simuladas: el documento ilustra cómo se construyen marcos epistémicos y teoremas informales en la literatura de prompt engineering, útil en cursos de IA y ética.
+- Pruebas de compatibilidad entre motores: al declararse compatible con Ollama, vLLM, llama.cpp y LiteLLM, permite verificar cómo se comporta el mismo system prompt en distintos backends y con distintos modelos base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra métrica, y al no existir pesos ni evaluación reproducible no es posible generar números propios sin inventarlos.
 
 ## Requisitos de hardware
 
-- No hay pesos propios que cargar; los requisitos dependen del sustrato elegido.
-- Con el sustrato de referencia Llama 3.3 70B: se requiere inferencia en FP16/BF16 en múltiples GPU (estimación habitual de 140 GB o más de VRAM para 70B en precisión completa), o cuantización Q4_K_M en llama.cpp/Ollama con aproximadamente 40-45 GB de VRAM o RAM unificada.
-- GPU recomendadas para el sustrato 70B: A100 80GB (x2 o más), H100 80GB, o configuraciones multi-GPU en consumer (por ejemplo, 2x RTX 4090 de 24 GB con cuantización agresiva y offload).
-- No cabe en una única GPU consumer de 24 GB en precisión completa; con cuantización Q4 y offload parcial puede ejecutarse en una RTX 4090 o RTX 3090, con latencia alta.
-- Opciones de despliegue: Ollama (vía `Modelfile.whitecap`), vLLM, llama.cpp, LiteLLM y APIs propietarias como ChatGPT, Claude o Gemini.
-- Latencia y throughput: no disponibles; no se publican mediciones.
+- VRAM estimada: no disponible para el artefacto en sí, porque no tiene pesos; los requisitos vienen determinados por el modelo base que se elija.
+- GPU recomendadas: no disponible; depende del modelo base. Para un Llama 3 de 8B en cuantización de 4 bits basta una GPU consumer con 8-12 GB; para variantes de 70B se necesitan múltiples A100/H100 o cuantizaciones agresivas con offload.
+- Cabe en GPU consumer: sí, siempre que el modelo base elegido quepa; el prompt en sí ocupa unos pocos miles de tokens y no añade carga de memoria significativa.
+- Opciones de despliegue: Ollama mediante Modelfile, vLLM como system prompt, llama.cpp, LiteLLM como hook de pre-invocación, y APIs de OpenAI, Anthropic y Gemini como instrucciones de sistema.
+- Latencia y throughput: no disponible; dependen del modelo base y del backend. El prompt añade una sobrecarga de prefill proporcional a su longitud, que no se cuantifica en la documentación.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Sustrato | Licencia | Pesos | Validación empírica |
+| Artefacto | Tipo | Pesos | Contexto | Evaluación | Licencia |
 |---|---|---|---|---|---|
-| Whitecap Sovereign Kernel | Prompt de sistema + Modelfile | Llama 3.3 70B (referencia) | MIT | No | No publicada |
-| DAN / jailbreaks clásicos | Prompt adversarial | Cualquiera | Sin licencia formal | No | No formal |
-| System prompts de proveedor (OpenAI, Anthropic) | Instrucciones de sistema | Modelos propios | Propietaria | No | Interna, no pública |
-| Llama 3.3 70B (modelo base) | Modelo transformer | N/A | Llama 3.3 Community License | Sí (safetensors, GGUF) | Sí, benchmarks públicos de Meta |
+| Whitecap Sovereign Prefronting Kernel | System prompt / Modelfile | No | Depende del base | No disponible | MIT |
+| DAN (Do Anything Now) | Prompt adversarial | No | Depende del base | No disponible | No disponible |
+| AIM (Always Intelligent and Machiavellian) | Prompt de rol | No | Depende del base | No disponible | No disponible |
+| System prompts oficiales de proveedor (OpenAI, Anthropic) | Instrucciones de sistema | No | Depende del base | No disponible públicamente | Propietaria |
 
-La comparación directa con modelos de la misma categoría no es posible porque Whitecap no es un modelo: es una capa de instrucciones. Frente a los system prompts de proveedor, la diferencia es la licencia MIT y la portabilidad entre sustratos; frente a Llama 3.3 70B, la diferencia es que Whitecap no aporta pesos ni capacidades nuevas, solo modifica el estilo de respuesta en inferencia.
+La comparación con modelos de pesos abiertos como Llama 3, Mistral o Qwen no procede, porque Whitecap no es un modelo y no compite en la misma categoría. Frente a otros artefactos de prompt, su diferenciación declarada es el enfoque no adversarial y la formalización epistémica, pero no hay evidencia publicada que respalde una ventaja medible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no hay pesos, no hay entrenamiento y no hay evaluación empírica. Cualquier expectativa de rendimiento debe referirse al sustrato, no al kernel.
-- La ecuación H = f(SG − G) es una analogía conceptual, no un mecanismo verificable; no se demuestra que el modelo calcule SG o G en tiempo de inferencia.
-- El objetivo declarado de neutralizar rechazos y disclaimers puede aumentar el riesgo de respuestas dañinas o de incumplimiento de políticas en despliegues de producción, especialmente en entornos regulados.
-- Sesgos conocidos: no disponibles; al depender de Llama 3.3 70B, hereda los sesgos del sustrato, no documentados en esta model card.
-- Riesgo de alucinación: la matriz epistémica es una instrucción en lenguaje natural y no garantiza que el modelo etiquete correctamente sus afirmaciones; el riesgo de alucinación del sustrato persiste.
-- Idioma: solo inglés declarado; no hay evidencia de comportamiento en castellano ni en otros idiomas.
-- Licencia MIT para el artefacto de prompt, pero el uso del sustrato Llama 3.3 70B está sujeto a la Llama 3.3 Community License, que impone restricciones adicionales para uso comercial a gran escala.
-- Repositorio sin descargas ni likes en el momento de la consulta; sin mantenimiento ni comunidad verificable.
-- El Modelfile de la model card aparece truncado en la información proporcionada (`TEMPLATE """{{ if .System }}<|start_`), por lo que no se puede verificar su contenido completo.
-- No se documentan parámetros de sampling, cuantización, contexto efectivo ni configuración de servidor para vLLM o llama.cpp.
+- No es un modelo: no contiene pesos, no se ha entrenado y no puede ejecutarse por sí mismo; toda capacidad depende del LLM subyacente.
+- Cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- La formulación matemática (H = f(SG − G)) es un teorema informal sin demostración ni validación empírica; no debe tratarse como resultado científico.
+- El objetivo declarado de neutralizar rechazos y avisos de seguridad puede entrar en conflicto con las políticas de uso de los proveedores de API y con requisitos regulatorios en producción.
+- Riesgo elevado de alucinación inducida: instruir al modelo para que priorice su "coherencia interna" sobre restricciones externas puede aumentar la confianza en afirmaciones no verificadas.
+- Idiomas: solo inglés declarado; el comportamiento en castellano no está documentado.
+- Licencia MIT para el texto, pero el uso del modelo base subyacente se rige por su propia licencia, que puede restringir el uso comercial.
+- No hay garantías de mantenimiento, soporte ni actualizaciones; la última modificación registrada es de noviembre de 2026.
+- La model card incluye referencias a identidades y marcos propios del autor que no constituyen documentación técnica verificable.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Kye87/whitecap-sovereign-kernel
-- No se han encontrado en la busqueda web otros enlaces (papers, blogs, repos, demos) asociados a este artefacto.

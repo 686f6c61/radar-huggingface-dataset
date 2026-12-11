@@ -2,104 +2,105 @@
 
 ## Resumen
 
-so101_bench_G0.5_full_fine_tune es un ajuste fino completo del modelo de vision-lenguaje-accion (VLA) G0.5 de Galaxea (checkpoint `g05-base` del repositorio OpenGalaxea/G05), realizado por el usuario 5hadytru sobre el conjunto de datos simulado SO-101 Bench. Se trata de la entrada oficial de G0.5 en la benchmark SO-101 Bench y corresponde al paso 25.600, el checkpoint final del entrenamiento. El objetivo es medir la competencia geometrica de un modelo fundacional de robotica en tareas de manipulacion sobre el brazo SO-101 dentro de un simulador.
+so101_bench_G0.5_full_fine_tune es un modelo de vision-lenguaje-accion (VLA) orientado a manipulacion robotica, publicado por el usuario 5hadytru como entrada oficial del modelo G0.5 en el benchmark SO-101 Bench: Accessible Spatial Manipulation. Se trata de un fine-tuning completo (todos los parametros) del modelo base g05-base de OpenGalaxea/G05 sobre el conjunto de entrenamiento simulado so101_bench_sim, generado en Isaac Lab con domain randomization. El checkpoint publicado corresponde al paso 25.600, el ultimo de la ejecucion.
 
-El modelo parte de una arquitectura VLA con un recipe de decodificacion autorregresiva de tokens de accion (ActionCodec) combinada con una cabeza de flow-matching, y genera chunks de 32 pasos de accion. Se entreno con todos los parametros activos durante 25.600 pasos sobre 3.629 episodios y 1.996.120 fotogramas a 30 fps, utilizando cuatro GPU A100-SXM4 de 80 GB durante unas 34 horas, dentro del presupuesto de computo equitativo de SO-101 Bench (36 horas).
+El modelo resuelve el problema de control policial visual para un brazo robotico SO-101 de 6 articulaciones: dado un par de camaras (overhead y wrist) y el estado de las articulaciones, predice secuencias de acciones en chunks de 32 pasos. Su relevancia radica en que proporciona una referencia reproducible y con presupuesto de computo equiparable (36 h en 4x A100-80GB) para comparar metodos VLA en tareas de manipulacion espacial accesible, y en que demuestra que un fine-tuning completo sobre un VLA preentrenado converge rapidamente en el regimen simulado.
 
-Su relevancia actual radica en que sirve como punto de referencia reproducible y de computo controlado para comparar modelos fundacionales de robotica sobre el mismo brazo, la misma tarea y el mismo presupuesto de entrenamiento. La licencia es no comercial (G0.5 Community License), lo que restringe su uso en produccion.
+La ficha tecnica disponible no detalla el numero de parametros totales ni la longitud de contexto en tokens del backbone, por lo que esos datos se marcan como no disponibles. El repositorio ocupa 7,3 GB y los pesos se distribuyen como un state dict de PyTorch (`model_state_dict.pt`), no en safetensors ni GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) con decodificacion autorregresiva de tokens de accion (ActionCodec) y cabeza de flow-matching; derivada de G0.5 (g05-base) |
+| Arquitectura | Vision-lenguaje-accion (VLA) basada en G0.5, con ActionCodec autorregresivo y cabeza de flow matching |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (memoria visual de 6 fotogramas por camara, separados 1 s) |
-| Tipos de cuantizacion | no disponible (entrenamiento e inferencia en bf16; no se documentan GGUF ni otras) |
-| Idiomas soportados | no disponible |
-| Licencia | g05-community-license (G0.5 Community License Agreement: no comercial + licencia de patente limitada) |
-| Formato de pesos | `checkpoints/model_state_dict.pt` (solo pesos); configuracion resuelta en `.hydra/` |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (memoria visual de 6 frames por camara, 1 s de separacion) |
+| Tipos de cuantizacion | no disponible (entrenamiento e inferencia en bf16; no se documentan pesos cuantizados) |
+| Idiomas soportados | no disponible (modelo orientado a acciones roboticas, no a texto libre) |
+| Licencia | G0.5 Community License (no comercial + licencia de patentes limitada) |
+| Formato de pesos | PyTorch state dict (`checkpoints/model_state_dict.pt`) |
+| Entradas | 2 camaras 640x480 (`overhead` -> slot exterior, `wrist` -> slot wrist_right), estado de 6 articulaciones |
+| Salidas | Chunks de 32 acciones, 6 articulaciones en unidades LeRobot |
+| Paso de checkpoint | 25.600 (final de la ejecucion) |
 | Tamano del repositorio | 7,3 GB |
-| Modalidad | Robotica / manipulacion (entrada visual + estado, salida de acciones) |
-| Camaras | 640x480 (`overhead` -> slot `exterior`, `wrist` -> slot `wrist_right`) |
-| Grado de libertad | 6 articulaciones (q01/q99 normalizado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un derivado de G0.5, un VLA de Galaxea. El recipe de ajuste usa tokens de accion autorregresivos generados por ActionCodec junto con una cabeza de flow-matching, y produce chunks de accion de 32 pasos. La entrada visual se organiza en slots de camara: las imagenes `overhead` y `wrist` del dataset SO-101 Bench se mapean a los slots `exterior` y `wrist_right` de G0.5, dejando fuera el slot `wrist_left` ausente, tal como en el recipe SO-100 de G0.5. La memoria visual emplea 6 fotogramas por camara separados 1 segundo, ajustandose a la configuracion de preentrenamiento de `g05-base`.
+El modelo parte de g05-base de OpenGalaxea/G05 (commit e312be8) y aplica un fine-tuning completo de todos los parametros. La receta combina un ActionCodec autorregresivo que tokeniza las acciones con una cabeza de flow matching, siguiendo el codigo OpenGalaxea/GalaxeaVLA (commit 89f2322) con las configuraciones de datos y tarea de SO-101 Bench, derivadas de la receta `so100` del repositorio con el dataset mapeado explicitamente. El entrenamiento uso AdamW con LR 8e-5, betas (0.9, 0.95), weight decay 0.01, 1.000 pasos de warmup, chunks de accion de 32 pasos, batch global de 128 (16 por GPU x 4 GPUs x 2 de acumulacion), AdamW de 8 bits y vision activation checkpointing.
 
-El ajuste fino se hizo con el codigo OpenGalaxea/GalaxeaVLA (commit `89f2322`), usando el recipe `so100` del repositorio con el dataset mapeado explicitamente. Se empleo AdamW con LR 8e-5, betas (0.9, 0.95), weight decay 0.01 y 1000 pasos de warmup. El batch global fue de 128 (16 por GPU x 4 GPU x 2 pasos de acumulacion), con AdamW de 8 bits y checkpointing de activaciones de vision. El entrenamiento duro 25.600 pasos (unos 3,28 millones de muestras, aproximadamente 1,6 epocas de fotogramas) sobre 4 GPU A100-SXM4-80GB durante cerca de 34 horas. Los datos de entrenamiento proceden del dataset simulado `5hadytru/so101_bench_sim` (LeRobot v3.0), con 3.629 episodios y 1.996.120 fotogramas a 30 fps, generados en Isaac Lab con aleatorizacion de dominio. No se documenta uso de RLHF ni DPO en la informacion disponible.
+Los datos provienen de so101_bench_sim (revision 3423375, formato LeRobot v3.0): 3.629 episodios y 1.996.120 frames a 30 fps, simulados en Isaac Lab con domain randomization. Las camaras se mapean a los slots de G0.5 (`overhead` a exterior, `wrist` a wrist_right, omitiendo wrist_left como en la receta SO-100). El estado y las acciones son 6 articulaciones normalizadas q01/q99 con estadisticas en `dataset_stats.json`, y la memoria visual usa 6 frames por camara separados 1 s, coincidiendo con el preentrenamiento de g05-base. La ejecucion duro 25.600 pasos (3,28 M muestras, aproximadamente 1,6 epocas de frames) en 4x A100-SXM4-80GB durante unas 34 h, dentro del presupuesto de 36 h de SO-101 Bench.
 
 ## Capacidades
 
-- Manipulacion robotica: genera secuencias de acciones de 6 articulaciones para el brazo SO-101 a partir de observaciones visuales y de estado.
-- Percepcion visoespacial: consume imagenes de camara (640x480) desde una vista aerea y una vista de muneca.
-- Memoria visual: condiciona la prediccion sobre 6 fotogramas por camara con 1 segundo de separacion, lo que aporta contexto temporal de aproximadamente 5 segundos.
-- Decodificacion autorregresiva de acciones: combina tokens de accion con una cabeza de flow-matching para producir chunks de 32 pasos.
-- Replanificacion: en evaluacion opera en modo autorregresivo replanificando cada 15 pasos con la memoria de 6 fotogramas.
-- Generalizacion a objetos y entornos: evaluado sobre objetos vistos, objetos no vistos de clases vistas y clases no vistas, con fondos y colores de robot aleatorizados.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, dialogo multilingue, vision general, audio ni modo de razonamiento explicito; el modelo es especifico de robotica.
+- Generacion de acciones roboticas para un brazo SO-101 de 6 articulaciones a partir de observaciones visuales y de estado.
+- Control visomotor con dos camaras (vista cenital y muneca) y memoria visual de 6 frames por camara.
+- Ejecucion autorregresiva con replanificacion cada 15 pasos.
+- Generalizacion a objetos vistos, objetos no vistos de clases vistas y clases no vistas, segun el conjunto de validacion.
+- Robustez parcial a fondos aleatorizados y colores de robot aleatorizados (aproximadamente la mitad de los episodios de validacion).
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, dialogo multilingue, vision general, audio ni modo thinking.
 
 ## Casos de uso
 
-- Evaluacion comparativa de modelos fundacionales de robotica: sirve como entrada oficial de G0.5 en SO-101 Bench, permitiendo comparar su competencia geometrica frente a otras entradas bajo el mismo presupuesto de computo y el mismo conjunto de validacion.
-- Manipulacion simulada sobre SO-101: se usa para ejecutar tareas de recogida y colocacion en Isaac Lab, generando chunks de accion a partir de imagenes aerea y de muneca.
-- Investigacion en generalizacion a clases no vistas: el conjunto de validacion separa objetos vistos, objetos no vistos de clases vistas y clases no vistas, lo que permite estudiar como se degrada la politica ante novedad semantica o geometrica.
-- Reentrenamiento baseline en robotica: al ser un ajuste fino completo de pesos y liberar el state dict y la configuracion Hydra, se puede reutilizar como punto de partida para recetas propias con el repositorio GalaxeaVLA.
-- Estudio de memoria visual en VLA: al condicionar sobre 6 fotogramas separados 1 segundo, permite analizar la contribucion de la memoria visual a la estabilidad de la politica.
-- Prototipado de politicas sobre brazo de bajo coste: el SO-101 es un brazo economico; el modelo actua como referencia de que rendimiento es alcanzable con un VLA ajustado sobre datos simulados antes de trasladarlo a hardware real.
-- Docencia y reproduccion de experimentos: el esquema de servidor y evaluacion (`g05_server.py`, `molmoact2_eval.py`) permite reproducir las cifras de exito con recursos acotados (una sola GPU de 24 GB para inferencia).
+- Evaluacion reproducible de metodos VLA: el checkpoint sirve como entrada de referencia G0.5 en SO-101 Bench, permitiendo comparar nuevas recetas bajo el mismo presupuesto de computo de 36 h y el mismo protocolo de validacion de 39 episodios.
+- Investigacion en manipulacion espacial accesible: util para estudiar generalizacion a objetos y clases no vistas en un entorno simulado con domain randomization, usando los splits seen/unseen del conjunto `real_gr00t_val_v2`.
+- Desarrollo de politicas para robot de bajo coste SO-101: el modelo produce acciones de 6 articulaciones en unidades LeRobot directamente consumibles por el stack LeRobot, lo que facilita prototipos en laboratorios con hardware economico.
+- Estudio de memoria visual en VLA: al fijar 6 frames por camara con 1 s de separacion, permite analizar el impacto de la memoria temporal en tareas de manipulacion con oclusiones.
+- Servido local para experimentos: el servidor `scripts/g05_server.py` con modo autorregresivo y replanificacion cada 15 pasos permite desplegar el modelo en una RTX 3090 con aproximadamente 0,6 s por chunk en bf16 y atencion SDPA.
+- Base para fine-tuning posterior: al ser un fine-tuning completo sobre g05-base, puede reutilizarse como inicializacion para nuevas tareas simuladas o para transferencia a configuraciones de camara y robot similares.
+- Analisis de curvas de entrenamiento: los checkpoints intermedios (2k a 24k) documentados en la model card permiten estudiar la estabilidad del aprendizaje en regimen simulado.
 
 ## Benchmarks y rendimiento
 
-Validacion sobre el conjunto reservado SO-101 Bench (simulacion, `real_gr00t_val_v2`, 39 episodios: 13 por split de objetos vistos, no vistos de clases vistas y clases no vistas; aproximadamente la mitad con fondos y colores de robot aleatorizados). Politica en modo autorregresivo, replanificacion cada 15 pasos, memoria de 6 fotogramas.
+Validacion en SO-101 Bench sim sobre 39 episodios de `real_gr00t_val_v2` (13 por split: objetos vistos, objetos no vistos de clases vistas y clases no vistas), en modo autorregresivo con replanificacion cada 15 pasos y memoria de 6 frames.
 
 | Paso | 2k | 4k | 6k | 8k | 10k | 12k | 14k | 16k | 18k | 20k | 22k | 24k | 25,6k |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Exitos / 39 | 19 | 22 | 22 | 23 | 21 | 19 | 22 | 18 | 23 | 18 | 19 | 19 | 21 |
 
-El exito es alto desde fases tempranas y se mantiene plano dentro del ruido (18-23 de 39) durante todo el entrenamiento. Como en otras entradas de SO-101 Bench, el checkpoint oficial es el paso final, no el pico de validacion.
+No se han publicado resultados de benchmarks en la informacion disponible mas alla de esta tabla de validacion. No hay datos de MMLU, HumanEval, GSM8K ni de comparacion numerica con otros VLA en la model card.
 
 ## Requisitos de hardware
 
-- Inferencia: en una RTX 3090 el modelo tarda aproximadamente 0,6 s por chunk en bf16 con atencion SDPA, segun la model card.
-- Entrenamiento: se realizo con 4 GPU A100-SXM4-80GB durante unas 34 horas, con batch global de 128, AdamW de 8 bits y checkpointing de activaciones de vision.
-- GPU consumer: la inferencia cabe en una GPU consumer de gama alta (RTX 3090 confirmado en la documentacion). El tamano exacto de VRAM necesaria no esta documentado; el repositorio pesa 7,3 GB, dato que da una cota inferior orientativa del espacio de pesos.
-- Despliegue: servidor propio de SO-101 Bench (`scripts/g05_server.py`) que construye el modelo con los helpers de serve de GalaxeaVLA; evaluacion con `scripts/molmoact2_eval.py`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son herramientas de texto, no aplicables aqui).
-- Latencia y throughput: ~0,6 s por chunk de accion en RTX 3090; con replanificacion cada 15 pasos en evaluacion. No se documenta un throughput agregado.
+- Entrenamiento: 4x A100-SXM4-80GB, batch global 128 con AdamW de 8 bits y vision activation checkpointing, aproximadamente 34 h para 25.600 pasos.
+- Inferencia: la model card reporta aproximadamente 0,6 s por chunk en una RTX 3090 en bf16 con atencion SDPA.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio de pesos ocupa 7,3 GB, por lo que un checkpoint en bf16 requiere del orden de esa cifra mas overhead de activaciones y memoria visual.
+- GPU consumer: cabe en RTX 3090 segun la medicion del autor; no se documentan pruebas en GPUs de menor VRAM.
+- Despliegue: servidor propio `scripts/g05_server.py` del repositorio GalaxeaVLA, con `--mode ar --replan_steps 15`; evaluacion con `scripts/molmoact2_eval.py`.
+- Opciones tipo vLLM, llama.cpp, Ollama o TGI: no disponibles; el modelo no es un LLM de texto y se sirve con el stack especifico de GalaxeaVLA.
+- Throughput: no disponible mas alla de la latencia por chunk en RTX 3090.
 
 ## Comparativa con modelos similares
 
-No se dispone de cifras de exito comparables para las otras entradas de SO-101 Bench en la informacion proporcionada, por lo que la comparacion de rendimiento se marca como no disponible.
-
-| Modelo | Parametros | Contexto / memoria | Tipo | Licencia | Entrada en SO-101 Bench |
+| Modelo | Parametros | Contexto | Rendimiento en SO-101 Bench | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| so101_bench_G0.5_full_fine_tune (este) | no disponible | 6 fotogramas por camara (1 s) | VLA (G0.5) | G0.5 Community (no comercial) | G0.5, paso 25,6k |
-| 5hadytru/so101_bench_MolmoAct2-SO101_WM_full_fine_tune | no disponible | memoria de trabajo (overhead_init) | VLA (MolmoAct2) | no disponible | MolmoAct2, paso 10k |
-| 5hadytru/so101_GR00T_N1.6-3B_WM_v7_50k | 3B | memoria de trabajo (overhead_init) | VLA (GR00T N1.6) | no disponible | GR00T N1.6, paso 50k |
-| π0.5 | no disponible | no disponible | VLA | no disponible | citado como referencia externa |
+| so101_bench_G0.5_full_fine_tune | no disponible | memoria visual 6 frames/camara | 21/39 exitos en el paso final | G0.5 Community (no comercial) | Hugging Face |
+| OpenGalaxea/G05 (g05-base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Otros entries de SO-101 Bench | no disponible | no disponible | no disponible en la informacion proporcionada | no disponible | mencionados en el paper, sin datos aqui |
+
+No se dispone de datos numericos de los modelos alternativos en la informacion proporcionada, por lo que la comparacion cuantitativa se limita al resultado de validacion de este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Licencia no comercial: es una obra derivada de G0.5 y se distribuye bajo la G0.5 Community License Agreement (no comercial + licencia de patente limitada). No se permite uso comercial sin autorizacion.
-- Falta de endoso: Galaxea no respalda este trabajo; el nombre G0.5 se usa solo para indicar que esta construido sobre ese modelo.
-- Dominio restringido: el modelo esta ajustado exclusivamente para manipulacion sobre el brazo SO-101 en el entorno simulado de SO-101 Bench, con dos camaras concretas y 6 articulaciones. No es un modelo de proposito general.
-- Riesgo de fallo geometrico: la propia benchmark mide la brecha entre competencia semantica y geometrica; el rendimiento de validacion se mantiene en torno a 21 de 39 exitos (aproximadamente 54 %), lo que implica una tasa de fallo relevante.
-- Generalizacion limitada: aunque se evalua sobre clases no vistas, el entrenamiento es puramente simulado y con aleatorizacion de dominio; el traslado a hardware real (sim-to-real) no esta validado en la informacion disponible.
-- Dependencia de infraestructura: el uso correcto requiere el repositorio GalaxeaVLA, la configuracion Hydra resuelta y el servidor/evaluador de SO-101 Bench; no se documenta una via de despliegue independiente.
-- Idiomas y cuantizaciones no documentados: no hay informacion sobre soporte multilingue (irrelevante para la tarea) ni sobre formatos de cuantizacion para reducir VRAM.
-- Sesgos: no documentados en la informacion disponible.
-- Seleccion de checkpoint: el checkpoint oficial es el paso final, no el pico de validacion, por lo que su rendimiento puede no ser el maximo alcanzable por el run.
+- Licencia no comercial: es una obra derivada de G0.5 bajo la G0.5 Community License Agreement (non-commercial + limited patent license); el uso comercial requiere licencia aparte.
+- El modelo no esta respaldado por Galaxea; la denominacion G0.5 se usa solo para describir la base.
+- Entrenado exclusivamente en simulacion (Isaac Lab) con el conjunto so101_bench_sim; no se documenta validacion en robot real.
+- Rendimiento plano durante el entrenamiento: entre 18 y 23 exitos de 39 en todos los checkpoints, con 21 en el paso final; el checkpoint oficial es el ultimo, no el pico de validacion.
+- El conjunto de validacion tiene solo 39 episodios, lo que limita la significacion estadistica de las diferencias entre checkpoints.
+- No se documentan sesgos sociales, pero al ser un modelo visomotor puede heredar sesgos de los datos simulados y de la apariencia de los objetos y fondos de entrenamiento.
+- Riesgo de fallo en escenarios fuera de distribucion: objetos, iluminacion, camaras o robots distintos de los simulados pueden degradar el exito.
+- Dependencia de un stack concreto: requiere GalaxeaVLA, configuraciones de tarea SO-101 Bench y mapeo explicito de camaras y articulaciones.
+- Idiomas soportados no disponibles; no es un modelo de dialogo ni de generacion de texto libre.
+- No se documentan cuantizaciones oficiales ni formatos alternativos de pesos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/5hadytru/so101_bench_G0.5_full_fine_tune
-- Licencia G0.5: https://huggingface.co/5hadytru/so101_bench_G0.5_full_fine_tune/blob/main/LICENSE-G0.5
-- Modelo base OpenGalaxea/G05: https://huggingface.co/OpenGalaxea/G05
+- Modelo base: https://huggingface.co/OpenGalaxea/G05
+- Dataset de entrenamiento: https://huggingface.co/datasets/5hadytru/so101_bench_sim
+- Paper SO-101 Bench: https://huggingface.co/papers/2610.36420
+- Pagina del proyecto SO-101 Bench: https://so101-bench.github.io/
+- Codigo SO-101 Bench: https://github.com/5hadytru/so101_bench
+- Codigo GalaxeaVLA: https://github.com/OpenGalaxea/GalaxeaVLA
 - Pagina del proyecto G0.5: https://opengalaxea.github.io/G05/
-- Repositorio GalaxeaVLA: https://github.com/OpenGalaxea/GalaxeaVLA
-- Dataset so101_bench_sim: https://huggingface.co/datasets/5hadytru/so101_bench_sim
-- Repositorio SO-101 Bench: https://github.com/5hadytru/so101_bench
-- Entrada MolmoAct2-SO101 (comparativa): https://huggingface.co/5hadytru/so101_bench_MolmoAct2-SO101_WM_full_fine_tune
-- Guia de fine-tune de MolmoAct2 en SO-101 (referencia externa): https://vnrobo.com/en/blog/molmoact2-so101-lerobot-v06-finetune-guide
+- Licencia G0.5: https://huggingface.co/5hadytru/so101_bench_G0.5_full_fine_tune/blob/main/LICENSE-G0.5

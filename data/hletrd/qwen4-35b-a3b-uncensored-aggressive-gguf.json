@@ -26,8 +26,8 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 3,
-  "downloads_30d": 3882,
+  "likes": 8,
+  "downloads_30d": 6426,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",
@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "r/LocalLLaMA on Reddit: Qwen3.5-35B-A3B Uncensored (Aggressive) ...",
+      "url": "http://go/v1/AR5YAmyk2o52axu7zAEBY4KsZCblHlLEiKgMq2-TgmR1vz_kph_Kh1YVSgQ5eh_OrhdIqswGleG9zQzgzcuL9UzK6h0E3q2HswRiMj6Vupn-7Q10a5tyVmEVz2mRH1E9bi0cWtXJFCIrFqNeRUS7vJco0c5n9iId8K9gq61EZCMG0EgiSm83PcxfNOMkbLLusHLLQRo1c1L_Z1Kb0mOgerbxLCsKxpFy7ef1nrJ3BWN9S9i8T14gYo0PqFDtYoQNHvFE5kLMyOLF_DHWK1LIjhpO1hJ70S4M",
+      "snippet": "The one everyone's been asking for. Qwen3.5-35B-A3B Aggressive is out!"
+    }
+  ]
 }

@@ -2,49 +2,50 @@
 
 ## Resumen
 
-MrCompliance-CyberAgent-Qwen3-1.7B-Uncensored-GGUF es una compilación de cuantizaciones estáticas en formato GGUF del modelo base MrCompliance-CyberAgent-Qwen3-1.7B-Uncensored, publicado por el usuario sallani. El repositorio lo mantiene mradermacher, un perfil habitual en Hugging Face especializado en generar versiones cuantizadas de modelos abiertos para su uso con llama.cpp y herramientas compatibles.
+MrCompliance-CyberAgent-Qwen3-1.7B-Uncensored-GGUF es la version cuantizada en formato GGUF del modelo sallani/MrCompliance-CyberAgent-Qwen3-1.7B-Uncensored, un ajuste fino (LoRA) del Qwen3-1.7B de Alibaba orientado a tareas de ciberseguridad: modelado de amenazas, trazado de rutas de ataque y mapeo a la matriz MITRE ATT&CK. El modelo ha sido sometido a un proceso de "abliteration" (eliminacion de rechazos) y se presenta como "uncensored", lo que implica que no aplica las capas de rechazo habituales del modelo base. Esta version GGUF la publica mradermacher, un conocido cuantizador de la comunidad, el 8 de diciembre de 2026.
 
-El modelo subyacente parte de Qwen3-1.7B, un transformer denso de la familia Qwen3 de Alibaba, y ha sido ajustado (fine-tuning) para eliminar los mecanismos de rechazo y moderación, orientándolo a temáticas de cumplimiento normativo y ciberseguridad. El sufijo "Uncensored" indica que se ha entrenado para responder a peticiones que un modelo alineado estándar rechazaría.
+El modelo esta pensado para despliegue en el borde (edge) y entornos con recursos limitados: con 1.720.574.976 parametros totales (aproximadamente 1,7 mil millones), las cuantizaciones van desde 0,9 GB (Q2_K) hasta 3,5 GB (f16). Incorpora etiquetas que indican soporte para agentes, tool calling y function calling, y declara idiomas frances e ingles. La licencia es Apache 2.0.
 
-La relevancia de este repositorio es práctica: ofrece el modelo en múltiples niveles de cuantización (desde Q2_K hasta f16) para que pueda ejecutarse en hardware de consumo. No obstante, la información pública disponible es mínima: no hay model card descriptiva, ni datos de entrenamiento, benchmarks o licencia declarada, lo que limita seriamente su evaluación rigurosa.
+Su relevancia radica en ofrecer un modelo pequeno, ligero y especializado en dominios de seguridad ofensiva/defensiva, ejecutable en hardware de consumo, lo que facilita su integracion en herramientas de analisis automatizado. No obstante, la ausencia de benchmarks publicados y su naturaleza "uncensored" exigen cautela en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-1.7B) |
-| Parametros totales | 1.700 millones (aproximado, segun el nombre del modelo) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (derivado de Qwen3-1.7B), ajuste LoRA con abliteration |
+| Parametros totales | 1.720.574.976 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | fr, en (segun model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene únicamente pesos cuantizados en GGUF generados a partir del modelo sallani/MrCompliance-CyberAgent-Qwen3-1.7B-Uncensored, que a su vez deriva de Qwen3-1.7B. Se trata, por tanto, de un transformer denso de aproximadamente 1.700 millones de parámetros, la variante más pequeña de la familia Qwen3.
+El modelo base es Qwen3-1.7B, un transformer decoder-only de Alibaba. Sobre el se aplico un ajuste fino mediante LoRA (adaptadores de bajo rango) utilizando el dataset sallani/mrcompliance-cyberagent-dataset, centrado en ciberseguridad, modelado de amenazas, rutas de ataque y MITRE ATT&CK. Posteriormente se aplico una tecnica de "abliteration" para eliminar los comportamientos de rechazo, dando lugar a la variante "Uncensored". No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO.
 
-No se dispone de información sobre el proceso de ajuste fino aplicado por sallani: se desconoce el volumen de tokens de entrenamiento, la composición del dataset, si se emplearon técnicas de RLHF, DPO o ajuste supervisado, y qué metodología se usó para eliminar los rechazos ("uncensoring"). Tampoco hay datos sobre innovaciones técnicas específicas más allá de las propias de la arquitectura Qwen3 base. Los metadatos del repositorio solo indican que la conversión se realizó con convert_type hf y quantize_version 2, parámetros propios del pipeline de cuantización de mradermacher.
+La innovacion principal es la especializacion en un dominio concreto (ciberseguridad) sobre un modelo muy pequeno, junto con la orientacion a uso agentico (tool calling y function calling) y el despliegue en el borde. Las etiquetas incluyen "mlx" y "edge", lo que sugiere compatibilidad con Apple Silicon y dispositivos de bajos recursos. No se detallan innovaciones arquitectonicas adicionales como atencion lineal o decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto en el modelo base; las capacidades concretas del ajuste "CyberAgent" y "Compliance" no están documentadas.
-- Presunta orientación a temáticas de ciberseguridad y cumplimiento normativo, según el nombre del modelo.
-- Respuestas sin rechazo ante peticiones que un modelo alineado estándar bloquearía (comportamiento "uncensored").
-- Soporte de tool calling y function calling: no disponible (no confirmado en la información).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto y razonamiento especializado en ciberseguridad (modelado de amenazas, rutas de ataque, mapeo MITRE ATT&CK).
+- Soporte de tool calling y function calling (etiquetas "tool-calling" y "function-calling").
+- Capacidades agenticas y razonamiento multi-paso (etiqueta "agentic").
+- Multilinguee limitado a frances e ingles segun la model card.
+- Variante "uncensored" sin capas de rechazo, lo que permite respuestas sobre temas de seguridad ofensiva.
+- No se declaran capacidades de vision, audio ni modo "thinking" explicito.
+- Compatible con endpoints y despliegue ligero (etiqueta "endpoints_compatible").
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo se comporta un modelo sin mecanismos de rechazo, útil para analizar sesgos y riesgos en entornos controlados de laboratorio.
-- Evaluación de técnicas de "uncensoring": sirve como referencia para comparar el efecto del ajuste fino sobre la tasa de rechazo frente al Qwen3-1.7B original.
-- Pruebas de despliegue en hardware limitado: al ser un modelo de 1.700 millones de parámetros en GGUF, permite validar pipelines de inferencia local con llama.cpp en equipos modestos antes de escalar a modelos mayores.
-- Generación de texto offline en entornos aislados: su tamaño reducido y formato GGUF facilitan ejecutarlo en máquinas sin GPU dedicada para tareas de redacción o resumen de baja exigencia.
-- Experimentación con cuantizaciones: el repositorio ofrece hasta doce variantes, lo que permite medir el impacto de la cuantización (Q2_K frente a Q8_0) en calidad y velocidad sobre un mismo modelo.
-- Prototipado de asistentes especializados en normativa y seguridad: como base para construir demos internas, siempre que se valide previamente la calidad y seguridad de las respuestas.
+- Modelado de amenazas automatizado: el modelo puede generar descripciones de amenazas y mapearlas a tacticas y tecnicas de MITRE ATT&CK, aprovechando su ajuste especifico en el dominio.
+- Trazado de rutas de ataque: dado un escenario de red, el modelo puede proponer cadenas de ataque plausibles para ejercicios de red team o evaluacion de riesgos.
+- Asistente de analisis de seguridad en el borde: al caber en cuantizaciones de 1-2 GB, puede ejecutarse localmente en portatiles o dispositivos edge para consultas de seguridad sin conexion.
+- Integracion en pipelines de agentes: gracias al soporte de tool calling, puede invocarse desde orquestadores agenticos para consultar bases de datos de vulnerabilidades o ejecutar herramientas de escaneo.
+- Generacion de informes de cumplimiento: el modelo puede redactar borradores de informes de seguridad y recomendaciones de mitigacion en frances o ingles.
+- Educacion y formacion en ciberseguridad: su naturaleza "uncensored" permite discutir tecnicas ofensivas en entornos controlados de formacion, aunque requiere supervision.
+- Prototipado rapido en local: ideal para desarrolladores que quieren probar flujos agenticos de seguridad en hardware de consumo antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en Q4_K_M, en torno a 1,2-1,5 GB en Q8_0 y cerca de 3,5 GB en f16 (cálculo teórico a partir del número de parámetros, no confirmado por el autor).
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM; una RTX 3060, RTX 4060 o superior es suficiente incluso en f16.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de tarjetas actuales, e incluso puede ejecutarse en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: desde aproximadamente 1 GB (Q2_K) hasta 4 GB (f16), segun la cuantizacion.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien cabe en GPUs integradas y Apple Silicon (etiqueta "mlx").
+- Cabe en GPU consumer: si, en practicamente todas las GPU consumer con al menos 2-4 GB de VRAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con GGUF; el modelo base soporta transformers.
+- Latencia y throughput estimados: no disponibles; por el tamano (1,7B) se espera alta velocidad en hardware consumer, pero no hay datos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| MrCompliance-CyberAgent-Qwen3-1.7B-Uncensored-GGUF | ~1,7 B | no disponible | no disponible | GGUF | Ajuste sin rechazos, sin documentación |
-| Qwen3-1.7B (original) | 1,7 B | no disponible | Apache 2.0 (familia Qwen3) | safetensors, GGUF | Modelo alineado de referencia |
-| Llama 3.2 1B | 1,2 B | 128 K | Llama 3.2 Community License | safetensors, GGUF | Alternativa pequeña con licencia restrictiva |
-| Gemma 3 1B | 1 B | 32 K | Gemma Terms of Use | safetensors, GGUF | Alternativa de Google con contexto amplio |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| MrCompliance-CyberAgent-Qwen3-1.7B-Uncensored | 1,7B | no disponible | apache-2.0 | Ciberseguridad, uncensored, agentico |
+| Qwen3-1.7B (base) | 1,7B | no disponible | apache-2.0 | Proposito general |
+| Modelos de seguridad especializados de mayor tamano | variable | variable | variable | Ciberseguridad |
+
+No se dispone de datos de rendimiento comparativo ni de modelos directamente equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre entrenamiento, datos, evaluación ni uso previsto, lo que impide una evaluación rigurosa.
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; además, la licencia del modelo base Qwen3 (Apache 2.0) podría no cubrir los términos del ajuste derivado.
-- Riesgo elevado de alucinación y de respuestas dañinas: al ser un modelo "uncensored", carece de las salvaguardas habituales y puede generar contenido inapropiado, incorrecto o inseguro.
-- Sesgos desconocidos: sin documentación sobre el dataset de ajuste, no es posible evaluar sesgos de género, raza, idioma o ideología.
-- Idiomas y contexto sin confirmar: se desconoce si conserva el multilingüismo y la ventana de contexto del Qwen3 original.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validación por parte de la comunidad.
-- No apto para producción sin auditoría previa: la combinación de licencia incierta, falta de benchmarks y comportamiento sin filtros desaconseja su despliegue en entornos reales sin una evaluación exhaustiva.
+- Al ser "uncensored" y "abliterated", el modelo puede generar contenido danino o inseguro sin filtros; requiere supervision humana y salvaguardas externas en produccion.
+- Riesgo elevado de alucinacion en datos tecnicos de seguridad (CVE, tecnicas ATT&CK, vectores de ataque), dado su tamano reducido y la ausencia de benchmarks.
+- Cobertura idiomatica limitada a frances e ingles; el rendimiento en castellano no esta garantizado.
+- Longitud de contexto no documentada, lo que dificulta planificar tareas con entradas largas.
+- Aunque la licencia es Apache 2.0, el uso en contextos ofensivos puede contravenir normativas locales; evaluar implicaciones legales y eticas.
+- No hay garantias de calidad ni evaluaciones publicadas; validar exhaustivamente antes de cualquier despliegue real.
+- El ajuste LoRA y la abliteration pueden degradar capacidades generales del modelo base.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/MrCompliance-CyberAgent-Qwen3-1.7B-Uncensored-GGUF
-- Modelo base del ajuste: https://huggingface.co/sallani/MrCompliance-CyberAgent-Qwen3-1.7B-Uncensored
-- Familia Qwen3 (referencia): https://huggingface.co/Qwen
+- Hugging Face (GGUF): https://huggingface.co/mradermacher/MrCompliance-CyberAgent-Qwen3-1.7B-Uncensored-GGUF
+- Modelo base: https://huggingface.co/sallani/MrCompliance-CyberAgent-Qwen3-1.7B-Uncensored
+- Dataset: https://huggingface.co/datasets/sallani/mrcompliance-cyberagent-dataset
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#MrCompliance-CyberAgent-Qwen3-1.7B-Uncensored-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

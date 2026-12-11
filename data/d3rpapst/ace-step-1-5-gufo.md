@@ -2,95 +2,98 @@
 
 ## Resumen
 
-ACE-Step 1.5 XL para gufo es un paquete consolidado del stack completo de síntesis de música a partir de texto ACE-Step 1.5, desarrollado originalmente por ACE Studio y StepFun y redistribuido por D3rPapst en un formato de un solo directorio que consume la herramienta gufo-studio-windows. El repositorio agrupa las tres variantes del DiT XL (turbo, sft y base) junto con los tres planificadores de lenguaje a 5 Hz (0.6B, 1.7B y 4B), el codificador de texto Qwen3-Embedding-0.6B, el VAE Oobleck y el tokenizador, todo en BF16 salvo el latente de silencio en F32.
+ACE-Step 1.5 XL para gufo es un empaquetado en un unico directorio de la pila completa de sintesis de musica texto-a-audio ACE-Step 1.5 XL, desarrollada originalmente por ACE Studio y StepFun. Este repositorio, mantenido por D3rPapst, no introduce pesos nuevos: reorganiza los checkpoints oficiales (tres variantes del DiT XL en BF16, tres tamanos del planificador LM a 5 Hz, el VAE Oobleck y el codificador de texto Qwen3-Embedding-0.6B) en el formato de fichero unico que consume `gufo-studio-windows` mediante el subcomando `gufo serve music`.
 
-El interés inmediato del paquete es operativo: permite ejecutar el pipeline text2music en hardware AMD Strix Halo bajo Windows mediante HIP nativo, sin depender de Python ni de conversiones adicionales. El autor documenta una medición de aproximadamente 22 segundos para generar 30 segundos de audio estéreo a 48 kHz con la variante turbo y el planificador de 5 Hz, con un pico de unos 15 GB de VRAM.
+La relevancia del paquete es operativa: permite ejecutar el pipeline completo de generacion musical en Windows sobre AMD Strix Halo con HIP nativo y sin Python, algo que las distribuciones originales en formato Hugging Face no ofrecen directamente. El repositorio ocupa 54,9 GB e incluye las variantes turbo (pocos pasos), sft (ajuste supervisado, 50 pasos) y base (32 pasos), ademas de los planificadores de 0,6B, 1,7B y 4B parametros.
 
-La relevancia radica en que ACE-Step 1.5 es uno de los pocos sistemas abiertos de generación musical con licencia MIT que declara entrenamiento sobre conjuntos de datos legalmente conformes y permite uso comercial del audio generado. Este repositorio concreto no añade pesos nuevos: es una reempaquetado con nombres de tensor preservados y metadatos de variante en safetensors para que gufo seleccione el muestreador adecuado.
+La licencia declarada es MIT tanto en los pesos originales como en este empaquetado, y la model card afirma que el modelo se entreno con conjuntos de datos legalmente conformes y que la musica generada puede usarse con fines comerciales. El tokenizador y el codificador de texto derivan de Qwen3-Embedding-0.6B, con licencia Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer) XL para audio, con planificador LM a 5 Hz, codificador de texto Qwen3-Embedding y VAE Oobleck |
-| Parámetros totales | No disponible (el paquete incluye DiT XL de 9,97 GB BF16 y planificadores de 0,6B, 1,7B y 4B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | BF16 (DiT, LM y codificador de texto), F32 (latente de silencio); no se documentan GGUF ni otras cuantizaciones |
-| Idiomas soportados | No disponible (el prompt de texto se procesa con tokenizador Qwen3, multilingüe por herencia, pero la model card no declara idiomas) |
-| Licencia | MIT (Copyright (c) 2026 ACEStep); el codificador de texto deriva de Qwen3-Embedding-0.6B, Apache-2.0 |
-| Formato de pesos | safetensors (BF16 y F32) más tokenizer.json |
-| Tamaño del repositorio | 44,9 GB (suma de ficheros declarada: ~41,8 GB) |
-| Pipeline | text-to-audio |
-| Salida de audio | WAV estéreo a 48 kHz |
+| Arquitectura | DiT (diffusion transformer) XL para audio + planificador LM autorregresivo a 5 Hz + VAE Oobleck + codificador de texto Qwen3-Embedding-0.6B |
+| Parametros totales | no disponible (el repo suma ~35,8 GB de pesos en BF16; el DiT XL ronda los 5B por variante y el LM 4B los 4B, pero no se publica el recuento exacto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana del planificador LM a 5 Hz; no se especifica el numero de tokens) |
+| Tipos de cuantizacion | BF16 (unico formato incluido); no se distribuyen GGUF ni INT8 en este repo |
+| Idiomas soportados | no disponible (la generacion musical es independiente del idioma; las letras dependen del texto de entrada) |
+| Licencia | MIT (pesos ACE-Step 1.5, Copyright (c) 2026 ACEStep); tokenizador y encoder Apache-2.0 (Qwen) |
+| Formato de pesos | safetensors (BF16 en todos los tensores principales; `silence_latent` en F32) |
+| Frecuencia de muestreo de salida | 48 kHz estereo (WAV) |
+| Tamano del repositorio | 54,9 GB |
+| Libreria de inferencia | gufo (`gufo serve music`) |
 
 ## Arquitectura y entrenamiento
 
-El sistema sigue un esquema de dos etapas: un planificador de lenguaje a 5 Hz que genera una representación semántica intermedia a partir del prompt de texto, y un DiT (diffusion transformer) que sintetiza el audio latente condicionado por esa representación y por embeddings del codificador Qwen3-Embedding-0.6B. El VAE Oobleck se encarga de la codificación y decodificación entre el espacio latente y la forma de onda. El paquete ofrece tres variantes del DiT XL: turbo (destilada para pocos pasos de muestreo), sft (ajustada de forma supervisada) y base, además de tres tamaños de planificador (0,6B, 1,7B y 4B) que pueden seleccionarse mediante el argumento `--lm`.
+El pipeline combina cuatro componentes. El nucleo generativo es un DiT XL que opera sobre latentes de audio producidos por el VAE Oobleck (encoder y decoder incluidos en `vae.safetensors`, 337 MB). El texto de entrada se codifica con Qwen3-Embedding-0.6B (1,19 GB en BF16, tokenizador BPE byte-level identico al original de Qwen). El planificador LM a 5 Hz, disponible en tres tamanos (0,6B, 1,7B y 4B), genera la secuencia latente de alto nivel que el DiT refina; el fichero `lm.safetensors` corresponde al planificador de 4B y se selecciona con `--lm none|0.6b|1.7b|4b`. El latente de silencio (`silence_latent.safetensors`, tensor F32 de forma [frames, 64]) se usa para el relleno y la inicializacion.
 
-El repositorio no documenta el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO; esa información corresponde al informe técnico arXiv:2602.00744 de ACE-Step 1.5, no reproducido en esta model card. La innovación destacable del empaquetado es la conversión determinista de los checkpoints fragmentados de Hugging Face a un único fichero BF16 con redondeo a par más cercano, usando un script que solo requiere numpy, y la preservación de los nombres de tensor originales junto con metadatos `gufo.variant` y `model_version` para que el runtime elija el muestreador.
+Las tres variantes del DiT corresponden a regimenes de muestreo distintos: turbo (menos pasos, mas rapido), sft (50 pasos, ajuste supervisado) y base (32 pasos). Los pesos proceden de los checkpoints oficiales ACE-Step 1.5; el conversor `convert_hf_to_gufo.py` fusiona los shards F32/BF16 en un unico fichero BF16 con redondeo al par mas cercano y solo requiere numpy, sin ejecutar codigo del checkpoint. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. El informe tecnico de referencia es arXiv:2602.00744.
 
 ## Capacidades
 
-- Generación de música a partir de descripciones textuales, con salida WAV estéreo a 48 kHz.
-- Tres modos de inferencia según la variante del DiT: turbo (rápido, pocos pasos), sft (ajustado supervisado) y base.
-- Selección del planificador de lenguaje entre 0,6B, 1,7B y 4B, o desactivación completa con `--lm none`.
-- Codificación de prompts mediante Qwen3-Embedding-0.6B, con tokenizador BPE byte-level idéntico al de Qwen.
-- Ejecución nativa en AMD Strix Halo bajo Windows mediante HIP, sin Python.
-- Servicio HTTP compatible con el endpoint `POST /v1/audio/music`.
-- Integración con enrutador de modelos mediante presets de configuración (`gufo-router-combo7.ini`).
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo thinking.
+- Generacion de musica a partir de descripcion textual (text-to-music) con salida WAV estereo a 48 kHz.
+- Tres regimenes de calidad/velocidad mediante las variantes turbo, sft y base del DiT.
+- Planificacion latente a 5 Hz con LM de 0,6B, 1,7B o 4B, seleccionable por parametro; permite desactivar el planificador (`--lm none`).
+- Control de duracion de la pieza generada (el ejemplo medido produce 30 s de musica).
+- API HTTP compatible con el endpoint `POST /v1/audio/music` del servidor gufo.
+- Ejecucion nativa en Windows sobre AMD Strix Halo con HIP, sin dependencia de Python en tiempo de inferencia.
+- Soporte de multiples variantes servidas desde un unico directorio mediante secciones de preset del router de gufo.
+- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada; el modelo es exclusivamente texto-a-musica.
 
 ## Casos de uso
 
-- Producción musical asistida: un compositor puede generar bocetos de 30 segundos con la variante turbo en unos 22 segundos medidos, iterar sobre el prompt y exportar WAV a 48 kHz para su posterior edición en un DAW.
-- Generación de bandas sonoras para vídeo y podcasts: el pipeline text2music permite crear música de fondo a partir de descripciones textuales y servirla vía HTTP desde un endpoint local, integrándose en un flujo de postproducción sin depender de servicios en la nube.
-- Prototipado de aplicaciones de audio generativo: el endpoint `POST /v1/audio/music` y los presets de enrutador permiten montar un servicio local con nombre de modelo servido, útil para probar interfaces de usuario o pipelines de recomendación musical.
-- Despliegue en estaciones de trabajo AMD: al ejecutarse con HIP nativo en Strix Halo bajo Windows, encaja en entornos donde no hay GPU NVIDIA ni se quiere instalar una pila Python completa.
-- Investigación sobre modelos de difusión para audio: la disponibilidad de las tres variantes del DiT y los tres tamaños de planificador en un mismo directorio facilita experimentos comparativos de calidad frente a coste computacional.
-- Generación musical con fines comerciales: la licencia MIT y la declaración del autor original sobre uso comercial del audio generado permiten incorporar las pistas a productos o publicaciones, sujeto a revisión legal propia.
-- Evaluación de calidad frente a modelos cerrados: el paquete sirve como referencia abierta para comparar la fidelidad de la síntesis musical en condiciones controladas de hardware.
+- Produccion musical asistida: un compositor describe el estilo, la instrumentacion y la duracion, y obtiene un borrador en WAV de 48 kHz que puede editar en su DAW; la variante sft a 50 pasos ofrece la mayor fidelidad para tomas finales.
+- Generacion rapida de bandas sonoras para prototipos de videojuegos: la variante turbo con planificador de 0,6B reduce el coste por pista y permite iterar decenas de variaciones en una sesion sobre una GPU integrada Strix Halo.
+- Creacion de musica de fondo para podcasts y videos: el endpoint `POST /v1/audio/music` se integra en un pipeline de publicacion que solicita pistas de 30 s y las inserta automaticamente en la linea de montaje.
+- Despliegue en estaciones de trabajo Windows sin Python: equipos con APU AMD Strix Halo pueden servir el modelo mediante `gufo serve music`, evitando entornos CUDA y dependencias de Python, lo que simplifica el mantenimiento en estudios pequenos.
+- Experimentacion con planificadores de distinto tamano: investigadores pueden comparar la calidad de los LM de 0,6B, 1,7B y 4B sobre el mismo DiT cambiando solo `--lm`, aislando el efecto del planificador en la estructura musical.
+- Servicio multi-variante en un solo host: el router de gufo permite exponer simultaneamente `ace-step-1.5-xl-turbo`, `-sft` y `-base` desde el mismo directorio, de modo que una aplicacion elige el equilibrio calidad/latencia por peticion.
+- Evaluacion de la cadena ACE-Step 1.5 en hardware ROCm: el paquete sirve como referencia reproducible para medir latencia y consumo de VRAM en Strix Halo (10,7 GB en reposo, ~15 GB de pico en turbo).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta una medición de latencia en hardware concreto: variante turbo, 30 segundos de música generados en aproximadamente 22 segundos con el planificador de 5 Hz, con 10,7 GB de VRAM en reposo y unos 15 GB de pico en Strix Halo.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica medida de rendimiento aportada es operativa: en Strix Halo, la variante turbo con planificador a 5 Hz genera 30 s de musica en aproximadamente 22 s, con 10,7 GB de VRAM en reposo y unos 15 GB de pico.
 
 ## Requisitos de hardware
 
-- VRAM en reposo: 10,7 GB medidos con la variante turbo en Strix Halo.
-- VRAM en pico: aproximadamente 15 GB durante la generación.
-- El preset del enrutador para la variante sft declara `router-gpu-gb = 15` y `router-host-gb = 1.5`.
-- El tamaño del directorio completo es de unos 41,8 GB, por lo que se recomienda almacenamiento local rápido.
-- Hardware validado: AMD Strix Halo bajo Windows con HIP nativo. No se documentan pruebas en GPU NVIDIA, Apple Silicon ni ROCm sobre Linux.
-- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el runtime previsto es gufo (`gufo serve music`).
-- Throughput estimado: 30 segundos de audio en unos 22 segundos con turbo y planificador de 5 Hz; no se aportan cifras para sft, base ni para los planificadores de mayor tamaño.
+- VRAM estimada: ~10,7 GB en reposo y ~15 GB de pico para la variante turbo con planificador (medido en Strix Halo). Las variantes sft y base, con mas pasos de muestreo, requieren el mismo espacio de pesos pero mayor tiempo de computo.
+- Planificadores: 0,6B (1,33 GB), 1,7B (3,71 GB) y 4B (8,38 GB) en BF16; el DiT XL ocupa 9,97 GB por variante y el codificador de texto 1,19 GB.
+- GPU recomendadas: APU AMD Strix Halo con HIP nativo (objetivo declarado); no se documenta soporte para CUDA, A100, H100 ni RTX 4090 en este empaquetado.
+- GPU de consumo: cabe en GPUs con 16 GB o mas de VRAM si se ejecuta en BF16; no se distribuyen cuantizaciones que permitan bajar de ese umbral.
+- Opciones de despliegue: `gufo serve music` (unico runtime soportado por este repo); no se incluyen formatos para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~22 s para 30 s de audio en turbo con planificador en Strix Halo; no hay datos de throughput para sft, base ni para otros planificadores.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de benchmarks ni especificaciones de modelos alternativos de generación musical que permitan una comparación rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| ACE-Step 1.5 XL (este repo, gufo) | DiT XL ~5B + LM 0,6-4B | no disponible | MIT | Windows/Strix Halo, formato gufo | Empaquetado de un solo directorio, sin Python |
+| ACE-Step/Ace-Step1.5 (original) | DiT XL + LM | no disponible | MIT | Hugging Face, shards F32/BF16 | Requiere el codigo oficial de inferencia |
+| Comfy-Org/ACE-Step-1.5 | DiT XL + LM | no disponible | Apache-2.0 (card) | Hugging Face, repackaging para ComfyUI | Tres ficheros reutilizados aqui sin cambios |
+| Modelos de musica texto-a-audio de otros autores | no disponible | no disponible | no disponible | no disponible | No se aportan datos comparativos en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no añade pesos nuevos: es una reempaquetado de ACE-Step 1.5; los méritos y limitaciones del modelo subyacente aplican íntegramente.
-- La model card no documenta sesgos conocidos, tasas de alucinación musical ni comportamiento en idiomas distintos del inglés; el tokenizador Qwen3 es multilingüe, pero no se garantiza calidad equivalente en todos los idiomas.
-- No se especifican la longitud de contexto del planificador ni la duración máxima de audio generable.
-- La procedencia exacta del VAE Oobleck no quedó registrada (el autor indica que se conserva el registro de descarga pero no la ruta de origen), lo que dificulta la verificación de procedencia.
-- Tres ficheros provienen del reempaquetado de Comfy-Org/ACE-Step-1.5, cuya model card declara Apache-2.0, mientras que el resto se distribuye bajo MIT; conviene revisar la compatibilidad de licencias antes de un uso comercial.
-- El codificador de texto deriva de Qwen3-Embedding-0.6B bajo Apache-2.0, con obligaciones de atribución.
-- El soporte está validado únicamente en AMD Strix Halo con Windows y HIP; el rendimiento en otras plataformas no está documentado.
-- El autor declara conversión y documentación asistidas por IA (Claude Code), lo que conviene tener en cuenta al auditar el proceso.
-- No se documentan garantías de calidad subjetiva del audio ni métricas objetivas de fidelidad musical.
+- El repositorio no incluye cuantizaciones: la inferencia exige BF16 y al menos ~16 GB de VRAM, lo que excluye GPUs de consumo de gama media.
+- El runtime esta atado a `gufo-studio-windows` y a HIP en Windows; no hay soporte documentado para Linux, CUDA ni otros servidores de inferencia.
+- El planificador LM de 4B (`lm.safetensors`) se copio sin cambios de Comfy-Org, cuya card declara Apache-2.0, mientras que el resto del paquete es MIT; conviene revisar la procedencia por componente antes de un uso comercial estricto.
+- El fichero `vae.safetensors` se descargo de los repositorios de ACE-Step el 29 de octubre de 2026, pero la ruta exacta de origen no quedo registrada, lo que dificulta la trazabilidad.
+- El 15 de noviembre de 2026 se corrigio la cabecera de `dit-sft.safetensors`: las descargas anteriores muestreaban los pesos sft con los valores por defecto de base (32 pasos en lugar de 50). Es necesario volver a descargar el fichero si se obtuvo antes de esa fecha.
+- No se documentan sesgos, tasas de alucinacion ni limitaciones idiomaticas; al ser un modelo de audio, el riesgo principal es la generacion de material que reproduzca estilos o voces protegidas, pese a la afirmacion de entrenamiento con datos conformes.
+- La calidad y la duracion maxima de las piezas generadas no se especifican; el unico dato medido es una pieza de 30 s.
+- No hay informacion sobre el numero de tokens de entrenamiento ni sobre el proceso de alineacion, lo que limita la evaluacion independiente del modelo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/D3rPapst/ace-step-1.5-gufo
-- Modelo base principal: https://huggingface.co/ACE-Step/Ace-Step1.5
+- Repositorio Hugging Face: https://huggingface.co/D3rPapst/ace-step-1.5-gufo
+- Proyecto gufo-studio-windows: https://github.com/D3rPapst/gufo-studio-windows
+- Modelo base ACE-Step 1.5: https://huggingface.co/ACE-Step/Ace-Step1.5
 - Variante turbo: https://huggingface.co/ACE-Step/acestep-v15-xl-turbo
 - Variante sft: https://huggingface.co/ACE-Step/acestep-v15-xl-sft
 - Variante base: https://huggingface.co/ACE-Step/acestep-v15-xl-base
-- Planificador 0.6B: https://huggingface.co/ACE-Step/acestep-5Hz-lm-0.6B
+- Planificador 0,6B: https://huggingface.co/ACE-Step/acestep-5Hz-lm-0.6B
 - Planificador 4B: https://huggingface.co/ACE-Step/acestep-5Hz-lm-4B
 - Codificador de texto: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Reempaquetado ComfyUI: https://huggingface.co/Comfy-Org/ACE-Step-1.5
-- Herramienta gufo-studio-windows: https://github.com/D3rPapst/gufo-studio-windows
-- Informe técnico: https://arxiv.org/abs/2602.00744
+- Repackaging ComfyUI: https://huggingface.co/Comfy-Org/ACE-Step-1.5
+- Informe tecnico: https://arxiv.org/abs/2602.00744

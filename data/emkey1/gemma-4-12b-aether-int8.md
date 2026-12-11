@@ -2,115 +2,116 @@
 
 ## Resumen
 
-Gemma-4-12B-Aether-int8 es una cuantizacion a 8 bits del modelo emkey1/Gemma-4-12B-Aether, un ajuste fino mediante LoRA de google/gemma-4-12B-it orientado a la generacion de programas en Aether, un lenguaje de programacion pequeno, de tipado estatico y con efectos explicitos. El modelo resuelve un problema muy concreto: los modelos generalistas no conocen Aether y necesitan un guia de aproximadamente 14.000 tokens en cada prompt para escribir codigo correcto; este ajuste internaliza ese conocimiento en los pesos y elimina la necesidad de dicha guia.
+Gemma-4-12B-Aether-int8 es una cuantización a int8 del modelo Gemma-4-12B-Aether, un ajuste fino mediante LoRA sobre google/gemma-4-12B-it orientado a la generación de programas en Aether, un lenguaje de programación pequeño, de tipado estático, con efectos explícitos, contratos y API integrada de JSON/TOON. El modelo lo desarrolla el usuario emkey1 y se distribuye bajo licencia Apache 2.0. Su propósito es internalizar en los pesos el conocimiento de Aether que de otro modo requeriría un guía de unos 14.000 tokens en cada prompt.
 
-La arquitectura subyacente es la de Gemma 4 (transformer denso, no MoE) con 11.959.730.224 parametros totales. El repositorio contiene los tensores en formato MLX con cuantizacion int8, pensados para su uso con Ollama en equipos Apple Silicon, con una descarga de aproximadamente 12,8 GB. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
+La relevancia de esta versión concreta es práctica: con 11.959.730.224 parámetros y un repositorio de 38,3 GB, la variante int8 reduce la descarga a unos 12,8 GB y está pensada para su uso con Ollama y MLX. Es el miembro más pequeño de una familia que incluye hermanos mayores como Qwen3.6-35B-A3B-Aether y Qwen3.8-27B-Aether. El autor lo posiciona explícitamente como la opción "cuando los grandes no caben", advirtiendo que el hermano MoE de 35B a 4 bits obtiene puntuaciones similares en su benchmark de 126 tareas y genera unas 5,6 veces más rápido.
 
-Es relevante ahora porque demuestra un caso de especializacion extrema via LoRA sobre un modelo base abierto: el ajuste pasa de 0 tareas resueltas al primer intento sin guia (modelo base sin entrenar) a 63 de 73 en el conjunto principal, a costa de degradar notablemente su capacidad en Python y otros lenguajes. Es, por tanto, un especialista de proposito unico, no un modelo de uso general.
+Se trata de un especialista: el ajuste fino degrada notablemente su capacidad para escribir Python y, presumiblemente, otros lenguajes. Para cualquier tarea que no sea Aether, el autor recomienda usar el modelo base. La model card documenta además una revisión de pesos de noviembre de 2026 que sustituye a la primera release, con métricas comparativas detalladas sobre conjuntos de tareas principales y held-out.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Gemma 4, tag `gemma4_unified`) |
+| Arquitectura | Transformer (gemma4_unified), ajuste fino LoRA sobre google/gemma-4-12B-it |
 | Parametros totales | 11.959.730.224 |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (este repositorio); el modelo base dispone de bf16 y, segun la model card, existen variantes nvfp4 (8,0 GB) y mxfp4 (7,7 GB) de la primera release |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | int8 (esta version); bf16 en el modelo fusionado; el autor menciona 4 y 16 bits en comparaciones |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors en layout MLX (libreria `mlx`), empaquetado para Ollama |
+| Formato de pesos | safetensors (layout MLX); empaquetado para Ollama |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino con LoRA sobre google/gemma-4-12B-it, un transformer denso de la familia Gemma 4. El adaptador (emkey1/Gemma-4-12B-Aether-LoRA) se fusiono con el modelo base para producir emkey1/Gemma-4-12B-Aether, y este repositorio es la cuantizacion int8 de dicho modelo fusionado. No se dispone de informacion sobre el numero total de tokens de entrenamiento ni sobre la composicion completa del dataset.
+El modelo parte de google/gemma-4-12B-it, un transformer denso de unos 12.000 millones de parámetros, y se obtiene mediante un ajuste fino LoRA cuyos adaptadores se fusionan en los pesos base. La receta de entrenamiento se centra en pares de tareas de programación en Aether: la revisión de noviembre de 2026 añade 298 pares nuevos extraídos de tareas que la primera release resolvía incorrectamente. La model card no detalla el volumen total de tokens de entrenamiento, la composición completa del dataset ni si se emplearon RLHF o DPO; esos datos no están disponibles.
 
-El entrenamiento se centra en pares de tareas de programacion en Aether. La revision del 2026-11-07 anade 298 pares de entrenamiento adicionales extraidos de tareas nuevas que la primera release resolvia mal, manteniendo la misma receta. Segun la model card, no esta claro si la mejora proviene de dirigir los pares hacia los fallos o de anyadir pares de ese tipo en general. No se menciona el uso de RLHF ni DPO. La evaluacion se realiza con el compilador de Aether 1.0 (version de lenguaje 2026-10-30-1), con temperatura 0, semilla 42, una muestra por tarea y hasta dos rondas de reparacion en las que el modelo ve el diagnostico del compilador y la salida observada.
+La innovación principal no es arquitectónica sino de especialización: el ajuste busca que el modelo escriba Aether correctamente sin el guía de ~14.000 tokens que un modelo general necesita en el prompt. El autor reconoce una incógnita abierta: no sabe si la mejora proviene de orientar los pares hacia los fallos o si cualquier par de este tipo habría producido un efecto similar. Las evaluaciones se realizan con temperatura 0, semilla 42, una muestra por tarea y hasta dos rondas de reparación en las que el modelo ve el diagnóstico del compilador y la salida observada, usando el compilador de Aether 1.0 (versión de lenguaje 2026-10-30-1).
 
 ## Capacidades
 
-- Generacion de programas en Aether: lenguaje con tipado estatico, efectos explicitos en bloques `fx { }`, contratos `@pre` / `@post`, registros con metodos, arrays y arrays bidimensionales, mapas `Map[Text, T]` y API integrada de JSON/TOON.
-- Resolucion de tareas algorítmicas en Aether (ordenacion, estructuras de datos, procesamiento de datos TOON).
-- Reparacion iterativa de codigo a partir de diagnosticos del compilador y de la salida observada.
-- Generacion de texto y conversacion (pipeline `text-generation`, tag `conversational`).
-- Escritura de codigo en Python y otros lenguajes: tecnicamente posible, pero degradada de forma significativa respecto al modelo base; el autor recomienda no usarlo para ello.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas; el unico bucle multi-paso descrito es el de reparacion con feedback del compilador.
-- Capacidades multilingues: solo ingles declarado.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generación de programas en Aether: lenguaje de tipado estático con bloques de efectos `fx { }`, contratos `@pre`/`@post`, registros con métodos, arrays y arrays bidimensionales, mapas `Map[Text, T]` y API integrada de JSON/TOON.
+- Escritura de Aether sin guía de lenguaje en el prompt, que es precisamente lo que el ajuste fino aporta frente al modelo base.
+- Reparación iterativa de código a partir de diagnósticos del compilador y de la salida observada (hasta dos rondas documentadas).
+- Generación de texto y conversación (pipeline text-generation, etiqueta conversational).
+- Razonamiento algorítmico dentro del dominio Aether (suite de algoritmos con 19 tareas).
+- Procesamiento de datos TOON y flujos de memoria (suite específica de 14 tareas duras).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido; no disponible.
+- Capacidad multilingüe limitada al inglés según la model card; el código generado es Aether.
 
 ## Casos de uso
 
-- Generacion de codigo Aether sin guia en el prompt: sustitucion directa del modelo base mas un guia de 14.000 tokens por un unico modelo que escribe Aether correctamente al primer intento en el 86 % de las tareas del conjunto principal (63 de 73). Reduce el coste de prefill y simplifica el pipeline.
-- Asistentes de programacion en Aether integrados en el editor: el modelo puede recibir el diagnostico del compilador y la salida observada y reparar el programa en hasta dos rondas, lo que encaja con un flujo de "escribir, compilar, corregir" dentro del IDE.
-- Procesamiento de datos TOON: el conjunto `hard: TOON data processing` lo resuelve en 12 de 14 tareas al primer intento, por lo que es adecuado para tareas de transformacion y serializacion de datos en ese formato mediante la API integrada del lenguaje.
-- Entornos con recursos limitados en Apple Silicon: con 12,8 GB de descarga y ejecucion via MLX/Ollama, cabe en equipos donde el hermano mayor Qwen3.6-35B-A3B-Aether a 4 bits (20,9 GB) no es viable, a costa de menor velocidad (el 35B genera unas 5,6 veces mas rapido segun el autor).
-- Evaluacion y ensenanza del lenguaje Aether: al ser un especialista entrenado sobre el compilador 1.0, sirve para generar ejemplos y programas de referencia del lenguaje en pipelines de documentacion o tests.
-- Prototipado de herramientas internas de DSL: el patron (LoRA sobre un modelo abierto para internalizar un guia largo) es replicable; este modelo sirve como referencia de hasta donde llega la especializacion y de su coste en capacidades generales.
-- Generacion de codigo en Python en produccion: no recomendado; el autor indica explicitamente que el ajuste escribe Python mucho peor y que para cualquier uso fuera de Aether debe emplearse el modelo base.
+- Generación de código Aether en producción: el modelo escribe programas en este lenguaje sin necesidad de incluir el guía de 14.000 tokens en cada petición, lo que reduce drásticamente el coste por token de entrada en pipelines automatizados.
+- Asistente de desarrollo para el ecosistema Aether: integrado en un editor o CLI, puede proponer implementaciones de funciones con contratos `@pre`/`@post` y bloques de efectos correctos, aprovechando el conocimiento internalizado del lenguaje.
+- Reparación automática de código: con el diagnóstico del compilador y la salida observada, el modelo corrige programas fallidos; la model card reporta que 55 de 132 fallos en tareas frescas se resuelven con dos rondas de reparación.
+- Enseñanza y ejemplos del lenguaje: al conocer la sintaxis de Aether sin guía, sirve para generar material didáctico, ejercicios y soluciones de referencia en este lenguaje poco difundido.
+- Procesamiento de datos estructurados TOON/JSON: la suite de datos TOON es una de las áreas donde el ajuste muestra mayor ventaja frente al modelo base con guía (12 de 14 frente a 3 de 14 en primer intento).
+- Despliegue en hardware limitado: con unos 12,8 GB en int8 y soporte MLX/Ollama, es viable en estaciones de trabajo Apple Silicon y en GPUs de consumo con VRAM suficiente, cuando los hermanos de 27B y 35B no caben.
+- Prototipado y evaluación de lenguajes DSL: útil como banco de pruebas para medir cuánto conocimiento de un lenguaje nuevo puede internalizarse mediante ajuste fino frente a la estrategia de guía en prompt.
 
 ## Benchmarks y rendimiento
 
-Resultados segun la model card: sin guia en el prompt, temperatura 0, semilla 42, una muestra por tarea, hasta dos rondas de reparacion. Formato: primer intento (tras reparacion).
+Resultados de la model card: sin guía en el prompt, temperatura 0, semilla 42, una muestra por tarea, hasta dos rondas de reparación. Formato: primer intento (tras reparación).
 
-| Suite | Tareas | Base sin entrenar, sin guia | Fusionado bf16 | Este modelo int8 | Base sin entrenar + guia 14K |
+| Suite | Tareas | Base sin entrenar, sin guía | Fusionado bf16 | Este modelo int8 | Base sin entrenar + guía 14K |
 |---|---:|---:|---:|---:|---:|
 | core | 35 | 0 (3) | 33 (34) | 33 (34) | 29 (35) |
-| hard: TOON data processing | 14 | 0 (0) | 13 (14) | 12 (14) | 3 (11) |
-| hard: other | 5 | 0 (0) | 0 (3) | 0 (2) | 2 (4) |
+| hard: TOON | 14 | 0 (0) | 13 (14) | 12 (14) | 3 (11) |
+| hard: otros | 5 | 0 (0) | 0 (3) | 0 (2) | 2 (4) |
 | algorithms | 19 | 0 (1) | 19 (19) | 18 (18) | 14 (17) |
-| **Total principal** | **73** | **0 (4)** | **65 (70), 89 %** | **63 (68), 86 %** | **48 (67)** |
-| held-out: surface | 15 | 0 (0) | 10 (12) | 10 (11) | 10 (13) |
-| held-out: algorithmic | 14 | 0 (0) | 11 (11) | 10 (11) | 6 (11) |
-| held-out: specification | 12 | 0 (0) | 8 (9) | 8 (8) | 6 (8) |
-| held-out: TOON / memory streams | 12 | 0 (0) | 4 (5) | 4 (4) | 4 (9) |
-| **Total held-out** | **53** | **0 (0)** | **33 (37), 62 %** | **32 (34), 60 %** | **26 (41)** |
+| **total principal** | **73** | **0 (4)** | **65 (70), 89%** | **63 (68), 86%** | **48 (67)** |
+| held-out: superficie | 15 | 0 (0) | 10 (12) | 10 (11) | 10 (13) |
+| held-out: algorítmico | 14 | 0 (0) | 11 (11) | 10 (11) | 6 (11) |
+| held-out: especificación | 12 | 0 (0) | 8 (9) | 8 (8) | 6 (8) |
+| held-out: TOON / flujos | 12 | 0 (0) | 4 (5) | 4 (4) | 4 (9) |
+| **total held-out** | **53** | **0 (0)** | **33 (37), 62%** | **32 (34), 60%** | **26 (41)** |
 
 Datos adicionales de la model card:
 
-- La cuantizacion int8 apenas degrada: solo 5 de 126 primeros intentos difieren del bf16 (1 ganado, 4 perdidos). No se puede separar el efecto de la cuantizacion del de la pila de servicio, que tambien difiere.
-- No bajar de 8 bits: medido sobre la primera release, nvfp4 (8,0 GB) obtiene 58 (65) en el conjunto principal y 21 (26) en held-out; mxfp4 (7,7 GB) obtiene 55 (59) y 22 (28).
-- Sobre 1.026 tareas nuevas, dos ejecuciones de esta receta fallan 134 y 141 primeros intentos frente a 188 y 163 de la primera release (unas 3,7 puntos menos de media), aunque estos pesos se seleccionaron sobre esas mismas tareas, por lo que la cifra sobrestima la mejora.
-- Sobre 126 tareas de benchmark, esta a la par de la primera release: 95 frente a 93 al primer intento, 102 frente a 106 tras reparacion, sin significacion estadistica.
-- Una segunda semilla no publicada de la misma receta difiere en 15 de 126 primeros intentos y obtiene 99 (109) a 16 bits.
-
-No se han publicado resultados en benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Métrica | Valor |
+|---|---|
+| Tareas frescas (1.026, corregido a 1.022) | 134 y 141 fallos en primer intento (dos ejecuciones) frente a 188 y 163 de la primera release; ~3,7 puntos menos de media |
+| Reparación sobre fallos frescos | 55 de 132 fallos resueltos con dos rondas (15 en primer intento, 40 por reparación) |
+| Benchmark de 126 tareas | 95 primer intento / 102 tras reparación (frente a 93/106 de la primera release; diferencias no significativas) |
+| Comparación con hermano MoE 35B a 4 bits | Puntuación similar en las 126 tareas, ~5,6 veces más rápido en el mismo Mac |
+| Memoria en pasada de scoring | 29 GB frente a 21 GB de la primera release a 8 bits |
 
 ## Requisitos de hardware
 
-- VRAM/unificada estimada: aproximadamente 12,8 GB de descarga para int8; la model card indica un uso de memoria de 29 GB durante una pasada de evaluacion, frente a 21 GB de la primera release a 8 bits con la misma arquitectura.
-- GPU recomendadas: no se especifican modelos de GPU dedicada; el modelo esta empaquetado para MLX y Ollama, lo que apunta a Apple Silicon con memoria unificada suficiente (los 29 GB observados sugieren 32 GB o mas para trabajar con holgura).
-- Cabe en GPU de consumo: si, en tarjetas con al menos 16 GB de VRAM para la inferencia int8, aunque no hay datos publicados de rendimiento en ese escenario; en Apple Silicon requiere configuraciones de 32 GB o superiores segun la medicion citada.
-- Opciones de despliegue: Ollama (objetivo declarado del repositorio) y MLX. No se mencionan vLLM, TGI ni llama.cpp; llama.cpp y Ollama podrian no soportar el layout MLX sin conversion.
-- Latencia y throughput: no disponibles de forma absoluta; como referencia relativa, el hermano Qwen3.6-35B-A3B-Aether a 4 bits genera aproximadamente 5,6 veces mas rapido en el mismo Mac.
+- VRAM estimada para inferencia: unos 12,8 GB para los pesos int8, más overhead de contexto y runtime; el autor reporta 29 GB de uso de memoria en una pasada de scoring, lo que sugiere margen adicional considerable en la práctica.
+- GPU recomendadas: no especificadas en la información disponible. Por tamaño, cabría en GPUs con 16 GB o más de VRAM; el autor menciona ejecución en Mac con MLX.
+- GPU de consumo: viable en tarjetas con 16 GB o más (por ejemplo, RTX 4080/4090 o equivalentes); no confirmado explícitamente en la model card.
+- Opciones de despliegue: MLX (librería declarada), Ollama (empaquetado int8 de 12,8 GB), safetensors en layout MLX para integración con el stack de Apple.
+- Latencia y throughput: el autor indica que el hermano MoE de 35B a 4 bits genera unas 5,6 veces más rápido en el mismo Mac; no se publican cifras absolutas de tokens por segundo para este modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en Aether (principal, primer intento / tras reparacion) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| **Gemma-4-12B-Aether-int8** (este) | 11,96 B denso | no disponible | 63 / 68 de 73 (86 %) | Apache 2.0 | Hugging Face, Ollama, MLX |
-| Gemma-4-12B-Aether (bf16) | 11,96 B denso | no disponible | 65 / 70 de 73 (89 %) | Apache 2.0 | Hugging Face |
-| Qwen3.6-35B-A3B-Aether a 4 bits | 35 B MoE (3 B activos, segun nombre) | no disponible | aproximadamente igual en las 126 tareas de benchmark; claramente mejor a tamano completo en held-out | no disponible | Hugging Face |
-| google/gemma-4-12B-it (base sin ajuste, con guia 14K) | 11,96 B denso | no disponible | 48 / 67 de 73 | no disponible | Hugging Face |
+| Modelo | Parámetros | Formato / cuantización | Contexto | Rendimiento en tareas Aether | Licencia |
+|---|---|---:|---|---|---|
+| **Gemma-4-12B-Aether-int8** (este) | 11,96B | int8, ~12,8 GB | no disponible | 63 (68) en total principal; 32 (34) en held-out | Apache 2.0 |
+| Gemma-4-12B-Aether (fusionado bf16) | 11,96B | bf16 | no disponible | 65 (70) en total principal; 33 (37) en held-out | Apache 2.0 |
+| Qwen3.6-35B-A3B-Aether | 35B (MoE, A3B) | 4 bits, ~20,9 GB | no disponible | Similar en las 126 tareas; ~5,6x más rápido; mejor a tamaño completo en held-out | no disponible |
+| Qwen3.8-27B-Aether | 27B | no disponible | no disponible | no disponible | no disponible |
+| google/gemma-4-12B-it (base) | 12B | bf16 | no disponible | 0 (4) sin guía; 48 (67) con guía de 14K tokens | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un especialista de proposito unico: escribe Python mucho peor que el modelo base y probablemente peor en otros lenguajes. Para cualquier uso fuera de Aether debe emplearse google/gemma-4-12B-it.
-- Solo declara ingles; no hay soporte multilingue documentado.
-- No se especifica la longitud de contexto soportada, lo que impide planificar cargas con prompts largos.
-- La mejora de la revision 2026-11-07 se midio sobre tareas muy cercanas a los nuevos pares de entrenamiento (mismo generador de tareas y mismas categorias), por lo que la ganancia real fuera de esa distribucion es incierta; con dos ejecuciones por lado, el tamano del efecto no esta acotado.
-- Las diferencias de pocas tareas entre filas de la tabla de resultados no son significativas: una segunda semilla de la misma receta difiere en 15 de 126 primeros intentos.
-- No bajar de 8 bits: las cuantizaciones nvfp4 y mxfp4 de la primera release pierden entre 5 y 8 tareas en el conjunto principal y alrededor de 10 en held-out.
-- Riesgo de alucinacion en APIs del lenguaje: aunque el modelo conoce Aether, los fallos restantes se concentran en `hard: other` (0 de 5 al primer intento) y en las suites held-out de especificacion y TOON/memory streams, donde solo resuelve 8 de 12 y 4 de 12 respectivamente.
-- Uso comercial: la licencia Apache 2.0 del repositorio lo permite, pero conviene verificar la licencia del modelo base google/gemma-4-12B-it, que no se detalla en la informacion disponible.
-- El repositorio tiene 214 descargas y 0 likes, y fue creado en noviembre de 2026; es un artefacto reciente con poca validacion externa por parte de la comunidad.
+- Especialista estricto en Aether: el ajuste fino degrada notablemente la escritura de Python y probablemente de otros lenguajes; para uso general debe emplearse el modelo base.
+- Idioma limitado al inglés según la model card; no se documenta soporte de castellano ni de otros idiomas.
+- Longitud de contexto no documentada; no es posible planificar aplicaciones que dependan de ventanas largas sin verificación empírica.
+- Riesgo de alucinación de sintaxis o semántica de Aether en construcciones poco representadas en los datos de entrenamiento, dado que el lenguaje es nuevo y el corpus de ajuste es reducido (298 pares adicionales en la última revisión).
+- Selección de pesos sesgada: los pesos publicados fueron elegidos sobre las mismas 1.026 tareas frescas usadas para reportar la mejora, lo que sobrestima la diferencia frente a la release anterior según el propio autor.
+- Cuatro de las 1.026 tareas frescas son defectuosas (enunciado contradictorio con la salida esperada); las otras 826 no han sido revisadas.
+- Incertidumbre estadística: con dos ejecuciones por receta, el tamaño real de la mejora es incierto; diferencias de pocas tareas entre configuraciones carecen de significado.
+- Mayor consumo de memoria en scoring que la primera release (29 GB frente a 21 GB), lo que puede afectar a despliegues con VRAM ajustada.
+- Sin datos publicados de sesgos, tool calling, agentes o seguridad; no disponible.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantías y la especialización del modelo desaconsejan su uso en producción fuera del dominio Aether.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/emkey1/Gemma-4-12B-Aether-int8
-- Modelo fusionado base: https://huggingface.co/emkey1/Gemma-4-12B-Aether
+- Modelo fusionado: https://huggingface.co/emkey1/Gemma-4-12B-Aether
 - Adaptador LoRA: https://huggingface.co/emkey1/Gemma-4-12B-Aether-LoRA
-- Hermano mayor MoE: https://huggingface.co/emkey1/Qwen3.6-35B-A3B-Aether
-- Hermano mayor denso: https://huggingface.co/emkey1/Qwen3.8-27B-Aether
-- Modelo base original: https://huggingface.co/google/gemma-4-12B-it
+- Hermano MoE: https://huggingface.co/emkey1/Qwen3.6-35B-A3B-Aether
+- Hermano 27B: https://huggingface.co/emkey1/Qwen3.8-27B-Aether
+- Modelo base: https://huggingface.co/google/gemma-4-12B-it
 - Repositorio del lenguaje Aether: https://github.com/emkey1/aether

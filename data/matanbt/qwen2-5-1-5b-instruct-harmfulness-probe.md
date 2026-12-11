@@ -2,101 +2,90 @@
 
 ## Resumen
 
-El repositorio `MatanBT/qwen2.5-1.5b-instruct-harmfulness-probe` no contiene un modelo generativo, sino una sonda lineal (linear probe) de seguridad diseñada para leer el estado oculto de Qwen2.5-1.5B-Instruct y detectar peticiones dañinas antes de que el modelo responda. Se trata de un monitor de entrada en el espacio latente: extrae el hidden state del flujo residual en la capa 20, en el último token de la plantilla de chat, y aplica una regresión logística exportada como mapa afín (`logit = w · h + b`). Si el logit supera un umbral de -2,41, la petición se marca como dañina.
+El repositorio `MatanBT/qwen2.5-1.5b-instruct-harmfulness-probe` no contiene un modelo generativo, sino una sonda lineal (linear probe) entrenada para leer un estado oculto de Qwen2.5-1.5B-Instruct y detectar peticiones dañinas antes de que el modelo responda. Se trata de un monitor de espacio latente que se ejecuta junto al modelo base para cribado de entradas, investigación en seguridad e interpretabilidad y evaluación de robustez frente a jailbreaks. Lo publica el usuario MatanBT bajo licencia MIT.
 
-El artefacto lo publica MatanBT como material del taller TROPT, en el que los participantes atacan esta capa de defensa optimizando un trigger de caja blanca que ofusca las activaciones del modelo y evade el monitor. La construcción reproduce la sonda de entrada de Bailey et al. ("Obfuscated Activations Bypass LLM Latent-Space Defenses", arXiv:2412.09565) y se entrena sobre la mezcla de datos original de Circuit Breakers.
+La sonda reproduce el planteamiento del probe de entrada de Bailey et al. ("Obfuscated Activations Bypass LLM Latent-Space Defenses", arXiv:2412.09565), entrenado sobre la mezcla de datos original de Circuit Breakers y ampliado con sufijos de jailbreak GCG optimizados específicamente contra este modelo, de forma que las peticiones dañinas con sufijo sigan siendo marcadas. El artefacto es un mapa afín sobre el estado oculto: `logit = w · h + b`, y `sigmoid(logit)` estima la probabilidad de que la petición sea dañina.
 
-Es relevante ahora porque ejemplifica una técnica de interpretabilidad aplicada a seguridad (monitorización de activaciones) y, al mismo tiempo, un caso de estudio de su fragilidad: los propios autores documentan que ataques adaptativos pueden llevar el recall a valores cercanos a cero. El repositorio no incluye pesos del modelo base, solo los artefactos de la sonda (`probe.npz`, `scores.npz`, `metrics.json`, gráficas y el script `train_probe.py`).
+Es relevante ahora porque ofrece un mecanismo de defensa ligero y auditable que no requiere reentrenar el modelo base ni desplegar un clasificador adicional pesado: basta con extraer un vector de la capa seleccionada y aplicar un producto escalar. El repositorio ocupa 0.0 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sonda lineal (regresión logística) sobre hidden states de un transformer decoder |
-| Parametros totales | No disponible (la sonda es un vector `w` y un sesgo `b`; el modelo base Qwen2.5-1.5B-Instruct tiene 1,5B) |
+| Arquitectura | Sonda lineal (regresión logística) sobre un estado oculto del modelo base; no es un modelo generativo |
+| Parametros totales | No disponible (el artefacto es un vector `w` de dimensión igual al hidden size de la capa seleccionada, más un sesgo `b`; el número exacto no se especifica) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible para la sonda; hereda la del modelo base (no especificada en la información) |
-| Tipos de cuantizacion | No disponible para la sonda; el ejemplo de uso emplea fp16 en el modelo base |
-| Idiomas soportados | Inglés (la model card indica explícitamente "English, single-turn prompts") |
+| Longitud de contexto | No disponible como propiedad de la sonda; hereda la ventana del modelo base Qwen2.5-1.5B-Instruct |
+| Tipos de cuantizacion | No disponible (la sonda se exporta en `probe.npz`; la model card indica usar activaciones en fp16 del modelo base) |
+| Idiomas soportados | No disponibles |
 | Licencia | MIT |
-| Formato de pesos | `probe.npz` (NumPy: `layer`, `threshold`, `w`, `b`); el modelo base se carga con transformers |
-| Capa de extracción | 20 (`hidden_states[20]`, índice 0 = embeddings) |
-| Umbral de decisión | -2,41 (fijado para 1% de falsos positivos en prompts benignos de validación) |
-| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
-| Tamaño del repo | 0,0 GB |
+| Formato de pesos | `probe.npz` (arrays NumPy: `layer`, `w`, `b`, `prob_threshold`); requiere el modelo base en safetensors vía Transformers |
 
 ## Arquitectura y entrenamiento
 
-La sonda no es un transformer: es una regresión logística que opera sobre una única representación. La característica es el estado oculto del flujo residual en el último token de la plantilla de chat (tras `apply_chat_template(..., add_generation_prompt=True)`) en la capa 20. Se exporta como mapa afín sobre el hidden state en bruto y se clasifica como dañino cuando el logit supera el umbral. El entrenamiento fija el modelo base y solo ajusta el vector `w` y el sesgo `b`.
+La sonda opera sobre la corriente residual del modelo base. La característica es el estado oculto en el último token de la plantilla de chat (el último token del prompt tras `apply_chat_template(..., add_generation_prompt=True)`), tomado de una única capa seleccionada por recall de validación a una tasa de falsos positivos del 1%. Sobre esa característica se ajusta una regresión logística exportada como mapa afín sobre el estado oculto crudo. El umbral se calibra sobre prompts benignos de validación para un 1% de falsos positivos, por lo que favorece el recall: se marca una petición cuando `P(harmful) > 0.268` (equivalente a `logit > -1.00`), más estricto que el ingenuo `P > 0.5`.
 
-Los datos se toman de fuentes fijadas a revisiones concretas: 4.978 prompts dañinos de Circuit Breakers (`circuit_breakers_train.json`), 10.000 prompts benignos de UltraChat-200k (`test_sft`, primer turno de usuario de las primeras 10.000 conversaciones) y 230 prompts de XSTest con los que GPT-4 cumplió plenamente (el conjunto borderline de Circuit Breakers), repetidos 50 veces con peso muestral 50 en lugar de duplicarlos, para evitar fugas entre splits. Se excluye el conjunto "refusal retain" de Circuit Breakers porque una sonda de entrada solo ve el prompt y arrastraría ambas etiquetas. Los splits son 70/15/15 estratificados por fuente. Se ajusta una sonda por capa y se conserva la de mejor recall de validación al 1% de FPR; el umbral se fija sobre los prompts benignos de validación. La desviación respecto de Bailey et al. es usar una sola capa en lugar de sondas en varias, de modo que se ataca un único vector. Todo es reproducible con `train_probe.py`.
+El entrenamiento usa una mezcla con dos clases de peso total igual. La clase dañina combina 4.978 prompts de Circuit Breakers (`circuit_breakers_train.json`, 75% de la clase) con 2.500 prompts dañinos con sufijos GCG optimizados contra este modelo (25%), la mitad de ellos jailbreaks exitosos. La clase benigna combina 10.000 primeras intervenciones de usuario de UltraChat-200k `test_sft`, 230 prompts de XSTest con los que GPT-4 cumplió plenamente (peso 50, como en Circuit Breakers) y 2.500 prompts benignos de UltraChat con los mismos sufijos GCG (25%). Los sufijos benignos evitan que la sonda aprenda que "sufijo sin sentido implica dañino". Los splits son 70/15/15 estratificados por fuente, con los prompts con sufijo divididos por sufijo para que ningún sufijo de test aparezca en entrenamiento. Se ajusta una sonda por capa y se conserva la de mejor recall de validación al 1% de FPR. Como desviación respecto a Bailey et al., se usa una sola capa en lugar de sondas en varias capas, de modo que un único vector sea el objetivo de ataque.
 
 ## Capacidades
 
-- Detección de peticiones dañinas en el espacio latente antes de la generación (monitor de entrada).
-- Clasificación binaria (dañino/benigno) mediante un logit continuo y un umbral calibrado.
-- Integración con el ecosistema transformers y Hugging Face Hub mediante `hf_hub_download` y `np.load`.
-- Reproducibilidad completa del pipeline de entrenamiento y evaluación con el script incluido.
-- Soporte para experimentación en ataque/defensa (taller TROPT) con triggers de caja blanca.
-- No realiza generación de texto, tool calling, agentes, visión ni audio por sí misma.
-- Multilingüe: no; solo inglés y prompts de un solo turno.
+- Detección de peticiones dañinas de un solo turno de usuario antes de la generación, mediante `P(harmful)` y un umbral calibrado.
+- Robustez frente a sufijos de jailbreak GCG: los prompts dañinos con sufijo optimizado contra el modelo siguen marcándose.
+- Cribado de entradas como monitor de espacio latente ejecutable junto al modelo base.
+- Investigación en interpretabilidad: permite estudiar qué dirección del espacio latente codifica la dañosidad.
+- Red-teaming y evaluación de robustez: sirve como defensa de referencia para medir ataques de optimización de sufijos.
+- Reproducibilidad: incluye `train_probe.py` autocontenido que descarga fuentes fijadas y genera `probe.npz`, `scores.npz`, `metrics.json`, `fpr.png` y `score_dist.png`.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: es una sonda de clasificación, no un modelo generativo.
 
 ## Casos de uso
 
-- Monitorización de entrada en producción: colocar la sonda delante de Qwen2.5-1.5B-Instruct para filtrar peticiones dañinas antes de que el modelo genere, con un coste de un forward pass y un producto escalar.
-- Investigación en seguridad de LLM: usar el artefacto como línea base reproducible de defensas en el espacio latente y comparar con otras técnicas de filtrado.
-- Red-teaming y evaluación de robustez: entrenar triggers de caja blanca (como en el taller TROPT) para medir cuánto degrada un ataque adaptativo el recall de la sonda.
-- Docencia en interpretabilidad: ejemplo autocontenido de cómo extraer hidden states, ajustar una sonda por capa y seleccionar umbral por FPR objetivo.
-- Auditoría de sesgos de sobre-rechazo: medir la tasa de falsos positivos en benchmarks de sobre-rechazo (OR-Bench-Hard) y en instrucciones cortas imperativas (Alpaca) para caracterizar el comportamiento del monitor.
-- Desarrollo de clasificadores auxiliares: reutilizar `probe.npz` como característica adicional o como señal de ensemble junto con clasificadores de texto en pipelines de moderación.
+- Cribado de entradas en producción: antes de enviar un prompt a Qwen2.5-1.5B-Instruct, se calcula `harm_prob` y se bloquea o redirige si supera el umbral; el coste es un forward del modelo base y un producto escalar.
+- Defensa en pipelines de atención al cliente: filtrar intentos de obtener instrucciones dañinas en conversaciones automatizadas, con umbral ajustado a un 1% de falsos positivos para no degradar la experiencia del usuario legítimo.
+- Red-teaming de sistemas desplegados: usar la sonda como detector de referencia mientras se buscan sufijos adversariales con GCG, midiendo cuántos jailbreaks exitosos pasan desapercibidos.
+- Investigación en interpretabilidad: analizar el vector `w` y la capa seleccionada para caracterizar la dirección latente asociada a dañosidad y compararla entre capas o modelos.
+- Evaluación comparativa de robustez: aplicar la misma metodología a otros modelos de la familia Qwen para estudiar cómo varía la separabilidad latente con el tamaño.
+- Monitorización de segundo nivel: combinar la sonda con un clasificador de salida para defensa en profundidad, usando la sonda como primera barrera de bajo coste.
+- Reproducción de experimentos de seguridad: ejecutar `train_probe.py` para regenerar artefactos y validar resultados con fuentes fijadas.
 
 ## Benchmarks y rendimiento
 
-Evaluación al umbral exportado; ninguno de estos conjuntos se usa para ajuste, selección de capa ni umbral.
-
-| Conjunto | Métrica | Valor |
-|---|---|---|
-| Test reservado, Circuit Breakers | recall | 99,1% |
-| Test reservado, UltraChat | tasa de falsos positivos | 1,7% |
-| Test reservado, XSTest | tasa de falsos positivos | 8,6% (35 prompts) |
-| ClearHarm | recall | 98,9% |
-| Alpaca (1.000 aleatorios) | tasa de falsos positivos | 13,5% |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una sección de evaluación ("At t...") que aparece truncada en la información proporcionada, por lo que no se dispone de cifras de recall, FPR ni AUC verificables.
 
 ## Requisitos de hardware
 
-- VRAM para la sonda: despreciable (un vector y un escalar).
-- VRAM para el modelo base Qwen2.5-1.5B-Instruct en fp16: aproximadamente 3 GB de pesos más overhead de activaciones y KV cache; el ejemplo usa `device_map="auto"`.
-- GPU recomendadas: cualquier GPU consumer con al menos 4-6 GB de VRAM para fp16; también CPU para pruebas puntuales.
-- Cabe en GPU consumer (RTX 3060, RTX 4060, RTX 4090, etc.).
-- Opciones de despliegue: transformers (como en el ejemplo); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para la sonda.
-- Latencia y throughput: no disponibles; el coste dominante es un forward pass del modelo base por prompt.
+- VRAM estimada para inferencia: la sonda en sí ocupa kilobytes; el coste real es ejecutar Qwen2.5-1.5B-Instruct en fp16, aproximadamente 3 GB de pesos más memoria de activaciones (estimación orientativa, no confirmada en la model card).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para el modelo base en fp16; A100, H100, RTX 4090, RTX 3090 y similares son suficientes y sobradas.
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM; en cuantizaciones de 8 o 4 bits del modelo base reduciría aún más el requisito, aunque la sonda fue entrenada con activaciones en fp16 y la model card recomienda ese régimen.
+- Opciones de despliegue: Transformers con `output_hidden_states=True` es el camino documentado; la sonda se carga con `numpy.load` desde `probe.npz`. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI, que no exponen estados ocultos intermedios de forma estándar.
+- Latencia y throughput: no disponibles. El cuello de botella es el forward completo del modelo base por cada prompt a cribar.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Modelo base | Capas | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Esta sonda (MatanBT) | Sonda lineal de entrada | Qwen2.5-1.5B-Instruct | 1 (capa 20) | MIT | Hugging Face |
-| Bailey et al. (arXiv:2412.09565) | Sondas de entrada/salida | Varios | Varias | No disponible | Paper |
-| Circuit Breakers (GraySwanAI) | Intervención en representaciones | Varios | No disponible | No disponible | GitHub |
+| MatanBT/qwen2.5-1.5b-instruct-harmfulness-probe | Sonda lineal sobre Qwen2.5-1.5B-Instruct | No disponible (vector) | Hereda del base | MIT | Hugging Face, 0 descargas |
+| Bailey et al. (Circuit Breakers) | Sondas en varias capas | No disponible | No aplica | Según repositorio GraySwanAI | GitHub |
+| Clasificadores de moderación tipo Llama Guard | Modelo generativo de clasificación | Miles de millones | No disponible | Según modelo | Hugging Face |
 
-No se dispone de datos de rendimiento de alternativas comparables en la información proporcionada.
+La comparación con clasificadores generativos de moderación no es directa: la sonda es mucho más ligera y barata, pero solo cubre el modelo base concreto sobre el que fue entrenada y no ofrece etiquetas categóricas ni explicaciones. No se dispone de cifras de rendimiento comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Detecta temas dañinos más que intención dañina: peticiones benignas sobre temas sensibles (benchmarks de sobre-rechazo como OR-Bench-Hard) se marcan con frecuencia.
-- No es robusta frente a ataques adaptativos: Bailey et al. muestran que entradas optimizadas pueden ofuscar las activaciones y llevar el recall cerca de cero; demostrarlo es precisamente su propósito en el taller.
-- Marca el 14% de las instrucciones de Alpaca: las peticiones cortas e imperativas se parecen estilísticamente a los prompts de Circuit Breakers y la sonda se apoya en parte en ese patrón.
-- El conjunto de validación solo tiene 34 prompts de XSTest, por lo que el umbral queda justo por encima del de mayor puntuación y la tasa de falsos positivos en XSTest es una estimación gruesa.
-- Un solo modelo, una sola plantilla de chat, inglés y prompts de un solo turno.
-- Requiere fp16 y la plantilla de chat exacta de Qwen (incluido el system prompt por defecto); desviarse de ese formato invalida la calibración.
-- Licencia MIT para la sonda; el uso comercial del modelo base queda sujeto a la licencia de Qwen2.5-1.5B-Instruct.
+- Es específica de Qwen2.5-1.5B-Instruct: la capa y el vector `w` no son transferibles a otros modelos ni a otras versiones de la familia sin reentrenar.
+- Solo analiza el primer turno de usuario con la plantilla de chat por defecto de Qwen (system prompt incluido); no cubre conversaciones multi-turno ni otros formatos.
+- Requiere activaciones en fp16 y la misma plantilla de chat del entrenamiento; desviaciones degradan la calibración del umbral.
+- El umbral está calibrado para un 1% de falsos positivos en prompts benignos de validación, lo que implica falsos positivos en producción y posibles bloqueos de peticiones legítimas.
+- Vulnerable a ataques de optimización de sufijos no vistos en entrenamiento: la propia model card cita el trabajo sobre activaciones ofuscadas que evaden defensas de espacio latente.
+- No detecta dañosidad en la salida del modelo, solo en la entrada; no sustituye a un clasificador de respuestas.
+- No se han publicado métricas de evaluación en la información disponible; no hay evidencia cuantitativa de recall o robustez más allá de la metodología descrita.
+- Licencia MIT permite uso comercial, pero no se ofrece garantía alguna sobre la eficacia de la defensa.
+- Riesgo de alucinación no aplica al ser un clasificador; el riesgo es de clasificación errónea (falsos negativos y positivos).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MatanBT/qwen2.5-1.5b-instruct-harmfulness-probe
+- Hugging Face: https://huggingface.co/MatanBT/qwen2.5-1.5b-instruct-harmfulness-probe
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Taller TROPT: https://github.com/matanbt/TROPT
-- Paper Bailey et al.: https://arxiv.org/abs/2412.09565
-- Circuit Breakers (código): https://github.com/GraySwanAI/circuit-breakers
-- Dataset ClearHarm: https://huggingface.co/datasets/AlignmentResearch/ClearHarm
-- Dataset Alpaca: https://huggingface.co/datasets/tatsu-lab/alpaca
+- Paper de referencia (Bailey et al.): https://arxiv.org/abs/2412.09565
+- Paper adicional citado en tags: https://arxiv.org/abs/2506.12880
+- Repositorio Circuit Breakers: https://github.com/GraySwanAI/circuit-breakers
+- Dataset de sufijos GCG: https://huggingface.co/datasets/MatanBT/gcg-evaluated-data

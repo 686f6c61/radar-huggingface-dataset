@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "pantafive/gigaam-v4-rnnt-mlx",
+  "slug": "pantafive-gigaam-v4-rnnt-mlx",
+  "author": "pantafive",
+  "url": "https://huggingface.co/pantafive/gigaam-v4-rnnt-mlx",
+  "created_at": "2026-12-11T09:31:01.000Z",
+  "updated_at": "2026-12-11T09:31:17.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "mlx",
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "gigaam",
+    "automatic-speech-recognition",
+    "ru",
+    "en",
+    "base_model:ai-sage/GigaAM-v4",
+    "base_model:finetune:ai-sage/GigaAM-v4",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 239446811,
+  "parameters_human": "239.4M",
+  "storage_bytes": 491651994,
+  "storage_human": "492 MB",
+  "context_length": null,
+  "base_model": "ai-sage/GigaAM-v4",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

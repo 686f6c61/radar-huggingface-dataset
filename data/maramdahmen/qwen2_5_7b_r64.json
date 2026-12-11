@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Maramdahmen/Qwen2_5_7B_r64",
+  "slug": "maramdahmen-qwen2_5_7b_r64",
+  "author": "Maramdahmen",
+  "url": "https://huggingface.co/Maramdahmen/Qwen2_5_7B_r64",
+  "created_at": "2025-04-04T13:47:12.000Z",
+  "updated_at": "2026-12-11T10:34:53.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 4,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 657403288,
+  "storage_human": "657 MB",
+  "context_length": null,
+  "base_model": "unsloth/qwen2.5-7b-unsloth-bnb-4bit",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

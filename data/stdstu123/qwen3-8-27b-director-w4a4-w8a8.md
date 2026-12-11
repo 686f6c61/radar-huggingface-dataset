@@ -2,92 +2,90 @@
 
 ## Resumen
 
-qwen3.8-27B-Director-W4A4-W8A8 es un checkpoint vision-lenguaje cuantizado publicado por el usuario stdstu123 en Hugging Face. Se trata de una adaptacion del modelo Qwen3.8-27B-Coder390 (desarrollado por nerkyor), orientada especificamente a actuar como componente de direccion visual dentro del agente LynnReal Omni 2: prepara cadenas de descripcion para generacion y edicion H3, planifica planos y revisa entradas visuales. La arquitectura subyacente es `Qwen3_5ForConditionalGeneration` (model_type `qwen3_5`), con 27.000 millones de parametros nominales y capacidad multimodal de imagen-texto-a-texto.
+qwen3.8-27B-Director-W4A4-W8A8 es un checkpoint vision-language cuantizado publicado por el usuario stdstu123 en Hugging Face, concebido como el "Director LLM" del agente multimodal LynnReal Omni 2.0. No es un modelo entrenado desde cero: es un ajuste fino (LoRA de rango 32 sobre 418 proyecciones de lenguaje y vision) del build BF16 de Qwen3.8-27B Coder390, un modelo de la familia Qwen3.5 con arquitectura `Qwen3_5ForConditionalGeneration`. Su funcion principal es preparar subtitulos de generacion y edicion H3, planificar planos y revisar entradas visuales dentro de un pipeline de produccion de video a 1080p.
 
-El checkpoint incorpora una adaptacion SFT v609 fusionada en los pesos: un LoRA de rango 32 que entreno 418 proyecciones de lenguaje y vision, con 608 actualizaciones SFT en esa ejecucion y 17.584 actualizaciones SFT mas 388 de RLOO a lo largo del linaje del adaptador. El resultado se empaqueta con ModelOpt en precision mixta: 192 proyecciones de lenguaje en NVFP4 W4A4 (bloques de peso de 16 elementos), 208 proyecciones de lenguaje en FP8 W8A8, y la torre de vision, el modulo MTP y las capas no cuantizadas en BF16.
+La relevancia tecnica del checkpoint esta en su esquema de cuantizacion mixta: 192 proyecciones de lenguaje en NVFP4 W4A4 con bloques de peso de 16 elementos, 208 proyecciones en FP8 W8A8, y la torre de vision, el modulo MTP y las capas no cuantizadas en BF16. El empaquetado se realizo con ModelOpt usando las asignaciones de precision mixta de Coder390 y calibracion sobre 36 ejemplos de texto y multimodales del conjunto de SFT.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso practico de cuantizacion mixta NVFP4/FP8 con ModelOpt sobre un modelo de 27B; por otro, ilustra el ecosistema de checkpoints derivados y fusionados que proliferan en Hugging Face, donde el linaje (Coder390, EfficientThink, SimPO, DFlash2, etc.) es tan relevante como el modelo original. La licencia es Apache 2.0 y el checkpoint se sirve directamente con vLLM y el backend `modelopt_mixed`.
+El modelo declara 18.800.348.400 parametros reales en safetensors pese a la denominacion "27B" del nombre, con un repositorio de 23,8 GB. Esta pensado para servirse con vLLM y el backend `modelopt_mixed`, y su validacion se realizo en el runtime Hopper de vLLM 0.29.0 sobre H100.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, model_type `qwen3_5`) |
-| Parametros totales | 27B (nominal, segun el nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de servicio usa `--max-model-len 4096` |
+| Arquitectura | Qwen3_5ForConditionalGeneration (`model_type: qwen3_5`), vision-language con modulo MTP |
+| Parametros totales | 18.800.348.400 (segun safetensors) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el ejemplo de servicio usa `--max-model-len 4096`) |
 | Tipos de cuantizacion | NVFP4 W4A4 (192 proyecciones de lenguaje, bloques de 16), FP8 W8A8 (208 proyecciones de lenguaje), BF16 (torre de vision, MTP y capas no cuantizadas) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (empaquetado con ModelOpt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer multimodal de tipo `Qwen3_5ForConditionalGeneration`, con una torre de vision acoplada a un decodificador de lenguaje. Incluye un modulo MTP (multi-token prediction), que en la familia Qwen se asocia a decodificacion especulativa, y que aqui se mantiene en BF16 junto con la torre de vision. El checkpoint base inmediato es la build BF16 de Qwen3.8-27B-Coder390 en la revision `7eced947d7132dffbc2c0ea4db332081360afbf8`, que a su vez deriva de Merkyor EfficientThink.
+El modelo parte del checkpoint BF16 de Qwen3.8-27B Coder390 (revision `7eced947d7132dffbc2c0ea4db332081360afbf8`), que a su vez deriva de Merkyor EfficientThink. Sobre esa base se entreno una LoRA de rango 32 que afecta a 418 proyecciones de lenguaje y vision. La adaptacion SFT v609 incorpora 608 actualizaciones SFT en esa ejecucion, y su linaje de adaptadores acumula 17.584 actualizaciones SFT mas 388 actualizaciones RLOO, lo que indica un pipeline de ajuste supervisado seguido de optimizacion por preferencias con RLOO.
 
-El entrenamiento de la adaptacion consistio en un LoRA de rango 32 sobre 418 proyecciones de lenguaje y vision, con 608 actualizaciones SFT en la ejecucion v609 y, en el linaje completo del adaptador, 17.584 actualizaciones SFT y 388 de RLOO. Los deltas del LoRA se acumulan en FP32 para la fusion en BF16. Posteriormente se calibra y empaqueta con ModelOpt usando las asignaciones de precision mixta por capa de Coder390, con 36 ejemplos de texto y multimodales del partition de entrenamiento SFT como conjunto de calibracion. El bundle incluye pesos completos, tokenizer, chat template y procesadores multimodales.
+El release acumula los deltas de la LoRA v609 en FP32 para la fusion en BF16 y despues calibra y empaqueta con ModelOpt siguiendo las asignaciones de precision mixta por capa de Coder390. La calibracion emplea 36 ejemplos de texto y multimodales de la particion de entrenamiento SFT. El bundle incluye el modelo completo, tokenizer, chat template y procesadores multimodales. El modulo MTP (multi-token prediction) se mantiene en BF16, lo que sugiere soporte de decodificacion especulativa nativa, aunque la model card no detalla su uso.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento sobre entradas de imagen y texto (pipeline `image-text-to-text`).
-- Preparacion de cadenas de descripcion (captions) para generacion y edicion H3, con campos de plano, keyframes y etiquetas de referencia.
-- Planificacion de planos (shot planning) a partir de la tarea, duracion, escena y referencias proporcionadas por el usuario.
-- Revision de entradas visuales como parte del bucle del agente Omni 2.
-- Generacion de codigo y capacidades de coder heredadas del linaje Coder390.
-- Modo de razonamiento eficiente heredado de EfficientThink (etiquetas think, segun el linaje del modelo base).
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Capacidades de agente multi-paso: el modelo esta disenado como componente de un agente (Omni 2), pero no se detalla el protocolo de herramientas.
-- Capacidades multilingues: no disponibles.
+- Generacion de subtitulos de video (captions) para tareas de texto-a-video y edicion, con campos estructurados de plano, duracion y referencias.
+- Planificacion de planos (shot planning) dentro de un pipeline de produccion audiovisual.
+- Revision y analisis de entradas visuales (image-text-to-text).
+- Procesamiento multimodal: acepta imagenes y texto como entrada.
+- Generacion de texto y razonamiento derivados de la base Coder390 (orientada a codigo).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: el modelo actua como "Director LLM" de un agente, pero no se detallan capacidades agenticas genericas.
+- Capacidades multilingues: no disponible.
+- Modo thinking: la base EfficientThink sugiere etiquetas think, pero no se confirma en la informacion proporcionada.
 
 ## Casos de uso
 
-- Direccion de video generativo: el modelo recibe la tarea, duracion, escena y referencias, y devuelve un caption por plano que se guarda en `caption.txt` y se pasa al sampler de video (`run.sh --task t2v --prompt-file caption.txt`). Es su caso de uso principal y esta documentado en la model card.
-- Edicion de video asistida: genera captions de edicion H3 que describen keyframes y etiquetas de referencia, permitiendo modificar planos existentes sin reescribir el prompt desde cero.
-- Planificacion de storyboards: a partir de una descripcion de escena, produce la secuencia de planos con duracion y contenido, util para preproduccion automatizada.
-- Revision visual en pipelines de agente: el modelo inspecciona imagenes o fotogramas de entrada y emite juicios estructurados que el agente Omni 2 usa para decidir el siguiente paso.
-- Generacion de codigo en pipelines de postproduccion: hereda capacidades de coder del linaje Coder390, util para generar scripts de render, automatizacion de ffmpeg o utilidades de gestion de assets.
-- Prototipado de agentes multimodales: al servirse con vLLM y `modelopt_mixed`, sirve como endpoint OpenAI-compatible para experimentar con razonamiento sobre imagen y texto en un solo modelo de 27B cuantizado.
-- Despliegue en H100 con requisitos de VRAM reducidos: la combinacion NVFP4/FP8 reduce la huella frente a BF16, lo que facilita servir el modelo en una sola GPU Hopper para tareas de direccion visual.
+- Generacion de captions para produccion de video: el modelo recibe tarea, duracion, escena y referencias en el mensaje de usuario y devuelve un `caption.txt` que alimenta directamente el sampler de video H3, con parametros de muestreo recomendados (temperatura 0,25, top-p 0,9, repetition penalty 1,14, frequency penalty 0,30).
+- Planificacion de planos en pipelines de cine: el Director LLM descompone una escena en planos con duracion y referencias, adecuado por su entrenamiento especifico en tareas de direccion.
+- Edicion de video asistida: prepara captions de edicion que el agente Omni 2 usa para modificar material existente.
+- Revision automatica de material visual: la torre de vision en BF16 permite evaluar fotogramas o imagenes de referencia sin perdida de precision en la percepcion.
+- Integracion en agentes multimodales: se sirve con vLLM (`--quantization modelopt_mixed`) como componente de un agente mayor que orquesta generacion y edicion.
+- Prototipado en investigacion de video generativo: el checkpoint permite reproducir el pipeline del paper LynnReal-Omni 2.0 con un unico despliegue en H100.
+- Despliegue con requisitos de memoria reducidos: la cuantizacion mixta NVFP4/FP8 reduce el peso frente al BF16 original, util en entornos con VRAM limitada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica validacion con el runtime vLLM 0.29.0 Hopper del agente Omni 2 sobre H100, sin cifras de latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Como referencia orientativa, un modelo de 27B en BF16 requiere aproximadamente 54 GB solo para pesos; la mezcla NVFP4/FP8 reduce esta cifra de forma sustancial, aunque el dato exacto no se publica.
-- GPU validadas: H100 (runtime Hopper con vLLM 0.29.0). No se mencionan otras GPU en la model card.
-- GPU consumer: no confirmado. La cuantizacion mixta NVFP4 esta pensada para hardware con soporte de FP4 (arquitecturas Blackwell en adelante), por lo que su viabilidad en RTX 4090 (Ada) es dudosa y no esta documentada.
-- Opciones de despliegue: vLLM con `--quantization modelopt_mixed --dtype bfloat16`. No se mencionan llama.cpp, Ollama ni TGI; el formato ModelOpt empaquetado no es directamente compatible con esos runtimes sin conversion.
+- VRAM estimada: el repositorio pesa 23,8 GB, por lo que la inferencia requiere al menos ~24 GB de VRAM para los pesos, mas overhead de activaciones y cache KV.
+- GPU validadas: H100 (runtime Hopper de vLLM 0.29.0). No se documentan otras GPU.
+- GPU consumer: no confirmado. Por tamano podria caber en una RTX 4090 (24 GB) al limite, pero la cuantizacion NVFP4 requiere soporte de hardware adecuado y no se ha validado.
+- Despliegue: vLLM con backend `modelopt_mixed` y `--dtype bfloat16`. Ejemplo de la model card: `vllm serve ./qwen3.8-27B-Director-W4A4-W8A8 --quantization modelopt_mixed --dtype bfloat16 --max-model-len 4096`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3.8-27B-Director-W4A4-W8A8 | 27B | no disponible (ejemplo a 4096) | NVFP4 + FP8 + BF16 | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-Coder390 (base inmediato) | 27B | no disponible | BF16 | no disponible en la informacion | Hugging Face (nerkyor) |
-| Merkyor EfficientThink (linaje) | 27B | no disponible | no disponible | no disponible | ModelScope |
+| qwen3.8-27B-Director-W4A4-W8A8 | 18,8 B | no disponible | NVFP4/FP8/BF16 mixta | apache-2.0 | Hugging Face |
+| Qwen3.8-27B Coder390 (base BF16) | 27 B (nominal) | no disponible | BF16 | no disponible | Hugging Face |
+| Merkyor EfficientThink (linaje) | no disponible | no disponible | no disponible | no disponible | ModelScope |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: esta disenado como componente de direccion visual del agente LynnReal Omni 2; su uso fuera de ese contexto puede degradar la calidad de las respuestas.
-- Dependencia de un system prompt concreto (`h3_system_prompt.txt`) y de hiperparametros especificos (temperatura 0.25, top-p 0.9, repetition penalty 1.14, frequency penalty 0.30); no se garantiza el comportamiento con otras configuraciones.
-- Linaje de entrenamiento complejo y poco documentado: el nombre del modelo base acumula multiples etapas (Coder390, EfficientThink, Opus5.5, GPT6Astra, Grok4.7, DSV4Pro, K3, SFT, RLOO, MTP, DFlash2) sin documentacion publica de cada una, lo que dificulta auditar sesgos y procedencia de datos.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; en tareas de captioning visual el modelo puede inventar elementos no presentes en la imagen.
-- Idiomas soportados no declarados; no hay garantia de calidad en castellano ni en otros idiomas distintos del ingles.
-- Calibracion con solo 36 ejemplos: la precision mixta puede degradar capas concretas de forma no uniforme; conviene validar la calidad tras el empaquetado en el dominio de uso.
-- Compatibilidad de runtime limitada: requiere vLLM con backend ModelOpt y, probablemente, hardware Hopper o superior para aprovechar NVFP4.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de uso en produccion ni de validacion independiente.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base y de las etapas intermedias del linaje, no documentadas aqui.
+- El nombre del modelo indica "27B" pero los safetensors declaran 18,8 B de parametros; conviene verificar el conteo real antes de dimensionar el despliegue.
+- La model card no documenta idiomas soportados, sesgos conocidos ni tasas de alucinacion.
+- El modelo esta especializado como Director LLM para el agente LynnReal Omni 2; su uso fuera de ese pipeline puede degradar el rendimiento.
+- Requiere el backend `modelopt_mixed` de vLLM y un runtime Hopper validado; otros entornos no estan probados.
+- El ejemplo de servicio limita `--max-model-len` a 4096, lo que sugiere que el contexto practico puede ser corto pese a la base Qwen3.5.
+- La licencia apache-2.0 permite uso comercial, pero el linaje de modelos base (Coder390, EfficientThink) deberia verificarse por si impone restricciones adicionales.
+- El checkpoint depende de un system prompt especifico (`h3_system_prompt.txt`) y de un formato de caption concreto; usarlo sin ellos puede producir salidas mal formadas.
+- El repositorio tiene muy pocas descargas (83) y cero likes, lo que reduce la evidencia de validacion por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stdstu123/qwen3.8-27B-Director-W4A4-W8A8
-- Modelo base (Coder390): https://huggingface.co/nerkyor/Qwen3.8-27B-Coder390-EfficientThink-Opus5.5-GPT6Astra-Grok4.7-DSV4Pro-K3-SFT-RLOO-MTP-DFlash2
-- Revision BF16 del modelo base: https://huggingface.co/nerkyor/Qwen3.8-27B-Coder390-EfficientThink-Opus5.5-GPT6Astra-Grok4.7-DSV4Pro-K3-SFT-RLOO-MTP-DFlash2/tree/7eced947d7132dffbc2c0ea4db332081360afbf8/BF16
-- Linaje EfficientThink (ModelScope): https://modelscope.cn/models/Merkyor/Qwen3.8-27B-EfficientThink-K3-Opus5-Grok4.6-GPT5.6Sol-SFT-SimPO-DFlash2
-- System prompt H3: h3_system_prompt.txt (referenciado en la model card, sin URL absoluta)
-- Guia de prompts H3: ../skills/lynnreal-omni-2/references/prompts.md (ruta relativa en la model card)
+- Paper: https://huggingface.co/papers/2612.11071
+- Modelo base: https://huggingface.co/nerkyor/Qwen3.8-27B-Coder390-EfficientThink-Opus5.5-GPT6Astra-Grok4.7-DSV4Pro-K3-SFT-RLOO-MTP-DFlash2
+- Linaje EfficientThink: https://modelscope.cn/models/Merkyor/Qwen3.8-27B-EfficientThink-K3-Opus5-Grok4.6-GPT5.6Sol-SFT-SimPO-DFlash2
+- Codigo de inferencia: https://github.com/LynnReal-AI/LynnReal

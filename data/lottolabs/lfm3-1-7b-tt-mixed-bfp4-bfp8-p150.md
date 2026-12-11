@@ -2,101 +2,88 @@
 
 ## Resumen
 
-LFM3-1.7B-TT-Mixed-BFP4-BFP8-P150 es una compilación comunitaria y experimental del modelo LiquidAI/LFM3-1.7B, publicada por Lottolabs, orientada exclusivamente a la inferencia sobre una tarjeta Tenstorrent Blackhole P150. No se trata de una versión oficial de Liquid AI ni de Tenstorrent, sino de un derivado cuantizado que almacena los pesos en el formato propietario `lfmq-1` (códigos de coma flotante por bloques de Tenstorrent) y que solo puede leerse con el runtime incluido en el propio repositorio.
+LFM3-1.7B-TT-Mixed-BFP4-BFP8-P150 es una compilación comunitaria y experimental del modelo LiquidAI/LFM3-1.7B, publicada por Lottolabs, orientada exclusivamente a su ejecución sobre una tarjeta Tenstorrent Blackhole P150. No se trata de un modelo nuevo entrenado desde cero, sino de un derivado cuantizado del LFM3-1.7B original de Liquid AI, empaquetado en el formato propietario `lfmq-1` de punto flotante de bloque (BFP4/BFP8) y servido mediante vLLM con un plugin específico para tt-metal. El checkpoint incluye pesos GPTQ para las capas MLP y un runtime trazado con decodificación especulativa.
 
-El modelo base LFM3-1.7B es un transformer de Liquid AI con 1.700 millones de parámetros y arquitectura híbrida (atención y capas convolucionales), diseñado para generación de texto en inglés. Esta versión cuantiza las proyecciones MLP con GPTQ en BFP4 (w1/w3) y BFP8 (w2), mientras que las proyecciones de atención, la cabeza LM y la caché KV se almacenan en BFP8, y las tablas de embedding y las normas permanecen en BF16.
+La relevancia de esta ficha es acotada pero técnica: documenta un caso de portabilidad de un transformer de 1.700 millones de parámetros a aceleradores Tenstorrent, con mezcla de precisión BFP4 y BFP8 por capa, decodificación especulativa con un drafter entrenado y verificación byte a byte de la salida. El repositorio ocupa 18,9 GB e incluye la imagen Docker del runtime (22,1 GB cargada), el drafter, el checkpoint cuantizado y los ficheros de evidencia con las mediciones.
 
-Su relevancia es doble: por un lado, demuestra una ruta de despliegue de modelos Liquid en hardware no NVIDIA (tt-metal sobre Blackhole); por otro, documenta de forma inusualmente detallada el impacto de la cuantización BFP mixta sobre la perplejidad y la divergencia KL respecto al modelo BF16 original. El repositorio incluye imagen Docker, launcher, código fuente del runtime y los ficheros de evidencia de todas las métricas publicadas.
+Es importante subrayar que este artefacto no es un checkpoint estándar de Transformers ni GGUF: solo lo lee el runtime incluido, y está pensado para un único dispositivo P150. Para cualquier otro hardware, el modelo de referencia debe ser el LFM3-1.7B original de Liquid AI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido (atención + convolución) del modelo base LFM3-1.7B; runtime tt-metal con decodificación trazada y fusión de kernels |
-| Parametros totales | 1.700 millones (modelo base); checkpoint cuantizado de 2.001.994.896 bytes |
+| Arquitectura | Transformer LFM3 (base LiquidAI/LFM3-1.7B), 24 capas (`layer-L00..L23`) |
+| Parametros totales | 1,7 mil millones (modelo base); checkpoint cuantizado de 2.001.994.896 bytes |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | GPTQ BFP4 (MLP w1/w3), BFP8 (MLP w2, atención q/k/v/gate/o, proyecciones de convolución, LM head, caché KV), BF16 (embeddings, normas, kernels de convolución) |
-| Idiomas soportados | inglés (en) |
-| Licencia | lfm1.0 (licencia del modelo base, marcada como "other" en Hugging Face) |
-| Formato de pesos | safetensors con códigos `lfmq-1` (32 ficheros: `layer-L00..L23` y `global`); no es GGUF, AWQ ni GPTQ para CUDA |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BFP4 y BFP8 mixtos por capa (formato `lfmq-1`); GPTQ en las capas MLP; drafter convertido a BFP8/BFP4 en dispositivo |
+| Idiomas soportados | en (ingles) |
+| Licencia | lfm1.0 (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | safetensors con códigos BFP propietarios (`lfmq-1`); no compatible con GGUF, AWQ, GPTQ-for-CUDA ni Transformers estándar |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint deriva del modelo base LiquidAI/LFM3-1.7B, un transformer híbrido de Liquid AI que combina capas de atención con capas convolucionales (11 capas de atención según la documentación de la caché KV). Sobre esa arquitectura, Lottolabs aplica una cuantización GPTQ por bloques con geometría de bloque propia de Tenstorrent: mantisa de 4 bits con exponente compartido de 8 bits por cada 16 valores en las proyecciones w1 y w3 del MLP (SwiGLU, dimensión 2048 → 7680), y BFP8 en w2 (7680 → 2048), en las proyecciones de atención, en la cabeza LM (ligada a los embeddings) y en la caché KV (11,7 KB por token). Los embeddings, las normas y los kernels de convolución se mantienen en BF16 sin modificar.
+El modelo subyacente es LFM3-1.7B de Liquid AI, un transformer de 24 capas con 1.700 millones de parámetros. Esta compilación no reentrena el modelo: cuantiza el checkpoint original mediante GPTQ en las capas MLP y almacena los pesos en el formato de punto flotante de bloque `lfmq-1`, con precisión mixta BFP4/BFP8 según tensor. El manifiesto `manifest.json` registra por tensor el formato, la forma, el SHA256 y los ajustes de GPTQ, junto con un resumen de calibración; `verify.json` documenta la reverificación del checkpoint contra el original.
 
-El runtime, empaquetado en una imagen Docker de 22,1 GB cargada (5,52 GB comprimida), incluye tt-metal, vLLM 0.1.dev14187+g03fa3af2e, el plugin de vLLM para Tenstorrent y una superposición específica de LFM3 con kernels de decodificación y prefill fusionados, muestreador exacto en dispositivo y especulación por búsqueda de prompt (prompt-lookup speculation). Se sirve a través de una API compatible con OpenAI. La cuantización se calibra y valida contra el modelo BF16 original en CUDA (RTX 3090, Transformers 5.21.0, atención eager, logits en FP32) sobre 38 registros y 57.876 tokens puntuados. No se documentan en la información disponible detalles sobre el dataset de preentrenamiento del modelo base ni sobre fases de RLHF o DPO.
+La innovación principal reside en el runtime: un paso de decodificación fusionado y trazado para tt-metal, con decodificación especulativa que combina prompt lookup y un drafter de bloques entrenado (Lottolabs/LFM3-1.7B-DFlash-Drafter). El drafter tiene 3 capas alimentadas por los residuales de LFM3 tras las capas 2, 12 y 23, realiza una pasada no causal que propone 7 tokens y emplea un vocabulario de borrador de 65.536 identificadores tomados de la propia cabeza del modelo. Se entrenó sobre 63 millones de tokens de salidas del propio checkpoint. Por flujo, el runtime usa prompt lookup cuando la coincidencia es de al menos 3 tokens y, en caso contrario, el drafter; la profundidad se decide con la confianza calibrada del drafter y el planificador de rondas. Una pasada del drafter cuesta 0,78 ms en la P150 (1 flujo, BFP8 en fc/atención, BFP4 en MLP/cabeza), de los cuales unos 0,6 ms están en la ruta crítica. Los borradores se verifican de forma exacta, de modo que la salida de texto no cambia respecto a la ejecución sin especulación.
 
 ## Capacidades
 
-- Generación de texto en inglés, incluyendo modo chat e instruct según la plantilla de chat original del modelo base.
-- Razonamiento y respuesta a instrucciones, con parser específico de razonamiento y de tool calls en el plugin de vLLM (`lfm3_parsers.py`).
-- Soporte de tool calling / function calling a través del servidor compatible con OpenAI.
-- Generación de código: el corpus de evaluación incluye 23.522 tokens de código, lo que indica capacidad en esta área, aunque no se publican benchmarks específicos.
-- Inferencia con especulación por búsqueda de prompt, que acelera la decodificación en cargas con solapamiento entre prompt y salida.
-- Muestreo exacto en dispositivo, sin trasladar logits al host.
-- Capacidades multimodales, de audio o de visión: no disponibles (el propio autor indica "text only").
+- Generación de texto en inglés, con plantilla de chat (`chat_template.jinja`) sin modificar respecto al modelo base.
+- Razonamiento y conversación multi-turno heredados de LFM3-1.7B.
+- Parsers de razonamiento y de llamadas a herramientas incluidos en el plugin (`lfm3_parsers.py`), lo que habilita tool calling en el servidor compatible con la API de OpenAI.
+- Decodificación especulativa con prompt lookup y drafter de bloques entrenado, con verificación exacta de la salida.
+- Muestreo exacto en dispositivo (sampler exacto del runtime).
+- Solo texto: no hay capacidades de visión ni audio en esta compilación.
+- Idiomas: únicamente inglés según la model card.
 
 ## Casos de uso
 
-- Despliegue en hardware Tenstorrent Blackhole P150: el caso de uso principal del artefacto es servir LFM3-1.7B en una única tarjeta P150 con el runtime incluido, sin depender de GPUs NVIDIA. El launcher `launch.py` resuelve la revisión, descarga, verifica cada byte y arranca el servidor.
-- Evaluación de cuantización BFP en producción: el repositorio incluye los scripts de calibración, GPTQ y verificación, lo que permite reproducir el pipeline y medir el impacto de BFP4/BFP8 sobre un modelo concreto antes de adoptarlo.
-- Servicio de chat con API OpenAI: al exponer un endpoint compatible, puede conectarse a clientes existentes (SDKs de OpenAI, LangChain, LlamaIndex) para prototipos de asistentes conversacionales en inglés.
-- Integración en pipelines de agentes con tool calling: el parser de tool calls del plugin permite que el modelo emita llamadas estructuradas a funciones dentro de flujos multi-paso.
-- Generación de código asistida en entornos con hardware Tenstorrent: el corpus de evaluación de código y el soporte de instrucciones permiten usar el modelo para autocompletado o explicación de fragmentos, siempre que el despliegue sea sobre P150.
-- Investigación sobre fidelidad de cuantización: los datos de perplejidad y divergencia KL por corpus (chat, instruct, código, libros) sirven para estudiar cómo se degrada un transformer híbrido bajo cuantización de bloque mixta.
-- Reproducibilidad y auditoría de artefactos: el manifiesto con SHA256 por tensor y por fichero, junto con `verify.json` y `SHA256SUMS`, permite verificar la integridad del checkpoint en entornos regulados.
+- Evaluación de portabilidad a Tenstorrent: servir LFM3-1.7B en una Blackhole P150 mediante el runtime incluido para medir latencia y throughput reales frente a GPU, usando `tools/bench_serving.sh` y los JSON de evidencia.
+- Pruebas de decodificación especulativa: comparar la aceptación del drafter y del prompt lookup en cargas repetitivas o de contexto largo, con la garantía de que el texto generado es idéntico al de la ejecución sin especulación.
+- Servicio de chat interno compatible con OpenAI: desplegar la imagen `lottolabs/lfm3-1.7b-tt-p150:s14-20261113` y apuntar clientes existentes a la API, aprovechando la plantilla de chat y los parsers de tool calling.
+- Investigación en cuantización de bloque: analizar la mezcla BFP4/BFP8 por capa y su impacto en calidad y velocidad, partiendo del manifiesto GPTQ y los ficheros de evidencia de calidad.
+- Reproducibilidad de artefactos: usar `launch.py`, `SHA256SUMS` y `runtime-release.json` para verificar cada byte del checkpoint y de la imagen antes de servir, útil en entornos con requisitos de integridad.
+- Banco de pruebas de agentes con tool calling: validar flujos de varios pasos en inglés sobre el servidor vLLM con parsers de herramientas, acotado a un único dispositivo P150.
 
 ## Benchmarks y rendimiento
 
-Evaluación teacher-forced contra el modelo BF16 original en CUDA, sobre 38 registros y 57.876 tokens puntuados (chat 16.758, instruct 1.216, código 23.522, libros 16.380). Ejecución en dispositivo con prefill troceado de 2.048 tokens (runtime dev-s10):
-
-| Corpus | Tokens | PPL BF16 → TT | ΔPPL | Acuerdo top-1 | KL media | KL p99 |
-|---|---|---|---|---|---|---|
-| Chat | 16.758 | 4,4327 → 4,3772 | −1,25% | 0,9249 | 0,0251 | 0,176 |
-| Instruct | 1.216 | 3,2272 → 3,2828 | +1,72% | 0,9548 | 0,0223 | 0,274 |
-| Código | 23.522 | 4,0613 → 4,1197 | +1,44% | 0,9442 | 0,0233 | 0,245 |
-| Libros | 16.380 | 10,5588 → 10,6702 | +1,06% | 0,9194 | 0,0251 | 0,160 |
-| **Total** | **57.876** | **5,4326 → 5,4625** | **+0,55%** | **0,9318** | **0,0243** | 0,204 |
-
-El autor señala que la perplejidad de chat baja con esta cuantización mientras sube en el resto de corpus, por lo que la ΔPPL agregada se cancela parcialmente; la KL, que no puede cancelarse, es la medida principal. El corpus de instruct tiene solo 1.216 tokens (error estándar de dNLL de ±0,010). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; el repositorio incluye un script `gsm8k_http.py` y ficheros de evidencia de serving y de CRUDbench, pero sus cifras no se detallan en la información proporcionada.
+La información proporcionada cita ficheros de evidencia con puntuaciones de calidad, puertas de validación, JSON de servicio y benchmarks, matrices de LocalMaxxing y resultados de CRUDbench, pero no incluye los valores numéricos concretos en el texto disponible. Los únicos datos de rendimiento explícitos son los del drafter: 0,78 ms por pasada en la P150 (1 flujo, BFP8 en fc/atención, BFP4 en MLP/cabeza), con aproximadamente 0,6 ms en la ruta crítica. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni comparativas numéricas de calidad.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: una única tarjeta Tenstorrent Blackhole P150a con 32 GB de DRAM, donde residen todos los pesos (1,459 GB transmitidos por token decodificado).
-- No es ejecutable en GPU NVIDIA, CPU con llama.cpp, Transformers estándar ni vLLM upstream: el formato `lfmq-1` solo lo lee el runtime incluido.
-- VRAM estimada en GPUs: no aplicable; el checkpoint no está pensado para CUDA. Como referencia, el modelo base BF16 de 1,7B requeriría del orden de 3,4 GB de pesos más caché KV y activaciones, pero esta build no se puede cargar en ese entorno.
-- Opciones de despliegue: imagen Docker `lottolabs/lfm3-1.7b-tt-p150:s12-20261030` (22,1 GB cargada) con vLLM 0.1.dev14187+g03fa3af2e y el plugin de Tenstorrent; arranque mediante `launch.py` o `tools/serve_lfm3.sh`.
-- Host de medida: 32 hilos, compartido con otros equipos mediante bloqueo de dispositivo; las tablas de velocidad del repositorio incluyen las cargas medias del host.
-- Latencia y throughput concretos: no disponibles en la información proporcionada (el autor remite a los ficheros de `evidence/` para las tablas de velocidad).
+- Hardware objetivo: una tarjeta Tenstorrent Blackhole P150 (P150a). No está pensado para GPU convencional.
+- VRAM: no aplica; el modelo se ejecuta en la memoria del acelerador Tenstorrent. El checkpoint pesa 2.001.994.896 bytes y el repositorio completo 18,9 GB.
+- Imagen de servicio: 5,52 GB comprimida y 22,1 GB cargada (tt-metal, vLLM 0.1.dev14187+g03fa3af2e, plugin TT y overlay del runtime LFM3).
+- Host de referencia: 32 hilos, compartido con otros equipos mediante un bloqueo de dispositivo; las tablas de velocidad incluyen las cargas medias del host.
+- Cabe en GPU de consumo: no; el formato `lfmq-1` solo lo lee el runtime incluido y no carga en Transformers estándar, llama.cpp ni vLLM upstream.
+- Opciones de despliegue: únicamente la imagen Docker incluida, lanzada con `launch.py` (resolución de revisión, descarga, verificación byte a byte, carga de imagen con comprobación de ID y servicio). El drafter se puede desactivar con `--drafter off`.
+- Latencia: pasada del drafter de 0,78 ms en la P150; no se dispone de cifras de throughput agregado en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Hardware |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-TT-Mixed-BFP4-BFP8-P150 (esta ficha) | 1,7B | no disponible | BFP4/BFP8 mixta, GPTQ | lfm1.0 | Tenstorrent Blackhole P150 |
-| LiquidAI/LFM3-1.7B (base) | 1,7B | no disponible | BF16 | lfm1.0 | GPU CUDA, CPU |
-| Variante `ckpt-bfp8` (mencionada, no publicada) | 1,7B | no disponible | BFP8 uniforme | no disponible | Tenstorrent Blackhole P150 |
+| LFM3-1.7B-TT-Mixed-BFP4-BFP8-P150 (este) | 1,7 B | no disponible | `lfmq-1` (BFP4/BFP8) | lfm1.0 | Solo Tenstorrent P150, runtime incluido |
+| LiquidAI/LFM3-1.7B (base) | 1,7 B | no disponible | safetensors estándar | lfm1.0 | Hugging Face, ejecutable en GPU/CPU con frameworks habituales |
+| Lottolabs/LFM3-1.7B-DFlash-Drafter | 314.647.448 bytes (BF16) | no aplica | safetensors BF16 | no disponible | Hugging Face, complemento de especulación |
 
-La comparación con modelos de otros fabricantes del mismo tamaño (por ejemplo, familias de 1-2B con licencia permisiva) no está disponible en la información proporcionada, ya que no se aportan datos de rendimiento de esos modelos ni métricas comparables.
+No se dispone de datos de benchmarks comparativos numéricos en la información proporcionada para contrastar rendimiento frente al modelo base u otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental y comunitario: no es una versión oficial de Liquid AI ni de Tenstorrent, y el autor lo etiqueta explícitamente como build de comunidad.
-- Portabilidad nula: el checkpoint en formato `lfmq-1` no carga en Transformers estándar, llama.cpp, AWQ ni GPTQ para CUDA; solo funciona con el runtime empaquetado y sobre una P150.
-- Solo texto y solo inglés: no hay soporte multimodal ni multilingüe.
-- Licencia lfm1.0: es necesario revisar el fichero LICENSE del repositorio antes de cualquier uso comercial, ya que la licencia del modelo base puede imponer restricciones adicionales.
-- Degradación medible de calidad: la cuantización mixta eleva la perplejidad un 1,06-1,72% en libros, código e instruct, con un acuerdo top-1 del 93,18% y KL media de 0,0243 frente al BF16; el corpus de instruct es demasiado pequeño (1.216 tokens) para conclusiones robustas.
-- Riesgo de alucinación: inherente a un modelo de 1,7B; no se publican evaluaciones de factualidad ni de sesgos en la información disponible.
-- Longitud de contexto: no documentada en la información proporcionada, lo que impide planificar cargas con prompts largos.
-- Dependencia de una única medición: los resultados se obtuvieron en un host compartido con bloqueo de dispositivo, por lo que la latencia puede variar según la carga del sistema.
-- Madurez del ecosistema: vLLM en versión de desarrollo (0.1.dev) y plugin propio de Tenstorrent implican menor estabilidad y soporte que una pila CUDA convencional.
+- No es una versión oficial de Liquid AI ni de Tenstorrent; es un derivado comunitario de Lottolabs.
+- El checkpoint usa un formato propietario (`lfmq-1`) que solo lee el runtime incluido; no es GGUF, AWQ, GPTQ-for-CUDA ni un checkpoint de Transformers, y no carga en Transformers estándar, llama.cpp ni vLLM upstream.
+- Atado a un único dispositivo: una tarjeta Tenstorrent Blackhole P150. Sin soporte para GPU convencional.
+- Solo texto y solo inglés; no hay visión, audio ni otros idiomas.
+- Riesgo de alucinación inherente al modelo base de 1,7 B; no se documentan evaluaciones de sesgo en la información disponible.
+- Longitud de contexto no disponible en la información proporcionada; conviene consultar el `config.json` original incluido en el checkpoint.
+- Licencia lfm1.0: es necesario revisar `LICENSE` para uso comercial y obligaciones de atribución antes de producción.
+- Naturaleza experimental: el autor indica que es una compilación de comunidad; las mediciones se tomaron en un host compartido, con cargas medias variables, lo que afecta a la reproducibilidad de las cifras de velocidad.
+- La imagen Docker debe cargarse con comprobación de ID y el checkpoint verificarse con `SHA256SUMS`; saltarse estos pasos invalida las garantías de integridad del release.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lottolabs/LFM3-1.7B-TT-Mixed-BFP4-BFP8-P150
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Licencia del modelo base: fichero LICENSE dentro del repositorio de Hugging Face
-- Repositorio de código y documentación: incluido en el propio repo (`runtime/lfm3-runtime-src.tar.gz`, notas `NOTES-runtime.md`, `NOTES-fast-kernels.md`, `NOTES-quant.md`, `NOTES-reference.md`, `NOTES-crudbench.md`)
-- Imagen de servicio: `lottolabs/lfm3-1.7b-tt-p150:s12-20261030`
-- Papers, blogs o demos adicionales: no disponibles en la información proporcionada
+- Drafter de bloques: https://huggingface.co/Lottolabs/LFM3-1.7B-DFlash-Drafter

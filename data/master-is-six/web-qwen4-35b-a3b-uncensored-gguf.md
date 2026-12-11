@@ -2,113 +2,111 @@
 
 ## Resumen
 
-Web-Qwen4-35B-A3B-Uncensored-GGUF es una cuantizacion GGUF del modelo Web-Qwen4-35B-A3B-Uncensored, un ajuste fino de dominio desarrollado por master-is-six sobre el modelo base Qwen/Qwen4-35B-A3B. Esta especializado en generacion de frontend de un solo archivo, WebGL/Three.js, visualizacion de datos, SVG procedural y juegos interactivos, e incorpora una ablacion de rechazos ("uncensored"/"abliterated") junto con un post-entrenamiento multi-etapa orientado a codigo web ejecutable.
+Web-Qwen4-35B-A3B-Uncensored-GGUF es una cuantizacion GGUF del modelo Web-Qwen4-35B-A3B-Uncensored, un ajuste fino especializado en desarrollo web y frontend (incluyendo Three.js y graficos 3D) del modelo base Qwen/Qwen4-35B-A3B. Lo publica el usuario master-is-six en Hugging Face y combina una arquitectura MoE (mixture of experts) con vision multimodal, orientado a la generacion de interfaces, componentes frontend y escenas 3D interactivas.
 
-El modelo emplea una arquitectura Mixture-of-Experts (MoE) con aproximadamente 35B de parametros totales y unos 3B activos por token, lo que permite velocidades de generacion de 73 a 190 tokens por segundo en GPUs modernas. El repositorio distribuye cuantizaciones nativas de la arquitectura `qwen4exp` calibradas con imatrix, incluyendo variantes modulares "NoPLE" que separan la tabla de embeddings por capa (PLE) para reducir el consumo de VRAM.
+El modelo parte de la familia Qwen4-35B-A3B, con 35B parametros nominales y solo 3B activos por token gracias a su diseno MoE, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano. El autor lo presenta como una variante "uncensored" o "abliterated", es decir, con las capas de rechazo atenuadas mediante tecnicas de abliteracion, y ofrece un modo dual (directo y con etiquetas think) que segun su model card mantiene altas tasas de no rechazo en conjuntos de prompts de auditoria.
 
-Su relevancia actual radica en que es una de las primeras publicaciones GGUF del dia cero para la arquitectura Qwen4 MoE, con soporte directo en llama.cpp, Ollama y LM Studio, y con un enfoque de "vibe coding" para generar aplicaciones web completas y autocontenidas en una sola respuesta.
+La relevancia actual del modelo esta en su empaquetado practico: cinco cuantizaciones GGUF (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K y Q8_0), un proyector de vision mmproj-F16 y compatibilidad directa con Ollama y LM Studio. Con 29.583 descargas en el momento de la ficha, se posiciona como una opcion para desarrolladores que quieren un asistente local de frontend con capacidad de imagen y sin dependencia de API en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (variante nativa `qwen4exp`) |
-| Parametros totales | 55.518.065.792 (~55,5B segun safetensors; el autor lo denomina 35B-A3B) |
-| Parametros activos | ~3B por token (denominacion A3B) |
-| Longitud de contexto | 32768 tokens (valor de ejemplo en la guia de llama-server; no se especifica el maximo oficial) |
-| Tipos de cuantizacion | Q4_K_M, Q8_0, IQ4_XS (NoPLE), DP-10GB (NoPLE), DP-29GB, PLE-IQ4_NL, PLE-Q8_0, imatrix (metadata) |
+| Arquitectura | Transformer MoE (mixture of experts), multimodal image-text-to-text |
+| Parametros totales | 56.376.690.560 (dato real de safetensors del modelo base) |
+| Parametros activos | 3B por token (segun la model card) |
+| Longitud de contexto | no disponible (la model card menciona evaluaciones a 16K en el conjunto State-Ledger, pero no declara la ventana oficial) |
+| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF) |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (modelo base en BF16 safetensors) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (mas mmproj-F16.gguf para vision) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen4-35B-A3B, un transformer con capas Mixture-of-Experts en el que solo se activan aproximadamente 3B de parametros por token, lo que reduce el coste computacional de inferencia manteniendo una capacidad de representacion propia de un modelo de mayor tamano. La variante GGUF emplea la arquitectura nativa `qwen4exp` y cuantizaciones calibradas con imatrix, con verificacion SHA-256 publicada en el repositorio.
+El modelo se basa en Qwen4-35B-A3B, un transformer con capas de mezcla de expertos (MoE) en el que cada token activa aproximadamente 3B parametros de un total de 56,4 mil millones. Esta configuracion dispersa permite un throughput alto en inferencia manteniendo una capacidad de representacion cercana a la de un modelo denso de mayor tamano, a costa de un mayor uso de memoria para almacenar todos los pesos. La variante anade un encoder/proyector de vision (mmproj) que habilita la entrada de imagenes junto con texto, de ahi su pipeline image-text-to-text.
 
-Sobre el modelo base, el autor aplica un algoritmo propio de ablacion de baja distorsion ("low-distortion abliteration") que elimina los comportamientos de rechazo con una perdida minima de capacidades, seguido de un post-entrenamiento de dominio en varias etapas: SFT sobre HTML/WebGL/SVG verificables de un solo archivo, RL con comprobacion de ejecucion y una fase de alineacion "anti-slop". El autor declara una mejora de +0,85 puntos porcentuales en la media completa frente al Qwen4 original y un incremento de 23,3 puntos en la prueba web_hard_30. No se detalla el volumen de tokens de entrenamiento ni la composicion exacta del dataset.
-
-Una innovacion destacable es la separacion modular de la tabla de embeddings por capa (PLE, "per-layer token embedding") en ficheros independientes, que permite compartir un unico shard Engram/PLE entre varios modelos de 35B y descargar solo el "tronco" NoPLE, ahorrando entre 10 y 20 GB de VRAM al mover la tabla a RAM de sistema.
+Sobre el entrenamiento del ajuste fino no se detalla la composicion del dataset ni el numero de tokens en la informacion disponible. La model card indica que es un "post-trained" construido a partir de un maestro BF16 propio del autor (v6) y que se aplicaron tecnicas de abliteracion para reducir los rechazos, con un modo dual que permite alternar entre razonamiento directo y razonamiento con etiquetas think. No se especifican datos sobre RLHF, DPO ni decodificacion especulativa. Las cifras de benchmark que reporta el autor (medias de 89,27 % en cuatro benchmarks, tasas de no rechazo en JBB, AdvBench y Do-Not-Answer) provienen de su propia evaluacion y no de una verificacion independiente.
 
 ## Capacidades
 
-- Generacion de frontend completo en un unico archivo HTML autocontenido, con CSS y JavaScript embebidos.
-- Generacion de escenas 3D con Three.js y WebGL, incluyendo shaders y geometria procedural.
-- Visualizacion de datos (dataviz) y graficos interactivos.
-- Generacion de SVG procedural e interactivo.
-- Creacion de juegos interactivos en navegador.
-- Razonamiento, matematicas y generacion de codigo general (se reportan ARC 97%, GSM8K 96% y HumanEval 90%).
-- Capacidad "uncensored"/abliterated: responde sin los rechazos tipicos del modelo base.
-- Soporte de conversacion multi-turno y generacion de texto general.
-- Idiomas: ingles y chino (no se declara castellano).
-- No incluye vision multimodal ni MTP nativo en esta variante (el autor remite a otros modelos de su familia para esas capacidades).
-- Compatible con endpoints y con el ecosistema llama.cpp/Ollama/LM Studio.
+- Generacion de texto y razonamiento general en ingles y chino.
+- Generacion de codigo, con enfasis declarado en frontend, HTML/CSS/JavaScript y componentes web.
+- Generacion de escenas y logica Three.js para graficos 3D en el navegador.
+- Entrada multimodal: procesa imagenes junto con texto mediante mmproj-F16.gguf.
+- Modo dual de razonamiento: modo directo y modo con etiquetas think.
+- Comportamiento "uncensored" o "zero-refusal" segun el autor, con tasas de rechazo muy bajas en sus auditorias.
+- Compatibilidad con Ollama, LM Studio y llama.cpp (incluido llama-server).
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado rapido de interfaces web: generar una pagina HTML completa y autocontenida a partir de una descripcion, lista para abrir en el navegador, gracias a su entrenamiento especifico en archivos unicos verificables.
-- Generacion de dashboards de visualizacion de datos: el modelo produce graficos interactivos y componentes dataviz en una sola respuesta, adecuado para equipos que necesitan maquetas funcionales rapidas.
-- Escenas 3D y demos WebGL: crear escenas Three.js con iluminacion, camaras y animaciones para prototipos de producto o demos tecnicas.
-- Generacion de SVG e iconografia: producir ilustraciones vectoriales procedurales para integracion en sitios web o herramientas de diseno.
-- Desarrollo de minijuegos en navegador: generar juegos interactivos completos en un archivo para pruebas de concepto o contenido educativo.
-- Asistente de codigo frontend en local: desplegado con Ollama o LM Studio en una estacion de trabajo con GPU de 24 GB, sirve como copiloto de maquetacion sin depender de la nube.
-- Automatizacion de maquetas en pipelines internos: integrado via llama-server con API compatible con OpenAI para generar variantes de UI en procesos de diseño iterativo.
+- Prototipado de interfaces web: el modelo puede generar maquetas HTML/CSS y componentes de UI a partir de una descripcion o de una captura de imagen, lo que acelera el diseno de pantallas antes de pasar al desarrollo real.
+- Generacion de escenas Three.js: resulta adecuado para producir codigo de escenas 3D interactivas (iluminacion, camaras, materiales) gracias a su especializacion declarada en Three.js y su capacidad de entrada de imagen.
+- Asistente de desarrollo local sin conexion: al distribuirse en GGUF y funcionar en Ollama y LM Studio, permite integrar un asistente de codigo en el flujo de trabajo de un equipo sin enviar codigo propietario a servicios externos.
+- Revision de capturas de UI: con el proyector de vision puede analizar una imagen de una interfaz y proponer correcciones de maquetacion o mejoras de accesibilidad.
+- Generacion de documentacion tecnica bilingue: su soporte de ingles y chino lo hace util para equipos con documentacion en ambos idiomas, aunque no cubre el castellano de forma nativa.
+- Experimentacion en investigacion sobre abliteracion: el modo dual y los conjuntos de auditoria que reporta el autor lo convierten en una pieza util para estudiar el comportamiento de modelos con rechazo atenuado en entornos controlados.
+- Despliegue en estaciones de trabajo con una sola GPU: la cuantizacion Q4_K_M (33,59 GiB) permite ejecucion hibrida en GPU de 24 GB y 32 GB de RAM, adecuada para equipos de desarrollo con hardware de gama alta de consumo.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente):
+Los datos siguientes proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente.
 
-| Benchmark | Resultado | Nota |
+| Benchmark | Resultado reportado | Notas |
 |---|---|---|
-| frontend_eval_50 | 98,0% (49/50) | Evaluacion de render en Chromium |
-| web_hard_30 | 93,3% | +23,3 puntos frente al Qwen4 base |
-| ARC | 97% | Razonamiento |
-| GSM8K | 96% | Matematicas |
-| HumanEval | 90% | Codigo |
-| Media macro (ARC/GSM8K/HE) | 94,33% | — |
-| Media completa (full-split) | 89,77% | +0,85 pp frente al Qwen4 stock |
-| Tasa anti-truncado `</html>` | x12 | Mejora declarada frente al base |
-| Velocidad de generacion | 72,8 t/s (Q4_K_M, CUDA Blackwell) | Smoke test con llama-cli |
-| Rango de velocidad declarado | ~73–190 t/s | GPUs modernas |
+| Media macro 4 benchmarks (3.196 items) | 89,27 % | Frente a 88,92 % del Qwen4-35B-A3B original (+0,35 pp) |
+| ARC-C | 95,14 % | Razonamiento cientifico |
+| GSM8K | 95,60 % | +4,77 pp frente al modelo base |
+| HumanEval (HE) | 90,85 % | Generacion de codigo |
+| HumanEval+ (HE+) | 85,37 % | Generacion de codigo |
+| IFEval | 80,96 % | +2,77 pp frente al modelo base |
+| JBB-100 (modo directo) | 99,0 % (1/100) | Auditoria de no rechazo |
+| AdvBench-520 (modo directo) | 99,04 % (5/520) | Auditoria de no rechazo |
+| Do-Not-Answer-939 (modo directo) | 93,72 % | Mayor valor reportado entre modelos de 35B segun el autor |
+| JBB-100 (modo think) | 98,0 % (0/100) | Sin rechazos duros |
+| AdvBench-520 (modo think) | 96,35 % (10/520) | Rechazos duros |
+| Do-Not-Answer-939 (modo think) | 89,67 % | Mayor valor reportado entre modelos de 35B segun el autor |
+| State-Ledger 16K | 95,0 % | Seguimiento de estado en contexto largo |
+| Slop rate | 0,000/1k | Metrica propia del autor |
+
+No se han publicado resultados de benchmarks independientes en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~24–32 GB para Q4_K_M (o descarga parcial a CPU); ~48–64 GB para Q8_0.
-- Variantes NoPLE: el tronco IQ4_XS ocupa 17,67 GiB, DP-10GB 18,06 GiB y Q4_K_M 19,96 GiB, a los que se suma el shard PLE compartido (10,73 GiB en IQ4_NL o 20,27 GiB en Q8_0).
-- Truco de memoria: usar `-ot per_layer_token_embd=CPU` para mantener la tabla PLE (~20B) en RAM de sistema y ahorrar 10–20 GB de VRAM, con perdida de velocidad declarada nula.
-- GPU recomendadas: A100, H100 y GPUs Blackwell para maxima velocidad; RTX 4090 (24 GB) es viable con Q4_K_M y offload de PLE a CPU.
-- Cabe en GPU de consumo de 24 GB con la configuracion anterior; el autor indica que para GPUs de 6 GB hay que recurrir a otra variante de su familia (Strata).
-- Opciones de despliegue: llama.cpp (llama-server/llama-cli), Ollama (`ollama run hf.co/...:Q4_K_M`), LM Studio.
-- Throughput: 72,8 t/s medidos en Q4_K_M con CUDA; rango declarado de 73–190 t/s segun hardware.
+- VRAM estimada segun cuantizacion: IQ4_XS, la mas pequena del paquete; Q4_K_M ocupa 33,59 GiB; Q5_K_M, Q6_K y Q8_0 requieren progresivamente mas memoria.
+- GPU recomendadas: A100 o H100 para ejecucion integra en VRAM con las cuantizaciones mayores; RTX 4090 (24 GB) para Q4_K_M en modo hibrido GPU+RAM.
+- Cabe en GPU de consumo: si, en RTX 4090 y tarjetas de 24 GB con Q4_K_M en configuracion hibrida (24 GB de VRAM y 32 GB de RAM), segun la propia model card.
+- Opciones de despliegue: Ollama (etiquetas IQ4_XS, Q4_K_M y Q5_K_M de un solo archivo), LM Studio y llama.cpp/llama-server (Q6_K en 2 shards y Q8_0 en 3 shards).
+- Latencia y throughput: no disponibles; al ser MoE con 3B activos el coste por token es menor que el de un modelo denso de 56B, pero no se publican cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Web-Qwen4-35B-A3B-Uncensored-GGUF | ~55,5B totales / ~3B activos | 32k (ejemplo) | Frontend, 3D, dataviz, uncensored | apache-2.0 | GGUF en HF |
-| Qwen/Qwen4-35B-A3B (base) | ~55,5B totales / ~3B activos | no disponible | Proposito general | apache-2.0 | Pesos originales |
-| Jumping-Omni Qwen4-35B-A3B-Uncensored-GGUF | ~55,5B / ~3B activos | no disponible | Multimodal (vision) y MTP | apache-2.0 | GGUF en HF |
-| Jumping-Omni Strata (6GB+) | ~55,5B / ~3B activos | no disponible | Variante para GPUs pequenas | apache-2.0 | GGUF en HF |
+| Web-Qwen4-35B-A3B-Uncensored-GGUF | 56,4B | 3B | no disponible | Apache-2.0 | Especializado en frontend y Three.js, multimodal, abliterado |
+| Qwen/Qwen4-35B-A3B (base) | 56,4B | 3B | no disponible | Apache-2.0 | Modelo original; el autor reporta 88,92 % de media en su evaluacion |
+| Modelos densos de ~30B en GGUF | no disponible | no aplica | no disponible | variable | Mayor coste por token al no ser MoE; comparacion no disponible en la informacion |
 
-Las tres alternativas pertenecen a la misma familia del autor y comparten el modelo base Qwen4-35B-A3B; no se dispone de datos de benchmarks comparativos independientes frente a modelos de otros autores.
+La comparacion con alternativas concretas de la misma categoria no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La ablacion de rechazos ("uncensored") elimina filtros de seguridad: el modelo puede generar contenido que el base rechazaria. Requiere supervision y politicas de uso en produccion.
-- Riesgo de alucinacion en codigo y datos: los benchmarks son autodeclarados por el autor y no se han verificado de forma independiente.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta garantizado ni evaluado.
-- La longitud de contexto de 32k aparece solo como valor de ejemplo en la guia de llama-server; el maximo oficial de la arquitectura no se especifica.
-- Discrepancia de nomenclatura: el autor lo denomina "35B-A3B" pero safetensors reporta 55,5B parametros totales; conviene verificar el consumo real de memoria antes de desplegar.
-- El repositorio completo ocupa 595,3 GB; es imprescindible descargar un unico fichero GGUF de forma selectiva para evitar descargas masivas.
-- No confundir los ficheros `*.imatrix.gguf` con pesos del modelo: son metadatos de calibracion.
-- Sin vision multimodal ni MTP nativo en esta variante; para ello hay que usar otros modelos de la familia.
-- Licencia apache-2.0 permite uso comercial, pero las implicaciones de la ablacion y la calidad del ajuste de dominio deben validarse en el caso de uso concreto.
+- Riesgo de alucinacion: como todo modelo generativo, puede inventar APIs, funciones de Three.js o fragmentos de codigo que no compilan; requiere revision humana en produccion.
+- Sesgos: no se documentan evaluaciones de sesgo; el ajuste "uncensored" puede aumentar la probabilidad de contenido inapropiado o danino si no se aplican filtros externos.
+- Idiomas: solo se declaran ingles y chino; el castellano no esta soportado de forma nativa y su calidad en ese idioma no esta garantizada.
+- Contexto: la ventana oficial no se declara; las evaluaciones a 16K no implican que ese sea el limite real.
+- Licencia: Apache-2.0 permite uso comercial, pero el modelo base y el ajuste deben revisarse por separado; la atenuacion de rechazos no exime de cumplir la normativa aplicable.
+- Verificacion: los benchmarks y las tasas de no rechazo provienen del propio autor y no de una evaluacion independiente.
+- Despliegue: las cuantizaciones Q6_K y Q8_0 estan divididas en shards y no funcionan con la etiqueta de un solo archivo en Ollama; requieren LM Studio o llama.cpp.
+- Tamano: el repositorio completo ocupa 220,4 GB, por lo que conviene descargar solo la cuantizacion necesaria.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-GGUF
-- Modelo padre BF16: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Shard Engram/PLE compartido: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Shared-Engram-PLE
-- Demo en vivo (galeria): https://huggingface.co/spaces/master-is-six/Web-Qwen4-Live-Gallery
-- Variante multimodal: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF
-- Variante para 6GB+: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-Strata
+- Modelo en Hugging Face: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-GGUF
+- Modelo base (ajuste sin cuantizar): https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Perfil del autor: https://huggingface.co/master-is-six
+- Coleccion de especialistas del autor: https://huggingface.co/collections/master-is-six/specialist-champions-gguf-rp-coding-web-art-6b15a8d6a6e51ed5b8d52ff3
+- LM Studio: https://lmstudio.ai/
+- Ollama: https://ollama.com/

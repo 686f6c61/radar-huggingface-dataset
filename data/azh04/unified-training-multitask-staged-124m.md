@@ -2,93 +2,91 @@
 
 ## Resumen
 
-El modelo `AZH04/unified-training-multitask-staged-124m` es un checkpoint de investigación de 124M de parámetros publicado por el autor AZH04 como material de réplica (*rebuttal*) del artículo *Training Foundation Models with a Single Algorithm* (arXiv 2610.40564). Se trata de la rama "staged" (entrenamiento por etapas) de una comparación entre entrenamiento escalonado y entrenamiento unificado sobre dos tareas de resolución de restricciones: torres de pisos (`nl_tower`) y asignación numérica (`nl_assignment`). El modelo parte del checkpoint preentrenado `controlled/pretrain-only` del repositorio `sfanm/unified-training`, preentrenado sobre ClimbMix y Dolmino sin datos de puzles.
+El modelo `AZH04/unified-training-multitask-staged-124m` es un checkpoint de investigación de 124 millones de parámetros publicado como material de respaldo (rebuttal) del artículo *Training Foundation Models with a Single Algorithm* (arXiv 2610.40564). No es un modelo de propósito general, sino el brazo "staged" (por etapas) de una comparación controlada entre entrenamiento por etapas y entrenamiento unificado sobre dos tareas de resolución de puzles de restricciones. El autor, AZH04, lo deriva del modelo preentrenado de 124M del mismo artículo, alojado en el repositorio `sfanm/unified-training`.
 
-La arquitectura es un transformer decoder-only estilo Llama (`LlamaForCausalLM`) con 12 capas, dimensión oculta 768, 12 cabezas de atención, MLP de 2.048, RoPE y embeddings atados, con una ventana de contexto de 2.048 tokens y tokenizador GPT-2 (vocabulario ampliado a 50.304). El modelo no es un asistente conversacional generalista: es un artefacto experimental cuyo comportamiento esperado es resolver puzles de restricciones mediante deducción paso a paso y emitir la respuesta en formato `\boxed{...}`.
+La arquitectura es un transformer decoder-only estilo Llama (`LlamaForCausalLM`) con 12 capas, dimensión oculta 768, 12 cabezas de atención, MLP de 2.048 y embeddings atados, con RoPE y una ventana de contexto de 2.048 tokens. Usa el tokenizador de GPT-2 con vocabulario ampliado a 50.304 entradas. El proceso de entrenamiento consta de dos fases: un pase de SFT sobre trazas de solución estáticas de ambas tareas (1,832 millones de ejemplos en total, unos 1.000 millones de tokens) y después 8.000 actualizaciones de RL sobre prompts de ambas tareas, sin mezclar trazas estáticas.
 
-El interés del repositorio es metodológico más que de uso práctico: documenta con detalle (semillas, recibos de entrenamiento, manifiestos de datos con sha256) el protocolo SFT seguido de RL, y permite reproducir la rama escalonada del estudio. No hay datos publicados de benchmarks, licencia ni idiomas soportados, y el modelo tiene cero descargas y cero likes en el momento de redactar esta ficha.
+Su relevancia es estrictamente metodológica: sirve para reproducir y auditar los resultados del artículo sobre entrenamiento multi-tarea con un único algoritmo, no para aplicaciones de producción. El repositorio incluye varios checkpoints (SFT inicial y dos semillas de RL a 8.000 y 16.000 actualizaciones), lo que permite estudiar la estabilidad del RL y la degradación observada al prolongar el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo Llama (`LlamaForCausalLM`): 12 capas, hidden size 768, 12 cabezas, MLP 2.048, RoPE, embeddings atados |
-| Parametros totales | 124M (modelo controlado del artículo) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only estilo Llama (`LlamaForCausalLM`), 12 capas, hidden 768, 12 cabezas, MLP 2.048, RoPE, embeddings atados |
+| Parametros totales | 124 millones (aproximado, según denominación del autor) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16 y fp32) |
-| Idiomas soportados | no disponible (prompts de puzles en ingles segun los nombres de los datasets) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (repo de 1,2 GB); `sft_init` en bf16 (247 MB), checkpoints RL en fp32 (494 MB cada uno) |
-| Tokenizador | GPT-2, vocabulario ampliado a 50.304; token 50256 como BOS, EOS y padding |
-| Pipeline | text-generation |
-| Libreria | transformers |
+| Tipos de cuantizacion | No disponible (pesos publicados en bf16 y fp32; no se documentan GGUF ni otras cuantizaciones) |
+| Idiomas soportados | No disponible (las tareas son puzles en inglés; no se declara cobertura multilingüe) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (bf16 para el SFT, fp32 para los checkpoints de RL) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only denso de 124M de parámetros con configuración tipo Llama pequeña (12 capas, 768 de dimensión, 12 cabezas, FFN de 2.048, RoPE y *tied embeddings*). El preentrenamiento se hereda del checkpoint `controlled/pretrain-only` de `sfanm/unified-training`, entrenado sobre texto de ClimbMix y Dolmino sin datos de puzles. El entrenamiento posterior se organiza en dos etapas. La primera es un SFT de una pasada sobre el conjunto estático `eqex_916000`, con 916.000 ejemplos por tarea (1.832.000 en total, aproximadamente 1,0B tokens contados con el tokenizador GPT-2), mezclados en un único fichero y barajados con semilla 0; la torre recibe ~1,15 pasadas sobre 796.175 trazas (~587M tokens) y la asignación ~23 pasadas sobre 39.760 trazas (~412M tokens). El recetario usa AdamW (β = 0,9/0,95), weight decay 0,01, clipping 1,0, batches de 32 ejemplos, 57.250 pasos, secuencias truncadas a 2.048 tokens, pérdida solo sobre tokens de respuesta y EOS, LR pico 2e-4 con warmup lineal del 5% y decaimiento coseno, fp32 con autocast bf16, una GPU y 3,5 horas; la pérdida final de entrenamiento fue 0,0061.
+El modelo es un transformer decoder-only convencional con normalización pre-RoPE, 12 capas y 12 cabezas de atención, dimensión de feed-forward de 2.048 y embeddings de entrada y salida atados. El tokenizador es el de GPT-2, con el vocabulario rellenado hasta 50.304 entradas; el token 50.256 actúa simultáneamente como BOS, EOS y padding. El preentrenamiento se realizó sobre los corpus ClimbMix y Dolmino sin datos de puzles, según la model card del repositorio de origen.
 
-La segunda etapa es RL con 8.000 actualizaciones sobre un fichero combinado de 48.570 prompts (28.570 de torre y 20.000 de asignación), sin mezclar trazas SFT ni texto web. Cada actualización muestrea 32 prompts con balance 16/16 por tarea y bloques de 4+4, sin reemplazo, con el mismo orden para ambas semillas; en total se consumen 128.000 prompts por tarea (~4,5 pasadas sobre el pool de torre y ~6,4 sobre el de asignación). Se publican dos semillas (1234 y 4321) en el paso 8.000, y el autor anuncia checkpoints de 16.000 actualizaciones. La innovación técnica destacable no está en la arquitectura sino en el protocolo experimental: comparación controlada staged vs unified con settings resueltos publicados (`rl_staged_seed*.env`) y manifiestos sha256 de los datos, con verificación explícita de no solapamiento entre trazas SFT, prompts RL y conjuntos de test.
+El entrenamiento posterior se divide en dos etapas. La primera es un SFT de un solo pase sobre el conjunto estático `eqex_916000`, con 916.000 ejemplos por tarea (1.832.000 en total, unos 1.000 millones de tokens contados con el tokenizador de GPT-2), mezclados en un único fichero con semilla 0. Se usó AdamW (β = 0,9 / 0,95), weight decay 0,01, clipping de gradiente 1,0, batch de 32 ejemplos, secuencias truncadas a 2.048 tokens, pérdida solo sobre tokens de respuesta y EOS, learning rate máximo 2e-4 con warmup lineal del 5 % y decaimiento coseno, precisión fp32 con autocast bf16, y una sola GPU durante 3,5 horas hasta una pérdida final de 0,0061. La segunda etapa aplica 8.000 actualizaciones de RL sobre 28.570 prompts de la tarea `nl_tower` y 20.000 de `nl_assignment`, partiendo del checkpoint SFT, con learning rate 1e-5 y sin trazas estáticas mezcladas. Se publican dos semillas (1234 y 4321) y una extensión a 16.000 actualizaciones por semilla que reanuda el estado del optimizador y del muestreador de prompts.
 
 ## Capacidades
 
-- Generación de texto autoregresiva condicionada por prompt crudo, sin plantilla de chat ni system prompt.
-- Resolución de puzles de restricciones de dos familias: torres de pisos con relaciones de amistad y pistas aritméticas (`nl_tower`, nivel Base) y asignación de números con pistas de suma, diferencia y orden (`nl_assignment`, nivel 5).
-- Razonamiento multi-paso con traza de deducción explícita que termina en una respuesta estructurada `\boxed{Name=NUMBER, Name=NUMBER, ...}` seguida de EOS.
-- Generalización limitada dentro de la misma familia de tareas: existen conjuntos de test en niveles 4 y 6 de `nl_assignment` además del nivel 5.
-- No dispone de tool calling, function calling ni capacidades de agente.
-- No dispone de visión, audio ni modo de pensamiento separado.
-- Capacidades multilingües no documentadas; los datos y prompts publicados están en inglés.
-- No es un modelo conversacional: no mantiene diálogo multi-turno ni sigue instrucciones generales.
+- Generación de texto autoregresiva con deducción paso a paso sobre puzles de restricciones (torre de pisos y asignación de números).
+- Resolución de dos tareas concretas: `nl_tower` (8-9 personas en pisos con relaciones de amistad y pistas aritméticas) y `nl_assignment` (9 personas eligen números distintos con pistas de suma, diferencia y orden).
+- Salida estructurada en formato `\boxed{Name=NUMBER, Name=NUMBER, ...}` seguida de EOS.
+- Razonamiento multi-paso dentro de una única respuesta (cadena de deducción explícita).
+- No soporta tool calling ni function calling.
+- No soporta uso como agente ni razonamiento multi-turno con herramientas.
+- No se declaran capacidades multilingües; el prompt debe ir en el formato crudo `<question>\n\nAnswer: ` sin plantilla de chat ni system prompt.
+- No dispone de modo thinking explícito, visión ni audio.
 
 ## Casos de uso
 
-- Reproducción del experimento del artículo: cargar `staged/seed1234/update_08000` y evaluar sobre `nltw_m` y `nlasg_xx` (1.024 preguntas cada uno) para contrastar la rama escalonada con la unificada.
-- Estudio de dinámica de RL: comparar las dos semillas publicadas (1234 y 4321) en el paso 8.000 para medir variabilidad entre semillas con settings idénticos.
-- Análisis de currículo SFT: usar `staged/sft_init` como línea base de "update 0" y medir la ganancia atribuible a las 8.000 actualizaciones de RL.
-- Investigación de sobreajuste por repetición: el SFT de asignación da 23 pasadas sobre 39.760 trazas, un régimen extremo útil para estudiar memorización y generalización a niveles 4 y 6.
-- Evaluación de formatos de salida: verificar el cumplimiento estricto del formato `\boxed{...}` y del prompt crudo terminado en `Answer: ` en pipelines de evaluación automática.
-- Servicio de inferencia acotado: desplegar el checkpoint con vLLM para generar trazas de solución sobre prompts de puzles en lote, dado el tamaño reducido (494 MB en fp32).
-- Docencia y experimentación de bajo coste: fine-tuning o ablaciones sobre un modelo de 124M y contexto 2.048 que cabe en una única GPU.
+- Reproducción de experimentos del artículo: cargar los checkpoints `staged/seed1234/update_08000` y `staged/seed4321/update_08000` para replicar las puntuaciones del brazo staged y compararlas con el brazo unificado (no incluido en este repositorio).
+- Estudio de estabilidad del RL: comparar los checkpoints a 8.000 y 16.000 actualizaciones de cada semilla para analizar la degradación documentada por el autor al prolongar el entrenamiento.
+- Investigación sobre SFT frente a RL: usar `staged/sft_init` como línea base y medir la ganancia atribuible a las 8.000 actualizaciones de RL sobre las mismas tareas.
+- Auditoría de datos de entrenamiento: el repositorio incluye `settings/static_set_manifest.json` con recuentos y SHA-256 del conjunto estático, lo que permite verificar la reproducibilidad del pipeline.
+- Generación de trazas de solución sintéticas para los dos puzles: el modelo produce deducciones paso a paso terminadas en `\boxed{...}`, útiles como datos de destilación o como generador de candidatos en un sistema de verificación.
+- Docencia e investigación en entrenamiento multi-tarea: el tamaño de 124M y el contexto de 2.048 tokens permiten ejecutarlo en una sola GPU de consumo para experimentos controlados de bajo coste.
+- Validación de pipelines de inferencia: al ser compatible con `transformers` y con vLLM (descargando previamente una carpeta concreta), sirve para probar flujos de despliegue con checkpoints pequeños antes de escalar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe exclusivamente el protocolo de entrenamiento (pérdida final de SFT 0,0061, horas de cómputo, número de actualizaciones y pasadas sobre los datos) y los conjuntos de test previstos (`nltw_m`, `nlasg_xx`, `nlasg_x`, `nlasg_xxx`), pero no incluye métricas de exactitud ni comparaciones numéricas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona puntuaciones a 8.000 y 16.000 actualizaciones para las dos tareas, pero los valores numéricos no están incluidos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32 (494 MB de pesos) y aproximadamente 250 MB en bf16 para `sft_init`; el overhead de activaciones con contexto 2.048 es mínimo.
-- GPU recomendadas: cualquier GPU con al menos ~2 GB de VRAM libre; el entrenamiento SFT documentado se completó en 1 GPU en 3,5 horas.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier RTX (por ejemplo 3060, 4060, 4090) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM.from_pretrained(repo, subfolder=sub)`; vLLM tras descargar una carpeta con `hf download ... --include "staged/seed1234/update_08000/*"`; llama.cpp/Ollama no están documentados para este repo y requerirían conversión a GGUF.
-- Latencia y throughput estimados: no disponibles; por el tamaño (124M) y el contexto corto, la latencia por petición será de milisegundos en GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: en bf16, los 124M de parámetros ocupan aproximadamente 250 MB de pesos, más overhead de activaciones y caché KV para 2.048 tokens; en la práctica cabe holgadamente en menos de 2 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060, RTX 4060 o superior es suficiente. Para entrenamiento o RL se recomienda al menos una A100 o similar, aunque el autor reporta que el SFT se completó en 1 GPU en 3,5 horas.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna con 4 GB o más.
+- Opciones de despliegue: `transformers` (carga directa con `AutoModelForCausalLM.from_pretrained` indicando el subfolder), vLLM (descargando previamente una carpeta con `hf download`), y en principio llama.cpp u Ollama si se convierte a GGUF, aunque no se documenta dicha conversión.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera un throughput alto en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `AZH04/unified-training-multitask-staged-124m` | 124M | 2.048 | SFT + RL escalonado sobre puzles | no disponible | Hugging Face, 0 descargas |
-| `sfanm/unified-training` (`controlled/pretrain-only`) | 124M | no disponible | Solo preentrenamiento (ClimbMix + Dolmino) | no disponible | Hugging Face |
-| Rama "unified" del mismo artículo | 124M | no disponible | Entrenamiento unificado de las mismas tareas | no disponible | No incluida en este repositorio |
+| `AZH04/unified-training-multitask-staged-124m` | 124M | 2.048 | Puzles de restricciones (2 tareas) | No disponible | Hugging Face |
+| `sfanm/unified-training` (pretrain-only) | 124M | No disponible | Preentrenamiento base | No disponible | Hugging Face |
+| GPT-2 124M | 124M | 1.024 | Generación de texto general | MIT (original) | Amplia |
+| Modelos de razonamiento pequeños tipo Qwen2.5-0.5B | 500M | 32.768 | Propósito general | Apache 2.0 (típicamente) | Amplia |
 
-La comparación relevante es interna al estudio: el propio autor indica que la rama unificada no se incluye en este repo, por lo que la comparativa pública se limita al checkpoint preentrenado de partida. No se dispone de alternativas externas equivalentes documentadas en la información proporcionada.
+La comparación con GPT-2 y con modelos pequeños de propósito general es solo orientativa por tamaño: este checkpoint está especializado en dos puzles y no compite en capacidades generales. El brazo unificado del mismo artículo no está incluido en este repositorio, por lo que no se puede comparar directamente aquí.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación sin métricas publicadas: no hay exactitud, benchmarks ni evaluaciones de robustez disponibles.
-- Dominio extremadamente estrecho: solo puzles de torre y asignación; no sigue instrucciones generales ni mantiene conversaciones.
-- Formato de prompt rígido: requiere prompt crudo terminado en `Answer: ` y salida `\boxed{...}`; desviarse degrada el comportamiento esperado.
-- Contexto de solo 2.048 tokens, insuficiente para documentos largos o conversaciones multi-turno.
-- Riesgo de alucinación y de deducciones plausibles pero incorrectas en puzles fuera de distribución (niveles distintos, más personas, pistas no vistas).
-- Sesgos no evaluados: no hay análisis de sesgos sociales, de género ni culturales en la información disponible.
-- Licencia no disponible: no se puede confirmar el uso comercial; trátese como no apto para producción hasta verificación.
-- Idiomas no documentados; los datos publicados están en inglés.
-- Repositorio con 0 descargas y 0 likes, sin mantenimiento comunitario conocido; los checkpoints de 16.000 actualizaciones están anunciados pero no publicados.
-- Los pesos RL en fp32 (494 MB) y SFT en bf16 (247 MB) conviven en un repo de 1,2 GB; hay que descargar subcarpetas concretas para evitar confusiones.
+- Modelo de investigación: no está diseñado para uso en producción ni para tareas distintas de los dos puzles entrenados.
+- Licencia no disponible: no se puede confirmar el uso comercial; conviene contactar con el autor antes de cualquier despliegue.
+- Contexto muy limitado (2.048 tokens) y tokenizador GPT-2, inadecuado para documentos largos o conversaciones multi-turno.
+- Sin plantilla de chat efectiva: el autor indica que debe usarse el prompt crudo `<question>\n\nAnswer: `; el `chat_template.jinja` incluido solo une contenidos de mensajes.
+- Riesgo alto de alucinación fuera de distribución: el modelo solo ha visto los formatos de los dos puzles y probablemente genere salidas degeneradas con otras entradas.
+- Idiomas no declarados: las tareas están en inglés y no hay evidencia de comportamiento correcto en castellano u otros idiomas.
+- Degradación documentada: las puntuaciones a 16.000 actualizaciones son inferiores a las de 8.000 en ambas semillas, según el autor; los checkpoints a 8.000 son el resultado principal.
+- Sin datos de sesgos publicados; al ser un modelo pequeño entrenado con datos sintéticos de puzles, los sesgos sociales típicos no están caracterizados.
+- No soporta tool calling, agentes ni razonamiento multi-turno con herramientas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AZH04/unified-training-multitask-staged-124m
-- Modelo de partida (`controlled/pretrain-only`): https://huggingface.co/sfanm/unified-training
-- Dataset de trazas de asignación: https://huggingface.co/datasets/sfanm/nl-assignment-midtraining
-- Artículo citado: *Training Foundation Models with a Single Algorithm*, arXiv 2610.40564 (sin URL directa en la información proporcionada)
+- Modelo en Hugging Face: https://huggingface.co/AZH04/unified-training-multitask-staged-124m
+- Modelo base preentrenado: https://huggingface.co/sfanm/unified-training
+- Dataset de SFT: https://huggingface.co/datasets/AZH04/unified-training-multitask-sft-data
+- Dataset de midtraining de asignación: https://huggingface.co/datasets/sfanm/nl-assignment-midtraining
+- Artículo de referencia: *Training Foundation Models with a Single Algorithm*, arXiv 2610.40564 (no se proporciona URL directa en la información disponible)

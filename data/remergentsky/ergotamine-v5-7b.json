@@ -5,7 +5,7 @@
   "author": "RemergentSky",
   "url": "https://huggingface.co/RemergentSky/ergotamine-v5.7b",
   "created_at": "2026-12-08T17:55:11.000Z",
-  "updated_at": "2026-12-10T02:16:56.000Z",
+  "updated_at": "2026-12-10T15:24:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 210,
+  "downloads_30d": 1373,
   "trending_score": 0,
   "parameters": 26070385152,
   "parameters_human": "26.07B",

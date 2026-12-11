@@ -2,104 +2,98 @@
 
 ## Resumen
 
-NEXI-20-Instruct (GGUF) es una compilación cuantizada en formato GGUF del modelo `thinkingmachines/Inkling-2-Mini`, un transformer de tipo MoE con 26.400 millones de parámetros publicado bajo licencia Apache-2.0. Esta build concreta la distribuye el usuario `nexiloopofficial` dentro del proyecto NEXI-Models-Drivers, con el objetivo explícito de permitir inferencia local en CPU sobre hardware convencional (8 vCPU, 31 GB de RAM, sin GPU). El modelo base se presenta, según su publicador, como el modelo open-weights más fuerte por debajo de los 100.000 millones de parámetros en benchmarks agénticos y de código.
+NEXI-20-Instruct (GGUF) es una distribucion cuantizada en formato GGUF del modelo base `thinkingmachines/Inkling-2-Mini`, un modelo de 26.400 millones de parametros con arquitectura MoE "looped" y licencia Apache-2.0. El trabajo de cuantizacion lo publica el usuario `nexiloopofficial` dentro del proyecto NEXI-Models-Drivers, con el objetivo explicito de permitir inferencia local en CPU sobre hardware convencional, sin GPU dedicada.
 
-La relevancia de esta ficha radica en que empaqueta un modelo de escala media-grande (26,4B) en builds que caben en máquinas sin GPU: la variante recomendada UD-Q3_K_XL ocupa 13,6 GB en disco y alcanza un pico de RSS de 14,77 GB, con una velocidad medida de 3,3 tok/s en CPU. La variante UD-Q4_K_M sube a 16,6 GB y baja a aproximadamente 1,0 tok/s. No se trata, por tanto, de un modelo para chat interactivo en CPU, sino de un motor de razonamiento offline o de pasos agénticos donde la latencia por paso se mide en segundos.
+El modelo base esta orientado a tareas agenticas y de generacion de codigo, y su publicador lo presenta como el mejor modelo abierto por debajo de 100.000 millones de parametros en benchmarks de tipo agentico (DeepSWE 48,2 %, SWE-bench Verified 79,2 %). La distribucion GGUF incluye builds con cuantizacion iMatrix (UD-IQ2_XXS y UD-Q3_K_XL) pensadas para que el modelo quepa en equipos con entre 9 y 15 GB de RAM libre.
 
-El repo ocupa 13,6 GB y fue creado el 25 de noviembre de 2026. No dispone de pipeline declarado, no especifica idiomas soportados en los metadatos y no registra descargas ni likes en el momento de la consulta. La model card incluye métricas de huella de memoria y velocidad medidas por el autor del repo, pero cita —sin reverificar— las puntuaciones de capacidad del publicador original.
+La relevancia practica de esta ficha es doble: por un lado documenta una via realista de ejecutar un modelo de razonamiento de 26B en CPU a velocidades de 3-5 tok/s; por otro, advierte de las limitaciones del ecosistema (runtime reciente obligatorio, RAM como cuello de botella critico y comportamiento de "pensamiento en voz alta" que puede confundir a quien espere un modelo conversacional clasico). La informacion disponible proviene de la model card del autor de la cuantizacion y de los metadatos de Hugging Face, sin verificacion independiente a escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con bucles (looped MoE), transformer; modelo base Inkling-2-Mini |
-| Parametros totales | 26.070.390.272 (26,4B segun model card; 26,07B segun safetensors) |
+| Arquitectura | MoE "looped" (mezcla de expertos con capas recurrentes), segun model card; detalles internos no disponibles |
+| Parametros totales | 26.070.390.272 (26,4B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: UD-Q3_K_XL (recomendada), UD-Q4_K_M; calibracion imatrix |
+| Longitud de contexto | no disponible (el ejemplo de llama-server usa `-c 8192`, valor de ejemplo, no limite del modelo) |
+| Tipos de cuantizacion | GGUF: UD-IQ2_XXS (8,5 GB) y UD-Q3_K_XL (13,6 GB), generadas con iMatrix |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (compatible con llama.cpp, LM Studio, Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con mecanismo de bucles (looped MoE) de 26,4B parámetros, según la model card del repo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron etapas de RLHF o DPO. La model card del repo cuantizado tampoco detalla la proporcion de expertos activos por token ni la configuracion de attention (lineal, completa o hibrida).
+El modelo base es un transformer con mezcla de expertos (MoE) de tipo "looped", es decir, con reutilizacion de capas en bucle, segun la descripcion del autor de la cuantizacion. No se dispone de informacion sobre el numero de parametros activos por token, el numero de expertos, la dimension oculta ni la composicion exacta del dataset de entrenamiento. La model card no detalla el volumen de tokens de preentrenamiento ni si hubo fases de RLHF, DPO o aprendizaje por refuerzo con verificadores.
 
-La innovacion tecnica destacable de esta publicacion no esta en el entrenamiento, sino en el empaquetado: builds GGUF calibradas con imatrix y orientadas a CPU, con metricas de pico de memoria (RSS) y velocidad medidas por el autor en un entorno concreto (8 vCPU, 31 GB de RAM, sin GPU). El autor declara haber realizado comprobaciones de correctitud con cuatro prompts (codigo, uso de herramientas, razonamiento y factual) en ambas builds, con salida coherente en ambos casos.
+La innovacion tecnica documentada en esta distribucion no esta en el modelo sino en el pipeline de cuantizacion: se emplean calibraciones iMatrix y cuantizaciones mixtas (UD, "unsloth dynamic" en la nomenclatura habitual del ecosistema) para preservar la calidad en bitrates muy bajos. El autor reporta que la build IQ2_XXS es simultaneamente mas pequena y mas rapida que la Q3 en su banco de pruebas (4,7 tok/s frente a 3,3 tok/s en 8 vCPU), un resultado contraintuitivo que atribuye a efectos de descompresion y cache.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, orientado a flujos agenticos.
-- Capacidades de codigo y resolucion de tareas de ingenieria de software (el modelo base lidera benchmarks agenticos segun su publicador).
-- Uso de herramientas (tool calling / function calling) implicitamente validado en las comprobaciones de correctitud del autor.
-- Razonamiento agentico para bucles de computer-use y planificacion.
-- Actuacion como juez de evaluacion para modelos de menor tamano.
-- Actuacion como profesor de destilacion para tiers NEXI mas pequenos (existe un dataset asociado, `nexi-inkling-traces`).
+- Generacion de texto con modo de razonamiento explicito: el modelo emite secciones de pensamiento antes de la respuesta final (etiquetas think), segun la model card.
+- Razonamiento agentico y planificacion multi-paso, orientado a bucles de computer-use.
+- Generacion y edicion de codigo, con enfasis en tareas de ingenieria de software real (SWE-bench Verified).
+- Capacidad declarada de actuar como profesor de destilacion para modelos mas pequenos.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
 - Capacidades multilingues: no disponible.
-- Modo thinking explicito, vision o audio: no disponible.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Razonamiento agentico local y planificacion offline: la build UD-Q3_K_XL permite ejecutar bucles de agente en una maquina de 8 vCPU y 31 GB sin GPU, con 3,3 tok/s, suficiente para pasos que tardan segundos.
-- Profesor de destilacion para modelos pequenos: el repo referencia el dataset `nexi-inkling-traces`, generado a partir de trazas del modelo, para entrenar tiers NEXI inferiores.
-- Juez de evaluacion de modelos menores: con contexto suficiente (no disponible en esta ficha) y salida coherente en pruebas de razonamiento, puede usarse para puntuar respuestas de modelos pequenos en pipelines de evaluacion.
-- Asistente de codigo offline: en entornos sin conectividad ni GPU, la build Q3 permite generar parches o sugerencias donde la latencia no es critica (1-3 tok/s).
-- Backbone de computer-use en laboratorio: el modelo base reporta resultados en Terminal-Bench y SWE-bench Verified segun su publicador, lo que lo hace adecuado para experimentos de automatizacion de terminal y navegador en local.
-- Inferencia en servidores sin acelerador: despliegue via llama.cpp en hardware convencional para tareas batch de razonamiento, donde el throughput de 3,3 tok/s es aceptable frente al coste de una GPU.
-- Validacion de pipelines agenticos antes de escalar a GPU: usar la build CPU para depurar logica de agente y luego mover la misma familia de modelo a una GPU para produccion.
+- Agente local de planificacion en bucles de computer-use: el modelo puede sostener razonamiento multi-paso sin conexion a la nube, lo que encaja en entornos con requisitos de privacidad o sin red. La velocidad de 3-5 tok/s es suficiente porque el cuello de botella esta en las acciones externas, no en la generacion.
+- Asistente de codigo offline: para revisiones, generacion de parches y explicacion de errores en maquinas sin GPU, usando la build IQ2_XXS con 10 GB de RAM libre y un runtime llama.cpp reciente.
+- Profesor de destilacion: generar trazas de razonamiento de alta calidad (el autor publica el dataset `nexi-inkling-traces`) para entrenar modelos menores que se desplegaran en produccion.
+- Prototipado de pipelines agenticos antes de escalar a GPU: validar prompts, herramientas y flujos con el modelo cuantizado en CPU y despues mover el mismo modelo a vLLM o TGI en hardware dedicado.
+- Analisis de documentos largos por lotes en servidores sin acelerador: ejecutar resumenes y extraccion de informacion en cola nocturna, donde la latencia no es critica y el coste por token en CPU es marginal.
+- Formacion y experimentacion: estudiar el comportamiento de un MoE con razonamiento explicito en un portatil, comparando las builds IQ2 y Q3 para medir la perdida de calidad por cuantizacion.
+- Chat de lectura pausada: conversacion interactiva tolerando velocidades de lectura humana (3-5 tok/s), util en entornos educativos o de accesibilidad.
 
 ## Benchmarks y rendimiento
 
-Datos de capacidad citados por el publicador original (no reverificados por el autor del repo cuantizado):
+Los unicos datos publicados son los que el autor de la cuantizacion cita del comunicado de lanzamiento del modelo base, sin verificacion independiente a escala.
 
-| Benchmark | Resultado |
+| Benchmark | Inkling-2-Mini (dato del publicador) |
 |---|---|
 | DeepSWE | 48,2 % |
 | SWE-bench Verified | 79,2 % |
-| Terminal-Bench | resultados reportados en el post de lanzamiento, cifra no disponible |
 
-Rendimiento local medido por el autor del repo (8 vCPU, 31 GB, sin GPU, llama.cpp):
+Rendimiento medido de las builds GGUF en 8 vCPU, solo CPU, llama.cpp:
 
-| Build | Tamano de fichero | Pico RSS | Velocidad | Carga |
-|---|---|---|---|---|
-| UD-Q3_K_XL (recomendada) | 13,6 GB | 14,77 GB | 3,3 tok/s | 2,6 s |
-| UD-Q4_K_M | 16,6 GB | ~16,6 GB | ~1,0 tok/s | ~4 s |
+| Build | Tamano | RAM pico | Velocidad |
+|---|---|---|---|
+| UD-IQ2_XXS | 8,5 GB | 9,01 GB | 4,7 tok/s |
+| UD-Q3_K_XL | 13,6 GB | 14,77 GB | 3,3 tok/s |
 
-No se han publicado resultados de benchmarks de capacidad medidos por el autor del repo cuantizado a escala.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otras evaluaciones en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en GPU: no disponible en la informacion proporcionada; las builds estan pensadas para CPU.
-- RAM estimada: 14,77 GB de pico para UD-Q3_K_XL; aproximadamente 16,6 GB para UD-Q4_K_M.
-- GPU recomendadas: no disponible. El autor indica que "una GPU de cualquier tipo cambia completamente la historia", pero no aporta mediciones.
-- Cabe en consumer GPU: no confirmado; no hay datos de VRAM ni de rendimiento en GPU para estas builds.
-- Opciones de despliegue: llama.cpp (medido por el autor); Ollama y vLLM no confirmados para estas builds.
-- Latencia y throughput: 3,3 tok/s en UD-Q3_K_XL y ~1,0 tok/s en UD-Q4_K_M sobre 8 vCPU sin GPU; carga inicial de 2,6 s y ~4 s respectivamente.
+- VRAM estimada: no aplica para las builds documentadas (inferencia en CPU); para GPU, no disponible.
+- RAM minima: 10 GB libres para IQ2_XXS; 15 GB libres para Q3_K_XL. Por debajo de ese umbral la carga falla o el sistema entra en swap.
+- GPU recomendadas: no documentadas; el autor indica que "cualquier GPU transforma completamente" la experiencia, sin especificar modelos.
+- Cabe en GPU de consumo: no confirmado; con 26,4B de parametros, una build IQ2 de 8,5 GB podria caber en GPUs de 12-16 GB de VRAM, pero no hay mediciones publicadas.
+- Despliegue: llama.cpp / llama-server (`llama-server -m <archivo> -c 8192`), LM Studio (version 0.3.x o superior) y Ollama mediante `Modelfile`.
+- Runtime: obligatorio llama.cpp de 2025 en adelante o LM Studio 0.3.x o superior; versiones antiguas no reconocen la arquitectura.
+- Latencia y throughput: 4,7 tok/s (IQ2_XXS) y 3,3 tok/s (Q3_K_XL) en 8 vCPU; sin datos para GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento agentico | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NEXI-20-Instruct GGUF (Inkling-2-Mini) | 26,4B (MoE) | no disponible | DeepSWE 48,2 %, SWE-bench Verified 79,2 % (publicador) | Apache-2.0 | GGUF en HF |
-| Modelos open-weights <100B alternativos | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la informacion proporcionada de datos verificables sobre modelos comparables de la misma categoria para establecer una comparativa con cifras. La unica referencia del autor es que Inkling-2-Mini lidera los modelos open-weights por debajo de 100B en benchmarks agenticos segun su publicador.
+No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de tamano o categoria equivalente, y no se dispone de datos verificables de alternativas en el mismo rango de parametros y licencia para esta ficha.
 
 ## Limitaciones y advertencias
 
-- Velocidad en CPU de 1-3 tok/s: no apto para chat interactivo; adecuado solo para bucles agenticos offline o tareas batch.
-- Las puntuaciones de capacidad (DeepSWE, SWE-bench Verified, Terminal-Bench) son del publicador original y no han sido reverificadas a escala por el autor del repo cuantizado.
-- Las metricas de huella de memoria y velocidad provienen de un unico entorno (8 vCPU, 31 GB, sin GPU) y pueden variar segun hardware.
-- No se especifican idiomas soportados en los metadatos; el rendimiento multilingue no esta documentado.
-- Longitud de contexto no disponible: no se puede garantizar el comportamiento en conversaciones o documentos largos.
-- Riesgo de alucinacion no cuantificado; el autor solo reporta comprobaciones puntuales de correctitud con cuatro prompts.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original (`thinkingmachines/Inkling-2-Mini`).
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validacion externa practicamente inexistente.
-- No hay datos de rendimiento en GPU para estas builds; el despliegue en acelerador requeriria pruebas propias.
+- Es un modelo de razonamiento: genera secciones de pensamiento extensas antes de la respuesta. En LM Studio u Ollama esto produce salidas largas que pueden interpretarse erroneamente como fallos.
+- La velocidad en CPU (3-5 tok/s) hace inviable el chat interactivo con expectativas de baja latencia; es apta para agentes y procesos por lotes.
+- La RAM es el factor limitante real: si la memoria libre es inferior al tamano del archivo, la carga falla o el sistema entra en swap severo.
+- Requiere runtimes recientes; versiones antiguas de llama.cpp, LM Studio u Ollama pueden no reconocer la arquitectura del modelo.
+- Los benchmarks citados (DeepSWE, SWE-bench Verified) provienen del publicador del modelo base y no han sido verificados de forma independiente a escala por el autor de la cuantizacion.
+- No hay informacion sobre sesgos, comportamiento multilingue, tasas de alucinacion ni evaluaciones de seguridad.
+- La licencia Apache-2.0 permite uso comercial, pero el usuario debe verificar por su cuenta el cumplimiento en el modelo base y en las dependencias del runtime.
+- La cuantizacion a 2 bits (IQ2_XXS) implica perdida de calidad respecto al modelo original; el autor solo confirma "spot-checks" de correccion, no evaluaciones completas.
+- El repositorio tiene un volumen muy bajo de descargas (221) y cero likes en el momento de la consulta: no existe validacion comunitaria significativa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nexiloopofficial/nexi-20-instruct-GGUF
+- Modelo en Hugging Face: https://huggingface.co/nexiloopofficial/nexi-20-instruct-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Post de lanzamiento del modelo base: https://thinkingmachines.ai/news/inkling-2-mini/
-- Dataset de trazas para destilacion: https://huggingface.co/datasets/nexiloopofficial/nexi-inkling-traces
+- Comunicado de lanzamiento del modelo base: https://thinkingmachines.ai/news/inkling-2-mini/
+- Dataset de trazas de destilacion: https://huggingface.co/datasets/nexiloopofficial/nexi-inkling-traces

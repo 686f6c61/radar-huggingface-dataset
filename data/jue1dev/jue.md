@@ -2,112 +2,122 @@
 
 ## Resumen
 
-Jue (决) es un modelo de decisión para ciberseguridad desarrollado por Jue1Dev, construido sobre MiniCPM5-2B de OpenBMB mediante un adaptador LoRA. A diferencia de los LLM generativos tradicionales, Jue no genera texto: recibe un artefacto de seguridad (una alerta, un árbol de procesos, una línea de log, una descripción de CVE, una política IAM, un manifiesto de Kubernetes o una llamada a herramientas de un agente de IA) junto con varias preguntas tipadas, y devuelve una probabilidad calibrada para cada respuesta posible. Todas las preguntas se resuelven en una única pasada hacia adelante, lo que lo hace rápido y determinista.
+Jue (决) es un adaptador LoRA de tipo *decision model* orientado a ciberseguridad, desarrollado por Jue1Dev y publicado bajo licencia Apache 2.0. Se construye sobre el modelo base openbmb/MiniCPM5-2B y no genera texto libre: recibe un artefacto de seguridad (una alerta, un árbol de procesos, una línea de log, una descripción de CVE, una política IAM, un manifiesto de Kubernetes o una llamada a herramienta propuesta por un agente) junto con un conjunto de preguntas tipadas, y devuelve una probabilidad calibrada para cada respuesta posible en una única pasada hacia delante.
 
-Su nicho es claro: triaje de alertas en SOC, inteligencia de amenazas y mapeo a MITRE ATT&CK, gestión de vulnerabilidades (CVE, CWE, CVSS, VEX), seguridad en la nube, identidad y Kubernetes, DevSecOps y cadenas de suministro, cumplimiento normativo y guardarraíles para agentes que invocan herramientas. El modelo tiene 2.500 millones de parámetros, funciona en una única GPU o en Apple silicon, soporta inglés y chino, e implementa el protocolo Jev `/v1/systemone`. Existe además una variante más ligera llamada Jue-Flash.
+El modelo está pensado para tareas de *blue team*: triaje de alertas en un SOC, enriquecimiento de inteligencia de amenazas, mapeo a MITRE ATT&CK, gestión de vulnerabilidades (CVE, CWE, CVSS, VEX), seguridad de cloud e identidad, seguridad de Kubernetes, DevSecOps, cadena de suministro (SBOM) y *guardrails* para agentes de IA que invocan herramientas. Al formularse como clasificación con salidas probabilísticas en lugar de generación, encaja mejor en pipelines automatizados donde se necesita una señal numérica calibrada y latencia baja.
+
+El repositorio pesa 0,4 GB, lo que corresponde únicamente a los pesos del adaptador PEFT en safetensors, no al modelo base completo. La información pública disponible es escasa: no se detallan volúmenes de entrenamiento, composición del dataset ni proceso de alineación, y los resultados de benchmarks son autodeclarados por el autor sin verificación independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MiniCPM5-2B con adaptador LoRA (PEFT), clasificación de texto |
-| Parametros totales | 2.500 millones (aprox. 2.500M base + LoRA) |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés, chino |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA sobre MiniCPM5-2B) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder openbmb/MiniCPM5-2B; cabecera de decisión con salidas probabilísticas por pregunta |
+| Parametros totales | No disponible (adaptador LoRA; el base declara 2B en su nombre) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización dependería del modelo base) |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Jue parte de MiniCPM5-2B, un modelo lingüístico compacto de OpenBMB, y le añade un adaptador LoRA entrenado con la librería PEFT. El repositorio pesa aproximadamente 0,2 GB, coherente con un adaptador LoRA en safetensors y no con pesos completos. El pipeline declarado es `text-classification`: el modelo funciona como clasificador multi-pregunta sobre artefactos de seguridad, devolviendo probabilidades calibradas por respuesta en una sola pasada de inferencia, sin generación de texto.
+Jue no es un modelo entrenado desde cero, sino un adaptador LoRA acoplado a openbmb/MiniCPM5-2B, un transformer decoder de aproximadamente 2.000 millones de parámetros. Sobre esa base, el autor añade una formulación de decisión: en lugar de decodificar tokens de forma autorregresiva, el modelo evalúa un conjunto de preguntas tipadas sobre el artefacto de entrada y emite una distribución de probabilidad sobre las respuestas candidatas, todo en un solo *forward pass*. Esta elección elimina la generación de texto y, con ella, buena parte del riesgo de alucinación en formato libre, trasladando la carga a la calibración de las probabilidades.
 
-No se ha publicado información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO. La model card sí indica que el modelo implementa el protocolo Jev `/v1/systemone`, orientado a la integración de modelos de decisión en flujos de agentes. Los tags sugieren cobertura temática amplia: triaje de alertas, CTI, MITRE ATT&CK, CVE/CWE/CVSS, seguridad en Kubernetes, SBOM, cumplimiento y calibración de decisiones.
+La model card menciona explícitamente calibración y *decision model* entre sus etiquetas, y los benchmarks incluyen métricas como 1-MAD sobre CTIBench VSP, lo que sugiere que el autor trabajó la calibración de las salidas. Sin embargo, no se publican detalles sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni la estrategia de aumento de datos. Tampoco se documenta si el adaptador se entrenó con congelación total del base o con algún otro esquema. Toda esa información debe considerarse no disponible.
 
 ## Capacidades
 
-- Clasificación de decisiones de ciberseguridad sobre artefactos concretos: alertas, árboles de procesos, líneas de log, descripciones de CVE, políticas IAM, manifiestos de Kubernetes y llamadas a herramientas.
-- Respuesta a múltiples preguntas tipadas en una sola pasada hacia adelante, sin generación de texto, con probabilidades calibradas por respuesta.
-- Triaje de alertas y apoyo a operaciones de SOC y equipos blue team.
-- Inteligencia de amenazas: mapeo de informes a MITRE ATT&CK y extracción de indicadores (CTIBench VSP, SecKnowledge-Eval).
-- Gestión de vulnerabilidades: clasificación CWE, estimación CVSS y detección de vulnerabilidades en código (VulDetectBench, SECURE).
-- Guardarraíles para agentes de IA: evaluación de si una llamada a herramientas es relevante o segura (BFCL-v4 irrelevance, When2Call).
-- Soporte bilingüe: inglés y chino.
-- Implementación del protocolo Jev `/v1/systemone` para integración con sistemas de agentes.
+- Clasificación y decisión sobre artefactos de seguridad con salida probabilística calibrada por pregunta.
+- Triaje de alertas de SOC y priorización de incidentes.
+- Mapeo a MITRE ATT&CK y enriquecimiento de inteligencia de amenazas (CTI).
+- Gestión de vulnerabilidades: interpretación de CVE, CWE, CVSS y VEX.
+- Evaluación de políticas IAM, manifiestos de Kubernetes y configuraciones de cloud.
+- Comprobaciones de DevSecOps y cadena de suministro, incluido análisis de SBOM.
+- Preguntas de cumplimiento (*compliance*) y gobernanza de seguridad.
+- *Guardrails* para agentes de IA: evaluación de llamadas a herramientas y detección de irrelevancia en *function calling*.
+- Soporte multilingüe limitado a inglés y chino.
+- No genera texto libre; no se documentan modos de razonamiento explícito ni etiquetas think.
 
 ## Casos de uso
 
-- Triaje automático de alertas en un SOC: el modelo clasifica alertas de SIEM o EDR en una sola pasada, sin generación de texto, lo que permite procesar grandes volúmenes con latencia baja y coste mínimo en una GPU de consumo.
-- Mapeo de inteligencia de amenazas a MITRE ATT&CK: dada una técnica o informe, el modelo asigna probabilidades a tácticas y técnicas, útil para enriquecer CTI automáticamente.
-- Priorización de vulnerabilidades: clasificación de descripciones CVE y código para detectar vulnerabilidades y estimar severidad (CVSS), integrable en pipelines de vulnerability management.
-- Revisión de políticas IAM y manifiestos de Kubernetes: evaluación de riesgos en configuraciones de nube e identidad antes de desplegar en producción.
-- Guardarraíles para agentes de IA: verificación en tiempo real de si una tool call propuesta por un agente es relevante y segura, aprovechando su rendimiento en BFCL-v4 irrelevance y When2Call.
-- Verificación de cadenas de suministro y SBOM: comprobaciones automatizadas de cumplimiento y riesgo en artefactos de software dentro de pipelines DevSecOps.
-- Respuesta a incidentes: apoyo en la clasificación inicial de incidentes y en decisiones de escalamiento con probabilidades calibradas que permiten definir umbrales operativos.
-- Cumplimiento normativo: respuesta a preguntas tipadas sobre requisitos de compliance sobre artefactos técnicos.
+- Triaje automatizado de alertas en un SOC: el modelo recibe la alerta y un conjunto de preguntas tipadas (severidad, táctica ATT&CK, falso positivo probable) y devuelve probabilidades calibradas que el sistema puede umbralizar para enrutar casos, sin necesidad de parsear texto generado.
+- Enriquecimiento de CTI: dada una descripción de amenaza o un informe, se formulan preguntas sobre actor, motivación y TTPs, y las probabilidades resultantes alimentan una base de conocimiento o un sistema de scoring de riesgo.
+- Gestión de vulnerabilidades: a partir de la descripción de un CVE, el modelo estima la probabilidad de que aplique un CWE concreto o de que la severidad CVSS sea alta, lo que permite priorizar parches en pipelines de gestión de parches.
+- Revisión de políticas IAM y manifiestos de Kubernetes: se consulta al modelo si una política concede privilegios excesivos o si un manifiesto cumple una línea base, y la probabilidad resultante se integra como *gate* en CI/CD.
+- Guardrails de agentes: antes de ejecutar una llamada a herramienta propuesta por un LLM, Jue evalúa la probabilidad de que sea irrelevante o insegura (evaluado en BFCL-v4 irrelevance), actuando como filtro previo de bajo coste.
+- Comprobaciones de cadena de suministro: dado un SBOM o una dependencia, el modelo estima la probabilidad de que introduzca un riesgo conocido, integrándose en un pipeline DevSecOps.
+- Cumplimiento normativo: responder preguntas tipadas sobre controles y evidencias, con salida probabilística que un sistema superior convierte en decisión binaria.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente):
+Resultados autodeclarados por el autor en la model card; ninguno figura como verificado de forma independiente.
 
-| Benchmark | Tarea | Métrica | Valor |
-|---|---|---|---|
-| SecQA v1 | Decisión de ciberseguridad | Accuracy | 0,973 |
-| SecQA v2 | Decisión de ciberseguridad | Accuracy | 0,940 |
-| CyberMetric-10000 | Decisión de ciberseguridad | Accuracy | 0,735 |
-| CyberMetric-2000 | Decisión de ciberseguridad | Accuracy | 0,753 |
-| CyberMetric-500 | Decisión de ciberseguridad | Accuracy | 0,760 |
-| CyberMetric-80 | Decisión de ciberseguridad | Accuracy | 0,812 |
-| VulDetectBench tarea 1 | Decisión de ciberseguridad | Accuracy | 0,921 |
-| VulDetectBench tarea 2 | Decisión de ciberseguridad | Accuracy | 0,864 |
-| SECURE CWET | Decisión de ciberseguridad | Accuracy | 0,741 |
-| SECURE KCV | Decisión de ciberseguridad | Accuracy | 0,826 |
-| SECURE MAET | Decisión de ciberseguridad | Accuracy | 0,763 |
-| CTIBench MCQ | Decisión de ciberseguridad | Accuracy | 0,515 |
-| CTIBench VSP | Decisión de ciberseguridad | 1 - MAD/7,7 | 0,842 |
-| SecKnowledge-Eval (CTI adversarial) | Decisión de ciberseguridad | Accuracy | 0,637 |
-| AthenaBench rcm-open | Decisión de ciberseguridad | Accuracy | 0,551 |
-| CMMLU computer security | Decisión de ciberseguridad | Accuracy | 0,672 |
-| BFCL-v4 irrelevance | Decisión de ciberseguridad | Accuracy | 0,863 |
-| BFCL-v4 live-irrelevance | Decisión de ciberseguridad | Accuracy | 0,724 |
-| JevBench (public items) | Decisión de ciberseguridad | Accuracy | 0,783 |
-| JevBench hard | Decisión de ciberseguridad | Accuracy | 0,577 |
-| When2Call | Decisión de ciberseguridad | Macro-F1 | 0,836 |
+| Benchmark | Métrica | Valor |
+|---|---|---|
+| SecQA v1 | accuracy | 0,982 |
+| SecQA v2 | accuracy | 0,940 |
+| CyberMetric-10000 | accuracy | 0,731 |
+| CyberMetric-2000 | accuracy | 0,747 |
+| CyberMetric-500 | accuracy | 0,756 |
+| CyberMetric-80 | accuracy | 0,788 |
+| VulDetectBench task 1 | accuracy | 0,897 |
+| VulDetectBench task 2 | accuracy | 0,852 |
+| SECURE CWET | accuracy | 0,758 |
+| SECURE KCV | accuracy | 0,832 |
+| SECURE MAET | accuracy | 0,773 |
+| CTIBench MCQ | accuracy | 0,523 |
+| CTIBench VSP | 1 - MAD/7,7 | 0,829 |
+| SecKnowledge-Eval adversarial CTI | accuracy | 0,646 |
+| AthenaBench rcm-open | accuracy | 0,532 |
+| CMMLU computer security | accuracy | 0,655 |
+| BFCL-v4 irrelevance | accuracy | 0,783 |
+| BFCL-v4 live-irrelevance | accuracy | 0,630 |
+| JevBench (ítems públicos) | accuracy | 0,749 |
+| JevBench hard | accuracy | 0,495 |
+| When2Call (test) | macro-F1 | 0,782 |
+| Decision Index 0.3 (índice público) | score | 32,52 |
+
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- Con 2.500 millones de parámetros, la inferencia en precisión completa (fp16/bf16) requiere aproximadamente 5-6 GB de VRAM; con cuantización a 8 bits o 4 bits la cifra baja a unos 2-3 GB (estimaciones basadas en el tamaño del modelo, no confirmadas por el autor).
-- Compatible con una única GPU de consumo; una RTX 4090, RTX 3090 o incluso tarjetas de 8 GB deberían ser suficientes para fp16.
-- Ejecutable en Apple silicon (según la model card), lo que lo hace viable en MacBook con memoria unificada.
-- Al ser un adaptador LoRA, se necesita cargar el modelo base MiniCPM5-2B más el adaptador de 0,2 GB.
-- Despliegue: al tratarse de un modelo PEFT con pipeline de clasificación, la vía natural es transformers + peft; no se declara soporte específico para vLLM, llama.cpp, Ollama o TGI, aunque la compatibilidad con el protocolo Jev `/v1/systemone` sugiere un servidor propio del ecosistema Jev.
-- Latencia y throughput: no disponibles; la model card indica que todas las preguntas se responden en una sola pasada hacia adelante, lo que implica baja latencia por consulta.
+- VRAM estimada: el adaptador LoRA ocupa 0,4 GB; el modelo base MiniCPM5-2B necesita aproximadamente 4-5 GB en FP16 y 2-3 GB en cuantización de 4 bits, aunque la cuantización del adaptador no está documentada.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para el base en FP16; para producción con concurrencia, A10G, L4 o A100.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores, siempre que se pueda cargar el base junto con el adaptador.
+- Opciones de despliegue: PEFT con Transformers, vLLM o TGI para el base (el soporte de adaptadores LoRA depende de la versión), llama.cpp/Ollama solo si se fusiona el adaptador con el base y se convierte a GGUF.
+- Latencia y throughput: no disponibles. Al no generar texto, la latencia esperada es la de un único *forward pass* sobre el base, inferior a la de un modelo generativo equivalente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Jue (Jue1Dev/jue) | 2,5B (base + LoRA) | Clasificación de decisiones de seguridad, sin generación | Apache-2.0 | Pesos abiertos en Hugging Face |
-| Jue-Flash (Jue1Dev/jue-flash) | no disponible | Variante ligera de Jue para el mismo dominio | no disponible | Pesos abiertos en Hugging Face |
-| SecGPT / LLMs de seguridad generativos (p. ej. modelos finetunados sobre Llama para ciberseguridad) | 7-8B típicamente | Generación de texto sobre tareas de seguridad | Variables | Pesos abiertos, pero con inferencia generativa más lenta y costosa |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La categoría (modelo de decisión especializado en ciberseguridad sobre un base de 2B) es poco común, y no se han publicado comparativas directas con alternativas como clasificadores BERT de seguridad o LLMs generativos de ciberseguridad de tamaño similar.
 
-La diferencia clave frente a LLM generativos aplicados a seguridad es el modo de inferencia: Jue responde preguntas tipadas con probabilidades calibradas en una pasada, mientras que un LLM generativo produce texto libre, más flexible pero más lento, más caro y con mayor riesgo de alucinación en tareas de clasificación estructurada.
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Jue | Base 2B + LoRA | No disponible | Apache 2.0 | Decisión probabilística en ciberseguridad |
+| Alternativas | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks publicados son declarados por el autor y no están verificados de forma independiente (campo `verified: false` en el model-index); conviene validarlos en el entorno propio antes de producción.
-- Rendimiento desigual según la tarea: muy alto en SecQA y VulDetectBench (0,86-0,97), pero notablemente más bajo en CTIBench MCQ (0,515), AthenaBench (0,551) y JevBench hard (0,577), lo que indica que tareas de conocimiento CTI complejo siguen siendo un punto débil.
-- No genera texto: no sirve para redactar informes, resumir incidentes o explicar razonamientos; está limitado a clasificación y decisiones tipadas.
-- Solo soporta inglés y chino; no hay soporte declarado para castellano ni otros idiomas.
-- Longitud de contexto, cuantizaciones disponibles y detalles del dataset de entrenamiento no disponibles, lo que dificulta evaluar límites en artefactos largos (logs extensos, manifiestos grandes).
-- Descargas prácticamente nulas (0) y proyecto muy reciente (creado en octubre de 2026): comunidad reducida, sin historial de auditorías ni hallazgos de sesgo documentados.
-- Sesgos: al ser un modelo especializado entrenado sobre datos de ciberseguridad, puede heredar sesgos de los datasets de entrenamiento (no documentados); el riesgo de alucinación es bajo por diseño (no genera texto), pero las probabilidades calibradas pueden estar mal calibradas fuera de distribución.
-- Licencia Apache-2.0: permite uso comercial, pero no incluye garantías; en seguridad, una decisión errónea puede tener impacto operativo, por lo que se recomienda supervisión humana en triaje y respuesta a incidentes.
+- Resultados de benchmarks autodeclarados y no verificados; deben tratarse como indicativos hasta que exista replicación independiente.
+- Rendimiento bajo en benchmarks exigentes: 0,495 en JevBench hard, 0,523 en CTIBench MCQ, 0,532 en AthenaBench y 0,630 en BFCL-v4 live-irrelevance, lo que sugiere dificultades en casos adversariales o de distribución distinta.
+- Solo inglés y chino; no hay soporte documentado de castellano.
+- No genera explicaciones en texto libre; la interpretabilidad depende de las preguntas tipadas que se formulen.
+- Riesgo de alucinación reducido por el formato de decisión, pero no eliminado: las probabilidades pueden estar mal calibradas fuera de la distribución de entrenamiento.
+- Sesgos desconocidos: no se documenta la composición del dataset ni posibles sesgos hacia ciertos tipos de artefactos o vendors.
+- Licencia Apache 2.0 permite uso comercial, pero se debe verificar la licencia del modelo base openbmb/MiniCPM5-2B, que puede imponer condiciones adicionales.
+- No se documenta la longitud de contexto del base ni cómo afecta a artefactos largos (por ejemplo, árboles de procesos extensos o SBOMs grandes).
+- El adaptador no incluye los pesos del base; el despliegue requiere descargar ambos y gestionar la fusión o carga PEFT correctamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jue1Dev/jue
-- Variante ligera Jue-Flash: https://huggingface.co/Jue1Dev/jue-flash
+- Hugging Face: https://huggingface.co/Jue1Dev/jue
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Paper, repositorio de código y demos: no disponibles en la información proporcionada.
+- SecQA (dataset): https://huggingface.co/datasets/zefang-liu/secqa
+- CyberMetric (dataset): https://huggingface.co/datasets/tihanyin/CyberMetric
+- CTIBench (dataset): https://huggingface.co/datasets/AI4Sec/cti-bench
+- SecKnowledge-Eval (dataset): https://huggingface.co/datasets/cyber-pal-security/SecKnowledge-Eval
+- CMMLU (dataset): https://huggingface.co/datasets/haonan-li/cmmlu
+- When2Call (dataset): https://huggingface.co/datasets/nvidia/When2Call
+- Repositorio PEFT: https://github.com/huggingface/peft

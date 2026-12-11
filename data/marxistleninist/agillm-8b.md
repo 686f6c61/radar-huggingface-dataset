@@ -2,101 +2,84 @@
 
 ## Resumen
 
-AGILLM-8B es un modelo de lenguaje de 7,92 mil millones de parametros entrenado en formato binario de 1 bit empaquetado, publicado por el usuario MarxistLeninist en Hugging Face. El modelo emplea una tecnica de entrenamiento denominada bintf2 (int8-latent sign training) y se entrena sobre el corpus FineWeb-Edu. Su objetivo declarado es demostrar que un modelo de escala 8B puede almacenarse en aproximadamente 1,1 GB de pesos empaquetados a 1 bit, frente a los ~16 GB que ocuparia el mismo modelo en BF16.
+AGILLM-8B es un modelo de lenguaje de 7.920 millones de parametros entrenado en formato binario (1-bit empaquetado) por el usuario de Hugging Face MarxistLeninist. El modelo se entrena con una tecnica denominada bintf2 (int8-latent sign training) sobre el corpus FineWeb-Edu y utiliza el tokenizador de DeepSeek con un vocabulario de 129.280 tokens. Su rasgo diferencial es que los pesos se exportan empaquetados a 1 bit, con un tamano aproximado de 1,1 GB por checkpoint, lo que lo situa en la linea de los modelos de precision ultrabaja orientados a inferencia eficiente en memoria.
 
-La relevancia del proyecto radica en la linea de investigacion de los LLM de precision extrema (1-bit / ternarios), que buscan reducir el coste de memoria y de ancho de banda de inferencia sin renunciar a la escala. Sin embargo, el propio autor advierte de que el entrenamiento esta en curso y que los checkpoints tempranos todavia no constituyen modelos utiles. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se ha publicado informacion sobre arquitectura base, contexto, idiomas ni resultados de evaluacion.
+El modelo se encuentra en fase de entrenamiento activo: la model card indica explicitamente que los checkpoints tempranos no son modelos utiles todavia. Las exportaciones se publican aproximadamente cada 500 pasos o 60 minutos, acompanadas de un fichero .receipt.json con hash sha256 y datos de procedencia, lo que facilita la trazabilidad de cada checkpoint.
 
-Se trata, por tanto, de un artefacto de investigacion en fase temprana, no de un modelo listo para produccion. La ficha que sigue recoge unicamente los datos verificables de la model card y del repositorio, marcando como "no disponible" todo aquello que el autor no documenta.
+Por su planteamiento (8B parametros a 1 bit, licencia "other", sin pipeline declarado ni idiomas especificados), AGILLM-8B es relevante como experimento abierto de cuantizacion extrema durante el entrenamiento, no como modelo listo para produccion. El repositorio ocupa 731,9 GB, coherente con la acumulacion de multiples exportaciones y estados intermedios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card solo indica "modelo de lenguaje binario de 1 bit empaquetado"; no se especifica si es transformer, MoE, SSM o hibrida) |
-| Parametros totales | 7,92B |
-| Parametros activos | no aplica (no se describe una arquitectura MoE) |
+| Arquitectura | Transformer (detalles no disponibles); pesos empaquetados a 1 bit |
+| Parametros totales | 7,92B (7.920 millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos binarios de 1 bit empaquetados, entrenados con bintf2 (int8-latent sign training); no se documentan otros formatos ni cuantizaciones adicionales |
-| Idiomas soportados | no disponible (el entrenamiento se realiza sobre FineWeb-Edu, corpus predominantemente en ingles, pero el autor no declara idiomas) |
-| Licencia | other (la model card indica `license: other` sin incluir el texto de la licencia) |
-| Formato de pesos | checkpoints PyTorch `.pt` (exports/agillm8b_bits_step\<N\>[\_\<fecha UTC\>].pt) acompanados de `.receipt.json` con sha256 y procedencia; tamano del export empaquetado ~1,1 GB |
-| Tokenizer | DeepSeek, vocabulario de 129.280 tokens |
-| Tamano del repositorio | 17,6 GB (muy superior al export de 1,1 GB, lo que sugiere la acumulacion de multiples checkpoints de entrenamiento) |
-| Frecuencia de exportacion | aproximadamente cada 500 pasos o 60 minutos |
-| Estado | entrenamiento en curso |
+| Tipos de cuantizacion | binaria 1-bit empaquetada (bintf2, int8-latent sign training); otras no disponibles |
+| Idiomas soportados | no disponible |
+| Licencia | other |
+| Formato de pesos | .pt (PyTorch) empaquetado a 1 bit; no se mencionan safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion publicada no detalla la arquitectura base del modelo (no se indica si se trata de un transformer denso, una variante MoE, un modelo de espacio de estados o una combinacion). Lo que si se especifica es el regimen de precision: los pesos se representan de forma binaria (1 bit) y empaquetada, y el entrenamiento sigue el metodo bintf2, descrito por el autor como "int8-latent sign training". Este esquema implica mantener un estado latente en int8 durante el entrenamiento y proyectarlo a valores de signo (+1/-1) en la fase de cuantizacion, una aproximacion habitual en la literatura de modelos ternarios y binarios para sortear la no diferenciabilidad de la funcion signo.
+La informacion disponible describe un modelo de lenguaje de 7,92B parametros cuyos pesos se entrenan y exportan en formato binario de 1 bit empaquetado. El metodo de entrenamiento, bintf2, se define como "int8-latent sign training": el modelo mantiene representaciones latentes en int8 y deriva el signo para obtener los pesos binarios. No se detalla la arquitectura interna (numero de capas, dimensiones, tipo de atencion) ni si incorpora innovaciones como atencion lineal o decodificacion especulativa.
 
-El unico dato de entrenamiento aportado es el corpus: FineWeb-Edu, un subconjunto de FineWeb filtrado por criterio educativo. No se indica el numero total de tokens vistos, la composicion exacta del dataset, la mezcla de datos, ni si hubo fases de ajuste fino con instrucciones, RLHF, DPO u optimizacion por preferencias. Tampoco se documentan innovaciones como decodificacion especulativa, atencion lineal o kernels personalizados para la multiplicacion sin multiplicaciones (multiplication-free). El repositorio incluye codigo de entrenador bajo `trainers/`, lo que sugiere que el autor publica la infraestructura de entrenamiento junto con los checkpoints, pero no se dispone de detalles sobre hiperparametros, regimen de aprendizaje o presupuesto de computo.
+El corpus de entrenamiento es FineWeb-Edu. No se especifica el numero de tokens procesados, la composicion del dataset ni si hubo fases de RLHF o DPO. El tokenizador es el de DeepSeek, con un vocabulario de 129.280 tokens. Las exportaciones se realizan aproximadamente cada 500 pasos o 60 minutos, con nombres del tipo exports/agillm8b_bits_step<N>[_<fecha UTC>].pt y un fichero .receipt.json asociado que incluye sha256 y datos de procedencia. El codigo del entrenador esta disponible en el directorio trainers/ del repositorio.
 
 ## Capacidades
 
-- Generacion de texto: es el objetivo del modelo, pero no se ha publicado ninguna evaluacion cualitativa ni cuantitativa; el autor indica explicitamente que los checkpoints tempranos "no son modelos utiles todavia".
-- Razonamiento, matematicas y codigo: no disponible, sin datos publicados.
-- Tool calling / function calling: no disponible. No hay plantilla de chat, formato de herramientas ni documentacion al respecto.
+- Generacion de texto: el modelo esta disenado para modelado de lenguaje autoregresivo, aunque en su estado actual de entrenamiento no se garantiza ninguna capacidad util.
+- Razonamiento, codigo y matematicas: no disponible; la model card no documenta capacidades especificas.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles. El tokenizer DeepSeek (129.280 entradas) tiene cobertura multilingue amplia, pero el entrenamiento se limita a FineWeb-Edu y el autor no declara idiomas soportados.
-- Vision o audio: no disponible.
-- Modo de pensamiento (thinking mode): no disponible.
-- Ejecucion con pesos binarios: capacidad estructural del formato, no una funcion del usuario; requiere kernels capaces de operar con pesos de 1 bit empaquetado.
+- Capacidades multilingues: no disponible; no se declaran idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Empaquetado a 1 bit: los pesos se exportan en formato binario empaquetado de aproximadamente 1,1 GB, lo que reduce drasticamente el espacio de almacenamiento frente a un modelo de 8B en FP16.
 
 ## Casos de uso
 
-Dado que el modelo esta en entrenamiento y no se ha validado, los casos siguientes describen escenarios de investigacion o de despliegue futuro, no aplicaciones listas para usar hoy.
-
-- Investigacion en cuantizacion extrema: el modelo sirve como banco de pruebas para estudiar el metodo bintf2 y comparar la degradacion de calidad de un 8B a 1 bit frente a su equivalente en BF16 o en 4 bits. El valor esta en el formato de pesos, no en el checkpoint concreto.
-- Estudio de empaquetado binario y kernels sin multiplicaciones: el export de ~1,1 GB es un caso de uso directo para desarrollar o validar kernels de dequantizacion y de multiplicacion bit a bit, donde el cuello de botella pasa del ancho de banda de memoria al coste de desempaquetado.
-- Despliegue en entornos con memoria ultralimitada: si un checkpoint futuro converge, un modelo de 8B en ~1,1 GB de pesos abre la puerta a inferencia en dispositivos con pocos gigabytes de VRAM o en CPU, aunque la latencia real dependera de la implementacion de los kernels, hoy inexistente.
-- Reproduccion y trazabilidad de entrenamiento: los archivos `.receipt.json` con sha256 y procedencia permiten auditar la cadena de checkpoints, algo util para trabajos de reproducibilidad en investigacion abierta.
-- Analisis de sesgo del corpus: FineWeb-Edu es un corpus filtrado por criterio educativo y predominantemente en ingles; el modelo permite estudiar como ese filtrado se refleja en las representaciones de un modelo de precision extrema.
-- Experimentos de destilacion y ajuste fino sobre pesos binarios: un checkpoint base binario es un punto de partida para investigar si el ajuste fino posterior (por ejemplo con LoRA o adaptadores) recupera capacidades perdidas por la cuantizacion a 1 bit.
+- Investigacion en cuantizacion extrema: el modelo sirve como banco de pruebas para estudiar el entrenamiento con pesos binarios (bintf2) y comparar la evolucion de la perdida a lo largo de los checkpoints publicados.
+- Reproducibilidad de experimentos: los ficheros .receipt.json con sha256 y procedencia permiten verificar la integridad de cada exportacion y auditar el proceso de entrenamiento.
+- Analisis de eficiencia de memoria: con pesos empaquetados de unos 1,1 GB por checkpoint, es adecuado para estudiar el coste de almacenamiento y transporte de modelos de 8B en regimen binario.
+- Desarrollo de tooling de conversion: el formato .pt empaquetado a 1 bit puede emplearse para construir y validar pipelines de desempaquetado y carga en frameworks de inferencia.
+- Educacion y divulgacion: sirve para ilustrar como se publican checkpoints intermedios durante el entrenamiento y como se documenta su procedencia.
+- Evaluacion de estrategias de entrenamiento de bajo bit: util para comparar bintf2 con otras tecnicas de cuantizacion (QAT, 1.58-bit, etc.) en terminos de estabilidad y calidad de los checkpoints.
+- No se recomienda su uso en produccion, atencion al cliente, generacion de codigo ni ninguna tarea que requiera un modelo funcional, dado que el entrenamiento sigue en curso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K, ARC, HellaSwag ni de ninguna otra evaluacion, y el autor senala que el entrenamiento sigue en curso y que los checkpoints tempranos no son modelos utiles.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para los pesos: el export binario empaquetado ocupa aproximadamente 1,1 GB, frente a los ~15,8 GB que requeriria el mismo modelo en BF16 (7,92B parametros x 2 bytes).
-- VRAM total estimada para inferencia: no disponible con precision. Como referencia orientativa, habria que sumar a los ~1,1 GB de pesos el buffer de desempaquetado, las activaciones y la cache KV, cuyo tamano depende de una longitud de contexto que el autor no documenta. En escenarios de contexto corto podria situarse en el rango de 2 a 4 GB, pero es una estimacion no verificada.
-- GPU recomendadas: no disponibles. El modelo no incluye kernels propios publicados, por lo que no puede asignarse una GPU concreta (A100, H100, RTX 4090) sin una implementacion funcional.
-- GPU de consumo: por tamano de pesos, cabria en practicamente cualquier GPU de consumo actual (RTX 3060 12 GB, RTX 4060, RTX 4090), siempre que exista un runtime capaz de leer el formato binario empaquetado. Esto es una condicion tecnica, no una garantia de rendimiento.
-- Opciones de despliegue: no disponible. No hay soporte documentado en vLLM, llama.cpp, Ollama, TGI ni Transformers estandar. Los artefactos son checkpoints `.pt` de PyTorch y codigo de entrenador en `trainers/`; para inferencia habria que escribir la ruta de carga y desempaquetado.
-- Latencia y throughput: no disponible. No se han publicado mediciones. Cabe esperar que el rendimiento dependa criticamente de si el desempaquetado a 1 bit se realiza en el kernel o en memoria intermedia.
-- Almacenamiento: el repositorio completo ocupa 17,6 GB, aunque un unico export ronda 1,1 GB.
+- VRAM estimada para inferencia: no disponible. Los pesos empaquetados ocupan aproximadamente 1,1 GB, pero el proceso de desempaquetado y la arquitectura subyacente condicionan el consumo real, que no se documenta.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; no se confirma que el modelo pueda ejecutarse en RTX 4090 u otras GPU consumer.
+- Opciones de despliegue: no disponible; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato .pt empaquetado a 1 bit no es directamente compatible con los runners habituales sin conversion.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-Los datos de las alternativas provienen de su documentacion publica y no se han verificado en esta ficha; los campos de AGILLM-8B se limitan a lo declarado por el autor.
-
-| Modelo | Parametros | Contexto | Precision de pesos | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision | Licencia | Estado |
 |---|---|---|---|---|---|
-| AGILLM-8B | 7,92B | no disponible | 1 bit empaquetado (bintf2) | other (texto no publicado) | checkpoints `.pt`, entrenamiento en curso, 0 descargas |
-| BitNet b1.58 (Microsoft Research) | variantes en torno a 0,7B / 1,3B / 3B segun publicacion | 4.096 tokens segun publicacion | ternaria (~1,58 bits) | licencia del proyecto publicada por Microsoft | pesos, articulo y kernels disponibles |
-| Llama 3.1 8B (Meta) | 8,03B | 128.000 tokens | BF16 nativo, INT8/INT4 via herramientas | Llama 3.1 Community License | amplia adopcion, GGUF y runtimes estandar |
-| Qwen2.5-7B (Alibaba) | 7,61B | 128.000 tokens (variantes de 32K en algunos despliegues) | BF16 nativo, multiples cuantizaciones | Apache 2.0 | amplia adopcion, GGUF y runtimes estandar |
+| AGILLM-8B | 7,92B | no disponible | 1-bit empaquetado (bintf2) | other | Entrenamiento en curso |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La diferencia fundamental es de madurez: los tres modelos de referencia son desplegables hoy en runtimes establecidos, mientras que AGILLM-8B no ofrece todavia ni un checkpoint convergido ni evaluaciones. El interes de AGILLM-8B es comparativo en el plano de la investigacion: explora 1 bit puro frente a los ~1,58 bits de BitNet b1.58.
+No se dispone de informacion sobre modelos comparables de la misma categoria (8B con pesos binarios) en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo inacabado: el autor declara explicitamente que el entrenamiento esta en curso y que los checkpoints tempranos no son modelos utiles. No debe desplegarse ni evaluarse como si lo fueran.
-- Ausencia total de evaluacion: no hay benchmarks, no hay evaluacion cualitativa y no hay validacion externa. El repositorio registra 0 descargas y 0 likes.
-- Licencia ambigua: la etiqueta es `license: other` sin texto de licencia en la model card. Sin condiciones explicitas, no puede asumirse permiso para uso comercial ni para redistribucion; en caso de interes habria que contactar con el autor.
-- Riesgo de alucinacion: no evaluable sin un checkpoint funcional. En modelos con cuantizacion extrema, la perdida de capacidad de modelado suele agravarse en tareas de conocimiento factual y razonamiento largo.
-- Sesgos: el entrenamiento sobre FineWeb-Edu, un corpus filtrado por criterio educativo y mayoritariamente en ingles, probablemente hereda sus sesgos de dominio, registro y cobertura geografica. No se ha publicado ningun analisis de sesgo.
-- Idiomas: no se declara ninguna lista de idiomas soportados. Aunque el tokenizer DeepSeek tiene un vocabulario amplio (129.280 entradas), el rendimiento fuera del ingles es desconocido.
-- Contexto no documentado: se desconoce la ventana de contexto, lo que impide planificar aplicaciones de contexto largo, RAG o conversacion multi-turno.
-- Sin soporte de inferencia: no existen kernels publicados ni integracion con vLLM, llama.cpp, Ollama o TGI. Cualquier uso requiere implementar la carga y el desempaquetado de los pesos.
-- Procedencia del autor: el modelo lo publica una cuenta de usuario individual, no una institucion o laboratorio con historial verificable.
-- Repositorio pesado: 17,6 GB, con multiples checkpoints `.pt` que exigen PyTorch y espacio en disco considerable para quien quiera reproducir el entrenamiento.
-- Fechas del repositorio: la creacion figura como 2026-10-10, lo que conviene verificar antes de citar el modelo en cualquier trabajo.
+- Modelo en entrenamiento: la model card advierte que los checkpoints tempranos no son modelos utiles; no debe emplearse en produccion.
+- Sesgos conocidos: no documentados; el entrenamiento sobre FineWeb-Edu puede heredar sesgos del corpus web filtrado, pero no se aportan analisis al respecto.
+- Riesgo de alucinacion: no evaluado; al no existir benchmarks ni evaluaciones de calidad, se desconoce su comportamiento.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan declarados.
+- Licencia "other": las condiciones de uso comercial no estan detalladas en la informacion disponible; es necesario consultar el texto completo de la licencia antes de cualquier uso.
+- Formato de pesos propietario: el empaquetado a 1 bit en .pt requiere tooling especifico del repositorio (trainers/) para su carga; no hay garantia de compatibilidad con ecosistemas estandar.
+- Tamano del repositorio: 731,9 GB, lo que implica costes de almacenamiento y descarga considerables si se clona completo.
+- Sin pipeline declarado ni descargas ni likes: la ausencia de validacion por parte de la comunidad reduce la confianza en su calidad actual.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MarxistLeninist/AGILLM-8B
-- Archivos del repositorio: https://huggingface.co/MarxistLeninist/AGILLM-8B/tree/main
-- Dataset citado en la model card (FineWeb-Edu): https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- No se han encontrado en la busqueda web articulos, papers, blogs, repositorios ni demos adicionales asociados a este modelo.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

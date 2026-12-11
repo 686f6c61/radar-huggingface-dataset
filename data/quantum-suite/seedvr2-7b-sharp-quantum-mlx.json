@@ -5,7 +5,7 @@
   "author": "quantum-suite",
   "url": "https://huggingface.co/quantum-suite/SeedVR2-7B-Sharp-Quantum-MLX",
   "created_at": "2026-12-05T14:07:15.000Z",
-  "updated_at": "2026-12-06T08:27:14.000Z",
+  "updated_at": "2026-12-10T13:59:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "video-to-video",

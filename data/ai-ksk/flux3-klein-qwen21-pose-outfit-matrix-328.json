@@ -35,16 +35,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI-KSK｜AI Models & ComfyUI Workflow Lab",
-      "url": "https://aiksk.cc/en/",
-      "snippet": "AI-KSK tests AI image and video models, then organizes ComfyUI workflows, tutorials, online apps, and creator tools."
-    },
-    {
-      "title": "Welcome FLUX.3 Image Klein in Diffusers - Hugging Face",
-      "url": "https://huggingface.co/blog/flux-3",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

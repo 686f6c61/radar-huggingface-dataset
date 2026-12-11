@@ -38,16 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AiArtLab",
-      "url": "https://aiartlab.org/",
-      "snippet": "aiartlab We’re the Small Team of Entusiasts - GPU hobos training cutting-edge AI models on our own dime/time and with community support. 🎨 Our Mission Creating free, compact, and fast AI models that can be trained on consumer hardware. 🚀 Featured Projects Simple Diffusion (SDXS) XS Size, Excess Quality SDXS - Our flagship 1.6B parameter model Fast: 1-3 seconds per image generation ..."
-    },
-    {
-      "title": "AiArtLab (AiArtLab) – Models - Hugging Face",
-      "url": "https://huggingface.co/AiArtLab/models",
-      "snippet": "AI & ML interests We're deeply intrigued by Diffusion and Large Language models"
-    }
-  ]
+  "sources": []
 }

@@ -2,95 +2,92 @@
 
 ## Resumen
 
-EngramEdit-LongCat-Flash-Lite-MQuAKE-3K es un checkpoint de edicion de conocimiento publicado por ModalityDance sobre el modelo base meituan-longcat/LongCat-Flash-Lite. No es un modelo completo, sino un conjunto de actualizaciones de memoria condicional entrenadas para aplicar los cambios factuales especificados por 3.000 casos del benchmark MQuAKE. Se carga junto al modelo base mediante el codigo de EngramEdit, sin necesidad de reentrenar ni modificar el backbone Transformer.
+EngramEdit-LongCat-Flash-Lite-MQuAKE-3K es un checkpoint de edición de conocimiento factual construido sobre el modelo base LongCat-Flash-Lite de Meituan. Lo desarrolla el equipo ModalityDance y aplica la técnica EngramEdit, descrita en el paper arXiv:2610.10533, que permite actualizar conocimiento en un LLM mediante memoria condicional (embeddings de n-gramas aprendidos) sin modificar los pesos del backbone Transformer. El checkpoint concreto recoge las ediciones factuales especificadas por 3.000 casos del benchmark MQuAKE.
 
-La innovacion que propone EngramEdit es desacoplar la actualizacion de conocimiento: en lugar de editar los pesos del Transformer, se actualizan unas embeddings de n-gramas aprendidas (memoria condicional) que participan en el computo del modelo. De este modo, los hechos revisados siguen siendo utilizables en expresiones alternativas y en razonamiento multi-salto, mientras que el conocimiento no relacionado y las capacidades generales se conservan en gran medida.
+El problema que resuelve es la actualización desacoplada de hechos: en lugar de reentrenar o aplicar ediciones locales sobre las matrices de atención o MLP (lo que degrada capacidades generales y generaliza mal a reformulaciones), EngramEdit entrena únicamente los embeddings de memoria condicional. Los hechos revisados siguen siendo utilizables en expresiones distintas y en razonamiento multi-hop, mientras que el conocimiento no relacionado y las capacidades generales se preservan en gran medida.
 
-El repositorio ocupa aproximadamente 0,1 GB y contiene el archivo engramedit_state.pt, que representa unicamente las actualizaciones de memoria aprendidas. La relevancia actual radica en que ofrece un mecanismo reproducible de edicion factual evaluable sobre un benchmark establecido (MQuAKE), con licencia MIT para el checkpoint, aunque el modelo base se distribuye por separado bajo su propia licencia. El pipeline declarado es text-generation.
+Es relevante para investigadores en edición de conocimiento, pipelines de corrección factual en producción y evaluación de memorización condicional. El repositorio pesa 0,1 GB y contiene únicamente las actualizaciones de memoria aprendidas (`engramedit_state.pt`), que deben cargarse junto al modelo base mediante el código del proyecto. La licencia del checkpoint es MIT; el modelo base se distribuye por separado bajo su propia licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone Transformer del modelo base LongCat-Flash-Lite (sin modificar) mas memoria condicional de embeddings de n-gramas (Engram) sobre la que actua EngramEdit |
-| Parametros totales | no disponible (el checkpoint contiene solo las actualizaciones de memoria condicional; el recuento depende del modelo base) |
+| Arquitectura | Transformer con memoria condicional (embeddings de n-gramas aprendidos) sobre LongCat-Flash-Lite; el checkpoint solo contiene las actualizaciones de memoria |
+| Parametros totales | no disponible (el repositorio pesa 0,1 GB y contiene solo el estado de memoria condicional; los parametros del modelo base no se detallan en la informacion proporcionada) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (el ejemplo de uso carga el modelo base en bfloat16) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (checkpoint); el modelo base LongCat-Flash-Lite se distribuye bajo su propia licencia |
-| Formato de pesos | engramedit_state.pt (PyTorch); el modelo base se descarga aparte |
+| Licencia | MIT (checkpoint); el modelo base tiene su propia licencia |
+| Formato de pesos | PyTorch (`engramedit_state.pt`) junto con los pesos del modelo base |
 
 ## Arquitectura y entrenamiento
 
-EngramEdit parte de la idea de memoria condicional: un LLM puede ampliar su capacidad mediante embeddings de n-gramas aprendidas que participan en su computo. Sobre esa base, el metodo permite actualizaciones de conocimiento desacopladas, modificando esas embeddings mientras el backbone Transformer permanece fijo. El resultado de este repositorio es el estado entrenado para aplicar las ediciones factuales de 3.000 casos de MQuAKE sobre LongCat-Flash-Lite.
+EngramEdit parte de LongCat-Flash-Lite y añade memoria condicional: un conjunto de embeddings de n-gramas aprendidos que participan en el cómputo del modelo. Durante el entrenamiento de la edición se congela el backbone Transformer y se optimizan únicamente estas memorias condicionales. El checkpoint MQuAKE-3K corresponde a las ediciones factuales derivadas de 3.000 casos de MQuAKE, un benchmark de edición de conocimiento multi-hop en el que cada caso puede especificar varias ediciones factuales.
 
-El checkpoint entregado (engramedit_state.pt) contiene exclusivamente las actualizaciones de memoria condicional aprendidas, no los pesos del modelo base. El uso previsto consiste en cargar el modelo base LongCat-Flash-Lite y, a continuacion, aplicar el checkpoint con la funcion prepare_engramedit_model del repositorio de codigo. Segun la model card, no se requiere edicion adicional, generacion de expresiones ni preparacion de cache de frecuencias. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esa información no está disponible en el material proporcionado. La innovación técnica destacable es el desacoplamiento entre la actualización de hechos y los pesos del Transformer, que según los autores mantiene el conocimiento no relacionado y las capacidades generales, y permite que los hechos revisados se generalicen a distintas formulaciones y a cadenas de razonamiento multi-hop. Los objetivos contrafactuales del benchmark son ediciones de evaluación, no afirmaciones sobre hechos del mundo real.
 
 ## Capacidades
 
-- Edicion factual desacoplada: aplica cambios de hechos concretos definidos por los casos de MQuAKE sin modificar los pesos del Transformer.
-- Generalizacion de la edicion: los hechos revisados permanecen utilizables bajo distintas expresiones, segun la model card.
-- Razonamiento multi-salto: el repositorio incluye evaluacion multi-hop para comprobar la propagacion de los hechos editados.
-- Preservacion de conocimiento: se busca conservar en gran medida el conocimiento no relacionado y las capacidades generales del modelo base.
-- Generacion de texto: pipeline declarado text-generation.
-- Tool calling, function calling, agentes y modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Edición de conocimiento factual: incorpora las ediciones de 3.000 casos MQuAKE sobre el modelo base sin reentrenar el backbone.
+- Generalización a reformulaciones: los hechos revisados permanecen utilizables bajo expresiones distintas de la original, según la descripción del método.
+- Razonamiento multi-hop: el repositorio incluye evaluación multi-hop y el método está diseñado para que los hechos editados participen en cadenas de razonamiento.
+- Preservación de conocimiento no relacionado y de capacidades generales del modelo base, de acuerdo con la model card.
+- Generación de texto (pipeline `text-generation`), heredada de LongCat-Flash-Lite.
+- Carga desacoplada: no requiere generación de expresiones, edición adicional ni preparación de caché de frecuencias para usar el checkpoint.
+- Capacidades específicas del modelo base (tool calling, agentes, visión, modo thinking): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion en edicion de conocimiento: cargar el checkpoint sobre LongCat-Flash-Lite y evaluar como se comporta el modelo ante los 3.000 casos de MQuAKE, comparando respuestas antes y despues de aplicar las actualizaciones.
-- Evaluacion de metodos de edicion factual: usar este checkpoint como linea base reproducible frente a otras tecnicas (por ejemplo, edicion de pesos) sobre el mismo benchmark.
-- Pruebas de generalizacion de ediciones: formular el mismo hecho editado con distintas expresiones para comprobar si la edicion se mantiene, aprovechando la memoria condicional de n-gramas.
-- Validacion de razonamiento multi-salto: ejecutar la evaluacion multi-hop incluida en el repositorio para verificar si un hecho editado se propaga correctamente en cadenas de inferencia.
-- Estudio de preservacion de capacidades: medir si el rendimiento general del modelo base se degrada tras aplicar las ediciones, dado que el backbone permanece fijo.
-- Reproducibilidad de experimentos: usar los tres checkpoints publicados (CounterFact 2K, ZsRE 2K y MQuAKE 3K) para comparar el comportamiento de EngramEdit entre distintos conjuntos de ediciones.
-- Desarrollo de pipelines de edicion de conocimiento en produccion: integrar la carga del estado de memoria condicional en un flujo de despliegue que aplique actualizaciones factuales sin reentrenar, siempre que el caso de uso lo justifique.
+- Corrección factual en producción sin reentrenamiento: cargar `engramedit_state.pt` junto a LongCat-Flash-Lite permite actualizar hechos concretos (por ejemplo, nacionalidades o cargos) manteniendo fijo el backbone, lo que reduce el coste y el riesgo de degradar el modelo frente a un fine-tuning completo.
+- Investigación en edición de conocimiento: reproducir los resultados de MQuAKE-3K con el código del repositorio GitHub para comparar EngramEdit con métodos de edición locales (ROME, MEMIT y similares) sobre el mismo modelo base.
+- Evaluación de generalización multi-hop: usar la evaluación multi-hop incluida para medir si un hecho editado se recupera correctamente tras cadenas de inferencia de varios saltos, un escenario crítico en bases de conocimiento corporativas.
+- Auditoría de memorización condicional: analizar qué hechos absorben las memorias de n-gramas y cuáles no, útil para estudiar los límites de la memoria condicional como mecanismo de actualización.
+- Mantenimiento de asistentes con conocimiento cambiante: en dominios donde los hechos caducan (legislación, precios, cargos institucionales), aplicar ediciones puntuales mediante checkpoints EngramEdit en lugar de reconstruir el modelo.
+- Comparación entre benchmarks de edición: junto con los checkpoints CounterFact-2K y ZsRE-2K del mismo proyecto, permite estudiar el comportamiento del método en tres familias de edición (contrafactual, zero-shot y multi-hop) con el mismo backbone.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la sección de evaluación del repositorio GitHub y al paper arXiv:2610.10533, pero no incluye cifras en el material proporcionado.
 
 ## Requisitos de hardware
 
-- El checkpoint en si ocupa aproximadamente 0,1 GB, por lo que el almacenamiento adicional es minimo; los requisitos reales de VRAM dependen del modelo base LongCat-Flash-Lite, cuyas especificaciones no estan disponibles en la informacion proporcionada.
-- El ejemplo de uso carga el modelo base en bfloat16, lo que condiciona la memoria necesaria en funcion del tamano del backbone.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible; depende del modelo base.
-- Opciones de despliegue: el flujo documentado usa el cargador load_model del repositorio de EngramEdit junto con la libreria transformers; compatibilidad con vLLM, llama.cpp, Ollama o TGI no esta confirmada.
-- Latencia y throughput estimados: no disponible.
+- VRAM para el checkpoint: el repositorio ocupa 0,1 GB, por lo que el estado de memoria condicional añade una huella mínima sobre el modelo base.
+- VRAM para inferencia: depende enteramente de LongCat-Flash-Lite, cuyos parámetros y tamaño no se detallan en la información proporcionada; no es posible estimar la VRAM total sin esos datos.
+- GPU recomendadas: no disponible para el modelo base; el ejemplo de uso carga el modelo en bfloat16, lo que exige GPU con soporte BF16 (A100, H100, RTX 4090 o superiores) si el tamaño del backbone lo permite.
+- GPU de consumo: no disponible; depende del tamaño del modelo base.
+- Despliegue: el flujo documentado usa el repositorio de código de EngramEdit con PyTorch y `transformers` (carga mediante `load_model` y `prepare_engramedit_model`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Base | Casos de edicion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EngramEdit-LongCat-Flash-Lite-MQuAKE-3K | Checkpoint de memoria condicional | LongCat-Flash-Lite | 3.000 (MQuAKE) | MIT (checkpoint) | Hugging Face |
-| EngramEdit-LongCat-Flash-Lite-MCF-2K | Checkpoint de memoria condicional | LongCat-Flash-Lite | 2.000 (CounterFact) | MIT (checkpoint) | Hugging Face |
-| EngramEdit-LongCat-Flash-Lite-ZsRE-2K | Checkpoint de memoria condicional | LongCat-Flash-Lite | 2.000 (ZsRE) | MIT (checkpoint) | Hugging Face |
+| EngramEdit-LongCat-Flash-Lite-MQuAKE-3K | Checkpoint de edicion (memoria condicional) | LongCat-Flash-Lite | 3.000 (MQuAKE) | MIT (checkpoint) | Hugging Face |
+| EngramEdit-LongCat-Flash-Lite-MCF-2K | Checkpoint de edicion (memoria condicional) | LongCat-Flash-Lite | 2.000 (CounterFact) | MIT (checkpoint) | Hugging Face |
+| EngramEdit-LongCat-Flash-Lite-ZsRE-2K | Checkpoint de edicion (memoria condicional) | LongCat-Flash-Lite | 2.000 (ZsRE) | MIT (checkpoint) | Hugging Face |
 
-No se dispone de datos de parametros, contexto ni rendimiento del modelo base LongCat-Flash-Lite ni de alternativas comparables en la informacion proporcionada.
+No se dispone de datos de rendimiento comparado con métodos de edición alternativos (ROME, MEMIT u otros) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los objetivos contrafactuales de MQuAKE son ediciones de benchmark, no afirmaciones sobre hechos del mundo real; no deben interpretarse como informacion factual.
-- El checkpoint no es un modelo autonomo: requiere cargar previamente el modelo base LongCat-Flash-Lite y usar el codigo de EngramEdit.
-- Los ejemplos de salida que aparecen en la model card (respuestas antes y despues) se marcan como ilustrativos, no como salidas registradas del checkpoint.
-- Sesgos conocidos: no disponible en la informacion proporcionada; el modelo hereda los sesgos del modelo base.
-- Riesgo de alucinacion: no evaluado en la informacion disponible.
-- Limitaciones de contexto o idioma: no disponible; dependen del modelo base.
-- Restricciones de licencia: el checkpoint es MIT, pero el modelo base se distribuye bajo su propia licencia, que debe revisarse por separado antes de un uso comercial.
-- Uso en produccion: no hay datos publicos de latencia, throughput ni estabilidad, y la compatibilidad con servidores de inferencia habituales no esta confirmada.
-- Trazabilidad: el repositorio tiene 0 descargas y 0 likes, sin senales de adopcion; conviene validar los resultados de forma independiente.
+- Los objetivos contrafactuales de MQuAKE son ediciones de benchmark, no afirmaciones sobre hechos reales; el modelo editado puede responder con información deliberadamente falsa fuera del contexto de evaluación.
+- El checkpoint solo contiene las actualizaciones de memoria; sin cargar LongCat-Flash-Lite no es funcional, y hereda todas las limitaciones, sesgos y riesgos de alucinación del modelo base, que no se documentan en la información disponible.
+- No se especifican los idiomas cubiertos por las ediciones ni por el modelo base; el soporte multilingüe es desconocido.
+- La generalización a expresiones y a multi-hop se afirma en la model card, pero no se aportan cifras verificables en el material proporcionado.
+- La licencia MIT cubre el checkpoint, pero el uso comercial requiere revisar por separado la licencia del modelo base LongCat-Flash-Lite.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria todavía muy limitada.
+- No se documentan requisitos de hardware, cuantizaciones ni integraciones con servidores de inferencia de alto rendimiento, lo que complica su despliegue en producción.
 
 ## Enlaces
 
-- Hugging Face (checkpoint): https://huggingface.co/ModalityDance/EngramEdit-LongCat-Flash-Lite-MQuAKE-3K
-- Modelo base: https://huggingface.co/meituan-longcat/LongCat-Flash-Lite
-- Pagina del proyecto: https://modalitydance.github.io/EngramEdit/
-- GitHub: https://github.com/ModalityDance/EngramEdit
+- Modelo en Hugging Face: https://huggingface.co/ModalityDance/EngramEdit-LongCat-Flash-Lite-MQuAKE-3K
+- Paper (arXiv): https://arxiv.org/abs/2610.10533
+- Página del paper en Hugging Face: https://huggingface.co/papers/2610.10533
+- Página del proyecto: https://modalitydance.github.io/EngramEdit/
+- Repositorio GitHub: https://github.com/ModalityDance/EngramEdit
 - Ejemplo de uso: https://github.com/ModalityDance/EngramEdit#usage-example
-- Evaluacion: https://github.com/ModalityDance/EngramEdit#direct-evaluation
-- Checkpoint CounterFact 2K: https://huggingface.co/ModalityDance/EngramEdit-LongCat-Flash-Lite-MCF-2K
-- Checkpoint ZsRE 2K: https://huggingface.co/ModalityDance/EngramEdit-LongCat-Flash-Lite-ZsRE-2K
-- Licencia del codigo: https://github.com/ModalityDance/EngramEdit/blob/main/LICENSE
-- Paper y Hugging Face Paper: enlaces marcados como "#" en la model card, no disponibles.
+- Evaluación: https://github.com/ModalityDance/EngramEdit#direct-evaluation
+- Checkpoint CounterFact-2K: https://huggingface.co/ModalityDance/EngramEdit-LongCat-Flash-Lite-MCF-2K
+- Checkpoint ZsRE-2K: https://huggingface.co/ModalityDance/EngramEdit-LongCat-Flash-Lite-ZsRE-2K
+- Modelo base LongCat-Flash-Lite: https://huggingface.co/meituan-longcat/LongCat-Flash-Lite

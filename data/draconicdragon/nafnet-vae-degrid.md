@@ -2,80 +2,89 @@
 
 ## Resumen
 
-NAFNet-VAE-DeGrid es un modelo de restauración de imágenes basado en NAFNet-small, desarrollado por DraconicDragon, diseñado específicamente para eliminar o mitigar los artefactos de cuadrícula (grid artifacts) que introduce el VAE de Qwen/Wan en imágenes generadas por modelos de difusión. El modelo produce un residual que debe sumarse a la imagen original para obtener la imagen corregida, y se ha entrenado con pares de imágenes donde la versión corrupta se obtiene pasando la imagen por un encode-decode del VAE de Qwen.
+NAFNet-VAE-DeGrid es un modelo de restauración de imagen de tipo image-to-image desarrollado por el usuario DraconicDragon y publicado en Hugging Face bajo licencia Apache 2.0. Su propósito es muy concreto: eliminar o mitigar el patrón de rejilla (grid artifact) que introducen los VAE de Qwen y Wan al codificar y decodificar imágenes dentro de pipelines de difusión. Se basa en NAFNet-small, una arquitectura de restauración de imágenes sin mecanismos de atención no lineal, adaptada aquí a una tarea de eliminación de artefactos periódicos.
 
-La relevancia actual de este modelo radica en que los VAE de modelos como Qwen o Wan 2.1 generan un patrón de cuadrícula visible en las imágenes sintetizadas, especialmente en zonas de sombras o degradados. NAFNet-VAE-DeGrid ofrece una solución ligera y específica para este problema, complementaria a enfoques como el shader Nyquist Notch, con la ventaja de ser un modelo entrenado que puede integrarse en flujos de trabajo de ComfyUI sin necesidad de nodos personalizados (aunque estos amplían sus capacidades).
+El modelo no genera imágenes ni comprende lenguaje: es un componente de posprocesado pensado para insertarse en flujos de trabajo de ComfyUI o en pipelines propios de PyTorch. Su relevancia práctica radica en que los artefactos de rejilla del VAE degradan visiblemente la calidad final de las imágenes generadas, y este modelo ofrece una alternativa aprendida a los filtros clásicos tipo notch en el dominio de la frecuencia, con la ventaja de preservar mejor el detalle fino.
 
-El modelo se distribuye bajo licencia Apache 2.0, tiene un tamaño de repositorio de 0.5 GB e incluye dos checkpoints: uno de 100k pasos (preentrenamiento) y otro de 30k pasos (ajuste fino). Está pensado principalmente para ilustraciones y arte de estilo anime, aunque también funciona con imágenes realistas aunque con rendimiento incierto.
+El repositorio ocupa 0,5 GB e incluye checkpoints de PyTorch del preentrenamiento y de un ajuste fino posterior (v1.1). El modelo está entrenado exclusivamente con imágenes de pares sintéticos derivados de un VAE concreto, por lo que su ámbito de aplicación es estrecho y bien delimitado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NAFNet-small (Non-linear Activation Free Network) |
+| Arquitectura | NAFNet-small (red de restauración de imágenes basada en bloques NAFNet, sin atención no lineal) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (modelo de imagen, no textual) |
+| Tipos de cuantizacion | no disponible (checkpoints en FP16) |
+| Idiomas soportados | en (etiqueta declarada; el modelo no procesa texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (probablemente safetensors o pytorch) |
+| Formato de pesos | checkpoints de PyTorch (carpeta `train/`, pasos 100k y 30k) |
 
 ## Arquitectura y entrenamiento
 
-NAFNet (Non-linear Activation Free Network) es una arquitectura de restauración de imágenes que elimina las activaciones no lineales en los bloques convolucionales, simplificando el entrenamiento y mejorando el rendimiento en tareas como denoising, deblurring o super-resolución. La variante "small" reduce el número de canales y bloques respecto al modelo base, manteniendo un equilibrio entre calidad y coste computacional.
+NAFNet (Nonlinear Activation Free Network) es una familia de redes para restauración de imágenes que sustituye las funciones de activación no lineales tradicionales por operaciones más simples y un diseño de bloques con normalización y atención simplificada, lo que reduce coste computacional manteniendo calidad. En este caso se emplea la variante small, orientada a un uso ligero en entornos de consumo. El modelo opera como un predictor de residuo: no devuelve la imagen restaurada directamente, sino la corrección que debe sumarse a la imagen original.
 
-El entrenamiento se realizó en FP16 con mixed precision durante 100k pasos (preentrenamiento) y 30k pasos adicionales (ajuste fino), con un tamaño de parche de 256 píxeles y batch size 8, en una RTX 3060 de 12 GB, lo que supuso unas 19-20 horas. El dataset consistió en pares de imágenes de pinturas e ilustraciones, con énfasis en arte anime; la imagen corrupta se generaba pasando la imagen original por un encode-decode del VAE de Qwen. El modelo aprende a predecir el residual (diferencia entre imagen limpia y corrupta), que luego se suma a la entrada. Aunque se entrenó con artefactos de Qwen VAE, también funciona razonablemente con el VAE de Wan 2.1, aunque con resultados ligeramente inferiores.
-
-El ajuste fino de 30k pasos se realizó con un dataset más pequeño y filtrado (eliminando imágenes con grano de película intenso), lo que mejoró notablemente el rendimiento y eliminó un patrón repetitivo que aparecía en imágenes con muchos artefactos.
+El entrenamiento se realizó en FP16 con precisión mixta automática durante 100.000 pasos, con parches de 256 px y batch de 8, en una GPU RTX 3060 de 12 GB, con un coste aproximado de 19-20 horas. El dataset está formado por pares de imágenes: la verdad de referencia en PNG y su versión degradada, obtenida al pasar la referencia por un ciclo de codificación-decodificación del VAE de Qwen. La composición se centra en pinturas, ilustraciones y obra de temática anime. Posteriormente se entrenó un ajuste fino de 30.000 pasos (v1.1) con ajustes distintos y un subconjunto filtrado para eliminar la mayoría de imágenes con grano de película intenso, lo que según el autor mejora el resultado y reduce un patrón repetitivo que aparecía en imágenes con muchos artefactos. No se documenta el uso de RLHF ni de DPO, algo esperable en un modelo de restauración de imagen.
 
 ## Capacidades
 
-- Eliminación de artefactos de cuadrícula (grid artifacts) introducidos por el VAE de Qwen y Wan 2.1 en imágenes generadas por difusión.
-- Restauración de imágenes mediante predicción de residual: la salida del modelo es un mapa residual que debe sumarse a la imagen original.
-- Funciona con imágenes de ilustraciones y arte anime; rendimiento incierto con imágenes realistas.
-- Soporta modos de aplicación selectiva del residual: completo, solo píxeles oscuros o solo píxeles brillantes (mediante nodos custom de ComfyUI).
-- Integración con ComfyUI tanto con nodos nativos (limitado a píxeles oscuros) como con nodos custom que permiten control total del residual.
-- Capacidad de eliminar artefactos sin deformar la imagen original, similar o superior al shader Nyquist Notch.
+- Eliminación y mitigación de artefactos de rejilla introducidos por el VAE de Qwen en imágenes generadas.
+- Funcionamiento sobre salidas del VAE de Wan 2.1, aunque con rendimiento probablemente algo inferior al no haberse entrenado explícitamente con esos artefactos.
+- Predicción de residuo con control granular: modo completo (residuos positivos y negativos), solo píxeles oscuros (residuos positivos) o solo píxeles claros (residuos negativos).
+- Integración con ComfyUI mediante nodos nativos (`Load Upscale Model`, `Upscale Image (using Model)`, `Image Blend`) o mediante el paquete de nodos ComfyUI NAFNet Residual.
+- Parche de ComfyUI que permite usar el flujo estándar de upscale aplicando el residuo de forma automática, con modos seleccionables y opción de desactivación.
+- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de texto, audio o vídeo.
+- No imita ni reproduce grano de película: tiende a promediar, suavizar o difuminar ese tipo de textura.
 
 ## Casos de uso
 
-- Post-procesado de imágenes generadas por modelos de difusión que usan VAE de Qwen o Wan: el modelo se aplica a la imagen final para eliminar la cuadrícula visible, mejorando la calidad percibida sin alterar la composición.
-- Flujos de trabajo de ComfyUI para generación de anime: se integra como un paso de upscale/restauración después del decode del VAE, usando los nodos nativos o el paquete custom NAFNet Residual.
-- Limpieza de artefactos en lotes de imágenes generadas automáticamente: al ser un modelo ligero (entrenado en una RTX 3060), puede ejecutarse en GPU consumer para procesar múltiples imágenes en pipelines de producción.
-- Mejora de calidad en herramientas de edición de imágenes que utilicen VAE de Qwen/Wan: el residual puede aplicarse de forma selectiva (solo píxeles oscuros o brillantes) para ajustar el nivel de corrección según el caso.
-- Sustitución del shader Nyquist Notch en entornos donde se prefiera un enfoque basado en aprendizaje automático: el modelo ofrece resultados visualmente similares o mejores, con la ventaja de no requerir ajustes manuales de parámetros.
-- Investigación sobre restauración de artefactos específicos de VAE: el modelo sirve como punto de partida para experimentar con datasets más amplios o arquitecturas alternativas, ya que el código de entrenamiento está disponible en GitHub.
+- Posprocesado de imágenes generadas con modelos que usan el VAE de Qwen: aplicar el modelo tras la decodificación del VAE para eliminar la rejilla visible antes de entregar la imagen final al usuario.
+- Limpieza de lotes en producción de ilustración y anime: integrar el modelo como paso fijo al final de un pipeline de generación por lotes, donde el artefacto de rejilla aparece de forma sistemática y uniforme en todas las salidas.
+- Sustitución del filtro notch en el dominio de la frecuencia: emplear el modelo en lugar de shaders tipo Nyquist Notch cuando se busca preservar mejor el detalle fino en zonas de textura compleja, como hojas, pelo o telas.
+- Restauración selectiva de zonas oscuras o claras: usar los modos "Dark Pixels Mainly" o "Bright Pixels Mainly" para corregir únicamente uno de los dos tipos de artefacto cuando el otro aporta información útil a la imagen.
+- Flujos de trabajo en ComfyUI para artistas: incorporar el nodo NAFNet Residual en grafos existentes sin rehacer el pipeline, aplicando el residuo de forma automática sobre el resultado del upscale.
+- Investigación sobre artefactos de VAE: utilizar los checkpoints y el código de entrenamiento publicados para reproducir el experimento, analizar la naturaleza del artefacto de rejilla o entrenar variantes sobre otros VAE.
+- Preprocesado antes de etapas de escalado o edición: limpiar la rejilla antes de aplicar upscalers o modelos de edición que podrían amplificar el patrón periódico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor proporciona una comparación visual en la carpeta `assets` del repositorio, pero no hay métricas cuantitativas (PSNR, SSIM, etc.) ni comparaciones numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente incluye comparaciones visuales cualitativas en la carpeta `assets` del repositorio, sin métricas cuantitativas como PSNR, SSIM o LPIPS.
 
 ## Requisitos de hardware
 
-- Inferencia ligera: el modelo es pequeño (repo de 0.5 GB) y se entrenó en una RTX 3060 de 12 GB, por lo que puede ejecutarse en cualquier GPU consumer con al menos 4-6 GB de VRAM.
-- GPU recomendada: cualquier GPU NVIDIA con soporte CUDA (RTX 20 series en adelante). Para entrenamiento se usó una RTX 3060 12GB, pero la inferencia es mucho menos exigente.
-- No se requieren GPUs de datacenter (A100, H100) para uso práctico.
-- Opciones de despliegue: ComfyUI (con nodos nativos o el paquete custom), o mediante código Python con PyTorch. No se menciona soporte para vLLM, llama.cpp u otras herramientas de inferencia, ya que es un modelo de imagen y no de texto.
-- Latencia y throughput estimados: no disponibles, pero al ser un modelo pequeño y convolucional, se espera que la inferencia sea rápida (del orden de decenas de milisegundos por imagen en GPU moderna).
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (0,5 GB) y la arquitectura NAFNet-small, la huella debería ser inferior a 2 GB en FP16, aunque el dato no está confirmado por el autor.
+- GPU de entrenamiento documentada: RTX 3060 de 12 GB, con parches de 256 px y batch de 8.
+- Cabe en GPU de consumo: sí, con alta probabilidad en cualquier GPU con 4 GB o más de VRAM, dado el tamaño reducido del modelo.
+- GPU recomendadas: no hay recomendaciones oficiales; cualquier GPU moderna de consumo es suficiente para inferencia.
+- Opciones de despliegue: ComfyUI (nodos nativos o paquete ComfyUI NAFNet Residual), PyTorch directo con los checkpoints de `train/`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de imagen de este tipo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos directamente comparables en la misma tarea (eliminación de artefactos de VAE). El autor menciona el shader Nyquist Notch como alternativa clásica, pero no es un modelo de ML. Otros modelos de restauración genéricos (SwinIR, Restormer) podrían aplicarse, pero no están especializados en este tipo de artefacto y no se han comparado públicamente. Por tanto, la comparativa no está disponible.
+| Modelo | Tipo | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NAFNet-VAE-DeGrid | NAFNet-small con predicción de residuo | Eliminación de rejilla de VAE de Qwen/Wan | Apache 2.0 | Hugging Face, checkpoints PyTorch |
+| Nyquist Notch shader | Filtro en dominio de frecuencia | Eliminación de rejilla mediante notch filtering | no disponible | Implementaciones en shaders y ComfyUI |
+| NAFNet original (Megvii) | NAFNet completo | Restauración general (desenfoque, ruido, superresolución) | no disponible en la información | Repositorio GitHub de Megvii Research |
+
+La comparación cuantitativa con alternativas no está disponible. La referencia más directa es el shader Nyquist Notch, que el propio autor cita como objetivo de rendimiento a igualar o superar, pero no se aportan métricas que permitan una comparación objetiva.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado principalmente con ilustraciones y arte anime; su rendimiento con imágenes realistas es incierto y podría degradar la calidad.
-- No puede replicar el grano de película; tiende a suavizarlo o difuminarlo, lo que puede ser un problema en imágenes que contienen texturas granulosas.
-- Solo está entrenado para corregir los artefactos introducidos por el VAE de Qwen/Wan; no elimina otro tipo de ruido o artefactos generados por el modelo de difusión.
-- La salida es un residual que debe sumarse a la imagen original; si se usa incorrectamente (sin sumar), la imagen resultante será incorrecta.
-- Con ComfyUI nativo, el modelo solo puede aplicar la corrección de píxeles oscuros (los residuales positivos), perdiendo parte de su capacidad; para un uso completo se requieren nodos custom.
-- El ajuste fino (30k) mejora el rendimiento pero aún puede presentar patrones repetitivos en imágenes con muchos artefactos, según el autor.
-- Licencia Apache 2.0 permite uso comercial, pero no se garantiza la ausencia de sesgos o artefactos en dominios no entrenados.
+- Ámbito de entrenamiento muy estrecho: solo se entrenó con artefactos del VAE de Qwen; no se entrenó con el VAE de Qwen 2.1 ni con el de Wan 2.2, y el autor duda de que funcione con ellos.
+- El modelo solo corrige lo que el VAE modifica; no elimina ruido adicional generado por el modelo de difusión.
+- No reproduce grano de película y tiende a suavizarlo o difuminarlo, lo que puede eliminar textura deseada en imágenes con grano intencionado.
+- Rendimiento en imágenes fotorrealistas no verificado: el dataset se centra en ilustración y anime.
+- El modo nativo de ComfyUI recorta los valores del modelo al rango de imagen, de modo que solo se aplican los residuos positivos; para control completo es necesario el paquete de nodos externo.
+- El autor describe el proyecto como "quick and dirty", entrenado sin experiencia previa, lo que sugiere ausencia de validación sistemática.
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de introducir artefactos o alteraciones no deseadas en zonas sin rejilla.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los componentes de terceros (NAFNet, ComfyUI) empleados en el flujo.
+- Sin métricas publicadas de calidad ni comparaciones cuantitativas, lo que dificulta evaluar su idoneidad en producción frente a alternativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DraconicDragon/NAFNet-VAE-DeGrid
 - Repositorio NAFNet original (Megvii Research): https://github.com/megvii-research/nafnet
-- Nodos custom para ComfyUI: https://github.com/DraconicDragon/ComfyUI-NAFNet-Residual
-- Código de entrenamiento (NAFNet-c): https://github.com/DraconicDragon/NAFNet-c
+- Paquete de nodos ComfyUI NAFNet Residual: https://github.com/DraconicDragon/ComfyUI-NAFNet-Residual
+- Código de entrenamiento: https://github.com/DraconicDragon/NAFNet-c

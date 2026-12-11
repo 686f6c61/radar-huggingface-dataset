@@ -2,112 +2,119 @@
 
 ## Resumen
 
-ColdVoice Rewrite v3 (9B) es un adaptador LoRA publicado por Coldstack para el modelo base Qwen/Qwen3.5-9B, orientado a reescritura de texto: convierte borradores generados por IA, rígidos y repetitivos, en prosa humana más natural, preservando hechos y cifras exactas. Se distribuye en formato GGUF para su uso con llama.cpp y está publicado bajo licencia Apache 2.0.
+ColdVoice Rewrite v3 (9B) es un adaptador LoRA de 64,5 MB publicado por Coldstack bajo licencia Apache 2.0, disenado para reescribir borradores generados por IA y convertirlos en prosa humana natural, preservando hechos y cifras exactas. Se aplica sobre el modelo base Qwen/Qwen3.5-9B y se distribuye en formato GGUF para su uso con llama.cpp, lo que permite ejecutarlo en hardware de consumo con cuantizacion Q4_K_M o superior.
 
-El adaptador es deliberadamente pequeño (64,5 MB según la model card; el repositorio ocupa 0,1 GB y los safetensors declarados suman 32.243.712 parámetros, un desajuste que conviene verificar antes de usarlo en producción). Se entrena exclusivamente con prosa humana de licencia abierta anterior a 2022, sin solapamiento con los escenarios de evaluación ni con datos privados.
+El adaptador se entrena exclusivamente con prosa humana escrita antes de 2022 y con licencia abierta (ensayos largos, periodismo, libros, escritura tecnica y textos breves), sin solapamiento con los escenarios de evaluacion ni con datos privados de usuarios. Su propuesta de valor es reducir los patrones tipicos de texto generado por IA (plantillas, muletillas, ritmo uniforme) manteniendo la fidelidad semantica del original.
 
-Su relevancia actual radica en la evaluación que el autor presenta contra The Slop Index, un conjunto de 112 escenarios que mide "slop" o marcas de texto generado por IA, y contra un benchmark propio de reescritura con cinco detectores de IA. El modelo está pensado para inglés y para flujos de edición de texto, no como modelo generalista.
+La relevancia del modelo radica en su posicion en The Slop Index, un banco de pruebas deterministico de 560 salidas donde obtiene la puntuacion global mas baja (10,5) frente a modelos frontera como Opus 5.5 (36,7) o Sonnet 5.5 (37,3). Conviene senalar que los datos de parametros del repositorio (32,2 millones en safetensors) corresponden al adaptador LoRA, no al modelo base completo de 9B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer Qwen/Qwen3.5-9B |
-| Parametros totales | 32.243.712 (safetensors declarados); adaptador de 64,5 MB |
+| Arquitectura | LoRA sobre transformer decoder-only (base Qwen3.5-9B) |
+| Parametros totales | 32.243.712 (adaptador LoRA); modelo base de 9B no disponible en detalle |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-9B) |
-| Tipos de cuantizacion | GGUF, requiere base en Q4_K_M o superior |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (adaptador para llama.cpp); safetensors declarados en el repo |
+| Tipos de cuantizacion | GGUF Q4_K_M o superior (requisito del autor) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF, LoRA (safetensors para el adaptador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA que se aplica sobre Qwen/Qwen3.5-9B, un transformer denso. No se especifican en la información disponible el rango del LoRA, los módulos objetivo ni los hiperparámetros de entrenamiento. El adaptador se carga en tiempo de inferencia mediante `llama-server` con el flag `--lora`, sobre una cuantización GGUF Q4_K_M o superior del modelo base.
+El modelo es un adaptador LoRA de bajo rango (64,5 MB) que se acopla al transformer decoder-only Qwen3.5-9B. No introduce cambios arquitectonicos en el modelo base: la innovacion reside en el ajuste fino supervisado sobre prosa humana pre-2022 de licencia abierta, con especial enfasis en eliminar patrones de "slop" (plantillas repetitivas, conectores genericos, ritmo uniforme). El autor declara cero solapamiento entre el dataset de entrenamiento y los escenarios de The Slop Index, cero solapamiento con el benchmark de 33 textos de diciembre de 2026, cero recompensa por evadir detectores de IA y cero datos privados.
 
-El entrenamiento se realizó estrictamente con prosa humana escrita de licencia abierta y anterior a 2022: ensayos de formato largo, periodismo, libros, escritura técnica y textos breves concisos. El autor declara cero solapamiento con los escenarios de The Slop Index, cero solapamiento con el benchmark de 33 textos de diciembre de 2026, cero recompensa por detectores de IA ("AI-detector reward hacking") y cero datos privados de usuarios. No se indica el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
-
-La innovación técnica destacable es el modo "Fact-Lock" en dos pasadas (2-pass), que según la model card mejora la preservación de hechos y cifras exactas durante la reescritura. También se reporta el uso de `--reasoning off` para desactivar el modo de razonamiento del modelo base durante la inferencia.
+El pipeline de inferencia recomendado por el autor incluye una extraccion de "beats" en dos pasadas, una reescritura con contexto limpio y un mecanismo Fact-Lock que preserva cifras exactas. El adaptador no emite etiquetas think, segun los resultados declarados (cero tokens de razonamiento). No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reescritura de texto: transforma borradores rígidos o repetitivos en prosa más natural preservando hechos y números exactos.
-- Edición orientada a eliminar marcas de IA: reduce concisión excesiva, plantillas repetitivas y "tells" medibles por The Slop Index.
-- Modo de dos pasadas con Fact-Lock para mejorar la fidelidad factual en la reescritura.
-- Adaptación por registro: la evaluación cubre correo electrónico, ensayo, Slack y redes sociales.
-- Funcionamiento en inglés exclusivamente.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni matemáticas; el adaptador está especializado en escritura.
-- No se documenta un modo de razonamiento propio; de hecho, la guía de uso recomienda desactivarlo en el modelo base.
+- Reescritura de prosa: transforma borradores rigidos o repetitivos en texto natural con ritmo y concision mejorados.
+- Preservacion de hechos y cifras exactas mediante el mecanismo Fact-Lock.
+- Reduccion de patrones tipicos de IA (plantillas, muletillas, conectores genericos) medida en The Slop Index.
+- Adaptacion a registros diversos: correo electronico, ensayo, mensajeria tipo Slack y redes sociales.
+- Generacion sin etiquetas think (cero tokens de razonamiento declarados).
+- Integracion con llama.cpp y llama-server mediante el comando `cold-cartridge try`.
+- Soporte de multiples detectores de IA: tasa humana del 69,7 % de media en cinco detectores (RAID-8K, CV-Large y otros).
+- No se declaran capacidades de tool calling, function calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Reescritura de correos corporativos: el adaptador convierte borradores generados por IA en correos más naturales, con un score de 13,8 en el eje de email de The Slop Index frente a 56,1 del modelo base sin LoRA.
-- Edición de artículos y ensayos: para publicaciones que reciben textos generados por IA y necesitan un tono humano; el eje de ensayo obtiene 3,0, el mejor de la tabla presentada.
-- Limpieza de mensajes de Slack y comunicación interna: reduce plantillas y repeticiones en mensajes cortos, con 13,4 en el eje Slack.
-- Publicación en redes sociales: adapta textos promocionales o automáticos a un registro más humano, con 11,7 en el eje social.
-- Preprocesado en pipelines de contenido: integrado vía `llama-server` con `--lora`, puede colocarse delante de un publicador o CMS para normalizar texto antes de su revisión humana.
-- Reescritura con preservación de datos sensibles a cifras: el modo 2-pass + Fact-Lock reporta un 100% de "Clean End" en el benchmark del autor, útil en informes financieros o técnicos donde los números no deben alterarse.
-- Evaluación de calidad de texto generado: el adaptador puede servir como referencia para calibrar detectores o medir "slop" en herramientas internas.
+- Edicion de textos generados por IA en redaccion periodistica: el adaptador reescribe borradores de modelos frontera para eliminar plantillas y muletillas, manteniendo cifras y nombres exactos gracias al Fact-Lock, con una tasa humana del 72,7 % en RAID-8K.
+- Humanizacion de correos corporativos: aplicado sobre borradores de email, reduce el tono acartonado y los conectores repetitivos; obtiene 13,8 en el eje Email de The Slop Index (puesto 1 de 90).
+- Preparacion de ensayos y articulos largos: con 3,0 en el eje Essay (puesto 1 de 90), es adecuado para pulir textos de opinion o divulgacion antes de publicacion.
+- Mensajeria interna y comunicaciones de equipo: con 13,4 en el eje Slack (puesto 2 de 90), mejora la naturalidad de mensajes en herramientas colaborativas.
+- Publicaciones en redes sociales: con 11,7 en el eje Social (puesto 1 de 90), genera textos breves con ritmo humano y sin patrones reconocibles por detectores.
+- Despliegue local en estaciones de trabajo: al ser un GGUF de 64,5 MB sobre Qwen3.5-9B en Q4_K_M, puede ejecutarse con llama.cpp en equipos sin GPU dedicada de gama alta, integrado en un flujo de trabajo editorial offline.
+- Pipeline de control de calidad editorial: el harness deterministico de The Slop Index permite puntuar salidas de forma reproducible (sin juez LLM) e integrar la reescritura en un proceso de revision automatizada.
 
 ## Benchmarks y rendimiento
 
-The Slop Index (harness oficial sin modificar, 112 escenarios x 5 = 560 salidas, zero-shot; menor es mejor, 0 = línea base humana pre-IA). Mide la capa mecánica determinista del 60% publicada en `harness/score.py`.
+The Slop Index (capa mecanica determinista del 60 %, 112 escenarios x 5 = 560 salidas, menor es mejor, 0 = humano pre-IA):
 
-| Modelo | Email | Essay | Slack | Social | Overall |
+| Modelo | Email | Essay | Slack | Social | Global (de 90) |
 |---|---:|---:|---:|---:|---:|
-| ColdVoice Rewrite v3 (9B, LoRA) | 13,8 | 3,0 | 13,4 | 11,7 | 10,5 |
-| Prose (nº 1 de 87 en el board) | 18,6 | 14,5 | 16,5 | 16,2 | 16,4 |
-| ColdVoice Rewrite v2 (9B, LoRA) | 26,5 | 8,5 | 17,9 | 22,7 | 18,3 |
-| Qwen3.5-9B base (Q4_K_M, sin LoRA) | 56,1 | 51,0 | 45,2 | 37,9 | 47,6 |
+| ColdVoice Rewrite v3 (9B, LoRA) | 13,8 (#1) | 3,0 (#1) | 13,4 (#2) | 11,7 (#1) | 10,5 (#1) |
+| Prose (mejor upstream publicado) | 20,0 (#5) | 14,5 (#5) | 18,9 (#40) | 12,2 (#2) | 16,4 (#2) |
+| Motif 3 | 15,5 (#2) | 17,2 (#13) | 14,9 (#8) | 18,7 (#8) | 16,6 (#3) |
+| Inkling 2 Mini | 20,7 (#7) | 16,4 (#10) | 12,6 (#1) | 17,9 (#5) | 16,9 (#4) |
+| Qwen3.5-9B stock (sin LoRA) | 19,4 (#3) | 13,4 (#3) | 16,8 (#20) | 20,2 (#11) | 17,5 (#5) |
+| ColdVoice Rewrite v2 | 19,9 (#4) | 8,5 (#2) | 20,3 (#49) | 24,7 (#23) | 18,3 (#7) |
+| GPT-6.2 Astra Pro | 29,7 (#35) | 22,1 (#34) | 26,9 (#77) | 23,4 (#17) | 25,5 (#40) |
+| Gemini 4 Neon | 30,8 (#38) | 23,6 (#45) | 22,1 (#57) | 36,6 (#75) | 28,3 (#59) |
+| GPT-6.2 Sol | 32,1 (#51) | 29,2 (#69) | 26,1 (#74) | 31,8 (#58) | 29,8 (#66) |
+| Opus 5.5 | 41,3 (#84) | 35,2 (#87) | 26,9 (#77) | 43,4 (#86) | 36,7 (#85) |
+| Sonnet 5.5 | 48,1 (#89) | 31,9 (#81) | 26,9 (#77) | 42,3 (#83) | 37,3 (#87) |
 
-Desglose por eje de ColdVoice Rewrite v3: concisión 5,5; ritmo 8,7; anti-plantilla 14,0; tells 18,2; guiones largos en las 560 salidas: 0.
+Desglose por ejes de ColdVoice Rewrite v3: AI Tells 18,2 (#1 de 90), Anti-Templating 14,0 (#2 de 90, por detras de v2 con 12,2), Conciseness 5,5 (#30 de 90), Rhythm 8,7 (#35 de 90). Sensibilidad estable en el 100 % de 500 reponderaciones aleatorias de ejes.
 
-Benchmark de reescritura de 33 textos de diciembre de 2026 (5 detectores de IA independientes; menor tasa de detección es mejor):
+Prueba de reescritura de 33 textos (diciembre de 2026, llama-server por defecto, prompt de sistema vacio):
 
-| Arm | MeanCos | Clean End | 0-Slop | Em/1k | CV-Large | CV-Browser | RAID-8K | VOI-380M | Rasbt | Media 5 detectores |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| StealthGPT (Super) | 0,9318 | 81,8% | 87,9% | 0,00 | 57,6% | 27,3% | 39,4% | 90,9% | 69,7% | 57,0% |
-| ColdVoice Rewrite v2 (2-pass + Fact-Lock) | 0,9319 | 97,0% | 97,0% | 0,00 | 84,8% | 48,5% | 45,5% | 93,9% | 90,9% | 72,7% |
-| ColdVoice Rewrite v3 (2-pass k=1) | 0,9265 | 97,0% | 93,9% | 0,00 | 90,9% | 66,7% | 51,5% | 100,0% | 84,8% | 78,8% |
-| ColdVoice Rewrite v3 (2-pass + Fact-Lock) | 0,9290 | 100,0% | 97,0% | 0,00 | 90,9% | 63,6% | 42,4% | 100,0% | 87,9% | 77,0% |
+| Metrica | ColdVoice v3 | blader/humanizer | stop-slop |
+|---|---:|---:|---:|
+| Tasa humana RAID-8K | 72,7 % | 0,0 % | 0,0 % |
+| Tasa humana CV-Large | 78,8 % | 0,0 % | 0,0 % |
+| Media de 5 detectores | 69,7 % | 10,9 % | 12,1 % |
+| Similitud semantica (coseno) | 0,9462 | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor indica que esta prueba de 33 textos nunca se ha ejecutado contra Claude ni GPT, y que ambos benchmarks no se combinan.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 64,5 MB; el coste real de VRAM lo determina el modelo base Qwen3.5-9B en Q4_K_M o superior.
-- VRAM estimada: no disponible de forma exacta; un transformer de 9B en Q4_K_M requiere del orden de 6-7 GB solo para pesos, más overhead de contexto y caché KV. Se recomienda verificar con la documentación del modelo base.
-- GPU recomendadas: no especificadas en la información disponible; por tamaño, una RTX 4090 (24 GB) o superiores (A100, H100) permiten holgura con contexto largo.
-- Cabe en GPU de consumo: probablemente en GPUs con 12 GB o más en Q4_K_M, aunque el dato no está confirmado en la model card.
-- Despliegue: llama.cpp mediante `llama-server -m Qwen3.5-9B-Q4_K_M.gguf --lora coldvoice-rewrite-v3-9b.adapter.gguf --reasoning off --port 8080`. No se documentan opciones para vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles. El modo 2-pass duplica las pasadas de inferencia respecto a una reescritura simple.
+- El adaptador LoRA ocupa 64,5 MB; el modelo base Qwen3.5-9B en Q4_K_M requiere aproximadamente 5-6 GB de VRAM o RAM unificada (estimacion estandar para 9B en Q4_K_M, no confirmada en la informacion disponible).
+- Cabe en GPU de consumo con al menos 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4070 y superiores), aunque el autor no publica una lista oficial.
+- Despliegue mediante llama.cpp y llama-server; el comando `cold-cartridge try` automatiza la descarga de pesos, el lanzamiento del servidor y la apertura del banco de trabajo web local.
+- No se publican datos de latencia ni throughput.
+- Para cuantizaciones superiores a Q4_K_M se necesita mas VRAM proporcionalmente; el autor exige Q4_K_M o superior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Slop Index (overall) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Slop Index global | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ColdVoice Rewrite v3 (9B) | 9B base + LoRA de 64,5 MB | no disponible | 10,5 | Apache 2.0 | Hugging Face (GGUF) |
-| ColdVoice Rewrite v2 (9B) | 9B base + LoRA de 64,5 MB | no disponible | 18,3 | no disponible en la ficha | Hugging Face |
-| Prose (nº 1 de 87 en el board) | no disponible | no disponible | 16,4 | no disponible | listado en The Slop Index |
-| Qwen3.5-9B base | 9B | no disponible | 47,6 | no disponible | Hugging Face |
-
-La comparación se limita a los datos publicados por el autor; no se dispone de comparativas independientes con otros adaptadores de reescritura.
+| ColdVoice Rewrite v3 | LoRA 32,2 M sobre 9B | no disponible | 10,5 (#1 de 90) | Apache 2.0 | Hugging Face, GGUF |
+| ColdVoice Rewrite v2 | LoRA sobre 9B | no disponible | 18,3 (#7 de 90) | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B stock | 9B | no disponible | 17,5 (#5 de 90) | no disponible | Hugging Face |
+| Prose | no disponible | no disponible | 16,4 (#2 de 90) | no disponible | no disponible |
+| blader/humanizer | no disponible | no disponible | tasa humana 10,9 % (5 detectores) | no disponible | Hugging Face |
+| stop-slop | no disponible | no disponible | tasa humana 12,1 % (5 detectores) | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no se ha entrenado ni evaluado en otros idiomas, por lo que su uso en castellano no está respaldado.
-- Especializado en reescritura: no es un modelo generalista; su uso fuera de tareas de edición de prosa no está validado.
-- Dependencia del modelo base: requiere Qwen3.5-9B en Q4_K_M o superior y llama.cpp; no hay soporte documentado para otros runtimes.
-- Riesgo de alucinación: aunque el modo Fact-Lock reporta un 100% de "Clean End", la preservación de hechos no está garantizada en todos los casos y requiere revisión humana.
-- Desajuste de datos declarados: la model card indica 64,5 MB de adaptador, pero el repositorio ocupa 0,1 GB y los safetensors suman 32,2 M de parámetros; conviene verificar el contenido real antes de producción.
-- Evaluación autoinformada: todos los benchmarks proceden del autor, con un harness de terceros pero sin validación independiente; los resultados de detectores de IA no son una garantía de calidad editorial.
-- Sesgos: el entrenamiento con prosa anterior a 2022 puede arrastrar sesgos de estilo y de contenido de ese corpus; no se documenta mitigación.
-- Licencia Apache 2.0 permite uso comercial, pero debe revisarse el fichero NOTICE para los términos de atribución y marca de ColdStack.
-- Fecha de creación declarada (2026-12-08) y cero descargas/likes: modelo muy reciente y sin validación de la comunidad.
+- Solo soporta ingles; no se declaran capacidades multilingues.
+- Entrenado para reescritura, no como modelo de proposito general: no se documentan tool calling, agentes, codigo ni matematicas.
+- Los benchmarks son autoinformados por el autor y se basan en una capa mecanica determinista del 60 %; no incluyen juicio semantico completo.
+- La prueba de 33 textos no se ha ejecutado contra modelos frontera de Claude o GPT, por lo que la comparacion con esos sistemas no es directa.
+- Riesgo de alteracion sutil de significado en reescrituras agresivas; el Fact-Lock protege cifras exactas, pero no se detalla su cobertura sobre otros tipos de hechos.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B tiene su propia licencia que debe verificarse por separado.
+- El numero de parametros del repositorio (32,2 M) corresponde al adaptador, no al modelo completo; no debe interpretarse como un modelo de 32 M.
+- No se publican datos sobre sesgos, tasa de alucinacion ni comportamiento fuera del dominio de reescritura.
+- El modelo se creo y actualizo en diciembre de 2026; el ecosistema y los benchmarks pueden haber evolucionado desde entonces.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Coldstack/coldvoice-rewrite-v3-9b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Harness de evaluación The Slop Index: https://github.com/hgaddipati1118/slop-index
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio del loader Coldstack: https://github.com/coldstack-dev/coldstack
+- The Slop Index (harness y benchmark): https://github.com/hgaddipati1118/slop-index
+- Evidencia de salidas (en el repo): slop_index_coldvoice_v3_3arm_outputs.jsonl.gz
+- Recibo de evaluacion (en el repo): slop_index_coldvoice_v3_3arm_receipt.json

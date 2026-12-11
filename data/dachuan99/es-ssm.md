@@ -2,97 +2,94 @@
 
 ## Resumen
 
-ES-SSM (Elastic Spectral State Space Models for Train-Once Budgeted Inference) es un modelo de espacio de estados (SSM) espectral desarrollado por Dachuan Song, Junyu Yin, Zechen Hu y Xuan Wang, presentado como póster en el NeurIPS 2026 (Main Track). Su aportación principal no es un modelo de lenguaje de propósito general, sino una metodología de entrenamiento "elástico": se entrena un único SSM espectral y, a partir de él, se exportan modelos compactos independientes para distintos presupuestos de cómputo, sin reentrenamiento, búsqueda de canales ni reordenación.
+ES-SSM (Elastic Spectral State Space Models) es una familia de modelos de espacio de estados (SSM) desarrollada por Dachuan Song, Junyu Yin, Zechen Hu y Xuan Wang (GMU-MICO), presentada en NeurIPS 2026. Su propuesta central es el entrenamiento único con exportación elástica: un solo entrenamiento produce varios modelos compactos adaptados a distintos presupuestos de cómputo, sin necesidad de reentrenar por cada presupuesto. Esto resuelve el problema de tener que entrenar y mantener una familia completa de modelos de distintos tamaños para cubrir diferentes restricciones de latencia o memoria.
 
-La clave técnica es que la base espectral de Hankel fija del modelo proporciona un eje de canales naturalmente ordenado: conservar los primeros `K` canales ajusta la resolución de aproximación del operador de secuencia, de modo que el número de canales espectrales controla directamente la capacidad del modelo. Durante el entrenamiento se usan proyecciones de canal aprendidas, puertas adaptativas por canal y "budget dropout", de modo que los canales iniciales son predictivos a presupuestos pequeños y los posteriores aportan refinamiento.
+La innovación clave es una base espectral de Hankel fija que proporciona un eje de canales naturalmente ordenado. Conservar los primeros K canales fija la resolución de aproximación del operador de secuencia del SSM, de modo que el número de canales espectrales controla directamente la capacidad del modelo. En despliegue, la truncación directa de prefijos elimina los canales más allá de K junto con sus parámetros asociados, generando un modelo compacto independientemente desplegable.
 
-El repositorio de Hugging Face es un espejo del código fuente (investigación, con licencia Apache 2.0) y no incluye checkpoints entrenados. La evaluación cubre modelado de lenguaje a nivel de byte (SlimPajama, familia de 1.3B parámetros entrenada sobre 30B byte-tokens), Long Range Arena, Speech Commands V2 y aprendizaje por refuerzo offline (D4RL).
+El repositorio de Hugging Face es un espejo del código fuente de GitHub y no incluye checkpoints entrenados. El paper evalúa el modelo en modelado de lenguaje a nivel de byte (familia de 1.3B parámetros sobre 30B byte-tokens de SlimPajama), Long Range Arena, Speech Commands V2 y aprendizaje por refuerzo offline D4RL. Existe un trabajo posterior, ESSH, que extiende la dirección a modelos híbridos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SSM espectral con base de Hankel fija, bloques residuales con subcapa espectral |
-| Parametros totales | 1.3B (familia evaluada en el paper); no disponible para checkpoints concretos |
-| Parametros activos | Depende del presupuesto espectral K (truncamiento de prefijo de canales); valores concretos no disponibles |
-| Longitud de contexto | Evaluado con secuencias de 2048 tokens (bytes); no disponible como limite maximo |
+| Arquitectura | State space model (SSM) con filtrado espectral y base de Hankel fija |
+| Parametros totales | 1.3B (familia evaluada en el paper); variable por presupuesto tras truncación |
+| Parametros activos | no disponible (no es MoE; la elasticidad es por truncación de canales) |
+| Longitud de contexto | no disponible (evaluación de throughput a longitud de secuencia 2048) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (modelado a nivel de byte sobre SlimPajama) |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoints PyTorch (.pt) generados al entrenar; el repositorio no incluye pesos |
+| Formato de pesos | no disponible (el repositorio no incluye checkpoints; código PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-ES-SSM se basa en modelos de espacio de estados con filtrado espectral: la operación de secuencia se aproxima mediante una base espectral de Hankel fija, cuyos canales están ordenados por importancia espectral. Cada bloque residual contiene una subcapa espectral donde el número de canales retenidos `K` determina la resolución del operador. El entrenamiento elástico combina tres mecanismos: proyecciones de canal aprendidas, puertas (gates) adaptativas por canal que dependen de la entrada, y budget dropout que optimiza directamente los prefijos de canales que se usarán en inferencia. En despliegue, la truncación de prefijo elimina los canales por encima de `K` y sus parámetros asociados, produciendo un modelo compacto desplegable de forma independiente.
+ES-SSM se basa en un bloque residual con una subcapa espectral. La base espectral de Hankel fija actúa como eje de canales ordenado: los primeros canales capturan la aproximación gruesa del operador de secuencia y los posteriores aportan refinamientos. El entrenamiento emplea proyecciones de canal aprendidas, puertas por canal adaptativas a la entrada y *budget dropout*, de modo que se optimizan los mismos prefijos retenidos que se usan en inferencia. Esto incentiva que los canales tempranos sigan siendo predictivos con presupuestos pequeños.
 
-Los experimentos de modelado de lenguaje usan la familia de 1.3B parámetros entrenada sobre 30B byte-tokens de SlimPajama, con evaluación a nivel de bits per byte (BPB) frente a referencias no elásticas entrenadas por separado a cada capacidad. En RL offline se entrena una vez por dataset y semilla para obtener cinco presupuestos compactos (K = 2, 4, 8, 16, 32) en D4RL MuJoCo. El trabajo posterior (ESSH) extiende la idea a híbridos con mezcladores espectrales selectivos, decaimiento y puertas de escritura/lectura dependientes de la entrada, atención deslizante por ventana y entrenamiento conjunto del número de canales espectrales y el ancho FFN.
+El modelo se entrena una sola vez sobre 30B byte-tokens de SlimPajama (modelado a nivel de byte, familia de 1.3B parámetros). En despliegue, `build_compact` construye un modelo menor que contiene solo los canales retenidos y sus parámetros, sin reentrenamiento específico por presupuesto, búsqueda de canales ni reordenación. El paper también evalúa en Long Range Arena, Speech Commands V2 y D4RL offline RL (MuJoCo), con exportación de checkpoints compactos en K = 2, 4, 8, 16, 32.
 
 ## Capacidades
 
-- Modelado de lenguaje a nivel de byte (no requiere tokenizador), evaluado sobre SlimPajama.
-- Exportación de múltiples modelos compactos a partir de un único entrenamiento, mediante truncación de prefijo espectral.
-- Tareas de secuencia larga: evaluado en Long Range Arena.
-- Clasificación de audio: evaluado en Speech Commands V2.
-- Aprendizaje por refuerzo offline: evaluado en nueve datasets de D4RL MuJoCo.
-- No es un modelo conversacional: no hay soporte de chat, tool calling, agentes ni capacidades multimodales documentadas.
+- Modelado de lenguaje a nivel de byte (byte-level language modeling).
+- Inferencia con presupuesto de cómputo ajustable mediante truncación de canales espectrales.
+- Exportación de modelos compactos independientemente desplegables desde un único entrenamiento.
+- Procesamiento de secuencias largas (evaluado en Long Range Arena).
+- Clasificación de audio (Speech Commands V2).
+- Aprendizaje por refuerzo offline (D4RL MuJoCo).
+- No se documenta soporte de tool calling, function calling, agentes ni modo thinking.
+- Capacidades multilingües: no disponibles (solo inglés).
 
 ## Casos de uso
 
-- Investigación en arquitecturas de SSM: el código permite reproducir los experimentos del paper (NeurIPS 2026) y sirve como implementación de referencia de SSMs espectrales elásticos.
-- Despliegue con presupuesto de cómputo variable: se entrena una vez y se exportan versiones compactas para distintos dispositivos (por ejemplo, un modelo grande para servidor y otro reducido para edge) sin reentrenar.
-- Modelado de lenguaje a nivel de byte: útil para dominios sin tokenizador estable (código, datos genómicos o texto ruidoso), ya que opera directamente sobre bytes.
-- Benchmarking de eficiencia en inferencia: la figura 3 del paper relaciona BPB con throughput (secuencia 2048, batch 1, GPU B200), útil como referencia comparativa.
-- RL offline en robótica simulada: el pipeline D4RL permite entrenar y evaluar políticas compactas en entornos MuJoCo con hardware modesto (RTX 3090).
-- Base para investigación en híbridos: el sucesor ESSH combina mezcladores espectrales con atención deslizante, punto de partida para diseñar modelos híbridos eficientes en decodificación recurrente.
+- Despliegue multi-dispositivo desde un único entrenamiento: exportar variantes compactas (K = 2, 4, 8, 16, 32) para servir en GPUs de distinta capacidad sin mantener una familia de modelos entrenados por separado.
+- Investigación en eficiencia de SSM: usar el código para reproducir los experimentos de SlimPajama y analizar la relación entre presupuesto espectral y bits por byte.
+- Modelado de lenguaje a nivel de byte: aplicaciones que requieren robustez ante tokenización arbitraria, como texto con ruido o dominios con vocabulario abierto.
+- Procesamiento de secuencias largas: tareas de Long Range Arena donde la resolución espectral controla el coste del operador de secuencia.
+- Clasificación de audio embebida: exportar un modelo compacto para Speech Commands V2 en hardware con memoria limitada.
+- Investigación en RL offline: reproducir los experimentos D4RL y comparar el coste de entrenamiento frente a referencias Transformer entrenadas por presupuesto.
+- Base para trabajo derivado: punto de partida para ESSH y modelos híbridos con mezcladores espectrales selectivos.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card son cualitativos y de contexto específico; no se incluyen tablas numéricas de benchmarks estándar (MMLU, HumanEval, GSM8K). Datos disponibles:
+El paper reporta resultados en las figuras de la model card, pero no se proporcionan valores numéricos concretos en la información disponible. Se indica que la Figura 3 muestra bits por byte (BPB) frente a presupuesto espectral y throughput de inferencia (longitud de secuencia 2048, batch 1, una GPU B200) para la familia de 1.3B parámetros sobre SlimPajama. La Figura 4 muestra retornos normalizados D4RL y tiempo total de entrenamiento en RTX 3090. El trabajo posterior ESSH reporta, a 1.53B parámetros en A100, decodificación fusionada a la velocidad de Mamba-2, con una aceleración de 1.1–1.6× sobre Mamba-3 y de 1.1–4.6× sobre Transformer++.
 
-| Evaluacion | Detalle | Resultado |
-|---|---|---|
-| SlimPajama (1.3B, 30B byte-tokens) | BPB frente a presupuesto espectral y throughput (seq 2048, batch 1, B200) | Curvas en figura 3 del paper; valores numericos no disponibles en la model card |
-| D4RL MuJoCo | Retornos normalizados y tiempo de entrenamiento, 9 datasets, 3 semillas, RTX 3090 | Figura 4 del paper; valores numericos no disponibles en la model card |
-| ESSH (follow-up, 1.53B, B300) | Decodificacion recurrente fusionada | 1,37 ms/token a batch 1 tras contexto 2K; 3,03x mas rapido que Transformer++ y 2,14-2,80x mas rapido que Mamba-2/Mamba-3 en benchmark parametro-a-parametro con CUDA graphs (Appendix R, Table 59) |
-| Long Range Arena / Speech Commands V2 | Evaluadas en el paper | Resultados no disponibles en la model card |
-
-No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks numéricos detallados (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Software: Python 3.10+ y PyTorch 2.4+; el experimento completo de modelado de lenguaje usa CUDA.
-- Entrenamiento del experimento de lenguaje (familia 1.3B): no se especifica la GPU usada para entrenamiento; la evaluación de throughput se realizó en una NVIDIA B200.
-- RL offline (D4RL): los experimentos se ejecutaron en RTX 3090, lo que indica que las tareas RL son abordables con GPUs de consumo.
-- VRAM para inferencia: no disponible (no se publican checkpoints ni medidas de memoria).
-- Despliegue: no hay integración documentada con vLLM, llama.cpp, Ollama o TGI; el uso es mediante los scripts propios (`essm_LM.py`, `d4rl_mujoco_RL.py`) y `torchrun`.
-- Latencia y throughput: para el sucesor ESSH (1.53B, B300), 1,37 ms/token en decodificación recurrente fusionada a batch 1 tras contexto 2K; para ES-SSM base, no disponible.
+- El repositorio no incluye checkpoints; el hardware indicado corresponde a los experimentos del paper.
+- Entrenamiento del experimento de lenguaje: GPU con CUDA; el paper usa una GPU B200 para las mediciones de throughput.
+- Experimentos D4RL: RTX 3090.
+- ESSH (trabajo posterior): evaluado en NVIDIA A100.
+- Requisitos de software: Python 3.10 o superior y PyTorch 2.4 o superior.
+- Smoke test funcional en CPU con datos sintéticos (entrenamiento, inferencia, causalidad y equivalencia del modelo compacto).
+- Opciones de despliegue: código PyTorch propio (`essm_LM.py`, `build_compact`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada, latencia y throughput: no disponibles (solo se referencia el throughput relativo en las figuras del paper).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Punto fuerte | Licencia |
-|---|---|---|---|---|
-| ES-SSM | SSM espectral elastico | 1.3B (familia del paper) | Un entrenamiento exporta multiples presupuestos; modelado a nivel de byte | Apache 2.0 |
-| Mamba-2 / Mamba-3 | SSM selectivo | Varias tallas | Decodificacion recurrente eficiente; usado como referencia en ESSH (2,14-2,80x mas lento que ESSH en el benchmark del paper) | Apache 2.0 (Mamba-2) |
-| Transformer++ | Transformer decoder | Parametro-matched en benchmark | Referencia estandar; 3,03x mas lento que ESSH en decodificacion segun el paper | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ES-SSM | 1.3B (familia) | no disponible | SSM espectral elástico | Apache 2.0 | Código en GitHub/HF, sin checkpoints |
+| ESSH (follow-up) | 1.53B | no disponible | Híbrido espectral selectivo | no disponible | Paper |
+| Mamba-2 / Mamba-3 | no disponible | no disponible | SSM selectivo | no disponible | Referencia de velocidad en el paper |
+| Transformer++ | no disponible | no disponible | Transformer | no disponible | Referencia de velocidad en el paper |
 
-Nota: la comparativa de velocidad proviene del benchmark del paper ESSH (parametro-matched, CUDA graphs, B300) y no de evaluaciones independientes.
+La comparación con Mamba y Transformer++ se limita a métricas de velocidad relativas reportadas para ESSH; no se dispone de comparativas de calidad en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye checkpoints entrenados: hay que entrenar desde cero para obtener pesos, lo que requiere descargar SlimPajama y cómputo CUDA significativo para la familia de 1.3B.
-- No es un modelo de lenguaje conversacional ni instruido: no sirve como asistente o chatbot sin trabajo adicional.
-- Idioma: los experimentos de lenguaje son en inglés (SlimPajama); no hay soporte multilingüe documentado.
-- Contexto: la evaluación documentada usa secuencias de 2048 bytes; el comportamiento a contextos mayores no está documentado en la model card.
-- Sin cuantización ni formatos de despliegue estándar (GGUF, safetensors): la integración en stacks de producción habituales requiere desarrollo propio.
-- Riesgo de alucinación y sesgos: no evaluados; al ser un modelo de investigación a nivel de byte entrenado sobre 30B tokens, no hay mitigaciones de seguridad documentadas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar el paper y el código para condiciones de los datasets empleados (SlimPajama, D4RL).
-- Los resultados comparativos de velocidad provienen de los propios autores; no hay verificación independiente en la información disponible.
+- El repositorio es un espejo de código fuente y no incluye checkpoints entrenados ni datasets; no es un modelo listo para usar en producción.
+- Solo soporta inglés según la model card.
+- No se documentan capacidades de tool calling, agentes, visión ni audio generativo.
+- Al ser código de investigación, la API y los scripts pueden cambiar sin aviso.
+- Los resultados de benchmarks no se proporcionan como valores numéricos en la información disponible; no deben inferirse cifras.
+- Riesgo de sesgos y alucinación: no evaluado en la información disponible.
+- La licencia Apache 2.0 permite uso comercial del código, pero la ausencia de pesos entrenados limita su aplicabilidad directa.
+- El rendimiento depende del presupuesto espectral K elegido; presupuestos pequeños reducen la capacidad de aproximación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Dachuan99/ES-SSM
 - GitHub: https://github.com/GMU-MICO/ES-SSM
-- Paper ES-SSM: https://arxiv.org/abs/2601.22488
-- Paper ESSH (follow-up): https://arxiv.org/abs/2609.32486
-- Appendix R, Table 59 (benchmark ESSH): https://arxiv.org/html/2609.32486v1
-- Guía de RL offline: https://github.com/GMU-MICO/ES-SSM/blob/main/docs/offline_rl.md
+- Paper ES-SSM (arXiv 2601.22488): https://arxiv.org/abs/2601.22488
+- Paper ESSH (arXiv 2609.32486): https://arxiv.org/abs/2609.32486

@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "veripazari/Turkish-LLM-32B-Instruct",
+  "slug": "veripazari-turkish-llm-32b-instruct",
+  "author": "veripazari",
+  "url": "https://huggingface.co/veripazari/Turkish-LLM-32B-Instruct",
+  "created_at": "2026-12-11T08:51:05.000Z",
+  "updated_at": "2026-12-11T08:51:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "turkish",
+    "instruction-tuned",
+    "sft",
+    "qlora",
+    "tr",
+    "reasoning",
+    "conversational",
+    "low-resource",
+    "turkish-nlp",
+    "text-generation",
+    "en",
+    "dataset:ogulcanaydogan/Turkish-LLM-v10-Training",
+    "base_model:Qwen/Qwen2.5-32B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-32B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 32763876352,
+  "parameters_human": "32.76B",
+  "storage_bytes": 131067104644,
+  "storage_human": "131.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-32B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "MMLU-TR",
+      "metric": "accuracy",
+      "value": 0.6789
+    },
+    {
+      "task": null,
+      "dataset": "XCOPA-TR",
+      "metric": "accuracy",
+      "value": 0.69
+    },
+    {
+      "task": null,
+      "dataset": "XNLI-TR",
+      "metric": "accuracy",
+      "value": 0.4514
+    }
+  ],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-3bit",
   "created_at": "2026-12-05T16:51:32.000Z",
-  "updated_at": "2026-12-07T20:34:49.000Z",
+  "updated_at": "2026-12-10T10:27:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 380,
+  "downloads_30d": 384,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",

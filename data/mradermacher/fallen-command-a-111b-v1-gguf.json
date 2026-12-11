@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Fallen-Command-A-111B-v1-GGUF",
+  "slug": "mradermacher-fallen-command-a-111b-v1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Fallen-Command-A-111B-v1-GGUF",
+  "created_at": "2025-03-24T23:53:27.000Z",
+  "updated_at": "2026-12-11T10:42:16.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:TheDrummer/Fallen-Command-A-111B-v1",
+    "base_model:quantized:TheDrummer/Fallen-Command-A-111B-v1",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 31,
+  "trending_score": 0,
+  "parameters": 111057580032,
+  "parameters_human": "111.06B",
+  "storage_bytes": 760825479136,
+  "storage_human": "760.8 GB",
+  "context_length": 262144,
+  "base_model": "TheDrummer/Fallen-Command-A-111B-v1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

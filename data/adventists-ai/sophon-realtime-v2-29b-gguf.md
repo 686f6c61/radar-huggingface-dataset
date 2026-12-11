@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Sophon-Realtime v2 es un asistente de voz full-duplex de 29B parámetros (26.896 millones reales) desarrollado por adventists-ai. A diferencia de los pipelines tradicionales de voz, el audio entra directamente al modelo sin una etapa intermedia de speech-to-text: un peso principal de 27B actúa como juez de turno, razonador y hablante, mientras un modelo auxiliar de 2B (Sophon-TTS-Flash) le proporciona la voz. El modelo escucha, decide cuándo hablar, piensa mientras habla y puede ser interrumpido.
+Sophon-Realtime-v2-29B-GGUF es la versión cuantizada en formato GGUF para llama.cpp de Sophon-Realtime v2, un asistente de voz full-duplex desarrollado por adventists-ai. A diferencia de los pipelines clásicos de voz (ASR → LLM → TTS), este modelo recibe audio directamente y decide por sí mismo cuándo hablar, pudiendo ser interrumpido y razonando mientras emite la respuesta. La arquitectura combina un cerebro de 27B parámetros (que actúa como juez de turno, razonador y hablante) con un talker de 2B que le da voz, sumando 26.895.998.464 parámetros totales.
 
-Este repositorio contiene la versión GGUF para llama.cpp, pensada para ejecución local y despliegue sobre hardware de consumo y servidor. Incluye tanto el cerebro (DuplexJev-27B) como el talker (Sophon-TTS-Flash), junto con los proyectores multimodales de audio y un parche específico para llama.cpp que habilita el encoder de audio, las voces personalizadas y la síntesis de voz en streaming.
+La relevancia de esta ficha radica en que es la variante GGUF del modelo principal, lo que permite ejecutarlo con llama.cpp en lugar de requerir vLLM. El paquete incluye los pesos cuantizados (Q4_K_M y Q8_0), el codificador de audio y proyector (mmproj), el modelo TTS, un parche para llama.cpp, y un motor en Python que gestiona el turn-taking, el pensamiento durante el habla y el barge-in (interrupción del usuario).
 
-La relevancia de este lanzamiento radica en su enfoque full-duplex nativo: no hay turnos rígidos ni VAD externo, sino que el propio modelo decide cuándo intervenir y procesa audio de entrada y salida de forma simultánea. Está licenciado bajo Apache 2.0 y soporta inglés y chino.
+El modelo soporta 14 idiomas según la model card (en, zh, ja, ko, de, fr, es, ru, it, pt, vi, th, ar, yue), aunque el campo de idiomas de Hugging Face solo lista en y zh. Se distribuye bajo licencia Apache 2.0 y está pensado para agentes de voz en tiempo real.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal audio-a-audio (cerebro DuplexJev-27B + talker Sophon-TTS-Flash 2B) |
-| Parametros totales | 26.895.998.464 (~29B nominales) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Full-duplex speech-to-speech; cerebro DuplexJev-27B (juez de turno, razonador y hablante) + talker Sophon-TTS-Flash (2B) con codificador de audio Qwen3-ASR |
+| Parámetros totales | 26.895.998.464 (dato real de safetensors) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M, Q8_0, BF16, F16 (proyectores) |
-| Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
+| Tipos de cuantización | Q4_K_M, Q8_0 (cerebro y talker); F16 y BF16 en componentes auxiliares (mmproj, TTS) |
+| Idiomas soportados | en, zh, ja, ko, de, fr, es, ru, it, pt, vi, th, ar, yue (según model card); el campo de idiomas de HF lista en, zh |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-Sophon-Realtime v2 se compone de dos modelos acoplados. El cerebro, DuplexJev-27B, integra un encoder de audio heredado de Qwen3-ASR (identificador `qwen3a` en llama.cpp) junto con un proyector propio que apila frames de dos en dos, aplica RMSNorm, un MLP SwiGLU, otra RMSNorm y una capa lineal, sin tokens de inicio ni fin de audio. Este proyector es distinto del de Qwen3-ASR y requiere el parche incluido. El talker, Sophon-TTS-Flash r15 (2B), genera la voz y dispone de voces integradas mediante filas de códec `<|spk_NAME|>`, sin encoder de hablante.
+La arquitectura es un sistema full-duplex de audio a audio. El componente principal, DuplexJev-27B, integra tres funciones en un único peso de 27B: juez de turno (decide cuándo intervenir), pensador (razonamiento) y hablante. Un segundo modelo, Sophon-TTS-Flash (2B, r15, las voces de v2), actúa como talker y genera la voz. La entrada de audio pasa por un codificador basado en Qwen3-ASR (tipo `qwen3a`, ya presente en llama.cpp) junto con un proyector propio de DuplexJev que transforma los frames de audio en embeddings consumibles por el cerebro. El talker incorpora además un codificador de hablante en su mmproj, lo que habilita la clonación de voz.
 
-El parche `llama.cpp-sophon.patch` añade tres capacidades: el oído de DuplexJev (proyector personalizado ejecutado por `mtmd`), soporte para voces personalizadas del talker (seleccionables con `QWEN3TTS_SPEAKER`) y decodificación de voz en streaming. El decodificador de audio del talker originalmente operaba en ventanas de 72 frames (5,8 s), lo que retrasaba el primer sonido; al ser causal, el grafo se reconstruye para el número real de frames, emitiendo audio tras `QWEN3TTS_DYN_FIRST` frames y luego cada `QWEN3TTS_DYN_STEP` frames. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El motor se ejecuta sobre dos procesos estándar de `llama-server` (con un parche incluido, `llama.cpp-sophon.patch`) y un script Python que orquesta el turn-taking, el pensamiento durante el habla y la interrupción. El parche añade a llama.cpp el "oído" de DuplexJev. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación destacable es el razonamiento concurrente con la emisión de voz y la capacidad de barge-in sin un paso previo de transcripción.
 
 ## Capacidades
 
-- Conversación de voz full-duplex: escucha y habla simultáneamente, decide cuándo intervenir y acepta interrupciones (barge-in).
-- Razonamiento durante el habla: el modelo piensa mientras emite audio, sin esperar a terminar el turno.
-- Entrada de audio directa sin transcripción intermedia (audio-to-audio).
-- Salida de voz sintetizada en streaming con baja latencia por frame.
-- Selección de voz entre varias integradas (por ejemplo, `chelsie`) mediante `QWEN3TTS_SPEAKER`.
-- Soporte de modo sin razonamiento explícito (`enable_thinking: false`) para respuestas directas.
-- Interfaz compatible con OpenAI (`/v1/chat/completions` con `input_audio`) y endpoint TTS (`/tts`).
-- Multilingüe en inglés y chino.
-- Cancelación de eco integrada (`aec.py`) para uso con micrófono y altavoces.
+- Conversación de voz full-duplex: escucha y habla de forma simultánea, decide cuándo intervenir y puede ser interrumpido a mitad de respuesta.
+- Razonamiento durante el habla ("thinking while speaking"): el cerebro razona mientras el talker emite audio.
+- Audio a audio directo: no hay paso intermedio de speech-to-text; el audio entra directamente al modelo.
+- Entrada de texto mezclada con voz: mientras se ejecuta `live.py` se puede escribir un mensaje que se responde por voz y permanece en la conversación.
+- Clonación de voz: con una grabación de 3-12 s de un único hablante (`--voice my_voice.wav`), el talker reproduce esa voz.
+- Multilingüe: 14 idiomas declarados en la model card.
+- Servidores independientes: el cerebro expone una API compatible con OpenAI (`/v1/chat/completions` con `input_audio`) y el talker un endpoint `/tts` que devuelve PCM en streaming con `stream=true`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes multi-step: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Agentes de voz en atención al cliente: el motor full-duplex gestiona conversaciones multi-turno con interrupciones naturales, sin depender de VAD externo ni de pipelines STT+TTS separados.
-- Asistentes telefónicos o de call center: al procesar audio directamente y decidir cuándo hablar, reduce la latencia percibida frente a arquitecturas en cascada.
-- Pruebas automatizadas de voz: el script `sim.py` permite inyectar speech grabado a velocidad real y medir respuestas, útil para benchmarking y regresión de agentes conversacionales.
-- Asistentes embebidos en local: con cuantización Q4_K_M y el talker BF16 ocupa unos 36 GB, lo que permite desplegarlo en estaciones de trabajo con GPU de 48 GB o en Mac con memoria unificada amplia.
-- Investigación en interacción full-duplex: sirve como banco de pruebas para estudiar turn-taking, barge-in y razonamiento concurrente con la síntesis.
-- Aplicaciones de accesibilidad: conversación por voz manos libres con cancelación de eco para usuarios con movilidad reducida.
-- Prototipos de agentes con tool calling sobre voz: los dos servidores son `llama-server` estándar, por lo que pueden integrarse con clientes existentes que hablen la API de OpenAI.
+- Agentes de voz en tiempo real: el modelo gestiona la conversación sin transcripción intermedia, decide cuándo hablar y admite interrupciones, lo que encaja en asistentes telefónicos o de atención al cliente donde la latencia y la naturalidad del turn-taking son críticas.
+- Atención al cliente automatizada: al poder ser interrumpido y mantener el contexto de la conversación (incluyendo entradas de texto mezcladas con voz), resulta adecuado para soporte multi-turno por voz.
+- Asistentes personales con clonación de voz: la función `--voice` permite que el asistente hable con la voz del propio usuario, útil en aplicaciones de accesibilidad o asistentes domésticos.
+- Pruebas y evaluación de sistemas de voz: el script `sim.py` permite inyectar audio grabado a velocidad real y simular interrupciones (`wait_audio:2.5`), lo que sirve para benchmarks reproducibles de turn-taking y barge-in.
+- Despliegue en hardware de consumo o Apple Silicon: al ser GGUF y estar probado en un M1 Ultra de 128 GB con Metal, permite montar un agente de voz local sin GPU de datacenter.
+- Integración en pipelines existentes: los dos `llama-server` exponen APIs estándar (compatible OpenAI para el cerebro, `/tts` para el talker), de modo que otros clientes pueden consumirlos sin usar el motor Python.
+- Prototipado de interfaces conversacionales multimodales: la mezcla de texto y voz en la misma sesión facilita construir demos donde el usuario alterna escritura y habla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria total: unos 36 GB con cerebro Q4_K_M y talker BF16 (dos procesos: 28 GB + 8 GB). Con cerebro Q8_0, unos 12 GB adicionales.
-- GPU probada: NVIDIA H100 80 GB (CUDA 13, Linux), con 33 GB de memoria GPU en uso.
-- Alternativa probada: AWS EC2 `mac2-m1ultra` (M1 Ultra, 128 GB, macOS 26.7, Metal).
-- Cabe en GPU de consumo de gama alta solo con cuantizaciones reducidas y reparto entre VRAM y RAM; no se especifican modelos concretos.
-- Despliegue: llama.cpp en el commit `4f9c6e7` (2026-12-08) con el parche `llama.cpp-sophon.patch`, dos procesos `llama-server` (puertos 8091 y 8092) más el motor Python (`engine.py`).
-- Python 3.10+, transformers 5 recomendado (4.5x funciona con jinja2 >= 3.1).
-- Latencia y throughput: no se proporcionan cifras concretas; el arranque de los servidores tarda unos 30 s.
+- Memoria: aproximadamente 36 GB con el cerebro Q4_K_M y el talker BF16 (dos procesos: 28 GB + 8 GB). Con el cerebro Q8_0, unos 12 GB más.
+- VRAM en GPU: 33 GB de memoria GPU en uso en el caso probado con H100.
+- GPU probadas: NVIDIA H100 80 GB (CUDA 13, Linux). También probado en AWS EC2 `mac2-m1ultra` (M1 Ultra, 128 GB, macOS 26.7, Metal).
+- GPU de consumo: no se documenta explícitamente compatibilidad con GPUs consumer; el requisito de ~36 GB de memoria total y 33 GB de VRAM en el caso probado excede la VRAM de una RTX 4090 (24 GB) para la configuración por defecto. El parámetro `NGL=` de `serve.sh` permite regular las capas en GPU.
+- Opciones de despliegue: llama.cpp en el commit `4f9c6e7` (2026-12-08) con `patches/llama.cpp-sophon.patch`; dos procesos `llama-server` orquestados por `serve.sh` y `engine.py`. También existe una versión MLX para Mac y una versión principal para vLLM en una GPU.
+- Latencia y throughput: no disponibles. El arranque de los servidores imprime "is ready" tras unos 30 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sophon-Realtime v2 29B | ~29B (27B + 2B) | no disponible | audio-a-audio full-duplex | Apache 2.0 | GGUF, vLLM, MLX |
-| Qwen3-ASR | no disponible | no disponible | audio-a-texto | no disponible | llama.cpp (`qwen3a`) |
-| Sophon-TTS-Flash r15 | 2B | no disponible | texto-a-voz | no disponible | GGUF |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia cualitativa, el propio autor publica variantes del mismo modelo para otros runtimes (vLLM y MLX), que comparten arquitectura y parámetros pero difieren en formato y backend de despliegue.
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas de la misma categoría.
+| Modelo | Parámetros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Sophon-Realtime-v2-29B-GGUF | 26.895.998.464 | no disponible | apache-2.0 | GGUF |
+| Sophon-Realtime-v2-29B (vLLM) | no disponible | no disponible | apache-2.0 | safetensors |
+| Sophon-Realtime-v2-29B-MLX | no disponible | no disponible | apache-2.0 | MLX |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés y chino; no hay soporte declarado de castellano.
-- Requiere un parche específico de llama.cpp en un commit concreto; no funciona con versiones estándar sin aplicar el parche.
-- El consumo de memoria es elevado (~36 GB mínimo), lo que limita su uso en GPU de consumo.
-- No se han publicado datos de benchmarks, por lo que el rendimiento real frente a alternativas no está verificado de forma independiente.
-- Riesgo de alucinación inherente a modelos generativos de este tamaño; no se documentan mitigaciones específicas.
-- No se detalla la composición del dataset de entrenamiento ni posibles sesgos conocidos.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los componentes base (encoder Qwen3-ASR y talker) antes de producción.
-- El repositorio no registra descargas ni interacciones, lo que sugiere un ecosistema aún sin validación comunitaria.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no se documenta de forma específica; al tratarse de un modelo generativo de voz, existe riesgo inherente de respuestas incorrectas o inventadas.
+- Idiomas: la model card declara 14 idiomas, pero el campo de idiomas de Hugging Face solo lista en y zh; conviene validar el rendimiento en el resto antes de usarlos en producción.
+- Licencia: Apache 2.0 permite uso comercial, pero la clonación de voz debe limitarse a la propia voz o a voces con permiso explícito, tal como advierte el autor.
+- Dependencia de un parche: requiere llama.cpp en el commit exacto `4f9c6e7` más `llama.cpp-sophon.patch`; otras versiones pueden no funcionar.
+- Requisitos de memoria elevados: ~36 GB en la configuración por defecto, lo que limita el despliegue en GPUs de consumo sin ajustar `NGL` o usar cuantizaciones menores.
+- Contexto: la longitud de contexto no está documentada, lo que dificulta planificar conversaciones largas.
+- Sin datos de benchmarks: no hay métricas publicadas de calidad, latencia ni throughput en la información disponible.
 
 ## Enlaces
 
 - Hugging Face (GGUF): https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF
-- Modelo base (vLLM): https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B
-- Versión MLX para Mac: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-MLX
+- Modelo base: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B
+- Versión MLX: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-MLX
 - Código: https://github.com/adventists-ai/sophon-realtime
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Paper 1: https://arxiv.org/abs/2612.12517
+- Paper 2: https://arxiv.org/abs/2612.14317

@@ -2,101 +2,96 @@
 
 ## Resumen
 
-AI-KSK/krea2-advanced-cleanup-280 no es un modelo de lenguaje ni un checkpoint de difusión, sino un paquete de tres grafos de ComfyUI exportados en formato JSON para una tarea concreta de restauración y ampliación de imágenes ("cleanup" o "洗图"). Los tres flujos comparten la misma receta: invertir el prompt a partir de la imagen de entrada, reconstruirla mediante tres etapas de control de profundidad con un único LoRA estructural y aplicar un reescalado final con 4x-UltraSharp. La diferencia entre ellos está únicamente en la capa de entrada/salida: imagen única, bucle sobre carpeta local o lote ZIP en la plataforma RunningHub.
+El repositorio `AI-KSK/krea2-advanced-cleanup-280` no contiene un modelo de IA entrenado, sino un paquete de tres grafos de ComfyUI publicados por el usuario AI-KSK como complemento del episodio 280 de su tutorial en vídeo. Los grafos implementan una receta de "limpieza" o reconstrucción de imágenes basada en Krea 2: se hace un reverse-prompt de la imagen de entrada, se reconstruye a través de tres etapas de estructura de profundidad con un LoRA de control de estructura y se reescala con 4x-UltraSharp. Los tres ficheros se diferencian únicamente en la interfaz de entrada y salida: imagen única, bucle sobre carpeta local y lote ZIP en la plataforma RunningHub.
 
-El autor, AI-KSK, distribuye los archivos como exportaciones fuente más un manifiesto SHA256, sin incluir el checkpoint Krea 2, el LoRA de estructura, el modelo de profundidad, el upscaler ni las rutas VLM necesarias para ejecutarlos. La model card declara explícitamente que no se ha ejecutado ninguna inferencia para este paquete: no hay renders, tiempos, cifras de VRAM ni comparativas de calidad visual. El repositorio ocupa 0.0 GB y no registra descargas ni likes en el momento de la consulta.
+El paquete no incluye pesos de ningún tipo: ni el checkpoint `krea2_turbo_fp8.safetensors`, ni el LoRA `depth-control-lora.safetensors`, ni el modelo de profundidad DA3, ni el upscaler, ni las rutas VLM (`qwen3vl_4b_fp8_scaled.safetensors` o el nodo cerrado `RH_LLMAPI_Pro_Node` con etiqueta GLM-4.6V). El autor indica explícitamente que no se ha ejecutado ninguna inferencia para este paquete: no hay render, ni tiempos, ni cifras de VRAM, ni comparación de calidad visual. El repositorio ocupa 0,0 GB y contiene los JSON de los workflows, tres imágenes de portada y un manifiesto SHA256.
 
-Por tanto, la relevancia de esta ficha es acotada: sirve para documentar un artefacto de orquestación reproducible en ComfyUI, no para evaluar un modelo generativo. Cualquier evaluación de capacidades, rendimiento o hardware debe remitirse a los componentes externos que los grafos invocan y que no forman parte de este repositorio.
+Por tanto, esta ficha describe un artefacto de orquestación (workflows de ComfyUI) y no un modelo con parámetros, contexto o licencia propios. Cualquier evaluación de capacidades, rendimiento o requisitos de hardware debe remitirse a los componentes subyacentes (Krea 2 turbo, Qwen3-VL 4B, DA3, 4x-UltraSharp), cuyas fichas no forman parte de la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene grafos de ComfyUI en JSON, no pesos de modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el componente VLM Qwen3VL 4B se referencia externamente) |
-| Tipos de cuantizacion | no disponible como modelo; los grafos referencian `krea2_turbo_fp8.safetensors`, `qwen3vl_4b_fp8_scaled.safetensors` y `qwen_image_HDR_vae_fp32_comfy.safetensors` |
-| Idiomas soportados | no disponible (los nombres de nodos y notas internas estan en chino e ingles) |
-| Licencia | no disponible; la model card indica que no se afirma ninguna licencia comercial o de redistribucion global |
-| Formato de pesos | JSON de ComfyUI (grafos); el manifiesto `SHA256SUMS.json` cubre workflows y portadas |
+| Arquitectura | No aplica: paquete de grafos de ComfyUI (JSON) para un pipeline de difusión con ControlNet de profundidad y reverse-prompt VLM |
+| Parámetros totales | No disponible (no se incluyen pesos; el UNET referenciado es `krea2_turbo_fp8.safetensors`, cuantizado en fp8, sin cifra de parámetros en la información) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (depende del VLM de reverse-prompt: `qwen3vl_4b_fp8_scaled.safetensors` o GLM-4.6V vía API) |
+| Tipos de cuantización | fp8 (UNET y CLIP referenciados como `_fp8` / `_fp8_scaled`); VAE en fp32; el paquete en sí no contiene pesos |
+| Idiomas soportados | No disponible (los grafos y notas están en chino e inglés; el reverse-prompt depende del VLM elegido) |
+| Licencia | No disponible; el autor no afirma licencia comercial ni de redistribución en bloque |
+| Formato de pesos | No aplica: el repositorio contiene JSON de workflows, imágenes JPEG/PNG y `SHA256SUMS.json`; no hay safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No aplica en sentido estricto: el artefacto no contiene un modelo entrenado. Lo que define la "arquitectura" es la topologia de los grafos. Los tres flujos comparten un `UNETLoader` sobre `krea2_turbo_fp8.safetensors`, un `CLIPLoader` sobre `qwen3vl_4b_fp8_scaled.safetensors` con tipo `krea2` y un `VAELoader` sobre `qwen_image_HDR_vae_fp32_comfy.safetensors`. El control estructural se implementa con un único LoRA (`depth-control-lora.safetensors`) cargado mediante `Krea2ControlLoRALoader` a fuerza 1.0, aplicado en tres pares `Krea2ControlImageEncode` → `Krea2ControlApply` con nodos de profundidad DA3 y preprocesado configurado en match-latent-size, lanczos, center, escala de grises y min-max por imagen.
+No hay entrenamiento ni arquitectura de modelo que describir: el artefacto es un conjunto de tres grafos de ComfyUI. El pipeline compartido consta de: carga del UNET `krea2_turbo_fp8.safetensors`; carga del CLIP `qwen3vl_4b_fp8_scaled.safetensors` con tipo `krea2`; carga del VAE `qwen_image_HDR_vae_fp32_comfy.safetensors`; un único LoRA de estructura (`Krea2ControlLoRALoader` sobre `depth-control-lora.safetensors`, strength 1.0); tres pares `Krea2ControlImageEncode` → `Krea2ControlApply` con nodos DA3 de profundidad, en modo match-latent-size, lanczos, center, grayscale y min-max por imagen; y tres KSamplers a 8 pasos, CFG 1, sampler `euler`, scheduler `simple`, con denoise 0.55 o 0.95 (base), 0.35 (intermedia) y 0.25 (final). El reescalado final usa `UpscaleModelLoader` con 4x-UltraSharp e `ImageUpscaleWithModel`; los nodos `LatentUpscale` heredados quedan desactivados.
 
-El muestreo se reparte en tres KSamplers con 8 pasos, CFG 1, sampler `euler` y scheduler `simple`, con valores de denoise de 0.55 o 0.95 en la etapa base, 0.35 en la intermedia y 0.25 en la final. Los nodos `LatentUpscale` heredados quedan guardados como deshabilitados; el reescalado efectivo se hace con `UpscaleModelLoader` sobre 4x-UltraSharp más `ImageUpscaleWithModel`. La inversión de prompt se resuelve por dos rutas alternativas seleccionables desde la consola: `Qwen3VLProcessor` (ruta abierta) o `RH_LLMAPI_Pro_Node` (ruta cerrada, etiquetada GLM-4.6V). No hay información sobre datos de entrenamiento, tokens, RLHF o DPO porque no se entrena ningún componente en este paquete.
+La innovación técnica declarada es la combinación de reverse-prompt (mediante `Qwen3VLProcessor` en ruta abierta o `RH_LLMAPI_Pro_Node` en ruta cerrada con etiqueta GLM-4.6V), bloqueo de estructura por profundidad en tres etapas con un solo LoRA y un upscaler 4x. El grafo 01 incluye `ConditioningKrea2Rebalance` guardado como bypass y `ComfyUI-Krea2T-Enhancer` guardado como activo; el grafo 02 activa `ConditioningKrea2Rebalance`. No se documentan tokens de entrenamiento, composición de dataset ni etapas de RLHF/DPO porque el paquete no entrena nada.
 
 ## Capacidades
 
-- Restauración y reconstrucción de imágenes guiada por profundidad en tres etapas con un LoRA estructural único, sin juego de presets.
-- Inversión automática de prompt a partir de la imagen de entrada, con dos rutas VLM conmutables (Qwen3VL abierta o GLM-4.6V vía API).
-- Control de etapas de render (dos o tres), borde largo final (2048, 3072 o 4096, con aspect ratio preservado y alineación a 64), bloqueo de estructura y refuerzo de píxel.
-- Procesamiento por imagen única (grafo 01, 51 nodos y 89 enlaces).
-- Procesamiento por lotes sobre carpeta local con bucle `easy loadImagesForLoop` + `easy forLoopEnd` + `easy batchAnything`, con prompt, dimensionado y codificación de profundidad independientes por imagen (grafo 02, 57 nodos y 98 enlaces).
-- Procesamiento por lotes ZIP en RunningHub mediante `RHUploadZip`, `RHBatchImages` y `RH_ExtractImage` (grafo 03, 66 nodos y 109 enlaces).
-- No incluye tool calling, razonamiento multi-paso, agentes, visión general, audio ni modo thinking propios; esas capacidades dependerían de los componentes externos referenciados.
+- Reconstrucción o "limpieza" de imágenes: reverse-prompt de la entrada, generación guiada por profundidad en tres etapas y reescalado final con 4x-UltraSharp.
+- Control de estructura mediante un LoRA de profundidad único con tres pares encode/apply y nodos DA3, en lugar de un preset de tres LoRAs.
+- Reverse-prompt con dos rutas seleccionables por consola: `Qwen3VLProcessor` (open source) o `RH_LLMAPI_Pro_Node` (cerrado, etiqueta GLM-4.6V).
+- Procesamiento por lotes: bucle sobre carpeta local (grafo 02) y lote ZIP en RunningHub con rango derivado del número de imágenes (grafo 03).
+- Diales de consola: número de etapas de render (dos o tres), borde largo final (2048, 3072 o 4096, con aspecto preservado y alineación a 64), fuente de reverse-prompt, toggle de bloqueo de estructura y toggle de pixel-boost.
+- Salidas con prefijos configurables: `KSK_Krea2_ReverseDepthHires` (01), `Krea2_本地批量洗图/Krea2_batch` (02) y `Krea2_线上批量洗图` (03).
+- No se declaran capacidades de tool calling, agentes, audio ni thinking mode; el paquete no incluye inferencia propia.
 
 ## Casos de uso
 
-- Restauración de fotografía de producto: cargar una imagen en el grafo 01, fijar borde largo en 2048 y dejar que la inversión de prompt y las tres pasadas de profundidad reconstruyan detalle antes del upscale 4x-UltraSharp. Es el punto que la propia nota del grafo describe como mejor relación calidad-coste.
-- Ampliación de material de archivo para impresión: usar el grafo 01 con borde largo 3072 o 4096 cuando se necesite resolución alta, asumiendo el aumento de VRAM y coste que advierte la nota interna.
-- Procesado por lotes de un catálogo de imágenes en una máquina propia: emplear el grafo 02 con el bucle `easy loadImagesForLoop`, que trata cada imagen de forma independiente en prompt, tamaño y codificación de profundidad, con salida en `Krea2_本地批量洗图/Krea2_batch`.
-- Limpieza masiva en infraestructura ajena sin GPU local: usar el grafo 03 subiendo un ZIP que contenga solo jpg, jpeg, png o webp e indicando el número exacto de imágenes para que el grafo derive el rango 0..(n-1).
-- Integración en un pipeline de preprocesado de datasets visuales: los JSON pueden inspeccionarse y versionarse, y el manifiesto SHA256 permite verificar que los grafos y las portadas no han sido alterados antes de incorporarlos a un repositorio interno.
-- Evaluación comparativa de rutas VLM: la consola permite alternar entre `Qwen3VLProcessor` y `RH_LLMAPI_Pro_Node` sobre el mismo conjunto de imágenes para medir diferencias de calidad en la inversión de prompt.
-- Docencia o replicación de flujos ComfyUI: los tres grafos sirven como referencia de una topología concreta (tres etapas de control de profundidad, un LoRA, upscale final) sin necesidad de ejecutar inferencia para estudiar su estructura.
+- Restauración de imágenes de archivo una a una: cargar una imagen en el grafo 01, elegir dos o tres etapas y borde largo 2048, y obtener una versión reconstruida con estructura preservada por profundidad; adecuado para material fotográfico que se quiere reescalar sin perder geometría.
+- Limpieza por lotes en estación local: el grafo 02 recorre una carpeta con `easy loadImagesForLoop`, `easy forLoopEnd` y `easy batchAnything`, dimensionando y codificando en profundidad cada imagen de forma independiente; útil para catalogos pequeños o medianos sin subir datos a terceros.
+- Procesamiento por lotes en la nube: el grafo 03 sube un ZIP solo con jpg/jpeg/png/webp a RunningHub, indica el número exacto de imágenes y el grafo deriva el rango 0..(n-1); pensado para volúmenes que no caben en la VRAM local.
+- Preparación de material para impresión o gran formato: con borde largo 3072 o 4096 y 4x-UltraSharp se obtienen salidas de alta resolución, aunque el propio grafo advierte de que 3072/4096 elevan VRAM y coste.
+- Integración en un pipeline de ComfyUI existente: los JSON pueden inspeccionarse y adaptarse para sustituir el reverse-prompt abierto por el cerrado (o viceversa) según la política de datos del proyecto.
+- Estudio comparativo de recetas de control de estructura: al fijar un solo LoRA de profundidad y tres etapas con denoise 0.95/0.35/0.25, el paquete sirve como base reproducible para comparar variantes de upscaling y de reverse-prompt.
+- Docencia y reproducción de tutoriales: los tres grafos acompañan al episodio 280 y permiten seguir la receta paso a paso con el manifiesto SHA256 para verificar la integridad de los ficheros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explícitamente que no se ejecutó inferencia para este paquete: no hay render, ni tiempos, ni cifra de VRAM, ni comparación de calidad visual.
+No se han publicado resultados de benchmarks en la información disponible. El autor declara explícitamente que no se ejecutó inferencia para este paquete: no hay render, ni tiempos, ni cifras de VRAM, ni comparación de calidad visual.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. La model card no aporta cifras y advierte que 3072 y 4096 de borde largo elevan la VRAM y el coste de forma notable frente a 2048.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible; depende de los componentes externos (`krea2_turbo_fp8`, `qwen3vl_4b_fp8_scaled`, VAE fp32 y modelo de profundidad DA3), no incluidos en el repositorio.
-- Opciones de despliegue: ComfyUI con los nodos `Krea2ControlLoRALoader`, `Krea2ControlImageEncode`, `Krea2ControlApply`, `ConditioningKrea2Rebalance`, `ComfyUI-Krea2T-Enhancer` y los nodos `easy` para el bucle de lote. El grafo 03 requiere además la plataforma RunningHub, fuera de la cual los nodos `RH*` no resuelven.
+- VRAM estimada: no disponible; el autor no publica cifras. El grafo advierte que 3072 y 4096 de borde largo elevan la VRAM y el coste de forma notable, y sitúa 2048 como el punto de valor.
+- GPU recomendadas: no disponible. Depende de los componentes referenciados (UNET fp8, CLIP fp8, VAE fp32, DA3, 4x-UltraSharp) y no de los JSON del paquete.
+- Compatibilidad con GPU de consumo: no confirmada; sin cifras de VRAM no puede afirmarse que quepa en una RTX 4090 u otra consumer.
+- Opciones de despliegue: ComfyUI con los nodos referenciados (`Krea2ControlLoRALoader`, `Krea2ControlImageEncode`, `Krea2ControlApply`, nodos DA3, `ComfyUI-Krea2T-Enhancer`, `easy loadImagesForLoop`, `easy forLoopEnd`, `easy batchAnything`); para el grafo 03, nodos de plataforma `RHUploadZip`, `RHBatchImages`, `RH_ExtractImage` y `RH_LLMAPI_Pro_Node`, que no resuelven fuera de RunningHub.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Criterio | AI-KSK/krea2-advanced-cleanup-280 | Alternativas de restauracion/upscale en ComfyUI | Modelos de difusion completos |
-|---|---|---|---|
-| Naturaleza | Grafos JSON de orquestacion | Flujos publicados en Civitai o foros | Checkpoints con pesos |
-| Pesos incluidos | No | Habitualmente no | Si |
-| Parametros | no disponible | no disponible | Depende del modelo |
-| Contexto | no disponible | no disponible | no disponible |
-| Licencia | no disponible; sin licencia comercial afirmada | Variable por autor | Variable por modelo |
-| Reproducibilidad | Manifiesto SHA256 de workflows y portadas | Rara vez verificable | Verificable por hash de pesos |
-| Ejecucion online | Solo el grafo 03, via RunningHub | Depende del autor | Segun plataforma |
+| Artefacto | Tipo | Componentes incluidos | Contexto / parámetros | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `AI-KSK/krea2-advanced-cleanup-280` | 3 workflows ComfyUI (JSON) | No incluye pesos; referencia Krea 2 turbo fp8, LoRA de profundidad, DA3, 4x-UltraSharp, Qwen3-VL 4B / GLM-4.6V | No aplica | No disponible; sin licencia comercial en bloque | Hugging Face, Civitai y RunningHub (01 y 03); 02 solo local |
+| Krea 2 turbo (checkpoint referenciado) | Modelo de difusión | Pesos del UNET | No disponible en la información | No disponible | Referenciado como `krea2_turbo_fp8.safetensors`, no incluido |
+| Qwen3-VL 4B (referenciado) | VLM para reverse-prompt | Pesos del CLIP/VLM | 4B (según nombre del fichero) | No disponible en la información | Referenciado como `qwen3vl_4b_fp8_scaled.safetensors`, no incluido |
+| GLM-4.6V vía `RH_LLMAPI_Pro_Node` | VLM cerrado por API | Ninguno (servicio) | No disponible | No disponible | Solo a través de RunningHub |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas concretas.
+No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene ningún peso: sin el checkpoint Krea 2, el LoRA de estructura, el modelo de profundidad DA3, el upscaler 4x-UltraSharp y las rutas VLM, los grafos no se pueden ejecutar.
-- No se ha ejecutado inferencia para este paquete; no existen evidencias publicadas de calidad visual, tiempos ni consumo de VRAM.
-- La licencia no está disponible y la model card indica que no se afirma ninguna licencia comercial o de redistribución global. Deben verificarse por separado los derechos del workflow, los nodos, el modelo, el LoRA, el modelo de profundidad, el upscaler, la ruta VLM, la imagen de entrada y las portadas.
-- Las portadas promocionales son fotogramas fuente, no salidas de estos grafos; no deben usarse como muestra de resultados.
-- El grafo 02 es solo local y no tiene página en RunningHub; la nota interna del grafo dice "线上批量版" (lote online), lo que constituye una inconsistencia de estado guardado: el grafo es la fuente autoritativa y la nota está obsoleta.
-- El grafo 03 depende de RunningHub: fuera de esa plataforma los nodos `RH*` no resuelven y el flujo no funciona.
-- Los enlaces a RunningHub incluyen el código de invitación del autor (`rh-v1111`); inspeccionar los flujos no requiere cuenta, pero ejecutarlos online sí.
-- La ruta cerrada `RH_LLMAPI_Pro_Node` (GLM-4.6V) introduce una dependencia de API externa cuya disponibilidad, coste y política de datos no se documentan.
-- Riesgo de alucinación en la inversión de prompt: el texto reconstruido por el VLM puede introducir elementos no presentes en la imagen original y condicionar la reconstrucción.
-- No hay información sobre sesgos, cobertura idiomática ni comportamiento en dominios distintos del fotográfico.
-- El repositorio registra 0 descargas y 0 likes, y un tamaño de 0.0 GB, lo que es coherente con un paquete de solo grafos pero no aporta señal de validación por la comunidad.
+- El repositorio no contiene ningún modelo: quien espere pesos, tokenizador o configuración de inferencia no los encontrará. Es un paquete de workflows y portadas.
+- No hay inferencia ejecutada ni validación de calidad visual por parte del autor; las afirmaciones del tutorial sobre "solución integral" no se han reproducido de forma independiente.
+- Dependencia total de componentes externos no incluidos: `krea2_turbo_fp8.safetensors`, `qwen3vl_4b_fp8_scaled.safetensors`, `qwen_image_HDR_vae_fp32_comfy.safetensors`, `depth-control-lora.safetensors`, nodos DA3, 4x-UltraSharp y, en su caso, los nodos de plataforma de RunningHub.
+- El grafo 03 no funciona fuera de RunningHub: los nodos `RHUploadZip`, `RHBatchImages`, `RH_ExtractImage` y `RH_LLMAPI_Pro_Node` no resuelven en una instalación local.
+- El grafo 02 es solo local y no tiene página en RunningHub; además, su nota interna dice "线上批量版" (lote en línea) de forma obsoleta, mientras que los nodos reales son un bucle de carpeta local. El autor indica que el grafo es la fuente de verdad.
+- Los enlaces de RunningHub llevan el código de invitación `rh-v1111` del autor, que puede beneficiarle; inspeccionar los workflows no requiere cuenta, pero ejecutarlos en línea sí.
+- Derechos no aclarados: el autor no afirma licencia comercial ni de redistribución en bloque y recomienda verificar por separado los derechos del workflow, los nodos, el modelo, el LoRA, el modelo de profundidad, el upscaler, la ruta VLM, la imagen de entrada y las portadas.
+- Las portadas son fotogramas promocionales de la fuente, no salidas renderizadas por este paquete.
+- El uso de la ruta VLM cerrada (`RH_LLMAPI_Pro_Node`) implica enviar la imagen a un servicio de terceros; la ruta abierta (`Qwen3VLProcessor`) mantiene el procesamiento en local, a coste de VRAM.
+- No hay información sobre sesgos, alucinación o limitaciones idiomáticas del pipeline, porque no se ha evaluado el comportamiento del modelo subyacente en esta información.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/krea2-advanced-cleanup-280
-- RunningHub internacional, grafo 01 (imagen única): https://www.runninghub.ai/zh-cn/post/2078868402176872450?inviteCode=rh-v1111
+- Tutorial en YouTube: https://youtu.be/j6EZ2I07fYs
+- Tutorial en Bilibili: https://www.bilibili.com/video/BV1i7KU62Esg/
+- RunningHub internacional, grafo 01 (imagen única): https://www.runninghub.ai/post/2079074609300197378?inviteCode=rh-v1111
 - RunningHub China, grafo 01: https://www.runninghub.cn/post/2078868402176872450/?inviteCode=rh-v1111
 - Civitai, grafo 01: https://civitai.com/models/3033257
 - Civitai, grafo 02 (lote local): https://civitai.com/models/3033259
-- RunningHub internacional, grafo 03 (lote online): https://www.runninghub.ai/zh-cn/post/2078868414222913537?inviteCode=rh-v1111
+- RunningHub internacional, grafo 03 (lote en línea): https://www.runninghub.ai/post/2079074599203254274?inviteCode=rh-v1111
 - RunningHub China, grafo 03: https://www.runninghub.cn/post/2078868414222913537/?inviteCode=rh-v1111
 - Civitai, grafo 03: https://civitai.com/models/3033261
-- Tutorial en YouTube: https://www.youtube.com/watch?v=j6EZ2I07fYs
-- Tutorial en Bilibili: https://www.bilibili.com/video/BV1i7KU62Esg
-- DeepAI (resultado de búsqueda web, sin relación directa con el paquete): https://deepai.org/

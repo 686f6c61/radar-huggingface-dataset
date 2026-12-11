@@ -2,92 +2,84 @@
 
 ## Resumen
 
-Kroko FR in 2 and 4 bits es una distribucion cuantizada del modelo de reconocimiento automatico del habla Kroko, original de Banafo, adaptado al frances por Boumedine Billal y redistribuido por edbrdi. El modelo resuelve la transcripcion de voz en frances en modo streaming con un consumo de memoria muy reducido: 65,7 millones de parametros comprimidos en 2 y 4 bits que ocupan 26,66 MB, lo que permite ejecutarlo en el navegador mediante el motor pieasr compilado a WebAssembly.
+`edbrdi/kroko-fr-q24` es una copia sin modificaciones del fichero `kroko-fr-q24-v1.bin` publicado originalmente en el repositorio `BoumedineBillal/esp32-pie-asr-kroko-fr`, que a su vez deriva de `Banafo/Kroko-ASR`. Se trata, por tanto, de un modelo de reconocimiento automatico del habla (ASR) especializado en frances, empaquetado en formato binario cuantizado (sufijo `q24`) y orientado a su despliegue en microcontroladores de la familia ESP32, segun se deduce del nombre del repositorio de origen.
 
-La relevancia de esta ficha radica en su caracter de ejemplo extremo de despliegue en el borde: un sistema ASR de tipo transducer con arquitectura Zipformer, pensado para entornos con recursos muy limitados y para inferencia en cliente sin servidor. No se trata de un modelo de proposito general ni de un LLM, sino de un componente especializado de voz a texto para un unico idioma.
+El modelo no introduce ninguna innovacion propia: es un espejo de un artefacto ya existente, publicado con licencia CC-BY-SA 4.0 y con un tamano de repositorio practicamente nulo (0.0 GB reportados), lo que sugiere que los pesos no estan alojados en el repositorio o que el fichero es de muy reducidas dimensiones. Su relevancia es limitada y circunstancial: sirve como punto de descarga alternativo para quien necesite el binario cuantizado concreto, pero no aporta documentacion tecnica adicional sobre arquitectura, datos de entrenamiento o rendimiento.
 
-El repositorio no contiene los pesos en formatos convencionales (safetensors o GGUF), sino un unico fichero binario en formato propietario KRK1 que solo puede leer el motor pieasr. Esta copia es identica al fichero original, sin modificacion de pesos, y se publica bajo la misma licencia CC-BY-SA 4.0.
+La informacion disponible es extremadamente escasa: la model card se limita a declarar que es una copia inalterada y a citar la cadena de modelos base. No se publican parametros, contexto, vocabulario ni resultados de evaluacion, por lo que la mayor parte de las especificaciones de esta ficha deben marcarse como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zipformer transducer (streaming) |
-| Parametros totales | 65,7 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa chunks de streaming de 1,28 s) |
-| Tipos de cuantizacion | 2 bits y 4 bits |
+| Arquitectura | no disponible (modelo ASR derivado de Banafo/Kroko-ASR; arquitectura concreta no documentada) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | binario cuantizado `q24` (`kroko-fr-q24-v1.bin`); esquema exacto no disponible |
 | Idiomas soportados | frances (fr) |
 | Licencia | CC-BY-SA 4.0 |
-| Formato de pesos | KRK1 (binario propietario, legible solo por pieasr); incluye config.json descriptivo |
+| Formato de pesos | binario propietario `.bin` (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Zipformer con cabeza transducer, el esquema habitual en ASR de bajo coste computacional y orientado a streaming. Zipformer es una variante de conformer con atencion multi-escala y capas de downsampling que reduce el coste por fotograma manteniendo la precision. La cabeza transducer permite decodificacion incremental sin ventana de atencion completa, lo que encaja con el procesamiento por chunks de 1,28 segundos descrito en la model card.
+No se dispone de informacion sobre la arquitectura interna del modelo. La unica referencia es la cadena de derivacion: `Banafo/Kroko-ASR` como modelo original, `BoumedineBillal/esp32-pie-asr-kroko-fr` como ajuste o empaquetado intermedio, y `edbrdi/kroko-fr-q24` como copia final del binario `kroko-fr-q24-v1.bin`. El nombre del repositorio intermedio sugiere un proceso de adaptacion para ESP32 (posiblemente cuantizacion agresiva y conversion a un runtime embebido), pero no se documenta ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si hubo ajuste fino supervisado o tecnicas de alineacion.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino supervisado mas alla del modelo base BoumedineBillal/esp32-pie-asr-kroko-fr. La innovacion tecnica destacable de esta distribucion es la cuantizacion a 2 y 4 bits junto con un formato de fichero propio (KRK1) y un motor (pieasr) compilado a WebAssembly, que permite ejecutar el reconocimiento en el navegador. El autor indica que los pesos no han sido modificados respecto al fichero original kroko-fr-q24-v1.bin, con SHA-256 3d0465368a670bb6f6a7555aa374d54935d82aeac2fc7f334e1a4bc995dfe9f6.
+Tampoco se detalla ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, destilacion, etc.). Cualquier afirmacion al respecto seria especulativa y, por tanto, se omite.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en frances en modo streaming, con chunks de 1,28 segundos.
-- Decodificacion con beam search de 4 hipotesis, segun la model card.
-- Ejecucion en el navegador mediante WebAssembly con el motor pieasr.
-- Inferencia con huella de memoria muy reducida (26,66 MB en disco) apta para dispositivos embebidos y cliente.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente acustico.
-- No dispone de capacidades de vision, audio generativo ni modo thinking.
-- Cobertura multilingue limitada al frances.
+- Reconocimiento automatico del habla en frances (pipeline `automatic-speech-recognition` declarado en Hugging Face).
+- Transcripcion de audio a texto, presumiblemente optimizada para ejecucion en dispositivos con recursos muy limitados (ESP32).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta capacidad de agentes ni razonamiento multi-paso.
+- Multilingue: no; el modelo declara unicamente frances.
+- Capacidades especiales (modo thinking, vision, audio generativo): no disponibles.
 
 ## Casos de uso
 
-- Transcripcion en el navegador sin servidor: el modelo se carga como WebAssembly y procesa el audio del microfono localmente, lo que evita enviar voz a un backend y reduce costes de infraestructura.
-- Asistentes de voz embebidos en dispositivos con poca memoria: los 26,66 MB y la cuantizacion a 2 y 4 bits permiten integrarlo en firmware o aplicaciones de escritorio ligeras.
-- Subtitulado en tiempo real de reuniones o clases en frances: el modo streaming con chunks de 1,28 s encaja con la generacion incremental de subtitulos.
-- Aplicaciones de accesibilidad offline: dictado por voz en frances que funciona sin conexion, util en entornos con red limitada.
-- Prototipado de interfaces de voz en web: sirve como base para demos y pruebas de concepto de dictado en navegador sin depender de APIs de terceros.
-- Procesamiento por lotes de audio frances en entornos de borde: transcripcion de notas de voz o grabaciones cortas en dispositivos de bajo consumo.
+- Transcripcion de voz en dispositivos embebidos: el binario cuantizado `q24` esta pensado para ejecutarse en microcontroladores ESP32, lo que permitiria dotar de dictado por voz a dispositivos de bajo consumo sin conexion a la nube.
+- Domotica por voz en frances: integracion en asistentes locales para comandos de voz en hogares francoparlantes, aprovechando la naturaleza ligera del artefacto.
+- Interfaces de accesibilidad de bajo coste: prototipos de subtitulado o control por voz para personas con movilidad reducida en hardware economico.
+- Investigacion en ASR embebido: uso como referencia cuantizada para comparar tasas de error frente al modelo original `Banafo/Kroko-ASR` en tareas de transcripcion en el borde.
+- Pruebas de integracion en pipelines de audio: validacion del formato `.bin` y del runtime asociado antes de desplegar en produccion dispositivos con ESP32.
+- Educacion y prototipado: base para talleres o proyectos academicos sobre reconocimiento de voz en microcontroladores, dado su reducido tamano y licencia permisiva con atribucion.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| FLEURS frances (test), WER | 13,10 % | Beam search, 4 hipotesis; el autor cita 13,11 % publicado |
-| Parametros | 65,7 M | En 2 y 4 bits |
-| Tamano del fichero | 26,66 MB | Formato KRK1 |
-
-No se han publicado en la informacion disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros) por tratarse de un modelo ASR.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el fichero de pesos ocupa 26,66 MB, por lo que el consumo de memoria es del orden de decenas de MB.
-- GPU recomendadas: no aplica; el modelo esta pensado para ejecucion en CPU y en navegador via WebAssembly.
-- Cabe en GPU consumer: si, aunque su objetivo no es la GPU sino el despliegue en cliente y en dispositivos embebidos.
-- Opciones de despliegue: motor pieasr (compilado a WebAssembly para navegador); no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible; el modelo esta orientado a ejecucion en microcontroladores (ESP32), no en GPU.
+- GPU recomendadas: no aplica para el caso de uso previsto; no se documenta soporte para A100, H100 o RTX 4090.
+- Compatibilidad con GPU de consumo: no documentada.
+- Opciones de despliegue: runtime especifico del binario `.bin` no documentado; no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / streaming | Idioma | Licencia | Formato |
-|---|---|---|---|---|---|
-| edbrdi/kroko-fr-q24 (este) | 65,7 M | Streaming, chunks de 1,28 s | Frances | CC-BY-SA 4.0 | KRK1 (pieasr) |
-| BoumedineBillal/esp32-pie-asr-kroko-fr | 65,7 M | Streaming | Frances | CC-BY-SA 4.0 (segun modelo base) | KRK1 |
-| Banafo/Kroko-ASR | no disponible | no disponible | Multiples | CC-BY-SA 4.0 | no disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `edbrdi/kroko-fr-q24` | no disponible | no disponible | fr | CC-BY-SA 4.0 | `.bin` cuantizado q24 | Hugging Face (8 descargas) |
+| `BoumedineBillal/esp32-pie-asr-kroko-fr` (modelo base directo) | no disponible | no disponible | fr | no disponible en la informacion | no disponible | Hugging Face |
+| `Banafo/Kroko-ASR` (modelo original) | no disponible | no disponible | no disponible en la informacion | no disponible en la informacion | no disponible | Hugging Face |
 
-La comparativa con otros modelos ASR ligeros (por ejemplo variantes de Whisper tiny o modelos de wav2vec2 pequenos) no esta disponible en la informacion proporcionada, y no se han aportado datos de rendimiento para establecer una comparacion cuantitativa.
+No se dispone de datos de rendimiento ni de especificaciones tecnicas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a la cadena de derivacion y a la licencia.
 
 ## Limitaciones y advertencias
 
-- Solo reconoce frances; no hay soporte multilingue.
-- El formato KRK1 es propietario y solo lo lee el motor pieasr, lo que limita la portabilidad frente a safetensors o GGUF.
-- La licencia CC-BY-SA 4.0 exige atribucion y compartir las obras derivadas bajo la misma licencia, lo que puede condicionar el uso comercial.
-- El modelo es una copia sin cambios de pesos; cualquier problema de calidad del original se hereda.
-- No hay informacion publica sobre sesgos acusticos, robustez ante ruido o acentos distintos del estandar.
-- Riesgo de alucinacion en transcripcion: como todo ASR, puede generar texto plausible en segmentos de silencio o ruido.
-- No dispone de tool calling, agentes ni razonamiento; no debe emplearse como sustituto de un LLM.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion de la comunidad ni evidencia de uso en produccion.
+- Informacion tecnica practicamente inexistente: no hay model card detallada, ni parametros, ni resultados de evaluacion, lo que impide validar su calidad antes de usarlo.
+- Es una copia sin modificaciones de otro repositorio; no hay garantia de mantenimiento, soporte ni actualizaciones por parte del autor.
+- Riesgo de alucinacion en la transcripcion: sin datos de WER (word error rate) publicados, no se puede estimar la fidelidad de las transcripciones.
+- Cobertura limitada a frances; no se declara soporte de otros idiomas.
+- Licencia CC-BY-SA 4.0: permite uso comercial, pero obliga a atribucion y a compartir las obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos propietarios.
+- Formato de pesos no estandar (`.bin` propietario): requiere el runtime adecuado; no es directamente cargable en frameworks habituales como transformers, vLLM o llama.cpp.
+- Repositorio con 0.0 GB reportados y solo 8 descargas: posible ausencia del fichero de pesos o de documentacion de uso; conviene verificar la integridad antes de integrarlo.
+- Sin informacion sobre sesgos: no se documenta la composicion del dataset de entrenamiento ni posibles sesgos de acento, genero o edad en el reconocimiento de voz.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/edbrdi/kroko-fr-q24
-- Modelo base: https://huggingface.co/BoumedineBillal/esp32-pie-asr-kroko-fr
-- Modelo original Kroko (Banafo): https://huggingface.co/Banafo/Kroko-ASR
-- Motor pieasr: https://github.com/BoumedineBillal/esp32-pie-asr
+- Repositorio Hugging Face: https://huggingface.co/edbrdi/kroko-fr-q24
+- Modelo base directo: https://huggingface.co/BoumedineBillal/esp32-pie-asr-kroko-fr
+- Modelo original: https://huggingface.co/Banafo/Kroko-ASR

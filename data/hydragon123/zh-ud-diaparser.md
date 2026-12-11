@@ -2,95 +2,100 @@
 
 ## Resumen
 
-zh-ud-diaparser es un modelo de análisis sintáctico de dependencias (dependency parsing) para chino, desarrollado por el usuario Hydragon123 y publicado en Hugging Face. Se trata de un parser biafino a nivel de carácter, construido sobre el encoder `hfl/chinese-roberta-wwm-ext` y entrenado con la librería diaparser sobre los corpus UD Chinese-GSD y UD Chinese-GSDSimp del proyecto Universal Dependencies. Su particularidad es que aprende conjuntamente la segmentación de palabras: los caracteres que forman parte de una misma palabra apuntan al último carácter de esa palabra mediante la relación `wp`, de modo que el modelo resuelve de forma unificada dos tareas (segmentación y parsing) que habitualmente se abordan por separado.
+zh-ud-diaparser es un analizador de dependencias a nivel de carácter para chino (simplificado y tradicional), desarrollado por el usuario Hydragon123 y publicado en Hugging Face. Se trata de un ajuste fino de hfl/chinese-roberta-wwm-ext mediante la librería diaparser, que implementa un parser biafino sobre representaciones contextuales de RoBERTa. El modelo no es un generador de texto: es un componente especializado de análisis sintáctico que predice cabezas y relaciones de dependencia entre unidades léxicas, aprendiendo además las fronteras de palabra de forma conjunta.
 
-El modelo está pensado para pipelines de procesamiento de lenguaje natural en chino que necesiten estructura sintáctica: extracción de relaciones, análisis de sentimiento a nivel de cláusula, sistemas de preguntas y respuestas o preprocesado para modelos generativos. Cubre tanto chino simplificado como tradicional, con resultados de test muy similares en ambos (UAS 85,6 / LAS 82,3 en GSD; UAS 85,5 / LAS 82,2 en GSDSimp sobre las primeras 300 frases con los límites de palabra forzados a coincidir con el gold).
+La relevancia del modelo reside en su enfoque a nivel de carácter: en lugar de depender de un segmentador de palabras externo (problemático en chino), las unidades dentro de una misma palabra apuntan a la última unidad de esa palabra con la relación `wp`, de modo que la segmentación emerge del propio proceso de parsing. Se entrenó sobre los árboles de Universal Dependencies Chinese-GSD y Chinese-GSDSimp, y reporta UAS 86,9 y LAS 83,3 en el conjunto de test completo de GSD (500 frases) en formato ONNX fp32.
 
-Es un modelo pequeño (repo de 0,5 GB, encoder base RoBERTa chino de ~102 millones de parámetros) y con licencia CC BY-SA 4.0, lo que lo hace adecuado para experimentación e integración en herramientas de código abierto con obligación de compartir bajo la misma licencia. No dispone de pipeline declarado en Hugging Face y no se han publicado datos de benchmarks más allá de los UAS/LAS indicados en la model card.
+El repositorio ocupa 0,9 GB y tiene un uso muy limitado (0 descargas, 0 likes en el momento de la consulta). Es una herramienta de nicho para pipelines de procesamiento de lenguaje natural en chino, análisis sintáctico y tareas downstream que requieran estructura gramatical, no un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (RoBERTa chino, `hfl/chinese-roberta-wwm-ext`) con capa de parsing biafino a nivel de carácter (diaparser) |
-| Parametros totales | no disponible (el encoder base tiene ~102 M, pero el total del parser no se especifica) |
+| Arquitectura | Transformer encoder (RoBERTa) con capa de parsing biafino (diaparser) |
+| Parametros totales | no disponible (modelo base: chinese-roberta-wwm-ext; tamano del repo 0,9 GB) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos exportables a ONNX; no se documentan cuantizaciones) |
+| Tipos de cuantizacion | fp32 (ONNX) e int8 parcial (encoder excepto capas feed-forward de los bloques 6-8; 247 MB) |
 | Idiomas soportados | chino (simplificado y tradicional) |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | pickle (carga con `Parser.load("zh_ud.mbert")`, requiere `weights_only=False`); exportable a ONNX con `export_model.py --mode dependency` |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | pickle (carga con `Parser.load("zh_ud.mbert")`, `weights_only=False`), exportable a ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un parser de dependencias biafino (biaffine dependency parser) implementado con diaparser, una librería basada en arquitecturas de atención biafina para parsing. Sobre las representaciones contextuales del encoder `hfl/chinese-roberta-wwm-ext` (RoBERTa chino preentrenado con whole word masking), una cabeza de parsing predice arcos y etiquetas de dependencia para cada unidad de entrada. La entrada se procesa a nivel de carácter, no de palabra: el modelo aprende simultáneamente los límites de palabra, asignando a los caracteres internos de una palabra la relación `wp` hacia el último carácter de la misma. Esto evita depender de un segmentador externo y permite manejar de forma nativa tanto chino simplificado como tradicional.
+El modelo combina un encoder transformer tipo RoBERTa (hfl/chinese-roberta-wwm-ext, preentrenado con enmascaramiento de palabras completas en chino) con una capa de parsing biafino supervisada, tal como la implementa diaparser. La entrada se procesa a nivel de carácter, y el modelo aprende simultáneamente las dependencias sintácticas y las fronteras de palabra: las unidades internas de una palabra apuntan a la última unidad de esa palabra mediante la relación `wp`. Esta decisión de diseño evita depender de un segmentador externo y hace que la segmentación sea una salida derivada del parsing.
 
-El entrenamiento se realizó con el script `train_zh_dependency.py` incluido en el repositorio (también en `scripts/train_zh_dependency.py` del proyecto Natural-Syntax-LSP), que descarga los datos de Universal Dependencies, los convierte a caracteres y ejecuta diaparser sobre los corpus UD Chinese-GSD y UD Chinese-GSDSimp. No se especifican en la model card el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de ajuste fino adicionales (RLHF, DPO) más allá del entrenamiento supervisado sobre treebanks de UD.
+El entrenamiento se realizó sobre los treebanks Chinese-GSD y Chinese-GSDSimp de Universal Dependencies, con el script `train_zh_dependency.py` incluido en el repositorio, que descarga los datos UD, los convierte a caracteres y ejecuta diaparser. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO, algo esperable dado que no es un modelo generativo. La innovación destacable es el esquema conjunto de segmentación y parsing a nivel de carácter, junto con la posibilidad de exportación a ONNX y cuantización parcial int8.
 
 ## Capacidades
 
-- Análisis de dependencias sintácticas en chino a nivel de carácter, con etiquetas de relación Universal Dependencies.
-- Segmentación de palabras aprendida conjuntamente mediante la relación `wp` (unidades internas apuntan al último carácter de la palabra).
-- Cobertura de chino simplificado y tradicional (entrenado sobre GSD y GSDSimp).
-- Salida de árboles de dependencias con cabezas y etiquetas, apta para postprocesado y extracción de estructuras.
-- Exportación a ONNX para despliegue sin dependencia del entorno Python de diaparser.
-- No soporta tool calling, agentes, visión, audio ni modos de razonamiento extendido; es un modelo especializado exclusivamente en parsing.
+- Análisis de dependencias sintácticas (predicción de cabeza y relación para cada unidad) en chino simplificado y tradicional.
+- Segmentación de palabras aprendida de forma conjunta mediante la relación `wp`, sin segmentador externo.
+- Procesamiento a nivel de carácter, robusto ante variaciones de segmentación.
+- Exportación a ONNX para despliegue en entornos de inferencia optimizados.
+- Cuantización parcial int8 (encoder excepto capas feed-forward de los bloques 6-8) para reducir el tamaño a 247 MB.
+- No soporta generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-step: es un componente discriminativo de parsing.
+- Capacidad multilingüe limitada al chino; no disponible para otras lenguas.
 
 ## Casos de uso
 
-- Extracción de relaciones y eventos: a partir del árbol de dependencias se pueden identificar sujetos, objetos y modificadores para construir tripletas en pipelines de extracción de información sobre textos chinos.
-- Preprocesado para modelos generativos: el parser proporciona estructura sintáctica que puede usarse para guiar la generación, filtrar candidatos o validar la gramaticalidad de salidas en chino.
-- Análisis de sentimiento a nivel de aspecto: las dependencias permiten asociar opiniones con los términos que modifican, algo útil en reseñas de productos y redes sociales en chino.
-- Segmentación y anotación lingüística: al aprender los límites de palabra de forma conjunta, sirve como segmentador y etiquetador morfosintáctico en corpus sin segmentación previa.
-- Construcción de treebanks y anotación asistida: útil para proyectos de anotación lingüística que necesiten preanotar dependencias y revisar manualmente.
-- Sistemas de preguntas y respuestas basados en reglas: la estructura de dependencias ayuda a mapear preguntas a pasajes de respuesta en dominios cerrados.
-- Enseñanza de chino y análisis gramatical automatizado: generación de análisis sintácticos para herramientas educativas.
+- Análisis sintáctico en pipelines de NLP en chino: el modelo produce árboles de dependencia con etiquetas UD que pueden alimentar tareas downstream como extracción de relaciones o análisis de sentimiento basado en estructura.
+- Segmentación de palabras en chino: al aprender las fronteras de palabra con la relación `wp`, puede usarse como segmentador derivado del parsing en textos sin espacios.
+- Preprocesamiento para sistemas de traducción automática: los árboles de dependencia y la segmentación pueden mejorar la calidad de sistemas neuronales que explotan estructura sintáctica.
+- Análisis gramatical educativo: generación de árboles de dependencia para herramientas de aprendizaje de chino, mostrando relaciones sujeto-verbo-objeto y modificadores.
+- Extracción de información estructurada: identificar sujetos, objetos y modificadores en documentos chinos para construir tripletas o bases de conocimiento.
+- Despliegue en entornos con recursos limitados: la versión ONNX int8 parcial (247 MB) permite ejecutar el parser en CPU o GPUs de gama baja para procesamiento por lotes.
+- Investigación en lingüística computacional: evaluación de modelos de parsing a nivel de carácter frente a enfoques basados en palabras en chino.
 
 ## Benchmarks y rendimiento
 
-Resultados de test sobre las primeras 300 frases, con los límites de palabra forzados a coincidir con el gold (según la model card):
-
-| Corpus | UAS | LAS |
+| Conjunto de evaluacion | Metrica | Resultado |
 |---|---|---|
-| UD Chinese-GSD | 85,6 | 82,3 |
-| UD Chinese-GSDSimp | 85,5 | 82,2 |
+| GSD, primeras 300 frases (spans de palabra deben coincidir con gold) | UAS | 85,6 |
+| GSD, primeras 300 frases | LAS | 82,3 |
+| GSDSimp, primeras 300 frases | UAS | 85,5 |
+| GSDSimp, primeras 300 frases | LAS | 82,2 |
+| GSD test completo (500 frases), ONNX fp32 | UAS | 86,9 |
+| GSD test completo (500 frases), ONNX fp32 | LAS | 83,3 |
+| GSD test completo, int8 parcial (247 MB) | UAS | 85,9 |
+| GSD test completo, int8 parcial (247 MB) | LAS | 81,9 |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados comparativos con otros parsers en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del encoder base (~102 M de parámetros) y el repo de 0,5 GB, la inferencia cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente; A100, H100 o RTX 4090 no son necesarias para este modelo.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060 o superiores; también puede ejecutarse en CPU para volúmenes moderados.
-- Opciones de despliegue: diaparser (carga con `Parser.load`), exportación a ONNX con `export_model.py --mode dependency` para servir con ONNX Runtime; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo completo ocupa 0,9 GB en disco; en fp32 requiere aproximadamente 1-2 GB de VRAM, y la versión int8 parcial unos 247 MB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4090, A100 o H100 son más que suficientes. El modelo es pequeño y no requiere GPUs de datacenter.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para procesamiento por lotes.
+- Opciones de despliegue: diaparser con PyTorch (`Parser.load`), ONNX Runtime para la versión exportada, y el script `export_model.py --mode dependency` para generar el grafo ONNX.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; al ser un encoder de tamaño base, se espera un throughput alto en GPU y moderado en CPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| zh-ud-diaparser | Parser biafino sobre RoBERTa chino | zh (simplificado y tradicional) | no disponible | UAS 85,6 / LAS 82,3 (GSD) | CC BY-SA 4.0 | Hugging Face |
-| Stanza (UD Chinese) | Parser neuronal (BiLSTM/transformer) | zh y multilingüe | no disponible | no disponible en esta ficha | Apache 2.0 | GitHub / pip |
-| spaCy (modelos zh) | Pipeline industrial con parser | zh | no disponible | no disponible en esta ficha | MIT | pip |
-| HanLP | Suite NLP china con parser | zh | no disponible | no disponible en esta ficha | Apache 2.0 (versiones) | GitHub / pip |
+| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| zh-ud-diaparser | Parser de dependencias a nivel de carácter (RoBERTa + biafino) | Chino | no disponible | cc-by-sa-4.0 | Hugging Face |
+| Stanza (Stanford) | Parser de dependencias y pipeline UD | Multilingüe (incluye chino) | no aplica | Apache 2.0 | GitHub, pip |
+| spaCy (modelos zh) | Pipeline NLP con parser de dependencias | Chino | no aplica | MIT | pip, GitHub |
+| UDPipe | Parser de dependencias UD | Multilingüe | no aplica | MPL 2.0 | GitHub, web |
 
-No se dispone de datos de rendimiento comparables de las alternativas en la información proporcionada; la comparación se limita a tipo, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparativos entre estos sistemas en la información proporcionada; la comparación se limita a tipo, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en parsing: no genera texto ni responde preguntas de forma directa.
-- Los resultados UAS/LAS publicados corresponden solo a las primeras 300 frases de test y con los límites de palabra forzados al gold; el rendimiento en texto real sin segmentación gold puede ser inferior.
-- No se documentan sesgos específicos, pero al entrenarse sobre treebanks de UD (GSD y GSDSimp) hereda los dominios y estilos de esos corpus, con posible degradación en registros muy distintos (coloquial, redes sociales, dominios técnicos).
-- Riesgo de errores en fronteras de palabra y en dependencias de largo alcance; conviene validar en el dominio objetivo.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a compartir las obras derivadas bajo la misma licencia y a atribuir; revisar implicaciones antes de integrarlo en productos propietarios.
-- La carga requiere `weights_only=False` (pickle no seguro por defecto); solo debe cargarse desde fuentes de confianza.
-- No se especifican la longitud de contexto ni los requisitos exactos de memoria; verificar empíricamente antes de desplegar en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del modelo.
+- Sesgos conocidos: no documentados en la model card; al entrenarse solo con UD Chinese-GSD y GSDSimp, puede reflejar los sesgos de dominio y registro de esos treebanks (mayoritariamente texto periodístico y de dominio general).
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el parser puede producir árboles sintácticamente inválidos o incorrectos en dominios alejados del entrenamiento (texto coloquial, redes sociales, lenguaje técnico).
+- Limitaciones de contexto o idioma: solo chino; no se especifica la longitud máxima de entrada soportada.
+- Restricciones de licencia: cc-by-sa-4.0 exige atribución y compartir bajo la misma licencia las obras derivadas; es importante para uso comercial, ya que puede obligar a licenciar el producto derivado bajo cc-by-sa-4.0.
+- Carga con pickle: `Parser.load("zh_ud.mbert")` requiere `weights_only=False`, lo que implica confiar en el archivo; se recomienda verificar la integridad y usar la exportación ONNX en producción.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria ni mantenimiento demostrado.
+- La cuantización int8 parcial reduce el rendimiento (LAS de 83,3 a 81,9), un compromiso a considerar según el caso de uso.
+- No es un modelo generativo: no debe emplearse para tareas de generación, diálogo o razonamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hydragon123/zh-ud-diaparser
-- Repositorio de diaparser: https://github.com/Unipisa/diaparser
-- Proyecto Natural-Syntax-LSP (script de entrenamiento): https://github.com/WilliamMorales1/Natural-Syntax-LSP
-- Universal Dependencies: https://universal-dependencies.org/
 - Modelo base: https://huggingface.co/hfl/chinese-roberta-wwm-ext
+- Repositorio diaparser: https://github.com/Unipisa/diaparser
+- Proyecto Natural-Syntax-LSP: https://github.com/WilliamMorales1/Natural-Syntax-LSP
+- Universal Dependencies: https://universaldependencies.org/

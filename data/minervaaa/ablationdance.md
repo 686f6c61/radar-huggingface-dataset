@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Minervaaa/AblationDance es un repositorio de modelo publicado en Hugging Face por el usuario Minervaaa. En el momento de la consulta acumula 0 descargas y 0 likes, y su model card no contiene ninguna descripcion tecnica: el unico contenido es la declaracion de licencia `apache-2.0`. No hay informacion sobre arquitectura, numero de parametros, datos de entrenamiento ni tarea objetivo.
+AblationDance es un modelo publicado en Hugging Face por el usuario Minervaaa bajo licencia Apache 2.0. El repositorio, creado el 18 de septiembre de 2026 y actualizado el 24 de septiembre del mismo año, tiene un tamano de 644 GB, lo que sugiere un conjunto de pesos de gran escala, probablemente con multiples variantes o checkpoints intermedios. Sin embargo, la model card asociada no contiene mas que la declaracion de licencia, sin descripcion, arquitectura ni datos de entrenamiento.
 
-El unico dato cuantitativo disponible es el tamano del repositorio, 251,9 GB. Ese volumen es compatible con pesos de gran tamano o con un repositorio que agrupa multiples checkpoints, formatos o estados de entrenamiento, pero no permite deducir el numero de parametros ni si se trata de un transformer denso, un modelo MoE o una arquitectura hibrida.
+El nombre del repositorio ("AblationDance") apunta a un experimento de ablacion, es decir, un estudio sistematico de eliminacion o modificacion de componentes del modelo para medir su impacto. Esto es habitual en investigacion, pero no se ha documentado ningun detalle tecnico en la informacion disponible. No consta pipeline declarado, idiomas soportados ni resultados de evaluacion.
 
-Por tanto, esta ficha es deliberadamente incompleta: no se dispone de benchmarks, especificaciones ni documentacion de uso, y la busqueda web asociada no ha devuelto ningun resultado relacionado con el modelo (los enlaces recuperados corresponden a una tienda de buceo en Berlin y son irrelevantes). Cualquier evaluacion seria de este repositorio requiere inspeccionar directamente los ficheros de pesos y la configuracion antes de usarlo en produccion.
+Dado que el modelo no tiene descargas ni likes en el momento de la consulta y carece de documentacion, su relevancia practica es limitada. Se trata de un artefacto de investigacion sin validacion publica, y cualquier uso en produccion requeriria una evaluacion independiente exhaustiva. Esta ficha se limita a reflejar los datos disponibles y marca explicitamente como "no disponible" todo aquello que el autor no ha especificado.
 
 ## Especificaciones tecnicas
 
@@ -14,44 +14,35 @@ Por tanto, esta ficha es deliberadamente incompleta: no se dispone de benchmarks
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
-| Tamano del repositorio | 251,9 GB |
-| Pipeline declarado | no disponible |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-18 |
-| Ultima actualizacion | 2026-09-18 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (el repo ocupa 644 GB, pero no se especifica el formato) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un diseno hibrido, ni tampoco incluye fichero de configuracion accesible desde la informacion proporcionada.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card unicamente contiene la etiqueta de licencia Apache 2.0, sin secciones de descripcion, entrenamiento o evaluacion. El nombre del repositorio sugiere que se trata de un experimento de ablacion, pero se desconoce que componentes se han ablacionado, sobre que modelo base y con que datos.
 
-Tampoco hay datos sobre el entrenamiento: se desconoce el volumen de tokens, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, y cualquier innovacion tecnica asociada (atencion lineal, decodificacion especulativa, destilacion, etc.). El nombre del repositorio, "AblationDance", sugiere que podria tratarse de un experimento de ablacion, pero esto es una hipotesis no confirmada por ninguna fuente.
+Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El tamano del repositorio (644 GB) es el unico indicio de escala, pero sin especificaciones no es posible inferir el numero de parametros ni la precision de los pesos.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad del modelo en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- No se han documentado capacidades especificas en la informacion disponible.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni razonamiento multi-paso.
+- No consta soporte multilingue declarado.
+- No consta modo de razonamiento extendido, vision ni audio.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin conocer la arquitectura, el tamano, la licencia de los datos de entrenamiento ni las capacidades reales del modelo. A modo de orientacion metodologica, la evaluacion previa a cualquier uso deberia cubrir:
-
-- Inspeccion del repositorio: descargar la configuracion (`config.json`), el tokenizador y la lista de ficheros para determinar arquitectura, parametros y formatos presentes en los 251,9 GB.
-- Clasificacion de la tarea: determinar si el checkpoint es un modelo base, un modelo instruido o un modelo especializado, antes de plantear cualquier integracion.
-- Evaluacion en generacion de texto: medir perplejidad y coherencia en un conjunto de validacion propio.
-- Evaluacion en codigo: probar con HumanEval o un conjunto interno de tareas de programacion si el modelo resulta ser un modelo de codigo.
-- Evaluacion en razonamiento matematico: probar con GSM8K o un conjunto equivalente si el modelo soporta cadenas de razonamiento.
-- Prueba de integracion en inferencia: verificar compatibilidad con vLLM, llama.cpp u otro runtime antes de disenar un despliegue.
-- Analisis de seguridad: auditar los ficheros de pesos en busca de formatos serializados no seguros (pickle) antes de cargarlos en un entorno con acceso a red.
-- Validacion de licencia y procedencia de los datos: confirmar que el uso comercial previsto es compatible con las condiciones de los datos de entrenamiento, no solo con la licencia declarada del repositorio.
+- Investigacion de ablaciones: el modelo podria servir como artefacto de referencia en estudios que comparen variantes arquitectonicas, siempre que el autor publique la metodologia. Sin esa documentacion, su utilidad es marginal.
+- Reproduccion de experimentos: si el repositorio incluye checkpoints intermedios, un equipo de investigacion podria intentar reproducir los resultados, pero necesitaria acceso a los scripts y configuraciones, que no se han publicado.
+- Analisis de pesos: un investigador podria inspeccionar los tensores para inferir la arquitectura subyacente, aunque esto requeriria descargar 644 GB y herramientas de analisis.
+- Fine-tuning exploratorio: tecnicamente posible bajo Apache 2.0, pero sin conocer la arquitectura ni el formato de pesos, el proceso seria a ciegas.
+- Evaluacion comparativa interna: un equipo podria incluirlo en un banco de pruebas propio como modelo de control, asumiendo el coste de almacenamiento y sin garantias de calidad.
+- Docencia: podria usarse como ejemplo de repositorio sin documentacion para ensenar buenas practicas de publicacion de modelos, aunque es un caso de uso tangencial.
 
 ## Benchmarks y rendimiento
 
@@ -59,33 +50,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible. El tamano del repositorio (251,9 GB) es muy superior a la VRAM de cualquier GPU de consumo actual, pero ese volumen puede incluir multiples checkpoints o estados de optimizador, por lo que no permite concluir que el modelo final no quepa en una GPU de 24 GB.
-- Opciones de despliegue: no disponible. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con ningun otro runtime.
+- VRAM estimada para inferencia: no disponible. El tamano del repo (644 GB) impide cualquier despliegue en GPU de consumo si se carga completo en precision original.
+- GPU recomendadas: no disponible. Para manejar un repositorio de 644 GB se necesitaria almacenamiento NVMe ample y, en caso de carga en memoria, un nodo multi-GPU con al menos varios cientos de GB de VRAM agregada.
+- Cabe en GPU de consumo: no, salvo que existan variantes cuantizadas no documentadas.
+- Opciones de despliegue: no disponible. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado ningun modelo comparable, ya que se desconocen el tamano, la arquitectura y la tarea objetivo de Minervaaa/AblationDance.
+No disponible. No se conocen modelos comparables porque se desconoce la arquitectura, el tamano y la tarea del modelo.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: el unico contenido es la declaracion de licencia, sin descripcion, ejemplos ni instrucciones de uso.
-- Ausencia total de evaluacion: no hay benchmarks, metricas ni resultados de validacion publicados.
-- Sin traccion en la comunidad: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de verificacion por terceros.
-- Riesgo de alucinacion: no evaluable al desconocerse el modelo y su entrenamiento.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia: apache-2.0 permite uso comercial y modificacion, pero la licencia del repositorio no garantiza que los datos de entrenamiento permitan ese uso; conviene verificarlo antes de un despliegue comercial.
-- Seguridad de los pesos: al desconocerse el formato, existe riesgo de que los ficheros usen serializacion insegura. Se recomienda auditar y cargar los pesos en un entorno aislado sin acceso a red.
-- Inconsistencia de metadatos: las fechas de creacion y actualizacion del repositorio (2026-09-18) son posteriores a la fecha habitual de referencia, un detalle que conviene verificar directamente en la plataforma.
-- Los resultados de busqueda web asociados a este repositorio no guardan ninguna relacion con el modelo; no deben tomarse como documentacion de soporte.
-- Uso en produccion: no recomendado sin una evaluacion previa completa por parte del equipo que lo vaya a integrar.
+- Ausencia total de documentacion: la model card no describe el modelo, lo que impide evaluar su idoneidad para cualquier tarea.
+- Sesgos desconocidos: al no conocerse los datos de entrenamiento, no es posible identificar sesgos.
+- Riesgo de alucinacion: no evaluado.
+- Limitaciones de contexto e idioma: no documentadas.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
+- Sin validacion publica: cero descargas y cero likes en el momento de la consulta, sin evidencia de uso o revision por terceros.
+- Coste de almacenamiento: 644 GB de repositorio suponen un coste significativo de descarga y almacenamiento para cualquier evaluacion.
+- Riesgo de seguridad: pesos sin procedencia documentada; se recomienda analisis estatico y sandboxing antes de cargarlos en entornos sensibles.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Minervaaa/AblationDance
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Paper, blog, repositorio de codigo o demo: no disponibles.
-- Resultados de busqueda web: sin resultados relevantes para el modelo (los enlaces recuperados correspondian a un comercio de buceo en Berlin y se han descartado).
+- Hugging Face: https://huggingface.co/Minervaaa/AblationDance

@@ -2,50 +2,48 @@
 
 ## Resumen
 
-MindNext-7B es un modelo multimodal any-to-any publicado por el usuario Jiaha0Hu4ng en Hugging Face, derivado mediante fine-tuning de Tevatron/Qwen2.5-Omni-7B-Thinker, que a su vez es una variante del Qwen2.5-Omni-7B de Alibaba. El pipeline declarado es any-to-any, lo que implica capacidad de procesar y generar combinaciones de texto, imagen y audio, aunque la model card publicada no aporta detalles adicionales sobre las modificaciones introducidas respecto al modelo base. El modelo tiene 7B parametros, soporta ingles y chino, y se distribuye bajo licencia Apache 2.0.
+MindNext-7B es un modelo multimodal any-to-any publicado por Jiaha0Hu4ng en Hugging Face, obtenido mediante ajuste fino (finetune) del modelo Tevatron/Qwen2.5-Omni-7B-Thinker, que a su vez deriva de la familia Qwen2.5-Omni de Alibaba. El pipeline declarado es any-to-any, lo que implica entrada y salida en multiples modalidades (texto, imagen, audio y video), y esta orientado a tareas de comprension y generacion multimodal en ingles y chino.
 
-La relevancia de este modelo es limitada en el momento de redactar esta ficha: cuenta con cero descargas y cero likes, la model card esta practicamente vacia (solo metadatos YAML) y no se han publicado resultados de benchmarks, detalles de entrenamiento ni instrucciones de uso. Se trata, por tanto, de un fine-tune experimental o de un trabajo en curso mas que de un modelo listo para produccion.
+El modelo se presenta como artefacto asociado al benchmark M3WME-Bench, cuyo repositorio y paper (arXiv 2611.02988) se enlazan en la model card. Por tanto, su proposito principal parece ser servir como modelo de referencia o participante en dicho benchmark de evaluacion multimodal, mas que como un modelo generalista con documentacion extensa de entrenamiento.
 
-Para evaluar sus capacidades reales es necesario remitirse al modelo base (Qwen2.5-Omni-7B-Thinker), cuyas caracteristicas tecnicas si estan documentadas publicamente, aunque esta ficha solo puede reflejar lo que la informacion disponible permite confirmar.
+La relevancia actual es limitada pero concreta: se trata de un derivado de Qwen2.5-Omni-7B con licencia Apache 2.0, lo que facilita su inspeccion y reutilizacion, y su vinculacion a un benchmark academico permite reproducir experimentos de evaluacion any-to-any. La model card es extremadamente escueta y no detalla datos de entrenamiento, hiperparametros ni resultados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Qwen2.5-Omni-7B-Thinker) |
+| Arquitectura | no disponible (derivada de Qwen2.5-Omni-7B-Thinker; familia Qwen2.5-Omni) |
 | Parametros totales | 7B (segun el nombre del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
+| Idiomas soportados | ingles (en), chino (zh) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no incluye detalles sobre la arquitectura interna del modelo. El tag `base_model:Tevatron/Qwen2.5-Omni-7B-Thinker` indica que se trata de un fine-tuning del Thinker de Qwen2.5-Omni-7B, un modelo multimodal de Alibaba disenado para entrada y salida en multiples modalidades (texto, imagen, audio y video). El sufijo "Thinker" en el nombre del base sugiere una variante orientada a razonamiento dentro de la familia Omni, pero no se dispone de confirmacion en la informacion aportada.
+No se proporciona informacion sobre la arquitectura interna en la model card. Por herencia del modelo base Tevatron/Qwen2.5-Omni-7B-Thinker, se trata de un modelo de la familia Qwen2.5-Omni, que combina un transformer de lenguaje con codificadores de audio y vision para soportar entrada y salida multimodal (any-to-any). El sufijo "Thinker" del modelo base sugiere la variante orientada a razonamiento multimodal dentro del esquema Thinker-Talker de Qwen2.5-Omni.
 
-Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset de fine-tuning, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. No hay informacion sobre innovaciones tecnicas especificas de este derivado.
+Tampoco se documentan los datos de entrenamiento del ajuste fino: no se indica el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. La unica referencia tecnica es el paper asociado (arXiv 2611.02988) y el repositorio M3WME-Bench, que presumiblemente describen el protocolo de evaluacion y, posiblemente, el proceso de construccion del modelo.
 
 ## Capacidades
 
-- Generacion multimodal any-to-any segun el `pipeline_tag` declarado (combinaciones de texto, imagen y audio), aunque no se detalla el alcance exacto.
-- Soporte de ingles y chino como idiomas declarados.
-- Capacidad de razonamiento potencialmente heredada del base "Thinker", no confirmada en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible mas alla del tag any-to-any.
+- Generacion y comprension multimodal any-to-any: al heredar Qwen2.5-Omni, se espera soporte de entrada de texto, imagen, audio y video, con salida de texto y posiblemente audio.
+- Razonamiento multimodal: la variante Thinker del modelo base esta orientada a tareas de razonamiento sobre entradas multimodales.
+- Capacidades multilingues limitadas a ingles y chino segun la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio): presumiblemente vision y audio por herencia del modelo base, aunque no se detallan en la model card.
 
 ## Casos de uso
 
-- Prototipado de asistentes multimodales: al declarar pipeline any-to-any, puede emplearse para experimentar con entradas y salidas que combinen texto, imagen y audio en entornos de investigacion, siempre validando el comportamiento real antes de usarlo.
-- Investigacion sobre fine-tuning de Qwen2.5-Omni: sirve como referencia para estudiar como un fine-tune de la variante Thinker modifica el comportamiento del modelo base en tareas de razonamiento multimodal.
-- Experimentacion academica en entornos controlados: adecuado para pruebas internas donde el reducido soporte de la comunidad (cero descargas) no supone un riesgo, dado que no hay validacion externa.
-- Generacion de contenido bilingue ingles-chino en prototipos: util para probar flujos de traduccion o generacion cruzada entre ambos idiomas, con verificacion manual de la calidad.
-- Base para nuevos fine-tunes: al estar bajo Apache 2.0, puede servir como punto de partida para ajustes adicionales en proyectos de investigacion.
-- Evaluacion comparativa de derivados de Qwen2.5-Omni: util en estudios que comparen variantes fine-tuneadas frente al modelo original en tareas multimodales.
-
-En todos los casos, la ausencia de documentacion, benchmarks y validacion comunitaria obliga a tratar el modelo como experimental y a realizar evaluaciones propias antes de cualquier uso real.
+- Evaluacion en benchmarks multimodales: el modelo esta disenado para participar en M3WME-Bench, por lo que su uso principal es la reproduccion de experimentos de evaluacion any-to-any y la comparacion con otros modelos del mismo benchmark.
+- Investigacion sobre ajuste fino multimodal: al ser un finetune de Qwen2.5-Omni-7B-Thinker con licencia Apache 2.0, sirve como punto de partida para estudiar tecnicas de adaptacion de modelos omni a tareas especificas.
+- Prototipado de asistentes multimodales: para desarrolladores que necesiten un modelo de 7B con entrada de imagen y audio en ingles o chino, puede emplearse en pruebas de concepto de asistentes conversacionales multimodales.
+- Analisis de contenido audiovisual: la herencia de Qwen2.5-Omni permite experimentar con descripcion de video o audio, aunque sin garantias documentadas de calidad.
+- Generacion de descripciones de imagenes en ingles y chino: util para pipelines de etiquetado o accesibilidad en esos dos idiomas.
+- Base para experimentos de destilacion o cuantizacion: su tamano de 7B y licencia permisiva lo hacen adecuado como modelo de referencia en estudios de eficiencia de inferencia multimodal.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; como referencia orientativa, un modelo de 7B en precision completa requiere del orden de 14-16 GB de VRAM, y en cuantizacion de 4 bits alrededor de 4-6 GB, pero estos valores no estan confirmados para este modelo concreto.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dependeria de la cuantizacion y del soporte multimodal del base.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se documenta compatibilidad con ningun framework.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa para un modelo de 7B en precision BF16, se requieren aproximadamente 14-16 GB de VRAM solo para pesos, a lo que se suman los codificadores multimodales y el cache KV.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, cabria esperar funcionamiento en A100, H100, L40S o RTX 4090.
+- Compatibilidad con GPU de consumo: probable en RTX 4090 (24 GB) en BF16 para texto; para modalidades adicionales y contextos largos puede requerir cuantizacion, no documentada.
+- Opciones de despliegue: no disponible en la informacion proporcionada; al derivar de Qwen2.5-Omni, es plausible el uso de vLLM, TGI o llama.cpp, pero no se confirma.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MindNext-7B | 7B | no disponible | Apache 2.0 | Hugging Face, 0 descargas | Fine-tune sin documentacion ni benchmarks |
-| Tevatron/Qwen2.5-Omni-7B-Thinker | 7B | no disponible | no disponible en esta ficha | Hugging Face (modelo base) | Variante Thinker de Qwen2.5-Omni |
-| Qwen2.5-Omni-7B (Alibaba) | 7B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face | Modelo original multimodal de referencia |
+| MindNext-7B | 7B | no disponible | any-to-any (en, zh) | Apache 2.0 | Hugging Face |
+| Qwen2.5-Omni-7B | 7B | no disponible en la informacion | texto, imagen, audio, video | Apache 2.0 (familia Qwen2.5-Omni) | Hugging Face |
+| Tevatron/Qwen2.5-Omni-7B-Thinker | 7B | no disponible en la informacion | multimodal (Thinker) | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa entre estos modelos.
+La comparativa se limita a los modelos citados en la informacion disponible; no se aportan datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene metadatos YAML, sin descripcion de uso, entrenamiento ni evaluacion.
-- Cero descargas y cero likes: no existe validacion por parte de la comunidad, lo que impide conocer su calidad real.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no haber benchmarks ni evaluaciones publicadas.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
-- Longitud de contexto desconocida, lo que impide planificar su uso en tareas que requieran ventanas largas.
-- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), la falta de garantias tecnicas hace desaconsejable su uso en produccion sin una evaluacion exhaustiva previa.
-- Posibles sesgos heredados del modelo base y del dataset de fine-tuning, no documentados.
-- No se especifica el formato de pesos ni la compatibilidad con frameworks de inferencia, lo que complica el despliegue.
+- Documentacion minima: la model card no describe datos de entrenamiento, hiperparametros ni evaluaciones, lo que impide validar el comportamiento del modelo mas alla de su herencia.
+- Riesgo de alucinacion: no cuantificado; como todo modelo generativo, especialmente en modalidades no textuales, puede producir contenido incorrecto.
+- Idiomas: solo se declaran ingles y chino; el rendimiento en castellano no esta garantizado.
+- Sesgos: no documentados; al derivar de Qwen2.5-Omni, puede heredar sesgos de los datos de preentrenamiento del modelo original.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos de entrenamiento originales.
+- Uso en produccion: sin benchmarks ni especificaciones de contexto, no se recomienda su despliegue en produccion sin una evaluacion propia previa.
+- Adopcion: cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jiaha0Hu4ng/MindNext-7B
+- Hugging Face: https://huggingface.co/Jiaha0Hu4ng/MindNext-7B
 - Modelo base: https://huggingface.co/Tevatron/Qwen2.5-Omni-7B-Thinker
+- Repositorio M3WME-Bench: https://github.com/waHAHJIAHAO/M3WME-Bench
+- Paper: https://arxiv.org/pdf/2611.02988

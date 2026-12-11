@@ -2,90 +2,98 @@
 
 ## Resumen
 
-QwenLenses es un conjunto experimental de herramientas de interpretabilidad mecanicista para el modelo Qwen2.5-7B-Instruct, desarrollado por el usuario Blurryxo. No se trata de un modelo de lenguaje nuevo, sino de mapas de lectura (readouts) externos que traducen activaciones residuales intermedias del transformer a distribuciones de vocabulario, con el objetivo de investigar qué información representa el modelo durante el razonamiento factual. El proyecto incluye cuatro variantes: J++ Lens, J-lens, R-lens y un baseline logit-lens.
+QwenLenses es un conjunto de herramientas de interpretabilidad mecanicista publicadas por el desarrollador independiente Blurryxo. No es un modelo de lenguaje generativo, sino un paquete de mapas de lectura (readout maps) externos que se acoplan a Qwen2.5-7B-Instruct congelado para traducir activaciones residuales intermedias en distribuciones sobre el vocabulario. El objetivo es diagnosticar qué información representa el modelo durante la respuesta a hechos factuales, sin modificar sus pesos.
 
-La propuesta se apoya en el trabajo J++ Lens de Ayonrinde y Lindsey y en la investigación de circuitos de Anthropic sobre J-lens. El modelo base Qwen2.5-7B-Instruct permanece congelado: el proyecto ajusta mapas de lectura externos y pesos de mezcla, sin modificar los parámetros del modelo. Esto lo convierte en una herramienta de diagnóstico, no en un modelo generativo alternativo.
+El paquete incluye tres lentes ajustadas (J++, R-lens y J-lens convencional) más una línea base logit-lens sin parámetros. Se construye sobre el trabajo J++ Lens de Ayonrinde y Lindsey y sobre el trabajo de J-lens de Anthropic, fijado a un commit concreto. El modelo base subyacente es un transformer denso de 7 mil millones de parámetros con ventana de contexto de 32 768 tokens (heredada de Qwen2.5-7B-Instruct).
 
-En el momento de redactar esta ficha (estado declarado el 12 de noviembre de 2026), el ajuste de las lentes está en curso y el repositorio solo contiene la model card. Los pesos de las lentes, las utilidades de carga y los resultados de evaluación no se han subido todavía, por lo que no es posible su descarga ni su uso directo.
+Su relevancia es acotada pero específica: la release evaluada del 14 de noviembre de 2026 publica una comparación sobre 390 prompts retenidos en la que J++ supera a J-lens y a logit-lens, aunque su ventaja sobre R-lens queda calificada como no concluyente. El estudio causal asociado no validó un circuito de conocimiento selectivo, y el propio autor lo declara. Es material experimental de investigación, no una herramienta de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mapas de lectura externos sobre transformer Qwen2 (no es un modelo nuevo) |
-| Parametros totales | No disponible (el modelo base Qwen2.5-7B-Instruct tiene 7,6 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, no especificada en la informacion) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (Qwen2) con mapas de lectura externos ajustados |
+| Parametros totales | 7B en el modelo base; los mapas de lentes son adicionales y de tamano no especificado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32 768 tokens en el modelo base (heredada de Qwen2.5-7B-Instruct) |
+| Tipos de cuantizacion | no disponible; los mapas se guardan en float32 y el modelo base se usa en BF16 |
+| Idiomas soportados | no disponible (los items de evaluacion incluyen multilingue, pero no se declara lista de idiomas) |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch); mapas combinados previstos en float32, serializacion de expertos en float16 |
+| Formato de pesos | `.pt` (PyTorch) para las lentes; el modelo base se obtiene por separado en safetensors/BF16 |
 
 ## Arquitectura y entrenamiento
 
-El proyecto no entrena un transformer, sino que ajusta mapas de lectura que transforman activaciones residuales en distribuciones sobre el vocabulario. Se definen capas fuente en las salidas de bloque con indices cero-based 4, 8, 12, 16, 20, 24 y 26, y un objetivo de transporte en la salida del bloque final (capa 27) antes de la normalizacion final. El ancho residual es de 3.584 dimensiones y el modelo base se usa en precision BF16. La revision exacta del checkpoint es `a09a35458c702b33eeacc393d103063234e8bc28`.
+El modelo base es Qwen2.5-7B-Instruct, un transformer denso con 7B parámetros, ancho residual de 3584 y 28 bloques (capas 0 a 27). QwenLenses no entrena ni ajusta esos pesos: el modelo permanece congelado y lo que se ajusta son mapas de transporte externos. Las capas de origen son las salidas de los bloques 4, 8, 12, 16, 20, 24 y 26, y el destino es la salida del bloque 27 antes de la normalización final. Los mapas están ligados a la revisión exacta `a09a35458c702b33eeacc393d103063234e8bc28` y a esa convención de capas; no se ha establecido compatibilidad con otros checkpoints, fine-tunes ni versiones cuantizadas.
 
-El ajuste utiliza 256 parrafos genericos de WikiText-103 para el enrutador, con activaciones normalizadas, PCA a 64 dimensiones y ocho clusters por capa fuente. Los estimadores J y LRP se ajustan con los primeros 64 parrafos truncados a 128 tokens, excluyendo las posiciones 0 a 15 y calculando cuatro filas del jacobiano por paso hacia atras. Los pesos de J++ se ajustan sobre un 20% con semilla de items de lectura (multihop generico, multilingue, erratas, asociacion y poesia), y la evaluacion se realiza sobre el 80% restante. La semilla es `331112`. Los expertos con menos de 50 posiciones ajustadas recurren al mapa agrupado y se marcan en los registros.
-
-Se documentan dos adaptaciones numericas: una SiLU forward-exacta que conserva los valores fusionados nativos con derivada LRP de sigmoide separada, y un solucionador de autovalores PCA en float64 para evitar un fallo reproducido del solucionador en float32 a ancho 3.584. Antes del ajuste actual pasaron 51 tests, se replicaron 31 generaciones factuales nativas y 31 lesionadas, y el forward modificado coincidio exactamente con los logits BF16 nativos en el prompt de preflight. Estas son comprobaciones de implementacion, no evidencia de que una lente haya identificado un circuito de conocimiento.
+El ajuste usa un router con 256 párrafos genéricos de WikiText-103, normalización de activaciones, PCA a 64 dimensiones y ocho clústeres por capa de origen. Los estimadores J y LRP se ajustan con los primeros 64 párrafos truncados a 128 tokens, excluyendo las posiciones 0 a 15, y calculando cuatro filas del jacobiano por pasada hacia atrás. Los pesos de J++ son mezclas firmadas de expertos ajustadas sobre un 20% con semilla de items de lectura genéricos, multihop, multilingües, con erratas, de asociación y de poesía; la evaluación usa el 80% restante con idéntico filtrado de tokens. La semilla es 331112 y los expertos con menos de 50 posiciones caen al mapa agrupado. J-lens usa derivadas ordinarias, mientras que R-lens y J++ usan coeficientes hacia atrás modificados por LRP; el autor advierte explícitamente que no deben interpretarse como jacobianos ordinarios. Hay dos adaptaciones numéricas documentadas: SiLU exacto en forward con derivada LRP de sigmoide separada, y eigendescomposición de la covarianza en float64 para evitar un fallo reproducido del solver en float32 a anchura 3584. Antes del ajuste pasaron 51 tests y se replicaron 31 generaciones factuales nativas y 31 lesionadas.
 
 ## Capacidades
 
-- Lectura de activaciones intermedias: traduce activaciones residuales de capas seleccionadas a distribuciones de vocabulario para inspeccionar representaciones internas.
-- Cuatro variantes de lectura: J++ Lens (mezclas firmadas de ocho mapas expertos LRP), J-lens (baseline con gradiente verdadero ponderado por posicion), R-lens (baseline de mapa LRP agrupado) y logit-lens (baseline sin parametros de desembebido directo).
-- Diagnostico de recall factual: el objetivo declarado es identificar representaciones implicadas en el recuerdo factual y probar su papel causal, especialmente en conocimiento de historia de Francia.
-- Evaluacion causal planificada: comparacion de activaciones nativas con una lesion de columna nativa fija en 294 casos factuales, y prueba de reparacion residual en 31 casos frente a controles de diferencia completa, complemento, sham y aleatorio.
-- No es un modelo generativo: no produce texto por si mismo; requiere el modelo base Qwen2.5-7B-Instruct congelado.
-- No se documentan capacidades de tool calling, agentes, vision ni audio para este proyecto.
+- Lectura diagnóstica de activaciones residuales intermedias de Qwen2.5-7B-Instruct y traducción a distribuciones sobre el vocabulario.
+- Tres estimadores comparables (J++, R-lens, J-lens) más línea base logit-lens sin parámetros.
+- Router con pesos de mezcla firmados por capa y por tipo de item de lectura.
+- Evaluación publicada sobre 390 prompts retenidos con rankings por capa y puntuaciones agregadas.
+- Diagnósticos de corrección de un solo token del modelo.
+- Artefactos de procedencia: checksums SHA256, revisión exacta del modelo y registros de exportación verificada en CPU.
+- No incluye generación de texto propia, tool calling, agentes, visión ni audio: esas capacidades pertenecen al modelo base, no a las lentes.
 
 ## Casos de uso
 
-- Investigacion de interpretabilidad mecanicista: usar las lentes para leer activaciones residuales de capas intermedias y estudiar que informacion esta codificada en cada profundidad del transformer Qwen2.5-7B-Instruct.
-- Analisis de recuerdo factual: aplicar los mapas de lectura a prompts de hechos historicos y comparar las distribuciones de vocabulario en capas fuente frente al objetivo final, para localizar donde emerge la respuesta.
-- Experimentos de lesion y reparacion causal: sustituir o restaurar columnas de activacion en 294 casos factuales y medir el efecto sobre la generacion, usando los controles previstos para descartar artefactos.
-- Diagnostico de tokenizacion: estudiar como la tokenizacion de anos en digitos individuales afecta la interpretacion del ranking del primer token, y disenar evaluaciones de respuesta completa.
-- Validacion de metodologia de lentes: comparar J++, J-lens, R-lens y logit-lens sobre el mismo corpus de evaluacion para evaluar que estimador ofrece lecturas mas informativas.
-- Reproducibilidad de experimentos: reutilizar el ejemplo de carga, la implementacion fijada y los checksums SHA256 para replicar el ajuste con la semilla y las particiones documentadas.
+- Investigación en interpretabilidad mecanicista: comparar qué capas codifican información factual y cómo varía la legibilidad del residual según el estimador, usando los rankings por capa de `evaluations/v35/`.
+- Auditoría de representaciones internas: aplicar el router y los mapas J++ sobre activaciones capturadas para identificar en qué punto del forward aparece una entidad o atributo concreto.
+- Reproducción de experimentos: reejecutar la comparación de 390 prompts retenidos con la semilla 331112 y el split documentado en `readout_split.json` para verificar los resultados publicados.
+- Validación de metodología de lentes: contrastar J-lens (derivadas ordinarias) frente a R-lens y J++ (coeficientes LRP) sobre el mismo conjunto de items y aislar el efecto del estimador.
+- Docencia y formación: ilustrar el funcionamiento de un logit-lens y de sus variantes con jacobianos sobre un modelo abierto de 7B, con artefactos listos para cargar mediante `load_example.py`.
+- Estudio de fallos factuales: usar los diagnósticos de corrección de un solo token y el panel factual de control de `evaluations/v36/` para analizar discrepancias entre lo que el modelo representa y lo que finalmente emite.
+- Integración en pipelines de análisis offline: cargar los mapas en float32 en CPU o GPU y procesar lotes de activaciones previamente extraídas, dado que la exportación verificada es solo en CPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados de evaluacion (`held_out_scores.csv`, `held_out_ranks.csv`) y la correccion del checkpoint en los items de evaluacion (`held_out_model_correctness.csv`) forman parte de los artefactos previstos, pero no se han subido al repositorio.
+La información disponible no incluye cifras numéricas de benchmarks estándar (MMLU, HumanEval, GSM8K). El autor publica una comparación cualitativa sobre 390 prompts retenidos:
+
+| Comparación | Resultado declarado |
+|---|---|
+| J++ frente a J-lens | J++ mejora la lectura |
+| J++ frente a logit-lens | J++ mejora la lectura |
+| J++ frente a R-lens | Ventaja no concluyente |
+| Estudio causal de circuito de conocimiento | No validado (hallazgo negativo en `evaluations/v34/`) |
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para las lentes; el modelo base Qwen2.5-7B-Instruct en BF16 requiere aproximadamente 15-16 GB de VRAM solo para pesos, mas memoria para activaciones y el ajuste de lentes.
-- GPU recomendadas: no especificadas en la informacion. Por el tamano del modelo base, son razonables GPUs con 24 GB o mas (RTX 4090, A100, H100), pero el autor no lo documenta.
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) para el modelo base en BF16; no confirmado para el ajuste de lentes, que anade computo de jacobianos y PCA.
-- Opciones de despliegue: no disponible. El proyecto usa PyTorch y utilidades de carga propias (`load_example.py`, `src/`), no vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para el modelo base: aproximadamente 14-16 GB en BF16 para los 7B parámetros, más overhead de activaciones; los mapas de lentes añaden una cantidad no especificada (repo de 1,1 GB).
+- GPU recomendadas: A100 40/80 GB o H100 para experimentación cómoda con lotes grandes; RTX 4090 (24 GB) suficiente para el modelo base en BF16 y para extracción de activaciones por capas.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 (24 GB) y, con cuantización del modelo base, en tarjetas de 16 GB; la cuantización del modelo base no está validada por el autor para estas lentes.
+- Opciones de despliegue: el paquete es PyTorch puro con `requirements.txt` fijado; no se documenta soporte para vLLM, TGI, llama.cpp ni Ollama, y la exportación verificada es solo en CPU. La inferencia del modelo base puede hacerse con transformers.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Modelo base | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| QwenLenses (Blurryxo) | Lentes de interpretabilidad (J++, J, R, logit) | Qwen2.5-7B-Instruct | No disponible | MIT | Solo model card; pesos pendientes |
-| J++ Lens (Ayonrinde y Lindsey) | Lentes de interpretabilidad | No disponible en la informacion | No disponible | No disponible | Repositorio en GitHub, commit fijado |
-| J-lens (Anthropic, Transformer Circuits) | Lentes de interpretabilidad | No disponible en la informacion | No disponible | No disponible | Publicacion en Transformer Circuits |
+| Herramienta | Modelo base | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| QwenLenses (este) | Qwen2.5-7B-Instruct fijado a revisión | J++, R-lens, J-lens y logit-lens; 390 prompts retenidos | MIT | Hugging Face, experimental |
+| J++ Lens (Ayonrinde y Lindsey) | Variable | J++ Lens de referencia, commit fijado | no disponible | GitHub |
+| J-lens (Anthropic) | Variable | J-lens sobre trabajo de Transformer Circuits | no disponible | Publicación web |
+| Logit-lens clásico | Cualquier transformer | Proyección directa del residual al vocabulario, sin ajuste | no aplicable | Implementaciones múltiples |
 
-No se dispone de datos de rendimiento comparables entre estas alternativas en la informacion proporcionada.
+La comparación con modelos generativos de 7B no aplica: QwenLenses no compite como modelo de lenguaje, sino como capa de diagnóstico sobre uno concreto.
 
 ## Limitaciones y advertencias
 
-- Estado incompleto: el repositorio solo contiene la model card; los pesos de las lentes, las utilidades de carga y los resultados de evaluacion no estan disponibles para descarga.
-- Una activacion legible no implica necesariamente un computo necesario ni una ubicacion de parametros que almacene conocimiento.
-- Qwen tokeniza las respuestas de anos en digitos individuales, por lo que el ranking del primer token puede no ser informativo sobre el ano completo; se requieren evaluaciones de comportamiento con respuesta completa.
-- Restaurar una activacion puede inyectar informacion ya recuperada; una reparacion exitosa no localiza por si sola el almacenamiento original.
-- Una lectura fallida no establece por si misma la ausencia de la representacion (la model card queda truncada en este punto).
-- Los mapas ajustados son especificos de este checkpoint y convencion de capas; no se ha establecido compatibilidad con otros checkpoints, fine-tunes o modelos cuantizados.
-- Los coeficientes LRP de R-lens y J++ no deben interpretarse como jacobianos ordinarios; son estimadores distintos de J-lens.
-- El ajuste es una calibracion inicial de 64 parrafos, no una reproduccion a escala completa de los experimentos de los autores.
-- No se documentan sesgos conocidos ni riesgos de alucinacion especificos, ya que el proyecto no es un modelo generativo desplegable.
-- La licencia MIT permite uso comercial, pero el proyecto es experimental y no esta listo para produccion.
+- Los mapas están ligados a la revisión exacta `a09a35458c702b33eeacc393d103063234e8bc28` y a la convención de capas 4-8-12-16-20-24-26 con destino en la capa 27; no se ha establecido compatibilidad con otros checkpoints, fine-tunes ni modelos cuantizados.
+- El estudio causal asociado no validó un circuito de conocimiento selectivo; no debe interpretarse ninguna lectura como evidencia de un mecanismo causal identificado.
+- La ventaja de J++ sobre R-lens es no concluyente según el propio autor.
+- El ajuste usa solo 64 párrafos de calibración, lo que el autor califica de inicial y no de reproducción a escala completa.
+- Los coeficientes LRP de R-lens y J++ no son jacobianos ordinarios y no deben compararse directamente con J-lens sin tenerlo en cuenta.
+- El modelo base puede alucinar y arrastrar sesgos propios de Qwen2.5-7B-Instruct; las lentes diagnostican representaciones, no corrigen esos comportamientos.
+- La licencia MIT cubre los artefactos publicados, pero el uso del modelo base queda sujeto a la licencia de Qwen2.5-7B-Instruct.
+- No se declara lista de idiomas soportados ni se han publicado benchmarks estándar; el paquete es experimental y sin descargas ni likes en el momento de la consulta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Blurryxo/QwenLenses
-- Modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Repositorio J++ Lens (Ayonrinde y Lindsey): https://github.com/safety-research/jpp_lens
-- Trabajo de J-lens de Anthropic (Transformer Circuits): https://transformer-circuits.pub/2026/workspace/index.html
-- Dataset WikiText-103 (Salesforce/wikitext): https://huggingface.co/datasets/Salesforce/wikitext
+- Hugging Face: https://huggingface.co/Blurryxo/QwenLenses
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- J++ Lens (repositorio, commit `d7efc0de372e20589e899188c0cfe8434acc63ec`): https://github.com/safety-research/jpp_lens
+- Trabajo de J-lens de Anthropic: https://transformer-circuits.pub/2026/workspace/index.html
+- Dataset de calibración: https://huggingface.co/datasets/Salesforce/wikitext

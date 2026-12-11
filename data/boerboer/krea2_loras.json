@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "google mail",
-      "url": "https://mail.google.com/mail?hl=de",
-      "snippet": "Hier sollte eine Beschreibung angezeigt werden, diese Seite lässt dies jedoch nicht zu."
-    },
-    {
-      "title": "Gmail - Google Accounts",
-      "url": "https://accounts.google.com/InteractiveLogin?service=mail",
-      "snippet": "Not your computer? Use a private browsing window to sign in. Learn more about using Guest mode. Gmail is email that’s intuitive, …"
-    },
-    {
-      "title": "Gmail - Google Accounts",
-      "url": "https://accounts.google.com/login?service=mail&hl=de",
-      "snippet": "Nicht Ihr Computer? Dann können Sie für die Anmeldung ein Fenster zum privaten Surfen öffnen. Weitere Informationen zur …"
-    },
-    {
-      "title": "Anmelden – Google Konten",
-      "url": "https://accounts.google.com/login?hl=de",
-      "snippet": "Mit Google-Konto anmelden. E-Mail-Adresse vergessen? Nicht Ihr Computer? Dann können Sie für die Anmeldung ein Fenster zum …"
-    },
-    {
-      "title": "Sign in - Google Accounts",
-      "url": "https://accounts.google.com/ServiceLogin",
-      "snippet": "Forgot email? Not your computer? Use a private browsing window to sign in. Learn more about using Guest mode."
-    }
-  ]
+  "sources": []
 }

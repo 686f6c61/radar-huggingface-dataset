@@ -2,90 +2,94 @@
 
 ## Resumen
 
-REMAN (experiencer) es un clasificador de emociones multi-etiqueta en ingles desarrollado por BamNLP, el grupo de procesamiento de lenguaje natural de la Universidad de Bamberg, y publicado bajo el paraguas del proyecto EmotionHub en emotionanalysis.de. El modelo parte de `microsoft/deberta-v3-base` y se ha ajustado fino para asignar, a cada texto, una probabilidad independiente a ocho categorias: anger, disgust, fear, joy, sadness, surprise, trust y none.
+REMAN (experiencer) es un clasificador de emociones de tipo multi-etiqueta desarrollado por BamNLP, el grupo de investigación en procesamiento del lenguaje natural de la Universidad de Bamberg. Se construye mediante fine-tuning del modelo `microsoft/deberta-v3-base` sobre el corpus REMAN, un conjunto de anotación de roles semánticos de emociones en textos literarios publicado por Kim y Klinger (2018). El modelo asigna una probabilidad independiente a cada una de ocho categorías (anger, disgust, fear, joy, sadness, surprise, trust y none) mediante una función sigmoide sobre los logits, aplicando umbrales ajustados por etiqueta.
 
-La particularidad de esta variante es el corpus de entrenamiento: REMAN (Kim y Klinger, COLING 2018), un corpus literario anotado con roles semanticos de las emociones, de modo que el modelo aprende a distinguir quien experimenta la emocion (experiencer) frente a otros participantes del evento emocional. Esto lo diferencia de clasificadores de emocion genericos entrenados sobre tuits o resenas.
+La relevancia de esta ficha es acotada y específica: no se trata de un modelo generativo de propósito general, sino de un cabezal de clasificación de 184 millones de parámetros orientado a la detección de emociones en inglés, con especial atención a la distinción entre el experimentador de la emoción y otros roles semánticos. Resulta útil para pipelines de análisis de opinión y afecto donde se necesita granularidad por emoción en lugar de una única etiqueta de sentimiento.
 
-Con 184,4 millones de parametros, pesos en float16 y un repositorio de 0,4 GB, es un modelo ligero y desplegable en hardware modesto. Su macro-F1 de validacion es 0,495, una cifra moderada que refleja la dificultad intrinseca de la anotacion de emociones en texto literario y la conversion a un esquema multi-etiqueta con umbrales ajustados por clase.
+El modelo es pequeño (0,4 GB en el repositorio), se distribuye en formato safetensors con pesos en float16, tiene licencia CC BY 4.0 y está pensado para inferencia ligera mediante transformers o text-embeddings-inference. Su contexto efectivo de entrada está limitado a 256 tokens por la configuración de tokenización del ejemplo de uso.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v2/v3 base) con cabeza de clasificacion multi-etiqueta |
+| Arquitectura | Transformer encoder (DeBERTa-v2), fine-tuning para clasificación de secuencias |
 | Parametros totales | 184.428.296 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de uso trunca a 256 tokens |
-| Tipos de cuantizacion | pesos publicados en float16; no se documentan otras cuantizaciones |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | 256 tokens (truncación indicada en el ejemplo de uso) |
+| Tipos de cuantizacion | no disponible (pesos publicados en float16; admite cuantización estándar de transformers) |
+| Idiomas soportados | en (inglés) |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder DeBERTa-v3 base (arquitectura deberta-v2 en la libreria transformers) con atencion disentangled y embeddings relativos de posicion, al que se anade una cabeza de clasificacion lineal sobre el token [CLS]. La salida son ocho logits, uno por emocion, sobre los que se aplica una sigmoide para obtener probabilidades independientes; no hay softmax, de modo que varias emociones pueden activarse simultaneamente.
+El modelo parte de `microsoft/deberta-v3-base`, un encoder transformer de la familia DeBERTa-v2 con atención disentada y embeddings de posición relativos, y añade una cabeza de clasificación de secuencias con ocho salidas. La función de activación es sigmoide, lo que convierte el problema en multi-etiqueta: cada emoción recibe una probabilidad independiente en lugar de competir en un softmax. Los umbrales por etiqueta están calibrados y almacenados en `card.json`: anger 0,20; disgust 0,35; fear 0,45; joy 0,25; sadness 0,10; surprise 0,25; trust 0,15; none 0,35. Si ninguna etiqueta supera su umbral, se devuelve la más probable.
 
-El ajuste fino se realizo sobre el corpus REMAN (experiencer) de Kim y Klinger (2018), con semilla 13. No se documentan en la informacion disponible el numero de ejemplos, la composicion exacta del dataset ni si hubo tecnicas de regularizacion o calibracion adicionales mas alla del ajuste de umbrales por clase. Los umbrales publicados en `card.json` son: anger 0,20, disgust 0,35, fear 0,45, joy 0,25, sadness 0,10, surprise 0,25, trust 0,15 y none 0,35. Si ninguna emocion supera su umbral, se devuelve la mas probable.
+El entrenamiento se realizó sobre el corpus REMAN en su variante "experiencer", con semilla 13, según indica la model card. REMAN procede del trabajo de Kim y Klinger (2018) sobre anotación de roles semánticos de emociones en un corpus literario, y los datos se distribuyen en formato unificado por emotionanalysis.de. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; al tratarse de un clasificador, lo habitual sería entrenamiento supervisado con pérdida de entropía cruzada binaria, pero este extremo no se confirma en la documentación.
 
 ## Capacidades
 
-- Clasificacion de emociones multi-etiqueta en ingles: asigna probabilidad independiente a anger, disgust, fear, joy, sadness, surprise y trust, mas una clase none.
-- Deteccion de multiples emociones simultaneas en un mismo texto, gracias al esquema sigmoide con umbrales por clase.
-- Analisis de roles semanticos de la emocion derivado del corpus REMAN, orientado a identificar al experimentador de la emocion.
-- Salida calibrada como probabilidades, apta para umbrales ajustables segun el caso de uso.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio.
-- Capacidad multilingue limitada al ingles.
+- Clasificación multi-etiqueta de emociones en inglés con ocho categorías: anger, disgust, fear, joy, sadness, surprise, trust y none.
+- Asignación de una probabilidad independiente por emoción mediante sigmoide, con umbrales ajustados por etiqueta.
+- Detección de ausencia de emoción mediante la etiqueta "none".
+- Procesamiento por lotes de textos con padding y truncación a 256 tokens.
+- Integración con la librería transformers mediante `AutoModelForSequenceClassification` y `AutoTokenizer`.
+- Compatibilidad con text-embeddings-inference y endpoints compatibles según los tags del repositorio.
+- No soporta generación de texto, tool calling, razonamiento multi-paso, visión ni audio.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Analisis de sentimiento emocional en resenas y encuestas: el modelo devuelve probabilidades por emocion, lo que permite agregar metricas de emocion positiva (joy, trust) y negativa (anger, disgust, fear, sadness) en paneles de cliente.
-- Moderacion de contenido en comunidades: detectar textos con alta probabilidad de anger o disgust para priorizar revision humana, usando los umbrales ajustados para reducir falsos positivos.
-- Analisis literario y editorial: al estar entrenado sobre un corpus literario, es adecuado para estudiar la expresion emocional en narrativa y la atribucion de emociones a personajes.
-- Investigacion en psicologia y ciencias sociales: clasificacion a escala de corpus textuales para estudios sobre emociones, con la ventaja de que el modelo distingue el experimentador de la emocion.
-- Enrutamiento de tickets de soporte: clasificar el tono emocional de una incidencia para derivarla a equipos especializados o activar protocolos de escalado.
-- Etiquetado asistido de datos: preanotar corpus emocionales en ingles para su posterior revision humana, acelerando la construccion de datasets propios.
-- Monitorizacion de reputacion de marca: seguimiento de la evolucion de emociones asociadas a una marca en menciones publicas en ingles.
+- Análisis de afecto en reseñas literarias: el modelo se entrenó sobre un corpus literario, por lo que es adecuado para detectar emociones en críticas de libros, relatos y textos narrativos, devolviendo varias emociones simultáneas por fragmento.
+- Moderación de comunidades y foros: clasificar mensajes de usuarios en inglés para identificar anger, disgust o fear y priorizar la revisión humana en función de la intensidad emocional detectada.
+- Investigación en psicología y humanidades digitales: etiquetar corpus de texto con roles emocionales para estudios cuantitativos, aprovechando que el modelo distingue el experimentador de la emoción.
+- Enriquecimiento de pipelines de análisis de opinión: complementar un clasificador de sentimiento binario con etiquetas emocionales granulares para informes de customer experience.
+- Detección de frustración en tickets de soporte: procesar el texto de las incidencias en inglés y enrutar a agentes humanos aquellos casos con alta probabilidad de anger o disgust.
+- Análisis de redes sociales y monitorización de marca: clasificar menciones en inglés por emoción para detectar crisis reputacionales asociadas a trust bajo o fear alto.
+- Filtrado previo en datasets de entrenamiento: usar las probabilidades del modelo para seleccionar o descartar ejemplos con carga emocional concreta antes de entrenar otros sistemas.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Macro-F1 de validacion | 0,495 |
+| Validation macro-F1 | 0,495 |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, ni comparaciones con otros clasificadores de emociones.
+No se han publicado en la información disponible resultados comparativos con otros modelos en benchmarks estándar como MMLU, HumanEval o GSM8K, que además no aplican a un clasificador de este tipo. El único dato de rendimiento reportado es el macro-F1 de validación de 0,495 sobre el corpus REMAN.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float16: aproximadamente 0,4 GB de pesos, mas overhead de activaciones; en la practica cabe en cualquier GPU con 2 GB o mas.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU para lotes pequenos; A100 o H100 no son necesarias.
-- Cabe en GPU consumer y en CPU: el modelo es de 184 millones de parametros.
-- Opciones de despliegue: transformers (referencia), Text Embeddings Inference (etiqueta text-embeddings-inference), endpoints compatibles de Hugging Face; tambien es viable exportarlo a ONNX.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano, se espera un throughput alto en GPU y aceptable en CPU.
+- VRAM estimada para inferencia en float16: en torno a 0,4 GB para los pesos, más overhead de activaciones y tokenizador; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM, incluidas RTX 3060, RTX 4060, RTX 4090, T4, A10, A100 y H100. El modelo no requiere GPU de datacenter.
+- Cabe en GPU consumer y también en CPU para cargas moderadas.
+- Opciones de despliegue: transformers con PyTorch, text-embeddings-inference, endpoints compatibles y, previsiblemente, ONNX Runtime u otras rutas de exportación estándar de transformers (no confirmado en la documentación).
+- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera un throughput alto en lote sobre GPU moderna, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-deberta-v3-base-reman-experiencer | 184 M | no disponible | Clasificacion multi-etiqueta de emociones (8 clases) | CC BY 4.0 | Hugging Face |
-| microsoft/deberta-v3-base | 184 M | 512 tokens | Modelo base sin ajuste de emociones | MIT | Hugging Face |
-| Clasificadores de emocion basados en RoBERTa (p. ej. GoEmotions) | ~125 M | 512 tokens | Clasificacion multi-etiqueta de emociones (27 clases) | variable | Hugging Face |
+| bamnlp/emotionhub-deberta-v3-base-reman-experiencer | 184,4 M | 256 tokens | Clasificación multi-etiqueta de emociones (en) | CC BY 4.0 | Hugging Face |
+| microsoft/deberta-v3-base | 184,4 M (aprox.) | 512 tokens | Modelo base encoder, sin cabeza de clasificación | MIT | Hugging Face |
+| Clasificadores GoEmotions basados en BERT/RoBERTa | variable (110-355 M) | 512 tokens | Clasificación multi-etiqueta de emociones (en) | variable según autor | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+La comparación directa con alternativas concretas no está disponible en la información proporcionada. El modelo base DeBERTa-v3-base sirve como referencia de tamaño y arquitectura, mientras que los clasificadores entrenados sobre GoEmotions son la alternativa funcional más habitual para la misma tarea, aunque sus métricas y licencias varían según el autor y no se detallan aquí.
 
 ## Limitaciones y advertencias
 
-- Macro-F1 de validacion de 0,495: el rendimiento es moderado y puede no ser suficiente para produccion sin validacion adicional sobre el dominio objetivo.
-- Entrenado sobre un corpus literario: el dominio de aplicacion puede diferir del texto real (redes sociales, soporte, resenas) y degradar el rendimiento.
-- Solo ingles: no soporta castellano ni otros idiomas.
-- Riesgo de sesgos: el corpus literario puede sobrerrepresentar ciertos generos, autores y epocas, introduciendo sesgos en la deteccion de emociones.
-- Los umbrales por clase estan ajustados para el conjunto de validacion del autor; conviene recalibrarlos para cada caso de uso.
-- Licencia CC BY 4.0: permite uso comercial con atribucion; es necesario citar los papers del corpus de entrenamiento (Kim y Klinger, 2018).
-- No es un modelo generativo: no puede explicar sus predicciones ni mantener conversaciones.
-- La fecha de creacion del repositorio (2026) debe verificarse antes de citarlo.
+- El macro-F1 de validación de 0,495 es moderado; el rendimiento por clase puede ser desigual y conviene validar los umbrales en el dominio de destino.
+- El modelo solo soporta inglés; su uso con textos en castellano u otros idiomas no está validado y probablemente degrade el rendimiento.
+- Entrenado sobre un corpus literario (REMAN), por lo que puede generalizar peor a dominios como redes sociales, soporte técnico o lenguaje coloquial.
+- Ventana de contexto limitada a 256 tokens en el ejemplo de uso; textos más largos se truncan y pueden perder información emocional relevante.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación, especialmente con textos irónicos o ambiguos.
+- Sesgos potenciales derivados del corpus de entrenamiento (género literario, época, autores) no documentados en la model card.
+- La licencia CC BY 4.0 permite uso comercial con atribución, pero exige citar los papers de los corpus de entrenamiento según indica el autor.
+- Los umbrales por etiqueta están fijados en `card.json`; modificarlos sin recalibración puede alterar el equilibrio entre precisión y recall.
+- No se documentan datos sobre composición del dataset, número de tokens de entrenamiento ni proceso de calibración de umbrales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-reman-experiencer
-- Proyecto EmotionHub: https://www.emotionanalysis.de/
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-base
-- Paper del corpus REMAN: Kim, S. y Klinger, R. (2018). Who Feels What and Why? Annotation of a Literature Corpus with Semantic Roles of Emotions. COLING.
+- Paper de REMAN (Kim y Klinger, 2018): https://aclanthology.org/C18-1114/
+- Datos REMAN en formato unificado: https://www.emotionanalysis.de/datasets/#reman@experiencer
+- Portal de emotionanalysis.de: https://www.emotionanalysis.de/

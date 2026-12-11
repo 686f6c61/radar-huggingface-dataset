@@ -17,6 +17,8 @@
     "transformers",
     "gguf",
     "en",
+    "base_model:rodinaahmed30/qwen2.5-1.5b-masri-translation",
+    "base_model:quantized:rodinaahmed30/qwen2.5-1.5b-masri-translation",
     "endpoints_compatible",
     "region:us",
     "conversational"

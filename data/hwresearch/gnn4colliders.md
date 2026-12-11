@@ -2,75 +2,87 @@
 
 ## Resumen
 
-GNN4Colliders es un modelo fundacional para clasificación de eventos en física de altas energías, desarrollado por el grupo de investigación de Haichen Wang (HWresearch). Se basa en una arquitectura de red neuronal de grafos (GNN) y ha sido preentrenado sobre 120 millones de eventos simulados de colisiones protón-protón que abarcan 12 procesos físicos distintos. El objetivo es aprender una representación general y robusta de los datos de colisiones mediante tareas de clasificación multiclase y multietiqueta, de modo que pueda adaptarse eficazmente a tareas posteriores con pocos datos etiquetados.
+GNN4Colliders es un modelo fundacional para clasificación de eventos en física de altas energías, desarrollado por Joshua Ho, Ryan Roberts, Shuo Han y Haichen Wang (Department of Physics, University of California, Berkeley, y Physics Division, Lawrence Berkeley National Laboratory). Se trata de una red neuronal de grafos (GNN) entrenada sobre 120 millones de eventos simulados de colisiones protón-protón que cubren 12 procesos físicos distintos, con el objetivo de aprender una representación general y robusta de los datos de colisión.
 
-El modelo se presenta como una demo del enfoque descrito en el artículo "Pretrained Event Classification Model for High Energy Physics Analysis" (arXiv:2412.10665). Su relevancia radica en que aborda el problema del desarrollo de modelos desde cero para cada análisis específico en física de partículas, ofreciendo una alternativa que reduce los recursos computacionales necesarios para el ajuste fino y mejora el rendimiento en escenarios con datos limitados. El repositorio en Hugging Face contiene los pesos del modelo, con un tamaño de 0.2 GB, aunque no se especifican detalles de la arquitectura interna (número de capas, dimensiones, etc.) en la información disponible.
+El modelo aborda un problema estructural en física de partículas: el paradigma habitual de entrenar un modelo desde cero para cada aplicación concreta exige experiencia especializada, recursos de cómputo considerables y volúmenes de datos que a menudo son limitados. GNN4Colliders propone el enfoque de modelo fundacional: preentrenar con tareas de clasificación multiclase y multietiqueta exigentes y después ajustar finamente para tareas específicas, lo que reduce el coste computacional y mejora el rendimiento, especialmente cuando hay pocos datos de entrenamiento.
+
+La relevancia del trabajo radica en su evaluación sobre siete tareas de clasificación de eventos, incluyendo procesos de nueva física no vistos durante el preentrenamiento y datos abiertos de ATLAS, lo que demuestra generalización entre distintos marcos de simulación (simulación rápida Delphes frente a simulación completa del detector ATLAS). Además, el análisis mediante Centered Kernel Alignment revela que el ajuste fino preserva los codificadores de propósito general mientras diverge sustancialmente en las capas intermedias de procesamiento del grafo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Graph Neural Network (GNN) |
+| Arquitectura | Red neuronal de grafos (GNN) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (datos de eventos, no texto) |
+| Longitud de contexto | no disponible (no aplica a datos de eventos) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de datos numericos) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repositorio de 0.2 GB, probablemente safetensors o similar) |
+| Formato de pesos | no disponible (librería gnn4colliders, PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de red neuronal de grafos (GNN), similar a la utilizada en análisis de física de partículas como el estudio de cuatro tops del experimento ATLAS. Los datos de entrada son objetos reconstruidos a nivel de evento (leptones, fotones, jets, energía transverse faltante) representados como nodos y aristas de un grafo, con sus características asociadas. No se dispone de detalles sobre el número de capas, dimensiones ocultas o mecanismos de atención específicos en la información proporcionada.
+El modelo se construye sobre una arquitectura de red neuronal de grafos implementada en PyTorch, con representación de los eventos de colisión como grafos. El preentrenamiento se realizó sobre 120 millones de eventos simulados de colisiones protón-protón generados con el simulador rápido Delphes, abarcando 12 procesos físicos distintos, mediante tareas de clasificación multiclase y multietiqueta diseñadas para forzar el aprendizaje de representaciones generales y robustas.
 
-El entrenamiento se realizó sobre 120 millones de eventos simulados de colisiones protón-protón, cubriendo 12 procesos físicos distintos. El preentrenamiento utiliza tareas de clasificación multiclase y multietiqueta para aprender representaciones generales. Posteriormente, el modelo se ajusta fino (fine-tuning) para tareas específicas de clasificación de eventos. No se menciona el uso de técnicas como RLHF o DPO, ya que no es un modelo de lenguaje. El artículo asociado describe un marco de evaluación de similitud de representaciones basado en Centered Kernel Alignment (CKA) para analizar las diferencias entre modelos preentrenados ajustados y modelos entrenados desde cero.
+El trabajo incluye un análisis de similitud de representaciones basado en Centered Kernel Alignment (CKA) para investigar los mecanismos subyacentes a las mejoras de rendimiento. Este análisis muestra que, tras el ajuste fino, las representaciones de la etapa de codificador permanecen similares a las del modelo base, mientras que las capas intermedias de procesamiento del grafo divergen de forma sustancial: el ajuste fino conserva los codificadores de propósito general pero desarrolla rutas de paso de mensajes fundamentalmente distintas para alcanzar un rendimiento superior en la tarea. No se especifican en la información disponible el número de tokens de entrenamiento (no aplica), la composición detallada del dataset más allá de los 12 procesos, ni si se emplearon técnicas de RLHF o DPO (no procede en este dominio).
 
 ## Capacidades
 
-- Clasificacion de eventos de colisiones proton-proton en fisica de altas energias.
-- Representacion de datos de eventos a nivel de objeto (particulas, jets, energia transverse faltante).
-- Preentrenamiento generalista que permite transferencia a nuevas tareas de clasificacion.
-- Fine-tuning eficiente con pocos datos etiquetados, mejorando la precision frente a entrenamiento desde cero.
-- Soporte para tareas multiclase y multietiqueta.
-- No es un modelo de lenguaje: no genera texto, codigo ni soporta tool calling.
+- Clasificación de eventos de colisiones protón-protón como tarea principal, tanto multiclase como multietiqueta.
+- Representación general de datos de colisión aprendida por preentrenamiento, reutilizable mediante ajuste fino.
+- Generalización a procesos de nueva física no vistos durante el preentrenamiento.
+- Generalización entre marcos de simulación: de simulación rápida Delphes a simulación completa del detector ATLAS.
+- Rendimiento mejorado en escenarios de pocos datos de entrenamiento tras el ajuste fino.
+- Eficiencia computacional en el ajuste fino frente a entrenamiento desde cero.
+- No dispone de tool calling, capacidades de agente, multilingües ni modos de razonamiento tipo thinking: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Seleccion de eventos en analisis de fisica de particulas: el modelo puede clasificar eventos simulados o reales segun el proceso fisico de interes, por ejemplo, distinguir produccion de pares de tops de procesos de fondo, mejorando la sensibilidad de los analisis.
-- Optimizacion de triggers en experimentos de colisionadores: al clasificar rapidamente eventos a nivel de objeto, puede integrarse en sistemas de seleccion en linea para reducir la tasa de eventos almacenados.
-- Busqueda de nueva fisica: fine-tuning con datos simulados de procesos exoticos (no incluidos en el preentrenamiento) permite explorar firmas poco comunes sin necesidad de entrenar modelos desde cero.
-- Estimacion de fondos en medidas de secciones eficaces: el modelo puede distinguir senal de fondo en medidas de procesos raros, como produccion de cuatro tops o Higgs, reduciendo incertidumbres sistematicas.
-- Analisis con datos limitados: en escenarios donde solo se dispone de pocos eventos etiquetados (por ejemplo, datos reales de una campana de toma de datos), el preentrenamiento proporciona una inicializacion que acelera la convergencia y mejora la precision.
-- Validacion cruzada de simulaciones: comparar representaciones aprendidas por el modelo con tecnicas de CKA puede ayudar a verificar que las simulaciones Monte Carlo modelan correctamente los datos reales.
+- Clasificación de señales de nueva física: ajuste fino del modelo preentrenado sobre búsquedas concretas para separar señal de fondo cuando los datos simulados disponibles son escasos, aprovechando la representación aprendida con 120 millones de eventos.
+- Análisis sobre datos abiertos de ATLAS: aplicación del modelo a datos reales de ATLAS para validar su transferibilidad desde simulación rápida Delphes a simulación completa del detector.
+- Filtrado y triggering offline: uso de la clasificación de eventos como etapa de selección en análisis de física, reduciendo el volumen de eventos a procesar en etapas posteriores.
+- Estudios de etiquetado multietiqueta: clasificación simultánea de eventos con múltiples procesos presentes, útil en finales con topologías solapadas.
+- Reducción de coste computacional en grupos de investigación: sustitución del entrenamiento desde cero por ajuste fino, con el consiguiente ahorro de recursos de cómputo y de estudios de validación.
+- Investigación metodológica sobre modelos fundacionales en HEP: base para estudios de similitud de representaciones (CKA) y para comparar estrategias de preentrenamiento a nivel de evento frente a enfoques a nivel de jet.
+- Prototipado rápido en nuevas búsquedas: evaluación de un modelo preentrenado como línea base antes de invertir en arquitecturas específicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos (como MMLU, HumanEval, etc.) en la informacion disponible, ya que este modelo no es un LLM y no aplican esos benchmarks. El articulo arXiv:2412.10665 reporta mejoras en cinco tareas de clasificacion de eventos tras el fine-tuning, especialmente con datos limitados, pero no se proporcionan cifras concretas en la model card ni en los resultados de busqueda. Se recomienda consultar el articulo para obtener metricas detalladas.
+No se han publicado resultados de benchmarks numéricos en la información disponible. La model card indica que el rendimiento se evalúa sobre siete tareas de clasificación de eventos (incluyendo procesos de nueva física y datos abiertos de ATLAS) y que el ajuste fino mejora la precisión y la eficiencia computacional frente al entrenamiento desde cero, pero no se proporcionan cifras concretas en el material disponible.
 
 ## Requisitos de hardware
 
-- Tamano del repositorio: 0.2 GB, lo que sugiere un modelo de tamano moderado (probablemente del orden de millones de parametros, aunque no se confirma).
-- VRAM estimada: no disponible, pero por el tamano del repositorio, es plausible que quepa en GPUs de consumo con al menos 4-8 GB de VRAM (ej. RTX 3060, RTX 4060).
-- GPU recomendadas: no se especifican, pero al ser un GNN, el entrenamiento e inferencia son viables en GPUs de gama media. Para fine-tuning con grandes volumenes de datos, se recomienda una GPU con al menos 12 GB (RTX 3080, RTX 4070 Ti, A4000).
-- Opciones de despliegue: al ser un modelo de PyTorch (presumiblemente), puede ejecutarse con librerias estandar de deep learning. No se mencionan formatos como GGUF ni soporte en vLLM u Ollama, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (el tamaño del repositorio es de 0,2 GB, lo que sugiere un modelo de pequeña huella, pero no se confirma el número de parámetros).
+- GPU recomendadas: no disponible; al ser un modelo PyTorch de GNN, se puede ejecutar en GPU convencionales, pero no se especifican modelos concretos (A100, H100, RTX 4090).
+- Compatibilidad con GPU de consumo: probable dada la huella del repositorio, si bien no está confirmada en la información disponible.
+- Opciones de despliegue: librería propia gnn4colliders sobre PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de grafos).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos directamente comparables en la misma categoria (modelos fundacionales GNN para clasificacion de eventos de colisionadores). Existen otros enfoques en la literatura, como los citados en el articulo (Bumblebee, OmniLearn, OmniJet, etc.), pero no se proporcionan datos de comparacion cuantitativa en la informacion disponible. Por tanto, la comparativa se considera no disponible.
+| Modelo | Enfoque | Nivel de datos | Preentrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GNN4Colliders | GNN, clasificación de eventos | Evento completo | 120 M eventos, 12 procesos | MIT | Hugging Face |
+| MPM (Leigh et al. 2024) | Masked modeling | A nivel de jet | No disponible | no disponible | no disponible |
+| OmniJet-α (Birk et al. 2024) | Generación autorregresiva | A nivel de jet | No disponible | no disponible | no disponible |
+| OmniLearn (Mikuni y Nachman 2024) | Generalización cruzada entre detectores y tareas | A nivel de jet | No disponible | no disponible | no disponible |
+
+La diferencia principal frente a estos trabajos es que GNN4Colliders opera a nivel de evento completo, mientras que la mayoría de los modelos fundacionales previos en HEP se centran en jets individuales. No se dispone de cifras comparativas de rendimiento en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado exclusivamente con datos simulados (Monte Carlo); su generalizacion a datos reales puede verse afectada por discrepancias entre simulacion y experimento.
-- No se han publicado detalles sobre posibles sesgos en los datos de entrenamiento (por ejemplo, desequilibrios entre procesos fisicos) ni sobre su impacto en el rendimiento.
-- Al ser un modelo de representacion de eventos, no es adecuado para tareas de procesamiento de lenguaje natural ni para generar texto.
-- La licencia MIT permite uso comercial y modificacion, pero se recomienda citar el articulo original si se utiliza en publicaciones.
-- El repositorio se describe como una "demo"; puede no incluir todos los componentes necesarios para reproducir los resultados completos del articulo.
-- No se especifican los formatos de pesos ni las instrucciones de uso, por lo que la integracion en pipelines existentes puede requerir trabajo adicional.
+- El modelo se entrena con eventos simulados (Delphes); su transferencia a datos reales se demuestra parcialmente con ATLAS Open Data, pero requiere validación específica por tarea.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni capacidades multilingües.
+- No se dispone de información sobre sesgos del dataset ni sobre el riesgo de alucinación en el sentido habitual; el riesgo análogo es la clasificación errónea de eventos con topologías fuera de la distribución de entrenamiento.
+- La información sobre el número de parámetros, contexto y cuantización no está disponible, lo que dificulta planificar el despliegue en producción.
+- Aunque la licencia es MIT, conviene verificar las condiciones de uso de los datos de ATLAS Open Data y de Delphes en aplicaciones derivadas.
+- El análisis de rendimiento publicado se limita a las siete tareas descritas; no hay garantías de generalización a otros experimentos o procesos no evaluados.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la comunidad de validación es aún muy reducida.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/HWresearch/GNN4Colliders
-- Articulo arXiv (HTML): https://arxiv.org/html/2412.10665
-- Articulo arXiv (abstract): https://arxiv.org/abs/2412.10665
-- Grupo de investigacion en GitHub: https://github.com/HwResearch
+- Modelo en Hugging Face: https://huggingface.co/HWresearch/GNN4Colliders
+- Dataset Delphes: https://huggingface.co/datasets/HWresearch/Delphes
+- Paper de referencia principal (arXiv:2410.22421): https://arxiv.org/abs/2410.22421
+- Referencias citadas en la model card: arXiv:1607.06450, arXiv:1806.01261, arXiv:1810.04805, arXiv:2401.13537, arXiv:2403.07066, arXiv:2402.10239, arXiv:2412.05333, arXiv:1905.00414, arXiv:2409.12589, arXiv:2404.16091, arXiv:2303.08774, arXiv:1912.01703, arXiv:2307.01952, arXiv:2112.10752, arXiv:2401.13536, arXiv:1909.01315, arXiv:2412.07867, arXiv:1411.1792, arXiv:2404.08001

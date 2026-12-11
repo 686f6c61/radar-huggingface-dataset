@@ -5,11 +5,11 @@
   "author": "hliabie",
   "url": "https://huggingface.co/hliabie/daiwa-scarlet-2b-gguf",
   "created_at": "2026-12-10T11:43:28.000Z",
-  "updated_at": "2026-12-10T11:46:32.000Z",
+  "updated_at": "2026-12-10T14:26:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
-  "library": null,
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
   "languages": [
     "en",
     "id"
@@ -25,6 +25,7 @@
     "umamusume",
     "daiwa-scarlet",
     "uncensored",
+    "text-generation",
     "en",
     "id",
     "base_model:huihui-ai/Huihui-Qwen3.5-2B-abliterated",

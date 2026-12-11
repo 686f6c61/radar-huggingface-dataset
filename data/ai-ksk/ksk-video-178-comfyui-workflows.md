@@ -2,82 +2,86 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-178-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de acompanamiento de un tutorial en video sobre flujos de trabajo de ComfyUI para el modelo de generacion de imagenes Z-Image. El autor, AI-KSK, publica aqui la transcripcion en ingles del episodio y la tabla de parametros extraida del JSON del grafo, pero deliberadamente no incluye ni los pesos ni el propio archivo JSON del workflow: el repositorio tiene 0.0 GB y no contiene artefactos ejecutables.
+AI-KSK/ksk-video-178-comfyui-workflows no es un modelo de lenguaje, sino un repositorio de flujos de trabajo (workflows) para ComfyUI asociado a un tutorial en video sobre el modelo de difusion de imagenes Z-Image. El autor, AI-KSK, publica aqui la documentacion en ingles y la tabla de parametros extraida del grafo JSON del episodio, pero no incluye pesos, ficheros JSON ni material grafico en el repositorio (tamano de 0.0 GB).
 
-El contenido gira en torno a tres grafos de ComfyUI: uno de Z-Image Base con ControlNet 2.1 (30 pasos, CFG 3, latente 720x1280), otro que compara los aceleradores de 4 y 8 pasos de Base frente a una linea base de 20 pasos, y un tercero que combina Base para la mitad de alto ruido con Turbo para la mitad de bajo ruido, con el objetivo de recuperar calidad estetica sin perder el control estructural. La conclusion del autor es que los aceleradores no compensan la perdida de variedad cuando Turbo esta disponible y que no se pueden combinar con ControlNet.
+El contenido gira en torno a tres flujos: Z-Image Base con ControlNet 2.1 (14 nodos, KSampler de 30 pasos, cfg 3), la aceleracion de Z-Image Base con LoRAs destiladas de 4 y 8 pasos (53 nodos) y una reparacion en dos etapas de alto/bajo ruido que combina Base con ControlNet y Turbo (44 nodos, BasicScheduler de 10 pasos y denoise 0.51 en la segunda etapa). La tesis del tutorial es que Base ofrece buen control estructural pero una estetica mediocre, y que Turbo recupera calidad en la mitad de bajo ruido.
 
-Es relevante ahora como documentacion practica para quien ya trabaja con Z-Image en ComfyUI y quiere entender el compromiso entre control estructural y calidad estetica, pero no sirve como fuente de pesos ni como referencia de reproducibilidad, dado que el grafo solo esta disponible a traves de la pagina de RunningHub y del video del episodio.
+Es relevante como referencia practica para quien construye pipelines de generacion de imagen controlada en ComfyUI, y como advertencia: los aceleradores de 4 y 8 pasos no se pueden combinar con ControlNet y reducen la variedad de resultados. El repositorio no constituye un modelo entrenado ni publica pesos propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de flujos de trabajo ComfyUI, no de pesos) |
+| Arquitectura | no disponible (el repositorio no define arquitectura; referencia flujos sobre Z-Image, un modelo de difusion) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (se referencian pesos `z_image_bf16.safetensors` en bf16) |
+| Idiomas soportados | en (documentacion del tutorial) |
 | Licencia | other |
-| Formato de pesos | no disponible (el repositorio no incluye pesos; los grafos referencian `z_image_bf16.safetensors`, `qwen_3_4b.safetensors` y `ae.safetensors`) |
+| Formato de pesos | no disponible (no se incluyen pesos; los flujos referencian `.safetensors` externos) |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona informacion sobre arquitectura ni entrenamiento del modelo subyacente Z-Image. El repositorio documenta exclusivamente la orquestacion en ComfyUI de tres pipelines de inferencia sobre Z-Image Base, un modelo de difusion latente que se carga como UNET en formato safetensors bf16, con un text encoder Qwen 3 4B (`qwen_3_4b.safetensors`) y un VAE (`ae.safetensors`). El ControlNet 2.1 se inyecta como parche de modelo a traves del nodo Z-Image Fun.
+El repositorio no contiene un modelo entrenado ni describe un proceso de entrenamiento. Documenta grafos de ComfyUI para Z-Image, un modelo de difusion de imagenes, con tres configuraciones: un UNET loader sobre `z_image_bf16.safetensors`, un CLIP loader sobre `qwen_3_4b.safetensors` (con variantes de tipo `qwen_image` y `lumina2`) y un VAE `ae.safetensors`.
 
-Los grafos documentados emplean muestreadores KSampler con scheduler `simple` y sampler `euler`. En el pipeline de dos etapas, el autor usa BasicScheduler con 10 pasos y denoise 0.51 para la mitad de bajo ruido, cediendo esa fase a Turbo, mientras que Base se encarga de la mitad de alto ruido. En el grafo de aceleradores se encadenan KSamplers de 4, 8 y 20 pasos con CFG 1 y CFG 3 respectivamente, aplicando LoRAs de destilacion (`Z-Image-Fun-Lora-Distill-4-Steps-2602-ComfyUI.safetensors` y `...-8-Steps-...`) con peso 1. No se documenta RLHF, DPO ni composicion del dataset.
+La innovacion tecnica que describe es el muestreo en dos etapas por nivel de ruido: la primera mitad del muestreo la ejecuta Base (con ControlNet 2.1 aplicado como model patch a traves del nodo Z-Image Fun), y la segunda mitad la asume Turbo con un BasicScheduler de 10 pasos y denoise 0.51, seguido de un pase final de Turbo. Los flujos de aceleracion emplean LoRAs destiladas `Z-Image-Fun-Lora-Distill-4-Steps-2602-ComfyUI.safetensors` y `Z-Image-Fun-Lora-Distill-8-Steps-2602-ComfyUI.safetensors` a fuerza 1. No se aportan datos sobre tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen mediante Z-Image Base en ComfyUI, con resoluciones de 720x1280 y 1280x720 y batch de 1.
-- Control estructural preciso mediante ControlNet 2.1 cargado como parche de modelo, con preprocesador de imagen de control y escalado por pixeles.
-- Muestreo en dos etapas (alto ruido con Base, bajo ruido con Turbo) para combinar control estructural con calidad estetica.
-- Aceleracion por LoRA de destilacion a 4 y 8 pasos, con CFG 1.
-- Composicion de grafos de hasta 53 nodos en ComfyUI, encadenando varios KSampler y LoRAs en una misma sesion.
-- No incluye soporte de tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues mas alla del ingles en la documentacion.
+- Generacion de imagenes condicionada por prompt de texto a traves de Z-Image Base y Turbo en ComfyUI.
+- Control estructural preciso mediante ControlNet 2.1, cargado como model patch en el nodo Z-Image Fun, con imagen de control, preprocesador y escalado del objetivo por pixeles.
+- Reparacion estetica en dos etapas: Base para la mitad de alto ruido y Turbo para la de bajo ruido, con un pase final adicional de Turbo.
+- Aceleracion de muestreo mediante LoRAs destiladas de 4 y 8 pasos (KSampler con cfg 1 y euler simple).
+- Resoluciones de trabajo documentadas: 720x1280 y 1280x720 en los flujos de Base y aceleracion, y 512x472 en el flujo combinado Base + ControlNet + Turbo.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Prototipado de pipelines de imagen controlada: cargar ControlNet 2.1 como parche sobre Z-Image Base permite generar variaciones de una composicion fijada por una imagen de control, util para explorar direcciones de arte antes de fijar una.
-- Reparacion estetica de una primera pasada con Base: dividir el muestreo en alto ruido (Base) y bajo ruido (Turbo) permite conservar la estructura impuesta por ControlNet y recuperar calidad en el acabado final.
-- Evaluacion de aceleradores de destilacion: el grafo de 53 nodos compara KSamplers de 4, 8 y 20 pasos con CFG 1 y CFG 3, lo que sirve para medir en primera persona la perdida de variedad frente al ahorro de pasos.
-- Documentacion de referencia para equipos de ComfyUI: la tabla de parametros extraida del JSON permite reconstruir los valores exactos de UNET, CLIP, VAE, sampler, scheduler, CFG y tamano de latente sin depender del video.
-- Formacion y divulgacion: el tutorial en YouTube y Bilibili, junto con las paginas de RunningHub, sirve como material didactico sobre el compromiso entre control y estetica en difusion latente.
-- Integracion en entornos gestionados: las paginas de RunningHub permiten ejecutar los grafos sin montar infraestructura local, util para validar el flujo antes de invertir en GPU.
-- No es adecuado como caso de uso la generacion de codigo, el razonamiento textual, el soporte de agentes ni el procesamiento multilingue, capacidades que el repositorio no cubre.
+- Generacion de imagenes con control estructural estricto: usar Z-Image Base con ControlNet 2.1 y una imagen de control preprocesada para fijar la composicion, aceptando una primera pasada de calidad estetica limitada.
+- Reparacion estetica de una primera pasada: encadenar Base en la mitad de alto ruido con Turbo en la de bajo ruido para conservar el control de Base y recuperar la calidad visual de Turbo en un unico pipeline.
+- Prototipado rapido de composiciones: emplear la LoRA destilada de 4 pasos con cfg 1 para obtener variantes en pocos pasos antes de fijar una direccion creativa.
+- Evaluacion comparativa de aceleradores: montar el flujo de 53 nodos con KSamplers de 4, 8 y 20 pasos para medir la perdida de variedad frente al muestreo completo de 30 pasos.
+- Docencia y formacion en ComfyUI: reutilizar los grafos documentados (14, 44 y 53 nodos) como material de partida para explicar model patching, schedulers y muestreo por niveles de ruido.
+- Integracion en produccion de imagen controlada: desplegar el flujo Base + ControlNet + Turbo en ComfyUI y exportarlo a una plataforma de ejecucion como RunningHub, teniendo en cuenta que los enlaces del README llevan codigo de invitacion del autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor aporta unicamente valoraciones cualitativas: el control con Base + ControlNet 2.1 es excelente pero la estetica es mediocre; los aceleradores reducen la variedad y no se pueden combinar con ControlNet; el de 4 pasos conserva mas valor que el de 8 pese a la perdida de diversidad.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta valoraciones cualitativas del autor: el control de Base con ControlNet 2.1 es excelente pero su estetica es mediocre, la combinacion de aceleradores con ControlNet es "extremadamente mala" y la aceleracion reduce la variedad, con el modo de 4 pasos como el que mas valor conserva.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio no publica requisitos y no incluye pesos, aunque los grafos referencian un UNET en bf16 (`z_image_bf16.safetensors`) y un text encoder Qwen 3 de 4B (`qwen_3_4b.safetensors`), lo que en conjunto exige una GPU con memoria dedicada considerable.
+- VRAM estimada para inferencia: no disponible. El repositorio no incluye pesos ni mediciones; los flujos referencian pesos bf16 externos (`z_image_bf16.safetensors`).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI como entorno nativo de los grafos, y RunningHub como plataforma gestionada a traves de los enlaces del episodio.
-- Latencia y throughput: no disponibles. El grafo de aceleradores encadena KSamplers de 4, 8 y 20 pasos, pero no se aportan tiempos medidos.
+- Opciones de despliegue: ComfyUI como entorno principal; los flujos pueden ejecutarse en la plataforma RunningHub.
+- Latencia y throughput: no disponible. Solo se documentan recuentos de pasos por KSampler (4, 8, 10, 20 y 30) y valores de cfg (1 y 3).
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no documenta comparaciones con otros modelos ni flujos de trabajo alternativos, y no se dispone de datos de parametros, contexto ni rendimiento del modelo subyacente Z-Image que permitan una comparacion rigurosa.
+No disponible. La informacion proporcionada no incluye datos de otros modelos de difusion comparables ni metricas que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni el JSON del workflow: solo README y tabla de parametros. No es reproducible sin acudir a RunningHub o al video del episodio.
-- Base + ControlNet no es usable tal cual para trabajo final: el propio autor lo califica de control excelente con estetica mediocre.
-- Los aceleradores de 4 y 8 pasos no se pueden combinar con ControlNet; el autor califica la combinacion como extremadamente mala.
-- La aceleracion reduce la variedad de las generaciones; el modo de 4 pasos conserva mas valor pero sigue costando diversidad.
-- El repintado local con ControlNet 2.1 sobre Base queda explicitamente sin probar en este episodio.
-- La licencia es `other`, sin terminos detallados en la informacion disponible; debe revisarse antes de cualquier uso comercial.
-- La documentacion esta solo en ingles, lo que limita su uso directo en equipos hispanohablantes sin traduccion.
-- Riesgo de confusion: el nombre del repositorio sugiere un modelo de video (`ksk-video-178`), pero el contenido trata de generacion de imagenes con Z-Image; no hay componente de video en los grafos descritos.
+- El repositorio no contiene pesos, JSON ni portadas: solo README y tabla de parametros. Los grafos se distribuyen a traves de la publicacion del episodio y de la pagina de RunningHub.
+- Base + ControlNet no es usable tal cual para trabajo final: el control es bueno, la estetica no.
+- Los aceleradores de 4 y 8 pasos no se combinan con ControlNet y el autor califica la combinacion como extremadamente mala.
+- La aceleracion reduce la variedad de resultados; el modo de 4 pasos conserva mas valor pero sigue costando diversidad.
+- El repintado local de Base con ControlNet 2.1 no se ha probado en este episodio.
+- Licencia "other": no se detallan condiciones de uso comercial; hay que consultar los terminos del autor antes de usarlo en produccion.
+- Los enlaces de RunningHub del README llevan codigo de invitacion del autor, y el README incluye un enlace de afiliado a la plataforma 88API con divulgacion de comision. Verificar la procedencia de los pesos externos antes de descargarlos.
+- El prompt debe describir lo que contiene realmente la imagen de control; en caso contrario el condicionamiento estructural y el texto entran en conflicto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-178-comfyui-workflows
-- RunningHub - Z Image Base + ControlNet: https://www.runninghub.ai/post/2022640984902864898/?inviteCode=rh-v1111
-- RunningHub - Z Image Base + ControlNet + Turbo alto/bajo ruido: https://www.runninghub.ai/post/2022635998764601346/?inviteCode=rh-v1111
-- RunningHub - Z Image Base aceleracion 8 y 4 pasos: https://www.runninghub.ai/post/2022636633476046849/?inviteCode=rh-v1111
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-178-comfyui-workflows
 - Tutorial en YouTube: https://www.youtube.com/watch?v=mYpdxdHGlQM
-- Original en Bilibili: https://www.bilibili.com/video/BV1quZ7BpEPE
+- Video original en Bilibili: https://www.bilibili.com/video/BV1quZ7BpEPE
+- RunningHub - Z Image Base + ControlNet: https://www.runninghub.ai/post/2072999244166111232?inviteCode=rh-v1111
+- RunningHub - Z Image Base + ControlNet + Turbo alto/bajo ruido: https://www.runninghub.ai/post/2072999245239853056?inviteCode=rh-v1111
+- RunningHub - Z Image Base 8 pasos y 4 pasos aceleracion: https://www.runninghub.ai/post/2072999244744925184?inviteCode=rh-v1111
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-178-comfyui-workflows
+- Civitai - Z-Image Base + ControlNet 2.1 JSON Workflow: https://civitai.com/models/3064865
+- Civitai - Z-Image Base + ControlNet + Turbo Split-Sigma JSON Workflow: https://civitai.com/models/3064868
+- Recursos de la serie Z-Image en Quark: https://pan.quark.cn/s/7f51e959b863
+- Plataforma 88API (enlace de afiliado del autor): https://88api.ai/sign-up?aff=usx3

@@ -2,99 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-AWQ-CS-v1 es una cuantización INT4 de solo pesos (W4A16) del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario inferRouter (con receta heredada de Ar4ikov). El modelo base es un transformer MoE multimodal con torre de visión, atención lineal Gated DeltaNet combinada con atención completa y una tabla de embeddings n-gram PLE de aproximadamente 20.000 millones de parámetros. Esta versión reduce el checkpoint de 113,7 GB en BF16 a 45,5 GB mediante cuantización AWQ asimétrica en formato `compressed-tensors` `pack-quantized`, pensado para servir con vLLM.
+Qwen4-35B-A3B-AWQ-CS-v1 es una cuantización AWQ INT4 de un modelo Qwen4 de arquitectura MoE (mixture of experts) con 35B parámetros nominales y 3B activos por token, empaquetada por InferRouter para servir en una única GPU de consumo. El checkpoint combina el export AWQ asimétrico de Ar4ikov (group-size 128) con las 40 proyecciones QSA en BF16 procedentes del merge checo EuroGEC-QSA de RheinIndustries, de modo que el modelo incorpora capacidad de generación y corrección en checo además del inglés y el chino del modelo base. El resultado es un artefacto de 56.823.261.843 parámetros reales en safetensors, 45,54 GB repartidos en 14 shards y un peso en GPU de 21,01 GiB para la parte textual, con la tabla PLE de n-gramas en FP8 alojada en RAM del host.
 
-La relevancia de esta ficha es doble. Por un lado, permite ejecutar un modelo multimodal de gran tamaño en hardware más modesto al mantener los pesos 4-bit empaquetados físicamente (tensores `weight_packed` int32), no solo etiquetados como cuantizados. Por otro, ilustra una particularidad de arquitectura: la tabla n-gram PLE no es una capa `Linear`, por lo que la cuantización weight-only no la toca y vLLM la mantiene en RAM de host (unos 20,5 GB en FP8), dejando unos 25,0 GB residentes en VRAM.
+La relevancia del modelo es de ingeniería de despliegue: demuestra que un MoE de esta escala puede servirse en una RTX 4090 de 24 GB con vLLM, contexto de 32.768 tokens y un pool de KV cache de entre 59.294 y 90.112 tokens según el formato de caché. Incluye además un manifiesto de build con digests SHA-256 por shard, lo que permite reproducibilidad y auditoría de la mezcla de tensores. La licencia es Apache 2.0 y el pipeline declarado es text-generation.
 
-El pipeline declarado es `image-text-to-text` y la licencia es Apache 2.0, heredada del modelo base. La model card no aporta benchmarks propios y remite al modelo upstream para rendimiento, uso previsto y limitaciones.
+El modelo está pensado para inferencia de texto en producción con vLLM, no para entrenamiento ni para fine-tuning sobre el propio checkpoint cuantizado. Su nicho son cargas de extracción estructurada y generación en checo sobre hardware de consumo, con métricas medidas en una sola GPU y perfiles de concurrencia C8 y C16.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Qwen4 MoE) con Gated DeltaNet (atención lineal), atención completa con indexador QSA, hyper-connections y torre de visión |
-| Parametros totales | 56.823.261.843 (dato real de safetensors); el nombre comercial indica 35B-A3B |
-| Parametros activos | A3B según el nombre del modelo base (dato exacto no disponible en la información proporcionada) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 asimétrica W4A16, group_size=128, AWQ (duo_scaling, n_grid=20), formato compressed-tensors pack-quantized; tabla PLE en FP8 e4m3 |
-| Idiomas soportados | en, ru, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors pack-quantized, tensores weight_packed int32) |
+| Arquitectura | Transformer MoE (qwen4_moe) con proyecciones QSA y tabla PLE de n-gramas |
+| Parámetros totales | 56.823.261.843 (dato real de safetensors) |
+| Parámetros activos | 3B (denominación A3B del modelo base) |
+| Longitud de contexto | 32.768 tokens (máximo configurado en el ejemplo de vLLM) |
+| Tipos de cuantización | AWQ INT4 W4A16 asimétrico, group-size 128; QSA en BF16; KV cache en FP8 o NVFP4 |
+| Idiomas soportados | cs, en, ru, zh (tags de idioma: cs, en; model card: cs, en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (14 shards, compressed-tensors), 45,54 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE). La model card de esta cuantización detalla que los expertos enrutados ocupan 40 capas × 256 expertos con proyecciones `gate`, `up` y `down`, y que aproximadamente el 92 % de los pesos del transformer residen en esos expertos. Además de la atención completa con indexador QSA, incorpora capas de Gated DeltaNet (atención lineal), un experto compartido, router y `shared_expert_gate`, hyper-connections, una torre de visión de 27 bloques más merger, y una cabeza MTP de una capa utilizable para decodificación especulativa. También incluye una tabla de embeddings n-gram PLE de unos 20.000 millones de parámetros repartida en 128 shards de 160M × 128.
+El modelo base es un transformer de mezcla de expertos con 35B parámetros nominales y 3B activos por token, identificado en los tags como `qwen4_moe`. Sobre esa arquitectura, el export incorpora dos elementos diferenciales: proyecciones QSA (40 tensores `q_proj`, `k_proj`, `v_proj`, `o_proj`) transferidas en BF16 desde el merge EuroGEC-QSA, y una tabla PLE de n-gramas en FP8 que se mantiene en RAM del host y se gestiona mediante la configuración `engram-config` de vLLM con `cpu_offload: true`. Los expertos enrutados están cuantizados en AWQ INT4 W4A16 asimétrico con group-size 128, mientras que el indexer QSA, `lm_head` y el resto de tensores conservan los valores del upstream.
 
-Esta versión no reentrena el modelo: aplica post-entrenamiento de cuantización con llm-compressor (0.15.1.dev), transformers 5.26.0 y compressed-tensors 0.20.2a, con esquema `W4A16_ASYM`. La innovación técnica destacable es que AWQ se aplica a la arista lineal interna de cada experto enrutado (`experts.{i}.up_proj → experts.{i}.down_proj`, 10.240 mapeos), porque las hyper-connections mezclan los cuatro flujos residuales con pesos sigmoideos dependientes de datos y no existe una arista `norm → experts` donde plegar escalas. La calibración usa 256 muestras de `HuggingFaceH4/ultrachat_200k` (train_sft, semilla 42, máximo 1024 tokens, 227.782 tokens en total) y los expertos se calibran solo con los tokens realmente enrutados a cada uno; los que no reciben tokens caen a RTN. El proceso se ejecutó en 2× RTX 3090 con 125 GB de RAM y offload a disco. Del modelo base no se detallan en esta información el volumen de tokens de entrenamiento ni las fases de RLHF/DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. El proceso documentado es de mezcla de pesos y cuantización, no de entrenamiento: se parte del export AWQ de Ar4ikov (revisión fijada `aa7f894d`) y del adaptador EuroGEC-QSA de RheinIndustries (revisión fijada `a0701cc2`), y se sustituyen 40 tensores cuyos bytes coinciden exactamente con los del checkpoint NVFP4 CS-v1. El manifiesto `BUILD_MANIFEST.json` registra las revisiones upstream, los 40 cambios de tensor y los digests SHA-256 de cada shard, con SHA-256 del propio manifiesto `b28e96712e77bd2c78b4838c02144acbf02d70173c791fcc4b872354b9575ade`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en los idiomas en, ru y zh.
-- Procesamiento multimodal de imagen y texto (`image-text-to-text`) mediante la torre de visión de 27 bloques, mantenida en BF16.
-- Mezcla de expertos con experto compartido, orientada a eficiencia de cómputo por token.
-- Decodificación especulativa mediante la cabeza MTP de una capa, copiada sin cuantizar.
-- Atención híbrida: Gated DeltaNet (lineal) más atención completa con indexador QSA, en BF16.
-- Tabla de embeddings n-gram PLE para representaciones léxicas de gran tamaño, en FP8 e4m3.
-- Capacidades de tool calling, function calling y agentes: no disponibles explícitamente en la información proporcionada; deben consultarse en la model card del modelo base.
-- Modo thinking: no disponible en la información proporcionada.
+- Generación de texto en checo, inglés, ruso y chino, con especial énfasis en checo por el merge EuroGEC-QSA.
+- Extracción estructurada con esquemas JSON estrictos, evaluada sobre 48 prompts de extracción en checo con semilla 42.
+- Razonamiento con modo de esfuerzo configurable: el parser `qwen4` y el mapa `--reasoning-effort-map` admiten los niveles `none`, `minimal`, `medium` y `max`, mapeados a off, low, high y xhigh.
+- Soporte de decodificación con atención sobre índice disperso (QSA) y caché de índice en FP8.
+- Procesamiento por lotes con chunked prefill y cudagraphs completos y parciales en vLLM.
+- Capacidad multilingüe limitada a los idiomas declarados; no se documentan capacidades de visión, audio ni tool calling en la información disponible.
 
 ## Casos de uso
 
-- Despliegue multimodal en producción con vLLM: el checkpoint de 45,5 GB y el formato `pack-quantized` permiten servirlo con la imagen `vllm/vllm-openai:qwen4`, manteniendo la tabla PLE en RAM de host y unos 25,0 GB en GPU.
-- Asistentes de documentación con imágenes: la torre de visión en BF16 permite responder preguntas sobre capturas, diagramas o documentos escaneados junto a texto, con la calidad de visión intacta al no cuantizarse.
-- Servicio multilingüe para inglés, ruso y chino: el modelo cubre esos tres idiomas de forma nativa, útil en atención al cliente o soporte técnico en esas lenguas.
-- Generación aumentada por recuperación (RAG): la tabla PLE n-gram y el contexto del modelo base pueden aprovecharse para tareas de recuperación léxica; conviene validar la longitud de contexto en la model card upstream antes de dimensionar.
-- Inferencia con decodificación especulativa: la cabeza MTP sin cuantizar permite acelerar la generación en vLLM reduciendo pasos de decodificación, útil en cargas interactivas.
-- Experimentación e investigación en cuantización: el repositorio incluye `recipe.yaml` reproducible y variantes simétricas/asimétricas y FP8/BF16 de la tabla PLE, lo que facilita estudios comparativos de precisión y memoria.
-- Despliegue en clústeres con GPUs de 24 GB: gracias al reparto entre VRAM (25,0 GB) y RAM de host (20,5 GB), puede servirse en configuraciones multi-GPU modestas, aunque el reparto exacto depende de la configuración de vLLM.
+- Extracción de campos estructurados en checo: el modelo se evaluó específicamente con 48 prompts de extracción y esquema JSON estricto, obteniendo 31/48 campos exactos con KV FP8 y 34/48 con KV NVFP4 a concurrencia C8, lo que lo hace adecuado para pipelines de parsing documental en ese idioma.
+- Servicio de generación de texto en una sola RTX 4090: con 21,01 GiB de pesos en GPU y un pool de KV de 59.294 a 90.112 tokens, permite desplegar un MoE de 35B nominales en hardware de consumo sin clúster.
+- Backend OpenAI-compatible mediante vLLM: el ejemplo de servicio expone `127.0.0.1:8000` con API compatible, lo que facilita integrarlo en aplicaciones existentes que ya consumen endpoints de chat completions.
+- Procesamiento por lotes de prompts largos: con 8.192 tokens de entrada y 256 de salida sostiene 218,43 tok/s a C8 con KV FP8, útil para resúmenes y análisis de documentos extensos dentro de la ventana de 32.768 tokens.
+- Streaming interactivo de baja latencia: con p95 ITL de 10,71 ms en la carga de 8k y KV FP8, es apto para interfaces conversacionales donde la fluidez del token a token importa más que el throughput agregado.
+- Corrección gramatical y de estilo en checo: el merge EuroGEC-QSA aporta las proyecciones QSA del adaptador de corrección de errores gramaticales, orientado a tareas de post-edición y normalización de texto checo.
+- Despliegue con memoria de host para la tabla PLE: la configuración `engram-config` con `cpu_offload` permite mantener la tabla de n-gramas fuera de la VRAM, liberando espacio para el pool de KV en GPUs de 24 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite explícitamente a la model card del modelo base Qwen/Qwen4-35B-A3B para benchmarks, uso previsto y limitaciones.
+Resultados R30 medidos en una RTX 4090 a 400 W, presupuesto de KV fijo de 820 MiB, una ejecución por perfil. C8 y C16 son concurrencia de cliente; TTFT es tiempo hasta el primer token e ITL la latencia entre tokens.
+
+| Métrica | KV FP8 | KV NVFP4 |
+|---|---:|---:|
+| Pool de KV | 59.294 tokens | 90.112 tokens |
+| VRAM pico | 23.852 MiB | 23.922 MiB |
+| 2.048 entrada / 256 salida, C8 | 347,33 tok/s | 405,77 tok/s |
+| 2.048 entrada / 256 salida, C16 | 350,18 tok/s | 398,71 tok/s |
+| 8.192 entrada / 256 salida, C8 | 218,43 tok/s | 218,01 tok/s |
+| 8.192 entrada / 256 salida, C8 · p95 TTFT | 6,62 s | 6,87 s |
+| 8.192 entrada / 256 salida, C8 · p95 ITL | 10,71 ms | 105,73 ms |
+
+En extracción checa con esquema JSON estricto y semilla 42, las 48 peticiones se completaron en todas las configuraciones. Los valores de campo exactos fueron 31/48 con KV FP8 y 34/48 con KV NVFP4 a C8, y 30/48 en ambas a C16. La evaluación R30 no cubre diálogo amplio en checo, CERMAT, BBH, visión ni MTP.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 25,0 GB residentes en GPU (expertos INT4 + atención/DeltaNet/expertos compartidos/visión/MTP/embeddings en BF16).
-- RAM de host: unos 20,5 GB para la tabla n-gram PLE en FP8 e4m3 (unos 41 GB en la variante BF16).
-- Tamaño en disco: 45,5 GB (frente a 113,7 GB del BF16).
-- GPUs recomendadas: no especificadas en la información; por el reparto de memoria, se necesitan GPUs con al menos 24 GB de VRAM combinadas o varias, más RAM de host suficiente.
-- Cabe en consumer GPU: parcialmente; una RTX 3090 o 4090 de 24 GB se queda al límite para los 25,0 GB en GPU, por lo que se requiere más de una GPU o configuraciones con offload.
-- Opciones de despliegue: vLLM con la imagen `vllm/vllm-openai:qwen4` (soporte nativo de compressed-tensors). `transformers` plano no aplica la escala FP8 a la tabla PLE, por lo que en ese runtime debe usarse una variante BF16.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: 21,01 GiB para los pesos textuales en GPU, con VRAM pico medida de 23.852 MiB (KV FP8) y 23.922 MiB (KV NVFP4) sobre una RTX 4090 de 24 GB.
+- GPU recomendadas: NVIDIA RTX 4090 de 24 GB es el objetivo validado; no se documentan pruebas en A100, H100 ni otras GPU en la información disponible.
+- Cabe en GPU de consumo: sí, en RTX 4090 con `--gpu-memory-utilization 0.97` y la tabla PLE en RAM del host.
+- Despliegue: vLLM build Qwen4 `0.1.dev26393+gf247de72b`, imagen `vllm/vllm-openai@sha256:5db74326d369be645e368454e81e0fd46e5bc0b383996254838bd776ebcd88ae`, con `--trust-remote-code`, `--language-model-only`, `--enable-chunked-prefill` y Marlin para los expertos enrutados. No se documentan opciones para llama.cpp, Ollama ni TGI.
+- Throughput y latencia: 347,33 tok/s (C8) y 350,18 tok/s (C16) en 2k/256 con KV FP8; 405,77 tok/s (C8) y 398,71 tok/s (C16) con KV NVFP4; p95 TTFT de 6,62 s y p95 ITL de 10,71 ms en 8k/256 a C8 con KV FP8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (BF16) | 56.823.261.843 (safetensors) | no disponible | BF16 | apache-2.0 | Hugging Face (Qwen/Qwen4-35B-A3B) |
-| Qwen4-35B-A3B-FP8 | no disponible | no disponible | FP8 e4m3 | apache-2.0 | Hugging Face (Qwen/Qwen4-35B-A3B-FP8) |
-| Esta ficha (AWQ INT4) | 56.823.261.843 (safetensors) | no disponible | INT4 W4A16 + PLE FP8 | apache-2.0 | Hugging Face (inferRouter/Qwen4-35B-A3B-AWQ-CS-v1) |
-| Variante BF16-PLE (Ar4ikov) | no disponible | no disponible | INT4 W4A16 + PLE BF16 | apache-2.0 | Hugging Face (rama bf16-ple) |
+| Qwen4-35B-A3B-AWQ-CS-v1 | 56,8B totales, 3B activos | 32.768 | Apache 2.0 | Hugging Face, vLLM | Cuantización AWQ INT4 W4A16 con merge checo; 2.458 descargas |
+| Qwen4-35B-A3B-NVFP4-CS-v1 | no disponible | no disponible | Apache 2.0 | Hugging Face | Mismo merge CS-v1 en formato NVFP4; los bytes de los 40 tensores QSA coinciden |
+| Qwen4-35B-A3B-FP8-CS-v1 | no disponible | no disponible | Apache 2.0 | Hugging Face | Mismo merge CS-v1 en FP8 |
+| Qwen4-35B-A3B-BF16-CS-v1 | no disponible | no disponible | Apache 2.0 | Hugging Face | Mismo merge CS-v1 en BF16, sin cuantización |
 
-No se dispone de datos de rendimiento comparado en la información proporcionada; las diferencias entre variantes se limitan a la precisión de la tabla PLE y al tamaño en disco (45,5 GB frente a 66,0 GB).
+No se dispone de datos de benchmarks comparativos frente a modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización INT4 puede degradar la calidad frente al modelo BF16; no se aportan métricas de pérdida en la model card.
-- Los expertos que no reciben tokens de calibración usan RTN en lugar de AWQ, lo que puede introducir heterogeneidad de precisión entre expertos.
-- La variante FP8 de la tabla PLE requiere un runtime que respete `text_config.ple_embedding_dtype = "float8_e4m3fn"`; `transformers` plano no aplica la escala y leerá mal la tabla, por lo que allí debe usarse la variante BF16.
-- El checkpoint es grande para ser "4-bit" (45,5 GB) por la tabla PLE de ~20B parámetros, que no se cuantiza a INT4 por ser un embedding y no una capa `Linear`.
-- Idiomas limitados a en, ru y zh; el rendimiento en castellano no está garantizado.
-- Riesgo de alucinación y sesgos: no documentados en esta información; deben consultarse en la model card del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero las condiciones y limitaciones del modelo base aplican igualmente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una publicación reciente sin validación comunitaria.
+- La evaluación R30 se limita a extracción estructurada en checo y a cargas de texto; no cubre diálogo amplio en checo, CERMAT, BBH, visión ni MTP, por lo que el rendimiento en esas tareas es desconocido.
+- El contexto máximo probado es de 32.768 tokens; no se documenta soporte de ventanas mayores en este checkpoint.
+- La tabla PLE de n-gramas requiere offload a RAM del host (`cpu_offload: true`), lo que introduce dependencia de la memoria del sistema y del soporte específico de la build de vLLM.
+- El checkpoint requiere `--trust-remote-code` y una build concreta de vLLM; no es directamente portable a otros motores de inferencia sin conversión.
+- El cambio de `--kv-cache-dtype` de FP8 a NVFP4 altera el formato de caché y degrada el p95 ITL en la carga de 8k de 10,71 ms a 105,73 ms, por lo que la elección de caché afecta a la fluidez del streaming.
+- La precisión en extracción estructurada es parcial (31/48 y 34/48 campos exactos), lo que exige validación posterior en producción.
+- Los idiomas declarados son checo, inglés, ruso y chino; no se garantiza calidad en otras lenguas.
+- No se documentan sesgos conocidos ni tasas de alucinación en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo deriva de un modelo base de Qwen y de adaptadores de terceros cuyas condiciones deben verificarse en sus repositorios originales.
 
 ## Enlaces
 
-- Repositorio de esta cuantización: https://huggingface.co/inferRouter/Qwen4-35B-A3B-AWQ-CS-v1
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Versión FP8 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Receta vLLM oficial para Qwen4: https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B
-- Repositorio de la receta original (Ar4ikov, main): https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16
-- Variante BF16-PLE: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16/tree/bf16-ple
-- Variante n-gram FP8: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ngram-FP8
-- Variante n-gram BF16: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ngram-BF16
-- Variante simétrica n-gram FP8: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-SYM-ngram-FP8
-- Variante simétrica n-gram BF16: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-SYM-ngram-BF16
-- Dataset de calibración: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
-- Herramienta de cuantización llm-compressor: https://github.com/vllm-project/llm-compressor
+- Modelo en Hugging Face: https://huggingface.co/inferRouter/Qwen4-35B-A3B-AWQ-CS-v1
+- Release de pesos: https://huggingface.co/inferRouter/Qwen4-35B-A3B-AWQ-CS-v1/tree/b4a0e60475cc6f6409dbe9ae19d12379eefd12ae
+- Variante NVFP4: https://huggingface.co/inferRouter/Qwen4-35B-A3B-NVFP4-CS-v1
+- Variante FP8: https://huggingface.co/inferRouter/Qwen4-35B-A3B-FP8-CS-v1
+- Variante BF16: https://huggingface.co/inferRouter/Qwen4-35B-A3B-BF16-CS-v1
+- Base AWQ de Ar4ikov: https://huggingface.co/Ar4ikov/Qwen4-35B-A3B-AWQ-INT4-W4A16-ASYM/tree/aa7f894d9af58db35e1a9ca69ffc715ebbce4ac2
+- Adaptador EuroGEC-QSA de RheinIndustries: https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-EuroGEC-QSA/tree/a0701cc293c37a8ef9df51a8253b0cd0001ef351
+- InferRouter: https://inferrouter.com/
+- Historial de benchmarks: https://inferrouter.com/blog/benchmarky-qwen4-35b-a3b-rtx-5090

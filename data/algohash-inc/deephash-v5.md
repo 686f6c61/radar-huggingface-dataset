@@ -2,90 +2,90 @@
 
 ## Resumen
 
-DeepHash-V5 es un modelo multimodal de tipo image-text-to-text desarrollado por Algohash-inc, distribuido bajo licencia Apache 2.0 y publicado en Hugging Face con acceso restringido (gated). Con 14.404.786.224 parámetros totales (aproximadamente 14,4 mil millones) según los pesos en safetensors, se posiciona en la franja de modelos de tamaño medio que pueden desplegarse en infraestructura de una o pocas GPU. La model card lo etiqueta como MoE (mixture of experts) y lo orienta a casos de uso de agentes y tool calling, aunque no se especifican en la información disponible el número de parámetros activos ni la arquitectura exacta del enrutado.
+DeepHash-V5 es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por Algohash-inc, publicado en Hugging Face bajo licencia Apache 2.0 y con acceso restringido (gated). Con 14.404.786.224 parámetros totales (aproximadamente 14,4 mil millones) y un tamaño de repositorio de 19,2 GB, se distribuye en formato safetensors con cuantización de 8 bits generada mediante NVIDIA ModelOpt, e incluye pesos en NVFP4 para despliegue optimizado en vLLM. La arquitectura es de tipo Mixture of Experts (MoE), según indican las etiquetas del repositorio, aunque no se detalla el número de parámetros activos.
 
-El modelo se sirve mediante vLLM y se distribuye con cuantización de 8 bits generada con ModelOpt (NVIDIA), además de etiquetas que apuntan a NVFP4, lo que sugiere soporte para formatos de cuantización de baja precisión orientados a aceleradores modernos. El repositorio ocupa 19,2 GB. Soporta los idiomas chino e inglés según los metadatos, y declara capacidades conversacionales y de invocación de herramientas, lo que lo sitúa en la categoría de modelos preparados para flujos agénticos.
+El modelo está orientado a flujos agénticos y a la integración mediante tool calling y function calling, capacidades que aparecen de forma explícita en sus etiquetas. Su pipeline principal es image-text-to-text, lo que indica que acepta entradas combinadas de imagen y texto y genera respuestas textuales. Los idiomas declarados son chino (zh) e inglés (en), sin que se mencione el español entre los soportados.
 
-La relevancia actual del modelo radica en su combinación de tamaño contenido, licencia permisiva, soporte multimodal y orientación a tool calling, un perfil habitual en despliegues de agentes que necesitan razonamiento multi-paso con entrada de imágenes. No obstante, la información pública disponible es escasa: no hay resultados de benchmarks, no se detalla la composición del dataset de entrenamiento y el acceso requiere aceptar condiciones, lo que limita la evaluación previa.
+La relevancia de DeepHash-V5 radica en su combinación de multimodalidad, arquitectura MoE y cuantizaciones de bajo bit (8 bits y NVFP4) pensadas para inferencia eficiente en vLLM. No obstante, el repositorio no incluye model card con detalles de entrenamiento, benchmarks ni especificaciones completas de contexto, por lo que buena parte de los datos técnicos debe marcarse como no disponible. El acceso requiere aceptar condiciones en Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts); detalles del enrutado no disponibles |
-| Parámetros totales | 14.404.786.224 (~14,4 B) |
-| Parámetros activos | no disponible |
+| Arquitectura | Mixture of Experts (MoE), transformer multimodal imagen-texto-a-texto |
+| Parametros totales | 14.404.786.224 (aprox. 14,4 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 8 bits (ModelOpt); etiqueta NVFP4; pesos safetensors |
-| Idiomas soportados | chino (zh), inglés (en) |
+| Tipos de cuantizacion | 8 bits (ModelOpt), NVFP4 |
+| Idiomas soportados | chino (zh), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 19,2 GB) |
+| Formato de pesos | safetensors (con variantes cuantizadas 8-bit y NVFP4) |
 
 ## Arquitectura y entrenamiento
 
-DeepHash-V5 se presenta como un modelo de mezcla de expertos (MoE) con capacidad de procesamiento de imagen y texto (pipeline image-text-to-text). Los metadatos no detallan el número de expertos, el mecanismo de enrutado, la dimensión oculta ni la longitud de contexto, por lo que no es posible describir la topología interna con precisión. La presencia de etiquetas como `modelopt`, `8-bit` y `nvfp4` indica que el checkpoint publicado incorpora cuantización realizada con herramientas de NVIDIA, orientada a reducir la huella de memoria y aprovechar formatos de baja precisión en GPU compatibles.
+DeepHash-V5 emplea una arquitectura Mixture of Experts (MoE) con capacidad multimodal de entrada imagen-texto, según las etiquetas del repositorio (`moe`, `image-text-to-text`). La naturaleza MoE implica que, en cada paso de inferencia, solo se activa un subconjunto de los parámetros totales, lo que permite desacoplar la capacidad del modelo del coste computacional por token. Sin embargo, el repositorio no especifica el número de expertos, el número de parámetros activos por token ni la configuración del router.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del corpus, la proporción de datos multimodales ni las etapas de alineación (RLHF, DPO u otras). Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o mecanismos de atención lineal. La model card referencia varios identificadores arXiv (2510.06303, 2509.24389, 2508.15487, 2502.09992, 2505.19223), pero en la información proporcionada no se incluye su contenido ni se confirma qué técnicas describen; cualquier afirmación sobre metodología de entrenamiento sería especulativa y no se incluye aquí.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. Las etiquetas hacen referencia a varios identificadores arXiv (2510.06303, 2509.24389, 2508.15487, 2502.09992, 2505.19223), que probablemente documentan componentes o metodologías relacionadas, pero el contenido de dichos papers no se ha proporcionado y no puede atribuirse con certeza al modelo. Tampoco se detalla ninguna innovación técnica específica más allá del uso de cuantización NVFP4 y 8-bit ModelOpt para el despliegue.
 
 ## Capacidades
 
-- Generación de texto conversacional en chino e inglés.
-- Procesamiento de entrada multimodal imagen-texto (pipeline image-text-to-text).
-- Soporte de tool calling / function calling, según las etiquetas del modelo.
-- Orientación a flujos agénticos y razonamiento multi-paso (etiqueta `agent`).
-- Arquitectura MoE con cuantización de 8 bits para inferencia eficiente.
-- Compatibilidad declarada con vLLM como motor de servicio.
-- No se documentan capacidades de audio, vídeo ni modos de razonamiento explícito (thinking mode) en la información disponible.
+- Generación de texto conversacional multimodal: acepta entradas de imagen y texto y produce respuestas textuales, según el pipeline `image-text-to-text`.
+- Soporte de tool calling y function calling, indicado explícitamente en las etiquetas del modelo.
+- Orientación a flujos agénticos (`agent`), lo que sugiere capacidad para razonamiento multi-paso y orquestación de herramientas.
+- Multilingüismo limitado a chino e inglés según los idiomas declarados.
+- Cuantización de 8 bits y NVFP4 para inferencia eficiente en vLLM.
+- No se ha documentado soporte de audio, thinking mode ni otras capacidades especiales en la información disponible.
 
 ## Casos de uso
 
-- Agentes con invocación de herramientas: el modelo declara soporte de tool calling, por lo que puede integrarse en bucles de agente que consultan APIs, bases de datos o servicios externos y encadenan varias llamadas para resolver una tarea.
-- Automatización de soporte técnico con capturas de pantalla: al aceptar entrada de imagen y texto, puede interpretar capturas de errores o interfaces junto con la consulta del usuario y generar respuestas contextualizadas en inglés o chino.
-- Extracción de datos de documentos escaneados: en pipelines de digitalización, el modelo puede recibir una imagen de factura, formulario o recibo y devolver campos estructurados mediante function calling hacia un sistema de gestión.
-- Asistentes de desarrollo integrados en IDE: con tool calling puede consultar documentación, ejecutar búsquedas en el repositorio o invocar linters a través de funciones expuestas por el entorno de desarrollo.
-- Moderación y clasificación de contenido multimodal: análisis de publicaciones con imagen y texto para etiquetar categorías o detectar contenido no permitido, aprovechando la ventana de entrada combinada.
-- Despliegue en infraestructura propia con vLLM: al publicarse con pesos safetensors cuantizados a 8 bits y compatibilidad con vLLM, encaja en servicios internos que requieren control de datos y latencia predecible sin depender de APIs de terceros.
-- Enrutado y triaje en atención al cliente: clasificación de tickets con adjuntos de imagen y derivación al equipo adecuado mediante llamadas a funciones internas.
+- Atención al cliente multimodal: el modelo puede procesar capturas de pantalla o imágenes enviadas por el usuario junto con texto para resolver incidencias, gracias a su pipeline image-text-to-text y su naturaleza conversacional.
+- Automatización de soporte técnico con herramientas: mediante tool calling, puede consultar APIs internas, abrir tickets o recuperar información de sistemas externos dentro de un flujo agéntico.
+- Análisis de documentos escaneados: extracción y resumen de información a partir de imágenes de facturas, formularios o informes, combinando entrada visual y generación textual.
+- Asistentes de compra o e-commerce: interpretación de imágenes de productos y generación de descripciones o recomendaciones en chino e inglés.
+- Pipelines de agentes con vLLM: al distribuirse con pesos NVFP4 y 8-bit optimizados para vLLM, es adecuado para despliegues de alta concurrencia en los que se requiere tool calling y razonamiento multi-paso.
+- Moderación de contenido visual: clasificación y descripción de imágenes con texto asociado en entornos donde se requiere procesamiento conjunto de ambas modalidades.
+- Investigación en modelos MoE multimodales: su licencia Apache 2.0 y su formato safetensors permiten fine-tuning e inspección de la arquitectura, aunque el acceso es restringido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 14,4 B parámetros en 8 bits, los pesos ocupan aproximadamente 14,4 GB; en fp16 serían unos 28,8 GB. La VRAM total necesaria depende de la longitud de contexto y del tamaño de la caché KV, no disponible.
-- GPU recomendadas: para la versión de 8 bits, una GPU con 24 GB o más (RTX 4090, L40S, A6000) permite cargar los pesos con margen para contexto moderado; para contextos largos o mayor paralelismo, A100 40/80 GB o H100.
-- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más para la variante de 8 bits; en 16 GB no cabría la versión de 8 bits sin cuantización adicional.
-- Opciones de despliegue: vLLM es el motor declarado por el modelo; no se confirma soporte de llama.cpp, Ollama o TGI en la información disponible.
+- VRAM estimada para inferencia: con 14,4 B parámetros en 8 bits, se requieren aproximadamente 15-16 GB solo para pesos, más overhead de activaciones y caché KV; con NVFP4 el requisito de pesos baja a unos 8-9 GB, aunque el total depende de la longitud de contexto (no disponible).
+- GPU recomendadas: para 8-bit, GPUs con 24 GB o más (RTX 4090, L40S, A100 40 GB); para NVFP4, GPUs Blackwell (B200, RTX 5090) que soportan nativamente ese formato.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con cuantización 8-bit para contextos moderados; en GPUs con menos VRAM requeriría cuantizaciones adicionales no publicadas.
+- Opciones de despliegue: vLLM es la librería declarada y el formato NVFP4 está optimizado para ella; no se confirma soporte de llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Multimodal | Tool calling | Disponibilidad |
-|---|---|---|---|---|---|---|
-| DeepHash-V5 | ~14,4 B (MoE) | no disponible | Apache 2.0 | Sí (imagen-texto) | Sí | Gated en Hugging Face |
-| Alternativas de ~14 B densas | ~14 B | variable | variable | no disponible | variable | no disponible |
-| Alternativas MoE de tamaño medio | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Multimodal | Notas |
+|---|---|---|---|---|---|
+| DeepHash-V5 | 14,4 B (MoE) | no disponible | Apache 2.0 | Si (imagen-texto) | Acceso gated, cuantizacion NVFP4/8-bit |
+| Qwen2.5-VL-7B | 7 B | 32k (tipico) | Apache 2.0 | Si | Referencia multimodal open source |
+| InternVL2.5-8B | 8 B | 32k+ | Apache 2.0 (segun variante) | Si | Alternativa multimodal |
+| Mixtral 8x7B | 46,7 B (12,9 B activos) | 32k | Apache 2.0 | No | Referencia MoE texto |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable.
+La comparativa es orientativa: no se dispone de datos de rendimiento de DeepHash-V5 que permitan una comparación cuantitativa. Los modelos alternativos se incluyen por categoría y licencia, no por resultados medidos frente a DeepHash-V5.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Idiomas limitados: solo chino e inglés declarados; el rendimiento en castellano no está documentado y probablemente sea inferior.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en MMLU, HumanEval, GSM8K ni tareas multimodales.
-- Riesgo de alucinación: inherente a los modelos generativos; sin datos de alineación no puede estimarse su magnitud.
-- Sesgos: no se documenta la composición del dataset ni procesos de mitigación de sesgos.
-- Contexto desconocido: la ausencia de longitud de contexto documentada impide planificar despliegues con ventanas largas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones adicionales del acceso gated y las licencias de las herramientas de cuantización (ModelOpt) empleadas.
-- Cuantización de 8 bits: puede degradar ligeramente la calidad frente a los pesos originales en precisión completa; no se publican comparativas.
-- MoE sin parámetros activos documentados: no es posible estimar el coste computacional real por token.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede limitar la reproducibilidad y el uso en entornos automatizados.
+- Idiomas limitados a chino e inglés: no se declara soporte de español, por lo que su uso en castellano no está garantizado.
+- Ausencia de model card detallada: no hay información sobre datos de entrenamiento, sesgos, alineación ni evaluación, lo que dificulta la auditoría.
+- Riesgo de alucinación: inherente a los modelos generativos; sin benchmarks publicados no puede acotarse su magnitud.
+- Contexto no documentado: se desconoce la ventana máxima, lo que impide planificar despliegues con documentos largos.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso gated puede imponer condiciones adicionales de uso.
+- La cuantización NVFP4 requiere hardware compatible (Blackwell); en GPUs anteriores habrá que usar la variante 8-bit.
+- No se documentan limitaciones específicas de sesgo ni de robustez multimodal.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Algohash-inc/DeepHash-V5
-- Paper arXiv 2510.06303: https://arxiv.org/abs/2510.06303
-- Paper arXiv 2509.24389: https://arxiv.org/abs/2509.24389
-- Paper arXiv 2508.15487: https://arxiv.org/abs/2508.15487
-- Paper arXiv 2502.09992: https://arxiv.org/abs/2502.09992
-- Paper arXiv 2505.19223: https://arxiv.org/abs/2505.19223
+- Referencias arXiv citadas en las etiquetas (contenido no verificado en esta ficha):
+  - https://arxiv.org/abs/2510.06303
+  - https://arxiv.org/abs/2509.24389
+  - https://arxiv.org/abs/2508.15487
+  - https://arxiv.org/abs/2502.09992
+  - https://arxiv.org/abs/2505.19223

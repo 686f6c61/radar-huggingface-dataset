@@ -5,7 +5,7 @@
   "author": "nace-ai",
   "url": "https://huggingface.co/nace-ai/drex-v2.0",
   "created_at": "2026-10-06T08:06:40.000Z",
-  "updated_at": "2026-12-08T23:49:18.000Z",
+  "updated_at": "2026-12-11T04:10:31.000Z",
   "license": "nace-ai-open-rail-m",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 28,
-  "downloads_30d": 304,
+  "downloads_30d": 310,
   "trending_score": 13,
   "parameters": 35107181936,
   "parameters_human": "35.11B",

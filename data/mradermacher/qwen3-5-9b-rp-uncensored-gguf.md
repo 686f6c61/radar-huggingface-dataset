@@ -2,48 +2,51 @@
 
 ## Resumen
 
-Qwen3.5-9B-RP-Uncensored-GGUF es una publicacion de cuantizaciones estaticas en formato GGUF del modelo Qwen3.5-9B-RP-Uncensored, un ajuste fino orientado a juegos de rol (RP) y sin censura, derivado de la familia Qwen3.5. El repositorio lo mantiene mradermacher, un autor habitual en la comunidad de cuantizacion GGUF, y toma como origen el modelo publicado por el usuario master-is-six. La ficha se refiere exclusivamente a la version cuantizada, que es la que esta disponible en este repositorio.
+Qwen3.5-9B-RP-Uncensored-GGUF es la distribucion en formato GGUF del modelo Qwen3.5-9B-RP-Uncensored, un fine-tuning orientado a roleplay y escritura creativa sin rechazos, derivado de la familia Qwen3.5. El trabajo de cuantizacion lo firma mradermacher, autor habitual de conversiones GGUF en Hugging Face, mientras que el modelo base original pertenece a master-is-six. El resultado es un unico repositorio que empaqueta hasta trece variantes de cuantizacion mas dos ficheros de proyeccion multimodal, pensado para inferencia local en llama.cpp y entornos compatibles.
 
-El dato de parametros totales registrado en los metadatos del repositorio (456.010.480) no es coherente con el nombre del modelo, que indica 9B, ni con el tamano del repositorio (1,5 GB), que corresponde a pesos cuantizados de un modelo mucho mayor. Esta discrepancia debe tratarse como una inconsistencia de metadatos y no como una especificacion fiable; no hay informacion en la model card que aclare el numero real de parametros del modelo base.
+El modelo parte de una arquitectura transformer densa de 9.197.093.888 parametros (aproximadamente 9,2 mil millones) y se presenta con capacidades multimodales (vision-lenguaje) segun las etiquetas del autor. La model card lo describe como "abliterated" y "zero-refusal", es decir, con las capas de rechazo atenuadas o eliminadas mediante tecnicas de abliteracion, y con un modo dual que permite alternar entre comportamiento censurado y no censurado. Esta orientacion lo hace relevante para desarrolladores que necesitan un modelo conversacional sin filtros para ficcion, juegos de rol o generacion creativa, pero tambien exige cautela por sus implicaciones eticas y legales.
 
-La relevancia de esta publicacion es practica: ofrece el modelo en multiples niveles de cuantizacion (desde Q2_K hasta Q8_0, pasando por IQ4_XS y varias variantes K), lo que permite desplegarlo en hardware de consumo con llama.cpp u Ollama. No obstante, la ausencia de licencia declarada, de idiomas soportados y de datos de entrenamiento limita seriamente su evaluacion para uso en produccion.
+La relevancia actual del repositorio radica en su caracter practico: ofrece cuantizaciones listas para usar desde Q2_K (4,1 GB) hasta f16 (18,5 GB), lo que permite desplegarlo desde portatiles con GPU modesta hasta estaciones de trabajo. La licencia Apache 2.0 facilita su adopcion comercial, aunque el contenido del modelo y su naturaleza sin censura trasladan al usuario la responsabilidad sobre el uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base derivado de Qwen3.5; arquitectura no detallada en la model card) |
-| Parametros totales | 456.010.480 segun metadatos del repo (inconsistente con la denominacion 9B; dato no fiable) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer denso multimodal (VLM), familia Qwen3.5 |
+| Parametros totales | 9.197.093.888 (~9,2 B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas; convert_type hf) |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; proyeccion multimodal mmproj-f16 y mmproj-Q8_0 |
+| Idiomas soportados | en, zh (segun model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base original) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base en la model card proporcionada. Por la denominacion (Qwen3.5) se infiere que deriva de la familia Qwen3.5, pero no se confirma si se trata de un transformer denso, un modelo MoE o una arquitectura hibrida, ni se detalla el mecanismo de atencion. Tampoco se especifica la longitud de contexto nativa.
+El modelo base es un transformer denso de la familia Qwen3.5 con aproximadamente 9,2 mil millones de parametros y capacidades multimodales, segun las etiquetas `multimodal` y `vlm` del autor. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados ni si hubo fases de RLHF o DPO. Lo que si se explicita es el proceso de post-entrenamiento orientado a roleplay y escritura creativa, con tecnicas de abliteracion para reducir los rechazos y un diseno de "modo dual" que permite alternar entre respuestas censuradas y sin censura. Tambien se menciona un enfoque "anti-slop" para evitar texto generico o de relleno, y compatibilidad con SillyTavern, el frontend habitual para roleplay con modelos locales.
 
-Respecto al entrenamiento, la model card no documenta el numero de tokens, la composicion del dataset, ni si hubo fases de ajuste supervisado, RLHF o DPO. El sufijo RP-Uncensored sugiere un ajuste fino orientado a roleplay y a la reduccion de rechazos en las respuestas, pero no hay informacion tecnica que lo respalde. El repositorio es exclusivamente de cuantizacion: los metadatos indican convert_type hf y quantize_version 2, es decir, un proceso de conversion y cuantizacion estatica a partir de los pesos originales en formato Hugging Face.
+La innovacion tecnica mas destacable del repositorio es la propia cuantizacion: mradermacher publica tanto cuantizaciones estaticas (este repositorio) como versiones con imatrix en un repositorio separado (`Qwen3.5-9B-RP-Uncensored-i1-GGUF`). La presencia de ficheros `mmproj` confirma que el modelo conserva la torre de vision del base, de modo que puede procesar imagenes ademas de texto. No se dispone de informacion sobre la longitud de contexto original ni sobre tecnicas de atencion lineal o decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional orientada a roleplay y narrativa, segun el proposito declarado del modelo base.
-- Reduccion de rechazos y respuestas evasivas (variante "uncensored"), lo que implica menor alineamiento de seguridad.
-- Soporte de conversaciones multi-turno, siempre que el contexto lo permita (longitud no documentada).
-- Capacidades de codigo, matematicas, tool calling o razonamiento multi-paso: no disponibles en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Capacidades multilingues: no disponibles; no se declaran idiomas.
+- Generacion de texto conversacional y creativo, con enfasis en roleplay multi-turno y ficcion.
+- Escritura creativa sin filtros de rechazo (zero-refusal) gracias a la abliteracion.
+- Modo dual: alternancia entre comportamiento censurado y no censurado.
+- Capacidades multimodales de vision-lenguaje mediante los ficheros mmproj (procesamiento de imagenes junto a texto).
+- Soporte de personajes y system prompts orientados a SillyTavern.
+- Enfoque "anti-slop" para reducir respuestas genericas o repetitivas.
+- Capacidades multilingues limitadas a ingles y chino segun la model card.
+- No se documenta soporte explicito de tool calling, function calling ni razonamiento agente multi-paso.
 
 ## Casos de uso
 
-- Roleplay y narrativa interactiva en local: el modelo esta ajustado para este fin y las cuantizaciones Q4_K_M o Q5_K_M permiten ejecutarlo en GPU de consumo con llama.cpp, manteniendo coherencia en dialogos largos dentro de los limites de contexto del modelo base.
-- Prototipado de personajes conversacionales: util para probar personalidades y estilos de respuesta sin depender de APIs externas, gracias a la disponibilidad de multiples niveles de cuantizacion que se adaptan a distintos presupuestos de VRAM.
-- Generacion creativa de ficcion: el ajuste sin censura reduce las negativas a desarrollar tramas o dialogos sensibles, lo que resulta util en escritura creativa para adultos con las advertencias de contenido correspondientes.
-- Experimentacion con cuantizaciones: el repositorio sirve como banco de pruebas para comparar calidad frente a tamano entre Q2_K, IQ4_XS, Q4_K_M y Q8_0 en un mismo modelo.
-- Despliegue en entornos con recursos limitados: las variantes Q2_K y Q3_K_S permiten ejecucion en CPU o GPU con poca memoria, a costa de una perdida notable de calidad.
-- Evaluacion de seguridad y alineamiento: al tratarse de un modelo sin censura, es util como caso de estudio para medir comportamientos no filtrados en pipelines de evaluacion de riesgos.
+- Roleplay conversacional local: el modelo esta afinado especificamente para mantener personajes coherentes en conversaciones multi-turno, y su integracion con SillyTavern permite cargarlo en un PC domestico con la cuantizacion Q4_K_M (5,9 GB) sin depender de servicios en la nube.
+- Escritura creativa y narrativa: la orientacion sin censura y el enfoque anti-slop lo hacen adecuado para generar ficcion, dialogos y tramas sin las restricciones habituales de los modelos alineados, util para autores que necesitan borradores rapidos.
+- Generacion de contenido para videojuegos y narrativa interactiva: puede actuar como motor de dialogos de PNJ en prototipos, con la ventaja de que la licencia Apache 2.0 permite integrarlo en productos comerciales.
+- Analisis de imagenes con descripcion creativa: gracias a los ficheros mmproj, puede recibir una imagen y generar descripciones narrativas o contextuales, util en herramientas de storyboarding o generacion de escenas.
+- Investigacion sobre alineacion y abliteracion: el modelo sirve como caso de estudio para comparar el comportamiento de un modelo abliterado frente a su version original, midiendo tasas de rechazo y calidad en tareas controladas.
+- Despliegue en entornos con hardware limitado: las cuantizaciones Q2_K (4,1 GB) y Q3_K_S (4,5 GB) permiten ejecutar el modelo en GPUs de 6-8 GB de VRAM o incluso en CPU con llama.cpp, lo que facilita pruebas y demos en portatiles.
+- Traduccion y generacion bilingue ingles-chino: aunque no es su especialidad, el soporte de ambos idiomas permite tareas de traduccion creativa o localizacion de dialogos.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +54,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision, ya que el numero real de parametros no esta confirmado. El repositorio ocupa 1,5 GB en total, lo que sugiere que las cuantizaciones individuales son manejables en hardware modesto.
-- GPU recomendadas: no disponibles; al ser formato GGUF, es compatible con ejecucion en CPU y en GPU mediante llama.cpp.
-- GPU de consumo: previsiblemente compatible con tarjetas de 8-16 GB de VRAM en las cuantizaciones bajas y medias (Q2_K a Q4_K_M), aunque no hay datos oficiales que lo confirmen.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (LM Studio, koboldcpp). vLLM y TGI no son la via natural para GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~4,1 GB; Q3_K_S ~4,5 GB; Q4_K_S ~5,6 GB; Q4_K_M ~5,9 GB; Q5_K_M ~6,8 GB; Q6_K ~7,7 GB; Q8_0 ~9,9 GB; f16 ~18,5 GB. A estas cifras hay que sumar el fichero mmproj (~0,7-1,0 GB) si se usa la parte multimodal y el espacio para el contexto KV cache.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones medias y altas; A100 o H100 para f16 y despliegues concurrentes.
+- Cabe en GPU de consumo: si, desde una RTX 3060 12 GB o incluso GPUs de 8 GB con cuantizaciones Q3 o Q4; en CPU funciona con llama.cpp aunque con latencia mayor.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio, KoboldCpp y SillyTavern como frontend. Para servidores con concurrencia, vLLM o TGI requeririan los pesos safetensors del modelo base, no el GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del hardware y de la cuantizacion elegida.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-RP-Uncensored-GGUF (este) | no confirmado (metadatos inconsistentes) | no disponible | no disponible | GGUF | Cuantizaciones estaticas de un ajuste RP sin censura |
-| Modelo base Qwen3.5-9B-RP-Uncensored | no disponible | no disponible | no disponible | safetensors (presumiblemente) | Origen de estas cuantizaciones |
-| Alternativas RP sin censura de la familia Qwen | no disponible | no disponible | no disponible | GGUF | No se dispone de datos verificables para comparar |
+| Qwen3.5-9B-RP-Uncensored-GGUF (este) | ~9,2 B | no disponible | Apache 2.0 | GGUF | Multimodal, abliterado, orientado a roleplay |
+| Modelo base master-is-six/Qwen3.5-9B-RP-Uncensored | ~9,2 B | no disponible | Apache 2.0 | safetensors | Version original sin cuantizar |
+| Qwen3.5-9B (base oficial) | ~9,2 B | no disponible | no disponible | safetensors | Modelo alineado con rechazos, sin fine-tuning de roleplay |
+| Qwen2.5-7B-Instruct (referencia de generacion anterior) | ~7,6 B | 32.768 tokens (segun documentacion publica de Qwen2.5) | Apache 2.0 | safetensors, GGUF | Alternativa mas pequena y alineada, sin capacidades de roleplay sin censura |
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con modelos alternativos.
+La comparativa con modelos de la misma categoria se limita a las alternativas derivadas del propio Qwen3.5 y a la generacion anterior Qwen2.5, ya que no se dispone de datos de rendimiento del modelo para comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada, lo que impide confirmar si se permite uso comercial; debe contactarse con el autor antes de cualquier despliegue productivo.
-- Los metadatos de parametros (456 millones) son incompatibles con la denominacion 9B y con el tamano del repositorio; no deben usarse para dimensionar infraestructura.
-- Al ser una variante "uncensored", el modelo probablemente presenta un alineamiento de seguridad reducido, con mayor riesgo de generar contenido inapropiado, ofensivo o danino.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la falta de datos de evaluacion.
-- No se documentan idiomas soportados; el rendimiento en castellano es desconocido.
-- No se documenta la longitud de contexto, lo que dificulta planificar conversaciones largas o tareas con documentos extensos.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, sin evidencia de validacion por parte de la comunidad.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan notablemente la calidad; para uso real se recomienda Q4_K_M o superior.
+- Modelo abliterado y sin censura: puede generar contenido ofensivo, sexual, violento o ilegal. El usuario es responsable del uso y de aplicar sus propios filtros si lo despliega en produccion.
+- Riesgo elevado de alucinacion en tareas factuales: el fine-tuning esta orientado a creatividad y roleplay, no a precision factual.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
+- No se documenta soporte de tool calling ni de razonamiento agente, por lo que no es adecuado para pipelines de automatizacion que dependan de function calling.
+- La longitud de contexto no esta especificada; conviene verificarla empiricamente antes de disenar aplicaciones con ventanas largas.
+- La licencia Apache 2.0 cubre los pesos, pero el contenido generado y su conformidad con normativas locales (por ejemplo, sobre material sexual o violento) son responsabilidad del desplegador.
+- El repositorio tiene 0 likes y unas 2.581 descargas, lo que sugiere una validacion comunitaria limitada; no hay benchmarks publicados que respalden su calidad frente a alternativas.
+- La fecha de creacion indicada (2026-12-08) es futura respecto a la informacion convencional, lo que puede indicar un error en los metadatos del repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3.5-9B-RP-Uncensored-GGUF
-- Modelo base: https://huggingface.co/master-is-six/Qwen3.5-9B-RP-Uncensored
+- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen3.5-9B-RP-Uncensored-GGUF
+- Modelo base original: https://huggingface.co/master-is-six/Qwen3.5-9B-RP-Uncensored
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Qwen3.5-9B-RP-Uncensored-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Qwen3.5-9B-RP-Uncensored-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

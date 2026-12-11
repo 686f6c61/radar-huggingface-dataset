@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/WeMM-Embedding-2B-GGUF",
   "created_at": "2026-12-10T16:56:44.000Z",
-  "updated_at": "2026-12-10T16:57:07.000Z",
+  "updated_at": "2026-12-10T21:44:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -22,15 +22,16 @@
     "base_model:quantized:tencent/WeMM-Embedding-2B",
     "license:apache-2.0",
     "endpoints_compatible",
-    "region:us"
+    "region:us",
+    "imatrix"
   ],
   "likes": 0,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 1881329472,
   "parameters_human": "1.88B",
-  "storage_bytes": 2683603904,
-  "storage_human": "2.7 GB",
+  "storage_bytes": 9350593312,
+  "storage_human": "9.4 GB",
   "context_length": 262144,
   "base_model": "tencent/WeMM-Embedding-2B",
   "formats": [

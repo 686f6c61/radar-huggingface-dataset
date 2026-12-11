@@ -2,51 +2,49 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-275-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de Hugging Face publicado por AI-KSK que actúa como punto de entrada a una serie de tutoriales y grafos de ComfyUI para el modelo de imagen Krea 2. El repositorio recoge cuatro flujos verificados: muestreo en cuatro etapas RAW+Turbo, edición de imagen con un LoRA de detalle, control mediante mapa de profundidad (depth-map) y generación de prompts aleatorios. No incluye los ficheros JSON de los workflows; únicamente documenta en inglés los enlaces a los grafos alojados en RunningHub y a los vídeos explicativos en YouTube y Bilibili.
+`AI-KSK/ksk-video-275-comfyui-workflows` no es un modelo de IA propiamente dicho, sino un repositorio de materiales complementarios para el episodio 275 de un canal de tutoriales de ComfyUI. El autor, AI-KSK, publica aquí la referencia a cuatro grafos verificados de ComfyUI centrados en el modelo Krea 2: muestreo en cuatro etapas RAW+Turbo, edición de imagen con un LoRA de detalle, control mediante mapa de profundidad y generación de prompts aleatorios. El repositorio no incluye los ficheros JSON de los workflows, sino únicamente enlaces externos a la plataforma RunningHub y a tutoriales en vídeo.
 
-El interés del repositorio es, por tanto, divulgativo y de orquestación: sirve como índice reproducible para quienes quieren montar pipelines de generación y edición de imagen con Krea 2 dentro de ComfyUI, incluyendo ControlNet y LoRA. No contiene pesos, checkpoints ni código de inferencia, y el tamaño del repositorio es de 0.0 GB, lo que confirma que se trata de un artefacto documental y no de un modelo entrenado.
+La relevancia de este repositorio es, por tanto, documental y de descubrimiento: sirve como índice de recursos para quien quiera reproducir los flujos de trabajo de Krea 2 mostrados en el episodio. No contiene pesos, no contiene código ejecutable y su tamaño de repositorio es de 0.0 GB, lo que confirma que no aloja artefactos de modelo.
 
-La relevancia actual radica en la popularidad de ComfyUI como entorno de composición de flujos multimodales y en la demanda de recetas verificadas para modelos de imagen recientes. Sin embargo, al no publicarse los JSON ni los pesos, su utilidad práctica depende enteramente de plataformas externas (RunningHub) y de la disponibilidad de Krea 2, cuyas especificaciones técnicas no se detallan en la información proporcionada.
+Dado que no se trata de un modelo entrenado, muchas de las secciones habituales de esta ficha (arquitectura, benchmarks, requisitos de hardware) no son aplicables y se indican como no disponibles. La licencia declarada es "other", sin texto de licencia publicado en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows para Krea 2 en ComfyUI; no es un modelo) |
+| Arquitectura | no disponible (no es un modelo; repositorio de materiales de workflows ComfyUI) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (documentación y tutorial en inglés) |
-| Licencia | other |
+| Idiomas soportados | en (inglés, según la model card) |
+| Licencia | other (sin texto de licencia publicado) |
 | Formato de pesos | no disponible (no se distribuyen pesos; no se incluyen ficheros JSON de workflow) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado ni código de entrenamiento. Se trata de una colección de cuatro grafos de ComfyUI orientados al modelo de imagen Krea 2, descritos como "four verified graphs": muestreo RAW+Turbo en cuatro etapas, edición con LoRA de detalle, control por mapa de profundidad y creación de prompts aleatorios. La model card indica explícitamente que no se envía ningún JSON de workflow y que el tutorial está solo en inglés.
+No aplica: el repositorio no contiene un modelo entrenado ni código de entrenamiento. La model card describe cuatro grafos de ComfyUI verificados sobre Krea 2, con las siguientes funciones: muestreo en cuatro etapas RAW+Turbo, edición de imagen con un LoRA de detalle, control por mapa de profundidad y creación de prompts aleatorios. No se especifican detalles técnicos de los nodos, de los modelos base utilizados ni de los LoRA empleados más allá de sus nombres funcionales.
 
-No se proporciona información sobre la arquitectura interna de Krea 2, el volumen de datos de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Tampoco se documentan innovaciones técnicas del modelo base, más allá de la mención a ControlNet y LoRA como componentes de los flujos. Cualquier dato sobre la arquitectura de Krea 2 debe consultarse en la fuente original del modelo, no en este repositorio.
+La model card advierte explícitamente de que no se distribuye ningún JSON de workflow y de que el tutorial está únicamente en inglés. También señala que el título del episodio menciona Regional LoRA, pero que no se publicó ningún enlace a un workflow de Regional LoRA en dicho episodio.
 
 ## Capacidades
 
-- Orquestación de flujos de generación de imagen con Krea 2 dentro de ComfyUI.
-- Muestreo en cuatro etapas combinando RAW y Turbo, según la descripción del autor.
-- Edición de imagen asistida por un LoRA de detalle.
-- Control estructural mediante mapa de profundidad (depth-map) con ControlNet.
-- Generación de prompts aleatorios como etapa auxiliar del pipeline.
-- Documentación en inglés mediante tutorial y vídeos en YouTube y Bilibili.
-- No incluye pesos, checkpoints, código de inferencia ni ficheros JSON de workflow.
-- No se documentan capacidades de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo.
+- Indexación de cuatro flujos de trabajo de ComfyUI sobre Krea 2: RAW+Turbo, edición con LoRA de detalle, control por profundidad y generación de prompts aleatorios.
+- Enlaces a espejos de los workflows en ModelScope y Civitai (dos entradas: "Krea2 Image Edit + Detail Enhancement" y "Krea2 Random Prompt Generator", episodio 275).
+- Enlaces a tutoriales en vídeo en YouTube y Bilibili.
+- Enlace a materiales complementarios del creador alojados en Quark Pan.
+- No incluye tool calling, agentes, razonamiento multi-paso ni capacidades multilingües más allá del inglés del tutorial.
+- No incluye ficheros de workflow descargables directamente desde el repositorio.
 
 ## Casos de uso
 
-- Replicación de un pipeline de muestreo RAW+Turbo: un usuario puede seguir el grafo publicado en RunningHub para reproducir el flujo de cuatro etapas sobre Krea 2 en su propia instancia de ComfyUI, usando el enlace como referencia de la topología de nodos.
-- Edición de imagen con LoRA de detalle: el flujo de edición permite aplicar un LoRA específico para preservar detalle fino en retoques, útil en postproducción fotográfica o ilustración.
-- Control de composición por profundidad: el grafo de depth-map sirve para imponer la estructura espacial de una escena de referencia, adecuado para storyboards, previsualización de arquitectura o dirección de arte.
-- Generación masiva de prompts: el flujo de prompt aleatorio puede emplearse para exploración creativa o para poblar datasets sintéticos de variación de estilo antes de filtrar resultados.
-- Material docente para ComfyUI: el repositorio funciona como índice de tutoriales para formar a equipos en la composición de grafos con ControlNet y LoRA.
-- Punto de partida para integraciones en RunningHub: quienes ya operan en esa plataforma pueden importar los grafos enlazados y adaptarlos a sus propias credenciales y recursos.
-- Referencia para auditoría de flujos: al estar los grafos alojados externamente y no en el repo, sirve para documentar qué combinaciones de RAW, Turbo, ControlNet y LoRA se consideran verificadas por el autor.
+- Reproducción del flujo RAW+Turbo: sirve como punto de entrada para localizar el grafo de muestreo en cuatro etapas publicado en RunningHub y replicarlo en una instalación local de ComfyUI.
+- Edición de imagen con LoRA de detalle: permite a un artista localizar el workflow de edición con mejora de detalle y adaptarlo a sus propias imágenes de entrada.
+- Control por mapa de profundidad: útil para quien necesite condicionar la generación a la geometría de una escena a partir de un mapa de profundidad, siguiendo el grafo enlazado.
+- Generación de prompts aleatorios: adecuado para experimentar con variaciones de prompt automatizadas en Krea 2 sin escribir cada prompt manualmente.
+- Documentación y formación: el repositorio y los vídeos asociados sirven como material de referencia para talleres o tutoriales internos sobre ComfyUI y Krea 2.
+- Descubrimiento de espejos alternativos: los enlaces a ModelScope y Civitai permiten acceder a los mismos workflows desde plataformas distintas a RunningHub, útil cuando esta no está disponible en una región concreta.
+- Evaluación de proveedores: los enlaces de afiliado y de API (88API) permiten comparar el acceso a modelos vía API frente a la ejecución local en ComfyUI.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifican requisitos de Krea 2 ni de los grafos).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI como entorno de ejecución de los grafos; los flujos se distribuyen a través de RunningHub, no como JSON local.
-- Latencia y throughput: no disponible.
+- No aplica al repositorio en sí: no contiene pesos ni código, por lo que no requiere VRAM para descargarse o inspeccionarse.
+- Los requisitos reales dependen de Krea 2 y de los LoRA y nodos referenciados en los workflows enlazados, cuyas especificaciones no se detallan en la información disponible.
+- El repositorio no indica GPU recomendadas, opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) ni estimaciones de latencia o throughput.
+- La ejecución de los flujos se plantea a través de ComfyUI y de la plataforma RunningHub, según los enlaces de la model card.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y la información proporcionada no incluye alternativas comparables de la misma categoría (colecciones de workflows de ComfyUI) con datos de parámetros, contexto, rendimiento o licencia que permitan una comparación rigurosa.
+No disponible. No se han identificado en la información proporcionada repositorios comparables de la misma categoría (índices de workflows de ComfyUI) ni se dispone de datos de parámetros, contexto o rendimiento para establecer una comparación.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, checkpoints ni código de inferencia; no puede ejecutarse por sí mismo.
-- No se incluyen los ficheros JSON de los workflows, pese a que el título sugiere lo contrario; solo se enlazan grafos alojados en RunningHub.
-- Dependencia de terceros: la reproducibilidad depende de la disponibilidad de RunningHub y de los enlaces externos, que pueden cambiar o desaparecer.
-- La model card advierte que el título del episodio menciona Regional LoRA, pero no se publicó ningún enlace a un workflow de Regional LoRA.
-- Documentación únicamente en inglés, lo que limita su uso por equipos hispanohablantes sin traducción.
-- Licencia "other": no se detallan los términos exactos, por lo que el uso comercial requiere verificar las condiciones en la fuente original antes de adoptarlo.
-- Sin datos de sesgo, alucinación o limitaciones de contexto porque no se trata de un modelo de lenguaje.
-- Sin métricas de calidad, benchmarks ni validación independiente de los flujos más allá de la afirmación del autor de que están "verificados".
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- No es un modelo: no contiene pesos, tokenizador, configuración de inferencia ni código de entrenamiento; no debe citarse como modelo de IA.
+- No se incluyen los ficheros JSON de los workflows, pese a que el nombre del repositorio sugiere lo contrario; hay que obtenerlos a través de los enlaces externos.
+- El tutorial está solo en inglés, lo que limita su uso a audiencias con ese idioma.
+- La licencia es "other" sin texto publicado: no hay garantías explícitas sobre uso comercial o redistribución de los materiales enlazados.
+- El repositorio contiene enlaces de afiliado (RunningHub y 88API) que pueden beneficiar económicamente al autor; conviene tenerlo en cuenta al evaluar las recomendaciones.
+- Los enlaces apuntan a plataformas externas (RunningHub, ModelScope, Civitai, Quark Pan) cuya disponibilidad, permanencia y condiciones pueden cambiar sin control del autor.
+- El título del episodio menciona Regional LoRA, pero no se publicó workflow de esa función; no debe asumirse que esté disponible.
+- No hay información sobre sesgos, alucinación o limitaciones de contexto porque no hay modelo subyacente descrito en este repositorio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-275-comfyui-workflows
-- Sitio del autor: https://aiksk.cc/en/
-- Workflow RAW+Turbo: https://www.runninghub.ai/post/2074460408995471362/?inviteCode=rh-v1111
-- Workflow de edición: https://www.runninghub.ai/post/2074460439945244673/?inviteCode=rh-v1111
-- Workflow de profundidad: https://www.runninghub.ai/post/2074545419065053185/?inviteCode=rh-v1111
-- Workflow de prompt aleatorio: https://www.runninghub.ai/post/2074464834908942338/?inviteCode=rh-v1111
-- Vídeo en YouTube: https://www.youtube.com/watch?v=pfGawt0ygHA
-- Vídeo en Bilibili: https://www.bilibili.com/video/BV1nxM56cEta
-- Hub de workflows de ComfyUI: https://comfy.org/hub/workflows/
+- Tutorial en YouTube: https://youtu.be/pfGawt0ygHA
+- Tutorial en Bilibili: https://www.bilibili.com/video/BV1nxM56cEta/
+- Workflow RAW+Turbo (RunningHub): https://www.runninghub.ai/post/2074891489469091842?inviteCode=rh-v1111
+- Workflow de edición (RunningHub): https://www.runninghub.ai/post/2074891526437687298?inviteCode=rh-v1111
+- Workflow de profundidad (RunningHub): https://www.runninghub.ai/post/2074891519953297409?inviteCode=rh-v1111
+- Workflow de prompt aleatorio (RunningHub): https://www.runninghub.ai/post/2074891512944619521?inviteCode=rh-v1111
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-275-comfyui-workflows
+- Espejo en Civitai (edición + detalle): https://civitai.com/models/3051749
+- Espejo en Civitai (prompt aleatorio): https://civitai.com/models/3051752
+- Materiales del creador (Quark Pan): https://pan.quark.cn/s/07bdc81784ce?pwd=FpDf
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

@@ -2,97 +2,92 @@
 
 ## Resumen
 
-Lumine2-NVFP4 es una versión cuantizada en precisión mixta NVFP4 del modelo multimodal LumineResearch/Lumine2, publicada por IteraCompute. Se trata de un modelo de tipo image-text-to-text orientado a actuar como agente generalista en videojuegos de PC, capaz de procesar capturas de pantalla a 720p y emitir comandos de teclado y ratón en tiempo real. El modelo base es una implementación Qwen3_5ForConditionalGeneration con 9.653.104.368 parámetros totales, arquitectura híbrida que combina bloques de atención completa con capas Gated DeltaNet recurrentes.
+Lumine2-NVFP4 es una cuantización de precisión mixta en formato NVFP4 (W4A16) del modelo multimodal Lumine2, desarrollada por IteraCompute sobre el checkpoint base de LumineResearch. El modelo original es un `Qwen3_5ForConditionalGeneration` de 9.653 millones de parámetros orientado a tareas de agente generalista y game agent: procesa capturas de pantalla a 720p y 5 Hz junto con control de teclado y ratón a 30 Hz para operar videojuegos AAA en tiempo real. La cuantización reduce el peso de los pesos de 17,98 GiB (BF16) a 8,73 GiB, un 51,5% menos, lo que permite co-residir el modelo con juegos AAA en una misma GPU.
 
-La relevancia de esta ficha radica en el proceso de cuantización: reduce el peso de los pesos de 17,98 GiB en BF16 a 8,73 GiB, un 51,5% menos, lo que permite compartir GPU con juegos AAA exigentes o desplegar el agente en tarjetas de 16 GB. La cuantización se aplica únicamente a las 200 matrices lineales 2D del backbone lingüístico, mientras que el codificador de visión, las compuertas de estado recurrente, los embeddings, el lm_head y la cabeza de decodificación especulativa MTP permanecen en BF16 nativo.
+La innovación principal es la preservación selectiva de precisión: solo se cuantizan las 200 matrices lineales 2D del backbone lingüístico a NVFP4 E2M1 con `group_size=16` y escalas de bloque FP8-E4M3, mientras que el codificador visual de 27 bloques, las compuertas de estado recurrente Gated DeltaNet, los embeddings, `lm_head`, la cabeza de decodificación especulativa MTP y las compuertas SASH se mantienen en BF16 nativo. Esto protege la lectura de HUD, minimapas y marcadores de misión, así como la estabilidad del estado recurrente en sesiones de varias horas.
 
-El modelo soporta inglés y chino, se distribuye bajo licencia Apache 2.0 y está empaquetado en formato compressed-tensors W4A16 para su uso con vLLM en GPUs NVIDIA Blackwell (RTX 5090, RTX 5080, RTX PRO 6000, B200).
+La relevancia actual es práctica: el formato NVFP4 con vLLM (`NVFP4A16`) desbloquea GPUs consumer de 16 GB (RTX 5080, 5070 Ti, 4080) para despliegue de agentes en tiempo real, y permite compartir una RTX 5090 de 32 GB entre el juego y el agente. La fidelidad de cuantización medida es de 20,469 dB de SQNR medio lineal (RMSE aproximado del 9,47%), superior a la variante MXFP4 del mismo autor (18,936 dB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido (Qwen3_5ForConditionalGeneration) con 32 bloques MLP, 24 capas Gated DeltaNet y 8 capas de atención completa; codificador de visión de 27 bloques |
-| Parametros totales | 9.653.104.368 |
+| Arquitectura | Transformer híbrido con Gated DeltaNet (24 bloques) y Full-Attention (8 bloques), más codificador visual de 27 bloques y cabeza MTP de decodificación especulativa; clase `Qwen3_5ForConditionalGeneration` |
+| Parametros totales | 9.653.104.368 (9,65B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 E2M1 (group_size=16) con escalas de bloque FP8-E4M3, esquema W4A16; tensores protegidos en BF16 |
+| Tipos de cuantizacion | NVFP4 E2M1 W4A16 con `group_size=16` y escalas de bloque FP8-E4M3; capas protegidas en BF16; variante alternativa MXFP4 disponible |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors), 2 shards; 9,4 GB de repositorio |
+| Formato de pesos | safetensors (compressed-tensors), 2 shards; 9,4 GB de repo; librería vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Lumine2 emplea una arquitectura híbrida dentro de la familia Qwen3_5: 32 bloques MLP, 24 capas Gated DeltaNet con estado recurrente (que incluyen proyecciones in_proj_qkv, in_proj_z, out_proj, además de in_proj_a, in_proj_b, conv1d, A_log y dt_bias) y 8 capas de atención completa con proyecciones q/k/v/o. Incorpora un codificador de visión de 27 bloques con merger para el procesamiento de capturas de pantalla, un lm_head de 248.320 × 4.096 entradas y una cabeza de decodificación especulativa MTP (multi-token prediction) orientada a reducir la latencia por paso por debajo de 200 ms.
+La arquitectura del modelo base combina 24 bloques de Gated DeltaNet (atención lineal recurrente con compuertas de estado) con 8 bloques de Full-Attention, lo que da un total de 32 bloques de MLP en el backbone lingüístico. Sobre esta base se añade un codificador visual de 27 bloques con merger, una cabeza MTP para decodificación especulativa y un sistema de memoria SASH (120 fotogramas de sash inferior y 15 episodios de sash superior) que mantiene contexto a lo largo de sesiones prolongadas. El modelo consume capturas de pantalla a 720p y 5 Hz y emite control de teclado y ratón a 30 Hz sobre 85 teclas mapeadas, con transiciones de pensamiento adaptativo mediante etiquetas think y etiquetas de acción.
 
-La variante NVFP4 cuantiza exclusivamente las 200 matrices lineales 2D pesadas del backbone lingüístico, con escalas globales compartidas alineadas con vLLM para los pares (gate_proj, up_proj), (q_proj, k_proj, v_proj) e (in_proj_qkv, in_proj_z). El resto de tensores críticos se mantienen byte a byte en BF16: el codificador visual completo, las compuertas de estado recurrente Gated DeltaNet, los embeddings, el lm_head y la cabeza MTP. El proceso se construyó desde el commit fijado 64536d015fde3c5b519b05b314ada4c64beb646f del modelo base, con scripts abiertos y verificación SHA256. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo original.
+El proceso de cuantización, documentado y reproducible en el repositorio `IteraCompute/qwen4-35b-a3b-quant`, parte del commit fijado `64536d015fde3c5b519b05b314ada4c64beb646f` del modelo base. Se cuantizan a NVFP4 las 200 matrices lineales pesadas: 32 bloques MLP, 24 bloques Gated DeltaNet (`in_proj_qkv`, `in_proj_z`, `out_proj`) y 8 bloques de Full-Attention (`q/k/v/o_proj`), con escalas globales fusionadas alineadas con vLLM para los pares `(gate_proj, up_proj)`, `(q_proj, k_proj, v_proj)` e `(in_proj_qkv, in_proj_z)`. El desglose exacto es 3,62 GiB de tensores FP4 más escalas y 5,11 GiB de tensores BF16 protegidos. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: procesa imágenes (capturas de pantalla de juego) junto con texto para producir respuestas y decisiones.
-- Control de teclado y ratón: emite comandos sobre 85 teclas y movimientos de ratón, con una frecuencia de control de 30 Hz según la model card.
-- Procesamiento visual a 720p y 5 Hz de captura de pantalla, incluyendo lectura de HUD, minimapa, iconos, miras y marcadores de misión.
-- Modo de pensamiento adaptativo con transiciones mediante etiquetas think y etiquetas de acción (thought_start y action_start).
-- Memoria de sesión SASH: ventana inferior de 120 fotogramas y ventana superior de 15 episodios para mantener coherencia en sesiones de varias horas.
-- Decodificación especulativa mediante cabeza MTP para reducir latencia por paso.
-- Soporte multilingüe limitado a inglés y chino.
+- Generación de texto y razonamiento multimodal sobre imágenes: interpreta capturas de pantalla de videojuegos, incluyendo texto de HUD a 720p, iconos de minimapa, miras y marcadores de misión.
+- Control de agente en tiempo real: emite acciones de teclado y ratón a 30 Hz sobre 85 teclas mapeadas, con latencia objetivo inferior a 200 ms por paso gracias a la cabeza MTP de decodificación especulativa.
+- Memoria de sesión prolongada mediante SASH: mantiene estado a lo largo de sesiones de varias horas con ventana de 120 fotogramas y 15 episodios.
+- Pensamiento adaptativo: alterna entre modos de razonamiento y acción mediante etiquetas think y etiquetas de acción.
+- Agente generalista: la model card lo etiqueta como `generalist-agent` además de `game-agent`, lo que sugiere uso más allá de videojuegos, aunque no se detallan capacidades adicionales.
+- Multilingüe limitado a inglés y chino.
 - No se documenta soporte explícito de tool calling ni function calling en la información disponible.
 
 ## Casos de uso
 
-- Agentes de juego en tiempo real: el modelo puede controlar un personaje en títulos AAA (Cyberpunk 2077, Spider-Man 2, Genshin Impact, World of Warcraft) procesando capturas a 720p y emitiendo entradas de teclado y ratón a 30 Hz, gracias a su baja huella de VRAM que permite co-residencia con el juego en la misma GPU.
-- Investigación en agentes generalistas: sirve como banco de pruebas para estudiar planificación multi-paso, memoria a largo plazo y toma de decisiones visuales en entornos dinámicos, aprovechando las ventanas SASH de 120 fotogramas y 15 episodios.
-- Automatización de pruebas de videojuegos: un pipeline de QA puede usar el agente para recorrer menús, validar HUD y detectar regresiones visuales de forma automatizada, con el codificador de visión en BF16 que preserva la legibilidad del texto en pantalla.
-- Despliegue en estaciones de trabajo con GPU de 16 GB: la reducción a 8,73 GiB permite ejecutar el agente en RTX 5080, 5070 Ti o 4080, habilitando prototipado en hardware de consumo.
-- Asistentes de accesibilidad y supervisión: el modelo puede describir el estado de una partida o entorno visual y sugerir acciones, útil en herramientas de asistencia o análisis de gameplay.
-- Investigación en cuantización: al publicarse con scripts abiertos, métricas SQNR y sumas SHA256, sirve como referencia reproducible para evaluar el impacto de NVFP4 frente a MXFP4 en modelos multimodales.
-- Evaluación comparativa de latencia: la cabeza MTP en BF16 permite medir el rendimiento de decodificación especulativa en escenarios de control en tiempo real con requisitos por debajo de 200 ms por paso.
+- Agente jugador en tiempo real: el modelo procesa capturas a 5 Hz y emite control a 30 Hz, adecuado para operar juegos AAA como Cyberpunk 2077, Spider-Man 2, Genshin Impact o World of Warcraft; la cuantización permite co-residir con el juego en una RTX 5090.
+- Automatización de pruebas de videojuegos: un agente que juega de forma autónoma permite detectar regresiones de jugabilidad, bloqueos y errores de UI en pipelines de QA, con lectura fiable de HUD y minimapa gracias al codificador visual en BF16.
+- Despliegue en GPUs consumer de 16 GB: la reducción a 8,73 GiB de pesos hace viable ejecutar el agente en RTX 5080, 5070 Ti o 4080, democratizando pruebas de agentes multimodales en hardware de escritorio.
+- Investigación en agentes generalistas: sirve como banco de pruebas para estudiar memoria a largo plazo (SASH), razonamiento multi-paso y control motor de bajo nivel en entornos visuales complejos.
+- Asistencia en juegos para accesibilidad: un agente que interpreta la pantalla y ejecuta acciones podría asistir a usuarios con movilidad reducida, aunque requiere validación ética y de términos de servicio.
+- Evaluación de fidelidad de cuantización: el checkpoint, con SQNR medido y scripts abiertos, sirve para estudiar el impacto de NVFP4 frente a MXFP4 en modelos multimodales con estado recurrente.
+- Prototipado de agentes de escritorio: la capacidad de leer pantalla y emitir eventos de teclado y ratón es aplicable a automatización de flujos de trabajo en entornos gráficos, con las cautelas de seguridad correspondientes.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| SQNR medio (matrices lineales cuantizadas) | 20,469 dB |
-| RMSE aproximado | 9,47% |
-| Tamaño de pesos BF16 (base) | 17,98 GiB (19,31 GB) |
-| Tamaño de pesos NVFP4 (esta version) | 8,73 GiB (9,37 GB) |
-| Reduccion de VRAM de pesos | -51,5% |
-| Desglose: FP4 + escalas | 3,62 GiB |
-| Desglose: tensores BF16 protegidos | 5,11 GiB |
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento son métricas de fidelidad de cuantización:
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Metrica | Lumine2-NVFP4 | Lumine2-MXFP4 | Lumine2 BF16 |
+|---|---|---|---|
+| Tamano de safetensors | 8,73 GiB (9,37 GB) | 8,53 GiB (9,15 GB) | 17,98 GiB (19,31 GB) |
+| Reduccion vs BF16 | -51,5% | -52,6% | referencia |
+| SQNR medio lineal | 20,469 dB | 18,936 dB | referencia |
+| RMSE aproximado | 9,47% | no disponible | no disponible |
+| VRAM objetivo | 12-16 GB dedicada; 24-32 GB co-residente con juego AAA | 12-16 GB+ | 24-32 GB (ajustado con juego AAA) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para pesos: 8,73 GiB en NVFP4, frente a 17,98 GiB en BF16 del modelo base.
-- GPU objetivo: NVIDIA Blackwell (RTX 5090, RTX 5080, RTX 5070 Ti, RTX PRO 6000, B200) para el kernel NVFP4A16 de vLLM.
-- Cabe en GPUs de consumo de 16 GB (RTX 5080, 5070 Ti, 4080), lo que habilita despliegue en hardware no profesional.
-- Para co-residencia con juegos AAA se recomienda una GPU de 24-32 GB (por ejemplo RTX 5090 o RTX PRO 6000).
-- Despliegue principal mediante vLLM con el flag de cuantización NVFP4A16 (CompressedTensorsW4A4Fp4 con use_a16=True).
-- Alternativa cross-architecture: la variante MXFP4 del mismo autor para Marlin W4A16 en Ampere/Hopper, W4A4 FlashInfer en Blackwell y ROCm.
-- Latencia objetivo declarada: menos de 200 ms por paso gracias a la cabeza MTP en BF16; no se publican cifras de throughput agregado.
+- VRAM estimada para inferencia: 8,73 GiB solo de pesos; con overhead de activaciones y contexto, el objetivo práctico es 12-16 GB dedicados.
+- Co-residencia con juegos AAA: 24-32 GB totales, pensado para compartir GPU con el juego en ejecución.
+- GPU recomendadas: NVIDIA Blackwell (RTX 5090, RTX 5080, RTX PRO 6000, B200) por soporte nativo de NVFP4; RTX 5070 Ti y RTX 4080 de 16 GB como objetivo mínimo.
+- Cabe en GPU consumer: sí, en RTX 5080, 5070 Ti y 4080 de 16 GB; en RTX 5090 de 32 GB con margen para el juego.
+- Opciones de despliegue: vLLM con `NVFP4A16` (`CompressedTensorsW4A4Fp4(use_a16=True)`); para arquitecturas no Blackwell se recomienda la variante MXFP4 (Marlin W4A16 en Ampere/Hopper, FlashInfer W4A4 en Blackwell, ROCm en AMD).
+- Latencia y throughput: objetivo declarado de menos de 200 ms por paso de generación gracias a la cabeza MTP; no se proporcionan cifras de throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | VRAM de pesos | Licencia |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IteraCompute/Lumine2-NVFP4 | 9,65 B | no disponible | NVFP4 W4A16, compressed-tensors | 8,73 GiB | Apache 2.0 |
-| LumineResearch/Lumine2 (base) | 9,65 B | no disponible | BF16, safetensors | 17,98 GiB | Apache 2.0 |
-| IteraCompute/Lumine2-MXFP4 | 9,65 B | no disponible | MXFP4 (group_size=32, E8M0) | ~8,5 GiB | Apache 2.0 |
+| Lumine2-NVFP4 (este) | 9,65B | no disponible | NVFP4 W4A16, 8,73 GiB | Apache 2.0 | Hugging Face, vLLM |
+| Lumine2-MXFP4 | 9,65B | no disponible | MXFP4, 8,53 GiB | Apache 2.0 | Hugging Face |
+| Lumine2 (BF16) | 9,65B | no disponible | BF16, 17,98 GiB | Apache 2.0 | Hugging Face |
 
-Las tres variantes comparten arquitectura y capacidades; difieren en el esquema de cuantización, la fidelidad de pesos y la compatibilidad de hardware. No se dispone de datos de benchmarks de tareas para comparar rendimiento cualitativo entre ellas ni frente a modelos de otras familias.
+No se dispone de información sobre otros modelos comparables de la misma categoría (agentes de juego multimodales) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; al entrenarse para videojuegos, puede presentar sesgos hacia títulos, géneros o interfaces concretas.
-- Riesgo de alucinación: no evaluado en la model card; en entornos visuales la interpretación errónea de HUD o minimapa puede traducirse en acciones incorrectas.
-- La cuantización NVFP4 introduce un error de pesos con RMSE aproximado del 9,47%; puede afectar a tareas sensibles a precisión fina pese a proteger visión, embeddings y lm_head en BF16.
-- Cobertura lingüística limitada a inglés y chino; no se garantiza un comportamiento correcto en castellano.
-- Compatibilidad de hardware restringida: el kernel NVFP4A16 está orientado a NVIDIA Blackwell; en arquitecturas anteriores debe usarse la variante MXFP4.
-- No se especifica la longitud de contexto soportada, lo que dificulta planificar despliegues con prompts largos.
-- Licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base y de los datasets originales no detallados.
-- El uso como agente de control en juegos puede contravenir los términos de servicio de algunas plataformas o implicar riesgos de automatización no supervisada.
-- No se documentan mecanismos de seguridad, filtrado de salidas ni evaluaciones de robustez adversarial.
+- Idiomas limitados a inglés y chino; no se documenta soporte de castellano.
+- La cuantización NVFP4 requiere hardware Blackwell para rendimiento óptimo; en GPUs Ampere, Hopper o AMD conviene usar la variante MXFP4.
+- El modelo está especializado en entornos de videojuegos y control de teclado y ratón; su generalización a otras tareas de agente no está cuantificada.
+- Riesgo de alucinación y de acciones erróneas en tiempo real: un agente que controla un juego o un escritorio puede ejecutar acciones no deseadas, por lo que requiere supervisión y límites de seguridad.
+- Uso en videojuegos online puede infringir los términos de servicio de las plataformas; verificar antes de desplegar.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datasets subyacentes pueden tener condiciones adicionales no detalladas.
+- No se han publicado evaluaciones de sesgos, robustez ni seguridad en la información disponible.
+- El contexto máximo no está documentado, lo que dificulta planificar despliegues con ventanas largas más allá del sistema SASH descrito.
 
 ## Enlaces
 
@@ -100,3 +95,4 @@ Las tres variantes comparten arquitectura y capacidades; difieren en el esquema 
 - Modelo base: https://huggingface.co/LumineResearch/Lumine2
 - Variante MXFP4: https://huggingface.co/IteraCompute/Lumine2-MXFP4
 - Repositorio de herramientas de cuantización: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Colección de modelos FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775

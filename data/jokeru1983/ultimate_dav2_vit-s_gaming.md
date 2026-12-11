@@ -2,84 +2,87 @@
 
 ## Resumen
 
-Ultimate DAV2 ViT-S es un modelo de estimación de profundidad monocular desarrollado por Jokeru1983 (Ioan) a partir de la destilación del teacher Depth Anything V2 Large (DAV2-L) en un estudiante compacto con backbone ViT-S/14 y cabeza DPT oficial. El modelo está específicamente orientado a la conversión 2D→3D y generación de estereoscopía para contenido de videojuegos, incluyendo capturas de pantalla de juegos FPS y escenas con interfaces de usuario. Su salida es profundidad relativa normalizada en el rango [0, 1], no métrica, lo que lo hace adecuado para visualización y efectos visuales, pero no para aplicaciones que requieran mediciones absolutas.
+Ultimate DAV2 ViT-S Gaming es un modelo de estimacion de profundidad monoculo a partir de una sola imagen, destilado del modelo docente Depth Anything V2 Large (DAV2-L) hacia un estudiante DAV2 Small con backbone ViT-S/14 y cabeza DPT oficial. Lo desarrolla el usuario Jokeru1983 y esta especificamente ajustado para contenido de videojuegos, con el objetivo de facilitar la conversion 2D a 3D y la generacion de pares estereoscopicos para visores VR. La salida es profundidad relativa normalizada en el rango [0, 1], no profundidad metrica.
 
-Se ofrecen dos variantes: Quality (12 bloques ViT, ~95 MB) y UL (10 bloques, ~81 MB), que permiten equilibrar calidad y velocidad según las necesidades del usuario. El modelo se distribuye bajo licencia no comercial (cc-by-nc-4.0) y está pensado para uso personal y experimental en el ámbito del gaming y la realidad virtual. Su relevancia radica en ofrecer una alternativa ligera y rápida a los modelos de estimación de profundidad basados en difusión, manteniendo un buen nivel de detalle gracias a la destilación desde un teacher de gran tamaño.
+El modelo se distribuye en dos variantes: Quality, con los 12 bloques del ViT y aproximadamente 95 MB, y UL, con 10 bloques y unos 81 MB, pensada para inferencia mas rapida. Ambas emplean el preprocesado oficial de DAV2 con relacion de aspecto dinamica y aceptan entrada sRGB cruda en [0, 1]. El repositorio ocupa 1,0 GB e incluye los pesos en formato safetensors junto con scripts de inferencia.
+
+Su relevancia es acotada: se trata de un checkpoint derivado y no oficial, con licencia CC BY-NC 4.0 que restringe el uso a fines no comerciales, y con cero descargas registradas en el momento de la consulta. Resulta util como ejemplo de destilacion aplicada a un dominio concreto (capturas de juegos en primera persona) mas que como sustituto de los modelos DAV2 originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-S/14 (backbone DINOv2) + cabeza DPT oficial |
-| Parametros totales | No disponible (checkpoints de ~95 MB y ~81 MB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (modelo de vision) |
-| Licencia | cc-by-nc-4.0 (no comercial, uso personal) |
-| Formato de pesos | safetensors (ultimate_dav2_vits_rgb_quality.safetensors y ultimate_dav2_vits_rgb_UL.safetensors) |
+| Arquitectura | Transformer ViT-S/14 con cabeza DPT (Depth Anything V2 Small) |
+| Parametros totales | no disponible (checkpoint Quality ~95 MB, UL ~81 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF ni cuantizadas publicadas) |
+| Idiomas soportados | no aplica (modelo de vision) |
+| Licencia | CC BY-NC 4.0 (uso no comercial, personal) |
+| Formato de pesos | safetensors (Quality y UL); requiere `depth_anything_v2_vits.pth` y copia local de DINOv2 para inferencia |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de Depth Anything V2 en su variante Small: un backbone ViT-S/14 preentrenado con DINOv2 y una cabeza DPT (Dense Prediction Transformer) que produce mapas de profundidad. El proceso de entrenamiento consistió en una destilación de conocimiento desde el teacher DAV2-L hacia el estudiante DAV2-S, utilizando una pérdida invariante a escala en espacio normalizado. Los datos de entrenamiento incluyen una mezcla personalizada de COCO, imágenes de Unsplash y capturas de pantalla de juegos FPS de alta resolución, lo que difiere del conjunto de datos oficial de DAV2. El pipeline de entrenamiento fue adaptado específicamente para el backbone DAV2-S, con un esquema multi-etapa que comienza en 392 px y luego sube a 518 px. No se emplearon técnicas de RLHF ni DPO; se trata exclusivamente de destilación supervisada.
+El estudiante emplea el backbone ViT-S/14 de Depth Anything V2 Small con la cabeza DPT oficial. La variante Quality mantiene los 12 bloques del ViT con tomas DPT en las posiciones nativas [2, 5, 8, 11]; la variante UL recorta a 10 bloques y reindexa las tomas a [2, 5, 8, 9]. La destilacion se realiza en espacio normalizado e invariante a escala desde un docente DAV2-L, del que solo se publican los pesos del estudiante.
+
+Los datos de ajuste combinan COCO, Unsplash y capturas de juegos de disparos en primera persona de alta resolucion. Se trata de una mezcla propia, no del conjunto oficial de entrenamiento de DAV2, por lo que el comportamiento en contenido fuera de distribucion, capturas con mucho texto o interfaz y relaciones de aspecto extremas puede diferir del DAV2-S original. El pipeline es un script propio adaptado al backbone DAV2-S con entrenamiento multietapa de 392 px a 518 px, no el codigo oficial de DAV2. El preprocesado usa relacion de aspecto dinamica: lado corto al limite inferior, tope de relacion 4, ajuste a multiplos de 14 y sin relleno.
 
 ## Capacidades
 
-- Estimacion de profundidad monocular a partir de una sola imagen RGB.
-- Salida de profundidad relativa normalizada en [0, 1] (min-max), no métrica.
-- Dos variantes: Quality (12 bloques, mayor calidad) y UL (10 bloques, mayor velocidad).
-- Preprocesamiento dinámico de aspecto de ratio (short side → lower bound, aspect-ratio cap 4, snap a 14, sin padding).
-- Compatible con entrada sRGB en [0, 1] sin conversión de espacio de color.
-- Inferencia en CPU o GPU (CUDA opcional) mediante PyTorch.
-- Integración con el factory de modelos de profundidad `iw3` y el paquete `nunif`.
-- No soporta tool calling, agentes, ni procesamiento de lenguaje natural.
+- Estimacion de profundidad relativa monoculo desde una sola imagen, con salida [1, H, W] en [0, 1] tras normalizacion min-max.
+- Generacion de mapas de profundidad en PNG de 16 bits en escala de grises y visualizaciones con colormap de 8 bits.
+- Conversion 2D a 3D para pares estereoscopicos lado a lado orientados a visores VR.
+- Ajuste del limite inferior de resolucion (392 px para UL, 518 px para Quality) mediante el parametro `--resolution`.
+- Opcion de salida de profundidad sin normalizar (`--raw`) y desactivacion de autocast (`--no-amp`).
+- Ejecucion en CUDA o CPU.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de texto o audio.
 
 ## Casos de uso
 
-- Conversion 2D→3D para visores de realidad virtual: el modelo genera mapas de profundidad que permiten crear estereoscopía lateral (side-by-side) a partir de capturas de juegos, mejorando la inmersión en entornos VR.
-- Visualizacion de profundidad en capturas de juegos: los mapas de profundidad pueden usarse para aplicar efectos de parallax, desenfoque de profundidad de campo o iluminación basada en profundidad en herramientas de edición de imágenes.
-- Preprocesamiento para efectos de postprocesado en juegos: integración en pipelines de renderizado para generar efectos de oclusión ambiental o niebla volumétrica basada en profundidad.
-- Generacion de mapas de profundidad para animacion 2.5D: en producción de contenido, el modelo puede convertir ilustraciones o capturas de juegos en capas con profundidad para animaciones con desplazamiento de paralaje.
-- Analisis de escenas de juegos para testing de IA: los mapas de profundidad pueden servir como entrada para agentes de IA que necesitan comprender la geometría de un entorno virtual.
-- Creacion de contenido para modding y herramientas de captura: los usuarios pueden generar profundidad para screenshots y usarla en herramientas de edición como Photoshop o GIMP para efectos 3D.
+- Conversion 2D a 3D de capturas de videojuegos: el modelo genera un mapa de profundidad relativa que puede usarse para sintetizar vistas estereoscopicas lado a lado en visores VR, aprovechando su ajuste especifico sobre capturas de FPS.
+- Previsualizacion de profundidad en herramientas de edicion: un artista puede generar rapidamente un mapa de profundidad de un fotograma para comprobar la composicion de planos antes de un renderizado completo, usando la variante UL por su menor coste.
+- Prototipado de efectos de paralaje: en demos interactivas o visualizadores web, el mapa de profundidad permite desplazar capas y simular paralaje sin geometria 3D explicita.
+- Generacion de assets para pipelines de postproduccion: el PNG de 16 bits sirve como mascara de profundidad en herramientas de composicion para desenfoques selectivos o niebla volumetrica aproximada.
+- Investigacion sobre destilacion de modelos de profundidad: el par Quality/UL permite estudiar el compromiso entre numero de bloques del ViT y calidad de profundidad en un dominio acotado.
+- Evaluacion comparativa de robustez en contenido de juegos: util para medir como se comporta un estudiante destilado frente a DAV2-S original en capturas con interfaces y texto superpuesto.
+- Docencia y experimentacion local: al ocupar menos de 100 MB por checkpoint y ejecutarse en CPU, sirve para practicas de inferencia con PyTorch sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no proporciona métricas comparativas (como RMSE, delta1, etc.) frente a otros modelos de estimación de profundidad. Se recomienda evaluar el modelo en el dominio específico de juegos antes de su uso en producción.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 0.2 GB; los checkpoints pesan ~95 MB (Quality) y ~81 MB (UL).
-- Inferencia posible en CPU (PyTorch sin CUDA) y en GPU con soporte CUDA.
-- No se especifica VRAM mínima, pero al ser un modelo ViT-S con ~25M parámetros (estimación típica para ViT-S), es probable que quepa en GPUs de consumo con 4 GB o más de VRAM.
-- Se recomienda GPU NVIDIA con al menos 6 GB de VRAM para la variante Quality a 518 px, aunque no hay datos oficiales.
-- Opciones de despliegue: script de inferencia propio (`dav2_infer.py`), integración con `nunif`/`iw3`, y ejecución directa con PyTorch.
-- No se dispone de datos de latencia o throughput medidos.
+- VRAM estimada: inferior a 1 GB para los pesos en safetensors; el consumo real depende de la resolucion de entrada y del backbone DINOv2, pero es muy reducido frente a modelos de lenguaje.
+- GPU recomendadas: cualquier GPU CUDA con al menos 2-4 GB de VRAM es suficiente; A100 o H100 no aportan ventaja significativa por el tamano del modelo.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en iGPU con soporte CUDA.
+- Despliegue: inferencia mediante PyTorch con los scripts `dav2_infer.py`, `dav2_ul_infer.py` y `dav2_quality_infer.py`; requiere las dependencias `nunif` e `iw3`, una copia local de DINOv2 en torchhub y el fichero `depth_anything_v2_vits.pth`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ultimate DAV2 ViT-S (este) | ViT-S/14 + DPT | ~25M (estimado) | No aplica | cc-by-nc-4.0 | Destilado de DAV2-L, orientado a gaming |
-| Depth Anything V2 Small (original) | ViT-S/14 + DPT | ~25M | No aplica | Apache 2.0 | Entrenado con datos oficiales, no específico de gaming |
-| Depth Anything V2 Base | ViT-B/14 + DPT | ~97M | No aplica | Apache 2.0 | Mayor capacidad, más lento |
-| MiDaS (varios) | ResNet/ViT | Variable | No aplica | MIT | Modelo generalista, sin especialización en juegos |
+| Ultimate DAV2 ViT-S Gaming (Quality/UL) | no disponible (~95 MB / ~81 MB) | no aplica | sin benchmarks publicados | CC BY-NC 4.0 | Hugging Face, 0 descargas |
+| Depth Anything V2 Small (oficial) | ViT-S/14, tamano comparable | no aplica | benchmarks publicados por el equipo original | licencia upstream de DAV2 | Hugging Face, ampliamente usado |
+| Depth Anything V2 Large (docente) | ViT-L, mucho mayor | no aplica | mayor calidad, mayor coste | licencia upstream de DAV2 | Hugging Face |
 
-La comparativa se basa en información pública de los modelos originales; no hay datos de rendimiento específicos para este derivado.
+La comparativa se limita a la familia DAV2 porque no se dispone de datos de otros modelos de profundidad en la informacion proporcionada. El modelo aqui descrito es un derivado no oficial de DAV2-S y no debe confundirse con las versiones oficiales.
 
 ## Limitaciones y advertencias
 
-- La salida es profundidad relativa, no métrica; no debe usarse para mediciones absolutas.
-- No apto para SLAM, robótica, reconstrucción AR, conducción autónoma ni tareas que requieran precisión métrica o garantías de seguridad.
-- Entrenado con una mezcla de datos que incluye capturas de juegos FPS; puede comportarse de forma subóptima en contenido fuera de distribución, como imágenes con mucho texto o UI densa, o ratios de aspecto extremos.
-- Licencia no comercial (cc-by-nc-4.0): prohibido su uso en productos, servicios o redistribución con fines de lucro.
-- Los componentes subyacentes (DINOv2, DAV2) están sujetos a sus propias licencias upstream; el autor no se hace responsable de su uso.
-- No se proporcionan garantías de rendimiento ni soporte técnico.
-- El modelo no soporta entrada de texto ni interacción multimodal.
+- Salida exclusivamente de profundidad relativa: no proporciona unidades metricas, por lo que no sirve para SLAM, robotica, reconstruccion AR, conduccion autonoma ni tareas que exijan precision metrica o garantias de seguridad.
+- Entrenado sobre una mezcla de datos propia (COCO, Unsplash y capturas FPS), no sobre el conjunto oficial de DAV2; el comportamiento en contenido fuera de distribucion, capturas con mucho texto o interfaz y relaciones de aspecto extremas puede degradarse respecto a DAV2-S y al docente DAV2-L.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial, en productos o servicios, y la redistribucion con animo de lucro. Los componentes DINOv2 y DAV2 subyacentes mantienen sus propias licencias upstream.
+- Checkpoints entregados tal cual, sin garantia de ningun tipo.
+- Riesgo de artefactos y errores de profundidad en regiones ambiguas o con texturas repetitivas, habitual en modelos monoculo; no se han documentado sesgos especificos.
+- Sin soporte de cuantizacion publicada ni integracion con frameworks de servido habituales, lo que complica su despliegue en produccion a escala.
+- Repositorio con cero descargas y dos likes: sin validacion comunitaria ni evidencia de uso en produccion.
 
 ## Enlaces
 
-- [Hugging Face - Jokeru1983/Ultimate_DAV2_ViT-S_Gaming](https://huggingface.co/Jokeru1983/Ultimate_DAV2_ViT-S_Gaming)
-- [GitHub - Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2)
-- [Página del proyecto Depth Anything V2](https://depth-anything-v2.github.io/)
-- [Perfil de Jokeru1983 en Hugging Face](https://huggingface.co/Jokeru1983/models)
+- Hugging Face: https://huggingface.co/Jokeru1983/Ultimate_DAV2_ViT-S_Gaming
+- Depth Anything V2 (modelo base y docente): no disponible en la informacion proporcionada
+- DINOv2 (backbone): no disponible en la informacion proporcionada
+- Repositorio `nunif` / `iw3`: no disponible en la informacion proporcionada
+- Paper o blog del autor: no disponible en la informacion proporcionada

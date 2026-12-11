@@ -2,95 +2,86 @@
 
 ## Resumen
 
-Jachnun-GGUF es la versión cuantizada en formato GGUF del modelo de reconocimiento automático del habla (ASR) Hebrish/Jachnun, desarrollado por el usuario Hebrish y publicado en Hugging Face. Se trata de un sistema especializado en *code-switching* hebreo-inglés, es decir, en transcribir audio donde el hablante alterna entre ambos idiomas dentro de la misma conversación o incluso de la misma frase, un fenómeno habitual en el entorno tecnológico y académico israelí. Con 617.869.958 parámetros, se sitúa en la gama de 0,6 mil millones, lo que lo hace desplegable en hardware modesto.
+Jachnun-GGUF es la version cuantizada en formato GGUF de Jachnun, un modelo de reconocimiento automatico del habla (ASR) desarrollado por el usuario Hebrish y especializado en conversaciones con cambio de codigo (code-switching) entre hebreo e ingles. El modelo base cuenta con 617.869.958 parametros (aproximadamente 618 millones) y esta pensado para transcribir audio donde los hablantes alternan entre ambos idiomas dentro de una misma frase, un escenario frecuente en comunidades bilingues y en entornos profesionales israelies.
 
-El modelo se basa en la arquitectura Parakeet con decodificador TDT (*Token-and-Duration Transducer*), una familia de transductores desarrollada por NVIDIA para ASR. La variante GGUF está pensada para ejecutarse con transcribe.cpp, un runtime de inferencia local que permite usar el modelo sin depender de frameworks de deep learning completos ni de servicios en la nube.
+La arquitectura se basa en Parakeet con decodificacion TDT (Token-and-Duration Transducer), un esquema que predice simultaneamente tokens y duraciones, lo que permite una transcripcion no autoregresiva mas eficiente que los transductores clasicos. La distribucion en GGUF esta orientada a `transcribe.cpp`, lo que facilita su despliegue en entornos con recursos limitados sin necesidad de infraestructura GPU dedicada.
 
-Su relevancia actual radica en dos factores: por un lado, cubre un nicho poco atendido como es el ASR bilingüe hebreo-inglés con calidad de producción; por otro, su licencia CC-BY-4.0 permite uso comercial y su empaquetado GGUF facilita el despliegue *on-premise* y en el borde, algo crítico para organizaciones que no pueden enviar audio a APIs externas. El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+El modelo es relevante porque cubre un nicho poco atendido: el ASR code-switching hebreo-ingles con licencia CC-BY-4.0, que permite uso comercial con atribucion. No obstante, el acceso esta restringido (gated) en Hugging Face y el repositorio no registra descargas ni likes en el momento de la consulta, lo que indica una adopcion todavia incipiente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Parakeet con decodificador TDT (transductor token-and-duration) |
-| Parámetros totales | 617.869.958 |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible; al ser un modelo ASR, el límite relevante es la duración máxima de audio por inferencia, no especificada en la información proporcionada |
-| Tipos de cuantización | Formato GGUF; los niveles concretos de cuantización no se detallan en la información disponible (el repositorio ocupa 12,2 GB, lo que sugiere varias variantes del modelo de 618 M de parámetros) |
-| Idiomas soportados | Inglés (en) y hebreo (he), con soporte de code-switching entre ambos |
+| Arquitectura | Parakeet con decodificacion TDT (Token-and-Duration Transducer) |
+| Parametros totales | 617.869.958 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (formato GGUF; variantes concretas no especificadas) |
+| Idiomas soportados | ingles (en), hebreo (he) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | GGUF (para transcribe.cpp); el modelo base Hebrish/Jachnun se publica en su formato original, no especificado |
-| Pipeline | automatic-speech-recognition |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Descargas / likes | 218 descargas, 0 likes (a fecha de la información disponible) |
+| Formato de pesos | GGUF (modelo base en formato original no especificado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Parakeet en su variante TDT. Los transductores TDT combinan un codificador (habitualmente un Conformer o FastConformer en la familia Parakeet) con un decodificador que predice conjuntamente el token siguiente y su duración, lo que permite emitir varios fotogramas por paso de decodificación y reduce la latencia frente a los transductores clásicos. El resultado es un modelo no autorregresivo en el sentido de los LLM, sin ventana de contexto textual ni mecanismo de atención sobre tokens previos: procesa directamente representaciones acústicas y produce la secuencia de transcripción.
+El modelo emplea una arquitectura Parakeet con decodificacion TDT (Token-and-Duration Transducer). Este esquema combina un encoder acustico con un predictor que emite conjuntamente tokens y duraciones, lo que reduce el numero de pasos de decodificacion frente a los transductores tradicionales y mejora la latencia en inferencia. El modelo esta disenado especificamente para code-switching hebreo-ingles, lo que implica que el entrenamiento incorporo datos con alternancia de idiomas a nivel de frase y posiblemente de palabra.
 
-La información disponible no detalla el volumen de datos de entrenamiento, la composición del corpus, ni si se aplicaron técnicas de ajuste como RLHF o DPO (poco habituales en ASR). Tampoco se especifican las horas de audio, la proporción de audio bilingüe frente a monolingüe ni las estrategias de aumento de datos. El modelo base Hebrish/Jachnun es el artefacto del que deriva esta versión; Jachnun-GGUF es una conversión de formato y cuantización, no un reentrenamiento, por lo que las capacidades del modelo cuantizado dependen de las del original. La innovación técnica diferencial es, por tanto, doble: la especialización en code-switching hebreo-inglés y el empaquetado GGUF para inferencia local con transcribe.cpp.
+No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones adicionales mas alla de la propia decodificacion TDT. Tampoco se detalla si el modelo base se entreno desde cero o mediante fine-tuning de un checkpoint Parakeet preexistente.
 
 ## Capacidades
 
-- Transcripción de voz a texto en hebreo e inglés, con manejo de *code-switching* intra e inter-frase.
-- Reconocimiento de terminología técnica en inglés dentro de discurso en hebreo (anglicismos de ingeniería, producto y medicina), que es el escenario para el que el etiquetado del modelo sugiere que fue diseñado.
-- Inferencia local mediante transcribe.cpp, sin necesidad de GPU de datacenter ni de conectividad.
-- Procesamiento por lotes de archivos de audio en pipelines automatizados.
-- Salida de transcripción con marcas temporales, en función de lo que exponga el runtime transcribe.cpp (no confirmado en la información disponible).
-- No se han documentado capacidades de diarización de hablantes, traducción automática, detección de idioma explícita por segmento ni puntuación avanzada.
-- No dispone de tool calling, razonamiento multi-paso ni modo *thinking*: no es un modelo generativo de propósito general.
+- Transcripcion automatica del habla (ASR) en hebreo e ingles.
+- Manejo de code-switching: transcribe utterances donde se alternan hebreo e ingles.
+- Decodificacion TDT: emision conjunta de tokens y duraciones, con inferencia eficiente.
+- Formato GGUF compatible con `transcribe.cpp` para despliegue en CPU y entornos ligeros.
+- No se documenta soporte de tool calling, function calling ni capacidades de agente.
+- No se documenta modo thinking, vision ni audio mas alla de la propia entrada de voz.
+- Capacidades multilingues limitadas a los dos idiomas declarados (en, he).
 
 ## Casos de uso
 
-- Transcripción de reuniones de equipos israelíes con terminología técnica en inglés: el modelo está entrenado específicamente para frases que mezclan hebreo y anglicismos, de modo que evita el fallo típico de los sistemas monolingües, que transcriben literalmente el inglés con fonética hebrea o pierden el segmento.
-- Atención al cliente y *call centers*: transcripción de grabaciones de soporte donde el cliente habla hebreo y cita nombres de producto, comandos o mensajes de error en inglés. El despliegue GGUF permite procesar el audio dentro de la infraestructura de la empresa.
-- Subtitulado de clases, ponencias y webinars: conferencias académicas o técnicas en Israel donde el ponente alterna hebreo e inglés; el tamaño de 618 M permite procesar horas de audio en paralelo en una sola GPU de gama media.
-- Documentación clínica y legal con validación humana: dictado de informes donde el profesional usa hebreo con terminología médica o legal en inglés. Requiere supervisión humana por el riesgo de error en entidades críticas, pero reduce el tiempo de transcripción manual.
-- Investigación cualitativa y ciencias sociales: transcripción de entrevistas semiestructuradas bilingües para análisis temático, con la ventaja de mantener los datos de los participantes en servidores propios, algo relevante para comités de ética.
-- Despliegue en el borde o en entornos aislados: el modelo cabe en GPUs de consumo y en CPU, por lo que puede ejecutarse en estaciones de trabajo sin conexión, escenarios de defensa, o instalaciones con requisitos de soberanía del dato.
-- Pipelines de medios y archivo audiovisual: indexación y búsqueda sobre fondos de vídeo en hebreo con inserción de términos en inglés, alimentando motores de búsqueda internos con transcripciones normalizadas.
-- Prototipado rápido de asistentes de voz bilingües: al ser un GGUF de 618 M, sirve como base para validar productos de dictado o voz antes de invertir en infraestructura de mayor escala.
+- Transcripcion de reuniones bilingues: en entornos corporativos israelies donde los participantes alternan hebreo e ingles, el modelo puede generar transcripciones que preservan ambos idiomas sin segmentacion manual previa.
+- Subtitulado de contenido audiovisual: para videos, podcasts o clases donde los ponentes mezclan hebreo e ingles, el modelo permite generar subtitulos con marcas de idioma por segmento.
+- Atencion al cliente en centros de llamadas: transcripcion de conversaciones de soporte donde el cliente habla hebreo y el agente ingles (o viceversa), facilitando el analisis posterior y el cumplimiento normativo.
+- Documentacion clinica o legal dictada: transcripcion de notas dictadas por profesionales bilingues, reduciendo el trabajo manual de reescritura.
+- Investigacion sociolinguistica: analisis de corpus de habla espontanea con cambio de codigo, donde el modelo proporciona transcripciones base para anotacion posterior.
+- Despliegue en edge o en servidores sin GPU: gracias al formato GGUF y a sus 618 millones de parametros, puede ejecutarse en CPU mediante `transcribe.cpp` en entornos con recursos limitados, como dispositivos locales o contenedores sin aceleracion hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se proporcionan cifras de WER (*word error rate*) sobre conjuntos como Common Voice, FLEURS, el leaderboard Open ASR de Hugging Face ni benchmarks específicos de code-switching hebreo-inglés. Tampoco se documentan métricas de latencia o *real-time factor* (RTF) para el runtime transcribe.cpp.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en FP16 ocupan aproximadamente 1,24 GB (618 M de parámetros); en cuantizaciones de 8 bits, alrededor de 0,65 GB; en 4 bits, del orden de 0,35-0,40 GB. A ello hay que sumar el *buffering* de características acústicas y las activaciones del codificador, por lo que conviene reservar entre 1,5 y 3 GB en total según la cuantización y la duración del audio.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente, por ejemplo RTX 3050, RTX 3060, RTX 4060, RTX A2000 o superiores. Para procesamiento por lotes a gran escala, una A100 o H100 aporta margen para paralelizar muchos flujos, aunque el modelo está claramente sobredimensionado para ellas en términos de memoria.
-- Cabe holgadamente en GPU de consumo: sí, en prácticamente cualquier tarjeta discreta de los últimos ocho años con 4 GB o más. También es viable en CPU (inferencia en lote con RTF moderado) y en Apple Silicon mediante el backend correspondiente de transcribe.cpp.
-- Opciones de despliegue: transcribe.cpp es el runtime indicado por las etiquetas del repositorio para los pesos GGUF. Para los pesos originales del modelo base, la vía habitual en la familia Parakeet es el ecosistema NVIDIA NeMo, aunque la información disponible no lo confirma. vLLM, TGI y Ollama no son aplicables: están orientados a LLM generativos y no soportan transductores ASR.
-- Latencia y throughput: no disponibles. Como referencia estructural, un modelo de 618 M es aproximadamente 2,5 veces más pequeño que Whisper large-v3 (1550 M), lo que en GPUs modernas suele traducirse en un RTF muy inferior a 1, pero se trata de una estimación general y no de una medición de este modelo.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 617,9 millones de parametros, una cuantizacion en FP16 requeriria aproximadamente 1,2 GB de pesos; en Q8 rondaria los 0,7 GB y en Q4 los 0,4 GB, sin contar el overhead del encoder acustico y del runtime.
+- GPU recomendadas: no especificadas. Por tamano, cualquier GPU consumer con 4 GB o mas de VRAM deberia ser suficiente en cuantizaciones bajas.
+- Compatibilidad con GPU consumer: previsiblemente si (RTX 3060, RTX 4060, etc.), aunque no hay confirmacion oficial.
+- Opciones de despliegue: `transcribe.cpp` (formato nativo GGUF); no se documenta soporte para vLLM, TGI, llama.cpp u Ollama, que estan orientados a modelos de lenguaje y no a ASR.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Formato / despliegue | Notas |
-|---|---|---|---|---|---|
-| Jachnun-GGUF | 617,9 M | he, en (con code-switching) | CC-BY-4.0 | GGUF / transcribe.cpp | Acceso gated; especializado en alternancia hebreo-inglés |
-| Whisper large-v3 (OpenAI) | 1550 M | 99 idiomas | Apache-2.0 | safetensors, GGUF, ONNX / whisper.cpp, faster-whisper | Referencia generalista; cobertura de hebreo sin especialización explícita en code-switching |
-| Whisper medium (OpenAI) | 769 M | 99 idiomas | Apache-2.0 | safetensors, GGUF / whisper.cpp, faster-whisper | Alternativa de tamaño comparable; menor huella que large-v3, cobertura multilingüe amplia |
-| NVIDIA Parakeet-TDT-0.6B-v2 | ~600 M | en | CC-BY-4.0 | NeMo / NVIDIA NeMo, exportaciones | Misma familia arquitectónica (Parakeet TDT), pero monolingüe en inglés |
-| Fine-tunes de Whisper para hebreo (ivrit-ai y similares) | No disponible | he, en | No disponible | No disponible | Alternativa específica para hebreo; requiere consultar cada ficha para licencia y parámetros |
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Jachnun-GGUF | 617,9 M | en, he | no disponible | CC-BY-4.0 | GGUF | Gated en HF |
+| Whisper large-v3 | 1.550 M | multilingue (incluye he) | 30 s de audio | MIT | safetensors, GGML | Publico en HF |
+| Whisper small | 244 M | multilingue | 30 s de audio | MIT | safetensors, GGML | Publico en HF |
+| NVIDIA Parakeet-TDT-0.6B | 600 M | en (mayoritariamente) | no disponible | CC-BY-4.0 | NeMo | Publico en HF |
 
-La ventaja competitiva de Jachnun-GGUF no es el WER absoluto frente a Whisper large-v3, que no se puede evaluar sin datos, sino la combinación de licencia CC-BY-4.0 sin restricciones de uso comercial, tamaño reducido para despliegue local y especialización declarada en code-switching hebreo-inglés.
+La comparativa se basa en caracteristicas publicas de modelos de la misma categoria; no se dispone de datos de rendimiento comparativo para Jachnun. Frente a Whisper, la ventaja declarada de Jachnun es su especializacion en code-switching hebreo-ingles; frente a Parakeet-TDT-0.6B de NVIDIA, comparte arquitectura y tamano pero anade cobertura de hebreo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible. Al estar entrenado sobre corpus de hebreo e inglés, es previsible un peor rendimiento con acentos no nativos, dialectos del hebreo (mizrají, yemenita) o hablantes que mezclan árabe y hebreo, pero no hay evaluación publicada al respecto.
-- Riesgo de alucinación: en ASR, el equivalente son las inserciones y sustituciones de texto no presentes en el audio, especialmente en segmentos con ruido, música o silencios largos. No se han publicado tasas de error que permitan cuantificarlo.
-- Limitaciones de idioma: el modelo cubre únicamente hebreo e inglés. No debe esperarse comportamiento correcto en árabe, ruso, amhárico u otros idiomas presentes en la población israelí, a pesar de su relevancia demográfica.
-- Sin benchmarks: no existen cifras públicas de WER para este modelo, por lo que cualquier decisión de producción debería ir precedida de una evaluación propia sobre el dominio objetivo (audio telefónico, médico, reuniones, etc.).
-- Licencia CC-BY-4.0: permite uso comercial y obras derivadas, pero exige atribución al autor original. Conviene revisar también las condiciones del modelo base Hebrish/Jachnun, ya que la licencia del derivado no puede ser más permisiva que la del original.
-- Acceso restringido: el repositorio es *gated*, de modo que la automatización de descargas en CI/CD requiere un token de Hugging Face con los permisos aceptados.
-- Madurez: con 218 descargas y 0 likes, el modelo no cuenta con una comunidad amplia que haya reportado problemas. No hay garantía de mantenimiento ni de soporte.
-- Runtime: la dependencia de transcribe.cpp limita las opciones de integración frente a ecosistemas más maduros como faster-whisper o NeMo, y no se dispone de información sobre el soporte de *streaming* en tiempo real.
-- Metadatos incompletos: se desconoce la duración máxima de audio por inferencia, el vocabulario del tokenizador y el comportamiento con audio de más de unos minutos sin segmentar.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Sin datos publicados de benchmarks: no es posible verificar la calidad de transcripcion frente a alternativas establecidas.
+- Cobertura limitada a dos idiomas: no se declara soporte para otras lenguas, lo que restringe su uso fuera de entornos hebreo-ingles.
+- Riesgo de alucinacion en ASR: como todo modelo de transcripcion, puede generar texto plausible en segmentos de audio ruidoso o ininteligible.
+- Sesgos desconocidos: no se documenta la composicion del dataset ni posibles sesgos dialectales o de acento.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero exige cumplir las condiciones de la licencia y citar la autoria.
+- Adopcion incipiente: cero descargas y cero likes en el momento de la consulta, sin evidencia de uso en produccion ni de mantenimiento activo.
+- Compatibilidad de runtime limitada: el formato GGUF esta orientado a `transcribe.cpp`; otras herramientas de inferencia ASR pueden no soportarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hebrish/Jachnun-GGUF
 - Modelo base: https://huggingface.co/Hebrish/Jachnun
-- Repositorio de transcribe.cpp: no disponible en la información proporcionada
-- Paper o blog técnico del modelo: no disponible en la información proporcionada
-- Demos o espacios asociados: no disponible en la información proporcionada
+- DOI asociado: 10.57967/hf/11111

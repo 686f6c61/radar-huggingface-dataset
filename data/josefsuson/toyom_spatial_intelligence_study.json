@@ -45,13 +45,19 @@
       "task": "Reinforcement Learning",
       "dataset": "Spatial Environment v3",
       "metric": "Mean Reward (Rank",
-      "value": -150.1437
+      "value": 84.8217
     },
     {
       "task": "Reinforcement Learning",
       "dataset": "Spatial Environment v3",
       "metric": "Precision Stability Ratio",
       "value": 99.71
+    },
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "Spatial Environment v3",
+      "metric": "Total Timesteps",
+      "value": 1536
     }
   ],
   "sources": []

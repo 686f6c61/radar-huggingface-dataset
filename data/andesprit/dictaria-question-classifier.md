@@ -2,113 +2,104 @@
 
 ## Resumen
 
-Dictaria question classifier es un clasificador de texto de seis clases desarrollado por Andesprit, un estudio de software independiente, que determina si el último fragmento de habla de una reunión en vivo contiene una pregunta o una petición que el interlocutor debería responder. Se construye sobre el encoder multilingüe `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, al que se le añade una cabeza de clasificación con seis etiquetas: `question`, `request`, `social`, `rhetorical`, `statement` y `fragment`. Su función es filtrar ruido conversacional: solo cuando la probabilidad conjunta de `question` y `request` alcanza 0,5 la aplicación considera que hay que contestar algo.
+Dictaria question classifier es un modelo de clasificación de texto de seis clases que determina si el texto final de una transcripción de reunión constituye una pregunta completa (o una petición de información) que el interlocutor debería responder. Lo desarrolla Andesprit como componente del proyecto Dictaria, una aplicación que procesa transcripciones en directo en el dispositivo del usuario. El modelo no genera texto: recibe una ventana de hasta 96 tokens con las frases previas como contexto y emite una etiqueta para la última frase.
 
-El modelo está diseñado para ejecutarse en el dispositivo del usuario, de modo que ningún texto sale del equipo para ser clasificado. Se distribuye exportado a ONNX y cuantizado a int8 por canal en un único fichero de 118 MB, y se consume desde el navegador con `onnxruntime-web` (backend wasm), con latencias de 12 a 30 ms por comprobación en un worker de una sola hebra. La ventana de entrada es muy corta: como máximo 96 tokens, formados por el token BOS, los últimos 94 tokens del habla y el token EOS.
+La arquitectura parte de `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, un transformer encoder de 12 capas y unos 118 millones de parámetros, al que se le añade una cabeza de clasificación de 6 vías. Se ha afinado sobre datos sintéticos multilingües y se exporta a ONNX cuantizado a int8 por canal, con un peso de 118 MB que permite ejecución local en navegador mediante onnxruntime-web.
 
-Se afinó sobre unas 3.820 muestras sintéticas de habla de reunión en inglés, español, francés, alemán y portugués, etiquetadas por un modelo de IA y repartidas en un 90 % de entrenamiento y un 10 % de validación. La evaluación se hizo sobre 340 casos de prueba escritos de forma independiente, con una precisión global del 96,8 %. La licencia Apache 2.0 permite uso comercial.
+Su relevancia radica en el caso de uso: detección de preguntas en tiempo real durante reuniones, con baja tasa de falsos positivos y sin enviar texto a servidores externos. La revisión actual incorpora contexto conversacional, lo que eleva la precisión de veredicto al 95,3 % en el conjunto de prueba del autor y reduce los falsos positivos del 18,9 % al 2,1 % respecto a la revisión inicial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (MiniLM-L12) con cabeza de clasificación de 6 clases, derivado de `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` |
-| Parámetros totales | no disponible (la model card no indica el recuento; el modelo base es `paraphrase-multilingual-MiniLM-L12-v2`) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 96 tokens de entrada como máximo (BOS + los últimos 94 tokens del habla + EOS) |
-| Tipos de cuantización | int8 por canal (per channel) sobre la exportación ONNX |
-| Idiomas soportados | inglés (en), español (es), francés (fr), alemán (de), portugués (pt) |
+| Arquitectura | Transformer encoder (MiniLM-L12) con cabeza de clasificación de 6 clases |
+| Parametros totales | Aproximadamente 118 millones (modelo base MiniLM-L12) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 96 tokens de entrada (BOS + últimos 94 tokens + EOS) |
+| Tipos de cuantizacion | int8 por canal (ONNX); pesos originales en el modelo base |
+| Idiomas soportados | Ingles, espanol, frances, aleman, portugues |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model.onnx`, 118 MB); el repositorio ocupa 0,1 GB y no se indica que incluya otros formatos |
-| Pipeline | text-classification |
-| Etiquetas de salida | question, request, social, rhetorical, statement, fragment (en el orden de `labels.json`) |
-| Tamaño del repositorio | 0,1 GB |
-| Librería declarada | onnx (uso previsto con onnxruntime-web / transformers.js) |
-| Regla de decisión sugerida | `question + request` con probabilidad >= 0,5 se interpreta como "responder a esto" |
+| Formato de pesos | ONNX (`model.onnx`, 118 MB, int8) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de un encoder transformer bidireccional de tipo MiniLM, concretamente el checkpoint multilingüe destilado `paraphrase-multilingual-MiniLM-L12-v2`, al que se ha acoplado una cabeza de clasificación de seis vías. No hay componente generativo, decodificador autorregresivo ni mecanismo de atención lineal: la entrada se trunca a 96 tokens (BOS, los últimos 94 tokens del habla y EOS) y la salida es una distribución sobre las seis etiquetas. El modelo no mantiene estado entre fragmentos: cada comprobación es independiente.
+El modelo es un encoder transformer basado en `paraphrase-multilingual-MiniLM-L12-v2`, con 12 capas y dimensión oculta de 384, al que se le sustituye la cabeza original por un clasificador lineal de 6 salidas. La entrada se trunca a 96 tokens: token BOS, los últimos 94 tokens de la transcripción hasta la frase evaluada y token EOS. La etiqueta predicha corresponde únicamente a la última frase; las anteriores actúan como contexto.
 
-El ajuste fino se realizó sobre aproximadamente 3.820 ejemplos sintéticos de habla de reunión, en cinco idiomas (inglés, español, francés, alemán y portugués), etiquetados por un modelo de IA. El reparto fue de un 90 % para entrenamiento y un 10 % para validación. La model card no menciona uso de RLHF, DPO ni preferencias humanas, algo coherente con una tarea de clasificación supervisada. La innovación destacable no está en la arquitectura, sino en el despliegue: la exportación a ONNX con cuantización int8 por canal permite clasificar en el navegador con `onnxruntime-web` sin enviar texto a un servidor, con latencias de 12 a 30 ms por comprobación en wasm de una sola hebra.
+El entrenamiento combina 910 fragmentos sintéticos de 2 a 5 frases consecutivas de reunión (cada frase etiquetada, aproximadamente la mitad con versiones inacabadas) con los 3.400 fragmentos individuales de la primera revisión, todo en cinco idiomas y etiquetado por un modelo de IA. Las frases inacabadas se etiquetan como `fragment`. No se documenta uso de RLHF ni DPO; el ajuste es supervisado sobre etiquetas generadas automáticamente. La exportación a ONNX con cuantización int8 por canal es la innovación práctica clave para el despliegue en navegador.
 
 ## Capacidades
 
-- Clasificación de texto en seis categorías mutuamente excluyentes: `question`, `request`, `social`, `rhetorical`, `statement` y `fragment`.
-- Detección específica de preguntas reales dirigidas a otra persona, distinguiéndolas de preguntas retóricas, charla social, comprobaciones de comprensión o turnos meramente enunciativos.
-- Detección de peticiones de información sin forma interrogativa (por ejemplo, "walk me through..." o "cuéntame..."), agrupadas en la clase `request`.
-- Funcionamiento multilingüe en inglés, español, francés, alemán y portugués dentro del mismo modelo.
-- Inferencia local en navegador o aplicación de escritorio mediante ONNX y `onnxruntime-web`, con el texto sin abandonar el dispositivo.
-- Integración con el ecosistema `transformers.js` y con cualquier runtime compatible con ONNX.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto: es exclusivamente un clasificador discriminativo.
+- Clasificación de la última frase de una transcripción en seis etiquetas: `question`, `request`, `social`, `rhetorical`, `statement`, `fragment`.
+- Detección de preguntas reales que esperan respuesta, incluyendo peticiones de información sin forma interrogativa ("walk me through...", "cuéntame...").
+- Distinción de preguntas retóricas, small talk, comprobaciones de comprensión y logística.
+- Detección de habla inacabada o fragmentos cortados a mitad de pensamiento.
+- Uso de contexto conversacional: las frases previas informan el veredicto de la última frase.
+- Multilingüe en inglés, español, francés, alemán y portugués.
+- Ejecución local en navegador con onnxruntime-web y en app de escritorio, sin envío de texto a servidores.
+- Umbral operativo documentado: probabilidad conjunta de `question` + `request` mayor o igual a 0,5 se interpreta como "responder a esto".
+- No soporta tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Asistente de reuniones en vivo: alimentar el clasificador con la transcripción parcial de los últimos segundos y resaltar al usuario los turnos en los que se le está preguntando algo que debe contestar, con una latencia de 12 a 30 ms que permite reaccionar durante la conversación.
-- Generación de actas y resúmenes accionables: filtrar de la transcripción únicamente los turnos clasificados como `question` o `request` para construir una lista de preguntas abiertas y compromisos pendientes, descartando ruido social y enunciados.
-- Seguimiento de preguntas sin responder: combinar la clasificación por fragmento con un registro de turnos para detectar, en una reunión larga, qué preguntas no recibieron respuesta, ya que el modelo por sí solo no sabe si algo se contestó después.
-- Asistencia a personas no nativas o con dificultad auditiva: emitir un aviso visual discreto cuando el sistema detecta que el usuario ha sido interpelado, reduciendo la carga cognitiva de seguir una conversación en un idioma extranjero.
-- Análisis de calidad en atención al cliente: procesar transcripciones de llamadas o chats para medir cuántas preguntas del cliente quedaron sin atender, usando la clase `request` para capturar también peticiones formuladas sin interrogante.
-- Enrutado en asistentes de voz e IVR: decidir si el turno del usuario contiene una pregunta que requiere una respuesta del sistema o si es una aclaración, evitando respuestas innecesarias a preguntas retóricas.
-- Análisis de entrevistas y llamadas de ventas: extraer automáticamente las preguntas del entrevistador y las peticiones de información del cliente para evaluar la estructura de la conversación y el equilibrio de turnos.
-- Moderación de aulas y webinars: detectar en tiempo real cuándo un asistente formula una pregunta al ponente para encolarla o destacarla, manteniendo la clasificación en local cuando el contenido es sensible.
+- Detección de preguntas en reuniones en directo: el modelo se ejecuta en cada cambio del texto transcrito y señala cuándo el hablante ha terminado una pregunta que requiere respuesta, con 30 a 65 ms por comprobación en un worker de navegador.
+- Asistentes de actas y resúmenes de reunión: permite marcar automáticamente los turnos con preguntas abiertas para generar listas de acciones o preguntas pendientes de respuesta.
+- Subtitulado y transcripción accesible: resalta en tiempo real las interrogaciones en la interfaz, útil para personas con dificultades auditivas o en entornos ruidosos.
+- Aplicaciones de escritorio con privacidad estricta: al ejecutarse en local con ONNX int8, encaja en productos donde el texto de la reunión no puede salir del dispositivo por requisitos de cumplimiento.
+- Filtrado de ruido conversacional: descarta small talk, preguntas retóricas y fragmentos inacabados antes de activar módulos más costosos de respuesta o recuperación.
+- Sistemas de moderación y análisis de interacción: detecta peticiones de información en conversaciones multilingües para enrutarlas a un humano o a un asistente.
+- Integración web ligera: el modelo de 118 MB puede servirse junto a una aplicación web y ejecutarse con transformers.js sin infraestructura de GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 340 casos de prueba escritos de forma independiente, nunca usados para entrenamiento ni ajuste, evaluados a través del código del navegador con el modelo int8:
+Resultados del autor sobre 180 fragmentos de prueba escritos de forma independiente (363 finales de frase), evaluados a través del código de navegador con el modelo int8. La mitad se usó para seleccionar el modelo y se reporta sobre la otra mitad.
 
-| Idioma | Precisión | Muestras |
+| Metrica | Primera revision | Revision actual |
 |---|---|---|
-| Inglés | 97,5 % | 78/80 |
-| Español | 96,3 % | 77/80 |
-| Francés | 95,0 % | 57/60 |
-| Alemán | 96,7 % | 58/60 |
-| Portugués | 98,3 % | 59/60 |
-| Global | 96,8 % | 329/340 |
+| Veredicto correcto al final de frase, con contexto | 81,0 % | 95,3 % |
+| Preguntas detectadas | 80,8 % | 90,4 % |
+| Falsas alarmas | 18,9 % | 2,1 % |
+| Se dispara de nuevo en la frase posterior a una pregunta | 45,5 % | 0,0 % |
+| Frase inacabada tomada por pregunta | 29,6 % | 1,6 % |
+| Veredicto correcto sin puntuación ni mayúsculas | 75,8 % | 88,2 % |
+| 340 fragmentos individuales de la primera revision | 96,8 % | 96,5 % |
 
-| Métrica de latencia | Valor |
-|---|---|
-| Tiempo por comprobación (worker de navegador, wasm, una hebra) | 12 a 30 ms |
-
-No se han publicado resultados en benchmarks estándar de clasificación o razonamiento (MMLU, GLUE, SuperGLUE, HumanEval, GSM8K u otros) en la información disponible.
+Por idioma, veredicto correcto con contexto: inglés 97,6 %, español 94,8 %, francés 94,8 %, alemán 95,1 %, portugués 93,7 %. Velocidad: 30 a 65 ms por comprobación en un worker de navegador (wasm, un hilo).
 
 ## Requisitos de hardware
 
-- No requiere GPU: el modelo está pensado para ejecutarse en CPU, incluido el navegador, mediante el backend wasm de `onnxruntime-web`.
-- VRAM estimada para inferencia: 0 GB, al no necesitar acelerador gráfico. El fichero int8 ocupa 118 MB, de modo que el consumo de memoria en CPU es del orden de esas decenas o pocos cientos de megabytes contando el runtime.
-- GPU recomendadas: no aplica. Cualquier GPU con soporte de ONNX Runtime (CUDA, TensorRT, DirectML) podría usarse para reducir latencia, pero el modelo no la necesita y no se han publicado cifras en GPU.
-- Compatibilidad con GPU de consumo: irrelevante para el caso de uso objetivo; cabe incluso en dispositivos móviles y en navegadores de escritorio sin GPU dedicada.
-- Opciones de despliegue: `onnxruntime-web` (wasm) en navegador, `transformers.js`, ONNX Runtime en Python, C++, Java o C#. No procede desplegarlo con vLLM, TGI, Ollama o llama.cpp, ya que no es un modelo generativo con pesos GGUF.
-- Latencia y throughput: 12 a 30 ms por clasificación en un worker de navegador con wasm y una sola hebra. No se han publicado cifras de throughput agregado ni de latencia en servidor.
+- VRAM estimada: no aplica en el caso principal; el modelo corre en CPU mediante ONNX Runtime y onnxruntime-web.
+- Memoria: el fichero int8 ocupa 118 MB; el repositorio completo, 0,3 GB.
+- GPU recomendadas: no necesarias. Cualquier GPU compatible con CUDA puede acelerar ONNX Runtime, pero el diseño apunta a CPU.
+- Cabe en GPU de consumo: sí, sin problema, aunque no es el escenario previsto.
+- Despliegue: onnxruntime-web (navegador), ONNX Runtime (escritorio y servidor), transformers.js; también puede servirse como modelo ONNX genérico.
+- Latencia: 30 a 65 ms por comprobación en navegador con wasm y un solo hilo; no se documenta throughput en lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Andesprit/dictaria-question-classifier | Clasificación de preguntas en 6 clases | no disponible | 96 tokens | 96,8 % de precisión global en 340 casos propios | Apache 2.0 | Hugging Face, ONNX int8 |
-| ai-research-lab/bert-question-classifier | Clasificación de preguntas | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| ai-research-lab/bert-question-classifier-onnx | Clasificación de preguntas | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | Embeddings de frases multilingües (modelo base) | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Andesprit/dictaria-question-classifier | Aprox. 118 M (MiniLM-L12) | 96 tokens | Clasificacion de 6 clases para deteccion de preguntas | Apache 2.0 | Hugging Face, ONNX int8 |
+| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | Aprox. 118 M | 128 tokens | Embeddings de frases multilingues | Apache 2.0 | Hugging Face |
+| Modelos de clasificacion de intencion tipo BERT-base multilingue | Aprox. 178 M | 512 tokens | Clasificacion de intencion generica | Variable | Hugging Face |
 
-La única alternativa funcionalmente equivalente identificada en la búsqueda es la familia `ai-research-lab/bert-question-classifier`, de la que no se dispone de parámetros, contexto, licencia ni métricas. La comparación cuantitativa con ella no es posible con la información disponible. Conviene señalar que el modelo base es un modelo de embeddings, no un clasificador, por lo que no es sustituible directamente sin añadir y entrenar una cabeza de clasificación.
+La comparación directa con clasificadores de intención genéricos no está disponible en la información proporcionada, ya que no se han publicado métricas cruzadas. El modelo se distingue por su etiquetado específico de seis clases orientado a reuniones y por su empaquetado ONNX int8 para ejecución en navegador.
 
 ## Limitaciones y advertencias
 
-- Solo juzga el texto que recibe: no sabe si una pregunta ya fue respondida antes, ni mantiene estado entre fragmentos.
-- Entrenado sobre habla sintética, no sobre transcripciones reales. Los errores de reconocimiento automático de voz en reuniones reales pueden reducir la precisión por debajo de las cifras publicadas.
-- Solo se probaron los cinco idiomas declarados (inglés, español, francés, alemán y portugués). El comportamiento en cualquier otro idioma es desconocido.
-- Ventana de entrada muy corta (96 tokens). Se pierde el contexto anterior de la conversación y solo se analiza el último fragmento de habla, lo que puede provocar errores en preguntas que dependen de turnos previos.
-- Las etiquetas de entrenamiento fueron generadas por un modelo de IA, por lo que los sesgos y errores sistemáticos de ese etiquetador pueden haberse propagado al clasificador.
-- La regla "responder con probabilidad `question + request` >= 0,5" es una decisión de la aplicación, no del modelo; ajustar ese umbral cambia el equilibrio entre falsos positivos y falsos negativos y requiere validación propia.
-- El repositorio registra 0 descargas y 0 "likes" en el momento de la consulta: no hay validación independiente por parte de la comunidad ni historial de uso en producción.
-- Licencia Apache 2.0: permite uso comercial, modificación y redistribución, siempre que se conserve el aviso de copyright y la licencia. No impone restricciones de uso adicionales.
-- Es un modelo puramente discriminativo: no genera respuestas, no sigue instrucciones ni puede emplearse como chatbot.
+- La mayoría de los fallos son preguntas reales clasificadas como small talk o como retóricas.
+- No puede saber si un hablante está a punto de responder su propia pregunta.
+- El fichero int8 produce probabilidades ligeramente distintas en onnxruntime y onnxruntime-web en textos límite; las métricas reportadas provienen de onnxruntime-web.
+- Entrenado con habla sintética, no con transcripciones reales; los errores de reconocimiento de voz en reuniones reales pueden reducir la precisión.
+- Solo se probaron los cinco idiomas indicados; el rendimiento en otros idiomas no está validado.
+- La ventana de 96 tokens limita el contexto disponible a los últimos 94 tokens, insuficiente para conversaciones con referencias lejanas.
+- El umbral de 0,5 para `question` + `request` es una decisión de la aplicación Dictaria, no una calibración universal; otros usos pueden requerir ajuste.
+- Licencia Apache 2.0: permite uso comercial y modificación, con obligación de conservar avisos de licencia y atribución.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación externa independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Andesprit/dictaria-question-classifier
 - Modelo base: https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
-- Producto Dictaria (coach de reuniones, transcripción y notas): https://dictaria.andesprit.com/
-- Organización Andesprit en GitHub: https://github.com/Andesprit
-- Alternativa comparable, `ai-research-lab/bert-question-classifier`: https://huggingface.co/ai-research-lab/bert-question-classifier
-- Alternativa comparable en ONNX, `ai-research-lab/bert-question-classifier-onnx`: https://huggingface.co/ai-research-lab/bert-question-classifier-onnx
+- Repositorio de la primera revisión (commit `08d64712`): https://huggingface.co/Andesprit/dictaria-question-classifier/tree/08d64712
+- ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
+- Transformers.js: https://huggingface.co/docs/transformers.js

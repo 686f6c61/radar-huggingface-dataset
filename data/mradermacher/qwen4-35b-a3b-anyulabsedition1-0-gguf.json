@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF",
   "created_at": "2026-12-10T07:40:06.000Z",
-  "updated_at": "2026-12-10T08:03:23.000Z",
+  "updated_at": "2026-12-10T09:04:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

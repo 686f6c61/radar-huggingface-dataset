@@ -2,49 +2,50 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-176-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de tutoriales y flujos de trabajo de ComfyUI para postproducción de vídeo generado con Seedance 2.0. El autor, AI-KSK, publica la documentación en inglés de una cadena de dos grafos orientada a eliminar la marca de agua de los clips generados con Seedance 2.0, interpolar fotogramas y reescalar el resultado. El repositorio no contiene pesos, JSON de workflows ni imágenes de portada: solo el README con el tutorial y una tabla de parámetros extraída del grafo original.
+El repositorio AI-KSK/ksk-video-176-comfyui-workflows no contiene un modelo de IA en sentido estricto, sino un tutorial y una tabla de parametros asociada a una cadena de posproduccion de video implementada en ComfyUI. El autor, AI-KSK, documenta como eliminar la marca de agua de clips generados con Seedance 2.0 y como reescalarlos e interpolar sus fotogramas mediante dos grafos separados: uno basado en un removedor MiniMax construido sobre Wan 2.1 y otro que combina interpolacion GIMM y upscaling FlashVSR.
 
-El interés técnico reside en la combinación de herramientas: un removedor basado en los primeros trabajos de Wan 2.1 (etiquetado como "MiniMax remover"), una pasada de interpolación GIMM y un upscale con FlashVSR. El autor reporta que la marca de agua queda "casi eliminada" y que el resultado reescalado alcanza aproximadamente 2K tras aplicar una restricción de 960 píxeles. No se trata de un modelo entrenado específicamente para esta tarea, sino de un pipeline de postprocesado construido sobre componentes existentes.
+El proposito del repositorio es practico: ofrecer una receta reproducible para limpiar y aumentar la tasa de fotogramas de material generado por IA antes de su edicion final. El autor indica que el resultado reescalado alcanza aproximadamente 2K tras aplicar una restriccion de 960 pixeles, y que la marca de agua queda "casi eliminada" cuando se proporciona una mascara adecuada.
 
-Es relevante como referencia práctica para quien genere clips con Seedance 2.0 y necesite un flujo repetible de limpieza y mejora antes de edición, aunque su utilidad está acotada por la dependencia de máscaras manuales y por la naturaleza temprana del removedor.
+Es relevante para desarrolladores y creadores que trabajan con pipelines de video generativo y necesitan automatizar tareas de posproduccion en ComfyUI. Conviene subrayar que el repositorio no incluye pesos, JSON de los grafos ni checkpoints: solo el README con el tutorial y la tabla de parametros, mientras que los grafos se distribuyen a traves de la pagina de RunningHub y del lanzamiento del episodio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de workflows ComfyUI; no contiene modelo propio) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | en (documentación) |
+| Arquitectura | No aplica: repositorio de tutorial y flujos ComfyUI, no un modelo entrenado |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
 | Licencia | other |
-| Formato de pesos | No disponible (el repositorio no incluye pesos ni JSON) |
+| Formato de pesos | no disponible (el repositorio no incluye pesos ni JSON de los grafos) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define una arquitectura de red neuronal propia. Describe dos grafos de ComfyUI. El primero, "minimax remover 视频去水印", consta de 26 nodos e incluye `MaskToImage`, `WanVideoEncode`, `PreviewImage`, `VHS_VideoCombine`, `WanVideoMiniMaxRemoverEmbeds`, `LoadWanVideoT5TextEncoder`, `GrowMaskWithBlur` y `WanVideoVAELoader`; no contiene cadena de sampler UNET/CLIP/VAE, por lo que es un grafo de procesado o composición. El segundo, "视频补帧+放大", consta de 7 nodos: `GIMMVFI_interpolate`, `LayerUtility: ImageScaleByAspectRatio V2`, `DownloadAndLoadGIMMVFIModel`, `FlashVSRNode`, `VHS_LoadVideo`, `PreviewImage` y `VHS_VideoCombine`.
+No se trata de un modelo con arquitectura propia ni de un proceso de entrenamiento documentado. El repositorio describe dos grafos de ComfyUI. El primero, denominado "minimax remover 视频去水印", consta de 26 nodos e incluye componentes como `MaskToImage`, `WanVideoEncode`, `WanVideoMiniMaxRemoverEmbeds`, `LoadWanVideoT5TextEncoder`, `GrowMaskWithBlur` y `WanVideoVAELoader`; no contiene una cadena de muestreo UNET/CLIP/VAE al uso, sino que actua como grafo de procesamiento compuesto. El segundo grafo, "视频补帧+放大", consta de 7 nodos e integra `GIMMVFI_interpolate`, `DownloadAndLoadGIMMVFIModel`, `FlashVSRNode`, `LayerUtility: ImageScaleByAspectRatio V2`, `VHS_LoadVideo`, `PreviewImage` y `VHS_VideoCombine`.
 
-No se proporcionan datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO, porque el repositorio no entrena ningún modelo. El removedor se describe explícitamente como una build temprana de MiniMax/Wan 2.1, no como un removedor entrenado específicamente en 2026. La innovación práctica es la orquestación: encadenar un grafo de eliminación por máscara con un grafo de interpolación y reescalado.
+El autor senala que el removedor se apoya en una version temprana de MiniMax/Wan 2.1 y no en un modelo especificamente entrenado para eliminar marcas de agua en 2026. No se aportan datos sobre volumen de entrenamiento, composicion del dataset ni tecnicas de alineacion como RLHF o DPO, porque el repositorio no entrena ningun modelo: orquesta modelos de terceros dentro de ComfyUI.
 
 ## Capacidades
 
-- Eliminación de marcas de agua mediante enmascarado manual y prompt sobre la zona enmascarada.
-- Interpolación de fotogramas 2x para pasar de una fuente de 16 fps a 32 o 60 fps.
-- Re escalado 3x tras aplicar una restricción de 960 píxeles, con resultado reportado de aproximadamente 2K.
-- Encadenamiento de dos grafos separados: el clip limpio del primero alimenta el segundo.
-- Procesado por lotes repetible mediante grafos de ComfyUI, en lugar de corrección manual puntual.
-- No incluye detección automática de marcas de agua, tool calling, agentes, razonamiento multimodal ni capacidades de lenguaje.
+- Eliminacion de marcas de agua mediante mascara pintada manualmente y prompt sobre la region enmascarada.
+- Interpolacion de fotogramas 2x para pasar de una fuente de 16 fps a 32 o 60 fps.
+- Upscaling 3x tras aplicar una restriccion de 960 pixeles, con resultado aproximado de 2K.
+- Encadenamiento de dos grafos independientes: la salida limpia del primero alimenta el segundo.
+- Procesamiento por lotes reproducible a traves de ComfyUI, en lugar de correcciones manuales puntuales.
+- Congelado del primer fotograma cuando el clip lo requiere antes de aplicar la mascara.
+- No incluye deteccion automatica de marcas de agua, tool calling, agentes ni capacidades multilingues mas alla del ingles del tutorial.
 
 ## Casos de uso
 
-- Limpieza de clips propios generados con Seedance 2.0: se carga el clip, se congela el primer fotograma si es necesario, se pinta la máscara sobre la marca de agua, se escribe un prompt para la zona enmascarada y se ejecuta el grafo de 26 nodos.
-- Conversión de 16 fps a 32 fps para entregas que exigen esa tasa: se usa la interpolación 2x de GIMM sobre el clip ya limpio.
-- Conversión a 60 fps para contenido de movimiento rápido: misma pasada de interpolación, asumiendo el riesgo de smear en movimiento muy rápido u ocluido.
-- Re escalado a aproximadamente 2K para entrega: se aplica FlashVSR con restricción de 960 píxeles y factor 3x.
-- Estandarización de un pipeline de postproducción: los dos grafos se guardan como plantillas reutilizables en ComfyUI para procesar lotes de clips con los mismos parámetros.
-- Integración en un flujo de edición previo al montaje: el clip limpio, interpolado y reescalado se entrega al editor sin necesidad de retoques manuales de marca de agua.
-- Evaluación de la viabilidad de un removedor basado en Wan 2.1 temprano antes de invertir en una solución dedicada: el tutorial documenta los límites reales del enfoque por máscara.
+- Limpieza de clips generados con Seedance 2.0: se carga el clip, se pinta la mascara sobre la marca de agua de la esquina y se ejecuta el grafo MiniMax para obtener una version sin el distintivo antes del montaje.
+- Aumento de tasa de fotogramas para entrega a 32 o 60 fps: partiendo de una fuente de 16 fps, el nodo `GIMMVFI_interpolate` duplica los fotogramas y permite cumplir los requisitos de plataformas de video.
+- Reescale de material de baja resolucion: tras la restriccion de 960 pixeles, el nodo `FlashVSRNode` aplica un factor 3x y lleva el resultado a aproximadamente 2K para su publicacion.
+- Estandarizacion de pipelines de posproduccion: los dos grafos separados permiten reutilizar la misma cadena en distintos clips y evitar arreglos manuales repetidos.
+- Preparacion de material para edicion: el clip limpio y con mayor tasa de fotogramas se incorpora al editor sin artefactos visibles de marca de agua.
+- Prototipado de flujos ComfyUI: la tabla de nodos y parametros sirve como referencia para reconstruir los grafos o adaptarlos a otras fuentes de video.
+- Verificacion de calidad tras interpolacion: el nodo `PreviewImage` y `VHS_VideoCombine` permiten inspeccionar y exportar el resultado antes de integrarlo en el montaje final.
 
 ## Benchmarks y rendimiento
 
@@ -52,31 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio no publica requisitos ni pesos, por lo que no se puede calcular.
+- VRAM estimada: no disponible; el repositorio no publica requisitos ni pesos.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI con los nodos `WanVideo*`, `GIMMVFI_interpolate`, `FlashVSRNode` y `VHS_*`; los grafos también están disponibles en las páginas de RunningHub enlazadas.
-- Latencia y throughput: no disponibles.
+- Opciones de despliegue: ComfyUI con los nodos VideoHelperSuite (`VHS_LoadVideo`, `VHS_VideoCombine`), GIMM VFI, FlashVSR y los componentes WanVideo; los grafos se obtienen a traves de RunningHub o del lanzamiento del episodio.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo comparable con otros modelos de IA; es un conjunto de workflows de postproducción. Como alternativas funcionales dentro del ecosistema ComfyUI cabría citar otros pipelines de eliminación de marcas de agua, interpolación o upscale, pero no se dispone de datos de rendimiento en la información proporcionada para establecer una comparación rigurosa.
+No disponible. El repositorio no es un modelo comparable con otros modelos de lenguaje o vision, sino una receta de posproduccion sobre modelos de terceros (Wan 2.1 en su version temprana, GIMM y FlashVSR), y no se aportan datos de rendimiento que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El removedor requiere una máscara: no detecta marcas de agua de forma automática.
-- El modelo subyacente es una build temprana de MiniMax/Wan 2.1, no un removedor entrenado específicamente para esta tarea.
-- La interpolación no inventa detalle: el movimiento muy rápido u ocluido produce smear.
-- La cuota gratuita de Xiaoyunque (un clip al día, 15 s) y la ausencia de referencia facial limitan el material de origen.
-- La eliminación de marcas de agua solo es apropiada sobre material propio o con licencia para procesarlo; la herramienta no incorpora un modelo de derechos.
-- La licencia es "other" y no se detallan sus términos; conviene verificar las condiciones antes de un uso comercial.
-- El repositorio no incluye los JSON de los workflows ni los pesos: hay que obtenerlos a través del episodio o de RunningHub.
-- El tamaño del repositorio es de 0.0 GB y no contiene artefactos ejecutables, solo documentación.
+- El removedor exige una mascara manual: no detecta marcas de agua de forma automatica ni ciega.
+- El modelo subyacente es una version temprana de MiniMax/Wan 2.1, no un removedor entrenado especificamente para 2026.
+- La interpolacion no inventa detalle: el movimiento muy rapido u ocluido produce estelas y artefactos.
+- La cuota gratuita de Xiaoyunque (un clip al dia, 15 s) y la ausencia de referencia facial limitan el material de origen disponible.
+- La eliminacion de marcas de agua solo es apropiada sobre material propio o con licencia para procesarlo; la herramienta no incorpora un modelo de derechos.
+- La licencia es "other" y no se detallan condiciones de uso comercial; conviene revisar los terminos del autor antes de un uso en produccion.
+- El repositorio no incluye pesos ni JSON de los grafos, por lo que la reproducibilidad depende de RunningHub y del lanzamiento del episodio.
+- Los enlaces de RunningHub incluyen codigo de invitacion del autor y el README contiene enlaces de afiliado (88API) que pueden generar comisiones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-176-comfyui-workflows
-- RunningHub - 视频补帧+放大: https://www.runninghub.ai/post/2021549838894108674/?inviteCode=rh-v1111
-- RunningHub - minimax remover 视频去水印: https://www.runninghub.ai/post/2021475821034151938/?inviteCode=rh-v1111
 - Tutorial en YouTube: https://www.youtube.com/watch?v=yp0dcysS4XY
-- Original en Bilibili: https://www.bilibili.com/video/BV1REcbzdEdn
+- Video original en Bilibili: https://www.bilibili.com/video/BV1REcbzdEdn
+- RunningHub - 视频补帧+放大: https://www.runninghub.ai/post/2072999252441473024?inviteCode=rh-v1111
+- RunningHub - minimax remover 视频去水印: https://www.runninghub.ai/post/2072999251992682496?inviteCode=rh-v1111
+- ModelScope (espejo): https://modelscope.cn/models/Sunjian520/ksk-video-176-comfyui-workflows
+- Coleccion de modelos del autor en Quark: https://pan.quark.cn/s/20c6f6f8d87b
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

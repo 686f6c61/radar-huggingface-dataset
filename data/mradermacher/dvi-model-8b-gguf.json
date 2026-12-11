@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/DVI-MODEL-8B-GGUF",
+  "slug": "mradermacher-dvi-model-8b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/DVI-MODEL-8B-GGUF",
+  "created_at": "2026-12-11T09:53:48.000Z",
+  "updated_at": "2026-12-11T10:12:33.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:Clobax-Creator/DVI-MODEL-8B",
+    "base_model:quantized:Clobax-Creator/DVI-MODEL-8B",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 68146891520,
+  "storage_human": "68.1 GB",
+  "context_length": 32768,
+  "base_model": "Clobax-Creator/DVI-MODEL-8B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

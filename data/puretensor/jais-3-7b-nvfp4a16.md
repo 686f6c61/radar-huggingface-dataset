@@ -2,109 +2,110 @@
 
 ## Resumen
 
-Jais-3-7B-NVFP4A16 es una versión cuantizada del modelo Jais-3-7B de inception42, publicada por PureTensor. Se trata de un transformer decoder-only de aproximadamente 9.000 millones de parámetros (8.999.178.240 según los safetensors) especializado en árabe e inglés, que ha sido comprimido de BF16 a un esquema NVFP4A16 (pesos de 4 bits, activaciones de 16 bits) mediante GPTQ, reduciendo el tamaño del repositorio de 18 GB a 8 GB. El checkpoint se distribuye en formato compressed-tensors con soporte para vLLM y transformers.
+Jais-3-7B-NVFP4A16 es una cuantización de 4 bits del modelo Jais-3-7B, un LLM bilingüe árabe-inglés desarrollado originalmente por Inception (Grupo G42) y adaptado por el usuario puretensor. El checkpoint aplica cuantización de pesos NVFP4A16 (W4A16) mediante GPTQ y el formato `compressed-tensors`, reduciendo el tamaño del repositorio de 18 GB en BF16 a 8 GB sin recalibrar las activaciones, que permanecen en 16 bits. El objetivo es desplegar el modelo en GPUs con soporte de kernels FP4 nativos (arquitectura Blackwell) para duplicar el throughput de inferencia manteniendo una calidad prácticamente idéntica al modelo original.
 
-El modelo base Jais-3-7B es la tercera generación de la familia Jais, orientada a generación de texto conversacional y razonamiento en árabe. Esta versión cuantizada mantiene la plantilla de chat del modelo original, que exige un campo de razonamiento (etiquetas think) en los turnos del asistente. La relevancia de esta release radica en que demuestra una cuantización FP4 con pérdida de calidad mínima en árabe y matemáticas, y un incremento de throughput de aproximadamente 2x en vLLM sobre GPU Blackwell.
+El modelo base Jais-3-7B es un transformer decoder-only de aproximadamente 9.000 millones de parámetros (8.999.178.240 según los safetensors), entrenado específicamente para árabe e inglés. Esta versión cuantizada conserva las capacidades conversacionales del original, incluyendo su plantilla de chat con campo de razonamiento (`reasoning_content`), y está pensada para servir mediante vLLM con el kernel `MarlinNvFp4LinearKernel`.
 
-Es una release de prueba, no afiliada ni respaldada por los autores del modelo base, con licencia Apache-2.0. El calibrado se realizó con 2.048 muestras de chat (1.024 en árabe de `arbml/CIDAR` y 1.024 en inglés de `mlabonne/open-perfectblend`), y los benchmarks reportados muestran diferencias estadísticamente no significativas en ArabicMMLU y GSM8K respecto a BF16, y una caída de 0,79 puntos en MMLU inglés.
+La relevancia de esta ficha radica en que demuestra un caso práctico de cuantización FP4 con evaluación rigurosa: el autor publica comparativas pareadas (test de McNemar), divergencia KL por token y métricas de throughput real en vLLM, lo que permite evaluar con precisión el coste en calidad de pasar de BF16 a FP4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Jais-3, requiere `trust_remote_code`) |
+| Arquitectura | Transformer decoder-only (modelo base Jais-3-7B) |
 | Parametros totales | 8.999.178.240 (~9B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4A16 (pesos 4-bit E2M1, escala FP8 E4M3 por grupo de 16, escala FP32 por tensor); GPTQ `block_size` 128, `dampening_frac` 0.01, `actorder` static |
-| Idiomas soportados | arabe (ar), ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors con compressed-tensors `nvfp4-pack-quantized`; compatible con vLLM y transformers (+ `compressed-tensors`) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | NVFP4A16 (W4A16): valores 4-bit E2M1, escala FP8 E4M3 por grupo de 16, escala FP32 por tensor; GPTQ con block_size 128, dampening_frac 0.01, actorder static |
+| Idiomas soportados | Árabe (ar) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors con `compressed-tensors` (`nvfp4-pack-quantized`), custom_code |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de 36 bloques con capas `Linear` en todas ellas, según detalla la model card de la cuantización. La versión NVFP4A16 cuantiza únicamente los pesos de esas capas `Linear`; se mantienen en BF16 los embeddings de tokens, la cabeza de salida, todas las normalizaciones y todas las activaciones (esquema W4A16). El método de cuantización es GPTQ con orden de activación estático y calibración sobre 2.048 muestras de chat de hasta 2.048 tokens cada una, combinando instrucciones y respuestas en árabe (`arbml/CIDAR`) e inglés (`mlabonne/open-perfectblend`). Las herramientas empleadas fueron llm-compressor 0.15.0, compressed-tensors 0.20.1, transformers 5.21.0 y torch 2.14.1.
+El modelo base es un transformer decoder-only de 36 bloques con aproximadamente 9.000 millones de parámetros, diseñado por Inception para el árabe y el inglés. La cuantización se aplicó exclusivamente a los pesos de todas las capas `Linear` de los 36 bloques transformer; los embeddings de tokens, la cabeza de salida, todas las normas y todas las activaciones se mantienen en BF16. El método empleado es GPTQ con tamaño de bloque 128, fracción de amortiguamiento 0,01 y orden de activación estático.
 
-No se detalla en la información disponible la composición del dataset de preentrenamiento del modelo base, ni si hubo RLHF/DPO. La model card sí menciona que la plantilla de chat del modelo base requiere un campo de razonamiento (`reasoning_content`) en los turnos del asistente, y que para calibración y evaluación se pasó un `reasoning_content` vacío. La innovación técnica destacable es el uso de NVFP4 (formato FP4 con escala FP8 por grupo de 16 y escala FP32 por tensor), que permite servir el modelo con el kernel weight-only FP4 de vLLM (`MarlinNvFp4LinearKernel`) y obtener aproximadamente el doble de throughput que BF16.
+La calibración utilizó 2.048 muestras con formato de chat de hasta 2.048 tokens cada una: 1.024 pares instrucción-respuesta en árabe extraídos de las primeras filas de `arbml/CIDAR` y 1.024 muestras de `mlabonne/open-perfectblend`. Las herramientas empleadas fueron llm-compressor 0.15.0, compressed-tensors 0.20.1, transformers 5.21.0 y torch 2.14.1. La plantilla de chat del modelo base exige un campo de razonamiento en los turnos del asistente; durante la calibración y evaluación se pasó un `reasoning_content` vacío.
 
 ## Capacidades
 
-- Generación de texto conversacional en árabe e inglés, con plantilla de chat que incluye campo de razonamiento (etiquetas think).
-- Razonamiento y conocimiento factual evaluado en ArabicMMLU (68,38 de accuracy) y MMLU (72,75).
-- Razonamiento matemático evaluado en GSM8K (84,08 exact match).
-- Capacidad multilingüe limitada a árabe e inglés según los metadatos del modelo.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles; el pipeline es text-generation.
-- Modo thinking: la plantilla de chat del modelo base exige un campo de razonamiento en los turnos del asistente (etiquetas think).
+- Generación de texto conversacional en árabe e inglés.
+- Razonamiento y respuesta a preguntas de conocimiento general (evaluado en MMLU y ArabicMMLU).
+- Resolución de problemas matemáticos de varios pasos (evaluado en GSM8K con 84,08 de exact match).
+- Soporte de plantilla de chat con campo de razonamiento (`reasoning_content`), lo que permite un modo de pensamiento estructurado.
+- Capacidades bilingües con especial énfasis en árabe, incluyendo variedades dialectales presentes en el corpus de calibración (CIDAR).
+- Inferencia eficiente en GPUs Blackwell mediante kernels FP4 de vLLM.
+- No se documentan capacidades de tool calling, function calling, visión, audio ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Asistencia conversacional en árabe: el modelo puede gestionar diálogos multi-turno en árabe con calidad prácticamente idéntica a BF16 (ArabicMMLU 68,38 frente a 68,51), lo que lo hace adecuado para chatbots de atención al cliente en mercados arabófonos con requisitos de coste de serving reducidos.
-- Serving de alto throughput en producción: al ocupar 8 GB en disco frente a 18 GB de BF16 y ofrecer ~2,08x de throughput en vLLM con un solo stream, es adecuado para despliegues con muchas peticiones concurrentes sobre GPU Blackwell.
-- Razonamiento matemático en árabe e inglés: con GSM8K de 84,08 (frente a 85,60 en BF16), sirve para tutores o asistentes educativos que resuelvan problemas aritméticos paso a paso, siempre que se acepte una pérdida de ~1,5 puntos.
-- Evaluación comparativa de técnicas de cuantización: el checkpoint incluye métricas detalladas de KL divergence, perplejidad y tests pareados de McNemar, por lo que es útil como referencia para investigar el impacto de NVFP4 en modelos bilingües árabe-inglés.
-- Generación de contenido bilingüe árabe-inglés: para resúmenes, redacción y traducción informal entre ambos idiomas, aprovechando el calibrado mixto con datos de ambos idiomas.
-- Prototipado en estaciones de trabajo con GPU consumer de gama alta: el tamaño de 8 GB permite cargar el modelo en GPUs con 16-24 GB de VRAM (aunque la ganancia de velocidad requiere kernel FP4, típicamente en hardware Blackwell), facilitando experimentación local sin infraestructura de datacenter.
-- Despliegue en vLLM con API compatible OpenAI: mediante `vllm serve PureTensorAI/Jais-3-7B-NVFP4A16 --trust-remote-code`, integrándose en pipelines existentes de generación de texto.
+- **Atención al cliente en árabe**: el modelo puede gestionar conversaciones multi-turno en árabe estándar y dialectal, aprovechando su calibración con CIDAR y su plantilla de chat. Adecuado para entornos donde el coste por inferencia es crítico y se dispone de GPUs Blackwell.
+- **Generación de contenido bilingüe**: redacción de artículos, resúmenes y respuestas en árabe e inglés con una sola instancia del modelo, reduciendo la necesidad de mantener dos modelos separados.
+- **Asistente educativo de matemáticas**: con un 84,08 de exact match en GSM8K, puede resolver problemas aritméticos de varios pasos y explicar el razonamiento, útil en plataformas de tutoría.
+- **Despliegue de alto throughput en vLLM**: el checkpoint ofrece aproximadamente 2,08x de throughput frente a BF16 en flujo único y 8 concurrentes, y 1,86x con 32 concurrentes, lo que lo hace adecuado para servicios con alta concurrencia donde el coste de GPU es el factor limitante.
+- **Evaluación de conocimiento en árabe**: con 68,38 en ArabicMMLU, puede emplearse como base para sistemas de respuesta a preguntas sobre cultura, historia y ciencia en árabe.
+- **Prototipado en investigación de cuantización**: al publicar métricas de divergencia KL y tests pareados, sirve como referencia reproducible para estudiar el impacto de FP4 en modelos bilingües.
+- **Sistemas de chat con razonamiento explícito**: la plantilla de chat con `reasoning_content` permite separar el razonamiento interno de la respuesta final, útil en aplicaciones que requieren trazabilidad del proceso.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor de la cuantización, con BF16 como referencia y lm-evaluation-harness 0.4.13 (sin plantilla de chat, GSM8K flexible-extract):
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
 | Benchmark | BF16 | Este checkpoint | Cambio | Test pareado |
 |---|---:|---:|---:|---|
 | ArabicMMLU, accuracy (14.455 preguntas) | 68,51 | 68,38 | -0,13 | 565 perdidas, 546 ganadas, p = 0,59 |
 | GSM8K, exact match (1.319 problemas) | 85,60 | 84,08 | -1,52 | 70 perdidas, 50 ganadas, p = 0,08 |
 | MMLU, accuracy (14.042 preguntas) | 73,54 | 72,75 | -0,79 | 465 perdidas, 353 ganadas, p = 1e-4 |
-| WikiText-2 perplexity (131.072 tokens) | 10,13 | 10,42 | +0,29 | |
+| WikiText-2 perplexity (131.072 tokens) | 10,13 | 10,42 | +0,29 | — |
 
-Divergencia KL respecto a BF16 (teacher-forced, ventanas de 1.024 tokens):
+Divergencia KL respecto a BF16:
 
 | Texto | Tokens | KL media | KL percentil 99 | Mismo token top que BF16 |
 |---|---:|---:|---:|---:|
-| WikiText-2 test (ingles) | 131.072 | 0,038 | 0,33 | 90,4% |
-| Chat (`HuggingFaceH4/ultrachat_200k`, test_sft, 256 conversaciones, ingles) | 238.748 | 0,076 | 1,11 | 91,3% |
-| Arabe (`arbml/CIDAR`, 256 pares desde la fila 9.000) | 64.040 | 0,057 | 0,71 | 90,8% |
+| WikiText-2 test (inglés) | 131.072 | 0,038 | 0,33 | 90,4% |
+| Chat (`ultrachat_200k`, inglés) | 238.748 | 0,076 | 1,11 | 91,3% |
+| Árabe (`arbml/CIDAR`) | 64.040 | 0,057 | 0,71 | 90,8% |
 
-Rendimiento en vLLM 0.34.0 sobre una GPU Blackwell (compute capability 12.0) con `MarlinNvFp4LinearKernel`, generaciones greedy de 256 tokens:
+Rendimiento en vLLM 0.34.0 sobre una GPU Blackwell (compute capability 12.0) con `MarlinNvFp4LinearKernel`:
 
 | Métrica | BF16 | Este checkpoint |
 |---|---:|---:|
-| GSM8K via completions API (flexible-extract) | 85,44 | 84,23 |
-| Throughput, single stream | 1,00x | 2,08x |
+| GSM8K vía API de completions | 85,44 | 84,23 |
+| Throughput, flujo único | 1,00x | 2,08x |
 | Throughput, 8 concurrentes | 1,00x | 2,08x |
 | Throughput, 32 concurrentes | 1,00x | 1,86x |
 
+Los benchmarks se ejecutaron con lm-evaluation-harness 0.4.13, configuraciones por defecto de `arabicmmlu`, `mmlu` y `gsm8k`, sin plantilla de chat y con extracción flexible en GSM8K.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 8,0 GB en disco; en vLLM con kernel FP4 se mantienen los pesos empaquetados en 4 bits, por lo que se estima un uso de VRAM en torno a 8-10 GB más overhead de KV cache (no confirmado explícitamente en la información disponible). En transformers los pesos se expanden a 16 bits al cargar, por lo que la VRAM requerida se aproxima a la de BF16 (~18 GB).
-- GPU recomendadas: NVIDIA Blackwell (compute capability 12.0) para aprovechar el kernel weight-only FP4 de vLLM; en otras arquitecturas la ganancia de velocidad no está garantizada según la model card.
-- Cabe en GPU consumer: sí en términos de tamaño de pesos (8 GB), pero la aceleración FP4 requiere hardware Blackwell; en GPUs consumer no Blackwell el modelo cargaría en transformers expandido a 16 bits.
-- Opciones de despliegue: vLLM (`vllm serve PureTensorAI/Jais-3-7B-NVFP4A16 --trust-remote-code`) y transformers con `pip install compressed-tensors` y `trust_remote_code=True`. No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: ~2,08x frente a BF16 en single stream y 8 concurrentes, y 1,86x con 32 concurrentes, medido con generaciones greedy fijas de 256 tokens; los valores variarán en otro hardware.
+- **VRAM estimada para inferencia**: el repositorio ocupa 8,0 GB en disco; en vLLM con kernel FP4 los pesos se mantienen en 4 bits, por lo que se estima un uso de VRAM en torno a 8-10 GB para pesos más overhead de activaciones y caché KV.
+- **GPU recomendadas**: NVIDIA Blackwell (compute capability 12.0) para aprovechar el kernel `MarlinNvFp4LinearKernel` de vLLM; sin soporte FP4 nativo, el rendimiento no mejora respecto a BF16.
+- **Consumer GPU**: no se dispone de datos de funcionamiento en GPUs de consumo; el autor solo reporta pruebas en una estación de trabajo Blackwell. En GPUs sin soporte FP4, el modelo se expande a 16 bits en Transformers y requiere aproximadamente 18 GB.
+- **Opciones de despliegue**: vLLM 0.34.0 (recomendado, con `--trust-remote-code`); Transformers 5.21.0 con `compressed-tensors` (sin ganancia de velocidad, solo ahorro de disco).
+- **Latencia y throughput**: 2,08x en flujo único y 8 concurrentes, 1,86x con 32 concurrentes, con generaciones greedy de 256 tokens fijos; los valores variarán en otro hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| puretensor/Jais-3-7B-NVFP4A16 | ~9B | no disponible | Apache-2.0 | safetensors NVFP4A16 | Cuantizado W4A16, foco arabe/ingles, ~2x throughput en vLLM Blackwell |
-| inception42/Jais-3-7B (BF16) | ~9B | no disponible | Apache-2.0 | safetensors BF16 | Modelo base sin cuantizar; 18 GB; referencia de calidad |
-| Otros modelos arabes de ~7-9B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| Jais-3-7B-NVFP4A16 | ~9B | no disponible | Apache 2.0 | safetensors NVFP4A16 | Cuantizado W4A16, bilingüe ar/en |
+| inception42/Jais-3-7B (BF16) | ~9B | no disponible | Apache 2.0 | safetensors BF16 | Modelo base, 18 GB, referencia de calidad |
+| Alternativas de 7-9B bilingües árabe-inglés | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
-No se han proporcionado datos de benchmarks de otros modelos comparables en la información disponible, por lo que la comparativa se limita al modelo base y a la ausencia de alternativas documentadas.
+No se han proporcionado datos de benchmarks de modelos alternativos en la información disponible para establecer una comparación cuantitativa adicional.
 
 ## Limitaciones y advertencias
 
-- En transformers los pesos se expanden a 16 bits al cargar, por lo que el ahorro es solo de disco y descarga; la ganancia de velocidad requiere un motor con kernel FP4, como vLLM.
-- Una sola tirada de calibración, sin semillas repetidas; no se ejecutaron evaluaciones de seguridad, dialectos ni contexto largo sobre el modelo cuantizado.
-- El autor advierte que las puntuaciones de benchmark pueden moverse uno o dos puntos entre tiradas de calibración de la misma receta; la caída de MMLU es real para este fichero pero pequeña.
-- Mantener el comportamiento por defecto del tokenizer: todo el texto de calibración y los benchmarks comienzan con el token de inicio de texto que el tokenizer del modelo añade por defecto. El modelo de 0,9B de la misma familia, cuyo tokenizer no lo añade, falló completamente sin ese token al cuantizarse igual; este checkpoint no se ha probado sin él.
-- Riesgo de alucinación: no evaluado en la información disponible; aplicable el riesgo habitual de los modelos de lenguaje.
-- Sesgos conocidos: no documentados en la información disponible.
-- Limitaciones de idioma: solo árabe e inglés según los metadatos.
-- Restricciones de licencia: Apache-2.0, igual que el modelo base; la release no está afiliada ni respaldada por los autores del modelo original.
-- Es una release de prueba ("test release"), no un artefacto validado para producción a gran escala.
+- En Transformers los pesos se expanden a 16 bits al cargar, por lo que la única ventaja es el ahorro de disco y descarga; la ganancia de velocidad requiere un motor con kernel FP4, como vLLM.
+- Una sola tirada de calibración, sin semillas repetidas; no se ejecutaron evaluaciones de seguridad, dialecto ni contexto largo sobre el modelo cuantizado.
+- El autor advierte que las puntuaciones de benchmark pueden variar uno o dos puntos entre tiradas de calibración de la misma receta; la diferencia en MMLU es real para este archivo pero pequeña.
+- La calibración y evaluación árabe comparten familia de dataset con los datos de calibración (aunque con filas distintas), lo que puede inflar ligeramente las métricas de divergencia KL en árabe y chat.
+- Es una versión de prueba no afiliada ni respaldada por los autores del modelo base.
+- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones específicas de sesgo.
+- El modelo está limitado a árabe e inglés; no se garantiza un comportamiento correcto en otros idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el checkpoint cuantizado.
+- Es necesario mantener el comportamiento por defecto del tokenizador: todo el texto de calibración y los benchmarks comienzan con el token de inicio de texto que el tokenizador añade por defecto.
 
 ## Enlaces
 
@@ -113,7 +114,7 @@ No se han proporcionado datos de benchmarks de otros modelos comparables en la i
 - Dataset de calibración árabe: https://huggingface.co/datasets/arbml/CIDAR
 - Dataset de calibración inglés: https://huggingface.co/datasets/mlabonne/open-perfectblend
 - Dataset de chat para KL: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
-- Herramienta de cuantización: https://github.com/vllm-project/llm-compressor
-- compressed-tensors: https://github.com/neuralmagic/compressed-tensors
+- Herramienta de cuantización llm-compressor: https://github.com/vllm-project/llm-compressor
+- Formato compressed-tensors: https://github.com/neuralmagic/compressed-tensors
 - vLLM: https://github.com/vllm-project/vllm
 - lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness

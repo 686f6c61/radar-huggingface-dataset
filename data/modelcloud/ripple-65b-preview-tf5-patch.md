@@ -2,77 +2,82 @@
 
 ## Resumen
 
-Ripple-65B-Preview-tf5-patch es un parche de compatibilidad, no un modelo de pesos. Lo publica ModelCloud para reparar el codigo personalizado (`modeling_ricursive.py`) del checkpoint `ricursiveAI/Ripple-65B-Preview`, un modelo de 65.000 millones de parametros cuya implementacion se escribio contra la API de cache de Transformers 4.x. Bajo Transformers 5.x, el metodo `generate()` falla ya en el prefill, y los lotes con padding y las generaciones que superan la ventana deslizante producen resultados incorrectos o directamente un error en tiempo de ejecucion.
+Ripple-65B-Preview-tf5-patch es un parche de compatibilidad, no un modelo completo. Lo publica ModelCloud para adaptar el código personalizado del modelo Ripple-65B-Preview (de ricursiveAI) a la API de caché de Transformers 5.x. El repositorio contiene únicamente el fichero `modeling_ricursive.py` corregido y un `PATCH.diff`; no incluye pesos, y debe usarse junto con el checkpoint original de `ricursiveAI/Ripple-65B-Preview`.
 
-El repositorio distribuye unicamente el fichero corregido y el diff unificado; no contiene pesos. Se aplica sobre el checkpoint original copiando `modeling_ricursive.py` o aplicando `PATCH.diff`, y se carga con `AutoModelForCausalLM.from_pretrained(..., trust_remote_code=True)`. La licencia declarada es Apache 2.0.
+El problema que resuelve es concreto: el código remoto original se escribió contra la API de caché de Transformers 4.x y, bajo Transformers 5.x, fallaba en el propio prefill de `generate()`, decodificaba de forma incorrecta en lotes con padding y se rompía al generar secuencias más largas que la ventana deslizante (`sliding_window`). El parche corrige la gestión de máscaras causales, `position_ids`, la ventana deslizante sobre caché híbrida y la inyección de `GenerationMixin`.
 
-Su relevancia es practica: sin este parche, el modelo upstream es inutilizable en el stack actual de Transformers. La ficha describe, por tanto, el parche y el modelo al que da soporte, indicando de forma explicita que muchos datos del modelo base no estan disponibles en la informacion proporcionada.
+Por tanto, esta ficha describe el parche y, de forma indirecta, el modelo al que acompaña (Ripple-65B-Preview, de 65B parámetros según su nombre). No hay información disponible sobre arquitectura interna, datos de entrenamiento ni benchmarks en la documentación proporcionada. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer con atencion hibrida (capas de ventana deslizante y de atencion completa); implementacion personalizada `RicursiveForCausalLM` |
-| Parametros totales | 65B (segun el nombre del checkpoint; no confirmado en la model card) |
+| Arquitectura | no disponible (el modelo base se denomina "ricursive"; el parche menciona capas de atención deslizante e híbridas, RoPE y MLP) |
+| Parametros totales | 65B (según el nombre del modelo base; no confirmado en la documentación) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible; existe un parametro `sliding_window` configurable en la implementacion |
+| Longitud de contexto | no disponible (existe un parámetro `sliding_window` configurable) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible en este repositorio (no contiene pesos); el checkpoint original se distribuye presumiblemente en safetensors, sin confirmar |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (el repositorio del parche no contiene pesos; el checkpoint original se carga vía `transformers` con `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe la implementacion, no el entrenamiento. El modelo base es un transformer causal con cache hibrida: las capas de ventana deslizante retienen como maximo `sliding_window` claves, mientras que las capas de atencion completa mantienen el historial creciente. La mascara causal se construye una vez por forward y se comparte entre capas, lo que obliga a recortarla segun el numero de claves que retiene cada capa. El calculo de posiciones usa RoPE, con `position_ids` derivados del `cache_position` y del padding.
+La información disponible no describe la arquitectura del modelo base más allá de los detalles que revela el parche: usa RoPE (se mencionan fases RoPE y `position_ids`), atención con caché híbrida (capas de atención deslizante que retienen como máximo `sliding_window` claves y capas de atención completa que crecen indefinidamente), embeddings atados (`tied embeddings`), cabezas de proyección con soporte de tensor parallelism y una MLP con chunking por filas para acotar la memoria de activaciones en prefill. El nombre "ricursive" sugiere una arquitectura propia del autor original, pero no se detalla.
 
-No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, RLHF, DPO ni innovaciones de decodificacion. El parche corrige siete defectos concretos: eje espurio en el prefill (`input_ids[:, None]`), mascara de decodificacion totalmente enmascarada y con valor `1.0` en lugar de `0.0` para claves visibles, `position_ids` que ignoran el padding, anclaje incorrecto de la ventana deslizante tras la expulsion por la izquierda, desajuste de forma de la mascara al superar la ventana, `position_ids` que quedan en CPU y ausencia de `GenerationMixin` en la clase de codigo remoto. La validacion indica que `generate()` funciona en Transformers 5.22.1, que la generacion con y sin cache es bit a bit identica (incluida la ruta de expulsion), que los lotes con padding por la izquierda decodifican igual que sin padding y que el resultado coincide con un parche de referencia independiente. El parche es retrocompatible con Transformers 4.x.
+El parche en sí no entrena nada: modifica el código de inferencia y entrenamiento para que funcione con Transformers 4.x y 5.x. Entre los cambios técnicos destacan la reconstrucción de `cache_position` cuando falta, la derivación de `position_ids` por fila a partir de la máscara de padding, la corrección de la máscara causal (0.0 para claves visibles, `finfo.min` para el resto), el anclaje de la ventana deslizante a la primera clave que aún conserva la caché, la herencia explícita de `GenerationMixin`, el soporte de gradient checkpointing con gradientes de value-residual y el uso de `logits_to_keep` para limitar la entrada de la LM head durante inferencia. No hay datos sobre tokens de entrenamiento, composición del dataset ni RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante `generate()` una vez aplicado el parche.
-- Decodificacion con cache hibrida (ventana deslizante y atencion completa) y generacion por encima de `sliding_window`.
-- Procesamiento de lotes con padding por la izquierda con resultados equivalentes a la generacion individual.
-- Compatibilidad con la API de Transformers 5.x y 4.x.
-- Tool calling, function calling, modo thinking, vision, audio, agentes y capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto autoregresiva mediante `generate()` de Transformers, con soporte de decodificación con y sin caché.
+- Decodificación por lotes con padding izquierdo, con resultados bit-idénticos a la generación sin padding según la validación del autor.
+- Generación más allá de la ventana deslizante, incluyendo la ruta de evicción de la caché híbrida.
+- Decodificación asistida (assisted decoding) preservada tras la ventana en Transformers 4.
+- Prompts basados solo en embeddings (`inputs_embeds`) y bloques de tokens nuevos en generación con caché.
+- Entrenamiento con gradient checkpointing y embeddings atados compatibles con Transformers 4 y 5.
+- Soporte de tensor parallelism en las cabezas de atención (anchuras de proyección locales).
+- Devolución opcional de pesos de atención sin alterar la salida de SDPA.
+- No hay información disponible sobre tool calling, capacidades de agente, multilingüismo, visión, audio ni modos de razonamiento explícito.
 
 ## Casos de uso
 
-- Migracion de pipelines existentes a Transformers 5.x: aplicar el parche permite seguir usando el checkpoint Ripple-65B-Preview sin reescribir el codigo de inferencia ni fijar una version antigua de la libreria.
-- Servicio de generacion de texto en produccion: con `generate()` operativo en Transformers 5.22.1, el modelo puede desplegarse detras de una API interna de completado, siempre que se valide el checkpoint base.
-- Inferencia por lotes con padding: el parche garantiza que las peticiones agrupadas con padding por la izquierda decodifican igual que las individuales, lo que habilita servidores con batching dinamico.
-- Conversaciones y documentos largos: la correccion de la ventana deslizante y de la expulsion de claves permite generar mas alla de `sliding_window` sin el `RuntimeError` de desajuste de formas.
-- Evaluacion y benchmarking del modelo base: al ser la generacion con y sin cache bit a bit identica, el parche sirve como base fiable para medir calidad y latencia del checkpoint original.
-- Integracion en entornos con GPU y CPU mixtas: la correccion del traslado de `position_ids` al dispositivo del modelo evita el fallo `mat2 is on cpu` cuando el prompt se prepara en CPU.
-- Auditoria de codigo remoto: el diff unificado documenta los siete fallos y sus correcciones, util para equipos que mantienen forks del codigo de modelado.
+- Migración de pipelines existentes a Transformers 5.x: equipos que ya sirven Ripple-65B-Preview con Transformers 4.x pueden aplicar el parche y actualizar la librería sin reescribir el código remoto del modelo.
+- Servicio de inferencia con lotes y padding: el parche corrige la decodificación de lotes con padding izquierdo, lo que permite agrupar peticiones de distinta longitud en un mismo batch sin degradar la calidad de las filas cortas.
+- Generación de documentos largos: al corregir la ventana deslizante y la evicción de la caché híbrida, se pueden producir secuencias que superen `sliding_window` sin el `RuntimeError` de tamaños de máscara.
+- Fine-tuning del modelo base: el parche implementa gradient checkpointing con gradientes de value-residual y embeddings atados, lo que reduce el coste de memoria en entrenamiento.
+- Despliegue en tensor parallel: las cabezas de atención usan anchuras de proyección locales, lo que facilita repartir el modelo de 65B entre varias GPU.
+- Evaluación y depuración de modelos con código remoto: la validación bit-idéntica entre rutas con caché y sin caché, y entre lotes con padding y sin él, sirve como base para tests de regresión en integraciones con `trust_remote_code=True`.
+- Integración en entornos con decodificación asistida: el parche conserva la decodificación asistida tras la ventana en Transformers 4, útil en pipelines de baja latencia con modelos draft.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion reportada es funcional (correccion en Transformers 5.22.1, equivalencia bit a bit entre rutas con y sin cache, con padding y sin padding, y frente a un parche de referencia independiente), sin metricas de calidad, latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La única validación reportada por el autor es funcional, no de calidad: `generate()` funciona bajo Transformers 5.22.2; la generación con y sin caché es bit-idéntica, incluida la ruta de evicción tras `sliding_window`; los lotes con padding izquierdo decodifican de forma bit-idéntica a las mismas filas sin padding; y la implementación parcheada es bit-idéntica a un parche de referencia independiente en logits de prefill, decodificación, rutas con padding y sin caché.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Para un modelo de 65B, en FP16 serian necesarios del orden de 130 GB de pesos, cifra estimada a partir del tamano y no confirmada en la informacion proporcionada.
-- GPU recomendadas: no disponible en la informacion; por tamano, el checkpoint base requeriria configuraciones multi-GPU (A100/H100) o cuantizacion, sin datos confirmados.
-- Compatibilidad con GPU de consumo: no disponible; no se confirma que quepa en ninguna RTX.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la via documentada. vLLM, llama.cpp, Ollama o TGI no estan confirmados y, al tratarse de codigo personalizado, requeririan adaptacion.
+- VRAM estimada: no disponible. Con 65B parámetros, la inferencia en FP16 requeriría del orden de 130 GB de pesos, cifra que se deduce del tamaño y no de documentación del modelo; no hay datos de cuantización publicados.
+- GPU recomendadas: no disponible en la documentación. Por tamaño, un modelo de 65B excede la memoria de una RTX 4090 (24 GB) en cualquier precisión razonable sin cuantización agresiva u offloading.
+- Compatibilidad con GPU de consumo: no confirmada; no hay información sobre cuantizaciones GGUF ni soporte en llama.cpp u Ollama.
+- Opciones de despliegue: carga vía `transformers` con `AutoModelForCausalLM.from_pretrained(..., trust_remote_code=True)`; el parche menciona tensor parallelism y decodificación asistida, pero no documenta integración con vLLM, TGI ni otros servidores.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento del checkpoint base que permitan una comparacion con alternativas de 65B.
+No disponible. La documentación no identifica modelos comparables de la misma familia ni ofrece datos de rendimiento que permitan una comparación rigurosa. El propio repositorio es un parche de compatibilidad, no un modelo independiente, por lo que su comparación natural es con el código original de `ricursiveAI/Ripple-65B-Preview`, que corrige.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos: es solo un parche y debe combinarse con el checkpoint `ricursiveAI/Ripple-65B-Preview`.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor del modelo; conviene auditar el fichero parcheado antes de usarlo en produccion.
-- La validacion se limita a Transformers 5.22.1; otras versiones de la rama 5.x no estan verificadas.
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni calidad del modelo base.
-- No se confirman datos de entrenamiento, cuantizaciones soportadas ni formato de pesos del checkpoint original.
-- Aunque la licencia declarada es Apache 2.0, no se detallan las condiciones de los pesos originales; conviene revisar la licencia del repositorio upstream antes de un uso comercial.
-- El modelo base, de 65B, exige recursos de hardware elevados; no se dispone de estimaciones confirmadas de VRAM ni de despliegue en GPU de consumo.
+- El repositorio no contiene pesos: es solo un parche. Sin el checkpoint original de `ricursiveAI/Ripple-65B-Preview` no sirve para inferencia.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código Python arbitrario del repositorio; conviene auditar el fichero antes de usarlo en producción.
+- La validación reportada es del propio autor y se limita a una versión concreta (Transformers 5.22.2) y a pruebas de equivalencia funcional, no a evaluaciones de calidad del modelo.
+- No hay información sobre sesgos, riesgo de alucinación, limitaciones idiomáticas ni comportamiento del modelo base.
+- Aunque la licencia declarada es Apache 2.0, esta se aplica al parche; la licencia y condiciones del checkpoint original deben verificarse por separado en su repositorio.
+- El parche modifica rutas de entrenamiento (gradient checkpointing, embeddings atados); no hay datos publicados sobre su estabilidad en entrenamientos largos.
+- No hay información sobre cuantización, por lo que el despliegue en hardware limitado queda sin guía documentada.
 
 ## Enlaces
 
 - Repositorio del parche: https://huggingface.co/ModelCloud/Ripple-65B-Preview-tf5-patch
-- Checkpoint original: https://huggingface.co/ricursiveAI/Ripple-65B-Preview
-- Paper, blog, repositorio de codigo o demo: no disponible en la informacion proporcionada.
+- Modelo base: https://huggingface.co/ricursiveAI/Ripple-65B-Preview

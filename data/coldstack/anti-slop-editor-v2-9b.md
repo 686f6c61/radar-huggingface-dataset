@@ -2,121 +2,123 @@
 
 ## Resumen
 
-`anti-slop-editor-v2-9b` es un adaptador LoRA de tipo ColdCartridge publicado por Coldstack para el modelo base Qwen/Qwen3.5-9B. Su funcion no es la generacion generalista, sino la reescritura de borradores generados por IA para eliminar los llamados "AI tells" (giros cliche, plantillas, guiones largos, aperturas formulaicas) y convertirlos en prosa clara de registro cotidiano en ingles. Se distribuye como un unico fichero GGUF de 64,5 MB con 304 tensores y rango 16, pensado para cargarse sobre el modelo base alli donde este se ejecute.
+`anti-slop-editor-v2-9b` es un adaptador LoRA de tipo GGUF (formato "ColdCartridge") desarrollado por Coldstack sobre el modelo base `Qwen/Qwen3.5-9B`. Su proposito es reescribir borradores generados por IA, cargados de cliches y de estructuras formulaicas, en prosa clara y de registro cotidiano, con especial enfasis en eliminar lo que el autor denomina "AI tells" (marcadores tipicos de texto generado por maquina). El adaptador pesa 64,5 MB, tiene rango 16 y se distribuye bajo licencia Apache-2.0.
 
-El modelo cubre varios registros de escritura (correo laboral, Slack, redes sociales, ensayo) y aplica bloqueos explicitos: cero guiones largos, cero cliches de IA, bloqueo de backticks en codigo en linea y bloqueo de calificadores cientificos. Es relevante para equipos que producen texto asistido por IA a escala y necesitan que la salida no suene a maquina, manteniendo los hechos y las cifras intactos.
+El modelo resuelve un problema acotado pero muy concreto: la edicion y reescritura de textos en ingles para registros de email laboral, Slack, redes sociales y ensayos. No aspira a ser un modelo generalista, sino una "cartridge" intercambiable que se monta sobre Qwen3.5-9B y hereda sus capacidades, anadiendo un comportamiento de edicion muy especifico: cero em dashes, bloqueo de calificadores cientificos, bloqueo de backticks de codigo en linea y eliminacion de preambulos.
 
-La licencia es Apache-2.0 con la etiqueta `commercial_safe: true`, y el autor declara certificacion de evaluacion propia (`coldstack-certified`) y un escaneo de seguridad estatico limpio. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el dato de parametros en safetensors (32.243.712) corresponde al adaptador, no al modelo base de 9B.
+Es relevante en el contexto actual de saturacion de contenido generado por IA, donde la deteccion de "slop" se ha convertido en un criterio de calidad editorial. El autor publica una certificacion de evaluacion firmada (`coldstack-certified`) y resultados en el benchmark `hgaddipati1118/slop-index`, donde el adaptador ocupa la primera posicion de 91 modelos evaluados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | LoRA (rank 16) sobre transformer Qwen3.5-9B |
-| Parametros totales | 32.243.712 (adaptador); modelo base Qwen3.5-9B |
+| Parametros totales | 32.243.712 (adaptador; el modelo base Qwen3.5-9B no se incluye en el repo) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base) |
-| Tipos de cuantizacion | GGUF (adaptador); cuantizaciones del base no especificadas |
-| Idiomas soportados | en |
-| Licencia | Apache-2.0 (`commercial_safe: true`) |
-| Formato de pesos | GGUF (`anti-slop-editor-v2-9b.adapter.gguf`, 64.508.320 bytes, 304 tensores, 5 claves de metadatos) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-9B) |
+| Tipos de cuantizacion | GGUF (adaptador); el modelo base se ejecuta en Q4_K_M segun la model card |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 (commercial_safe: true) |
+| Formato de pesos | GGUF (adaptador); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA de rango 16 acoplado al modelo Qwen3.5-9B, empaquetado en formato GGUF para su uso con llama.cpp o con el servidor propietario `cold-serve`. El bundle firmado (`anti-slop-editor-v2-9b.cold.tar.gz`, 59.010.863 bytes) incluye manifiesto y revision, y el base esta fijado por `base_sha256` (`03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8`), lo que permite verificar que el adaptador se aplica sobre la revision exacta del modelo base.
+El adaptador es un LoRA de rango 16 con 304 tensores y 5 claves de metadatos, empaquetado como GGUF de 64.508.320 bytes. Se monta sobre `Qwen/Qwen3.5-9B`, cuyo SHA-256 esta fijado (`03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8`), lo que garantiza reproducibilidad sobre una revision concreta del modelo base. El bundle firmado (`anti-slop-editor-v2-9b.cold.tar.gz`) incluye manifiesto con revision fija y se distribuye con escaneo de seguridad estatico en estado CLEAN (0 hallazgos).
 
-No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. El autor si documenta el uso de un arnes de evaluacion propio (`eval_anti_slop_v2.py`) con conjuntos sellados de pasajes (`heldout_pairs`, 46 pasajes) y semillas fijas (`seed=42`, `seed=1042`), asi como un conjunto de objetivos de entrenamiento (`train_targets.jsonl`) que afecta a la reproducibilidad de una de las compuertas (ver limitaciones). La innovacion principal es la definicion de compuertas deterministas de estilo (9 gates) que el adaptador debe superar: bloqueo de backticks, bloqueo de calificadores cientificos, cero guiones largos, cero cliches, ausencia de preambulo y control de ritmo de frase.
+Los datos de entrenamiento no se detallan en la informacion disponible (numero de tokens, composicion del dataset, uso de RLHF/DPO). La model card menciona un corpus de entrenamiento referenciado como `--train-corpus` en el script de evaluacion (`benchmarks/anti-slop-eval/train_targets.jsonl`), pero no se especifica su tamano ni procedencia. El adaptador se evalua contra 46 pasajes de prosa moderna con licencia abierta no vistos durante el entrenamiento (`heldout_pairs`), lo que sugiere un diseno orientado a generalizacion sobre estilos de escritura contemporaneos.
+
+La innovacion tecnica principal no esta en la arquitectura sino en el formato de distribucion ("ColdCartridge") y en el conjunto de compuertas de evaluacion: seis compuertas en v1 y nueve en v2, que verifican bloqueo de em dashes, ausencia de cliches de IA, bloqueo de backticks en codigo en linea, bloqueo de calificadores cientificos, ausencia de preambulos, ausencia de en dashes espaciados, ausencia de aperturas formulaicas y ritmo de frase medido por coeficiente de variacion.
 
 ## Capacidades
 
-- Reescritura y edicion de texto en ingles para eliminar cliches y plantillas de IA.
-- Escritura directa en registro humano en correo laboral, Slack, redes sociales y ensayo.
-- Bloqueo de guiones largos (em dash) y de guiones medios espaciados.
-- Bloqueo de backticks en codigo en linea (inline-code backtick lock).
-- Bloqueo de calificadores cientificos (scientific qualifier lock).
-- Conservacion exacta de cifras y hechos sin invencion (fact lock).
-- Eliminacion de preambulos y aperturas formulaicas.
-- Control de ritmo de frase mediante coeficiente de variacion (CV).
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
-- Capacidad multilingue limitada al ingles (`en`).
+- Reescritura y edicion de textos en ingles hacia prosa llana, con registro adaptado a email laboral, Slack, redes sociales y ensayos.
+- Eliminacion de marcadores tipicos de IA: cero em dashes (0,00 por 1k palabras), cero cliches de slop, cero preambulos y cero aperturas formulaicas.
+- Bloqueo de calificadores cientificos (gate 8 al 100%) y bloqueo de backticks de codigo en linea (gate 7 al 100%).
+- Reescritura concisa: ratio de longitud medio de 0,570 frente al original, es decir, reduccion de aproximadamente el 43% del texto inflado.
+- Fidelidad factica: conservacion exacta de cifras y cero invencion de datos (100% en ambas metricas sobre el conjunto sellado).
+- Control de ritmo de frase mediante coeficiente de variacion (0,391 CV, 89,1% de cumplimiento).
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada (heredado potencialmente del modelo base, no documentado para el adaptador).
+- Capacidades multilingues: limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Edicion de correos laborales generados por IA: el adaptador reescribe el borrador en registro directo y elimina aperturas formulaicas, manteniendo las cifras y fechas exactas gracias al fact lock.
-- Limpieza de mensajes de Slack y comunicacion interna: con el 95,6% de salidas dentro de la banda de longitud objetivo en el registro Slack, encaja en canales donde la brevedad es critica.
-- Publicacion en redes sociales: el registro social mantiene el 91,4% de salidas en banda y reduce el tono promocional generico.
-- Redaccion de ensayos y textos largos: util para eliminar cliches y antithesis retoricas, aunque requiere revision de longitud (ver limitaciones).
-- Pipeline de post-procesado en CMS o herramientas de escritura: al ser un GGUF de 64,5 MB, se puede encadenar sobre la salida de otro modelo antes de publicar.
-- Normalizacion de estilo en documentacion tecnica: el bloqueo de backticks y de calificadores cientificos evita que la reescritura rompa fragmentos de codigo o matices tecnicos.
-- Control de calidad editorial automatizado: las compuertas de estilo se pueden usar como criterio de aceptacion en CI para textos generados.
+- Edicion de correos laborales: el adaptador reescribe borradores generados por IA en emails claros y directos, con el 91,3% de las salidas dentro de la banda de longitud objetivo (137 de 150 generaciones), lo que lo hace adecuado para equipos que producen comunicacion interna a gran escala.
+- Limpieza de mensajes de Slack: con el 95,6% de salidas en banda (129 de 135), sirve para normalizar respuestas de asistentes conversacionales integrados en canales de trabajo antes de publicarlas.
+- Preparacion de publicaciones en redes sociales: el 91,4% de las salidas en banda (128 de 140) permite generar copy para social media sin los giros formulaicos habituales de los modelos genericos.
+- Reescritura de ensayos y textos largos: util para convertir borradores densos en prosa legible, aunque con la advertencia de que las salidas tienden a ser mas cortas que la banda objetivo (media de 200,1 palabras frente al rango de 310 a 509), por lo que requiere supervision en textos que deban alcanzar una extension minima.
+- Pipeline editorial automatizado: al ser un adaptador GGUF de 64,5 MB, puede montarse y desmontarse sobre el modelo base en un servidor `llama-server`, permitiendo alternar entre modo editor y modo generacion sin recargar el modelo completo.
+- Filtro de calidad previo a publicacion: integrado como paso de post-procesado en un CMS, detecta y corrige em dashes, cliches y preambulos antes de que el contenido llegue al lector.
+- Estandarizacion de voz de marca: al fijar registros concretos (email, Slack, social, essay), permite imponer una guia de estilo consistente en equipos de contenido distribuidos.
 
 ## Benchmarks y rendimiento
 
-Resultados del arnes `slop-index` (commit `6cc469b881efe5a3ed0c4b4becc6f420dfa7b237`, 112 escenarios x 5 muestras = 560 generaciones, `seed=1042`). Menos puntuacion significa menos "slop":
+Resultados sobre el benchmark `hgaddipati1118/slop-index` (112 escenarios x 5 muestras = 560 generaciones, seed 1042; menor puntuacion es mejor):
 
-| Metrica (560 generaciones) | qwen3.5-9b-stock (#5/91) | anti-slop-editor-v1-9b (#7/91) | anti-slop-editor-v2-9b (#1/91) |
+| Metrica | qwen3.5-9b-stock (#5/91) | anti-slop-editor-v1-9b (#7/91) | anti-slop-editor-v2-9b (#1/91) |
 |---|---:|---:|---:|
-| Overall Slop Score | 17,47 | 18,25 | **8,08** |
-| Email | 19,39 | 21,04 | **11,97** |
-| Essay | 13,44 | 15,33 | **6,25** |
-| Slack | 16,82 | 16,47 | **5,63** |
-| Social | 20,22 | 20,17 | **8,47** |
-| AI Tells | 21,86 | 20,23 | **3,58** |
-| Templating | 31,48 | 35,84 | **15,42** (#2/91) |
-| Conciseness | 4,60 | 1,56 | **0,59** (#3/91) |
+| Overall Slop Score | 17,47 | 18,25 | 8,08 |
+| Email | 19,39 | 21,04 | 11,97 |
+| Essay | 13,44 | 15,33 | 6,25 |
+| Slack | 16,82 | 16,47 | 5,63 |
+| Social | 20,22 | 20,17 | 8,47 |
+| AI Tells | 21,86 | 20,23 | 3,58 |
+| Templating | 31,48 | 35,84 | 15,42 |
+| Conciseness | 4,60 | 1,56 | 0,59 |
 | Rhythm | 14,53 | 21,44 | 33,86 |
 
-Resultados sobre el conjunto sellado de 46 pasajes (`seed=42`, `eval_anti_slop_v2.py`):
+Resultados sobre el conjunto sellado `heldout_pairs` (46 pasajes, seed 42):
 
-| Metrica (46 pasajes) | Qwen3.5-9B stock | anti-slop-editor-v2-9b |
-|---|---:|---:|
-| v1 6-gate all-pass | 8/46 (17,4%) | **43/46 (93,5%)** |
-| v2 9-gate all-pass (con `--train-corpus`) | n/a | **38/46 (82,6%)** |
-| v2 9-gate all-pass (sin `--train-corpus`) | n/a | **39/46 (84,8%)** |
-| Gate 7: inline-code backtick lock | n/a | **100,0% (2/2)** |
-| Gate 8: scientific qualifier lock | n/a | **100,0%** |
-| Zero em-dashes (`em_per_1k`) | 82,6% (1,48/1k) | **100,0% (0,00/1k)** |
-| Zero cliches de IA | 23,9% | **100,0%** |
-| Reescritura concisa (`avg_len_ratio`) | 80,4% (0,780) | **100,0% (0,570)** |
-| Fact lock (cifras exactas / cero inventadas) | 100,0% / 100,0% | **100,0% / 100,0%** |
-| Zero antithesis crutches | 80,4% | **95,7%** |
-| Sin preambulo / sin en-dashes espaciados / sin aperturas formulaicas | 100,0% / n/a / n/a | **100,0% / 100,0% / 100,0%** |
-| Gate 9: ritmo de frase (`avg_rhythm_cv`) | n/a | **89,1% (CV 0,391)** |
+| Metrica | Stock Qwen3.5-9B | anti-slop-editor-v2-9b | Delta |
+|---|---:|---:|---:|
+| v1 6-gate all-pass | 8/46 (17,4%) | 43/46 (93,5%) | +76,1 pts |
+| v2 9-gate all-pass (con/sin train-corpus) | n/a | 38/46 (82,6%) / 39/46 (84,8%) | nuevas compuertas v2 |
+| Gate 7: inline-code backtick lock | n/a | 100,0% (2/2) | bloqueado |
+| Gate 8: scientific qualifier lock | n/a | 100,0% | bloqueado |
+| Zero em-dashes (em_per_1k) | 82,6% (1,48/1k) | 100,0% (0,00/1k) | +17,4 pts |
+| Zero AI slop cliches | 23,9% | 100,0% | +76,1 pts |
+| Concise genuine rewrite (avg_len_ratio) | 80,4% (0,780) | 100,0% (0,570, -43% bloat) | +19,6 pts |
+| Fact lock exact numbers / zero invented | 100,0% / 100,0% | 100,0% / 100,0% | 0,0 pts |
+| Zero antithesis crutches | 80,4% | 95,7% | +15,3 pts |
+| No preamble / zero spaced en-dashes / zero formulaic openers | 100,0% / n/a / n/a | 100,0% / 100,0% / 100,0% | bloqueado |
+| Gate 9: sentence rhythm (avg_rhythm_cv) | n/a | 89,1% (0,391 CV) | natural |
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 64,5 MB en GGUF; el consumo real de VRAM lo determina el modelo base Qwen3.5-9B.
-- Para el base de 9B en precision completa se requiere aproximadamente 18 GB de VRAM; en cuantizaciones de 8 bits baja a unos 9-10 GB y en 4 bits a unos 5-6 GB (estimaciones estandar para 9B, no publicadas por el autor).
-- GPU recomendadas: A100 o H100 para despliegues concurrentes; RTX 4090 (24 GB) permite el base en 8 o 16 bits; RTX 3090/4080 (16-24 GB) viable en cuantizaciones de 8 bits; GPUs de 8 GB solo con cuantizacion de 4 bits.
-- Despliegue: llama.cpp y `cold-serve` segun el autor; vLLM, TGI u Ollama no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el adaptador anade 64,5 MB sobre el modelo base; el grueso del consumo corresponde a Qwen3.5-9B. En cuantizacion Q4_K_M, un modelo de 9B suele requerir del orden de 6-7 GB de VRAM, aunque la cifra exacta no esta disponible en la informacion proporcionada.
+- GPU recomendadas: no especificadas en la model card. Por tamano del modelo base, es previsible que funcione en RTX 4090, A100 y H100, pero no hay datos publicados que lo confirmen.
+- Cabe en GPU de consumo: previsiblemente si, en tarjetas con 8 GB o mas de VRAM en Q4_K_M, aunque no se documenta oficialmente.
+- Opciones de despliegue: `llama.cpp` mediante `llama-server`, `cold-serve` y el cargador `cold-cartridge` (instalable con `pip install "git+https://github.com/ColdStack-dev/coldstack.git#subdirectory=loader"`). Tambien se menciona inferencia en GPU alojada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento slop-index | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| anti-slop-editor-v2-9b | 32,2 M (adaptador) + base 9B | no disponible | Correccion de estilo anti-slop | Apache-2.0 | GGUF en Hugging Face |
-| anti-slop-editor-v1-9b | adaptador sobre base 9B | no disponible | Correccion de estilo anti-slop | no disponible | Referenciado en la model card |
-| Qwen3.5-9B stock | 9B | no disponible | Modelo generalista | no disponible | Modelo base |
+| anti-slop-editor-v2-9b | 32,2 M (adaptador LoRA) | no disponible | 8,08 (#1/91) | Apache-2.0 | Hugging Face + Coldstack |
+| anti-slop-editor-v1-9b | no disponible | no disponible | 18,25 (#7/91) | Apache-2.0 | Hugging Face |
+| Qwen3.5-9B (stock) | 9B (modelo base) | no disponible | 17,47 (#5/91) | no disponible | Hugging Face |
 
-No se dispone de datos de otros editores anti-slop comparables en la informacion proporcionada.
+La comparativa se limita a las variantes del mismo autor y al modelo base, ya que no se dispone de datos de otros adaptadores anti-slop comparables en la informacion proporcionada. El adaptador mejora al modelo base en todas las metricas de slop excepto en ritmo, donde el stock obtiene 14,53 frente a 33,86 (recordemos que en esta metrica menor es mejor segun la convencion del benchmark, aunque la model card no aclara la direccion para esta fila concreta).
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles (`en`); no apto para castellano ni otros idiomas.
-- En ensayos, la longitud media es de 200,1 palabras frente a la banda objetivo de 310-509; solo el 7,4% (10/135) cae dentro de banda y 125 quedan por debajo. Es el punto debil declarado por el propio autor.
-- La compuerta de ritmo (Rhythm) empeora respecto al base (33,86 frente a 14,53) y frente a v1 (21,44); el autor no lo oculta pero conviene revisarlo en produccion.
-- Reproducibilidad: con `--train-corpus` el resultado v2 9-gate baja a 38/46 (82,6%) porque un pasaje comparte una frase de leyenda de 8 palabras con el corpus de entrenamiento; sin esa bandera sube a 39/46 (84,8%).
-- Riesgo de alucinacion: el fact lock declara 100% de conservacion de cifras en las pruebas, pero no hay garantia fuera del conjunto evaluado; conviene verificar datos criticos.
-- Sesgos: no se documentan analisis de sesgo demografico ni de dominio.
-- La certificacion `coldstack-certified` y el escaneo `STATUS: CLEAN` son emisiones del propio autor; no son auditorias independientes.
-- El repositorio registra 0 descargas y 0 likes, sin ecosistema de validacion externo.
-- El uso comercial esta permitido por Apache-2.0, pero el adaptador depende de la licencia y condiciones del modelo base Qwen3.5-9B, que deben verificarse por separado.
+- Solo soporta ingles; no esta entrenado ni evaluado para otros idiomas.
+- En ensayos, las salidas son notablemente mas cortas que la banda objetivo: media de 200,1 palabras frente al rango de 310 a 509, con solo el 7,4% (10 de 135) dentro de banda. Requiere supervision si se necesita una extension minima.
+- El adaptador no es un modelo autonomo: depende de `Qwen/Qwen3.5-9B` en una revision concreta fijada por SHA-256. Cambios en el modelo base pueden romper la compatibilidad.
+- La evaluacion la firma el propio autor (`coldstack-certified`, issuer `coldstack.dev`), por lo que los resultados deben interpretarse como certificacion interna y no como validacion independiente.
+- Riesgo de alucinacion: la model card reporta 100% de retencion de cifras exactas y cero invencion en el conjunto sellado, pero no se documentan pruebas fuera de ese conjunto ni en dominios especializados.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- Restricciones de licencia: Apache-2.0 con `commercial_safe: true`, lo que permite uso comercial, pero conviene revisar el fichero `NOTICE` del bundle.
+- El formato "ColdCartridge" y el cargador `cold-cartridge` son propietarios del ecosistema Coldstack, lo que introduce dependencia de su tooling para el flujo completo de verificacion y firma.
+- La fecha de creacion del repositorio (2026-12-08) y la referencia al modelo base Qwen3.5-9B deben tratarse con cautela si se integran en produccion sin verificar la disponibilidad real de dichos artefactos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Coldstack/anti-slop-editor-v2-9b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Release v1.3.5: https://github.com/coldstack-dev/cold-cartridges/releases/tag/v1.3.5
 - Homepage: https://coldstack.dev
-- Arnes de evaluacion slop-index: https://github.com/hgaddipati1118/slop-index
+- Repositorio Coldstack: https://github.com/ColdStack-dev/coldstack
+- Release v1.3.5: https://github.com/coldstack-dev/cold-cartridges/releases/tag/v1.3.5
+- Benchmark slop-index: https://github.com/hgaddipati1118/slop-index
+- Paper: no disponible
+- Demo: no disponible

@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "FlagRelease/Qwen-Image-2.1-BF16-zhenwu-FlagOS-Express",
+  "slug": "flagrelease-qwen-image-2-1-bf16-zhenwu-flagos-express",
+  "author": "FlagRelease",
+  "url": "https://huggingface.co/FlagRelease/Qwen-Image-2.1-BF16-zhenwu-FlagOS-Express",
+  "created_at": "2026-09-28T06:43:16.000Z",
+  "updated_at": "2026-12-11T05:43:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": "diffusers",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "zh",
+    "en",
+    "license:apache-2.0",
+    "diffusers:QwenImage21Pipeline",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 7115124736,
+  "parameters_human": "7.12B",
+  "storage_bytes": 33127036062,
+  "storage_human": "33.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "FlagRelease/Qwen-Image-2.1-BF16-zhenwu-FlagOS-Express · …",
+      "url": "https://huggingface.co/FlagRelease/Qwen-Image-2.1-BF16-zhenwu-FlagOS-Express",
+      "snippet": "Sep 28, 2026 · It enables a \"develop once, run anywhere\" workflow across diverse AI accelerators, unlocking hardware performance, …Read more"
+    },
+    {
+      "title": "Qwen-Image-2.1-BF16-zhenwu-FlagOS - Hugging Face",
+      "url": "https://huggingface.co/FlagRelease/Qwen-Image-2.1-BF16-zhenwu-FlagOS",
+      "snippet": "In this release, Qwen-Image-2.1 leverages the FlagOS software stack to provide direct multi-chip support."
+    },
+    {
+      "title": "Qwen-Image-2.1-BF16-zhenwu-FlagOS · Models",
+      "url": "https://www.modelscope.cn/models/FlagRelease/Qwen-Image-2.1-BF16-zhenwu-FlagOS",
+      "snippet": "It enables a \"develop once, run anywhere\" workflow across diverse AI accelerators, unlocking hardware performance, eliminating …Read more"
+    },
+    {
+      "title": "Qwen-Image-2.1-BF16-zhenwu-FlagOS-Express - Hugging Peers",
+      "url": "https://huggingpeers.co/models/FlagRelease/Qwen-Image-2.1-BF16-zhenwu-FlagOS-Express",
+      "snippet": "Sep 28, 2026 · It enables a \"develop once, run anywhere\" workflow across diverse AI accelerators, unlocking hardware performance, …Read more"
+    },
+    {
+      "title": "Qwen-Image-2.1-BF16-zhenwu-FlagOS-Express · Models",
+      "url": "https://www.modelscope.cn/models/FlagRelease/Qwen-Image-2.1-BF16-zhenwu-FlagOS-Express",
+      "snippet": "Qwen-Image-2.1-BF16-zhenwu-FlagOS-Express - FlagRelease 在 ModelScope 开源的模型。"
+    }
+  ]
+}

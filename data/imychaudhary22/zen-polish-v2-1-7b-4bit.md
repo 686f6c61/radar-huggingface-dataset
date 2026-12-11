@@ -2,105 +2,102 @@
 
 ## Resumen
 
-Kanso Koi 0.8 (publicado originalmente como ZenPolish v2) es un modelo de lenguaje especializado en la mejora de texto dictado, desarrollado por ZenVoice y publicado bajo el sello BuilderHelm AI. Su funcion es tomar la salida cruda de un motor de reconocimiento automatico del habla (ASR), sin puntuacion ni mayusculas y con muletillas, y devolver un texto limpio y formateado: puntuacion, mayusculas, eliminacion de rellenos y conversion de numeros, fechas y horas habladas a su forma escrita. El modelo esta pensado para ejecutarse integramente en local sobre Apple Silicon mediante MLX, sin enviar datos a la nube.
+Kanso Koi 0.8 (publicado originalmente como ZenPolish v2) es un modelo de lenguaje especializado en la mejora de texto dictado, desarrollado por ZenVoice (BuilderHelm AI) y publicado bajo el identificador `imYChaudhary22/zen-polish-v2-1.7b-4bit`. Su funcion es tomar la salida cruda de un motor de reconocimiento automatico del habla (ASR), sin puntuacion ni mayusculas y con muletillas, y devolver texto limpio y bien formateado: puntuacion, mayusculas, eliminacion de rellenos y conversion de numeros, fechas y horas expresadas oralmente a su forma escrita.
 
-Tecnicamente es un fine-tune LoRA de Qwen3-1.7B (1.720.574.976 parametros) que se fusiono con el modelo base y se cuantizo a 4 bits. El repositorio ocupa 1,0 GB y los pesos se distribuyen en safetensors para MLX. La licencia es Apache-2.0, heredada del modelo base Qwen3. El modelo esta retirado: ZenVoice ya no lo ofrece y recomienda migrar a Kanso-Koi-1.0 o Kanso-Satori-1.0.
+El modelo parte de Qwen3-1.7B, sobre el que se aplica un ajuste fino mediante LoRA que despues se fusiona y se cuantiza a 4 bits. El resultado son 1.720.574.976 parametros en formato MLX safetensors (934 MB), pensado para ejecutarse integramente en local sobre Apple Silicon, sin enviar datos a la nube. La licencia es Apache-2.0, heredada del modelo base.
 
-Su relevancia actual es principalmente historica y de referencia: documenta con detalle el pipeline de entrenamiento y evaluacion de la familia Kanso, y sigue siendo util para quien quiera reproducir el enfoque de formateo de dictado en local o comparar versiones. Para produccion nueva, el propio autor redirige a las versiones 1.0.
+Es relevante por su enfoque vertical: no compite como modelo generalista, sino que resuelve una tarea concreta de postprocesado de dictado con metricas propias de evaluacion (WER, exact match, F1 de puntuacion). El autor lo marca como retirado en favor de Kanso-Koi-1.0 y Kanso-Satori-1.0, por lo que su interes actual es historico o para builds antiguas de ZenVoice.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), fine-tune LoRA fusionado |
-| Parametros totales | 1.720.574.976 (1,7B) |
-| Parametros activos | no aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino LoRA fusionado y cuantizado |
+| Parametros totales | 1.720.574.976 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (MLX); pesos de 934 MB |
-| Idiomas soportados | ingles (enfoque principal); cobertura multilingue no disponible |
+| Tipos de cuantizacion | 4 bits (MLX) |
+| Idiomas soportados | ingles (el autor indica enfoque en ingles; v3 ampliara cobertura) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | MLX safetensors (934 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-1.7B, un transformer decoder-only denso, y se adapta mediante LoRA con la libreria mlx-lm. Tras el entrenamiento, los adaptadores se fusionan con los pesos base y el conjunto resultante se cuantiza a 4 bits para MLX. El prompt sigue el formato ChatML con el modo de razonamiento (thinking) desactivado; el system prompt exacto esta en el repositorio de ZenVoice, en `training/common.py`.
+El modelo hereda la arquitectura transformer decoder-only de Qwen3-1.7B. Sobre esa base se entrena un adaptador LoRA con `mlx-lm`, que posteriormente se fusiona con los pesos originales y se cuantiza a 4 bits para su ejecucion en MLX. El pipeline de entrenamiento, documentado en el repositorio de ZenVoice bajo `training/`, incluye un noisificador que degrada texto limpio a forma oral (muletillas, numeros hablados, ausencia de puntuacion), constructores de pares sinteticos y reales a partir de ASR, conjuntos de evaluacion congelados y un arnes de validacion (gate harness).
 
-El pipeline de datos, documentado en `training/`, incluye un noisificador que degrada texto limpio a forma hablada (elimina puntuacion, inserta muletillas, convierte numeros a palabras), constructores de pares sinteticos y de pares reales procedentes de ASR, conjuntos de evaluacion congelados y un arnes de validacion (gate harness). La model card no especifica el numero de tokens de entrenamiento ni la composicion exacta del dataset. No se menciona RLHF ni DPO; el objetivo es una tarea de transformacion de texto acotada, no de alineamiento conversacional abierto.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. El prompt de sistema exacto utilizado se encuentra en `training/common.py` del repositorio de ZenVoice, y el modelo se invoca con formato ChatML y el modo de razonamiento desactivado (etiquetas think deshabilitadas).
 
 ## Capacidades
 
-- Formateo de texto dictado: restauracion de puntuacion y mayusculas.
-- Eliminacion de muletillas y rellenos del habla.
-- Conversion de numeros, fechas, horas y porcentajes hablados a forma escrita.
-- Limpieza de texto sin reescritura de significado ni adicion de contenido.
-- Generacion de texto y conversacion basica heredadas del modelo base Qwen3.
-- Soporte de tool calling o function calling: no disponible en la informacion.
-- Capacidades de agente o razonamiento multi-paso: no disponibles; el modo thinking se desactiva en el uso previsto.
-- Capacidades multilingues: limitadas; el modelo esta enfocado al ingles.
-- Vision o audio: no soportados.
+- Formateo de texto dictado: restauracion de puntuacion, mayusculas y separacion en frases.
+- Eliminacion de muletillas y rellenos propios del habla espontanea.
+- Conversion de numeros, fechas, horas y porcentajes expresados oralmente a su forma escrita.
+- Correccion de mayusculas con una precision reportada del 94,2 % en el conjunto de evaluacion sintetico.
+- Generacion de texto conversacional basica (pipeline `text-generation`).
+- Ejecucion integra en local sobre Apple Silicon mediante MLX, sin conexion a servicios externos.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Dictado en local sobre macOS: integrado en la aplicacion ZenVoice, el modelo recibe la transcripcion cruda del ASR y devuelve texto listo para pegar en un editor, sin que el audio ni el texto salgan del Mac.
-- Correccion de transcripciones de reuniones: tras un motor ASR, el modelo restaura puntuacion y mayusculas y convierte referencias habladas a fechas y horas, lo que facilita la lectura y el archivado de actas.
-- Preprocesado de notas de voz: conversion de notas dictadas rapidamente en texto estructurado para tareas de gestion personal, aprovechando la eliminacion de muletillas.
-- Normalizacion de datos de entrada en pipelines de NLP: limpieza de texto procedente de ASR antes de alimentar un clasificador o un sistema de busqueda, reduciendo el ruido de puntuacion.
-- Prototipado de asistentes de voz en Apple Silicon: al ejecutarse con MLX en hardware Apple, sirve como componente de formateo en prototipos que requieren privacidad y baja latencia.
-- Investigacion sobre formateo de dictado: reproduccion del pipeline de noisificacion y evaluacion descrito en `training/` para experimentar con variantes o idiomas adicionales.
-- Comparacion de versiones de la familia Kanso: util como referencia para medir la mejora de Koi 1.0 y Satori 1.0 frente a esta version.
+- Postprocesado de dictado en macOS: integrado en la aplicacion ZenVoice, recibe la transcripcion cruda del ASR y devuelve texto listo para pegar en un editor, correo o documento. Su tamano de 934 MB y su ejecucion en MLX lo hacen adecuado para correr en local en un Mac sin GPU dedicada.
+- Limpieza de transcripciones de reuniones: tras un motor ASR, el modelo anade puntuacion y mayusculas y elimina muletillas, reduciendo el trabajo manual de edicion sobre actas y notas.
+- Normalizacion de fechas y horas en notas: convierte expresiones habladas como "el martes a las tres y media" en su forma escrita, util en agendas y sistemas de recordatorios.
+- Preprocesado para pipelines de NLP: al mejorar la puntuacion y la capitalizacion, facilita tareas posteriores de segmentacion, analisis sintactico o busqueda sobre texto transcrito.
+- Prototipado de asistentes de voz en local: sirve como etapa de formateo en arquitecturas de dictado o asistentes que deben mantener los datos en el dispositivo por privacidad.
+- Evaluacion de tecnicas de ajuste fino: su receta documentada (noisificador, pares sinteticos y reales, conjuntos congelados) resulta util como referencia para quien quiera entrenar modelos de postprocesado ASR similares.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos sobre conjuntos de evaluacion congelados de ZenVoice, decodificacion greedy y comparados con Qwen3-1.7B-Instruct con el mismo prompt.
+Resultados reportados por el autor sobre conjuntos de evaluacion congelados de ZenVoice, decodificacion greedy y comparados con Qwen3-1.7B-Instruct original bajo el mismo prompt.
 
 Conjunto sintetico de 300 filas:
 
 | Metrica | Koi 0.8 | Base original |
 |---|---|---|
-| WER | 5,0% | 10,1% |
-| Exact match | 20,3% | 11,3% |
+| WER | 5,0 % | 10,1 % |
+| Exact match | 20,3 % | 11,3 % |
 | F1 de puntuacion | 0,391 | 0,143 |
-| Tasa de contenido nuevo (alucinacion) | 3,1% | 4,3% |
-| Precision de mayusculas | 94,2% | 89,9% |
+| Tasa de contenido nuevo (alucinacion) | 3,1 % | 4,3 % |
+| Precision de mayusculas | 94,2 % | 89,9 % |
 
 Banco de entrada real limpia (120 filas):
 
 | Metrica | Koi 0.8 | Base original |
 |---|---|---|
-| WER | 7,6% | 11,0% |
-| Exact match | 7,5% | 5,0% |
+| WER | 7,6 % | 11,0 % |
+| Exact match | 7,5 % | 5,0 % |
 
-El WER es superior en entrada limpia (7,6%) que en entrada ruidosa tipo ASR (5,0%); segun la model card, el entrenamiento con mezcla de identidad de la version 3 cierra esa brecha.
+El autor senala que el WER es peor sobre entrada limpia que sobre entrada ruidosa tipo ASR (7,6 % frente a 5,0 %), y que el entrenamiento con mezcla de identidad en v3 corrige esa brecha.
 
 ## Requisitos de hardware
 
-- VRAM/unificada estimada: los pesos en 4 bits ocupan 934 MB; con overhead de inferencia, el consumo cabe holgadamente en menos de 2 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon con soporte MLX (series M1, M2, M3, M4 y superiores). No esta pensado para CUDA.
-- Cabe en GPU de consumo: si, en cualquier Mac con chip Apple Silicon; no aplica a GPU NVIDIA/AMD por el formato MLX.
-- Opciones de despliegue: mlx-lm (libreria nativa del modelo); vLLM, llama.cpp, Ollama o TGI no estan indicados como soportados en la informacion disponible.
+- VRAM equivalente: los pesos ocupan 934 MB en 4 bits; en Apple Silicon se comparten con la memoria unificada del sistema.
+- GPU recomendadas: Apple Silicon (serie M) con MLX; el modelo esta disenado para ejecucion en el dispositivo.
+- Cabe en GPU de consumo: si, en cualquier Mac con Apple Silicon; no se documenta soporte para GPU NVIDIA en la informacion disponible.
+- Opciones de despliegue: libreria `mlx` / `mlx-lm`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kanso Koi 0.8 (este) | 1,7B | no disponible | Formateo de dictado, MLX | Apache-2.0 | Retirado |
-| Kanso Koi 1.0 | no disponible | no disponible | Formateo de dictado, MLX | no disponible | Recomendado por el autor |
-| Kanso Satori 1.0 | 4B (segun nomenclatura de la familia) | no disponible | Formateo de dictado, MLX | no disponible | Recomendado por el autor |
-| Qwen3-1.7B-Instruct (base) | 1,7B | no disponible | Generacion general | Apache-2.0 | Disponible |
+| Kanso Koi 0.8 (este) | 1,72 B | no disponible | Formateo de dictado | Apache-2.0 | Retirado; pesos disponibles |
+| Kanso Koi 1.0 | no disponible | no disponible | Formateo de dictado | Apache-2.0 | Recomendado por el autor |
+| Kanso Satori 1.0 | no disponible (variante 4B en desarrollo) | no disponible | Formateo de dictado | Apache-2.0 | Recomendado por el autor |
+| Qwen3-1.7B-Instruct | 1,7 B | no disponible | Modelo generalista | Apache-2.0 | Disponible |
 
-La model card no incluye comparaciones con modelos de terceros; los unicos datos comparativos son frente al modelo base Qwen3-1.7B-Instruct.
+La comparativa se limita a los modelos citados en la informacion proporcionada; no se dispone de datos de benchmarks de las alternativas mas alla de la comparacion con el modelo base incluida en la model card.
 
 ## Limitaciones y advertencias
 
-- Modelo retirado: ZenVoice ya no lo ofrece; el autor recomienda usar Kanso-Koi-1.0 o Kanso-Satori-1.0.
-- Enfocado al ingles; la cobertura de otros idiomas no esta disponible y la version 3 se anuncia como la que ampliara la cobertura linguistica.
-- Puntos debiles declarados: reescritura de correos electronicos y URL, conversion de cantidades de dinero habladas y reparacion de homofonos.
-- Riesgo de alucinacion: la model card reporta una tasa de contenido nuevo del 3,1% en el conjunto sintetico; el modelo puede introducir palabras no presentes en la entrada.
-- WER mas alto en entrada limpia (7,6%) que en entrada ruidosa (5,0%), lo que desaconseja su uso sobre texto ya formateado.
-- Dependencia de MLX y Apple Silicon: no es portable directamente a entornos CUDA sin conversion de pesos.
-- Licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base Qwen3-1.7B; conviene revisar los terminos del modelo base.
-- El system prompt debe coincidir con el usado en entrenamiento; desviarse de el puede degradar el formateo.
+- Modelo retirado: el autor recomienda migrar a Kanso-Koi-1.0 o Kanso-Satori-1.0.
+- Enfoque en ingles: la cobertura multilingue se anuncia para v3, no para esta version.
+- Puntos debiles documentados: reescritura de correos electronicos y URL, cantidades de dinero expresadas oralmente y reparacion de homofonos.
+- Riesgo de alucinacion: aunque el modelo esta disenado para no anadir contenido, la tasa de contenido nuevo reportada es del 3,1 %, no nula.
+- Rendimiento inferior sobre entrada limpia en comparacion con entrada ruidosa tipo ASR.
+- Dependencia de la plataforma: requiere MLX y Apple Silicon; no hay pesos en GGUF ni soporte documentado para otras plataformas.
+- Licencia Apache-2.0: permite uso comercial, pero se hereda del modelo base Qwen3-1.7B y debe respetarse la atribucion correspondiente.
+- No se documentan sesgos especificos ni limites de contexto en la informacion disponible.
 
 ## Enlaces
 
@@ -108,8 +105,7 @@ La model card no incluye comparaciones con modelos de terceros; los unicos datos
 - Organizacion BuilderHelm en Hugging Face: https://huggingface.co/BuilderHelm
 - Kanso-Koi-1.0: https://huggingface.co/BuilderHelm/Kanso-Koi-1.0
 - Kanso-Satori-1.0: https://huggingface.co/BuilderHelm/Kanso-Satori-1.0
-- Modelo base en Hugging Face: https://huggingface.co/mlx-community/Qwen3-1.7B-4bit
-- Qwen3-1.7B (modelo original): https://huggingface.co/Qwen/Qwen3-1.7B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE
-- ZenVoice (pagina principal): https://getzenvoice.com
+- Pagina de ZenVoice: https://getzenvoice.com
 - Descarga de ZenVoice para Mac: https://getzenvoice.com/download
+- Modelo base: https://huggingface.co/mlx-community/Qwen3-1.7B-4bit
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE

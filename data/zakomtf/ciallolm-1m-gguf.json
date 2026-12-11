@@ -5,7 +5,7 @@
   "author": "ZakoMTF",
   "url": "https://huggingface.co/ZakoMTF/CialloLM-1M-GGUF",
   "created_at": "2026-12-09T10:56:09.000Z",
-  "updated_at": "2026-12-09T10:58:18.000Z",
+  "updated_at": "2026-12-10T13:27:40.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -26,7 +26,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": 1000000,
   "parameters_human": "1.0M",

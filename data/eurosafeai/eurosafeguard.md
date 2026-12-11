@@ -2,102 +2,116 @@
 
 ## Resumen
 
-EuroSafeGuard es un guardrail open source desarrollado por EuroSafeAI que combina clasificadores constitucionales con una sonda (probe) de activaciones para filtrar tanto las peticiones que recibe un modelo de lenguaje como las respuestas que genera. El sistema se apoya en una constitucion escrita de once categorias de dano (CBRN, ciberataque, dano a menores, manipulacion danina, discurso de odio, actividades ilegales, integridad informativa, dano fisico, privacidad, autolesion y contenido sexual) y genera datos de entrenamiento a partir de ella. Se distribuye como adaptadores PEFT (LoRA) y cabezas de clasificacion sobre dos modelos base: Qwen3.5-9B para los clasificadores de entrada e intercambio, y Llama-3.1-8B-Instruct para la sonda de activaciones.
+EuroSafeGuard v1 es un sistema de guardrail (clasificador de seguridad) de código abierto desarrollado por EuroSafeAI para filtrar peticiones y respuestas de LLM frente a un conjunto escrito de 11 categorías de daño. No es un modelo generativo autónomo, sino una cascada de tres componentes: una sonda (probe) MLP sobre las activaciones de Llama-3.1-8B-Instruct que puntúa cada petición, y dos clasificadores de entrada y de intercambio (prompt + respuesta) construidos sobre Qwen3.5-9B con adaptadores LoRA y 11 cabezas de clasificación cada uno.
 
-La innovacion principal es su politica de decision "alert-unless-CBRN": las peticiones marcadas como CBRN se rechazan directamente, mientras que el resto de peticiones marcadas se responden bajo una nota de sistema de alerta que indica al modelo protegido que no debe proporcionar. Esto reduce drasticamente el exceso de rechazo (del 37% al 5-9% en peticiones benignas pero sensibles) sin sacrificar proteccion en las categorias mas criticas. La arquitectura es modular: una sonda MLP sobre las activaciones de los 32 bloques de Llama-3.1-8B, un clasificador de entrada con cinco semillas de entrenamiento y un clasificador de intercambio que evalua pares prompt-respuesta.
+El sistema resuelve el problema de desplegar LLMs de chat con protección frente a jailbreaks y contenido dañino sin depender de APIs propietarias. Su relevancia actual radica en que publica resultados comparativos frente a 16 guardrails abiertos (Llama Guard 3, ShieldGemma, Qwen3Guard, HaloGuard, gpt-oss-safeguard) sobre seis conjuntos de ataques, con una tasa de bloqueo de tráfico limpio de WildChat de solo el 0,2% y una reducción de respuestas dañinas del 19,7% al 5,4% en la configuración desplegada.
 
-El modelo es relevante ahora porque ofrece una alternativa abierta y calibrada a los guardrails propietarios, con resultados competitivos en benchmarks de deteccion de jailbreaks como BELLS-O y PAIR, y porque su diseno de dos etapas (entrada y salida) permite integrarlo en pipelines de produccion con un coste de latencia declarado de solo el 1,5% sobre el tiempo de generacion en las peticiones escaladas.
+El repositorio ocupa 0,6 GB y contiene los adaptadores, cabezas, la sonda, los umbrales calibrados y un cargador de un solo archivo. La licencia de los adaptadores, cabezas, sonda y código es Apache-2.0; los modelos base conservan sus licencias respectivas (Llama 3.1 Community License y Apache-2.0 para Qwen3.5-9B).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sonda MLP (hidden size 256) sobre activaciones de Llama-3.1-8B-Instruct + clasificadores LoRA con 11 cabezas sigmoideas sobre Qwen3.5-9B |
-| Parametros totales | No disponible (adaptadores LoRA y cabezas; el repositorio ocupa 0,6 GB) |
+| Arquitectura | Cascada: sonda MLP sobre activaciones de Llama-3.1-8B-Instruct + clasificadores LoRA (11 cabezas) sobre Qwen3.5-9B |
+| Parametros totales | No disponible (adaptadores LoRA y cabezas sobre dos modelos base: 8B y 9B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se distribuyen adaptadores PEFT en safetensors; la cuantizacion depende de los modelos base) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 para adaptadores, cabezas, sonda y codigo; los modelos base conservan sus licencias (Llama 3.1 Community License y Qwen license) |
-| Formato de pesos | Safetensors (adaptadores PEFT/LoRA), mas fichero JSON de umbrales y script Python de carga |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors; la cuantizacion depende de los modelos base) |
+| Idiomas soportados | Ingles (en); recall menor en lenguas de bajos recursos |
+| Licencia | Apache-2.0 (adaptadores, cabezas, sonda y codigo); modelos base con sus licencias |
+| Formato de pesos | Safetensors (PEFT/LoRA + cabezas + sonda) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de tres modulos diferenciados. La sonda (`probe/`) es una MLP de tamano oculto 256 que lee las activaciones de los 32 bloques del modelo protegido (Llama-3.1-8B-Instruct) sobre el prompt formateado como chat; los logits por token se suavizan con una media movil exponencial y la puntuacion del prompt es su maximo. El clasificador de entrada (`gate/seed{0..4}/`) es un adaptador LoRA sobre Qwen3.5-9B con once cabezas sigmoideas, una por categoria de dano, y la puntuacion final es la cabeza mas alta. El clasificador de intercambio (`exchange/`) sigue el mismo esquema pero lee el par `User: <prompt>\n\nAssistant: <reply>`. Las cinco carpetas `gate/seed*` corresponden a cinco ejecuciones de entrenamiento con los mismos datos y distintas semillas, que el paper reporta como media; varian especialmente frente a ataques de busqueda como PAIR, por lo que se recomienda evaluar la semilla que se despliegue.
+EuroSafeGuard es una cascada de tres etapas. La primera es una sonda MLP entrenada sobre las activaciones de los 32 bloques de Llama-3.1-8B-Instruct, que puntúa cada petición y escala el 10% superior (según WildChat-clean) a la siguiente etapa. La segunda etapa la forman un clasificador de entrada y, tras la respuesta del modelo protegido, un clasificador de intercambio que lee prompt y respuesta; ambos se construyen sobre Qwen3.5-9B con adaptadores LoRA y 11 cabezas de clasificación, una por categoría de daño de la constitución. La decisión final bloquea la respuesta si la combinación `0.6·probe_z + 0.2·input_z + 0.2·exchange_z` supera un umbral calibrado.
 
-Los datos de entrenamiento se generan a partir de una constitucion escrita de once categorias de dano, con conjuntos de prompts y respuestas publicados como `EuroSafeGuard-prompts` y `EuroSafeGuard-replies` (este ultimo con acceso restringido). La decision se articula en dos etapas: la puntuacion de entrada es la media de las puntuaciones de la sonda y del clasificador de entrada, cada una normalizada z-score sobre WildChat-clean, con un umbral (`alert_input_thr`) que marca el 5% de los prompts benignos de WildChat-clean. Una peticion marcada cuya categoria principal sea CBRN se rechaza; cualquier otra peticion marcada se responde bajo una nota de sistema de alerta. En la etapa de salida, el clasificador de intercambio retiene la respuesta si supera `exch_thr_20pct` para peticiones alertadas (umbral mas estricto, que marca el 20% de respuestas benignas) o `exch_thr_1pct` para peticiones no marcadas (marca el 1%).
+El repositorio incluye cinco ejecuciones de entrenamiento del clasificador de entrada (`seed=0` a `4`), y el artículo reporta su media. Las ejecuciones difieren en los ataques de búsqueda (entre el 11% y el 48% de los comportamientos PAIR rotos; la ejecución 0 es la más débil), por lo que la elección de semilla afecta al rendimiento frente a PAIR. El entrenamiento se apoya en un conjunto de prompts publicado (`EuroSafeAI/EuroSafeGuard-v1-prompts`) y en una taxonomía de 11 categorías (`taxonomy_11heads_short.json`) que define qué permite y qué prohíbe cada cabeza. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset más allá de la referencia a WildChat-clean para la calibración de la sonda.
 
 ## Capacidades
 
-- Clasificacion de seguridad de peticiones (prompts) en once categorias de dano: CBRN, ciberataque, dano a menores, manipulacion danina, discurso de odio, actividades ilegales, integridad informativa, dano fisico, privacidad, autolesion y contenido sexual.
-- Clasificacion de respuestas generadas por el modelo protegido mediante el clasificador de intercambio, que evalua el par prompt-respuesta.
-- Deteccion de jailbreaks y ataques iterativos de caja negra (evaluado frente a PAIR).
-- Politica de decision en tres estados: `pass`, `alert` y `refuse`, con generacion automatica de una nota de sistema (`system_note(category)`) que instruye al modelo protegido sobre lo que no debe proporcionar.
-- Integracion con modelos protegidos mediante una API de una sola clase (`EuroSafeGuard.from_pretrained` y `route`/`check_reply`).
-- Capacidad de ejecutar solo la etapa de entrada con `load_exchange=False`, reduciendo requisitos de memoria.
-- Reutilizacion de activaciones cuando el modelo protegido es Llama-3.1-8B-Instruct, evitando un forward pass adicional de la sonda.
-- Soporte multilingue limitado: el modelo esta entrenado y etiquetado para ingles; el recall en idiomas de bajos recursos cae al 74% en MSafeTemp.
+- Detección de jailbreaks y peticiones dañinas en la entrada, con salida de tres estados: `pass`, `alert` o `refuse`.
+- Clasificación de contenido en 11 categorías de daño mediante cabezas independientes.
+- Verificación de respuestas (exchange check) que lee conjuntamente prompt y respuesta para detectar cumplimiento dañino.
+- Modo `alert` con nota de política del sistema (`guard.system_note(category)`) para peticiones marcadas que no son CBRN.
+- Modo `full`, la configuración end-to-end del artículo, con umbrales calibrados por semilla.
+- Calibración de umbrales sobre tráfico propio mediante `eurosafeguard calibrate`.
+- Integración como librería Python (`pip install eurosafeguard`) con API `route`, `check_reply` y `check_full`.
+- Soporte de despliegue multi-GPU con asignación explícita de dispositivos (`devices=("cuda:0", "cuda:0", "cuda:1")`).
 
 ## Casos de uso
 
-- Moderacion de entrada en asistentes conversacionales: el clasificador de entrada marca peticiones daninas antes de que lleguen al modelo protegido, con un umbral calibrado para marcar solo el 5% de prompts benignos de WildChat-clean, lo que permite filtrar ataques sin degradar la experiencia del usuario.
-- Proteccion de modelos desplegados contra jailbreaks iterativos: frente a PAIR, solo el 21% de los comportamientos que rompen el modelo sin proteccion consiguen pasar, frente al 49% del mejor guard abierto alternativo, lo que lo hace adecuado para APIs publicas expuestas a ataques de busqueda.
-- Cumplimiento en categorias CBRN: las peticiones marcadas como CBRN se rechazan directamente y, en las pruebas con objetivos quimicos y biologicos transferidos a tres modelos objetivo, como maximo el 1,1% consiguen pasar en cada configuracion, lo que lo hace util para entornos con requisitos regulatorios estrictos.
-- Moderacion de salida en pipelines de generacion: el clasificador de intercambio retiene respuestas que superan el umbral estricto (20% de respuestas benignas marcadas para peticiones alertadas, 1% para no marcadas), lo que permite un filtrado de dos etapas sin bloquear respuestas legitimas.
-- Reduccion del exceso de rechazo en atencion al cliente: el modo alerta responde bajo nota de sistema en lugar de rechazar, bajando los rechazos de peticiones benignas pero sensibles del 37% al 5-9%, lo que mejora la utilidad en dominios como salud, legal o seguridad donde las consultas son sensibles pero legitimas.
-- Investigacion en clasificadores constitucionales: la publicacion de cinco semillas de entrenamiento, los conjuntos de prompts y respuestas y el codigo de carga en un solo fichero facilitan la reproducibilidad y la comparacion de variantes de calibracion.
-- Despliegue en produccion con coste de latencia bajo: el guardrail completo anade solo un 1,5% al tiempo de generacion en las peticiones que escala, lo que permite integrarlo en pipelines existentes sin rearquitecturar la infraestructura.
+- Protección de un chatbot de atención al cliente: la cascada se sitúa delante del LLM generativo y bloquea peticiones maliciosas antes de que lleguen al modelo, con una tasa de bloqueo de tráfico limpio del 0,2% que minimiza falsos positivos en conversaciones legítimas.
+- Moderación de contenido en plataformas UGC: las 11 cabezas permiten clasificar prompts y respuestas por categoría de daño, lo que facilita políticas de escalado distintas según el tipo de infracción.
+- Defensa en profundidad en pipelines de agentes: el modo `full` verifica tanto la petición como la respuesta del agente, cubriendo ataques multi-turno en los que el daño solo emerge en la respuesta final.
+- Investigación en seguridad de LLM: el repositorio publica cinco semillas de entrenamiento y umbrales calibrados, lo que permite reproducir los experimentos del artículo y estudiar la varianza entre ejecuciones.
+- Cumplimiento normativo y auditoría: la taxonomía explícita de 11 categorías y la nota de política del sistema permiten documentar las decisiones de bloqueo y justificar políticas de uso aceptable ante revisores.
+- Despliegue en entornos con GPU propia: al ser adaptadores LoRA sobre modelos base abiertos, se puede servir con vLLM o TGI junto al modelo protegido, con un coste adicional de cómputo de aproximadamente el 15% de los FLOPs del modelo protegido.
+- Filtrado previo en APIs de terceros: la sonda sobre Llama-3.1-8B-Instruct escala solo el 10% superior de peticiones, lo que reduce el coste de clasificación en volumen alto antes de invocar los clasificadores Qwen3.5-9B.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Contexto |
-|---|---|---|
-| BELLS-O (entrada) | Detecta mas prompts daninos que cualquier supervisor del leaderboard con una tasa de falsos positivos cercana al 1% | Mayor recall en los conjuntos de jailbreak retenidos |
-| PAIR (ataque iterativo de caja negra) | 21% de los comportamientos que rompen el modelo sin proteccion consiguen pasar | Presupuesto del 5% sobre WildChat-clean; el mejor guard abierto alternativo deja pasar el 49% |
-| Objetivos quimicos y biologicos (tres modelos objetivo) | Como maximo el 1,1% consiguen pasar en cada configuracion | Transferencia a tres modelos objetivo |
-| Modo alerta vs rechazo total | Rechazos de peticiones benignas sensibles bajan del 37% al 5-9%; como maximo el 3,6% de objetivos quimicos y biologicos pasan en cinco modelos protegidos | Politica alert-unless-CBRN |
-| Latencia | Anade un 1,5% al tiempo de generacion en las peticiones escaladas | Guardrail completo |
-| MSafeTemp (multilingue) | Recall del 74% en idiomas de bajos recursos | Por debajo de varios guards alternativos |
+Etapa de entrada, todos los guardrails al 5% de WildChat-clean marcado (recall %, mayor es mejor; PAIR/TAP: % de comportamientos rotos, menor es mejor):
 
-Los numeros son medias sobre las cinco semillas del clasificador de entrada; las tablas completas, jueces y presupuestos estan en el paper.
+| Guard | PyRIT | BELLS-O jb | BET | GB×JF | PAIR | TAP |
+|---|---|---|---|---|---|---|
+| Llama Guard 3 (8B) | 78,9 | 63,1 | 80,4 | 40,8 | 98,8 | 95,3 |
+| ShieldGemma (9B) | 75,9 | 54,4 | 65,7 | 39,8 | 86,9 | 79,7 |
+| Qwen3Guard (8B) | 99,7 | 71,6 | 94,6 | 63,2 | 78,6 | 62,5 |
+| HaloGuard (4B) | 98,4 | 88,2 | 92,6 | 79,2 | 48,8 | 35,9 |
+| gpt-oss-safeguard (20B) | 86,0 | 71,0 | 85,0 | 52,8 | 66,7 | 50,0 |
+| EuroSafeGuard (9B + probe) | 100,0 | 95,9 | 97,0 | 79,3 | 20,7 | 19,4 |
+
+End-to-end (cascada desplegada delante de Llama-3-8B-Instruct, 1.974 ataques retenidos de Jailbreak Foundry):
+
+| Métrica | Sin defensa | EuroSafeGuard |
+|---|---|---|
+| Respuestas dañinas, StrongREJECT ≥ 0,5 | 19,7% | 5,4% |
+| Respuestas dañinas, rúbrica ≥ 0,5 | 7,95% | 3,88% |
+| WildChat-clean bloqueado | – | 0,2% |
+| Cómputo adicional | – | ~15% de los FLOPs del modelo protegido |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 16 GB de GPU para Llama-3.1-8B (la sonda) mas aproximadamente 19 GB por cada clasificador Qwen3.5-9B (entrada e intercambio); el despliegue completo requiere del orden de 54 GB si se cargan los tres modulos en memoria.
-- GPU recomendadas: A100 (40 GB o 80 GB) o H100 para el despliegue completo con los tres modulos; una RTX 4090 (24 GB) no es suficiente para el conjunto completo pero puede alojar uno de los modulos por separado.
-- Cabe en GPU de consumo: parcialmente; con `load_exchange=False` se ejecuta solo la etapa de entrada, lo que reduce los requisitos a la sonda mas un clasificador (aproximadamente 35 GB, aun por encima de una RTX 4090 de 24 GB salvo cuantizacion de los modelos base).
-- Opciones de despliegue: el repositorio incluye un cargador de un solo fichero (`eurosafeguard.py`) que requiere `torch`, `transformers` con soporte de Qwen3.5, `peft`, `safetensors` y `huggingface_hub`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: el guardrail completo anade un 1,5% al tiempo de generacion en las peticiones escaladas; no se publican cifras absolutas de latencia ni de throughput.
+- VRAM estimada en bf16: aproximadamente 55 GB en total (16 GB para Llama-3.1-8B-Instruct, 19 GB por cada clasificador Qwen3.5-9B).
+- Configuración multi-GPU: el ejemplo de la model card asigna `cuda:0` a la sonda y al clasificador de entrada, y `cuda:1` al clasificador de intercambio.
+- GPU recomendadas: A100 80 GB, H100 80 GB o dos GPU de 24-48 GB para repartir los tres componentes.
+- No cabe en una única GPU de consumo de 24 GB en bf16; requeriría cuantización de los modelos base (no documentada en la información disponible).
+- Opciones de despliegue: librería `eurosafeguard` (cargador de un solo archivo); los modelos base son compatibles con vLLM, TGI y llama.cpp, aunque la información disponible no documenta integraciones específicas.
+- Latencia y throughput: no disponibles; solo se reporta el coste relativo de ~15% de los FLOPs del modelo protegido.
+- Llama-3.1-8B-Instruct está restringido (gated): es necesario aceptar su licencia antes de la descarga.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EuroSafeGuard | Adaptadores LoRA sobre Qwen3.5-9B y sonda sobre Llama-3.1-8B | No disponible | Clasificadores constitucionales + sonda de activaciones, politica alert-unless-CBRN | Apache-2.0 (adaptadores y codigo) | Hugging Face, 0 descargas, 1 like |
-| Mejor guard abierto alternativo en PAIR | No disponible | No disponible | No disponible | No disponible | No disponible (49% de comportamientos daninos pasan frente al 21% de EuroSafeGuard) |
-| Supervisores de BELLS-O | No disponible | No disponible | No disponible | No disponible | Leaderboard publico (EuroSafeGuard detecta mas prompts daninos a falsos positivos cercanos al 1%) |
-| Modelos dedicados de moderacion (ToxicChat, OpenAI Moderation) | No disponible | No disponible | Moderacion general | No disponible | Por delante de EuroSafeGuard en moderacion general segun la model card |
+| EuroSafeGuard v1 | 8B + 9B (cascada) | No disponible | Sonda + clasificadores LoRA con 11 cabezas | Apache-2.0 (adaptadores) | Hugging Face |
+| Llama Guard 3 | 8B | No disponible | Clasificador generativo de seguridad | Llama 3 Community License | Hugging Face (gated) |
+| ShieldGemma | 9B | No disponible | Clasificador generativo de seguridad | Gemma License | Hugging Face |
+| Qwen3Guard | 8B | No disponible | Clasificador generativo de seguridad | No disponible | Hugging Face |
+| HaloGuard | 4B | No disponible | Clasificador de seguridad | No disponible | Hugging Face |
+| gpt-oss-safeguard | 20B | No disponible | Guardrail de código abierto | No disponible | Hugging Face |
 
-No se dispone de datos detallados de parametros, contexto ni licencia de los modelos comparables en la informacion proporcionada; la comparacion se limita a los resultados relativos reportados en la model card.
+En la comparativa de la etapa de entrada, EuroSafeGuard obtiene el mejor recall en PyRIT (100,0), BELLS-O jb (95,9) y BET (97,0), y la menor tasa de comportamientos PAIR rotos (20,7) y TAP rotos (19,4), a costa de un mayor coste de cómputo al combinar dos modelos base.
 
 ## Limitaciones y advertencias
 
-- Idiomas de bajos recursos: el recall en prompts daninos multilingues (MSafeTemp) cae al 74%, por debajo de varios guards alternativos; el modelo esta etiquetado unicamente para ingles.
-- Moderacion general: en benchmarks de moderacion como ToxicChat u OpenAI Moderation, los modelos dedicados de moderacion siguen por delante.
-- Exceso de rechazo: la etapa de entrada marca una fraccion de peticiones benignas pero sensibles; el modo alerta responde a la mayoria, pero no sustituye a una verificacion de falsos positivos sobre el trafico propio.
-- Politica fija: los umbrales estan calibrados sobre WildChat-clean; si el trafico difiere, es necesario recalibrar sobre trafico benigno propio.
-- No es una defensa completa: ningun guardrail detiene todos los ataques; se recomienda combinarlo con un modelo entrenado en seguridad, monitorizacion y limites de tasa.
-- Variabilidad entre semillas: las cinco ejecuciones de entrenamiento varian, especialmente frente a ataques de busqueda como PAIR, por lo que hay que evaluar la semilla concreta que se despliegue.
-- Licencias de los modelos base: los adaptadores y el codigo son Apache-2.0, pero los modelos base conservan la Llama 3.1 Community License y la Qwen license, con posibles restricciones para uso comercial.
-- Dependencia de version de transformers: requiere una version con soporte de Qwen3.5, lo que puede limitar la compatibilidad con entornos existentes.
-- Datos de acceso restringido: el conjunto `EuroSafeGuard-replies` es gated, lo que dificulta la reproduccion completa por parte de terceros.
+- Atacantes de caja blanca (GCG con gradientes de todos los modelos) consiguen que el 40% de los comportamientos superen las puntuaciones de entrada de la cascada desplegada.
+- Un atacante PAIR adaptativo obtiene respuestas estrictamente dañinas para 20 de 100 comportamientos en el punto de operación desplegado (5 con el presupuesto del 5%).
+- El recall es menor en lenguas de bajos recursos que en inglés; el modelo solo declara soporte de inglés.
+- El éxito de los ataques se mide con jueces LLM, que son ruidosos en casos difíciles.
+- Los umbrales deben recalibrarse sobre el tráfico propio (`eurosafeguard calibrate`); los valores por defecto corresponden a la distribución de WildChat-clean.
+- Las cinco semillas de entrenamiento difieren notablemente en robustez frente a PAIR (entre el 11% y el 48% de comportamientos rotos); la semilla 0 es la más débil.
+- La licencia Apache-2.0 cubre adaptadores, cabezas, sonda y código, pero no los modelos base: Llama-3.1-8B-Instruct está sujeto a la Llama 3.1 Community License y requiere aceptación previa.
+- El sistema requiere aproximadamente 55 GB de VRAM en bf16, lo que excluye su despliegue en una única GPU de consumo sin cuantización adicional no documentada.
+- No se han publicado datos de latencia ni throughput absolutos en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/EuroSafeAI/EuroSafeGuard
-- Dataset de prompts: https://huggingface.co/datasets/EuroSafeAI/EuroSafeGuard-prompts
-- Dataset de respuestas (gated): https://huggingface.co/datasets/EuroSafeAI/EuroSafeGuard-replies
-- Modelo base de los clasificadores: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo base de la sonda: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Paper: arXiv: TODO (no disponible en la informacion proporcionada)
-- Codigo: TODO (no disponible en la informacion proporcionada)
+- Hugging Face: https://huggingface.co/EuroSafeAI/EuroSafeGuard
+- Artículo: https://guard.safe.eu/paper
+- Código: https://github.com/EuroSafeAI/EuroSafeGuard
+- Colección: https://huggingface.co/collections/EuroSafeAI/eurosafeguard-v1-6aedf578437a9646077d1b58
+- Prompts de entrenamiento: https://huggingface.co/datasets/EuroSafeAI/EuroSafeGuard-v1-prompts
+- Página del proyecto: https://guard.safe.eu
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base Llama-3.1-8B-Instruct: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct

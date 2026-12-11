@@ -2,114 +2,106 @@
 
 ## Resumen
 
-SnapJudge es un modelo de decision no autoregresivo disenado para juegos, publicado por el usuario Brutalsky111 en Hugging Face bajo licencia Apache 2.0. A diferencia de un modelo de lenguaje generativo, SnapJudge no produce texto: recibe un estado de juego en texto o JSON (tablero de tres en raya, rejilla de snake o descripcion de un obstaculo en temple-run) junto con preguntas tipadas, y devuelve respuestas tipadas con probabilidades calibradas en una unica pasada forward. La motivacion es eliminar dos problemas clasicos de los agentes basados en LLM: el parseo de la salida y la alucinacion, ya que no hay texto libre que interpretar.
+SnapJudge es un modelo de clasificación de texto y toma de decisiones no autorregresivo desarrollado por el usuario Brutalsky111. Se construye sobre ModernBERT-base de Answer.AI y añade una cabeza de decisión entrenada desde cero, lo que da un total de aproximadamente 164 millones de parámetros. Su propósito es responder preguntas tipadas sobre estados de juego (tres en raya, serpiente y Temple Run) devolviendo opciones concretas con probabilidades calibradas en un único paso hacia delante, sin generar texto libre.
 
-Tecnicamente es un fine-tuning completo de ModernBERT-base (149M de parametros, encoder bidireccional) al que se anade una cabeza de decision entrenada desde cero, con dos capas transformer, un scorer de marcadores de opcion y una cabeza de accion. El total asciende a 163.983.622 parametros (unos 165M). Cada opcion se puntua en su propio token `[MASK]` y se aplica softmax por pregunta, de modo que se pueden anadir nuevos esquemas de decision sin reentrenar. El presupuesto de contexto configurado es de 256 tokens por llamada y todas las preguntas de una misma invocacion se responden en una sola pasada.
+El modelo aborda un problema específico: la evaluación rápida y calibrada de decisiones en entornos de juego representados como texto o JSON. En lugar de producir una secuencia autoregresiva que haya que parsear, SnapJudge puntúa cada opción candidata mediante marcadores dedicados y aplica softmax por pregunta. Esto elimina la posibilidad de alucinación textual y reduce la latencia, con tiempos de aproximadamente 36-38 ms en una Tesla T4 en fp16 para tres preguntas sobre un mismo estado.
 
-Su relevancia actual es acotada pero especifica: es un artefacto de investigacion sobre decodificacion no autoregresiva, calibracion probabilistica y decision estilo System-1 en entornos de juego sinteticos. Sigue la estela de Laya (Convai Innovations) en cuanto a arquitectura y metodologia de entrenamiento RLCD (aprendizaje por refuerzo contra reglas de puntuacion estrictamente propias). Con 0 descargas y 1 like en el momento de redactar esta ficha, debe tratarse como un experimento reproducible mas que como un componente listo para produccion.
+Es relevante para desarrolladores que investigan agentes ligeros, routing de decisiones o modelos de "sistema 1" con calibración probabilística. Su entrenamiento combina preentrenamiento supervisado con etiquetas de solucionadores exactos y un ajuste fino mediante RLCD (aprendizaje por refuerzo contra reglas de puntuación estrictamente propias), una técnica inspirada en el modelo Laya de Convai Innovations. La licencia Apache 2.0 y el formato safetensors facilitan su integración y reproducción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer bidireccional (ModernBERT-base) + cabeza de decision propia (2 capas transformer, scorer de marcadores de opcion, act head) |
-| Parametros totales | 163.983.622 (~165M) |
-| Parametros activos | No aplica: modelo denso, no es MoE |
-| Longitud de contexto | 256 tokens por llamada (head_max_len = 128). No se especifica en la model card la longitud nativa del backbone |
-| Tipos de cuantizacion | No disponible. Solo se distribuyen pesos safetensors en precision completa (656 MB para ~164M parametros, compatible con carga en fp16) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | ModernBERT-base (bidireccional, encoder) + cabeza de decisión propia (2 capas transformer, scorer con marcadores de opción, act head) |
+| Parámetros totales | 163.983.622 (~165M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (head_max_len = 128) |
+| Tipos de cuantización | No disponible (pesos en safetensors; se menciona fp16 en benchmarks) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors, 656 MB); tokenizer de ModernBERT incluido |
-| Pipeline | text-classification |
-| Modelo base | answerdotai/ModernBERT-base |
-| Tarea | Decision no autoregresiva para juegos (tic-tac-toe, snake, temple-run) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El backbone es ModernBERT-base, un encoder bidireccional de 149M de parametros que se fine-tunea por completo. Sobre el se monta una cabeza de decision entrenada desde cero: dos capas transformer, un scorer que puntua cada opcion en su propio token `[MASK]` y una cabeza de accion. El formato de entrada es `[CLS] <type> instructions [SEP] [MASK] opt0 [MASK] opt1 … [SEP] state [SEP]`, con un presupuesto de 256 tokens y `head_max_len = 128`. Todas las preguntas de una llamada se resuelven en una unica pasada forward, sin decodificacion autoregresiva ni generacion de texto.
+SnapJudge parte de ModernBERT-base (149M parámetros), un encoder bidireccional, y lo fine-tunea completamente. Sobre él se añade una cabeza de decisión entrenada desde cero con dos capas transformer, un scorer que puntúa cada opción en su propio token `[MASK]` y una cabeza de acción. El formato de entrada es `[CLS] <type> instructions [SEP] [MASK] opt0 [MASK] opt1 … [SEP] state [SEP]`, de modo que cada opción recibe una puntuación independiente y se normaliza por pregunta. Esta estructura permite añadir nuevos esquemas de decisión sin reentrenar el backbone.
 
-El entrenamiento sigue la metodologia RLCD (usada tambien en Laya) en tres fases. Primero, un preentrenamiento supervisado con entropia cruzada durante 3 epocas sobre 5.400 partidas sinteticas (16.200 decisiones tipadas), con etiquetas procedentes de solucionadores exactos: minimax para tres en raya, colision mas distancia Manhattan a la comida para snake y una tabla de obstaculos para temple-run. Despues, un fine-tune RLCD de 2 epocas que anade ruido gaussiano de media cero sobre los logits para exploracion y optimiza una recompensa compuesta por log score, 0,5 por termino esferico y RPS para preguntas ordinales, con un anclaje de entropia cruzada. Finalmente, se ajusta una temperatura de calibracion por cada par (tipo de pregunta, rango de numero de opciones) sobre datos retenidos. El modelo expone tres primitivas de decision: `choice` (etiqueta ganadora con probabilidades por opcion y confianza), `score` (nivel ordinal esperado con distribucion) y `noul` (P(true) calibrada).
+El entrenamiento se desarrolla en tres fases. Primero, un preentrenamiento supervisado con entropía cruzada durante 3 épocas sobre 5.400 partidas sintéticas (16.200 decisiones tipadas) con etiquetas de solucionadores exactos: minimax para tres en raya, colisión y distancia Manhattan a la comida para serpiente, y una tabla de obstáculos para Temple Run. Después, un ajuste fino RLCD de 2 épocas con ruido gaussiano de media cero sobre los logits para exploración y una recompensa basada en log score, 0,5 por spherical y RPS para preguntas ordinales, con anclaje de entropía cruzada. Finalmente, se ajusta una temperatura por combinación de tipo de pregunta y número de opciones sobre datos reservados para calibrar las probabilidades.
 
 ## Capacidades
 
-- Decision no autoregresiva en una sola pasada forward: no genera texto, por lo que no hay salida que parsear ni margen para alucinacion de formato.
-- Primitiva `choice`: seleccion de la mejor opcion entre alternativas cerradas. Usada para `next_move` (9 celdas en tres en raya), `direction` (4 direcciones en snake) y `action` (5 acciones en temple-run).
-- Primitiva `score`: prediccion de nivel ordinal esperado con distribucion completa. Aplicada a `danger`, `risk` y `urgency` (3 niveles cada una).
-- Primitiva `noul`: probabilidad calibrada de un evento booleano. Aplicada a `must_block`, `will_die` y `game_over_soon`.
-- Enrutamiento interno de juego: `GameRouter` detecta de que juego procede el estado y explica la decision de enrutado en `res["routing"]`.
-- Extension de esquemas sin reentrenamiento: al puntuar cada opcion en su propio token `[MASK]`, se pueden anadir nuevas preguntas u opciones declarativamente.
-- Multilingue: no. El modelo esta entrenado y etiquetado unicamente en ingles (language: en).
-- Tool calling / function calling: no disponible, no se menciona soporte en la model card.
-- Agentes multi-paso: no de forma nativa. El modelo resuelve decisiones puntuales; el bucle de agente (multi-step) recae en el codigo que lo invoca.
-- Vision, audio, thinking mode: no soportado. El estado del juego se entrega como texto o JSON, no como pixeles.
+- Clasificación de decisiones en tres juegos: tres en raya, serpiente y Temple Run, a partir de estados en texto o JSON.
+- Primitiva `choice`: devuelve la etiqueta principal, las probabilidades por opción y la confianza (por ejemplo, `next_move` con 9 celdas, `direction` con 4, `action` con 5).
+- Primitiva `score`: devuelve el nivel ordinal esperado y su distribución (por ejemplo, `danger`, `risk`, `urgency` con 3 niveles cada uno).
+- Primitiva `noul`: devuelve P(true) calibrada para preguntas booleanas como `must_block`, `will_die` o `game_over_soon`.
+- Routing automático de juego mediante `GameRouter`, que detecta el juego y explica la decisión en `res["routing"]`.
+- Predicción por lotes (`predict_batch`) con resultados idénticos en argmax a `predict()` y diferencias dentro del redondeo fp16.
+- Validación estricta de preguntas mal formadas, que lanza `ValueError` indicando la pregunta afectada.
+- Servidor HTTP integrado (`serve.py`) con endpoint `POST /v1/systemone` que acepta `{state, questions}`.
+- No genera texto libre, por lo que no hay parsing ni alucinación textual en la salida.
+- Capacidades multilingües: solo inglés.
 
 ## Casos de uso
 
-- Agente de bajo coste para tres en raya: dado un tablero serializado, el modelo devuelve el movimiento optimo (primitiva `choice` sobre 9 celdas) y una probabilidad de peligro o de bloqueo obligatorio. Es util como banco de pruebas de agentes porque la etiqueta optima es verificable con minimax y la latencia es de decenas de milisegundos.
-- Control de NPC en entornos de rejilla tipo snake: con la posicion de la cabeza, el cuerpo y la comida, devuelve la direccion recomendada y una estimacion ordinal de riesgo y de estar atrapado. Encaja en bucles de simulacion donde interesa una politica barata y determinista en vez de un LLM completo.
-- Decision de obstaculos en runners tipo temple-run: recibe un obstaculo tipado (hueco, distancia, carril, velocidad) y devuelve la accion (por ejemplo `jump`) junto con una urgencia ordinal y una probabilidad calibrada de fin de partida inminente, apta para logica de game over con umbral de confianza.
-- Investigacion en calibracion y scoring rules: el modelo esta entrenado contra reglas de puntuacion estrictamente propias (log score, RPS, termino esferico) y publica ECE de 0,049 en retenido, lo que lo convierte en un sujeto de estudio controlado para comparar metodos de calibracion (temperature scaling por tipo de pregunta) frente a baselines autoregresivos.
-- Enrutamiento en pipelines multiagente: `GameRouter` demuestra un patron de deteccion de tarea y despacho a una cabeza especializada. Sirve como referencia de diseno para enrutadores ligeros que clasifican la entrada y delegan en el componente adecuado sin coste de generacion.
-- Generacion y validacion de datos sinteticos: el runtime incluye `data_gen.questions_for`, que produce los esquemas de preguntas por juego. Es reutilizable para crear conjuntos de decisiones etiquetadas con solucionadores exactos y para auditar la coherencia de un dataset antes de entrenar.
-- Puerta de confianza (confidence gating) experimental: la primitiva `noul` ofrece una P(true) calibrada que puede usarse como umbral para decidir si se actua automaticamente o se escala a otro agente. Requiere recalibrar la temperatura sobre datos del dominio propio antes de usarla en produccion.
-- Benchmark interno y ablaciones de decodificacion no autoregresiva: al no generar texto, aislar la contribucion del scorer de opciones frente a cabezas generativas permite medir el coste en precision de la decodificacion en una sola pasada (0,905 global en retenido) sin contaminacion por formato de salida.
+- Evaluación de agentes de juego en investigación: el modelo permite comparar políticas de decisión sobre estados sintéticos con etiquetas exactas de minimax, colisión o tabla de obstáculos, sirviendo como referencia rápida en experimentos de RL.
+- Routing de decisiones en pipelines de agentes: `GameRouter` detecta el juego y dirige la consulta al agente adecuado, lo que facilita integrar SnapJudge como componente de enrutamiento en sistemas multiagente con estados heterogéneos.
+- Prototipado de "sistema 1" para robótica o simulación: al responder en un único paso hacia delante con latencias de ~14 ms por estado en lote sobre T4, encaja en bucles de control que requieren decisiones rápidas y calibradas.
+- Servicio de inferencia ligero: el servidor integrado con endpoint `/v1/systemone` permite desplegar el modelo como microservicio de scoring de decisiones sin dependencias de generación de texto.
+- Benchmark de calibración probabilística: con ECE de 0,049 en estricto y 0,096 en tie-aware, el modelo sirve como caso de estudio para evaluar técnicas RLCD y ajuste de temperatura en tareas de clasificación con opciones múltiples.
+- Educación y demostración de RLCD: el repositorio incluye `bench.py`, `play_ttt.py` y scripts de generación de datos, lo que permite reproducir el entrenamiento y las curvas de calibración en entornos docentes.
+- Validación de esquemas de decisión nuevos: gracias a los marcadores de opción, se pueden definir preguntas con distinto número de opciones sin reentrenar el backbone, útil para prototipar interfaces de decisión personalizadas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre un conjunto retenido de 600 partidas y 1.800 decisiones, ejecutados en una Tesla T4.
+Datos de la model card sobre 600 partidas reservadas y 1.800 decisiones, en Tesla T4:
 
-| Juego | Accuracy |
-|---|---|
-| temple-run (action / urgency / over) | 1.000 |
-| snake (direction / risk / trapped) | 0.939 |
-| tic-tac-toe (move / danger / block) | 0.772 |
-| Global | 0.905, ECE 0.049 |
+| Juego | Precisión estricta | Re-check tie-aware |
+|---|---|---|
+| Temple Run (action/urgency/over) | 1.000 | 1.000 |
+| Serpiente (direction/risk/trapped) | 0.939 | 0.998 |
+| Tres en raya (move/danger/block) | 0.772 | 0.848 |
+| Global | 0.905, ECE 0.049 | 0.949, ECE 0.096 |
 
-Curva de entrenamiento reportada: 0,824 → 0,862 → 0,876 (entropia cruzada) → 0,882 → 0,905 (RLCD); el ECE pasa de 0,060 a 0,042 tras la primera epoca de RLCD.
+Curva de entrenamiento reportada: 0.824 → 0.862 → 0.876 (CE) → 0.882 → 0.905 (RLCD); ECE de 0.060 a 0.042 tras la primera época RLCD.
 
 Latencia en Tesla T4 con fp16:
 
 | Llamada | Latencia |
 |---|---|
-| 3 preguntas (caliente) | ~36 ms |
-| 10 preguntas en lote | ~58 ms totales (~5,8 ms por pregunta) |
-| Primera llamada (fria, calentamiento de CUDA) | ~700 ms, solo una vez |
-
-No se han publicado resultados comparativos frente a otros modelos en la informacion disponible.
+| 3 preguntas, un estado (caliente) | ~36–38 ms (p50) |
+| 10 estados en lote (30 preguntas, un forward pass) | ~141 ms total (~14 ms/estado) |
+| Primera llamada (fría, calentamiento CUDA) | ~700 ms, una sola vez |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: los pesos ocupan aproximadamente 656 MB en precision completa (~330 MB en fp16). Con 256 tokens de contexto maximo, el pico de memoria de activaciones es muy bajo; menos de 1 GB en fp16 es una estimacion razonable para el conjunto pesos mas activaciones.
-- GPU recomendadas: Tesla T4 (es la GPU sobre la que se publican las latencias). Cualquier GPU consumer moderna sirve, ya que el modelo es pequeno.
-- Cabe en GPU consumer: si, sin reservas. Modelos de 164M de parametros entran en GPUs con 4 GB o menos e incluso se pueden ejecutar en CPU con latencias aceptables.
-- Opciones de despliegue: el repositorio incluye un runtime propio bajo `snapjudge/` (`common.py`, `agent.py`, `router.py`, `data_gen.py`) que se carga con `from snapjudge.agent import load` y un `GameRouter`. Requiere torch, transformers, safetensors, huggingface_hub y numpy. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y no se publican pesos GGUF; al ser una cabeza de decision personalizada, el despliegue pasa por transformers mas el runtime del autor.
-- Latencia y throughput: ~36 ms para 3 preguntas y ~58 ms para 10 preguntas en lote en T4 con fp16 (~5,8 ms por pregunta), con un coste de arranque en frio de ~700 ms por el calentamiento de CUDA.
+- VRAM estimada para inferencia: el repositorio ocupa 0,7 GB en safetensors; en fp16 se estima alrededor de 0,33 GB de pesos, más overhead de activaciones y contexto, por lo que cabe holgadamente en GPUs de 4 GB o superiores.
+- GPU recomendadas: Tesla T4 (referencia de los benchmarks), así como cualquier GPU consumer moderna con al menos 4-6 GB de VRAM.
+- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares; también es viable en CPU para inferencia puntual, aunque sin datos de latencia publicados.
+- Opciones de despliegue: el repositorio incluye `serve.py` con endpoint HTTP; al ser un modelo safetensors de transformers, puede servirse con vLLM o TGI si se adapta la cabeza de decisión, aunque no se documenta soporte nativo. No se menciona soporte para llama.cpp ni Ollama.
+- Latencia y throughput: ~36–38 ms p50 para 3 preguntas sobre un estado en T4 fp16; ~14 ms por estado en lotes de 10; calentamiento inicial de ~700 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto configurado | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SnapJudge | 163.983.622 (~165M) | 256 tokens por llamada | Decision no autoregresiva para tres juegos (tic-tac-toe, snake, temple-run) | Apache 2.0 | Hugging Face (Brutalsky111/Snapjudge) |
-| Laya (convaiinnovations/laya) | no disponible | no disponible | Decision no autoregresiva por juego; inspira la arquitectura y el metodo RLCD de SnapJudge | Apache 2.0 | Hugging Face |
-| ModernBERT-base (answerdotai/ModernBERT-base) | 149M | no disponible en la informacion proporcionada | Encoder bidireccional de proposito general; es el backbone que SnapJudge fine-tunea | Apache 2.0 | Hugging Face |
+| SnapJudge | ~165M | 256 tokens | Clasificación de decisiones en juegos | Apache 2.0 | Hugging Face (Brutalsky111/Snapjudge) |
+| convaiinnovations/laya | No disponible | No disponible | Toma de decisiones con RLCD | No disponible | Hugging Face |
+| ModernBERT-base | 149M | 8.192 tokens (modelo base) | Codificación de texto general | Apache 2.0 | Hugging Face (answerdotai/ModernBERT-base) |
 
-No se dispone de cifras de rendimiento de Laya ni de ModernBERT-base en la informacion proporcionada, por lo que la comparacion se limita a parametros, licencia y naturaleza de la tarea.
+SnapJudge se inspira directamente en Laya, del que hereda la familia de arquitectura (encoder + scorer con marcadores + act head) y el principio RLCD. Frente a ModernBERT-base, del que reutiliza el backbone, SnapJudge añade la cabeza de decisión y reduce el contexto a 256 tokens para centrarse en estados de juego compactos. No se dispone de datos de benchmarks de Laya en la información proporcionada para comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento sobre posiciones sinteticas: las etiquetas provienen de solucionadores exactos (minimax, colision mas distancia Manhattan, tabla de obstaculos). Las distribuciones de juego humano difieren, y el propio autor recomienda reentrenar o ajustar sobre registros propios antes de confiar en un despliegue real.
-- Cabeza mas debil: la eleccion entre 9 celdas en tres en raya es la peor del conjunto, con 0,772 de accuracy. Los errores se concentran en finales con tableros estrechos.
-- Punto de control unico: hay un solo checkpoint conjunto para los tres juegos, sin expertos por juego. `GameRouter` admite acoplar expertos, pero no vienen incluidos.
-- Calibracion dependiente del dominio: las probabilidades se ajustan por temperatura sobre datos sinteticos retenidos. Cualquier uso de la confianza como puerta de decision exige recalibrar sobre el dominio propio.
-- Cobertura funcional muy estrecha: solo tres juegos, ingles unicamente y sin soporte documentado de tool calling, agentes multi-paso, vision ni audio. No es un modelo de proposito general.
-- Sin resultados comparativos publicos: no hay benchmarks frente a alternativas en la informacion disponible, por lo que no se puede situar su rendimiento relativo de forma objetiva.
-- Licencia: Apache 2.0 permite uso comercial, pero la licencia cubre el artefacto tal cual; cualquier responsabilidad derivada de decisiones automatizadas en un juego o sistema real recae en quien lo despliega.
-- Madurez: 0 descargas y 1 like en el momento de la consulta, sin senales de uso en produccion. Tratarlo como artefacto de investigacion, no como componente estable.
+- Las etiquetas provienen de solucionadores exactos sobre posiciones sintéticas; las distribuciones de juego humano diferirán, por lo que se recomienda ajustar fino con logs propios antes de confiar en un despliegue real.
+- La cabeza de elección de 9 vías en tres en raya (0,77 de precisión estricta) es la más débil; los errores se concentran en finales de tablero estrecho.
+- Solo soporta inglés; no hay capacidades multilingües documentadas.
+- El contexto está limitado a 256 tokens, insuficiente para estados de juego extensos o historiales largos.
+- Al ser un modelo de clasificación y no generativo, no puede producir explicaciones en texto libre ni razonamiento en cadena; su salida es siempre una etiqueta con probabilidades.
+- Riesgo de alucinación textual nulo por diseño, pero riesgo de calibración deficiente fuera de la distribución de los juegos entrenados (tres en raya, serpiente y Temple Run).
+- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantías ni soporte del autor; el modelo tiene 0 descargas y 3 likes en el momento de la ficha, lo que indica escasa validación comunitaria.
+- El rendimiento reportado se ha medido en T4 con fp16; no hay datos de latencia en CPU ni en otras GPU.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Brutalsky111/Snapjudge
-- Modelo que inspira la arquitectura y el metodo RLCD (Laya, Convai Innovations): https://huggingface.co/convaiinnovations/laya
-- Backbone ModernBERT-base: https://huggingface.co/answerdotai/ModernBERT-base
-
-No se han encontrado papers, blogs, repositorios ni demos adicionales en la busqueda web realizada.
+- Modelo base ModernBERT: https://huggingface.co/answerdotai/ModernBERT-base
+- Modelo inspirador Laya: https://huggingface.co/convaiinnovations/laya

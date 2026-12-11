@@ -56,7 +56,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 720,
+  "downloads_30d": 737,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -73,8 +73,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "meaningwork/Libra-TTS-gguf",
+  "renamed_at": "2026-12-11T07:54:57.759Z",
   "benchmarks": [],
   "sources": []
 }

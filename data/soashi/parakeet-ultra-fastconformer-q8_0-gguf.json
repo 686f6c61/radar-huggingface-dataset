@@ -13,13 +13,13 @@
   "languages": [],
   "tags": [
     "gguf",
-    "base_model:dawsonvosburg/parakeet-ultra-gguf",
-    "base_model:quantized:dawsonvosburg/parakeet-ultra-gguf",
+    "base_model:meaningwork/parakeet-ultra-gguf",
+    "base_model:quantized:meaningwork/parakeet-ultra-gguf",
     "license:cc-by-4.0",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 59,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": 627011734,
   "parameters_human": "627.0M",

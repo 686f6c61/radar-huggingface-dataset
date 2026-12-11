@@ -2,103 +2,112 @@
 
 ## Resumen
 
-GLM-5.3 es un modelo de lenguaje de 753.000 millones de parámetros desarrollado por Z.ai (zai-org), publicado en agosto de 2026 como sucesor de GLM-5.2. AtomicChat ha publicado una versión cuantizada en formato GGUF con matriz de importancia propia, construida a partir de los pesos originales en FP8. El modelo emplea una arquitectura de mezcla de expertos (MoE) con 256 expertos enrutados, de los cuales 8 se activan por token junto con un experto compartido, y presenta una longitud de contexto de hasta 1.048.576 posiciones en su configuración.
+GLM-5.3-GGUF es la cuantización en formato GGUF del modelo GLM-5.3 de Z.ai (publicado en Hugging Face bajo la organización zai-org), realizada por AtomicChat. Se trata de un modelo de lenguaje de tipo Mixture-of-Experts con 753 000 millones de parámetros totales, 256 expertos enrutados de los cuales 8 más 1 compartido se activan por token, y 78 capas (las 3 primeras densas). El repositorio no contiene los pesos originales, sino las conversiones a baja precisión generadas con una importance matrix propia y corpora de calibración públicos.
 
-La relevancia de este lanzamiento radica en que, según los datos publicados por Z.ai, GLM-5.3 alcanza el estado del arte entre los modelos de pesos abiertos en tareas de codificación, con resultados destacados en Terminal Bench 3.0 y Agents' Last Exam. También reporta capacidades emergentes en ciberseguridad ofensiva, con una mejora superior al doble respecto a GLM-5.2 en benchmarks de explotación de vulnerabilidades. La versión GGUF de AtomicChat permite ejecutar el modelo en entornos locales con llama.cpp, aunque su tamaño exige infraestructura de servidor.
+El modelo base conserva la arquitectura de GLM-5.2 y, según Z.ai, todas las mejoras de la versión 5.3 provienen de la fase de post-entrenamiento. La relevancia actual del modelo radica en su orientación a tareas de código y agentes: Z.ai declara estado del arte en código entre los modelos de pesos abiertos, con resultados destacados en Terminal Bench 3.0 y Agents' Last Exam, además de capacidades emergentes en descubrimiento de vulnerabilidades (CyberGym).
+
+Esta ficha describe la variante GGUF distribuida por AtomicChat, pensada para ejecución local con llama.cpp y con la aplicación Atomic Chat. Es importante subrayar que, aun en cuatro bits, el conjunto completo de pesos ocupa varios cientos de gigabytes, por lo que el despliegue realista requiere servidores de gran memoria RAM o configuraciones multi-GPU, no estaciones de trabajo convencionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GlmMoeDsaForCausalLM (MoE con atencion dispersa e indexador aprendido) |
+| Arquitectura | `GlmMoeDsaForCausalLM`, transformer MoE con atención dispersa y indexador aprendido (`glm_moe_dsa`, índice top-2048) |
 | Parametros totales | 753B |
-| Parametros activos | 8 expertos enrutados + 1 compartido por token (de 256 expertos) |
-| Longitud de contexto | 1.048.576 posiciones en config; Z.ai evalua hasta 1M con gestion de contexto |
-| Tipos de cuantizacion | AD-IQ2_M, AD-IQ3_M, AD-Q4_K_M, AD-Q5_K_M, AD-Q6_K, AD-Q8_0 (imatrix) |
-| Idiomas soportados | Ingles, chino |
-| Licencia | glm-5.3 (otra; enlace al LICENSE del modelo base) |
-| Formato de pesos | GGUF (convertido desde checkpoint FP8) |
+| Parametros activos | 8 expertos enrutados + 1 compartido por token (de 256 expertos enrutados) |
+| Longitud de contexto | 1 048 576 posiciones en la configuración; Z.ai evalúa hasta 1M con gestión de contexto |
+| Tipos de cuantizacion | AD-IQ2_M, AD-IQ3_M, AD-Q4_K_M, AD-Q5_K_M, AD-Q6_K, AD-Q8_0 (layout Atomic Dynamic con imatrix) |
+| Idiomas soportados | Inglés y chino |
+| Licencia | `glm-5.3` (licencia "other", enlazada en el repositorio del modelo base) |
+| Formato de pesos | GGUF (cuantizado desde el checkpoint FP8 `e4m3` con escalas de bloque 128x128 del modelo base) |
+
+Datos adicionales: vocabulario de 154 880 tokens, 78 capas (3 densas iniciales), un bloque de multi-token prediction en el checkpoint y precisión upstream FP8.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de GLM-5.3 es una variante MoE denominada `GlmMoeDsaForCausalLM`. El modelo tiene 78 capas, de las cuales las tres primeras son densas y el resto contienen 256 expertos enrutados. Por cada token se activan 8 expertos enrutados más un experto compartido. Incorpora atencion dispersa con un indexador aprendido (top-2048) y un bloque de prediccion multi-token. El checkpoint original se distribuye en precision FP8 (e4m3 con escalas de bloque 128x128), y la version GGUF de AtomicChat se convierte directamente desde ese checkpoint FP8, no desde BF16.
+El modelo es un transformer de tipo Mixture-of-Experts con 78 capas, de las cuales las tres primeras son densas y el resto contienen 256 expertos enrutados. Por cada token se activan 8 expertos enrutados más 1 experto compartido, lo que da un ratio de activación muy bajo respecto al total de 753B parámetros. La arquitectura incorpora atención dispersa con un indexador aprendido (`glm_moe_dsa`) que selecciona un top-2048 de posiciones, un mecanismo orientado a hacer viable el contexto de hasta 1M tokens. El checkpoint incluye además un bloque de multi-token prediction.
 
-No se han publicado datos sobre el entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) en la informacion disponible. Z.ai indica que GLM-5.3 mantiene la misma base que GLM-5.2 y que todas las mejoras provienen del post-entrenamiento. La cuantizacion de AtomicChat utiliza una matriz de importancia propia, con un layout dinamico "AD" que asigna bits por rol de tensor: el router y el experto compartido se mantienen con mayor precision, mientras que los expertos enrutados soportan la compresion.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni los detalles del pipeline de RLHF o DPO en la información proporcionada. Lo que sí se documenta es que GLM-5.3 mantiene la base de GLM-5.2 (mismo recuento de parámetros) y que todas las ganancias declaradas provienen del post-entrenamiento. El modelo incorpora un presupuesto de razonamiento controlable mediante `reasoning_effort` con tres niveles (`low`, `high`, `max`, por defecto `max`).
+
+La cuantización de AtomicChat no es un repack: se genera a partir de los pesos originales en FP8 con una importance matrix propia, publicada junto al repositorio, y con corpora de calibración públicos. El layout "Atomic Dynamic" asigna bits por rol de tensor en lugar de usar un preset fijo, manteniendo en alta precisión el router y el experto compartido.
 
 ## Capacidades
 
-- Generacion de texto bilingue en ingles y chino, con vocabulario de 154.880 tokens.
-- Razonamiento con presupuesto de pensamiento controlable mediante el parametro `reasoning_effort`, con tres niveles: `low`, `high` y `max` (valor por defecto).
-- Codificacion: estado del arte entre modelos de pesos abiertos en Terminal Bench 3.0 y Agents' Last Exam, con una mejora del 50% sobre GLM-5.2 en el benchmark interno Z.ai Code Bench.
-- Capacidades de agente: operacion en terminal, uso de herramientas y razonamiento multi-paso, evidenciado por sus resultados en Terminal Bench y DeepSWE.
-- Cibercapacidad emergente: deteccion y explotacion de vulnerabilidades, con resultados destacados en CyberGym.
-- Contexto largo de hasta 1M de tokens con gestion de contexto, adecuado para documentos extensos y conversaciones multi-turno.
-- Soporte de tool calling y function calling, implicito por su rendimiento en Agents' Last Exam y HLE con herramientas.
+- Generación de texto y razonamiento con presupuesto de pensamiento configurable en tres niveles mediante `reasoning_effort`.
+- Generación y edición de código, con mejoras declaradas del 50 % sobre GLM-5.2 en el benchmark interno Z.ai Code Bench.
+- Ejecución de tareas agénticas de terminal y uso de herramientas (Terminal Bench, Agents' Last Exam, AutomationBench).
+- Capacidades emergentes de ciberseguridad: descubrimiento de vulnerabilidades y tareas de explotación (CyberGym), con más del doble de rendimiento que GLM-5.2 en benchmarks de explotación.
+- Soporte bilingüe inglés-chino.
+- Manejo de contexto largo de hasta 1M tokens con gestión de contexto.
+- Plantilla de chat propia (GLM-5.3) que requiere `--jinja` en llama.cpp; el parámetro `clear_thinking` viene a `false` por defecto.
+- Capacidad de multi-token prediction integrada en el checkpoint.
+
+No se documenta en la información disponible soporte explícito de visión, audio ni tool calling con un esquema JSON formalizado más allá de las evaluaciones agénticas citadas.
 
 ## Casos de uso
 
-- Asistente de programacion en produccion: el modelo puede generar, revisar y refactorizar codigo en multiples lenguajes, integrarse en pipelines de CI/CD mediante tool calling y mantener contexto de repositorios extensos gracias a su ventana de 1M de tokens.
-- Agente autonomo de operaciones de terminal: con su capacidad para ejecutar comandos y razonar sobre la salida, puede automatizar tareas de administracion de sistemas, despliegue y diagnostico, como se refleja en Terminal Bench 3.0.
-- Analisis de seguridad ofensiva: el modelo puede identificar vulnerabilidades en codigo y sistemas, y sugerir rutas de explotacion, util para equipos de red team y auditorias de seguridad.
-- Razonamiento sobre documentos largos: su contexto de 1M permite analizar contratos, informes tecnicos o codebases completos en una sola pasada, con capacidad de razonamiento multi-paso.
-- Asistente bilingue ingles-chino: adecuado para traduccion, redaccion y soporte en entornos corporativos que operan en ambos idiomas.
-- Investigacion en IA: como modelo MoE de 753B con pesos abiertos, sirve para estudiar escalado, cuantizacion agresiva y comportamiento emergente en tareas de agente y ciberseguridad.
+- Automatización de tareas de terminal y DevOps: el modelo está evaluado específicamente en Terminal Bench 2.1 (88,2) y Terminal Bench 3.0 (28,3), por lo que encaja en agentes que ejecutan comandos, interpretan salidas y corrigen errores en entornos de shell.
+- Agentes de resolución de incidencias de software: con Agents' Last Exam y DeepSWE 1.1 (66,9) como referencia, puede emplearse en pipelines que localizan el fallo, proponen un parche y lo validan contra la suite de tests.
+- Revisión de seguridad y análisis de vulnerabilidades: los resultados en CyberGym (84,5) lo hacen adecuado para triaje de hallazgos y construcción de pruebas de concepto en entornos controlados, siempre con supervisión humana.
+- Asistencia a la programación en IDE o CLI: la mejora del 50 % en Z.ai Code Bench respecto a GLM-5.2 y el contexto de 1M tokens permiten trabajar sobre repositorios completos sin trocear en exceso.
+- Procesamiento de documentación técnica extensa en inglés o chino: la ventana de 1M posiciones permite resumir, extraer requisitos o generar documentación a partir de manuales y especificaciones largas.
+- Automatización de flujos administrativos y ofimáticos: AutomationBench (48,2) y GDPval-AA v2 (1769) indican utilidad en tareas de operación sobre aplicaciones y generación de entregables con valor económico medible.
+- Evaluación comparativa de modelos en investigación: al ser un MoE de 753B con cuantizaciones públicas y calibración reproducible, sirve como referencia para estudiar el impacto de la cuantización en modelos de gran escala.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados corresponden a los publicados por Z.ai para el modelo base `zai-org/GLM-5.3`. No se dispone de comparaciones con otros modelos en la informacion proporcionada.
+Resultados publicados por Z.ai para el modelo base `zai-org/GLM-5.3`, según recoge la model card del repositorio GGUF:
 
-| Benchmark | Resultado |
+| Benchmark | GLM-5.3 |
 |---|---|
-| Terminal Bench 2.1 | 88.2 |
-| Terminal Bench 3.0 | 28.3 |
-| DeepSWE 1.1 | 66.9 |
-| CyberGym | 84.5 |
-| AutomationBench | 48.2 |
-| HLE con herramientas | 62.5 |
+| Terminal Bench 2.1 | 88,2 |
+| Terminal Bench 3.0 | 28,3 |
+| DeepSWE 1.1 | 66,9 |
+| CyberGym | 84,5 |
+| AutomationBench | 48,2 |
+| HLE con herramientas | 62,5 |
 | GDPval-AA v2 | 1769 |
+
+No se han publicado en la información disponible resultados de benchmarks para las cuantizaciones GGUF concretas de AtomicChat, ni tablas comparativas con otros modelos en el repositorio.
 
 ## Requisitos de hardware
 
-- Estimaciones de VRAM para los quants (basadas en 753B parametros y el numero de bits por peso; los tamanos exactos no estan publicados):
-  - AD-IQ2_M: aproximadamente 200-250 GB.
-  - AD-IQ3_M: aproximadamente 280-320 GB.
-  - AD-Q4_K_M: aproximadamente 400-450 GB (recomendado por AtomicChat).
-  - AD-Q5_K_M: aproximadamente 500-550 GB.
-  - AD-Q6_K: aproximadamente 600-650 GB.
-  - AD-Q8_0: aproximadamente 800-850 GB.
-- GPU recomendadas: multiples GPU de data center con 80 GB o mas de VRAM por unidad (por ejemplo, NVIDIA A100 80GB, H100 80GB o superiores). No cabe en GPU de consumo como RTX 4090 (24 GB) ni en la mayoria de estaciones de trabajo.
-- Alternativa: servidores con gran cantidad de RAM para inferencia por CPU con llama.cpp, aunque la velocidad sera limitada.
-- Opciones de despliegue: llama.cpp (requiere una build con soporte para la arquitectura `glm_moe_dsa`), Atomic Chat (aplicacion local que lo ejecuta cuando el soporte este disponible). No se ha confirmado compatibilidad con vLLM o TGI.
-- Latencia y throughput: no disponible.
+- VRAM/memoria estimada: con 753B parámetros, incluso a 4 bits el conjunto completo ronda varios cientos de gigabytes. La model card advierte explícitamente que todos los pesos deben residir en memoria rápida.
+- Despliegue realista: servidor de gran cantidad de RAM o configuración multi-GPU de gama profesional; no cabe en un portátil ni en la mayoría de estaciones de trabajo.
+- GPU recomendadas: no se especifican modelos concretos en la información disponible; por el volumen de pesos, se requiere un rig multi-GPU (A100/H100 u equivalentes) o un servidor con memoria unificada suficiente.
+- Cuantizaciones: AD-IQ2_M es la opción más pequeña y agresiva; AD-IQ3_M se indica como la mejor elección de baja memoria; AD-Q4_K_M es la recomendada por defecto; AD-Q5_K_M, AD-Q6_K y AD-Q8_0 escalan en calidad y tamaño.
+- Motor de inferencia: llama.cpp con una build que soporte GLM-5.3, obligatoriamente con `--jinja` para aplicar la plantilla de chat. También puede ejecutarse en la aplicación Atomic Chat, que expone los niveles de pensamiento Low, High y Max.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Nota: los tamaños de archivo por cuantización no estaban disponibles en el momento de redactar la ficha, ya que las subidas seguían en curso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| GLM-5.3 (zai-org) | 753B MoE | 1M | glm-5.3 | Modelo base, mejoras de post-entrenamiento sobre GLM-5.2 |
-| GLM-5.2 (zai-org) | 753B MoE | 1M | glm-5.2 | Misma base y numero de parametros, sin las ganancias de post-entrenamiento de GLM-5.3 |
-| GLM-5.3-Flash (zai-org) | 320B MoE | no disponible | MIT | Variante multimodal, 18B activos por token, publicada el 25 de agosto de 2026 |
-
-No se dispone de datos comparativos con otros modelos MoE de tamano similar (por ejemplo, DeepSeek-V3 o Qwen3-MoE) en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| GLM-5.3 (este, vía GGUF de AtomicChat) | 753B totales, MoE 8+1 activos | 1 048 576 | `glm-5.3` (other) | GGUF en HF, llama.cpp, Atomic Chat | Base idéntica a GLM-5.2; mejoras solo de post-entrenamiento |
+| GLM-5.2 (zai-org) | 753B totales (mismo recuento) | no disponible | `glm-5.2` (other) | Pesos originales en HF | Referencia directa: GLM-5.3 declara +50 % en Z.ai Code Bench y más del doble en explotación |
+| Alternativas de pesos abiertos de escala similar | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos de otros modelos comparables en la información disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo es extremadamente grande: incluso en cuantizacion de 4 bits, el conjunto completo de pesos ocupa varios cientos de gigabytes y debe residir en memoria rapida. No es adecuado para portatiles ni estaciones de trabajo convencionales.
-- Los quants de este repositorio estan aun en proceso de subida, y requieren una build de llama.cpp con soporte para la arquitectura `glm_moe_dsa`. Sin esa build, el modelo no se puede ejecutar.
-- Es obligatorio pasar la opcion `--jinja` para aplicar la plantilla de chat de GLM-5.3. Ademas, la plantilla tiene `clear_thinking` con valor por defecto `false`, por lo que debe pasarse `clear_thinking=true` en escenarios de chat para evitar que el razonamiento se mezcle con la respuesta.
-- La licencia `glm-5.3` es de tipo "otra" y no se ha revisado su texto completo; es necesario consultar el LICENSE del modelo base para conocer las restricciones de uso comercial y redistribucion.
-- No se han publicado datos sobre sesgos especificos del modelo. Al ser bilingue ingles-chino, puede presentar sesgos culturales asociados a esos dominios.
-- Riesgo de alucinacion en tareas de razonamiento complejo o cuando se le pide informacion factual no cubierta por su entrenamiento, como es comun en modelos de esta escala.
-- La gestion de contexto de 1M puede degradar el rendimiento en los extremos de la ventana; Z.ai evalua hasta 1M con tecnicas de gestion de contexto, no necesariamente con atencion completa en toda la ventana.
+- Requisitos de memoria extremos: la propia model card advierte que no es apto para portátiles ni para la mayoría de estaciones de trabajo, ni siquiera a cuatro bits.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y no debe asumirse.
+- Riesgo de alucinación inherente a los modelos generativos; no se documentan evaluaciones específicas de factualidad en la información disponible.
+- Sesgos: no se publica información sobre sesgos conocidos ni sobre el proceso de alineación más allá de que las mejoras provienen del post-entrenamiento.
+- Licencia `glm-5.3` con etiqueta "other": es imprescindible revisar el texto de la licencia del modelo base antes de cualquier uso comercial.
+- Las cuantizaciones de baja precisión (IQ2_M, IQ3_M) pueden degradar el rendimiento en tareas sensibles como código o razonamiento; la propia autora recomienda Q4_K_M como equilibrio por defecto.
+- La plantilla de chat requiere `--jinja`; con `clear_thinking` a `false` por defecto, es necesario pasar `clear_thinking=true` en escenarios conversacionales para evitar arrastrar el razonamiento entre turnos.
+- El repositorio indicaba descargas nulas y subida de cuantizaciones en curso en el momento de la consulta, por lo que la disponibilidad de todos los ficheros no está garantizada.
+- Los benchmarks citados corresponden al modelo base completo, no a las cuantizaciones GGUF; el rendimiento real en local puede diferir.
 
 ## Enlaces
 
-- Repositorio Hugging Face de los quants: https://huggingface.co/AtomicChat/GLM-5.3-GGUF
+- Repositorio GGUF: https://huggingface.co/AtomicChat/GLM-5.3-GGUF
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3
 - Licencia del modelo base: https://huggingface.co/zai-org/GLM-5.3/blob/main/LICENSE
-- Corpora de calibracion publicos: https://huggingface.co/datasets/AtomicChat/calib-corpora
-- Aplicacion Atomic Chat: https://atomic.chat/
+- Corpora de calibración de AtomicChat: https://huggingface.co/datasets/AtomicChat/calib-corpora
+- Organización AtomicChat en Hugging Face: https://huggingface.co/AtomicChat
+- Aplicación Atomic Chat: https://atomic.chat/
 - Repositorio GitHub de Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
-- Servidor Discord de Atomic Chat: https://discord.gg/8wGSsvmg4V
-- Pagina de especificaciones de GLM-5.3: https://glm-ai.chat/models/glm-5-3/
+- Discord de AtomicChat: https://discord.gg/8wGSsvmg4V
+- Perfil en X: https://x.com/atomic_chat_hq

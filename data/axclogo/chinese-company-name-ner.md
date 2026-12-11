@@ -2,108 +2,108 @@
 
 ## Resumen
 
-`AxcLogo/chinese-company-name-ner` es un modelo compacto de reconocimiento de entidades nombradas (NER) especializado en extraer nombres de empresas y posibles alias empresariales de texto en chino. Lo desarrolla el usuario AxcLogo y se publica bajo licencia Apache 2.0. El problema que resuelve es concreto: identificar candidatos a entidad organizativa en textos de negocio (ofertas de empleo, reclamaciones, noticias, CRM) sin necesidad de una infraestructura de GPU.
+Chinese Company Name NER es un modelo compacto de reconocimiento de entidades con nombre (NER) especializado en la extracción de nombres de empresas chinas. Lo desarrolla el usuario AxcLogo y deriva del checkpoint `uer/roberta-mini-wwm-chinese-cluecorpussmall`, un transformer BERT/RoBERTa en miniatura preentrenado sobre corpus chino CLUECorpusSmall. El modelo resuelve un problema muy concreto: localizar nombres formales de empresas y candidatos a alias (marcas, tiendas, abreviaturas) en textos de reclutamiento, reclamaciones, noticias, licitaciones o documentos OCR.
 
-Técnicamente es un clasificador de tokens BERT a nivel de carácter, exportado a ONNX y cuantizado dinámicamente a INT8. El artefacto publicado ocupa 24 MiB y la inferencia se ejecuta con el proveedor CPU de ONNX Runtime, sin requerir PyTorch ni Transformers. El repositorio incluye la lógica de ventana solapada para documentos largos, decodificación BIO restringida y normalización de offsets.
+La relevancia de este modelo radica en su extrema ligereza: se distribuye como un artefacto ONNX cuantizado a INT8 de solo 5,3 MiB, con un vocabulario podado de 8.014 tokens, y se ejecuta exclusivamente en CPU mediante ONNX Runtime, sin dependencia de PyTorch ni de Transformers en tiempo de inferencia. Esto lo hace adecuado para pipelines de extracción de información a gran escala donde el coste por documento y el consumo de memoria son críticos.
 
-Es relevante para equipos que necesitan un componente de extracción de entidades ligero, desplegable en CPU y con bajo coste operativo, integrable en pipelines de procesamiento de texto en producción. No es un modelo generativo ni un LLM: es un extractor discriminativo de spans con dos etiquetas (`COMPANY` y `SUSPECTED_COMPANY`).
+La versión del 5 de noviembre de 2026 mejora sustancialmente a la anterior: el F1 estricto de span y etiqueta pasa de 0,587 a 0,748 sobre un test ciego congelado, el recall sube de 0,500 a 0,735 y el artefacto se reduce de 24,3 MiB a 5,3 MiB. Incluye además lógica de decodificación, ventanas solapadas para documentos largos y offsets sobre el texto original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador de tokens BERT a nivel de carácter, exportado a ONNX |
-| Parámetros totales | no disponible |
-| Longitud de contexto | no disponible (procesa documentos largos mediante ventanas solapadas) |
-| Tipos de cuantización | cuantización dinámica INT8 |
-| Idiomas soportados | chino (`zh`) |
+| Arquitectura | Clasificador de tokens BERT/RoBERTa a nivel de carácter con etiquetas BIO |
+| Parametros totales | no disponible (modelo base mini; artefacto ONNX de 5,3 MiB tras poda y cuantización) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | hasta 200.000 puntos de código Unicode por llamada, con ventanas internas solapadas |
+| Tipos de cuantizacion | INT8 (matrices y embeddings) |
+| Idiomas soportados | chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model.onnx`) |
-| Tamaño del artefacto | 24 MiB (INT8) |
-| Etiquetas | `COMPANY`, `SUSPECTED_COMPANY` |
-| Dependencias de inferencia | ONNX Runtime (proveedor CPU), tokenizer.json |
-| Tokenizador | BERT orientado a caracteres chinos |
+| Formato de pesos | ONNX (ejecutable con ONNX Runtime, `CPUExecutionProvider`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder tipo BERT que opera a nivel de carácter, con una cabeza de clasificación de tokens sobre esquema BIO. Se ha exportado a ONNX y cuantizado dinámicamente a INT8 para reducir el tamaño y acelerar la inferencia en CPU. La decodificación aplica restricciones BIO y normalización de offsets; los documentos largos se procesan en ventanas solapadas para preservar el contexto entre fragmentos y devolver offsets sobre la cadena original con convención `[start, end)`.
+El modelo es un clasificador de tokens a nivel de carácter construido sobre `uer/roberta-mini-wwm-chinese-cluecorpussmall`, un transformer tipo BERT/RoBERTa de tamaño reducido preentrenado con whole word masking sobre corpus chino. Sobre esa base se ha realizado un ajuste fino para la tarea de token classification con dos etiquetas: `COMPANY` (nombre formal de empresa o entidad empresarial) y `SUSPECTED_COMPANY` (marca, nombre de tienda, abreviatura o alias dependiente del contexto). La etiqueta `SUSPECTED_COMPANY` está deliberadamente orientada al recall.
 
-Los datos de entrenamiento proceden de texto de negocio en chino con nombres formales de empresa, marcas, comercios, abreviaturas, negativos difíciles y casos de frontera por espacios en blanco. El etiquetado se generó mediante anotación automática seguida de revisión humana. El conjunto de datos no se distribuye con el repositorio e incluye datos de dominio no públicos, por lo que los pesos publicados no son completamente reproducibles a partir de datos públicos. No se documenta el número de tokens de entrenamiento ni si hubo RLHF/DPO; tampoco se asocia un paper a esta release.
+La versión del 5 de noviembre de 2026 parte del modelo de dominio anterior (warm start), emplea un vocabulario podado de 8.014 tokens y se exporta como artefacto ONNX INT8. El repositorio incluye la lógica exacta de decodificación y de ventaneo solapado para documentos largos, además de recorte de espacios en blanco en los límites de las entidades y offsets referidos siempre a la cadena de entrada original. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; tampoco se detalla la innovación de decodificación más allá del ventaneo solapado.
 
 ## Capacidades
 
-- Extracción de nombres formales de empresa en texto chino con la etiqueta `COMPANY`.
-- Detección de candidatos a marca, nombre de tienda, abreviatura o alias dependiente de contexto con la etiqueta `SUSPECTED_COMPANY`, orientada a recall.
-- Procesamiento de documentos largos mediante ventanas solapadas, con offsets referidos al texto original.
-- Inferencia en CPU con ONNX Runtime, sin necesidad de PyTorch ni Transformers.
-- API de Python y de línea de comandos incluida en `inference.py`.
-- Decodificación BIO restringida y normalización de spans.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
-- Capacidad multilingüe no establecida: el modelo está pensado para chino y su rendimiento en otros idiomas no se ha evaluado.
+- Reconocimiento de entidades con nombre en chino, concretamente nombres formales de empresas y candidatos a alias.
+- Extracción de marcas, nombres de tiendas, abreviaturas y alias dependientes del contexto mediante la etiqueta `SUSPECTED_COMPANY`.
+- Procesamiento de documentos largos mediante ventanas solapadas, con offsets sobre el texto original en convención `[start, end)`.
+- Recorte de espacios en blanco en los límites de las entidades devueltas.
+- Ejecución en CPU pura con ONNX Runtime, sin PyTorch ni Transformers en inferencia.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni modo de pensamiento.
+- No tiene capacidades de visión ni de audio.
+- Capacidad multilingüe limitada al chino; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Extracción de empresas en ofertas de empleo: el modelo identifica el nombre de la empresa contratante en anuncios de reclutamiento, lo que permite enriquecer y clasificar vacantes de forma automática.
-- Gestión de reclamaciones y atención al cliente: detecta la empresa o marca mencionada en texto libre para enrutar el caso al equipo o sistema correcto.
-- Análisis de noticias de negocio: extrae entidades organizativas de titulares y cuerpos de noticia para construir índices de menciones y relaciones.
-- Enriquecimiento de CRM y leads: a partir de correos, formularios o notas, localiza nombres de empresa candidatos y los propone para su validación y alta en el CRM.
-- Deduplicación y normalización de bases de datos empresariales: identifica menciones de la misma organización en registros heterogéneos para agrupar o comparar entradas.
-- Preprocesamiento en pipelines de compliance o KYC: genera candidatos de entidad que después se validan contra registros oficiales, sin usar las predicciones como prueba legal.
-- Monitorización de menciones de marca: rastrea foros, reseñas y redes sociales para localizar marcas y alias empresariales y alimentar paneles de escucha social.
-- Indexación y búsqueda en corpus empresariales: anota documentos con spans de empresa para habilitar filtros y búsquedas facetadas.
+- Enriquecimiento de textos de reclutamiento: el modelo localiza el nombre formal de la empresa contratante y posibles marcas o abreviaturas en ofertas de empleo, alimentando un pipeline de normalización posterior.
+- Procesamiento de reclamaciones y quejas: extrae la empresa denunciada y los nombres de tienda o marca mencionados, con la etiqueta de sospecha para que el sistema downstream valide candidatos cuando la precisión es crítica.
+- Análisis de noticias y notas de prensa: identifica empresas mencionadas en textos periodísticos largos gracias al ventaneo solapado que cubre hasta 200.000 puntos de código por llamada.
+- Extracción de entidades en documentos OCR: al operar sobre texto plano con offsets sobre la cadena original, permite mapear las entidades detectadas de vuelta a las posiciones del documento escaneado.
+- Inteligencia de licitaciones y contratos: genera candidatos de organización antes de la resolución de entidades, deduplicación o enlace con un grafo de conocimiento.
+- Inteligencia de negocio y riesgo: enriquece grandes volúmenes de texto empresarial con candidatos a organización, aprovechando su bajo coste por documento y su ejecución en CPU.
+- Preprocesamiento para búsqueda y deduplicación: produce listas de nombres candidatos que después se resuelven contra un registro mercantil o un índice de búsqueda, sin que el modelo consulte ninguna fuente externa.
 
 ## Benchmarks y rendimiento
 
-Métricas de span y etiqueta exactas (micro), sobre el artefacto INT8 de 24 MiB:
+Evaluación sobre un test ciego congelado de dominio objetivo con 1.182 entradas de negocio, 3.011 unidades de texto procesadas de forma independiente y 2.680 entidades. Las métricas micro estrictas exigen coincidencia de límites de span y etiqueta.
 
-| Conjunto de evaluación | Precisión | Recall | F1 | Documentos/s en CPU Apple M4 |
-|---|---:|---:|---:|---:|
-| Conjunto de desarrollo con consenso revisado | 0,8696 | 0,7608 | 0,8115 | 42,1 |
-| Conjunto de prueba comparativo de ingeniería | 0,7383 | 0,7039 | 0,7207 | 43,1 |
+| Metrica | Version anterior | Version 2026-11-05 |
+|---|---:|---:|
+| Precision | 0,712 | 0,761 |
+| Recall | 0,500 | 0,735 |
+| F1 | 0,587 | 0,748 |
+| F1 de nombres deduplicados a nivel de entrada | 0,573 | 0,736 |
+| Falsos positivos en 1.593 unidades solo negativas | 143 | 104 |
+| Candidatos medios por entrada (oro: 2,27) | 1,59 | 2,19 |
 
-Resultados por etiqueta en el conjunto comparativo de ingeniería (300 documentos):
+Intervalo de confianza del 95 % por bootstrap pareado para el F1 estricto actual: 0,720-0,773.
 
-| Etiqueta | Precisión | Recall | F1 |
+| Etiqueta | Precision | Recall | F1 |
 |---|---:|---:|---:|
-| `COMPANY` | 0,7950 | 0,8435 | 0,8185 |
-| `SUSPECTED_COMPANY` | 0,7244 | 0,6738 | 0,6982 |
+| `COMPANY` | 0,858 | 0,896 | 0,877 |
+| `SUSPECTED_COMPANY` | 0,717 | 0,670 | 0,692 |
 
-El autor advierte que estos conjuntos se usaron durante el desarrollo o la revisión y no son benchmarks ciegos no contaminados; las cifras describen comportamiento de ingeniería, no un estado del arte. El rendimiento depende de la longitud del texto y del hardware.
+Mediciones en CPU con Apple M4, dos hilos de ONNX Runtime y 1.500 unidades de texto de forma similar a producción procesadas de una en una:
+
+| Medicion | Version anterior | Version 2026-11-05 |
+|---|---:|---:|
+| Tamano ONNX | 24,3 MiB | 5,3 MiB |
+| Latencia p50 / p90 / p99 | 0,82 / 4,88 / 19,23 ms | 0,79 / 4,77 / 17,98 ms |
+| RSS máximo del proceso | 142,3 MiB | 115,1 MiB |
+
+Las métricas mostradas anteriormente en el repositorio (F1 de desarrollo 0,8115 y F1 de test de ingeniería 0,7207) usaban un protocolo diferente y no son directamente comparables.
 
 ## Requisitos de hardware
 
-- Inferencia exclusivamente en CPU mediante el proveedor CPU de ONNX Runtime; no requiere GPU.
-- Huella del modelo: artefacto INT8 de 24 MiB más el tokenizador; el consumo de memoria lo domina el runtime de ONNX Runtime.
-- Throughput medido: 42,1 documentos/s en el conjunto de desarrollo y 43,1 documentos/s en el conjunto comparativo sobre CPU Apple M4, equivalente a unos 23,8 ms y 23,2 ms por documento respectivamente.
-- Cabe en cualquier CPU de consumo actual y en entornos con recursos limitados; no se especifican requisitos mínimos de RAM.
-- Despliegue mediante ONNX Runtime en Python, C++, C#, Java u otros bindings disponibles; `inference.py` ofrece API de Python y CLI.
-- No aplican vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- La latencia y el throughput reales dependen de la longitud del texto, del número de ventanas solapadas y de la CPU utilizada.
+- VRAM estimada para inferencia: no aplica; el modelo está diseñado para CPU y no requiere GPU.
+- GPU recomendadas: no aplica; el artefacto ONNX de 5,3 MiB se ejecuta con `CPUExecutionProvider`.
+- Cabe en cualquier CPU de consumo; el pico de RSS del proceso medido es de 115,1 MiB.
+- Opciones de despliegue: ONNX Runtime con `CPUExecutionProvider`; el repositorio incluye `inference.py` y `requirements.txt`. No se declaran integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia medida en Apple M4 con dos hilos: p50 de 0,79 ms, p90 de 4,77 ms y p99 de 17,98 ms sobre unidades de texto de forma similar a producción. El throughput no se declara de forma explícita.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparaciones directas con alternativas en la información disponible. La siguiente tabla recoge el modelo y categorías de alternativas, marcando como "no disponible" los datos no documentados:
-
-| Modelo | Enfoque | Parámetros | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| AxcLogo/chinese-company-name-ner | NER de empresa en chino, BERT carácter + ONNX INT8 | no disponible | no disponible | Apache 2.0 | ONNX |
-| BERT chino fine-tuneado para NER | Transformer encoder + cabeza NER | no disponible | no disponible | variable | PyTorch/safetensors |
-| Modelos NER multilingües tipo XLM-R | Transformer encoder multilingüe | no disponible | no disponible | variable | PyTorch/safetensors |
-
-La diferencia cualitativa principal frente a alternativas genéricas es la especialización en nombres de empresa en chino, el sesgo hacia recall de `SUSPECTED_COMPANY` y un despliegue en CPU sin dependencias de PyTorch. No hay datos públicos que permitan afirmar superioridad frente a otros modelos NER en chino.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia estructural, el modelo base `uer/roberta-mini-wwm-chinese-cluecorpussmall` es un transformer chino en miniatura de la familia RoBERTa; este modelo añade ajuste fino para NER de empresas, poda de vocabulario a 8.014 tokens y cuantización INT8. No se conocen en la información disponible alternativas específicas de NER de empresas chinas con las que comparar parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Nombres cortos ambiguos, marcas y palabras comunes pueden generar falsos positivos.
-- Nombres no vistos, formas Unicode inusuales y alias informales pueden no detectarse.
-- `SUSPECTED_COMPANY` es una etiqueta de candidato, no una prueba de que exista una entidad legal.
-- El modelo está pensado para chino; su rendimiento en otros idiomas no se ha establecido.
-- No se debe usar las predicciones por sí solas para decisiones legales, de compliance, de identidad o de alto impacto.
-- El modelo no carga ni incluye un registro de empresas en tiempo de inferencia.
-- Los conjuntos de evaluación no son benchmarks ciegos no contaminados, por lo que las métricas pueden estar optimistas.
-- Los datos de entrenamiento no son públicos y los pesos no son completamente reproducibles.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe asumir la validación y el cumplimiento normativo derivados de sus propias decisiones.
+- Es un modelo de extracción, no un servicio de consulta de registro mercantil: un nombre extraído no demuestra que la entidad legal exista.
+- La etiqueta `SUSPECTED_COMPANY` está orientada al recall; los sistemas downstream deben validar los candidatos cuando la precisión sea crítica.
+- Sesgos conocidos: no se documentan en la información disponible.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos (104 sobre 1.593 unidades solo negativas en el test).
+- Limitación de idioma: solo chino; no se declaran capacidades en otros idiomas.
+- Limitación de contexto: aunque acepta hasta 200.000 puntos de código por llamada, el procesamiento interno es por ventanas solapadas, lo que puede afectar a entidades que crucen límites de ventana.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `uer/roberta-mini-wwm-chinese-cluecorpussmall`.
+- Requiere Python 3.10 o superior y la lógica de decodificación incluida en el repositorio para reproducir el comportamiento reportado.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/AxcLogo/chinese-company-name-ner)
+- Modelo en Hugging Face: https://huggingface.co/AxcLogo/chinese-company-name-ner
+- Modelo base: https://huggingface.co/uer/roberta-mini-wwm-chinese-cluecorpussmall
+- README completo en chino: README_zh-CN.md (incluido en el repositorio)

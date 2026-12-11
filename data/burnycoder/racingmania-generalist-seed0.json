@@ -44,6 +44,79 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania test (unseen generated) tracks",
+      "metric": "SWS",
+      "value": 1.1993
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania test (unseen generated) tracks",
+      "metric": "Finish rate",
+      "value": 0.8023
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania validation tracks",
+      "metric": "SWS",
+      "value": 1.2423
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania validation tracks",
+      "metric": "Finish rate",
+      "value": 0.8274
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania training sample tracks",
+      "metric": "SWS",
+      "value": 1.2336
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania training sample tracks",
+      "metric": "Finish rate",
+      "value": 0.826
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania out-of-range test tracks",
+      "metric": "SWS",
+      "value": 0.7875
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania out-of-range test tracks",
+      "metric": "Finish rate",
+      "value": 0.5241
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania campaign (hand-made) tracks",
+      "metric": "SWS",
+      "value": 1.5959
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania campaign (hand-made) tracks",
+      "metric": "Finish rate",
+      "value": 1
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania unfiltered test tracks",
+      "metric": "SWS",
+      "value": 1.2271
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania unfiltered test tracks",
+      "metric": "Finish rate",
+      "value": 0.815
+    }
+  ],
   "sources": []
 }

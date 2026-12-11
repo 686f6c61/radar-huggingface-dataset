@@ -2,11 +2,11 @@
 
 ## Resumen
 
-PeTal-full es un modelo publicado en Hugging Face por el usuario KAPTENHD bajo la licencia Gemma. La model card asociada está practicamente vacía: unicamente declara la licencia `gemma` y no incluye descripcion, arquitectura, datos de entrenamiento ni instrucciones de uso. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (2026-11-14), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+PeTal es un modelo publicado en Hugging Face por el usuario KAPTENHD bajo licencia gemma. El repositorio, de 14,6 GB, contiene un archivo comprimido (`PeTal-full.zip`) que al descomprimirse genera una aplicación macOS (`PeTal.app`), según indica la model card. La información disponible no permite confirmar la arquitectura interna, el número de parámetros ni el proceso de entrenamiento; la model card se limita a instrucciones de descarga y ejecución en Mac con al menos 8 GB de RAM.
 
-No se dispone de informacion sobre el tamano del modelo, la longitud de contexto, la arquitectura ni los datos de entrenamiento. El nombre "PeTal-full" coincide parcialmente con Petals, un sistema de inferencia y ajuste fino colaborativo de modelos grandes descrito en el paper arXiv 2209.01188, pero no hay evidencia en la informacion disponible de que este repositorio implemente o distribuya dicho sistema; podria tratarse de una coincidencia nominal o de un proyecto derivado no documentado.
+La relevancia de esta ficha es limitada: se trata de una publicación con cero descargas y cero likes en el momento de la consulta, sin documentación técnica asociada, sin pipeline declarado y sin resultados de evaluación. El tag de licencia `gemma` sugiere que el modelo deriva de la familia Gemma de Google, pero no se aporta ninguna evidencia que lo confirme ni se detalla qué variante se habría utilizado como base.
 
-Dada la ausencia de especificaciones tecnicas y de artefactos documentados, esta ficha se limita a reflejar los datos verificables del repositorio y a marcar explicitamente como "no disponible" todo aquello que no puede confirmarse. Se recomienda precaucion antes de evaluar o desplegar este modelo en cualquier entorno de produccion.
+Dado que la model card está redactada parcialmente en árabe y se centra en el empaquetado para macOS, cualquier evaluación rigurosa del modelo requiere inspeccionar los pesos contenidos en el ZIP, algo que no se ha podido hacer con la información proporcionada. Los datos que siguen reflejan exclusivamente lo declarado por el autor.
 
 ## Especificaciones tecnicas
 
@@ -17,62 +17,61 @@ Dada la ausencia de especificaciones tecnicas y de artefactos documentados, esta
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | en (declarado en la model card) |
 | Licencia | gemma |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (el repositorio contiene un ZIP con una app macOS) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante. Tampoco se especifica el numero de parametros, la ventana de contexto ni el vocabulario utilizado.
+No se ha publicado información sobre la arquitectura del modelo. La model card no menciona si se trata de un transformer denso, un modelo de mezcla de expertos o una arquitectura híbrida, ni detalla el número de capas, dimensiones ocultas o mecanismo de atención. Tampoco se indica si incorpora innovaciones como decodificación especulativa o atención lineal.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens, la composicion del corpus, la existencia de fases de RLHF, DPO o ajuste supervisado, ni sobre posibles innovaciones tecnicas como atencion lineal, decodificacion especulativa o modos de razonamiento extendido. La unica referencia tecnica relacionada en la busqueda web es el paper de Petals (arXiv 2209.01188), que describe un sistema de inferencia y fine-tuning colaborativo distribuido, pero no se confirma que este repositorio lo utilice.
+Respecto al entrenamiento, no hay datos sobre el volumen de tokens, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación. El tag de licencia `gemma` y el tamaño del repositorio (14,6 GB) son los únicos indicios, compatibles con un ajuste fino de un modelo de la familia Gemma, pero se trata de una inferencia no confirmada por el autor.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta la existencia de modos especiales como thinking mode, vision o audio.
+- Generación de texto: no se documentan capacidades específicas más allá de la ejecución como aplicación de escritorio.
+- Razonamiento, código y matemáticas: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: la model card declara únicamente inglés (`en`), aunque el texto de presentación está en árabe.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Evaluacion experimental en entornos de investigacion: dado que no hay documentacion tecnica, el unico uso razonable seria inspeccionar los pesos y la configuracion del repositorio para determinar que contiene realmente antes de cualquier otra consideracion.
-- Verificacion de linaje y licencia: comprobar si los pesos derivan de un modelo Gemma oficial y si el cumplimiento de la licencia Gemma es correcto antes de reutilizarlos.
-- Pruebas de reproducibilidad: si el autor publica posteriormente la configuracion y los scripts de entrenamiento, podria emplearse como base para replicar experimentos.
-- Analisis de seguridad de modelos: util para estudiar practicas de publicacion en Hugging Face con documentacion minima y evaluar riesgos de cadena de suministro.
-- Docencia sobre ciclo de vida de modelos: como ejemplo de repositorio sin model card completa, para ilustrar buenas practicas de documentacion.
-- No se recomienda su uso en produccion, atencion al cliente, generacion de codigo, pipelines de CI/CD ni ninguna aplicacion finalista mientras no se publiquen especificaciones verificables.
+- Evaluación local en macOS: el modelo se distribuye como aplicación de escritorio para Mac con un requisito mínimo de 8 GB de RAM, por lo que su uso previsto parece ser la inferencia local en equipos de Apple.
+- Pruebas de concepto en desarrollo: un investigador podría descomprimir el ZIP y examinar los pesos para determinar la arquitectura real y el modelo base utilizado.
+- Experimentación con licencia Gemma: útil para quienes quieran explorar las condiciones de la licencia Gemma en un artefacto empaquetado.
+- Docencia sobre distribución de modelos: sirve como ejemplo de publicación de un modelo como aplicación de escritorio en lugar de pesos en formato estándar.
+- Análisis de seguridad de artefactos: el formato ZIP con una app ejecutable permite estudiar riesgos de cadena de suministro en la distribución de modelos.
+- Comparación de empaquetados: permite contrastar este enfoque con publicaciones que usan safetensors o GGUF y despliegue vía vLLM, llama.cpp u Ollama.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta el formato de pesos, por lo que no puede confirmarse compatibilidad con ningun runtime.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el autor indica un mínimo de 8 GB de RAM en Mac, sin especificar si es memoria unificada o VRAM.
+- GPU recomendadas: no disponible; el autor solo menciona compatibilidad con macOS.
+- Compatibilidad con GPU de consumo: el requisito declarado es un Mac con al menos 8 GB de RAM; no se detalla el chip (Apple Silicon o Intel).
+- Opciones de despliegue: la model card describe únicamente la ejecución de `PeTal.app` tras descomprimir el ZIP; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables al desconocerse el tamano, la arquitectura y el rendimiento de PeTal-full. Como referencia de categoria, la familia Gemma de Google (cuyo nombre aparece en la licencia) incluye variantes documentadas con especificaciones publicas, pero no se confirma que este repositorio corresponda a ninguna de ellas.
+No disponible. No se conocen modelos comparables porque se desconoce la arquitectura, el tamaño y el rendimiento de PeTal; el único dato objetivo es su licencia Gemma y su empaquetado como aplicación macOS.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion, arquitectura, datos de entrenamiento ni instrucciones de uso, lo que impide evaluar el modelo con rigor.
-- Riesgo de cadena de suministro: al no poder verificar el origen de los pesos, existe riesgo de que el repositorio contenga artefactos no auditados o modificados respecto al modelo base.
-- Licencia Gemma: el uso comercial y la redistribucion estan sujetos a los terminos de la licencia Gemma de Google, que impone obligaciones especificas de atribucion y restricciones de uso; debe revisarse antes de cualquier despliegue.
-- Idiomas no declarados: se desconoce el soporte multilingue real.
-- Riesgo de alucinacion y sesgos: no evaluable sin documentacion ni benchmarks.
-- Sin validacion comunitaria: 0 descargas y 0 likes indican que el modelo no ha sido probado ni revisado por terceros.
-- No apto para produccion sin auditoria previa de pesos, configuracion y licencia.
+- Ausencia total de documentación técnica: no hay información sobre arquitectura, parámetros, contexto ni entrenamiento, lo que impide evaluar su idoneidad para producción.
+- Formato de distribución atípico: el repositorio contiene un ZIP con una aplicación ejecutable, lo que dificulta la auditoría de los pesos y aumenta el riesgo de cadena de suministro.
+- Licencia Gemma: impone restricciones de uso comercial y obligaciones de atribución que deben revisarse antes de cualquier despliegue.
+- Idiomas: solo se declara inglés; no hay evidencia de soporte multilingüe.
+- Riesgo de alucinación y sesgos: no evaluable sin benchmarks ni documentación.
+- Cero adopción: sin descargas ni likes, no existe validación por parte de la comunidad.
+- Requisito de hardware restrictivo: limitado a macOS con al menos 8 GB de RAM según el autor.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/KAPTENHD/PeTal-full
-- Paper de Petals (referencia nominal, no confirmada como base del modelo): https://arxiv.org/abs/2209.01188
-- Licencia Gemma: https://ai.google.dev/gemma/terms
+- Descarga directa del ZIP: https://huggingface.co/KAPTENHD/PeTal-full/resolve/main/PeTal-full.zip

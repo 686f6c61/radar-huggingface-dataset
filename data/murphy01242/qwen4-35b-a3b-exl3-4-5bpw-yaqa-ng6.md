@@ -2,103 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EXL3-4.5bpw-YAQA-ng6 es una cuantizacion comunitaria en formato ExLlamaV3 del modelo multimodal Qwen/Qwen4-35B-A3B, desarrollada por el usuario murphy01242. No se trata de un lanzamiento oficial de Qwen, sino de un artefacto de inferencia optimizado para latencia baja en una unica GPU, que preserva las capacidades de vision y la ventana de contexto de 1.000.000 de tokens del modelo base. Emplea una asignacion de precision por capas basada en trellis de enteros puros (`4.54 bpw` de media), calibracion YAQA (Fisher ponderado bilateral) y una tabla N-gram residente en disco en 6 bits.
+Qwen4-35B-A3B-EXL3-4.5bpw-YAQA-ng6 es una cuantización de alta precisión del modelo oficial Qwen/Qwen4-35B-A3B, publicada por el usuario murphy01242. El modelo base es un transformer de tipo Mixture of Experts (MoE) desarrollado por el equipo Qwen de Alibaba Cloud, con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, contexto nativo de 1 millón de tokens, capacidades multimodales (visión) y embeddings N-gram PLE de 20,5.000 millones de parámetros, además de decodificación especulativa MTP.
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con arquitectura hibrida GatedDeltaNet + Qwen Sparse Attention (QSA), segun los datos de la model card. La cuantizacion reduce el peso de los pesos a unos 19.77 GiB en VRAM (31.35 GiB con cache K8V4 a contexto completo), lo que permite ejecutarlo en hardware de una sola GPU como la NVIDIA GB10 (DGX Spark). Su relevancia actual radica en que demuestra que es posible mantener contexto de 1M tokens y vision completa en un unico dispositivo con latencias de decodificacion de 17-24 ms/token.
+Esta ficha describe la variante cuantizada en formato EXL3 (ExLlamaV3) a 4,54 bits por peso de media, calibrada con un conjunto bilingüe inglés/chino de 300 muestras de 2048 tokens mediante el método YAQA con Hessian real. El objetivo es permitir la ejecución del modelo en hardware con memoria unificada o VRAM limitada manteniendo una fidelidad alta respecto al original, algo relevante para desarrolladores que quieren desplegar un MoE multimodal de gran contexto sin infraestructura de centro de datos.
 
-La ficha siguiente se basa exclusivamente en la informacion proporcionada por el autor en Hugging Face; los datos no verificables de forma independiente se marcan como tales.
+La relevancia actual radica en que combina tres tendencias: cuantización avanzada con calibración consciente de la Hessiana, decodificación especulativa con un drafter MTP complementario que promete aceleraciones del 24 al 42 por ciento sin pérdida, y soporte multimodal de imagen-texto en un único artefacto de 38,7 GB. El número de descargas (84) y la ausencia de likes indican que se trata de una publicación reciente y de nicho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido (GatedDeltaNet + Qwen Sparse Attention, QSA) segun model card |
-| Parametros totales | 11.446.263.424 (dato real de safetensors); el nombre del repo indica 35B-A3B del modelo base |
-| Parametros activos | no disponible (el nombre sugiere A3B, ~3B activos, sin confirmar en la informacion) |
-| Longitud de contexto | 1.000.000 tokens (verificado con NIAH 6/6) |
-| Tipos de cuantizacion | EXL3 trellis entero puro: 4 bpw y 5 bpw en expertos MoE enrutados, 6 bpw en tronco denso, 8 bpw en `lm_head` y vision encoder, 6 bpw en capa MTP nativa, tabla N-gram en 6 bits (`ng6`) |
-| Idiomas soportados | Ingles, chino, multilingue |
+| Arquitectura | Transformer Mixture of Experts (MoE) multimodal con MTP y embeddings N-gram PLE |
+| Parametros totales | 11.446.263.424 (según safetensors del repo cuantizado); modelo base declarado como 35B |
+| Parametros activos | Aproximadamente 3B (según nomenclatura A3B del modelo base) |
+| Longitud de contexto | 1M tokens (contexto nativo del modelo base) |
+| Tipos de cuantizacion | EXL3 a 4,54 bpw de media (head_bits=8, vision_bits=8, mtp_bits=6, codebook=mul1, out_scales=auto) |
+| Idiomas soportados | Inglés (en), chino (zh), multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria exllamav3) |
+| Formato de pesos | safetensors (ExLlamaV3 / EXL3) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo base como un transformer MoE con atencion hibrida que combina GatedDeltaNet y Qwen Sparse Attention (QSA). La cuantizacion distribuye la precision de forma no uniforme: 21 capas de expertos enrutados a 4 bpw y 19 capas sensibles a 5 bpw, tronco denso (`linear_attn`, `self_attn`, `shared_expert`) a 6 bpw en las 40 capas, `lm_head` y los 27 bloques ViT del encoder de vision a 8 bpw, y una capa MTP (multi-token prediction) nativa incluida en el checkpoint a 6 bpw. La calibracion YAQA usa 300 filas de 2048 tokens con Hessianos Fisher ponderados bilateralmente sobre distribuciones bilingues de ingles, chino, codigo, matematicas y uso de herramientas.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de tipo Mixture of Experts con 35.000 millones de parámetros totales y unos 3.000 millones activos por token, lo que reduce el coste computacional por paso de decodificación respecto a un modelo denso del mismo tamaño. Incorpora un contexto nativo de 1 millón de tokens, capacidades de visión (pipeline image-text-to-text) y un mecanismo de embeddings N-gram PLE de 20,5.000 millones de parámetros que amplía la representación léxica. También incluye MTP (Multi-Token Prediction), que actúa como cabecera de decodificación especulativa.
 
-La innovacion principal es la tabla de embeddings N-gram en 6 bits (`ngram_embedding.safetensors`, 14.60 GiB) que se transmite desde disco (`trellis_disk`) sin ocupar VRAM, con un error de cuantizacion (`rfn = 0.01668`) cuatro veces menor que la variante `ng4`. No se detalla en la informacion proporcionada el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO; esos datos corresponden al modelo original Qwen4-35B-A3B y no se incluyen aqui.
+Esta variante cuantizada se generó con ExLlamaV3 1.6.7 aplicando el método YAQA con Hessian real sobre un conjunto de calibración bilingüe inglés/chino de 300 muestras de 2048 tokens. Se preservan las cabeceras a 8 bits (head y visión) y el módulo MTP a 6 bits, mientras que los pesos del cuerpo se comprimen a una media de 4,54 bpw. El resultado es un artefacto de 38,7 GB que incluye el fichero `ngram_embedding.safetensors` con los embeddings PLE. No se dispone de información sobre el número exacto de tokens de entrenamiento del modelo base ni sobre la composición detallada del dataset o el uso de RLHF/DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles y chino, con soporte multilingue adicional.
-- Razonamiento y modo de pensamiento (etiquetas think), con tareas `CN_Think` y `EN_Math_Th` evaluadas.
-- Generacion de codigo en Python y Rust, con tareas `EN_Code_Py`, `EN_Code_Rs` y `CN_Code` medidas.
-- Razonamiento matematico (tarea `EN_Math_Th`).
-- Capacidades multimodales de vision: pipeline `image-text-to-text`, encoder ViT de 27 bloques y prueba de extraccion numerica de graficos verificada con 4 valores exactos.
-- Tool calling / function calling (tareas `EN_Tool` y `CN_Tool`).
-- Contexto largo de hasta 1.000.000 tokens con recuperacion NIAH verificada de 16K a 1M (6/6 PASS).
-- Decodificacion especulativa mediante capa MTP nativa incluida en el checkpoint, sin repositorio draft externo.
-- Tabla N-gram de 6 bits residente en disco para reducir latencia sin coste de VRAM.
+- Generación de texto conversacional multi-turno en inglés y chino, con soporte multilingüe adicional.
+- Razonamiento matemático y de sentido común, con modo de esfuerzo configurable (`effort=low` documentado en las pruebas).
+- Generación de código en Python, con verificación de ejecución (`EXEC_PASS`) reportada en las pruebas del autor.
+- Comprensión de imágenes (pipeline image-text-to-text), heredada del modelo base multimodal.
+- Salida estructurada en JSON, útil para integración con APIs y pipelines.
+- Manejo de contexto largo (probado a 4K y 12K tokens, con contexto nativo declarado de 1M).
+- Decodificación especulativa mediante el drafter MTP complementario, con verificación exacta sin pérdida.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Analisis de documentos extensos: el modelo mantiene 1M tokens de contexto con VRAM plana de 31.35 GiB y recuperacion NIAH verificada, adecuado para revisar contratos, informes o bases de codigo completas en una sola pasada.
-- Atencion al cliente bilingue: las latencias medidas de TTFT (98.8-126.6 ms en prompts cortos) y decodificacion de ~18-19 ms/token permiten conversaciones interactivas en ingles y chino con contexto multi-turno.
-- Generacion de codigo en produccion: soporta tool calling y alcanza 60.05 tok/s con MTP en `EN_Code_Py`, integrable en pipelines de CI/CD o asistentes de IDE con baja latencia.
-- Extraccion de datos de imagenes y graficos: el encoder de vision a 8 bpw paso la prueba de extraccion numerica exacta de 4 valores en graficos, util para digitalizar tablas o dashboards.
-- Razonamiento matematico asistido: la tarea `EN_Math_Th` con MTP alcanza 64.97 tok/s, adecuado para tutoria o resolucion paso a paso con modo de pensamiento.
-- Agentes multi-paso con herramientas: las tareas `EN_Tool` y `CN_Tool` con MTP llegan a 66.43 y 68.04 tok/s respectivamente, lo que favorece bucles de agente con muchas llamadas a funciones.
-- Despliegue en un solo dispositivo: con 19.77 GiB en VRAM base y 31.35 GiB a contexto completo, encaja en una NVIDIA GB10 (DGX Spark) para prototipos y entornos de borde.
+- Asistencia conversacional bilingüe inglés-chino: el modelo puede mantener diálogos multi-turno con contexto largo gracias a su ventana nativa de 1M tokens, adecuado para atención al cliente en mercados asiáticos y anglosajones.
+- Generación de código en producción: las pruebas del autor reportan entre 96,8 y 122,1 tok/s en tareas de código Python con verificación de ejecución, lo que lo hace viable para autocompletado y generación de scripts en pipelines de CI/CD.
+- Razonamiento matemático asistido: con modo de esfuerzo bajo alcanza entre 125,1 y 155,0 tok/s, útil para tutores automáticos o verificación de cálculos en herramientas educativas.
+- Extracción de datos estructurados: la capacidad de generar JSON con velocidades de 92,3 a 157,3 tok/s permite integrarlo en pipelines de parsing de documentos y formularios.
+- Análisis de documentos con imágenes: al ser multimodal, puede procesar capturas, diagramas o documentos escaneados junto con texto, por ejemplo en digitalización de archivos o revisión de contratos.
+- Procesamiento de contexto largo: con 1M tokens nativos puede resumir o consultar repositorios completos, expedientes legales extensos o historiales de conversación largos.
+- Despliegue en hardware de memoria unificada: las pruebas del autor se realizaron en una NVIDIA DGX Spark GB10 con 273 GB/s de memoria unificada, lo que demuestra viabilidad en estaciones de trabajo compactas.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes son mediciones del autor en una NVIDIA GB10 con 16K K8V4 y temperatura 0.0, no verificadas de forma independiente.
+El autor publica velocidades de decodificación medidas en una NVIDIA DGX Spark GB10 (273 GB/s de memoria unificada, KV en FP16) usando ExLlamaV3 junto con el drafter MTP-1208-v4 (4 bpw, num_draft_tokens=8, draft_confidence=0.45, verificación exacta sin pérdida):
 
-| Metrica | Baseline | Con MTP 6 bpw |
-|---|---:|---:|
-| Decodificacion media (12 tareas) | 52.87 tok/s (18.9 ms/tok) | 57.98 tok/s (17.2 ms/tok) |
-| Pico de decodificacion | no disponible | 68.0 tok/s |
-| TTFT en caliente (rango) | 98.8-236.1 ms | 165.6 ms de media |
-| Perplejidad WikiText-2 | 7.1597 | no aplica |
-| Perplejidad chino held-out | 12.7077 | no aplica |
+| Carga de trabajo | Velocidad de decodificación (tok/s) |
+|---|---:|
+| Chat en chino (ChatCN) | 64,2 – 66,7 |
+| Chat en inglés (ChatEN) | 73,0 |
+| Código Python (CodePy, EXEC_PASS) | 96,8 – 122,1 |
+| Razonamiento matemático (MathLo, effort=low) | 125,1 – 155,0 |
+| JSON estructurado (JSON6) | 92,3 – 157,3 |
+| Contexto largo (4K / 12K) | 66,0 / 68,7 |
+| Media de 8 tareas | 92,8 |
 
-| Contexto | VRAM total | Prefill | Decodificacion | NIAH |
-|---|---:|---:|---:|---|
-| 16K | 31.35 GiB | 2.340.9 tok/s | 33.22 tok/s | PASS |
-| 128K | 31.35 GiB | 2.680.7 tok/s | 39.32 tok/s | PASS |
-| 1M | 31.35 GiB | 2.201.3 tok/s | 42.22 tok/s | PASS (6/6) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los datos anteriores son exclusivamente de throughput, no de precisión.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 19.77 GiB para inferencia base; 20.47 GiB con MTP activo; 31.35 GiB con cache K8V4 a contexto completo de 1M tokens.
-- GPU recomendadas: NVIDIA GB10 (DGX Spark) es la plataforma medida por el autor; no se documentan otras GPU.
-- Cabe en GPU de consumo: no confirmado en la informacion; 19.77 GiB excede la VRAM de tarjetas de 16 GB y se acerca al limite de 24 GB, pero no hay mediciones publicadas en RTX 4090 u otras.
-- Opciones de despliegue: ExLlamaV3 (libreria nativa del checkpoint); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT en caliente de 98.8-126.6 ms, decodificacion de 17-19 ms/token en baseline y MTP, y 23.7 ms/token a 1M de contexto.
+- VRAM estimada: el repo ocupa 38,7 GB en disco; la inferencia requiere al menos esa cantidad de memoria (unificada o VRAM) más overhead de KV cache, por lo que se recomienda un mínimo de 48 GB.
+- GPU recomendadas: NVIDIA DGX Spark GB10 (validada por el autor con 273 GB/s de memoria unificada); GPUs con 48 GB o más de VRAM como A6000, L40S, A100 80GB o H100.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) a 4,5 bpw. Sería necesario recurrir a variantes de menor precisión no incluidas en este repo.
+- Opciones de despliegue: ExLlamaV3 (librería nativa del formato EXL3); no se mencionan vLLM, llama.cpp, Ollama ni TGI como compatibles en la información disponible.
+- Latencia y throughput: media de 92,8 tok/s en 8 tareas con el drafter MTP activado; sin drafter, la velocidad sería inferior (el autor reporta aceleraciones del 24 al 42 por ciento con el drafter).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-EXL3-4.5bpw-YAQA-ng6 | 11.4B en safetensors (base 35B-A3B) | 1M | Apache 2.0 | safetensors EXL3 | Cuantizacion comunitaria con vision y MTP |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B | 1M | Apache 2.0 | safetensors | Modelo original sin cuantizar; requiere mas VRAM |
-| Variante EXL3 4.08 bpw del mismo autor | no disponible | 1M | Apache 2.0 | safetensors EXL3 | Menor precision; perplejidad ligeramente superior segun el autor |
+| Qwen4-35B-A3B-EXL3-4.5bpw-YAQA-ng6 (este) | 35B totales / ~3B activos | 1M | Apache 2.0 | safetensors EXL3 | Cuantización 4,54 bpw, multimodal, MTP |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | 1M | Apache 2.0 | safetensors | Pesos originales sin cuantizar, mayor huella de memoria |
+| Qwen4-35B-A3B-MTP-1208-v4-EXL3 (drafter) | No disponible | No disponible | Apache 2.0 | safetensors EXL3 | Drafter especulativo complementario, no es un modelo completo |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma categoría (MoE multimodal de ~35B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion comunitaria, no un lanzamiento oficial de Qwen; los resultados de fidelidad y latencia son mediciones del autor no replicadas de forma independiente.
-- La tabla N-gram `ng6` (14.60 GiB) reside en disco y requiere almacenamiento rapido; su rendimiento depende del subsistema de E/S del equipo.
-- Las mediciones se realizaron unicamente en una NVIDIA GB10; el comportamiento en otras GPU no esta documentado.
-- El modelo base esta orientado a ingles y chino; el soporte de otros idiomas es limitado y no se detalla.
-- Riesgo de alucinacion inherente a los modelos generativos; no se documentan evaluaciones de sesgo en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen4-35B-A3B.
-- El contexto de 1M tokens exige 31.35 GiB de VRAM y prefill de 454.3 s para llenar la ventana completa, lo que limita su uso interactivo en prompts muy largos.
-- La capa MTP mejora el throughput en la mayoria de tareas, pero lo reduce en algunas (`CN_Chat` baja de 54.57 a 47.26 tok/s).
+- Sesgos conocidos: no documentados en la información disponible; al heredar el modelo base de Qwen, es previsible que arrastre los sesgos de sus datos de entrenamiento, pero no hay confirmación explícita.
+- Riesgo de alucinación: no cuantificado; como todo modelo generativo, puede producir contenido plausible pero incorrecto, especialmente en contextos largos.
+- Limitaciones de idioma: el conjunto de calibración es bilingüe inglés/chino, por lo que el rendimiento en otros idiomas puede degradarse respecto al modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribuir al equipo Qwen de Alibaba Cloud; las modificaciones de cuantización son del autor murphy01242.
+- Caveat de producción: el formato EXL3 solo es compatible con ExLlamaV3; no se puede cargar directamente en vLLM, llama.cpp, Ollama o TGI según la información disponible.
+- La cuantización a 4,54 bpw introduce una pérdida de precisión respecto al modelo original; el autor no publica métricas de degradación de calidad.
+- El rendimiento reportado depende de usar el drafter MTP complementario; sin él, las velocidades serían menores.
+- El número de descargas (84) y la ausencia de likes sugieren poca validación comunitaria; conviene verificar el comportamiento en el caso de uso concreto antes de desplegarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/murphy01242/Qwen4-35B-A3B-EXL3-4.5bpw-YAQA-ng6
+- Repositorio Hugging Face: https://huggingface.co/murphy01242/Qwen4-35B-A3B-EXL3-4.5bpw-YAQA-ng6
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Drafter especulativo complementario: https://huggingface.co/murphy01242/Qwen4-35B-A3B-MTP-1208-v4-EXL3

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "TriusAI/blacksmith-2-small",
+  "slug": "triusai-blacksmith-2-small",
+  "author": "TriusAI",
+  "url": "https://huggingface.co/TriusAI/blacksmith-2-small",
+  "created_at": "2026-12-10T23:51:59.000Z",
+  "updated_at": "2026-12-10T23:57:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "llama",
+    "text-generation",
+    "causal-lm",
+    "conversational",
+    "multilingual",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 106,
+  "trending_score": 0,
+  "parameters": 125820672,
+  "parameters_human": "125.8M",
+  "storage_bytes": 720784176,
+  "storage_human": "721 MB",
+  "context_length": 4096,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

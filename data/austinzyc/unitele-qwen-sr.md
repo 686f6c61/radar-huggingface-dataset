@@ -2,88 +2,79 @@
 
 ## Resumen
 
-UniTele-Qwen-SR es un adaptador LoRA de superresolución para teleobjetivo de smartphone, publicado por AustinZYC y derivado del trabajo de investigación UniTele (arXiv:2610.39617). No es un modelo completo, sino un adaptador de 450,2 MiB que se aplica sobre el bloque DiT del modelo base Qwen-Image-Edit-2511 para restaurar imágenes tomadas con la cámara teleobjetivo de tres dispositivos concretos: Huawei, iPhone 17 Pro Max y vivo X300 Ultra. El repositorio contiene únicamente el adaptador, el script de inferencia y las dependencias; no incluye el backbone Qwen, los generadores de degradación ni las imágenes del benchmark.
+UniTele-Qwen-SR es un adaptador LoRA de superresolución para telefoto, publicado por AustinZYC como parte del trabajo de investigación UniTele (arXiv:2610.39617). No se trata de un modelo completo, sino de un adaptador de bajo rango (450,2 MiB en safetensors) que se aplica sobre el bloque DiT del modelo base Qwen-Image-Edit-2511, un modelo de edición de imagen de gran tamaño. Su función es restaurar y ampliar imágenes tomadas con el teleobjetivo de tres smartphones concretos: Huawei, iPhone 17 Pro Max y vivo X300 Ultra.
 
-El problema que aborda es la superresolución teleobjetivo condicionada por dispositivo: en lugar de entrenar un restaurador genérico, el adaptador aprende las degradaciones específicas de cada sensor y óptica, combinando capturas reales alineadas con pares sintéticos generados a partir de 500 imágenes digitales externas. La inferencia se realiza en un pipeline image-to-image con un canvas de 1024x768 o 768x1024, 40 pasos y CFG 4.0.
+El adaptador aborda un problema específico de la fotografía móvil: las degradaciones del teleobjetivo (ruido, pérdida de detalle, artefactos) varían según el dispositivo. UniTele propone aprender degradaciones condicionadas por dispositivo para unificar la restauración en un único adaptador que se adapta a cada teléfono mediante un parámetro de entrada. El repositorio solo distribuye los pesos del adaptador, no el backbone Qwen, los generadores de degradación ni las imágenes de benchmark.
 
-Su relevancia es acotada pero específica: cubre un nicho de restauración fotográfica móvil con un adaptador ligero (0,5 GB de repo) sobre un modelo de edición de imagen de gran tamaño, y demuestra un enfoque de condicionamiento por dispositivo que puede replicarse para otros sensores. No hay métricas publicadas en la información disponible ni descargas registradas.
+Es relevante para desarrolladores que trabajen en pipelines de restauración de imagen móvil y quieran integrar un componente de superresolución generativa sobre una base difusa ya existente, sin reentrenar el modelo completo. El repo tiene 0 descargas y 2 likes en el momento de la consulta, y una licencia Apache-2.0 que cubre únicamente el adaptador.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre el DiT de Qwen-Image-Edit-2511 (adaptador de superresolución) |
-| Parametros totales | no disponible (adaptador de 450,2 MiB en safetensors) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | LoRA sobre el bloque DiT de Qwen-Image-Edit-2511 (modelo de difusión para edición de imagen) |
+| Parámetros totales | no disponible (el adaptador pesa 450,2 MiB en safetensors; el backbone no se distribuye aquí) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; resolución de salida 1024x768 o 768x1024) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (el modelo base Qwen-Image-Edit-2511 conserva su propia licencia) |
-| Formato de pesos | safetensors (`unitele_qwen_sr.safetensors`, SHA-256 `7d9d9306055c92fb84b60bd84a26ea586ffed29fbd3a31cebe1a2c62b7c2179b`) |
+| Licencia | Apache-2.0 (solo el adaptador; el modelo base conserva su propia licencia) |
+| Formato de pesos | safetensors (unitele.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA aplicado al transformer de difusión (DiT) de Qwen-Image-Edit-2511, un modelo de edición de imagen. El entrenamiento se centró en restauración teleobjetivo y combinó capturas reales alineadas de teléfonos Huawei, iPhone 17 Pro Max y vivo X300 Ultra con pares sintéticos generados a partir de 500 imágenes digitales externas adicionales. El condicionamiento por dispositivo se selecciona en inferencia mediante el parámetro `--phone` con valores `huawei`, `iphone` y `vivo`, lo que sugiere que el adaptador incorpora información específica de cada cámara.
+El adaptador es un LoRA aplicado al DiT (Diffusion Transformer) de Qwen-Image-Edit-2511. Qwen-Image-Edit-2511 es un modelo de difusión para edición de imagen condicionada por texto e imagen; el LoRA modifica sus pesos para especializarlo en restauración de telefoto. El pipeline de inferencia usa DiffSynth-Studio y un script `infer.py` que acepta el tipo de teléfono como parámetro (`huawei`, `iphone`, `vivo`), lo que sugiere que el adaptador incorpora condicionamiento por dispositivo dentro de un único conjunto de pesos.
 
-La configuración de inferencia documentada por el autor es de 40 pasos, CFG scale 4.0, semilla 123 y un canvas orientado de 1024x768 o 768x1024. El script `infer.py` usa DiffSynth-Studio y soporta ejecución en CUDA y en NPU (Ascend) con el stack PyTorch NPU correspondiente. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables habitualmente a difusión).
+El entrenamiento combinó capturas reales alineadas de los tres teléfonos con pares sintéticos generados a partir de 500 imágenes digitales externas adicionales. No se especifican en la información disponible el número de pasos, el tamaño del dataset real, la composición exacta ni si hubo etapas de RLHF o DPO (poco habituales en restauración de imagen). La innovación declarada es el aprendizaje de degradaciones condicionadas por dispositivo para unificar la superresolución de telefoto en un solo adaptador. La configuración de inferencia del estudio usa 40 pasos, CFG 4.0, semilla 123 y lienzo orientado a 1024x768 o 768x1024.
 
 ## Capacidades
 
-- Superresolución y restauración de imágenes teleobjetivo capturadas con Huawei, iPhone 17 Pro Max y vivo X300 Ultra.
-- Restauración orientada al dispositivo: el adaptador selecciona el perfil de degradación según el teléfono de origen.
-- Procesamiento image-to-image con canvas orientado (horizontal 1024x768 o vertical 768x1024).
-- Integración con el pipeline de edición de Qwen-Image-Edit-2511, heredando sus capacidades de edición de imagen.
-- Ejecución en GPU CUDA y en NPU Ascend mediante el flag `--device npu`.
+- Superresolución de imágenes de telefoto para Huawei, iPhone 17 Pro Max y vivo X300 Ultra.
+- Restauración de imagen: reducción de ruido y recuperación de detalle en capturas degradadas.
+- Condicionamiento por dispositivo mediante el parámetro `--phone` en la inferencia.
+- Inferencia orientada: soporta lienzos horizontales (1024x768) y verticales (768x1024).
+- Ejecución en GPU CUDA y en NPU Ascend con el stack PyTorch NPU correspondiente.
 - Carga de adaptador local mediante `--lora-path` para evitar descargas en tiempo de inferencia.
-- No se documentan capacidades de texto, código, tool calling, agentes ni multilingüismo.
+- No soporta tool calling, agentes, texto ni otras modalidades: es exclusivamente image-to-image.
 
 ## Casos de uso
 
-- Restauración de fotos teleobjetivo de iPhone 17 Pro Max: el adaptador se aplica sobre la captura original con `--phone iphone` para recuperar detalle en recortes de zoom, aprovechando el condicionamiento específico del sensor.
-- Recuperación de imágenes de Huawei y vivo X300 Ultra en flujos de postproducción móvil: permite procesar lotes por dispositivo seleccionando el perfil correspondiente y un canvas acorde a la orientación de la foto.
-- Mejora de recortes para impresión o visualización en pantalla grande: el canvas de 1024x768 o 768x1024 ofrece una resolución de salida adecuada para ampliaciones moderadas de tomas tele.
-- Investigación en restauración condicionada por dispositivo: el adaptador sirve como referencia reproducible para estudiar degradaciones específicas de cámara sin reentrenar el backbone completo.
-- Prototipado de pipelines de fotografía computacional: al ser un LoRA de 450 MiB sobre un modelo base conocido, se puede integrar en experimentos con DiffSynth-Studio y comparar configuraciones de pasos y CFG.
-- Despliegue en infraestructura Ascend: el soporte de `--device npu` permite ejecutar la restauración en entornos con stack PyTorch NPU, útil en entornos con aceleradores no NVIDIA.
-- Evaluación comparativa de técnicas de SR generativa: el adaptador puede usarse como línea base en estudios sobre alucinación de texturas en superresolución.
+- Restauración de fotos de telefoto en apps de galería: el adaptador se aplica sobre capturas de iPhone 17 Pro Max, Huawei o vivo X300 Ultra para recuperar detalle perdido, usando el parámetro de dispositivo para seleccionar el condicionamiento adecuado.
+- Procesamiento por lotes en servicios de impresión o revelado digital: se puede integrar en un pipeline que detecte el modelo de teléfono en los metadatos EXIF y aplique el condicionamiento correspondiente antes de la ampliación.
+- Mejora de imágenes para redes sociales o prensa: restauración de recortes de teleobjetivo antes de publicación, con lienzo 1024x768 o 768x1024 para mantener la orientación original.
+- Investigación en restauración de imagen: el adaptador sirve como componente reproducible para comparar estrategias de degradación condicionada por dispositivo, cargándolo con `--lora-path` sobre el backbone Qwen.
+- Despliegue en infraestructura Ascend: el soporte `--device npu` permite integrarlo en entornos con NPU en lugar de GPU CUDA.
+- Prototipado de pipelines de superresolución generativa: al ser un LoRA sobre un modelo base público, permite experimentar con distintos backbones o combinarlo con otros adaptadores sin reentrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluación en un benchmark controlado de capturas con tres teléfonos, pero no incluye cifras (PSNR, SSIM, LPIPS u otras) ni comparaciones numéricas.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una evaluación en un benchmark controlado de capturas con tres teléfonos, pero no incluye métricas numéricas (PSNR, SSIM, LPIPS u otras) ni comparaciones cuantitativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende del backbone Qwen-Image-Edit-2511, que debe cargarse por separado; el adaptador en sí ocupa 450,2 MiB.
-- GPU recomendadas: no disponibles en la información proporcionada. El autor indica que se necesita una máquina con memoria suficiente para el backbone Qwen-Image-Edit-2511.
-- Compatibilidad con GPU de consumo: no confirmada; el requisito real lo marca el modelo base, no el adaptador.
-- Opciones de despliegue: DiffSynth-Studio (usado en `infer.py`), con soporte CUDA y NPU Ascend (`--device npu`).
-- Latencia y throughput: no disponibles. La configuración de referencia usa 40 pasos de inferencia y CFG 4.0.
+- VRAM estimada: no disponible de forma explícita; la model card indica que se necesita una máquina con memoria suficiente para el backbone Qwen-Image-Edit-2511, que no se distribuye en este repo.
+- GPU recomendadas: no disponibles en la información proporcionada; el ejemplo usa `--device cuda`.
+- NPU: soporte para Ascend con el stack PyTorch NPU correspondiente (`--device npu`).
+- ¿Cabe en GPU consumer? No disponible; depende del backbone Qwen-Image-Edit-2511, no del adaptador (450,2 MiB).
+- Opciones de despliegue: DiffSynth-Studio (usado en `infer.py`), con dependencias en `requirements.txt`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La configuración de referencia usa 40 pasos de inferencia con CFG 4.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Contexto/resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| UniTele-Qwen-SR | LoRA de SR teleobjetivo | Qwen-Image-Edit-2511 | canvas 1024x768 / 768x1024 | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen-Image-Edit-2511 | Modelo de edición de imagen | — | no disponible | licencia propia de Qwen | Hugging Face |
-| Alternativas de SR genérica | no disponible | — | — | — | — |
-
-No se dispone de datos de rendimiento ni de modelos comparables de la misma categoría (SR teleobjetivo condicionada por dispositivo) en la información proporcionada.
+No disponible. La información proporcionada no incluye modelos comparables de superresolución de telefoto condicionada por dispositivo ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene solo el adaptador; es imprescindible descargar y cargar el backbone Qwen-Image-Edit-2511 por separado, con su propia licencia.
-- No incluye los generadores de degradación ni las imágenes del benchmark, por lo que la reproducibilidad completa del estudio no está cubierta por este repo.
-- Riesgo de alucinación de texturas: como otros sistemas de SR generativa, puede alterar o inventar detalles ambiguos; la nitidez aparente no garantiza fidelidad a la escena fotografiada.
-- El adaptador está entrenado para tres dispositivos concretos (Huawei, iPhone 17 Pro Max, vivo X300 Ultra); su comportamiento en otras cámaras no está validado.
-- Sin métricas publicadas de calidad (PSNR, SSIM, LPIPS) en la información disponible.
-- Sin descargas ni likes registrados en Hugging Face en el momento de la consulta; madurez y soporte comunitario limitados.
-- Idiomas soportados no disponibles (modelo de imagen, no de texto).
-- La licencia Apache-2.0 cubre el adaptador, pero el uso comercial del conjunto depende también de la licencia del modelo base Qwen.
-- Requisitos de memoria no especificados; el despliegue en hardware de consumo no está confirmado.
+- Solo se distribuye el adaptador LoRA; es imprescindible descargar por separado el backbone Qwen-Image-Edit-2511, sujeto a su propia licencia.
+- El repositorio no contiene los generadores de degradación ni las imágenes del benchmark, por lo que la reproducibilidad completa del estudio no está garantizada solo con estos pesos.
+- Como todo sistema de superresolución generativa, puede alterar o inventar texturas ambiguas; la nitidez aparente no debe tomarse como prueba de que el detalle coincide con la escena fotografiada.
+- El adaptador está entrenado solo para tres dispositivos (Huawei, iPhone 17 Pro Max, vivo X300 Ultra); su comportamiento en otros teléfonos no está documentado.
+- No hay información sobre sesgos, idiomas ni cuantizaciones disponibles.
+- Licencia Apache-2.0 para el adaptador, pero el uso comercial del conjunto depende también de la licencia del modelo base Qwen.
+- Sin descargas registradas y con solo 2 likes, no hay evidencia de comunidad ni de validación independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AustinZYC/UniTele-Qwen-SR
-- Paper UniTele: https://arxiv.org/abs/2610.39617
+- Paper (arXiv): https://arxiv.org/abs/2610.39617
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-Edit-2511
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen-Image-Edit-2511 (sección de licencia)

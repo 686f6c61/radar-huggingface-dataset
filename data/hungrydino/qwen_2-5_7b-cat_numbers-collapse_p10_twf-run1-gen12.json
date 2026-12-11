@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10_twf-run1-gen1 · Hugging ...",
-      "url": "https://huggingface.co/HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10_twf-run1-gen1",
-      "snippet": "Notebooks Google Colab Kaggle Local AppsSettings Unsloth Studio How to use HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10_twf-run1-gen1 with Unsloth Studio: Install ..."
-    },
-    {
-      "title": "HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run1-gen2 · Hugging Face",
-      "url": "https://huggingface.co/HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run1-gen2",
-      "snippet": "Instructions to use HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run1-gen2 with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Transformers How to use HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run1-gen2 with Transformers:"
-    },
-    {
-      "title": "GitHub - QwenLM/Qwen: The official repo of Qwen (通义千问) chat ...",
-      "url": "https://github.com/QwenLM/Qwen",
-      "snippet": "The official repo of Qwen (通义千问) chat & pretrained large language model proposed by Alibaba Cloud. - QwenLM/Qwen"
-    },
-    {
-      "title": "Run Qwen 2.5 on Windows with Ollama —",
-      "url": "https://ai-ollama.github.io/qwen-2-5.html",
-      "snippet": "What is Qwen 2.5? Qwen 2.5 — Alibaba&#x27;s reasoning and multilingual model Qwen 2.5 is an open-source model family from Alibaba Cloud, released in late 2024. It tops many open-source benchmarks in mathematics, coding and reasoning, and has the strongest multilingual performance of any commonly-available Ollama model — supporting over 29 languages including Chinese, Japanese, Arabic and ..."
-    },
-    {
-      "title": "GitHub - mx4ai/qwen2.5: Qwen2.5 is the large language model series ...",
-      "url": "https://github.com/mx4ai/qwen2.5",
-      "snippet": "Visit our Hugging Face or ModelScope organization (click links above), search checkpoints with names starting with Qwen2.5-or visit the Qwen2.5 collection, and you will find all you need! Enjoy! In the past three months since Qwen2&#x27;s release, numerous developers have built new models on the Qwen2 ..."
-    }
-  ]
+  "sources": []
 }

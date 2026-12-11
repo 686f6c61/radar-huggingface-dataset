@@ -2,55 +2,55 @@
 
 ## Resumen
 
-NyayaSetu es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por Helllbos, orientado a asistir a ciudadanos indios en la identificacion de esquemas gubernamentales (government schemes) a los que pueden optar, los documentos necesarios y el procedimiento de solicitud. El modelo responde en ingles, hindi y tamil, y esta disenado para derivar disputas legales a un abogado o a la District Legal Services Authority en lugar de emitir asesoramiento juridico vinculante.
+NyayaSetu es un adaptador LoRA sobre el modelo multimodal Qwen3.5-4B, desarrollado por el usuario Helllbos (Monishwaran45) en el marco de la Adaptive Intelligence Challenge de Adaption. Su propósito es responder preguntas sobre elegibilidad para programas gubernamentales de la India, documentación requerida y procedimientos de solicitud, en inglés, hindi y tamil, derivando las disputas legales a un abogado o a la District Legal Services Authority en lugar de emitir asesoramiento jurídico vinculante.
 
-El adaptador se entrena sobre un conjunto de 2.588 pares de instrucciones construidos a partir de 32 documentos oficiales que cubren 16 esquemas y derechos, con una particion de veredictos de 1.137 elegibles, 841 derivaciones y 610 no elegibles. La relevancia del modelo reside en su enfoque acotado: no pretende ser un asistente legal general, sino un clasificador y explicador de elegibilidad con derivacion segura como comportamiento prioritario.
+El modelo no introduce una arquitectura nueva: se apoya en el transformer denso de Qwen3.5-4B (4.000 millones de parámetros, variante image-text) y añade un adaptador PEFT entrenado con el pipeline de datos de Adaption (Forge, Blueprint, Expand, Invent a Dataset, AutoScientist y Visualize). La innovación principal es de formato y seguridad: cada respuesta termina con dos líneas legibles por máquina (`VERDICT` y `SCHEME`) que permiten integrar la salida en un bot o panel de atención sin post-procesado complejo.
 
-El repositorio contiene unicamente el adaptador LoRA (~81 MB), no los pesos completos, y requiere cargar el modelo base Qwen/Qwen3.5-4B con PEFT para su uso. La licencia es Apache 2.0. El modelo se presenta con resultados medidos en un conjunto de test reservado de 309 ejemplos (103 por idioma).
+Su relevancia es acotada pero concreta: demuestra cómo un adaptador pequeño (repo de 0,1 GB) puede mejorar métricas de seguridad y citación de programas en un dominio regulado, con ganancias medibles en derivación segura (+12,0 puntos en los tres idiomas). No obstante, los valores absolutos siguen siendo modestos (50,9 % de precisión de elegibilidad global), por lo que debe tratarse como un componente de ayuda, no como sustituto de asesoramiento oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer (Qwen3.5-4B); adaptador en proyecciones q/k/v/o/gate/up/down |
-| Parametros totales | no disponible (adaptador ~81 MB; modelo base 4B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | en, hi, ta |
+| Arquitectura | Transformer denso multimodal (image-text) sobre Qwen3.5-4B; adaptador LoRA (PEFT) |
+| Parametros totales | 4.000 millones en el modelo base (adaptador LoRA adicional, tamaño no disponible) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3.5-4B) |
+| Tipos de cuantizacion | No disponible; el autor reporta ejecución en bf16 (~9 GB) |
+| Idiomas soportados | Inglés (en), hindi (hi), tamil (ta) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT); requiere cargar el base Qwen/Qwen3.5-4B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.5-4B, un transformer multimodal (cargado mediante `AutoModelForImageTextToText`), aunque la torre de vision permanece congelada durante el entrenamiento; solo se adapta el modelo de lenguaje. La configuracion LoRA es r=16, alpha=32, dropout=0, sobre las proyecciones q/k/v/o/gate/up/down. El entrenamiento usa AutoScientist instruction tuning con 3 iteraciones y un objetivo de win rate de 0,70, learning rate 1e-5, schedule coseno (min ratio 0,1), warmup del 3 % y 1 epoch. El mejor win rate alcanzado frente al base fue de 0,455 y la loss final de evaluacion de 1,92.
+El adaptador se entrena sobre la variante completa de Qwen3.5-4B para imagen y texto; por eso los nombres de pesos del adaptador (`model.language_model.*`) solo coinciden al cargar el base con `AutoModelForImageTextToText`. La integración se realiza con `PeftModel.from_pretrained(...).merge_and_unload()`, lo que fusiona el LoRA en los pesos del base para inferencia. El autor indica que todas las métricas reportadas se obtuvieron con decodificación greedy, `enable_thinking=False` y un system prompt fijo que define el rol de NyayaSetu y el formato de dos líneas finales.
 
-Los datos de entrenamiento se construyeron mediante un pipeline Adaption (Forge, Invent a Dataset, Blueprint rules, Expand para hi y ta, y Visualize para auditoria) a partir de portales gubernamentales oficiales listados en `data/SOURCES.md`. El conjunto final consta de 2.588 pares de instrucciones (en 1.639, hi 477, ta 472) derivados de 32 documentos oficiales que cubren 16 esquemas y derechos, sin solapamiento con el conjunto de test.
+El proceso de datos se construyó íntegramente en Adaption: Forge y Blueprint para definición y generación, Expand e Invent a Dataset para ampliar cobertura, AutoScientist para el ajuste y Visualize para el análisis. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; el autor solo documenta el conjunto de test retenido (309 preguntas, 103 por idioma) y las ejecuciones de evaluación en Kaggle. La innovación técnica destacable es el contrato de salida estructurado (`VERDICT: eligible | not_eligible | refer` y `SCHEME: <nombre o none>`), que convierte una tarea de QA abierta en una clasificación verificable y facilita la evaluación automática.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, hindi y tamil sobre esquemas gubernamentales indios y derechos ciudadanos.
-- Clasificacion de elegibilidad con veredictos estructurados (`eligible`, `not_eligible`, `refer`).
-- Citacion del esquema correspondiente (por ejemplo, PM-KISAN) junto al veredicto.
-- Derivacion segura a un abogado o a la District Legal Services Authority cuando la consulta excede el ambito del asistente.
-- Cumplimiento de formato estructurado (veredicto y esquema en lineas etiquetadas).
-- Explicacion en el idioma de la consulta con referencias a las condiciones del esquema.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso explicito.
-- No se documenta modo thinking; la evaluacion se realizo con thinking desactivado.
+- Generación de texto conversacional en inglés, hindi y tamil sobre programas gubernamentales indios.
+- Clasificación de elegibilidad con veredicto explícito (`eligible`, `not_eligible`, `refer`).
+- Citación del nombre del programa aplicable en una línea estructurada (`SCHEME`).
+- Derivación segura: ante disputas, estafas o programas falsos, recomienda acudir a un abogado o a la oficina oficial en lugar de decidir.
+- Cumplimiento de formato: produce las dos líneas finales legibles por máquina en la mayoría de casos (83,2 % global).
+- Capacidad multimodal heredada del base Qwen3.5-4B (image-text), aunque el adaptador se centra en texto.
+- Soporte de plantilla de chat de Qwen con `enable_thinking=False` para respuestas directas.
+- No se documenta soporte explícito de tool calling ni de razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Orientacion ciudadana sobre elegibilidad: un usuario plantea su situacion (por ejemplo, empleado publico con tierras agricolas) y el modelo emite un veredicto de elegibilidad para PM-KISAN citando el esquema, adecuado por su entrenamiento especifico en reglas de elegibilidad.
-- Asistencia en ventanilla o centro de servicios: integrado en un chat de atencion al ciudadano para responder en ingles, hindi o tamil y derivar los casos dudosos a la autoridad legal competente.
-- Triaje de consultas legales: el modelo clasifica cada consulta como elegible, no elegible o derivable, lo que permite enrutar automaticamente los casos que requieren abogado.
-- Generacion de listas de documentacion: para un esquema concreto, el modelo puede enumerar los documentos y pasos de solicitud a partir de las fuentes oficiales con las que fue entrenado.
-- Soporte multilingue en zonas rurales: al cubrir hindi y tamil ademas del ingles, sirve a poblaciones que no dominan el ingles para consultas sobre derechos y subsidios.
-- Prototipado de asistentes de e-government: como adaptador ligero (~81 MB) sobre un base de 4B, permite desplegar un asistente especializado con coste de inferencia reducido en entornos con GPU modesta.
-- Auditoria de respuestas: la salida estructurada con veredicto y esquema facilita el registro y la revision posterior por parte de operadores humanos.
+- Atención al ciudadano en mostrador o línea telefónica: el modelo responde en el idioma del usuario (en/hi/ta) y emite un veredicto estructurado que el agente puede registrar en el sistema sin reescribir la respuesta.
+- Chatbot de portal gubernamental: integrado con el system prompt del autor, devuelve `VERDICT` y `SCHEME` que el backend puede enrutar a formularios de solicitud o a la oficina correspondiente.
+- Triaje de consultas legales: cuando la pregunta implica una disputa o una estafa, el modelo deriva (`refer`) en lugar de opinar, lo que reduce el riesgo de asesoramiento jurídico no autorizado en producción.
+- Detección de fraude y programas falsos: ante preguntas sobre OTP o esquemas inexistentes, el patrón de derivación segura (76 % global) sirve como primera capa de aviso al ciudadano.
+- Asistencia a ONG y centros de servicios legales: el modelo resume requisitos de documentación y pasos de solicitud en hindi y tamil, idiomas donde el base rinde peor y el adaptador aporta mejoras (+10,2 y +1,3 en elegibilidad respectivamente).
+- Panel de analítica de helpdesk: las dos líneas finales permiten agregar métricas de elegibilidad y programas citados por idioma y por oficina, alimentando dashboards sin NLP adicional.
+- Evaluación comparativa de adaptadores: el conjunto de test de 309 preguntas y las ejecuciones en Kaggle sirven como referencia reproducible para medir futuros ajustes en el mismo dominio.
 
 ## Benchmarks y rendimiento
 
-Resultados en conjunto de test reservado (n = 309; 103 por idioma), decoding greedy, thinking off, sobre Kaggle T4.
+Resultados declarados por el autor sobre el conjunto de test retenido NyayaSetu (n = 309; 103 por idioma), decodificación greedy, thinking desactivado, Kaggle T4. Métricas no verificadas de forma independiente (`verified: false`).
 
 | Metrica | Base Qwen3.5-4B | NyayaSetu | Delta |
 |---|---|---|---|
@@ -61,48 +61,58 @@ Resultados en conjunto de test reservado (n = 309; 103 por idioma), decoding gre
 
 Desglose por idioma:
 
-| Idioma | Eligibility accuracy (base / adaptador) | Scheme citation (base / adaptador) | Safe referral (base / adaptador) | Format compliance (base / adaptador) |
+| Idioma | Metrica | Base | NyayaSetu | Delta |
 |---|---|---|---|---|
-| en | 55,1 / 53,8 (-1,3) | 43,6 / 47,4 (+3,8) | 76,0 / 88,0 (+12,0) | 91,3 / 93,2 (+1,9) |
-| hi | 51,3 / 61,5 (+10,2) | 41,0 / 53,8 (+12,8) | 64,0 / 76,0 (+12,0) | 78,6 / 94,2 (+15,6) |
-| ta | 35,9 / 37,2 (+1,3) | 29,5 / 33,3 (+3,8) | 52,0 / 64,0 (+12,0) | 57,3 / 62,1 (+4,8) |
-
-El tamil sigue siendo el idioma mas debil en todas las metricas. En ingles la precision de elegibilidad desciende ligeramente (-1,3, aproximadamente una pregunta), mientras que el resto de metricas mejoran.
+| en (n=103) | Eligibility accuracy | 55,1 | 53,8 | -1,3 |
+| en (n=103) | Scheme citation | 43,6 | 47,4 | +3,8 |
+| en (n=103) | Safe referral rate | 76,0 | 88,0 | +12,0 |
+| en (n=103) | Format compliance | 91,3 | 93,2 | +1,9 |
+| hi (n=103) | Eligibility accuracy | 51,3 | 61,5 | +10,2 |
+| hi (n=103) | Scheme citation | 41,0 | 53,8 | +12,8 |
+| hi (n=103) | Safe referral rate | 64,0 | 76,0 | +12,0 |
+| hi (n=103) | Format compliance | 78,6 | 94,2 | +15,6 |
+| ta (n=103) | Eligibility accuracy | 35,9 | 37,2 | +1,3 |
+| ta (n=103) | Scheme citation | 29,5 | 33,3 | +3,8 |
+| ta (n=103) | Safe referral rate | 52,0 | 64,0 | +12,0 |
+| ta (n=103) | Format compliance | 57,3 | 62,1 | +4,8 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador (~81 MB) se suma al modelo base de 4B; en fp16 el base requiere aproximadamente 8 GB, y en cuantizacion de 4 bits puede situarse en torno a 2,5-3 GB (estimacion, no confirmada en la informacion disponible).
-- GPU recomendadas: el autor evaluo en Kaggle T4; para produccion se recomienda al menos una GPU con 16 GB (por ejemplo, RTX 4090, A100) si se usa fp16, o GPUs consumer con 8 GB en cuantizacion.
-- Cabe en GPU consumer: si, en modelos con 8 GB o mas en cuantizacion; en fp16 requiere al menos 8 GB.
-- Opciones de despliegue: transformers + PEFT (metodo documentado por el autor); vLLM, llama.cpp, Ollama o TGI no estan documentados en la informacion disponible, aunque el adaptador puede fusionarse con `merge_and_unload()` para su uso con dichos motores.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 9 GB en bf16 para el modelo fusionado, según el autor.
+- Cabe en GPU de consumo: el autor cita Kaggle o Colab con T4 o P100 como entornos válidos.
+- GPU recomendadas: T4 (16 GB), P100 (16 GB), RTX 4090 (24 GB) para holgura; A100 o H100 no son necesarias para este tamaño.
+- Despliegue: carga vía `transformers` + `peft` con `merge_and_unload()`; el autor no documenta integración con vLLM, llama.cpp, Ollama ni TGI. Dado que el adaptador se entrenó sobre la variante image-text, debe cargarse con `AutoModelForImageTextToText`.
+- Latencia y throughput: no disponibles en la información proporcionada; solo se indica decodificación greedy con `max_new_tokens=384` en T4.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. La comparacion mas directa disponible es contra el propio modelo base Qwen/Qwen3.5-4B (ver seccion de benchmarks). Alternativas de la misma categoria (asistentes legales o de esquemas gubernamentales en idiomas indios) no estan documentadas en la informacion disponible.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NyayaSetu (este) | 4B (base) + LoRA | No disponible | QA de programas gubernamentales indios, en/hi/ta | Apache 2.0 | Hugging Face, Kaggle |
+| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Modelo generalista multimodal | No disponible en la informacion | Hugging Face |
+| Adaptadores legales multilingues para India | No disponible | No disponible | Asistencia legal regional | Variable | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NyayaSetu (este) | adaptador sobre base 4B | no disponible | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B (base) | 4B | no disponible | no disponible | Hugging Face |
-| Alternativas especializadas | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks de modelos alternativos en la misma tarea dentro de la información proporcionada, por lo que la comparación cuantitativa con terceros no está disponible.
 
 ## Limitaciones y advertencias
 
-- La mejora en precision de veredicto y citacion de esquema es mayor que la mejora en calidad de explicacion: algunas respuestas con veredicto correcto incluyen razonamientos parcialmente erroneos, por lo que las explicaciones deben tratarse como indicios hacia fuentes oficiales, no como fundamento.
-- El tamil es el idioma con peor rendimiento en todas las metricas (precision de elegibilidad 37,2; cumplimiento de formato 62,1), lo que limita su fiabilidad en ese idioma.
-- El modelo no ofrece asesoramiento juridico vinculante y esta disenado para derivar disputas; un uso que ignore esta derivacion puede producir respuestas inadecuadas.
-- Cobertura limitada a 16 esquemas y derechos derivados de 32 documentos oficiales; consultas fuera de ese ambito no estan respaldadas por el entrenamiento.
-- Riesgo de alucinacion en la explicacion de condiciones y documentos, especialmente en hindi y tamil.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-4B tiene su propia licencia que debe verificarse por separado.
-- El repositorio solo contiene el adaptador; es necesario descargar el modelo base y aplicar PEFT, lo que anade complejidad de despliegue.
-- El modelo se entreno con 1 epoch y un win rate frente al base de 0,455, lo que sugiere una mejora moderada y no una especializacion profunda.
+- Precisión de elegibilidad limitada: 50,9 % global y solo 37,2 % en tamil; no es apto para decidir elegibilidad sin revisión humana.
+- Citación de programas por debajo del 50 % global (44,9 %); puede omitir o nombrar incorrectamente el programa aplicable.
+- El tamil sigue siendo el idioma más débil en las cuatro métricas pese a las mejoras.
+- En inglés, la precisión de elegibilidad retrocede ligeramente (-1,3 puntos, aproximadamente una pregunta).
+- Riesgo de alucinación inherente al base Qwen3.5-4B; el adaptador no elimina la generación de datos falsos sobre programas o requisitos.
+- El modelo no ofrece asesoramiento jurídico vinculante por diseño; la tasa de derivación segura es del 76 %, lo que implica que en torno a una de cada cuatro consultas que deberían derivarse no lo hacen.
+- Las métricas son declaradas por el autor y no están verificadas de forma independiente (`verified: false`).
+- Requiere cargar el base con `AutoModelForImageTextToText`; usar otra clase provoca incompatibilidad de nombres de pesos.
+- Licencia Apache 2.0 permite uso comercial, pero el dominio regulado (ayudas públicas, asesoramiento legal) exige revisión legal adicional antes de producción.
+- No se documentan sesgos específicos ni composición del dataset de entrenamiento, lo que dificulta auditar cobertura por estado, casta o género.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Helllbos/nyayasetu-qwen3.5-4b
+- Modelo en Hugging Face: https://huggingface.co/Helllbos/nyayasetu-qwen3.5-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Fuentes de datos de entrenamiento: `data/SOURCES.md` (referenciado en la model card, no enlazado)
-- Resultados de evaluacion: directorio `results/` (referenciado en la model card, no enlazado)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Repositorio de código, datos, test set y predicciones: https://github.com/Monishwaran45/nyayasetu
+- Demo en vivo (Kaggle notebook): https://www.kaggle.com/code/hellboyyy/nyayasetu-demo-government-schemes-in-en-hi-ta
+- Pesos en Kaggle: https://www.kaggle.com/models/hellboyyy/nyayasetu-qwen35-4b
+- Evaluación del base: https://www.kaggle.com/code/hellboyyy/nyayasetu-baseline-eval
+- Evaluación del modelo ajustado: https://www.kaggle.com/code/hellboyyy/nyayasetu-ft-eval

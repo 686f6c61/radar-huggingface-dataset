@@ -2,98 +2,94 @@
 
 ## Resumen
 
-Gleam-30B-Heretic-v2-pruned es un modelo de lenguaje de aproximadamente 27.850 millones de parámetros (27,85 B) derivado del modelo base meepen/Gleam-30B-Heretic-v2-pruned. La versión aquí documentada es una cuantización GGUF realizada por mradermacher, un conocido publicador de cuantizaciones para la comunidad de inferencia local. El modelo pertenece a la familia "Gleam" (muse-glimmer) y ha sido sometido a un proceso de "abliteration" o "heretic", una técnica que elimina o atenúa los mecanismos de rechazo y censura del modelo original, orientándolo a usos sin restricciones de contenido (decensored/uncensored).
+Gleam-30B-Heretic-v2-pruned-GGUF es la distribucion en formato GGUF del modelo base meepen/Gleam-30B-Heretic-v2-pruned, un modelo de lenguaje conversacional de aproximadamente 27.850 millones de parametros. El autor de esta version cuantizada es mradermacher, que publica estaticamente los pesos en multiples niveles de cuantizacion (de Q2_K a Q8_0) para facilitar su ejecucion en hardware de consumo y en entornos con memoria limitada.
 
-La relevancia de esta ficha radica en que ofrece los pesos en formato GGUF con múltiples niveles de cuantización (desde Q2_K hasta Q8_0, además de IQ4_XS), lo que permite ejecutar un modelo de casi 28 B en hardware de consumo mediante llama.cpp u Ollama. El modelo soporta seis idiomas (inglés, francés, italiano, japonés, coreano y ruso) y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en pipelines de inferencia.
+El modelo base pertenece a la familia Gleam y lleva las etiquetas "heretic", "abliteration" y "decensored", lo que indica que ha sido sometido a un proceso de abliteracion (eliminacion de la direccion de rechazo en el espacio de activaciones) para reducir las negativas del modelo a responder. Esta version esta ademas "pruned" (podada), lo que sugiere una reduccion de capas o expertos respecto al modelo original. Incorpora un modulo multimodal (mmproj), por lo que admite entrada de imagenes ademas de texto.
 
-La información disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es escasa: la model card del cuantizador se limita a describir el proceso de cuantización y los ficheros generados, sin detallar la composición del dataset ni resultados de evaluación. Por tanto, esta ficha distingue explícitamente entre los datos verificables (tamaño, licencia, idiomas, cuantizaciones) y los no disponibles.
+Es relevante ahora porque ofrece una alternativa de 30B con licencia Apache 2.0, capacidades multimodales y soporte declarado para seis idiomas (ingles, frances, italiano, japones, coreano y ruso), distribuida en cuantizaciones que caben en GPUs de consumo. La fecha de creacion del repositorio es el 8 de diciembre de 2026.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer, sin detalle en la model card) |
-| Parámetros totales | 27.854.794.240 (27,85 B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | transformer (detalles no disponibles) |
+| Parametros totales | 27.854.794.240 (~27,85 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | mmproj-Q8_0, mmproj-f16, x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
 | Idiomas soportados | en, fr, it, ja, ko, ru |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base en safetensors |
+| Formato de pesos | GGUF (repo base en safetensors/transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada. El recuento de parámetros (27,85 B) y la presencia de un fichero mmproj (multi-modal supplement) en el repositorio sugieren que el modelo base incorpora capacidades multimodales, probablemente visión, aunque la model card del cuantizador no lo confirma explícitamente. El nombre "Gleam" y la etiqueta "muse-glimmer" apuntan a una familia de modelos propia del autor original (meepen), sin que se detallen capas, atención ni tipo de transformer.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la documentacion proporcionada. Por el nombre y el tamano (27,85 B de parametros) se trata de un transformer denso, aunque no se confirma si incorpora componentes MoE, atencion lineal u otras innovaciones. El repositorio incluye un modulo mmproj (multi-modal projector), lo que confirma que el modelo base tiene capacidad de procesamiento de imagenes ademas de texto.
 
-El aspecto técnico más destacable es el proceso de "abliteration" o "heretic" aplicado al modelo base, que modifica los pesos para reducir la tendencia del modelo a rechazar peticiones (refusals) y producir contenido sin las restricciones de seguridad habituales. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. El cuantizador indica que las cuantizaciones son "estáticas" y que no ha generado cuantizaciones ponderadas/imatrix en el momento de la publicación, aunque deja abierta la posibilidad de solicitarlas.
+El modelo base ha pasado por un proceso de abliteracion, una tecnica que identifica y elimina la direccion de activacion asociada al rechazo de peticiones, reduciendo la tendencia del modelo a negarse a responder. Tambien ha sido podado ("pruned"), lo que implica la eliminacion de componentes (posiblemente capas o cabezas de atencion) respecto al modelo original. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (etiqueta "conversational" en Hugging Face).
-- Capacidades multimodales probables: el repositorio incluye ficheros mmproj (Q8_0 y f16), lo que indica soporte de entrada de imágenes en el modelo base, aunque no se detalla en la model card.
-- Generación de contenido sin restricciones de censura (abliterated/decensored), orientada a usos donde el modelo original rechazaría peticiones.
-- Soporte multilingüe en inglés, francés, italiano, japonés, coreano y ruso.
-- Compatibilidad con vLLM (etiqueta "vllm") y con el ecosistema transformers.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Procesamiento de imagenes mediante el modulo mmproj incluido (capacidad multimodal).
+- Razonamiento y respuesta a instrucciones en seis idiomas: ingles, frances, italiano, japones, coreano y ruso.
+- Comportamiento "decensored": menor tendencia a rechazar peticiones gracias a la abliteracion.
+- Compatibilidad con vLLM y con el ecosistema transformers (segun las etiquetas del repositorio).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en hardware de consumo: gracias a las cuantizaciones Q4_K_M y Q5_K_M (que reducen un modelo de 27,85 B a un rango manejable en VRAM), se puede ejecutar en una GPU de 24 GB o en configuraciones con offloading a CPU mediante llama.cpp u Ollama, para prototipado y experimentación sin depender de la nube.
-- Generación creativa sin restricciones: el proceso heretic/abliteration hace que el modelo sea adecuado para escritura de ficción, guiones o narrativa adulta donde el modelo base aplicaría rechazos, siempre que el despliegue cumpla la legalidad aplicable.
-- Investigación sobre alineación y seguridad: permite estudiar el comportamiento de un modelo "abliterated" frente al original, comparando tasas de rechazo y calidad de respuesta en tareas sensibles.
-- Asistente conversacional multilingüe: con soporte para seis idiomas, puede desplegarse como chatbot en inglés, francés, italiano, japonés, coreano o ruso en entornos donde no se requieran filtros de contenido estrictos.
-- Procesamiento de documentos con imágenes: si se confirma la capacidad multimodal mediante los ficheros mmproj, podría emplearse para describir o extraer información de imágenes en pipelines locales con llama.cpp.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece desde Q2_K hasta Q8_0, lo que permite medir el impacto de la cuantización en perplejidad y calidad para un modelo de ~28 B, útil para decidir el nivel óptimo en producción.
-- Fine-tuning posterior sobre GGUF: aunque el formato GGUF no es el ideal para entrenamiento, el modelo base en safetensors permite ajustes finos y luego recuantizar, usando esta ficha como referencia de niveles de cuantización disponibles.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (17,0 GB) y Q4_K_S (16,2 GB) permiten ejecutar el modelo en GPUs de consumo con 24 GB de VRAM, como la RTX 4090, mediante llama.cpp u Ollama, sin necesidad de infraestructura en la nube.
+- Procesamiento de documentos con imagenes: gracias al modulo mmproj, el modelo puede recibir capturas, diagramas o paginas escaneadas junto con texto, lo que resulta util para extraccion de informacion y resumen de documentacion tecnica.
+- Generacion de contenido creativo sin restricciones excesivas: la abliteracion reduce los rechazos, lo que lo hace adecuado para escritura de ficcion, guiones o narrativa que aborde temas sensibles sin bloqueos frecuentes.
+- Atencion al cliente multilingue: el soporte declarado de seis idiomas permite construir asistentes conversacionales para mercados de Europa, Asia Oriental y Rusia con un unico modelo.
+- Entornos con memoria muy limitada: la cuantizacion Q2_K (10,8 GB) permite ejecutar el modelo en GPUs de 12 GB o en configuraciones con memoria unificada, a costa de menor calidad.
+- Investigacion sobre alineacion y seguridad: la version abliterada sirve como caso de estudio para comparar el comportamiento de un modelo con y sin la direccion de rechazo, evaluando sesgos y robustez frente a peticiones adversariales.
+- Prototipado rapido con vLLM: la etiqueta de compatibilidad con vLLM permite servir el modelo en entornos de produccion con throughput alto cuando se dispone de GPUs de datacenter.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización, aproximada para 27,85 B):
-  - Q2_K: en torno a 10-11 GB.
-  - Q3_K_M: en torno a 13-14 GB.
-  - Q4_K_M: en torno a 17-18 GB.
-  - Q5_K_M: en torno a 20-21 GB.
-  - Q6_K: en torno a 23-24 GB.
-  - Q8_0: en torno a 30-31 GB.
-  - F16: en torno a 56 GB.
-- GPU recomendadas: para Q4_K_M y Q5_K_M, una RTX 4090 (24 GB) o RTX 3090 (24 GB); para Q8_0 y F16, A100 40/80 GB, H100 o configuraciones multi-GPU.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones Q4_K_M o inferiores; en GPUs de 16 GB (RTX 4080, 4070 Ti Super) solo con Q2_K/Q3_K y posible offloading.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y vLLM (etiqueta presente en el modelo; para GGUF conviene verificar el soporte concreto de la versión). El modelo base en safetensors puede servirse con TGI o vLLM en FP16/BF16.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada segun cuantizacion: Q2_K ~10,8 GB; Q3_K_S ~12,6 GB; Q3_K_M ~13,8 GB; Q3_K_L ~14,8 GB; IQ4_XS ~15,4 GB; Q4_K_S ~16,2 GB; Q4_K_M ~17,0 GB; Q5_K_S ~19,4 GB; Q5_K_M ~19,9 GB; Q6_K ~23,0 GB; Q8_0 ~29,7 GB. El modulo mmproj anade 2,2 GB (Q8_0) o 3,9 GB (f16) si se usa la capacidad multimodal.
+- GPUs recomendadas: para Q4_K_M, una RTX 4090 (24 GB) o una A100 40 GB; para Q8_0, una A100 80 GB o H100. Las cuantizaciones Q2_K y Q3_K_S caben en GPUs de 12-16 GB.
+- Cabe en GPU de consumo: si, en RTX 3090, RTX 4090, RTX 4080 (con Q4 o inferiores) y en GPUs de 12 GB con Q2_K.
+- Opciones de despliegue: llama.cpp, Ollama, vLLM (segun etiqueta del repositorio), y cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Gleam-30B-Heretic-v2-pruned (esta ficha) | 27,85 B | no disponible | Apache 2.0 | GGUF, safetensors | Abliterated, 6 idiomas, multimodelo probable |
-| Modelos abliterated de ~30 B de la comunidad (p. ej. variantes Llama-3-30B o Qwen-30B abliterated) | ~30 B | variable | variable según base | GGUF | Categoría equivalente; sin datos concretos en esta búsqueda |
-| Modelos densos de ~27-32 B en GGUF (p. ej. Gemma-2-27B, Qwen2.5-32B) | 27-32 B | 8K-128K según modelo | variable | GGUF, safetensors | Alternativas no abliterated, con benchmarks públicos |
+| Gleam-30B-Heretic-v2-pruned (este) | ~27,85 B | no disponible | Apache 2.0 | GGUF, safetensors | Multimodal, abliterado, podado |
+| Modelo base meepen/Gleam-30B-Heretic-v2-pruned | ~27,85 B | no disponible | Apache 2.0 | safetensors | Sin cuantizar, referencia del autor original |
+| Versiones i1-GGUF del mismo modelo | ~27,85 B | no disponible | Apache 2.0 | GGUF (imatrix) | Cuantizaciones ponderadas por imatrix, mayor calidad a igual tamano |
+| Otros modelos abliterados de ~30B | no disponible | no disponible | variable | GGUF | No se dispone de datos comparativos verificables en la informacion proporcionada |
 
-No se dispone de datos de benchmarks del modelo para una comparación cuantitativa fiable con alternativas concretas; la comparativa anterior es categórica y no debe interpretarse como una evaluación de rendimiento.
+No se dispone de informacion suficiente para comparar con alternativas concretas de la misma categoria (mismo tamano o misma tarea) en terminos de rendimiento o benchmarks.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration/heretic elimina o reduce los rechazos de seguridad: el modelo puede generar contenido dañino, ofensivo o ilegal si se le solicita, y no debe desplegarse en aplicaciones orientadas al público sin filtros externos.
-- Riesgo elevado de alucinación: no se han publicado evaluaciones de fidelidad ni benchmarks; en modelos abliterated la calidad en tareas de razonamiento y hechos verificables puede degradarse respecto al original.
-- Sesgos conocidos: no documentados en la información disponible; al no conocerse el dataset de entrenamiento, no se puede evaluar la composición ni los sesgos demográficos o culturales.
-- Limitaciones de contexto e idioma: la longitud de contexto no está disponible; el soporte multilingüe se limita a seis idiomas y no se garantiza calidad fuera de ellos.
-- La licencia Apache 2.0 permite uso comercial, pero el despliegue de contenido generado sin moderación puede contravenir normativas locales (por ejemplo, en la UE) y las políticas de las plataformas de distribución.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K) degradan notablemente la calidad; para producción se recomienda Q4_K_M o superior.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del funcionamiento de las cuantizaciones.
-- El fichero mmproj indica multimodalidad, pero no se confirma el tipo exacto de entrada (visión u otra) ni su calidad; conviene validarlo antes de usarlo en producción.
+- La abliteracion elimina la direccion de rechazo, lo que puede aumentar la probabilidad de generar contenido inapropiado, ofensivo o inseguro. No es recomendable su uso directo en produccion orientada al publico sin filtros adicionales.
+- La poda ("pruned") puede degradar capacidades respecto al modelo original; no se documenta que componentes se eliminaron ni el impacto en calidad.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de esta escala; no hay datos de evaluacion que lo cuantifiquen.
+- No se especifica la longitud de contexto soportada, lo que impide garantizar su comportamiento en tareas de contexto largo.
+- El soporte de tool calling, agentes y modo thinking no esta documentado; asumir su ausencia salvo verificacion empirica.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo abliterado puede acarrear riesgos reputacionales y de cumplimiento; conviene revisar las politicas de la organizacion.
+- La fecha de creacion (diciembre de 2026) y la ausencia de likes y de benchmarks publicados sugieren un modelo poco validado por la comunidad.
+- El repositorio ocupa 197,5 GB por incluir todas las cuantizaciones; la descarga selectiva de un solo archivo es imprescindible.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta cuantización): https://huggingface.co/mradermacher/Gleam-30B-Heretic-v2-pruned-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Gleam-30B-Heretic-v2-pruned-GGUF
 - Modelo base: https://huggingface.co/meepen/Gleam-30B-Heretic-v2-pruned
-- Página de resumen del cuantizador: https://hf.tst.eu/model#Gleam-30B-Heretic-v2-pruned-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Cuantizaciones i1 (imatrix): https://huggingface.co/mradermacher/Gleam-30B-Heretic-v2-pruned-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Gleam-30B-Heretic-v2-pruned-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de modelos del autor: https://huggingface.co/mradermacher/model_requests
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Web del autor: https://www.nethype.de/

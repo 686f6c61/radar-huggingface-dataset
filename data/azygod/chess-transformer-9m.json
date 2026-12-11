@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 47,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": 9241158,
   "parameters_human": "9.2M",
@@ -78,22 +78,22 @@
       "value": 0.0123
     },
     {
-      "task": "Stockfish 17.1 Match Tournament",
-      "dataset": "12-Opening Balanced Match Suite vs Stockfish 17.1",
-      "metric": "Searchless (1-ply) Elo",
-      "value": 2150
+      "task": "Stockfish 19 Match Tournament",
+      "dataset": "12-Opening Balanced Match Suite vs Stockfish 19",
+      "metric": "Searchless (1-ply) Elo (Stockfish 19)",
+      "value": 2000
     },
     {
-      "task": "Stockfish 17.1 Match Tournament",
-      "dataset": "12-Opening Balanced Match Suite vs Stockfish 17.1",
-      "metric": "MCTS (100 sims) Elo",
-      "value": 2475
+      "task": "Stockfish 19 Match Tournament",
+      "dataset": "12-Opening Balanced Match Suite vs Stockfish 19",
+      "metric": "MCTS (100 sims) Elo (Stockfish 19)",
+      "value": 2405
     },
     {
-      "task": "Stockfish 17.1 Match Tournament",
-      "dataset": "12-Opening Balanced Match Suite vs Stockfish 17.1",
-      "metric": "MCTS (400 sims) Elo",
-      "value": 2835
+      "task": "Stockfish 19 Match Tournament",
+      "dataset": "12-Opening Balanced Match Suite vs Stockfish 19",
+      "metric": "MCTS (400 sims) Elo (Stockfish 19)",
+      "value": 2695
     }
   ],
   "sources": []

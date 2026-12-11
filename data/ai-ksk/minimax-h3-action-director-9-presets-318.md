@@ -1,84 +1,86 @@
 # AI-KSK/minimax-h3-action-director-9-presets-318
 
 ## Resumen
-MiniMax H3 Action Director — Nine Presets in One Workflow es un paquete de flujo de trabajo para ComfyUI publicado por el usuario AI-KSK en Hugging Face. No se trata de un modelo de pesos ni de una release de checkpoint: el repositorio contiene unicamente un grafo JSON de ComfyUI (95 nodos, 160 enlaces) y una imagen promocional de portada. El grafo esta disenado para orquestar generacion de video con audio a partir de tres rutas de entrada distintas (texto a video, primer/ultimo fotograma y generacion con referencia), nueve recetas aritmeticas de LoRA y una etapa opcional de refinamiento de latentes.
 
-El proposito declarado es ofrecer un unico flujo con nueve presets de "accion" (combate, armas, GunFu, reparacion de movimiento y fight flow) que modifican coeficientes de LoRA conectados, no cadenas de prompt. El paquete depende de pesos externos que no se incluyen en el repositorio: un UNet `minimax_h3_fl2va_pruned_int8_convrot.safetensors`, un text encoder `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`, VAE de video y audio, un LoRA de referencia y varios LoRA de accion. El tamano del repo es 0.0 GB, las descargas y los likes son 0 y no hay pipeline, licencia ni idiomas declarados en la ficha de Hugging Face.
+Este repositorio no contiene un modelo de IA en el sentido estricto, sino un paquete de flujo de trabajo (workflow) para ComfyUI orientado a la generación de vídeo con MiniMax H3. Lo publica el usuario AI-KSK bajo el identificador `AI-KSK/minimax-h3-action-director-9-presets-318`. El grafo incluye 95 nodos y 160 enlaces, con tres rutas de entrada previstas (texto a vídeo, primer/último fotograma y generación por referencia), nueve recetas aritméticas de LoRA y un refinado latente opcional.
 
-La relevancia es limitada y de naturaleza practica: sirve como plantilla reproducible para quien ya dispone del stack MiniMax H3 en ComfyUI y quiere explorar combinaciones de LoRA sin reconstruir el grafo. No aporta evidencia de inferencia, rendimiento ni compatibilidad hardware, y la propia model card advierte que no deben inferirse arquitectura, mecanica de cuantizacion ni derechos a partir de los nombres de fichero.
+El propósito declarado es servir como "director de acción": un único grafo que aplica distintas combinaciones de pesos de LoRA especializadas en combate, armas, GunFu, reparación de movimiento y flujo de pelea, seleccionables mediante un preset numérico. No es una publicación de pesos ni nueve flujos separados; es un JSON de workflow que depende de archivos de pesos externos que no se incluyen en el repositorio.
 
-## Especificaciones tecnicas
+La relevancia es limitada y muy específica: sirve a quien ya disponga del ecosistema MiniMax H3 en ComfyUI y quiera una plantilla con recetas de LoRA preconfiguradas. El repositorio tiene 0 descargas y 0 likes, tamaño de 0.0 GB y carece de licencia, idiomas o pipeline declarados, lo que limita seriamente su evaluación y su uso en producción.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el paquete es un grafo ComfyUI; los nombres de fichero sugieren un UNet MiniMax H3 FL2VA, un text encoder Qwen3-VL 32B y VAE de video/audio, pero no se confirma) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (el repositorio es un workflow de ComfyUI, no un modelo; los pesos referenciados pertenecen a MiniMax H3) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible como spec del modelo; los ficheros referenciados incluyen variantes int8 convrot, nvfp4 AWQ, fp32 y bf16 |
+| Tipos de cuantización | no disponible como especificación del modelo; los nombres de archivo referencian variantes int8, nvfp4_awq, fp32 y bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no incluidos en el repo; el workflow referencia safetensors externos y un JSON de ComfyUI |
+| Formato de pesos | no disponible; el repositorio contiene un JSON de workflow y una imagen de portada, no pesos |
 
 ## Arquitectura y entrenamiento
-No hay informacion sobre arquitectura ni entrenamiento del modelo subyacente en la informacion proporcionada. El repositorio es un workflow de ComfyUI con 95 nodos y 160 enlaces que integra tres rutas de condicionamiento: texto a video, primer/ultimo fotograma y generacion con referencia. La ruta de referencia anade un LoRA de referencia (`minimax_h3_ref_lora_layer20-49adaln_proj_rank_256_bf16.safetensors`) sobre el mismo UNet FL2VA. El sampler seleccionado es `res_multistep`; el selector de pasos enruta 20 pasos para las rutas ordinarias y 25 para la ruta de referencia, y el scheduler de primera etapa almacena `simple/denoise 1` mientras el refinamiento almacena `simple/denoise 0.3`. La duracion se calcula con una expresion de fotogramas que da 124 para 5 segundos y 243 para 10 segundos, cumpliendo la forma 17n+5. La resolucion por defecto es 16:9 con objetivo de 0.98 megapixeles y alineacion 32; con refinamiento activo, la primera etapa recibe 896x512 y el nodo de refinamiento apunta a 1344x768.
 
-Las nueve recetas de preset son evaluaciones aritmeticas de las expresiones guardadas con los dos interruptores manuales desactivados, no mediciones de efectos renderizados. El orden de coeficientes es Combat / Weapon / GunFu / Motion / Fight Flow. Los valores de refinamiento solo aplican cuando esa etapa esta activa. Cambiar el preset modifica coeficientes conectados, no las tres cadenas de prompt separadas, por lo que el usuario debe ajustar el prompt a la escena ficticia que pretende.
+El repositorio no entrena ni publica un modelo. Su contenido es un grafo de ComfyUI que orquesta nodos de carga de pesos, condicionamiento, muestreo y decodificación de vídeo y audio. Los cargadores hacen referencia a archivos externos: `minimax_h3_fl2va_pruned_int8_convrot.safetensors`, `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`, `minimax_h3_video_vae_int8_convrot.safetensors`, `minimax_h3_audio_vae_fp32.safetensors`, un LoRA de referencia `minimax_h3_ref_lora_layer20-49adaln_proj_rank_256_bf16.safetensors`, los LoRA de acción `H3_Combat_V2`, `Bunny_weapon_combatV1`, `GunFu`, `Motion_Repair_V2` y `H3_Fight_Flow_V1`, y un upscaler latente 3D `minimax_h3_latent_upscaler_3d_fp16.safetensors`. La propia model card advierte de que no debe inferirse arquitectura, mecánica de cuantización, compatibilidad de GPU ni derechos a partir de los nombres de archivo.
+
+En cuanto a la mecánica del grafo, el muestreo usa `res_multistep`; el selector de pasos enruta 20 pasos por las rutas ordinarias y 25 por la ruta de referencia. El programador de primera etapa almacena `simple/denoise 1` y el de refinado `simple/denoise 0.3`. La expresión de fotogramas evalúa a 124 para una petición de cinco segundos y 243 para diez segundos, ajustándose a la forma 17n+5. Con el refinado activo, la primera etapa recibe 896×512 y el nodo de refinado apunta a 1344×768. No se incluye ningún resultado de inferencia verificado, ni pruebas de rendimiento, memoria o compatibilidad.
 
 ## Capacidades
-- Orquestacion de generacion de video con audio en ComfyUI mediante un unico grafo con tres rutas de entrada seleccionables por interruptores de modo.
-- Ruta texto a video: requiere poner ambos controles de modo en falso y editar el prompt 17.
-- Ruta primer/ultimo fotograma: requiere modo principal falso, secundario verdadero, sustituir las imagenes 97/98 y editar el prompt 96.
-- Ruta de referencia: requiere modo principal verdadero, sustituir las imagenes 26/27 y editar el prompt 25; el modo principal tiene precedencia sobre el secundario.
-- Aplicacion de nueve presets de LoRA de accion con coeficientes aritmeticos predefinidos (A0 a A8).
-- Etapa opcional de refinamiento de latentes con upscaler 3D y resolucion objetivo superior.
-- Control de duracion mediante expresion de fotogramas y selector de resolucion con alineacion configurable.
-- Decodificacion de video y audio y guardado mediante CreateVideo y SaveVideo.
-- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues en la informacion disponible.
+
+- Generación de vídeo a partir de texto: ruta disponible desactivando ambos controles de modo y editando el prompt 17.
+- Generación de vídeo a partir de primer y último fotograma: ruta disponible con el modo principal en falso y el secundario en verdadero, reemplazando las imágenes 97/98 y editando el prompt 96.
+- Generación por referencia: ruta con el modo principal en verdadero, reemplazando las imágenes 26/27 y editando el prompt 25, con un LoRA de referencia adicional.
+- Aplicación de recetas de LoRA de acción: nueve presets (A0 a A8) que combinan coeficientes de Combat, Weapon, GunFu, Motion y Fight Flow.
+- Refinado latente opcional mediante upscaler 3D, con objetivo de 1344×768.
+- Salida de vídeo y audio a través de los decodificadores correspondientes y los nodos CreateVideo y SaveVideo.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes ni multilingüismo, al no tratarse de un modelo de lenguaje.
 
 ## Casos de uso
-- Prototipado de escenas de accion con ComfyUI: el grafo permite alternar entre nueve recetas de LoRA (combate, armas, GunFu, movimiento, fight flow) cambiando un unico valor de preset, lo que acelera la exploracion creativa sin reconstruir el pipeline.
-- Generacion de video a partir de texto para prevision visual: con ambos modos en falso y el prompt 17 editado, el flujo produce un video de 5 o 10 segundos a 16:9 con objetivo de 0.98 MP, util para moodboards animados.
-- Interpolacion entre primer y ultimo fotograma: con modo principal falso y secundario verdadero, se sustituyen las imagenes 97/98 para generar la transicion intermedia, adecuado para animaticos y transiciones de montaje.
-- Generacion condicionada por referencia: con modo principal verdadero y las imagenes 26/27 sustituidas, el LoRA de referencia permite mantener consistencia de personaje o estilo entre tomas.
-- Refinamiento de latentes para entrega final: activando el nodo de refinamiento se pasa de 896x512 a un objetivo 1344x768, util para subir resolucion antes de guardar el resultado.
-- Reproduccion de tutoriales y comparativas de preset: el paquete incluye enlaces a tutoriales en YouTube y Bilibili, por lo que sirve como material de practica para validar las nueve recetas sobre escenas propias.
-- Integracion en pipelines de experimentacion: el JSON preserva los bytes fuente, lo que permite versionar el grafo y comparar configuraciones de coeficientes entre ejecuciones.
+
+- Prototipado de escenas de acción en ComfyUI: el preset A2 combina Combat y Fight Flow al 0.65 en primera etapa, útil para generar peleas cuerpo a cuerpo con continuidad de movimiento.
+- Generación de secuencias con armas de fuego: el preset A5 aplica GunFu al 0.9 en primera etapa y 0.65 en refinado, pensado para coreografías de disparo.
+- Interacción entre dos personajes: el preset A0, valor por defecto (preset 39 = 2), está descrito como la receta de interacción de dos personajes.
+- Reparación de movimiento en tomas con artefactos: el preset A8 aplica Motion al 0.9 y 0.3 en refinado para corregir continuidad.
+- Generación condicionada por referencia visual: la ruta de referencia con el LoRA `minimax_h3_ref_lora_layer20-49adaln_proj_rank_256_bf16` permite mantener la identidad de un personaje entre tomas.
+- Iteración rápida texto a vídeo: con el refinado desactivado y 20 pasos, el grafo produce clips de cinco o diez segundos a 896×512 sin la etapa adicional.
+- Integración en pipelines de postproducción: la salida a SaveVideo con prefijo de guardado permite encadenar el resultado con herramientas de montaje, siempre que se sustituya el prefijo heredado "Veda".
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se incluye ninguna prueba nueva de inferencia, rendimiento, memoria o compatibilidad, y que las recetas son evaluaciones aritmeticas de expresiones guardadas, no mediciones de efectos renderizados.
+
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se incluye ninguna prueba nueva de inferencia, rendimiento, memoria o compatibilidad, y que las recetas de LoRA son evaluaciones aritméticas de las expresiones guardadas, no mediciones de efectos renderizados.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible. Los pesos externos referenciados incluyen un text encoder Qwen3-VL de 32B en nvfp4 AWQ y un UNet en int8 convrot, lo que sugiere requisitos elevados, pero no hay mediciones publicadas.
-- GPU recomendadas: no disponible. No se aportan datos de compatibilidad con A100, H100, RTX 4090 ni otras GPU.
-- Compatibilidad con GPU de consumo: no disponible; no se confirma que quepa en ninguna GPU consumer.
-- Opciones de despliegue: ComfyUI con nodos MiniMax H3 de condicionamiento/decodificacion, ComfyMathExpression, ResolutionSelector, switches y la implementacion de handoff de refinamiento. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+
+- VRAM estimada: no disponible. Los nombres de archivo sugieren un UNet podado en int8 y un codificador Qwen3-VL de 32B en nvfp4 AWQ, pero la model card prohíbe inferir requisitos de memoria a partir de ellos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; no se ha verificado.
+- Opciones de despliegue: ComfyUI con los nodos de condicionamiento y decodificación de MiniMax H3, ComfyMathExpression, ResolutionSelector, switches y la implementación de handoff de refinado.
 - Latencia y throughput: no disponible.
-- Advertencia de importacion: la nota fuente senala que una extension de refinamiento ausente puede impedir la importacion o validacion incluso con el refinamiento desactivado; no se suministra una alternativa verificada de una sola etapa.
 
 ## Comparativa con modelos similares
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria, y el objeto publicado es un workflow de ComfyUI, no un modelo con parametros, contexto o benchmarks propios.
+
+No disponible. No se han identificado en la información proporcionada paquetes de workflow comparables de MiniMax H3 con recetas de LoRA de acción, ni se dispone de datos de parámetros, contexto o rendimiento para establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
-- No es un modelo ni una release de pesos: es un paquete de workflow; los pesos y las entradas de imagen/audio seleccionadas no estan incluidos.
-- El repositorio ocupa 0.0 GB, tiene 0 descargas y 0 likes, sin pipeline, licencia ni idiomas declarados en Hugging Face.
-- Los nombres de fichero no deben usarse para inferir arquitectura, mecanica de cuantizacion, compatibilidad GPU ni derechos.
-- La portada es arte promocional, no un resultado de video verificado ni una imagen de referencia incluida.
-- Las nueve recetas son evaluaciones aritmeticas de expresiones con los interruptores manuales en falso; no describen todas las configuraciones manuales posibles.
-- La tabla de presets no cubre configuraciones con controles manuales activos, que alteran las entradas de la formula.
-- El modo principal tiene precedencia sobre el secundario; una configuracion incoherente puede producir una ruta distinta de la esperada.
-- El loader de audio 109 esta guardado en modo 4 con seleccion None pese a su conexion al nodo de referencia; hay que revisar el manejo de audio antes de encolar.
-- El prefijo de guardado conserva terminologia Veda, pero las rutas de aceleracion Turbo/Veda fueron eliminadas; no debe publicitarse como ruta de ocho pasos.
-- Las duraciones de 124 y 243 fotogramas son presupuestos de fotogramas, no mediciones de fichero de salida.
-- El refinamiento no equivale a 20 o 25 iteraciones adicionales ejecutadas completas; el scheduler de refinamiento almacena denoise 0.3.
-- Los decodificadores de video y audio consumen el latente seleccionado; no hay evidencia de remux de audio fuente.
-- Falta resolver nodos obligatorios y pesos compatibles exactos antes de encolar; selecciones de LoRA con peso cero no prueban que ficheros ausentes sean aceptados.
-- No se incluyen pruebas de inferencia, rendimiento, memoria ni compatibilidad, por lo que no hay garantia de funcionamiento en produccion.
-- Riesgo de sesgos y alucinacion del modelo subyacente: no disponible en la informacion proporcionada.
-- Restricciones de licencia para uso comercial: no disponible.
+
+- El repositorio no incluye los pesos ni las imágenes o audios de entrada; solo el JSON del workflow y una portada promocional.
+- La portada es arte promocional, no un resultado de vídeo verificado ni una imagen de referencia incluida.
+- La licencia no está declarada, lo que impide evaluar el uso comercial y los derechos sobre el flujo.
+- Los nombres de archivo no deben usarse para inferir arquitectura, cuantización, compatibilidad de GPU ni derechos.
+- La ausencia de una extensión de refinado puede impedir la importación o validación del grafo aunque el refinado esté desactivado; no se suministra una alternativa verificada de una sola etapa.
+- Las selecciones de LoRA con peso cero no garantizan que se acepten archivos ausentes.
+- El cargador de audio 109 está guardado en modo 4 con selección None pese a su conexión con el nodo de referencia; debe revisarse el manejo de audio antes de ejecutar.
+- El prefijo de guardado conserva la denominación "Veda" aunque las notas de origen indican que las rutas de aceleración Turbo/Veda fueron eliminadas; no debe publicitarse una ruta de ocho pasos.
+- Cambiar el preset altera los coeficientes conectados, no las tres cadenas de prompt separadas; hay que ajustar manualmente el prompt a la escena deseada.
+- Riesgo de alucinación y sesgos: no aplica como modelo de lenguaje, pero no hay evidencia de calidad o consistencia de los resultados generados.
+- El repositorio registra 0 descargas y 0 likes, sin señales de validación por parte de la comunidad.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-action-director-9-presets-318
+
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-action-director-9-presets-318
+- Workflow JSON: https://huggingface.co/AI-KSK/minimax-h3-action-director-9-presets-318/blob/main/workflows/MiniMax+H3｜武打导演工作流+9组预设.json
+- Portada promocional: https://huggingface.co/AI-KSK/minimax-h3-action-director-9-presets-318/blob/main/covers/MiniMax+H3｜武打导演工作流+9组预设.png
 - Tutorial en YouTube: https://www.youtube.com/watch?v=t7pv8YAzpzY
 - Tutorial en Bilibili: https://www.bilibili.com/video/BV1oFJ16BEH5
-- RunningHub (internacional): https://www.runninghub.ai/post/2110642838903279617?inviteCode=rh-v1111

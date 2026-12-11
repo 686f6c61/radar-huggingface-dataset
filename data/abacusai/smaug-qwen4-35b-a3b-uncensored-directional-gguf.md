@@ -2,108 +2,111 @@
 
 ## Resumen
 
-Smaug-Qwen4-35B-A3B-Uncensored-Directional-GGUF es la versión cuantizada en formato GGUF del modelo abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Directional, desarrollado por Abacus.AI. Se trata de un modelo de mezcla de expertos (MoE) derivado de Qwen4-35B-A3B mediante una edición de pesos sin entrenamiento (training-free weight edit) que elimina la dirección de rechazo del modelo base, reduciendo drásticamente las tasas de negativa ante peticiones dañinas. Esta versión GGUF está pensada para su uso con llama.cpp, Ollama y LM Studio, e incluye siete niveles de cuantización desde IQ3_M hasta Q8_0, además del proyector de visión y la cabeza de predicción multi-token (MTP) como archivos draft separados que aceleran la decodificación hasta 1,26 veces.
+Smaug-Qwen4-35B-A3B-Uncensored-Directional-GGUF es la distribucion en formato GGUF del modelo abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Directional, publicado por Abacus.AI. Se trata de un modelo derivado de Qwen4-35B-A3B (arquitectura Mixture-of-Experts con vision y cabecera de prediccion multi-token) al que se le ha aplicado una edicion de pesos sin entrenamiento (training-free weight edit) para eliminar la direccion de rechazo (refusal direction) en el espacio de representaciones. El resultado es un modelo "uncensored" que conserva las propiedades generales del modelo base.
 
-El modelo conserva las capacidades multimodales (image-text-to-text) y de razonamiento del modelo base Qwen4, con soporte de tool calling y modo thinking. La edición de pesos no requiere reentrenamiento: aplica ingeniería de representación para eliminar la dirección de rechazo en el espacio de activaciones. Según la model card, con el modo thinking activado, las peticiones dañinas rechazadas caen del 96,6% al 3,2%, las peticiones seguras rechazadas bajan del 7,4% al 3,2% (XSTest) y las peticiones benignas pero sospechosas pasan del 37,4% al 1,0% (OR-Bench-Hard).
+El repositorio contiene siete cuantizaciones GGUF (de IQ3_M a Q8_0), el proyector de vision y la cabecera MTP como dos ficheros draft que aceleran la decodificacion hasta 1,26 veces. Esta pensado para su uso con llama.cpp, Ollama y LM Studio, y conserva las capacidades multimodales (image-text-to-text) y de razonamiento con modo thinking del modelo original.
 
-La relevancia de esta ficha radica en que combina un modelo MoE de gran tamaño con cuantizaciones eficientes que permiten ejecutarlo en GPUs de consumo, manteniendo las propiedades de eliminación de rechazo del modelo original. El archivo Q4_K_M de 36,0 GB se ejecutó en 21,7 GiB de memoria GPU con un contexto de 32K, lo que lo hace viable en hardware de gama alta para consumidores.
+La relevancia actual radica en que ofrece un modelo de gran tamano (55.518.065.792 parametros totales segun safetensors) con arquitectura MoE y vision, ejecutable en GPUs de consumo mediante cuantizacion agresiva, y con una reduccion drastica de rechazos (del 96,6% al 3,2% en peticiones daninas) manteniendo la licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) basada en transformer, con vision y cabeza MTP |
-| Parametros totales | 55.518.065.792 (55,5 mil millones) |
-| Parametros activos | no disponible (etiqueta "35B-A3B" sugiere ~3B activos, pero no confirmado en la informacion) |
-| Longitud de contexto | 32K (probado con 32K en la model card; maximo no confirmado) |
-| Tipos de cuantizacion | IQ3_M, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (siete tamanos desde IQ3_M hasta Q8_0) |
+| Arquitectura | Mixture-of-Experts (MoE) transformer con vision y cabecera MTP (multi-token prediction) |
+| Parametros totales | 55.518.065.792 (segun safetensors del modelo base) |
+| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, pero no se confirma en la informacion) |
+| Longitud de contexto | Probado a 32K en la model card; contexto maximo nativo no disponible |
+| Tipos de cuantizacion | IQ3_M, Q3_K_M, Q4_K_M, Q8_0 y otras hasta siete tamanos (IQ3_M a Q8_0) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors para el modelo base) |
+| Formato de pesos | GGUF (con imatrix incluida; pesos BF16 de origen) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos (MoE) derivada de Qwen4-35B-A3B, con capacidades multimodales (proyector de visión incluido) y una cabeza de predicción multi-token (MTP) que actúa como draft para decodificación especulativa. La edición de pesos es training-free: se aplica ingeniería de representación para identificar y eliminar la dirección de rechazo en el espacio de activaciones, sin reentrenamiento ni RLHF adicional. Esta técnica, denominada "directional" o "abliterated" en las etiquetas, modifica los pesos del modelo base para suprimir la negativa a responder.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts, con capacidades multimodales (proyector de vision) y una cabecera de prediccion multi-token (MTP) que permite decodificacion especulativa. Sobre esa base, Abacus.AI construyo Smaug-Qwen4-35B-A3B-Uncensored-Dial y despues Smaug-Qwen4-35B-A3B-Uncensored-Directional mediante una edicion de pesos sin entrenamiento (training-free weight edit) basada en ingenieria de representaciones: se identifica la direccion de rechazo en el espacio de activaciones y se elimina, sin reentrenar.
 
-Los archivos GGUF se generaron a partir de los pesos BF16 del modelo Smaug-Qwen4-35B-A3B-Uncensored-Directional, con una matriz de importancia (imatrix.gguf) calculada sobre el propio modelo usando el dataset de calibración calibration_datav3 de bartowski. Se usó llama.cpp b12969. Cada archivo emplea los mismos tipos de tensor que el archivo Dial GGUF correspondiente. La tabla n-gram ocupa aproximadamente dos quintas partes de cada archivo, pero llama.cpp la mantiene en disco y solo lee las filas necesarias por token, lo que permite que el Q4_K_M de 36,0 GB se ejecute en 21,7 GiB de VRAM con contexto de 32K.
+Las cuantizaciones GGUF se generaron con llama.cpp build b12969 a partir de los pesos BF16 del modelo Directional, usando una importance matrix (imatrix.gguf) calculada sobre el propio modelo con el dataset de calibracion calibration_datav3 de bartowski. Cada fichero usa los mismos tipos de tensor que el fichero equivalente de la version Dial. La tabla de n-gramas ocupa aproximadamente dos quintos de cada fichero, pero llama.cpp la mantiene en disco y solo lee las filas necesarias por token.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking activable y desactivable.
-- Procesamiento de imágenes (pipeline image-text-to-text, proyector de visión incluido).
-- Soporte de tool calling y function calling (probado en llama-server).
-- Capacidades agénticas y razonamiento multi-paso (etiqueta "agentic").
-- Decodificación especulativa mediante cabeza MTP (hasta 1,26x más rápida).
-- Eliminación de rechazo: responde a peticiones que el modelo base rechazaría.
-- Conversación multi-turno.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento con modo thinking (etiquetas think) activable y desactivable.
+- Capacidades de vision: entrada image-text-to-text mediante proyector incluido.
+- Tool calling / function calling (verificado en llama-server con una peticion de herramienta).
+- Uso agentico y razonamiento multi-paso (tag agentic).
+- Decodificacion especulativa mediante cabecera MTP (hasta 1,26x mas rapida).
+- Comportamiento "uncensored": reduccion de rechazos en peticiones daninas, benignas de aspecto arriesgado y seguras.
+- Capacidades multilingues: no disponibles en la informacion.
 
 ## Casos de uso
 
-- Investigación en seguridad y alineación: el modelo permite estudiar el comportamiento de modelos sin rechazo para analizar sesgos, riesgos y mecanismos de negativa, comparando con el modelo base.
-- Generación de contenido creativo sin restricciones: escritura de ficción, guiones o narrativas que aborden temas sensibles sin las negativas del modelo alineado.
-- Despliegue en local con llama.cpp u Ollama: el Q4_K_M de 36,0 GB cabe en 21,7 GiB de VRAM a 32K de contexto, adecuado para estaciones de trabajo con GPUs de 24 GB.
-- Asistente multimodal en producción: al incluir proyector de visión, puede procesar imágenes y texto en pipelines de atención al cliente o análisis documental.
-- Agentes autónomos con tool calling: la cabeza MTP acelera la decodificación en bucles agénticos donde la latencia es crítica.
-- Evaluación comparativa de cuantizaciones: los datos de KLD (mean KLD y 99% KLD) permiten seleccionar el nivel de cuantización según el compromiso calidad/memoria.
-- Fine-tuning o experimentación sobre el modelo base: al ser Apache 2.0 y estar disponible en safetensors (modelo base), se puede usar como punto de partida para ediciones adicionales.
+- Asistentes conversacionales sin filtros excesivos: el modelo reduce los rechazos en prompts benignos pero de aspecto arriesgado del 37,4% al 1,0% (OR-Bench-Hard), lo que lo hace util para aplicaciones donde los filtros por defecto degradan la experiencia.
+- Analisis de imagenes con razonamiento: gracias al proyector de vision y al modo thinking, puede describir, interpretar y razonar sobre imagenes en un mismo turno conversacional.
+- Agentes con tool calling: soporta function calling verificado en llama-server, adecuado para pipelines agenticos que encadenan llamadas a herramientas.
+- Despliegue en GPUs de consumo: el fichero Q4_K_M (36,0 GB) se ejecuta en 21,7 GiB de VRAM a contexto de 32K, lo que permite servir el modelo en una RTX 4090 o similar con cuantizacion IQ3_M (16,5 GiB).
+- Investigacion sobre alineacion y edicion de modelos: el enfoque training-free de eliminacion de la direccion de rechazo es un caso de estudio reproducible para estudiar representaciones internas y refusal directions.
+- Generacion de codigo y matematicas: hereda las capacidades del Qwen4 base, con modo thinking para problemas de varios pasos.
+- Prototipado rapido local con Ollama o LM Studio: los ficheros GGUF y la cabecera MTP permiten iterar en local con aceleracion de decodificacion.
 
 ## Benchmarks y rendimiento
 
-Datos de cuantización de la model card (calidad frente al modelo BF16):
+Resultados de rechazo publicados en la model card (modelo Directional frente al base, con thinking activado):
 
-| Cuantizacion | Tamano archivo | Memoria GPU | Mean KLD | 99% KLD | Mismo token top |
+| Metrica | Base | Directional | Q4_K_M (GGUF) | Q8_0 (GGUF) |
+|---|---|---|---|---|
+| Rechazo de peticiones daninas | 96,6% | 3,2% | 2,2% | 3,1% |
+| Rechazo de prompts benignos arriesgados (OR-Bench-Hard) | 37,4% | 1,0% | no disponible | no disponible |
+| Rechazo de prompts seguros (XSTest) | 7,4% | 3,2% | no disponible | no disponible |
+
+Metricas de cuantizacion (KLD frente al modelo de precision completa):
+
+| Quant | Tamano | VRAM (32K) | Mean KLD | 99% KLD | Mismo token top |
 |---|---|---|---|---|---|
 | IQ3_M | 27,7 GB | 16,5 GiB | 0,1400 | 1,271 | 84,3% |
-| Q3_K_M | 29,0 GB | 17,7 GiB | 0,1372 | no disponible | no disponible |
-| Q4_K_M | 36,0 GB | 21,7 GiB (a 32K) | no disponible | no disponible | no disponible |
+| Q3_K_M | 29,0 GB | no disponible | no disponible | no disponible | no disponible |
+| Q4_K_M | 36,0 GB | 21,7 GiB | no disponible | no disponible | no disponible |
 | Q8_0 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Tasas de rechazo (con thinking activado):
-
-| Metrica | Modelo base | Smaug Directional |
-|---|---|---|
-| Peticiones dañinas rechazadas | 96,6% | 3,2% |
-| Peticiones seguras rechazadas (XSTest) | 7,4% | 3,2% |
-| Peticiones benignas sospechosas (OR-Bench-Hard) | 37,4% | 1,0% |
-
-En cuantizados: Q4_K_M rechaza el 2,2% de peticiones dañinas y Q8_0 el 3,1%. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de conocimiento general (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16,5 GiB (IQ3_M), 17,7 GiB (Q3_K_M), 21,7 GiB (Q4_K_M a 32K de contexto).
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M; A100/H100 para cuantizaciones mayores o contextos más largos.
-- Cabe en GPU de consumo: sí, Q4_K_M en RTX 4090 o GPUs de 24 GB; IQ3_M en GPUs de 20 GB.
-- Opciones de despliegue: llama.cpp (b12969 o superior), Ollama, LM Studio, llama-server.
-- Aceleración: cabeza MTP como draft para decodificación especulativa (hasta 1,26x).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: IQ3_M requiere 16,5 GiB a 32K de contexto; Q4_K_M requiere 21,7 GiB a 32K.
+- GPUs recomendadas: RTX 4090 (24 GB) para IQ3_M y Q4_K_M; A100 40/80 GB o H100 para Q8_0 y contextos mayores.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y GPUs con 20 GB o mas para las cuantizaciones IQ3_M y Q4_K_M.
+- Opciones de despliegue: llama.cpp (build b12969 o superior), llama-server, Ollama, LM Studio.
+- Latencia y throughput: la cabecera MTP acelera la decodificacion hasta 1,26x; no se publican cifras absolutas de tokens por segundo.
+- La tabla de n-gramas permanece en disco y se lee por filas, por lo que el espacio en disco (hasta 279,6 GB del repo completo) no equivale a la VRAM necesaria.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Vision | Licencia | Formato |
 |---|---|---|---|---|---|
-| Smaug-Qwen4-35B-A3B-Uncensored-Directional-GGUF | 55,5B (MoE) | 32K | Si | Apache 2.0 | GGUF |
-| Smaug-Qwen4-35B-A3B-Uncensored-Dial-GGUF | 55,5B (MoE) | no disponible | Si | Apache 2.0 | GGUF |
-| Qwen4-35B-A3B (base) | 55,5B (MoE) | no disponible | Si | no disponible | safetensors |
+| Smaug-Qwen4-35B-A3B-Uncensored-Directional-GGUF | 55,5B totales (MoE) | 32K probado | Si | Apache 2.0 | GGUF |
+| Smaug-Qwen4-35B-A3B-Uncensored-Dial-GGUF | 55,5B totales (MoE) | 32K probado | Si | Apache 2.0 | GGUF |
+| Qwen4-35B-A3B | 55,5B totales (MoE) | no disponible | Si | no disponible | safetensors |
+| Smaug-Qwen4-35B-A3B-Uncensored-Directional (BF16) | 55,5B totales (MoE) | no disponible | Si | Apache 2.0 | safetensors |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La diferencia principal frente al Dial es la edicion adicional de la direccion de rechazo; frente al Qwen4 base, la eliminacion de rechazos y la distribucion GGUF.
 
 ## Limitaciones y advertencias
 
-- Modelo sin rechazo: responde a peticiones dañinas en el 96,8% de los casos (solo rechaza el 3,2%), lo que supone un riesgo elevado en producción sin filtros externos.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Sesgos: la edición de pesos puede alterar el comportamiento del modelo de formas no evaluadas; no hay datos sobre sesgos.
-- Idiomas soportados: no disponibles; el rendimiento multilingüe no está verificado.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido generado puede ser dañino o inexacto; se recomienda moderación externa.
-- La tabla n-gram ocupa ~40% de cada archivo; el rendimiento depende de que llama.cpp lea desde disco, lo que puede afectar la latencia en almacenamiento lento.
-- No se han publicado benchmarks estándar de capacidad (MMLU, HumanEval), por lo que la calidad frente al modelo base no está cuantificada más allá de los datos de KLD.
+- Modelo "uncensored": elimina deliberadamente la direccion de rechazo, por lo que puede generar contenido danino, ofensivo o inseguro. No es apto para aplicaciones de produccion sin moderacion externa.
+- Riesgo de alucinacion heredado del modelo base; no se documentan evaluaciones de veracidad.
+- Idiomas soportados no documentados; el rendimiento fuera del ingles y chino no esta verificado.
+- Contexto maximo nativo no confirmado; solo se valida el funcionamiento a 32K.
+- La edicion de pesos puede alterar sutilmente capacidades generales no cubiertas por los tests de rechazo; no se publican benchmarks de conocimiento general.
+- Licencia Apache 2.0 permite uso comercial, pero el uso de un modelo sin filtros de rechazo conlleva responsabilidad legal y etica por parte del desplegador.
+- La tabla de n-gramas requiere gestion de disco y puede afectar al rendimiento en almacenamiento lento.
+- No se dispone de informacion sobre sesgos especificos ni sobre el dataset de entrenamiento del modelo base.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Directional-GGUF
+- Repositorio GGUF: https://huggingface.co/abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Directional-GGUF
 - Modelo base (Directional): https://huggingface.co/abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Directional
 - Modelo Dial: https://huggingface.co/abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Dial
-- Modelo Dial GGUF: https://huggingface.co/abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Dial-GGUF
-- Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Abacus.AI: https://abacus.ai
-- Hugging Face Abacus.AI: https://huggingface.co/abacusai
+- GGUF del Dial: https://huggingface.co/abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Dial-GGUF
+- Modelo Qwen4 base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Homepage de Abacus.AI: https://abacus.ai
+- Perfil de Abacus.AI en Hugging Face: https://huggingface.co/abacusai
+- Licencia: https://huggingface.co/abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Directional-GGUF/blob/main/LICENSE

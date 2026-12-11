@@ -2,96 +2,91 @@
 
 ## Resumen
 
-Halos-Safety-Reasoner es un modelo de lenguaje especializado en evaluación de seguridad para conducción autónoma y simulación, desarrollado originalmente por NVIDIA. El modelo base es `nvidia/Halos-Safety-Reasoner` y esta ficha describe la versión cuantizada en formato GGUF publicada por mradermacher, que facilita su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles.
+Halos-Safety-Reasoner es un modelo de lenguaje desarrollado originalmente por NVIDIA, orientado a la evaluación de seguridad en conducción autónoma y simulación. La versión aquí descrita es una cuantización estática en formato GGUF realizada por mradermacher a partir del modelo base nvidia/Halos-Safety-Reasoner, lo que permite su ejecución en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-Con aproximadamente 8.950 millones de parámetros (8,95 B), el modelo está diseñado para razonar sobre escenarios de tráfico, evaluar riesgos de seguridad y apoyar tareas de simulación y validación en pipelines de conducción autónoma. Su enfoque en "safety evaluation" lo posiciona como una herramienta de razonamiento especializado más que como un modelo conversacional generalista.
+El modelo cuenta con aproximadamente 8.950 millones de parámetros (8,95 B) según los pesos en safetensors del modelo base, lo que lo sitúa en la gama de modelos de tamaño medio. Su especialización declarada es la evaluación de seguridad (safety-evaluation) en escenarios de conducción autónoma y simulación, lo que lo diferencia de los modelos de propósito general. Está etiquetado exclusivamente para inglés y se distribuye bajo la licencia OpenMDW 1.1.
 
-La relevancia de esta versión GGUF radica en que permite ejecutar un modelo de razonamiento de seguridad de casi 9 B en hardware de consumo, con cuantizaciones que van desde Q2_K (4,0 GB) hasta f16 (18,0 GB), además de un componente multimodal (mmproj) que sugiere capacidades de visión para interpretar escenas de conducción.
+La relevancia de esta ficha radica en que ofrece una vía práctica para desplegar un modelo especializado de seguridad vial en entornos locales, con múltiples niveles de cuantización que van desde Q2_K (4,0 GB) hasta f16 (18,0 GB). No obstante, la información pública disponible sobre arquitectura interna, entrenamiento y benchmarks es muy limitada, por lo que muchos apartados técnicos deben marcarse como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada del modelo base nvidia/Halos-Safety-Reasoner; detalles específicos no disponibles) |
+| Arquitectura | no disponible (modelo base: transformer, segun tags de transformers) |
 | Parametros totales | 8.953.803.264 (8,95 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16, mmproj-Q8_0, mmproj-f16 |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; ademas mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
+| Idiomas soportados | en (ingles) |
 | Licencia | openmdw-1.1 |
-| Formato de pesos | GGUF (safetensors en el modelo base original) |
+| Formato de pesos | GGUF (cuantizaciones) y safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada. Se trata de un transformer de aproximadamente 8,95 B de parámetros, orientado a tareas de razonamiento sobre seguridad en conducción autónoma. La presencia de un componente multimodal (mmproj) en la versión GGUF indica que el modelo base incorpora capacidades de visión, probablemente para interpretar imágenes o secuencias de escenas de tráfico.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base nvidia/Halos-Safety-Reasoner en la informacion proporcionada. Los tags de Hugging Face lo clasifican como modelo de tipo transformers y conversacional, con soporte multimodal (la presencia de ficheros mmproj en la cuantizacion indica componentes de proyeccion para entrada visual). No se especifica si emplea atencion lineal, decodificacion especulativa ni otras innovaciones tecnicas.
 
-No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineación. La model card del cuantizador se limita a indicar que se trata de cuantizaciones estáticas del modelo original de NVIDIA, sin aportar detalles sobre el proceso de entrenamiento. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal.
+Respecto al entrenamiento, no se detallan el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones. Las etiquetas autonomous-driving, simulation y safety-evaluation sugieren un ajuste orientado a tareas de evaluacion de riesgos y seguridad en escenarios de conduccion, pero no se aportan datos verificables sobre el proceso. Toda esta seccion debe considerarse no disponible.
 
 ## Capacidades
 
-- Razonamiento especializado en seguridad para conducción autónoma: evaluación de riesgos, análisis de escenarios y validación de decisiones.
-- Simulación de escenarios de tráfico y apoyo a pipelines de safety evaluation.
-- Capacidades multimodales: la presencia de mmproj sugiere procesamiento de imágenes (escenas de conducción), aunque el alcance exacto no está documentado.
-- Generación de texto y razonamiento multi-paso orientado a tareas de evaluación.
-- Soporte de conversación multi-turno (tag "conversational").
-- Idiomas: únicamente inglés.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles, segun el tag conversational.
+- Evaluacion de seguridad (safety-evaluation) en contextos de conduccion autonoma y simulacion.
+- Procesamiento multimodal: la presencia de ficheros mmproj-Q8_0 y mmproj-f16 indica soporte de entrada visual (imagenes), aunque no se detalla su alcance.
+- Razonamiento orientado a escenarios de simulacion y analisis de riesgos viales.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles (tag language: en).
+- Capacidades especiales (thinking mode, audio): no disponible.
 
 ## Casos de uso
 
-- Evaluación de seguridad en simulación de conducción: el modelo puede analizar descripciones de escenarios de tráfico y razonar sobre riesgos, colisiones potenciales y cumplimiento de normas, integrándose en pipelines de validación antes de desplegar políticas de conducción.
-- Análisis de escenas multimodales: gracias al componente mmproj, puede procesar imágenes de cámaras de vehículos para identificar situaciones de riesgo y generar informes de seguridad en inglés.
-- Generación de casos de prueba adversariales: el modelo puede razonar sobre escenarios límite (edge cases) para enriquecer suites de test de sistemas ADAS.
-- Auditoría de decisiones de planificación: dado un conjunto de observaciones y una trayectoria propuesta, el modelo puede argumentar sobre la idoneidad de la decisión desde el punto de vista de seguridad.
-- Documentación técnica automatizada: generación de informes de evaluación de riesgos y resúmenes de incidentes en inglés para equipos de ingeniería de seguridad.
-- Despliegue en entornos con recursos limitados: las cuantizaciones Q4_K_S (5,5 GB) y Q8_0 (9,6 GB) permiten ejecutar el modelo en estaciones de trabajo con GPU de consumo para prototipado y pruebas internas.
-- Investigación en razonamiento de seguridad: uso como modelo de referencia para comparar estrategias de razonamiento en dominios de conducción autónoma.
+- Evaluacion de seguridad en simulacion de conduccion autonoma: el modelo puede analizar descripciones de escenarios viales y emitir juicios de seguridad, integrandose en pipelines de validacion de sistemas ADAS antes de pruebas en carretera.
+- Analisis de incidentes y casos limite (edge cases): dado su enfoque en safety-evaluation, puede emplearse para clasificar y razonar sobre situaciones de riesgo extraidas de registros de simulacion, apoyando la priorizacion de escenarios de prueba.
+- Generacion de informes de evaluacion de riesgos: el modelo puede redactar resumenes estructurados en ingles sobre el comportamiento de un agente en un escenario simulado, util para documentacion de cumplimiento interno.
+- Asistencia a ingenieros de validacion: como asistente conversacional especializado, permite consultar criterios de seguridad y comparar escenarios mediante dialogo multi-turno.
+- Prototipado local en estaciones de trabajo: gracias a las cuantizaciones Q4_K_S y Q4_K_M (5,5-5,8 GB), puede ejecutarse en GPU de consumo para experimentacion rapida sin depender de la nube.
+- Integracion en pipelines de CI de simulacion: al ser GGUF, puede desplegarse con llama.cpp en contenedores para evaluar automaticamente lotes de escenarios generados por un simulador.
+- Analisis multimodal de capturas de simulacion: con los ficheros mmproj, puede procesar imagenes de escenarios renderizados junto a texto descriptivo, aunque la profundidad de esta capacidad no esta documentada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización):
-  - Q2_K: ~4,0 GB de pesos; ~5-6 GB de VRAM en total con overhead de contexto.
-  - Q4_K_S: ~5,5 GB de pesos; ~7-8 GB de VRAM en total (recomendado para GPUs de consumo).
-  - Q8_0: ~9,6 GB de pesos; ~11-12 GB de VRAM en total.
-  - f16: ~18,0 GB de pesos; ~20 GB de VRAM en total.
-  - Componente mmproj: 0,7 GB (Q8_0) o 1,0 GB (f16) adicionales si se usa la parte multimodal.
-- GPU recomendadas:
-  - Consumer: RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090 (Q4_K_S y Q8_0 caben con holgura).
-  - Profesional: A100, H100 para f16 y despliegues de alta concurrencia.
-- Cabe en GPU de consumo: sí, con cuantizaciones Q2_K a Q8_0 en GPUs de 8-12 GB o superiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. Para el modelo base en safetensors: transformers, vLLM, TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K ~4,0 GB; Q3_K_S ~4,4 GB; Q4_K_S ~5,5 GB; Q4_K_M ~5,8 GB; Q5_K_M ~6,6 GB; Q6_K ~7,5 GB; Q8_0 ~9,6 GB; f16 ~18,0 GB. Añadir el suplemento multimodal mmproj (0,7-1,0 GB) si se usa vision.
+- GPU recomendadas: para cuantizaciones Q4-Q5, una RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 24 GB son suficientes; para Q8_0 o f16 se recomienda A100 40 GB, H100 o RTX 4090 con cuidado en el caso de f16.
+- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones Q2 a Q5 con GPUs de 8-16 GB; Q6_K y Q8_0 requieren 8-12 GB o mas; f16 necesita 24 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints tipo OpenAI a traves de herramientas de servicio.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo pertenece a una categoría muy específica (razonamiento de seguridad para conducción autónoma) para la que no se han identificado alternativas directas con datos públicos en esta ficha.
+No se dispone de informacion sobre modelos comparables de la misma categoria (evaluacion de seguridad en conduccion autonoma) en la documentacion proporcionada. Como referencia generica de tamano, podria compararse con modelos densos de ~8-9 B, pero no se aportan datos de rendimiento que permitan una comparacion rigurosa.
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Halos-Safety-Reasoner (este) | 8,95 B | no disponible | openmdw-1.1 | GGUF + safetensors |
+| Halos-Safety-Reasoner (GGUF) | 8,95 B | no disponible | openmdw-1.1 | GGUF en HF |
 | Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo solo soporta inglés, lo que limita su uso en entornos hispanohablantes sin traducción previa.
-- Dominio restringido: está especializado en seguridad para conducción autónoma; su rendimiento en tareas generales de lenguaje probablemente sea inferior al de modelos generalistas del mismo tamaño.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede generar razonamientos plausibles pero incorrectos sobre escenarios de seguridad; no debe usarse como única fuente de validación en sistemas críticos.
-- Licencia openmdw-1.1: es necesario revisar los términos completos antes de uso comercial; no se detallan en la información disponible las restricciones específicas.
-- Datos de entrenamiento y sesgos: no disponibles; se desconoce la composición del dataset y los posibles sesgos geográficos o culturales (por ejemplo, normativas de tráfico de una región concreta).
-- Cuantizaciones de baja precisión (Q2_K, Q3_K) pueden degradar la calidad del razonamiento; se recomienda Q4_K_S o superior para tareas de seguridad.
-- No se han publicado benchmarks que permitan validar el rendimiento real del modelo en tareas de seguridad.
-- El componente multimodal requiere archivos mmproj adicionales y un runtime que soporte visión en GGUF (por ejemplo, llama.cpp con soporte multimodal).
+- Idioma: el modelo esta etiquetado solo para ingles; su rendimiento en castellano u otros idiomas no esta garantizado.
+- Especializacion estrecha: orientado a safety-evaluation en conduccion autonoma; su uso como modelo generalista puede dar resultados pobres.
+- Riesgo de alucinacion: no se documentan medidas de mitigacion ni evaluaciones de fidelidad; en dominios de seguridad critica, cualquier salida debe validarse por expertos.
+- Sesgos: no se dispone de informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento.
+- Licencia OpenMDW 1.1: es necesario revisar los terminos exactos para uso comercial y redistribucion; la ficha no aclara restricciones especificas.
+- Cuantizaciones de baja calidad (Q2_K, Q3_K_S) pueden degradar notablemente el razonamiento; para evaluacion de seguridad se recomienda Q4_K_M o superior.
+- No se ofrecen cuantizaciones ponderadas/imatrix en el momento de la publicacion, lo que puede afectar la calidad relativa frente a otras alternativas.
+- Ausencia de benchmarks publicos: imposible verificar el rendimiento real frente a alternativas.
+- El modelo base es de NVIDIA; esta version es una cuantizacion de terceros (mradermacher), por lo que la responsabilidad sobre posibles degradaciones recae en el proceso de cuantizacion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Halos-Safety-Reasoner-GGUF
-- Modelo base original: https://huggingface.co/nvidia/Halos-Safety-Reasoner
-- Página de descargas del cuantizador: https://hf.tst.eu/model#Halos-Safety-Reasoner-GGUF
-- Guía de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Modelo base: https://huggingface.co/nvidia/Halos-Safety-Reasoner
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Halos-Safety-Reasoner-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png

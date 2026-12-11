@@ -5,7 +5,7 @@
   "author": "jucee",
   "url": "https://huggingface.co/jucee/Muse-Spark-Open-DFlash2",
   "created_at": "2026-11-25T23:18:59.000Z",
-  "updated_at": "2026-12-05T23:50:18.000Z",
+  "updated_at": "2026-12-10T12:20:31.000Z",
   "license": "nvidia-open-model-agreement-license",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "feature-extraction"
   ],
   "likes": 0,
-  "downloads_30d": 247,
+  "downloads_30d": 277,
   "trending_score": 0,
   "parameters": 4384162432,
   "parameters_human": "4.38B",

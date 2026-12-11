@@ -2,92 +2,92 @@
 
 ## Resumen
 
-`JaeWooShin/peft-rlvr` es un repositorio de adaptadores PEFT (LoRA, DoRA, PiSSA y MiLoRA) entrenados mediante GRPO sobre el modelo base Qwen3-4B-Base, dentro de un estudio comparativo sobre métodos de ajuste eficiente de parámetros aplicados a RLVR (Reinforcement Learning with Verifiable Rewards). No es un modelo fundacional nuevo, sino un conjunto de artefactos de investigación: adaptadores intermedios cada 25 pasos, modelos finales fusionados en bf16, checkpoints de verl y rollouts de entrenamiento. Lo publica el usuario JaeWooShin bajo licencia Apache 2.0.
+peft-rlvr es un repositorio de experimentos de ajuste fino con adaptadores de parametros eficientes (PEFT) sobre el modelo base Qwen/Qwen3-4B-Base, publicado por el usuario JaeWooShin. No se trata de un modelo nuevo entrenado desde cero, sino de una coleccion de adaptadores LoRA, DoRA, PiSSA y MiLoRA entrenados con GRPO (Group Relative Policy Optimization) en el marco de RLVR (Reinforcement Learning with Verifiable Rewards) para tareas de razonamiento matematico. El trabajo sigue la receta descrita en el articulo "Evaluating Parameter Efficient Methods for RLVR" (arXiv 2512.23165).
 
-El interés del repositorio reside en su función como material reproducible: replica la receta del artículo "Evaluating Parameter Efficient Methods for RLVR" (arXiv 2512.23165) con rango 32, alpha 64, dropout 0.05 sobre todas las capas lineales del decodificador y learning rate 1e-5, usando el dataset English DAPO-Math-17k y 200 pasos de entrenamiento en una sola GPU por ejecución. Esto permite comparar directamente LoRA, DoRA, PiSSA y MiLoRA en la misma configuración de RL y con las mismas evaluaciones.
+El objetivo es comparar empiricamente como se comportan distintos metodos PEFT cuando se aplican a un entrenamiento por refuerzo con recompensas verificables, en lugar de al ajuste supervisado clasico. El modelo base Qwen3-4B-Base es un transformer denso de 4 mil millones de parametros desarrollado por Alibaba Qwen, sobre el que se inyectan adaptadores de rango 32 en todas las capas lineales del decodificador.
 
-El modelo subyacente, Qwen3-4B-Base, aporta la arquitectura y el conocimiento lingüístico; los adaptadores solo modifican el comportamiento en razonamiento matemático. Por tanto, la ficha describe las capacidades heredadas del base y las específicas que añade el ajuste RLVR. El repositorio ocupa 0,5 GB y no registra descargas ni likes en el momento de la consulta.
+El repositorio es relevante para investigadores que quieran reproducir o extender experimentos de RLVR con PEFT, ya que incluye adaptadores intermedios cada 25 pasos, checkpoints de verl, rollouts de entrenamiento y metricas de validacion en AIME24, AIME25, AMC23 y MATH-500. La licencia es Apache 2.0 y el repositorio ocupa 31,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-4B-Base) con adaptadores PEFT de bajo rango |
-| Parametros totales | 4B (modelo base); adaptadores de rango 32 sobre capas lineales (número exacto no disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (heredada de Qwen3-4B-Base) |
-| Tipos de cuantizacion | no disponible (los adaptadores se publican en fp32; el modelo fusionado en bf16) |
-| Idiomas soportados | no disponibles (receta de entrenamiento en inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptadores PEFT y modelo fusionado en bf16) |
+| Arquitectura | Transformer denso (Qwen3-4B-Base) con adaptadores PEFT (LoRA, DoRA, PiSSA, MiLoRA) |
+| Parametros totales | 4 mil millones (modelo base) + adaptadores de rango 32 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-4B-Base) |
+| Tipos de cuantizacion | no disponible (adaptadores en fp32; modelo fusionado en bf16) |
+| Idiomas soportados | no disponible (el entrenamiento usa DAPO-Math-17k en ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptadores PEFT) y modelo fusionado en bf16 para transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-4B-Base, un transformer decoder-only de 4.000 millones de parámetros. Sobre él se aplican adaptadores de bajo rango en todas las capas lineales del decodificador, con rango 32, alpha 64 y dropout 0.05, en cuatro variantes: LoRA estándar, DoRA (descomposición en magnitud y dirección), PiSSA (inicialización basada en SVD de los pesos) y MiLoRA (variante de inicialización con menor subespacio dominante). En PiSSA y MiLoRA se publica además el adaptador inicial A0/B0, ya que el entrenamiento se realizó sobre W − s·B0·A0, de modo que la reconstrucción final es W − s·B0·A0 + s·B·A.
+El modelo subyacente es Qwen3-4B-Base, un transformer decoder-only denso de 4 mil millones de parametros. Sobre el se aplican adaptadores PEFT de rango 32, alpha 64 y dropout 0,05 en cada capa lineal del decodificador. Se entrenan cuatro variantes: LoRA, DoRA, PiSSA y MiLoRA. En el caso de PiSSA y MiLoRA, el repositorio incluye el adaptador inicial A0/B0, de modo que el modelo efectivo se reconstruye como W - s·B0·A0 + s·B·A.
 
-El entrenamiento usa GRPO (Group Relative Policy Optimization) con recompensas verificables, siguiendo la receta del artículo arXiv 2512.23165: dataset English DAPO-Math-17k, 16 respuestas por pregunta, 64 preguntas por paso, 4 actualizaciones del optimizador por paso, clipping 0.2/0.28, sin término KL, respuestas de hasta 8k tokens, learning rate 1e-5 y 200 pasos. Se ejecutó con verl 0.10 en una GPU por ejecución. La validación se realiza cada 25 pasos (y antes de entrenar) sobre AIME24, AIME25, AMC23 (32 respuestas por problema) y MATH-500 (4 respuestas), a temperatura 0.6/top_p 0.95 y a temperatura 1.0/top_p 1.0, con métricas registradas en `results/metrics.jsonl`.
+El entrenamiento usa GRPO con la receta de RLVR: dataset DAPO-Math-17k en ingles, 16 respuestas por pregunta, 64 preguntas por paso, 4 actualizaciones del optimizador por paso, clipping 0,2/0,28, sin termino KL, respuestas de hasta 8k tokens y 200 pasos. Se emplea verl 0.10 con una GPU por ejecucion y una tasa de aprendizaje de 1e-5. La validacion se realiza cada 25 pasos (y antes de entrenar) sobre AIME24, AIME25, AMC23 (32 respuestas por problema) y MATH-500 (4 respuestas), a temperatura 0,6/top_p 0,95 y a temperatura 1,0/top_p 1,0.
 
 ## Capacidades
 
-- Razonamiento matemático reforzado mediante RLVR: el ajuste GRPO con recompensas verificables está orientado a mejorar la precisión en problemas de competición (AIME, AMC, MATH-500).
-- Generación de cadenas de razonamiento largas: el entrenamiento contempla respuestas de hasta 8k tokens, lo que favorece soluciones paso a paso extensas.
-- Generación de texto general y conocimiento lingüístico heredados de Qwen3-4B-Base.
-- Capacidad multilingüe heredada del base, aunque el ajuste RLVR se realizó únicamente con datos en inglés.
-- No se documenta soporte de tool calling ni function calling en la información disponible.
-- No se documenta modo thinking explícito, visión, audio ni otras modalidades.
-- El repositorio no está pensado como modelo de chat: es material de investigación con adaptadores intermedios y finales.
+- Generacion de texto y razonamiento matematico de varios pasos, entrenado especificamente con recompensas verificables en problemas de competicion.
+- Resolucion de problemas de tipo AIME, AMC y MATH-500, con cadenas de razonamiento de hasta 8k tokens.
+- Ajuste fino eficiente en parametros: los adaptadores permiten reproducir el entrenamiento con un solo GPU.
+- Compatibilidad con el ecosistema PEFT y transformers para cargar y fusionar adaptadores.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada (depende del modelo base y no se documenta en la model card).
+- Soporte de agentes y razonamiento multi-paso: parcial, limitado al razonamiento matematico verificado.
+- Capacidades multilingues: no documentadas; el entrenamiento se realiza solo en ingles.
+- Capacidades especiales: modo de razonamiento largo (hasta 8k tokens de respuesta), checkpoints intermedios y rollouts de entrenamiento para analisis.
 
 ## Casos de uso
 
-- Reproducción de experimentos de RLVR: el repositorio incluye rollouts, métricas, checkpoints de verl y adaptadores cada 25 pasos, lo que permite reanudar o auditar el entrenamiento con la misma receta (DAPO-Math-17k, 200 pasos, una GPU).
-- Comparación de métodos PEFT en RL: al publicar LoRA, DoRA, PiSSA y MiLoRA con idéntica configuración (r=32, alpha=64, lr=1e-5), se pueden contrastar curvas de validación en AIME24, AIME25, AMC23 y MATH-500 bajo las mismas condiciones.
-- Investigación sobre inicialización de adaptadores: los adaptadores iniciales A0/B0 de PiSSA y MiLoRA permiten estudiar el efecto del subespacio inicial en el aprendizaje por refuerzo y reconstruir el modelo según W − s·B0·A0 + s·B·A.
-- Evaluación de robustez ante temperatura: las métricas se registran a temperatura 0.6/top_p 0.95 y a temperatura 1.0/top_p 1.0, lo que facilita analizar la estabilidad del razonamiento matemático según el muestreo.
-- Punto de partida para ajuste eficiente en dominios verificables: la receta (GRPO sin KL, clipping 0.2/0.28, 16 respuestas por pregunta) es reutilizable para otros datasets con recompensa programática, como código o lógica formal.
-- Despliegue ligero del modelo fusionado: el directorio `merged/global_step_200/` contiene el modelo final en bf16 con transformers, adecuado para inferencia en una GPU de gama alta de consumo o profesional.
-- Estudio de la dinámica de entrenamiento: los rollouts agrupados en ficheros de 25 pasos y los logs de TensorBoard permiten analizar la evolución de la recompensa y de la longitud de respuesta durante el RL.
+- Investigacion en RLVR: comparar LoRA, DoRA, PiSSA y MiLoRA bajo la misma receta de GRPO para determinar que metodo PEFT preserva mejor el rendimiento en razonamiento matematico.
+- Reproduccion de experimentos: cargar los adaptadores intermedios cada 25 pasos y las metricas de `results/metrics.jsonl` para trazar curvas de aprendizaje y validacion.
+- Analisis de rollouts: inspeccionar los archivos de `rollouts/` para estudiar la diversidad de respuestas y el comportamiento de la recompensa verificable durante el entrenamiento.
+- Ajuste fino con recursos limitados: usar la receta de una GPU por ejecucion y adaptadores de rango 32 para entrenar razonamiento matematico en hardware modesto.
+- Evaluacion de metodos de inicializacion: comparar PiSSA y MiLoRA (con adaptador inicial A0/B0) frente a LoRA y DoRA en terminos de convergencia y exactitud final.
+- Base para extension a otros dominios: reutilizar los adaptadores y el pipeline de verl 0.10 para aplicar RLVR a otros datasets con recompensas verificables (codigo, logica formal).
+- Docencia y formacion: estudiar un caso completo de RLVR con PEFT, incluidos checkpoints, TensorBoard y logs, como material didactico reproducible.
 
 ## Benchmarks y rendimiento
 
-El repositorio documenta evaluaciones periódicas sobre AIME24, AIME25, AMC23 y MATH-500, pero los valores numéricos no se incluyen en la información proporcionada; solo se especifica su ubicación en `results/metrics.jsonl` y el protocolo (32 respuestas por problema en AIME/AMC, 4 en MATH-500; métrica `acc/mean@4`). Por tanto:
+La model card describe la metodologia de validacion (AIME24, AIME25, AMC23 y MATH-500, con `val-core/<benchmark>/acc/mean@4` a temperatura 0,6/top_p 0,95 y `val-core@t1.0/...` a temperatura 1,0/top_p 1,0), pero no incluye los valores numericos de los resultados en la informacion proporcionada.
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia del modelo fusionado en bf16: aproximadamente 8-9 GB solo para pesos (4B parámetros × 2 bytes), más overhead de activaciones y KV cache; en la práctica, 12-16 GB para contextos moderados.
-- Cuantización: no se publican pesos GGUF ni cuantizados; para reducir VRAM habría que convertir el modelo fusionado a 8 o 4 bits con herramientas externas (bitsandbytes, GPTQ, AWQ), sin garantía del autor.
-- GPU recomendadas: A100 40/80 GB o H100 para entrenamiento y evaluación a gran escala; RTX 4090 (24 GB) o RTX 3090 (24 GB) suficientes para inferencia del modelo fusionado en bf16.
-- Entrenamiento: la receta se ejecutó con una GPU por run (verl 0.10) con adaptadores de rango 32; el modelo base congelado en bf16 requiere al menos 24 GB, y el uso de 8k tokens de respuesta incrementa la memoria de activaciones.
-- Opciones de despliegue: transformers con PEFT para cargar adaptadores; el modelo fusionado es compatible con vLLM y TGI en principio, aunque no se documenta soporte verificado. llama.cpp/Ollama requerirían conversión a GGUF no incluida.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo base Qwen3-4B-Base en bf16 requiere aproximadamente 8 GB de VRAM; en cuantizacion de 8 bits, unos 4-5 GB; en 4 bits, unos 3 GB. Los adaptadores anaden una cantidad marginal.
+- GPU recomendadas: A100, H100 o L40S para entrenamiento e inferencia a gran escala; RTX 4090 o RTX 3090 para inferencia y ajuste fino con adaptadores.
+- Cabe en GPU de consumo: si, el modelo fusionado en bf16 cabe en RTX 4090 (24 GB) y en RTX 3090 (24 GB); en cuantizacion 4 bits cabe en GPUs de 8 GB.
+- Opciones de despliegue: transformers con PEFT para cargar adaptadores; llama.cpp u Ollama si se convierte el modelo fusionado a GGUF; vLLM o TGI para servicio de alto rendimiento (previa conversion del modelo fusionado).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JaeWooShin/peft-rlvr | 4B (base) + adaptadores r=32 | no disponible | Adaptadores PEFT para RLVR (GRPO) sobre Qwen3-4B-Base | apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3-4B-Base | 4B | no disponible en esta ficha | Modelo base preentrenado | apache-2.0 | Hugging Face, ampliamente utilizado |
-| Adaptadores RLVR comparables | no disponible | no disponible | RLVR con GRPO sobre modelos de 4B | no disponible | no disponible |
+| peft-rlvr (este) | 4B + adaptadores rango 32 | no disponible | GRPO/RLVR sobre DAPO-Math-17k | Apache 2.0 | Hugging Face (JaeWooShin/peft-rlvr) |
+| Qwen3-4B-Base | 4B | no disponible | Preentrenamiento | Apache 2.0 | Hugging Face (Qwen/Qwen3-4B-Base) |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1,5B | 32k (tipico) | Destilacion de R1 | MIT | Hugging Face |
+| Qwen2.5-Math-7B | 7B | 4k (tipico) | Preentrenamiento + SFT matematico | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento de este repositorio ni de alternativas equivalentes publicadas en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
+La comparativa es orientativa: peft-rlvr no es un modelo independiente, sino un conjunto de adaptadores sobre Qwen3-4B-Base, por lo que su rendimiento depende del modelo base y de la receta de RLVR aplicada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo listo para producción: se trata de artefactos de investigación con adaptadores intermedios, checkpoints de entrenamiento y rollouts, no de un modelo instruction-tuned para uso general.
-- El ajuste RLVR se realizó solo con datos en inglés (DAPO-Math-17k); el rendimiento en otros idiomas no está evaluado y puede degradarse respecto al base.
-- Riesgo de alucinación inherente al modelo base de 4B, especialmente en razonamiento matemático fuera de la distribución de entrenamiento (nivel AIME/AMC).
-- El entrenamiento con GRPO sin término KL puede provocar desviaciones respecto al base y colapso de diversidad en las respuestas; no se documentan análisis de este riesgo.
-- Los adaptadores PiSSA y MiLoRA requieren aplicar la corrección W − s·B0·A0 + s·B·A; cargarlos directamente sobre el base sin esta corrección produce resultados incorrectos.
-- No se documentan sesgos específicos, pero el base Qwen3-4B-Base puede heredar sesgos de sus datos de preentrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; la responsabilidad del despliegue recae en el usuario.
-- El repositorio tiene 0 descargas y 0 likes, sin validación externa de la comunidad.
-- No se publican pesos cuantizados ni formatos GGUF, lo que limita el despliegue en hardware de consumo sin conversión manual.
+- El entrenamiento se limita a matematicas en ingles (DAPO-Math-17k); el rendimiento en otros dominios o idiomas no esta documentado.
+- Riesgo de alucinacion en razonamientos largos: las respuestas de hasta 8k tokens pueden contener pasos erroneos que la recompensa verificable no siempre detecta.
+- Sesgos conocidos: no documentados en la model card; heredados del modelo base Qwen3-4B-Base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Base tiene su propia licencia que debe verificarse por separado.
+- Los adaptadores PiSSA y MiLoRA requieren reconstruir el modelo como W - s·B0·A0 + s·B·A; un uso incorrecto produce resultados degradados.
+- El repositorio ocupa 31,1 GB e incluye checkpoints y rollouts, lo que puede complicar su descarga y almacenamiento.
+- No se han publicado resultados numericos de benchmarks en la informacion disponible, lo que impide validar el rendimiento real frente a alternativas.
+- El pipeline no esta definido en Hugging Face y las descargas son cero, lo que sugiere que el repositorio es experimental y no esta pensado para produccion directa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/JaeWooShin/peft-rlvr
+- Hugging Face: https://huggingface.co/JaeWooShin/peft-rlvr
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Artículo de referencia: "Evaluating Parameter Efficient Methods for RLVR", arXiv 2512.23165 (https://arxiv.org/abs/2512.23165)
+- Articulo de referencia: "Evaluating Parameter Efficient Methods for RLVR" (arXiv 2512.23165)
 - Framework de entrenamiento: verl 0.10 (https://github.com/volcengine/verl)
-- Dataset: English DAPO-Math-17k (no se proporciona enlace directo en la información disponible)
+- Libreria PEFT: https://github.com/huggingface/peft

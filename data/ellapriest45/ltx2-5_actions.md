@@ -2,9 +2,11 @@
 
 ## Resumen
 
-Este repositorio, `EllaPriest45/LTX2.5_actions`, es un respaldo de LoRAs (Low-Rank Adaptations) publicados originalmente en CivitAI, según indica la model card del autor. El nombre sugiere que los LoRAs están relacionados con LTX-2.5, el modelo de generación de vídeo open-source de Lightricks, aunque no se confirma en la información disponible. El repositorio tiene un tamaño de 0.7 GB y fue creado el 18 de agosto de 2026. No se proporciona información sobre el pipeline, la licencia o los idiomas soportados.
+LTX2.5_actions es un repositorio alojado en Hugging Face por el usuario EllaPriest45 que, según la única descripción disponible en su model card, constituye una copia de seguridad ("backup") de LoRAs consideradas interesantes por el autor, procedentes de la plataforma Civitai. El repositorio no documenta el modelo base sobre el que se aplican dichos adaptadores, ni la autoría original de cada uno de ellos, ni las condiciones de uso.
 
-Dado que se trata de un respaldo de adaptaciones de un tercero, no incluye el modelo base LTX-2.5 en sí, sino pesos adicionales que probablemente permiten ajustar el estilo o el comportamiento del modelo base para tareas específicas de generación de vídeo. La ausencia de metadatos técnicos y de una model card detallada limita la evaluación de su contenido y de su uso.
+El identificador "LTX2.5" sugiere una posible relación con la familia de modelos de generación de vídeo LTX de Lightricks, y el sufijo "actions" apuntaría a adaptadores orientados a la generación de movimientos o acciones concretas en vídeo. No obstante, esta interpretación no está confirmada en la información proporcionada y debe tratarse como una hipótesis, no como un dato verificado.
+
+El repositorio tiene un tamaño de 22,5 GB, lo que es coherente con la presencia de múltiples archivos de pesos de adaptadores o de un modelo completo, pero no se especifica el formato, la arquitectura ni el número de parámetros. No hay pipeline declarado, ni licencia, ni idiomas, ni resultados de benchmarks. Su relevancia actual es limitada para producción, dado que se trata de un espejo de terceros sin documentación técnica ni garantías de licencia.
 
 ## Especificaciones tecnicas
 
@@ -17,26 +19,32 @@ Dado que se trata de un respaldo de adaptaciones de un tercero, no incluye el mo
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (repo de 22,5 GB; formatos concretos no especificados) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura subyacente de los LoRAs incluidos en este repositorio. Al ser un respaldo de adaptaciones de CivitAI, se presume que cada LoRA es una adaptación de bajo rango aplicable a un modelo base, probablemente LTX-2.5 de Lightricks. Sin embargo, no se indica el tipo de transformador, la cantidad de tokens de entrenamiento, ni el método de ajuste (RLHF, DPO, etc.). El tamaño del repositorio (0.7 GB) sugiere que contiene varios LoRAs, pero no se puede confirmar su composición interna.
+No se ha publicado información sobre la arquitectura del modelo en la información disponible. El repositorio se describe como un backup de LoRAs de Civitai, lo que implica que su contenido son adaptadores de bajo rango (LoRA) entrenados por autores originales no identificados en la model card. No se indica el modelo base, el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO.
+
+Tampoco se detalla ninguna innovación técnica ni configuración de entrenamiento (rank del adaptador, alpha, capas objetivo, resolución o duración de los clips de vídeo en caso de tratarse de un modelo de vídeo). Cualquier afirmación sobre arquitectura o proceso de entrenamiento sería especulativa.
 
 ## Capacidades
 
-- Las capacidades específicas no se pueden determinar a partir de la información disponible.
-- Dado el nombre del repositorio y el contexto de LTX-2.5, es probable que los LoRAs estén orientados a la generación de vídeo, posiblemente para controlar acciones o estilos concretos.
-- No se confirma soporte de tool calling, agentes, razonamiento multi-step ni capacidades multilingües.
+- No se documentan capacidades específicas en la información disponible.
+- Por el nombre del repositorio ("actions") y la posible vinculación con la familia LTX, podría tratarse de adaptadores para control de movimiento o acciones en generación de vídeo, pero esto no está confirmado.
+- No hay evidencia de soporte de tool calling, function calling ni razonamiento multi-paso.
+- No hay información sobre capacidades multilingües.
+- No se documentan modos especiales (thinking mode, visión, audio) ni parámetros de inferencia recomendados.
 
 ## Casos de uso
 
-- Uso de LoRAs en pipelines de generación de vídeo: los LoRAs podrían aplicarse sobre LTX-2.5 para adaptar la generación a estilos o acciones concretas, aunque no se especifica cómo.
-- Personalización de modelos de vídeo: los usuarios podrían integrar estos LoRAs en flujos de trabajo de generación de vídeo con herramientas como ComfyUI o Diffusers, si el formato lo permite.
-- Investigación de adaptaciones de LoRAs: el repositorio puede servir como referencia para estudiar cómo se aplican LoRAs a modelos de vídeo de código abierto.
-- Respaldo y preservación: el autor lo describe como un backup, por lo que su uso principal es mantener copias de LoRAs que podrían desaparecer de CivitAI.
-- No.
-- No.
+- Evaluación experimental de adaptadores de vídeo: el repositorio podría emplearse para probar LoRAs de acciones concretas sobre un modelo base compatible, siempre que se identifique previamente dicho modelo base y se verifique la licencia de cada adaptador.
+- Investigación sobre transferencia de estilos de movimiento: útil en entornos de laboratorio para comparar adaptadores de distintos autores, asumiendo que se resuelvan las atribuciones.
+- Archivado y preservación: el propósito declarado es servir de backup, por lo que su uso principal es la conservación de artefactos que podrían desaparecer de Civitai.
+- Reproducción de experimentos de terceros: si se localizan los autores originales, podría servir para replicar sus resultados en generación de vídeo con acciones específicas.
+- Pruebas de compatibilidad entre adaptadores: permite comprobar si distintos LoRAs del ecosistema LTX funcionan conjuntamente, aunque sin documentación el proceso sería manual.
+- Formación interna: podría usarse como material didáctico sobre cómo se estructuran repositorios de LoRAs, advirtiendo de las limitaciones legales de los espejos sin licencia.
+
+En ninguno de estos casos el repositorio es adecuado para despliegue en producción sin una auditoría previa de licencias y de calidad de los pesos.
 
 ## Benchmarks y rendimiento
 
@@ -44,27 +52,29 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No disponible.
-- No disponible.
-- No se puede confirmar si es compatible con GPU de consumo.
-- No disponible.
-- No disponible.
+- VRAM estimada para inferencia: no disponible; depende del modelo base sobre el que se apliquen los LoRAs, que no se especifica.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable sin conocer el modelo base.
+- Opciones de despliegue: no disponible; no se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con pipelines de difusión o vídeo.
+- Latencia y throughput: no disponibles.
+- El tamaño del repositorio (22,5 GB) sugiere que la descarga completa requiere espacio en disco considerable, independientemente de la VRAM necesaria para inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables, ya que se trata de un respaldo de LoRAs sin especificaciones técnicas.
+No disponible. No se dispone de información sobre el modelo base ni sobre adaptadores comparables, por lo que no es posible establecer una comparación rigurosa de parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- El repositorio carece de licencia explícita, lo que impide conocer las condiciones de uso comercial o redistribución.
-- No se ha verificado la autoría original de los LoRAs; los créditos pertenecen a los autores originales en CivitAI, pero no se proporcionan enlaces ni referencias.
-- El contenido podría estar sujeto a restricciones de la plataforma CivitAI (por ejemplo, prohibición de redistribución sin permiso).
-- No se dispone de información sobre sesgos, alucinaciones o limitaciones de contexto.
-- El repositorio no incluye documentación técnica, lo que dificulta su uso en producción.
+- Ausencia total de licencia: no se puede determinar si el uso comercial está permitido; en espejos de Civitai es frecuente que las licencias originales prohíban uso comercial o exijan atribución.
+- Falta de atribución: la model card indica que todos los créditos corresponden a los autores originales, pero no los identifica, lo que dificulta el cumplimiento de licencias.
+- Riesgo legal: redistribuir pesos sin permiso explícito puede infringir derechos de autor de los creadores originales.
+- Imposibilidad de verificación: sin pipeline, arquitectura ni formato declarados, no se puede validar la integridad ni la calidad de los pesos.
+- Riesgo de sesgos y alucinación: no evaluable sin documentación ni pruebas; en modelos generativos de vídeo, los sesgos pueden manifestarse en la representación de personas y acciones.
+- Sin soporte ni mantenimiento: al ser un backup personal, no hay garantías de actualizaciones, corrección de errores ni soporte técnico.
+- Fecha de creación y actualización (2026) y ausencia de descargas sugieren un uso muy limitado y sin validación comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: [EllaPriest45/LTX2.5_actions](https://huggingface.co/EllaPriest45/LTX2.5_actions)
-- Perfil del autor: [EllaPriest45](https://huggingface.co/EllaPriest45/models)
-- Discusiones del repositorio: [Discussions](https://huggingface.co/EllaPriest45/LTX2.5_actions/discussions)
-- Página oficial de LTX-2.5 (Lightricks): [LTX-2.5](https://ltx.io/model/ltx-2-5)
+- Repositorio en Hugging Face: https://huggingface.co/EllaPriest45/LTX2.5_actions
+- Civitai (plataforma de origen de los LoRAs, según la model card): https://civitai.com
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios de código ni demos.

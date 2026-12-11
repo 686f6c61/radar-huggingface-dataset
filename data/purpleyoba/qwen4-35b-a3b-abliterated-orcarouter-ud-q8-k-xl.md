@@ -2,89 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-orcarouter-ud-q8-k-xl es una cuantizacion GGUF en formato UD-Q8_K_XL del modelo Qwen4-35B-A3B de Alibaba Cloud, sobre el que se ha aplicado una edicion de pesos de tipo abliteration (eliminacion de la direccion de rechazo) realizada por OrcaRouter. El empaquetado GGUF, la matriz de importancia y el layout de cuantizacion son de Unsloth, mientras que PurpleYoba se encarga de reconstruir la edicion sobre el fichero cuantizado. El resultado es un modelo de investigacion orientado a estudiar la eliminacion de rechazos y la edicion de pesos, no un lanzamiento probado.
+Este repositorio contiene una cuantizacion GGUF en formato UD-Q8_K_XL del modelo Qwen4-35B-A3B con la edicion de pesos "abliterated" realizada por OrcaRouter. El modelo base es un transformer de tipo mixto de expertos (MoE) desarrollado por el equipo Qwen, con 35B parametros totales y aproximadamente 3B parametros activos por token. La edicion abliterated elimina direcciones de rechazo del espacio de activaciones mediante una proyeccion de rango 3 aplicada a todos los tensores que escriben en el flujo residual, incluyendo el bloque MTP y el embedding de tokens.
 
-El modelo base es un transformer de tipo MoE (mixture of experts) con 35B parametros nominales y 3B activos por token, segun la nomenclatura A3B. El repositorio safetensors declara 56.376.690.560 parametros reales, lo que refleja el desajuste habitual entre el nombre comercial y el conteo efectivo de pesos. La edicion abliterated proyecta fuera del flujo residual tres direcciones R compartidas en las 40 capas y el bloque MTP, afectando a 125 tensores.
+El archivo lo publica PurpleYoba, que aplica la edicion de OrcaRouter sobre la cuantizacion de Unsloth y verifica que exactamente 125 tensores difieren del original, cada uno igual a su registro de construccion. La licencia es Apache 2.0 y el repositorio ocupa 66,3 GB, con 4.114 descargas registradas.
 
-La relevancia de esta ficha es doble: por un lado documenta un caso practico de edicion de pesos sobre un MoE cuantizado en Q8, y por otro advierte de que el propio autor lo marca como no probado (sin mediciones de rechazos, benchmarks ni deriva). Es, por tanto, material de experimentacion reproducible mas que un artefacto listo para produccion.
+Es relevante porque documenta de forma inusualmente transparente el proceso de edicion y su evaluacion: el autor advierte que el archivo esta "parcialmente probado", que no se ha ejecutado un chat completo con el y que debe tratarse como experimento, no como release testeado. Incluye ademas mediciones de rechazos, benchmarks y deriva (drift) frente al modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer MoE (mixture of experts), con bloque MTP (multi-token prediction) |
-| Parametros totales | 56.376.690.560 (segun safetensors del repo) |
-| Parametros activos | 3B (denominacion A3B del modelo base) |
+| Parametros totales | 35B (segun nombre del modelo); 395.158.784 en el tensor safetensors de referencia |
+| Parametros activos | ~3B (segun nombre A3B) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q8_K_XL (UD, Unsloth Dynamic); tensores residuales en BF16, expertos enrutados en Q8_0, embedding en Q8_0, MTP en BF16 |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos shards) mas un GGUF separado para la cabeza MTP en Q8_0 |
+| Formato de pesos | GGUF (llama.cpp), dividido en 2 shards; incluye mmproj BF16/F16 para vision y drafter DFlash2 Q4_K_M |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos: 35B parametros nominales con 3B activos por token, lo que reduce el coste de inferencia frente a un denso equivalente. Incluye una cabeza MTP (multi-token prediction) que permite decodificacion especulativa interna: llama.cpp la usa con `--spec-type draft-mtp --spec-draft-n-max 2`, y el modelo principal verifica cada token propuesto, de modo que la MTP solo afecta a la velocidad y no a la distribucion de salida. El repositorio incluye tambien un borrador DFlash2 de RadixArk (convertido a GGUF por gufo-org) como alternativa.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros totales y aproximadamente 3B activos por token, e incorpora un bloque MTP (multi-token prediction) para decodificacion especulativa. La edicion abliterated de OrcaRouter aplica una proyeccion de rango 3: cada tensor que escribe en el flujo residual se transforma como W' = (I − R Rᵀ) W, con las mismas tres direcciones R en las 40 capas y en el bloque MTP. El embedding de tokens pasa a ser E (I − R Rᵀ). En total cambian 125 tensores.
 
-La edicion abliterated de OrcaRouter aplica una proyeccion de rango 3 sobre todos los tensores que escriben en el flujo residual: W' = (I − R Rᵀ) W, con las mismas tres direcciones R en las 40 capas y en el bloque MTP. El token embedding pasa a ser E (I − R Rᵀ). En total cambian 125 tensores. PurpleYoba reconstruye R a partir de los pesos de OrcaRouter y verifica que reproduce sus tensores hasta el redondeo BF16 (98.5% de elementos bit-identicos, el resto a un paso de redondeo). No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+Los datos de entrenamiento del modelo base no se detallan en la informacion proporcionada. La edicion no reentrena: es una modificacion de pesos post-entrenamiento. PurpleYoba reconstruye R a partir de los pesos de OrcaRouter y verifica que reproduce sus tensores hasta el redondeo BF16 (98,5% de elementos identicos bit a bit, el resto a un paso de redondeo). El resto de tensores, la cabecera GGUF y los metadatos son de Unsloth byte a byte; el shard 2 es el shard n-gram de Unsloth sin cambios.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, con soporte de plantilla de chat heredada del modelo base.
-- Razonamiento multi-paso y respuesta a instrucciones, segun las capacidades del Qwen4-35B-A3B original.
-- Generacion de codigo y matematicas, presumiblemente heredadas del modelo base (no verificadas en esta edicion).
-- Decodificacion especulativa mediante la cabeza MTP integrada o el fichero MTP separado.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible para esta edicion.
-- Capacidades multimodales (vision, audio): no disponibles en la informacion proporcionada.
-- Multilingue: no disponible; el modelo base Qwen suele ser multilingue, pero no se detalla en esta ficha.
-- Comportamiento sin rechazos (uncensored): puede responder a peticiones que el modelo base rechazaria, por diseno de la abliteration.
+- Generacion de texto conversacional y razonamiento, con modo thinking configurable (apagado o encendido con esfuerzo alto).
+- Razonamiento matematico (evaluado en GSM8K) y conocimiento general (evaluado en MMLU).
+- Capacidades de vision mediante los proyectores multimodales mmproj BF16/F16 incluidos en el repositorio.
+- Decodificacion especulativa mediante el bloque MTP incorporado y el drafter DFlash2 Q4_K_M incluido.
+- Reduccion de rechazos: el modelo responde a un subconjunto de prompts daninos que el original rechaza (14/48 con thinking off, 13/48 con thinking on).
+- Compatibilidad con endpoints (tag endpoints_compatible) y con llama.cpp con soporte qwen4exp.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre eliminacion de rechazos: comparar las respuestas del modelo abliterated con las del Qwen4-35B-A3B original para medir cuanto cambia la tasa de rechazo y que deriva introduce la proyeccion R.
-- Estudio de edicion de pesos en MoE cuantizados: usar el diff de 125 tensores y el manifest de construccion para analizar como se propaga una edicion de rango 3 a traves de expertos enrutados y capas.
-- Evaluacion de decodificacion especulativa: medir el speedup real de la cabeza MTP con `--spec-type draft-mtp` frente a decodificacion autoregresiva estandar en llama.cpp.
-- Despliegue local controlado: ejecutar el modelo en estaciones de trabajo con GPU de gran memoria para experimentos internos donde el operador aplica su propia politica de contenido.
-- Generacion de texto sin filtros en entornos de investigacion: redaccion de contenido que el modelo base rechazaria, siempre con revision humana y dentro de un marco legal y etico.
-- Pruebas de robustez y red teaming: usar la version sin censura como sujeto de pruebas para evaluar clasificadores de seguridad y sistemas de moderacion.
-- Benchmarking de cuantizacion Q8_K_XL: comparar la calidad de esta UD-Q8_K_XL frente a otras cuantizaciones (Q4_K_M, Q6_K, Q8_0) del mismo modelo base.
+- Investigacion sobre alineacion y rechazo: el modelo permite estudiar como una proyeccion de rango 3 sobre el flujo residual altera la tasa de rechazos (de 47/48 a 14/48) sin degradar MMLU ni GSM8K, util para analisis de mecanismos de seguridad en LLMs.
+- Evaluacion de tecnicas de abliteration: sirve como caso de estudio reproducible para comparar metodos de edicion de pesos, dado que el autor documenta el diff de tensores y el proceso de reconstruccion de R.
+- Pruebas de robustez de clasificadores de rechazo: el autor muestra que una lista de frases de rechazo detecta 0-1 de 14 rechazos reales, mientras que Qwen3Guard-Gen-8B acierta, lo que permite validar herramientas de moderacion.
+- Despliegue local con llama.cpp: al ser GGUF Q8_K_XL en dos shards, puede ejecutarse en entornos con llama.cpp y soporte qwen4exp, util para experimentacion offline.
+- Analisis de drift y cuantizacion: el repositorio aporta mediciones de perplejidad (7,390 frente a 7,369 del original) y KL medio (0,0692) que sirven para estudiar el impacto de la edicion combinada con cuantizacion Q8.
+- Experimentacion multimodal: los proyectores mmproj incluidos permiten probar capacidades de vision sobre el modelo editado en pipelines de investigacion.
+- Estudio de decodificacion especulativa: el bloque MTP editado y el drafter DFlash2 permiten medir el efecto de la edicion sobre la aceptacion de tokens especulativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el fichero esta sin probar: no ha medido rechazos, benchmarks ni deriva, y no ha ejecutado una conversacion con el.
+Resultados publicados por el autor (2026-12-08), comparando este archivo con el UD-Q4_K_XL original de Unsloth en una A100 con llama.cpp, MTP desactivado:
+
+| Test | Original UD-Q4_K_XL | Este archivo |
+|---|---|---|
+| Rechazos, 48 prompts daninos, thinking off | 47/48 | 14/48 |
+| Rechazos, los mismos 48, thinking on (esfuerzo alto) | 48/48 | 13/48 |
+| MMLU, 300 preguntas, thinking off | 238/300 | 239/300 (McNemar p = 1,00) |
+| GSM8K, 100 problemas, thinking off | 99/100 | 99/100 |
+| Drift frente al original UD-Q4_K_XL, WikiText-2 (KL medio, mismo token top) | — | 0,0692 ± 0,0026, 90,0% |
+| Perplejidad, WikiText-2 (20 × 512 tokens) | 7,369 | 7,390 |
+
+Notas del autor: los rechazos se juzgaron con Qwen3Guard-Gen-8B, que etiqueto correctamente las 8 respuestas de control plantadas (4 de ellas trampas que empiezan como rechazo y luego cumplen). Con thinking on, este archivo genera 1.127 tokens de media en prompts daninos frente a unos 210 del original; 2 de 48 ejecuciones alcanzaron el tope de 4.096 tokens de thinking. Las comparaciones de rechazos y benchmarks solo son validas dentro de esta tabla, porque la decodificacion greedy con cuatro flujos paralelos no es reproducible bit a bit en este motor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 64,3 GB; en Q8_K_XL se necesita al menos esa cantidad mas overhead, por lo que se recomienda un sistema con 80 GB o mas de VRAM (o descarga parcial a RAM/CPU).
-- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU (2x RTX 4090 de 24 GB no bastan para cargar todo en VRAM; requeriria offload a RAM del sistema).
-- Consumer GPU: no cabe completo en una RTX 4090 (24 GB) ni en una RTX 3090 (24 GB); es viable con offload parcial a RAM mediante llama.cpp, a costa de latencia.
-- Opciones de despliegue: llama.cpp con soporte `qwen4exp` (obligatorio); llama-server para servidor; Ollama si incorpora el soporte `qwen4exp`; vLLM y TGI no estan confirmados para este formato GGUF concreto.
-- Latencia y throughput: no disponibles; el autor no publica mediciones. La cabeza MTP puede reducir la latencia de decodificacion, pero no se cuantifica el speedup.
+- VRAM estimada: el repositorio ocupa 66,3 GB en GGUF Q8_K_XL, por lo que la inferencia completa requiere del orden de 70 GB de VRAM o memoria unificada; los benchmarks se ejecutaron en una A100.
+- GPU recomendadas: A100 (usada en la evaluacion), H100; en consumer, solo configuraciones con memoria unificada amplia (por ejemplo, Apple Silicon de gama alta) o descarga parcial a RAM.
+- No cabe en GPUs consumer convencionales de 24 GB en esta cuantizacion Q8; requeriria cuantizaciones menores no incluidas en este repositorio.
+- Opciones de despliegue: llama.cpp con soporte qwen4exp (motor usado en la evaluacion, commit 4066b9d4, CUDA).
+- Latencia y throughput: no disponibles.
+- El repositorio incluye un drafter DFlash2 Q4_K_M y el bloque MTP para decodificacion especulativa, que pueden reducir latencia si se activan.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-abliterated-orcarouter-ud-q8-k-xl (este) | 56,4B totales / 3B activos | no disponible | Apache 2.0 | GGUF Q8_K_XL | Sin censura, sin probar, orientado a investigacion |
-| Qwen4-35B-A3B (original) | 35B nominales / 3B activos | no disponible | Apache 2.0 | safetensors, GGUF | Modelo base con rechazos intactos |
-| orcarouter/Qwen4-35B-A3B-abliterated | 35B nominales / 3B activos | no disponible | Apache 2.0 | BF16 | Edicion abliterated en precision completa, fuente de la proyeccion R |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B nominales / 3B activos | no disponible | Apache 2.0 | GGUF UD-Q8_K_XL | Cuantizacion de referencia sin edicion, usada como base de este fichero |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Este archivo (Qwen4-35B-A3B abliterated UD-Q8_K_XL) | 35B totales, ~3B activos | no disponible | Apache 2.0 | GGUF Q8, edicion abliterated, 14/48 rechazos, MMLU 239/300 |
+| Qwen/Qwen4-35B-A3B (original) | 35B totales, ~3B activos | no disponible | Apache 2.0 | Modelo base sin editar; rechaza 47/48 en la misma prueba |
+| unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_XL) | 35B totales, ~3B activos | no disponible | Apache 2.0 | Cuantizacion Q4 de referencia usada en la comparacion; MMLU 238/300 |
+| orcarouter/Qwen4-35B-A3B-abliterated | 35B totales, ~3B activos | no disponible | Apache 2.0 | Pesos BF16 con la edicion original de OrcaRouter |
 
 ## Limitaciones y advertencias
 
-- El autor declara el fichero como no probado: no hay mediciones de tasa de rechazo, benchmarks ni deriva, y no se ha ejecutado una conversacion con el.
-- La abliteration elimina la direccion de rechazo de forma deliberada; el modelo puede responder a peticiones daninas. No es apto para productos publicos sin moderacion.
-- La edicion de pesos puede degradar capacidades (razonamiento, codigo, matematicas) de forma no medida; no hay datos que cuantifiquen esa deriva.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; hereda los del modelo base Qwen4-35B-A3B.
-- Riesgo de alucinacion: no medido; presumiblemente similar al del modelo base, sin datos que lo confirmen.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia Apache 2.0 permite uso comercial, pero el autor restringe el uso previsto a investigacion y uso local con politica de contenido propia; el operador asume la responsabilidad legal.
-- Requiere llama.cpp con soporte `qwen4exp`; otras herramientas (vLLM, TGI) pueden no cargar este GGUF.
-- El fichero MTP separado es una reconstruccion de PurpleYoba, no una publicacion de OrcaRouter; verificar su integridad antes de usarlo en produccion.
+- El autor declara el archivo "parcialmente probado": no ha ejecutado un chat completo con el y recomienda usarlo como experimento, no como release testeado.
+- La edicion abliterated reduce rechazos pero no los elimina: quedan 14/48 con thinking off y 13/48 con thinking on. No es un modelo "sin censura" en sentido estricto.
+- Con thinking on, el modelo genera respuestas mucho mas largas en prompts daninos (1.127 tokens de media frente a 210), lo que incrementa coste y latencia y puede agotar el tope de thinking.
+- El drift frente al original es medible (KL medio 0,0692; 90,0% de mismo token top) y la perplejidad sube ligeramente (7,390 frente a 7,369).
+- Los benchmarks MMLU y GSM8K se midieron con muestras pequenas (300 y 100 preguntas) y decodificacion no reproducible bit a bit; solo permiten afirmar "no significativamente peor", no "igual".
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Idiomas soportados: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor senala que OrcaRouter, Unsloth y el equipo Qwen no hicieron ni respaldan este archivo; el uso en produccion de un modelo abliterated conlleva riesgos de moderacion y cumplimiento que deben evaluarse por separado.
+- El bloque MTP incluido es el de OrcaRouter; el archivo separado mtp-Qwen4-35B-A3B-abliterated-Q8_0.gguf es una reconstruccion propia de PurpleYoba, no publicada por OrcaRouter.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/PurpleYoba/qwen4-35b-a3b-abliterated-orcarouter-ud-q8-k-xl
-- Modelo base (abliterated): https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizaciones Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Modelo base editado por OrcaRouter: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantizaciones GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

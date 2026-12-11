@@ -5,7 +5,7 @@
   "author": "altslate",
   "url": "https://huggingface.co/altslate/indic-zeroshot-base",
   "created_at": "2026-12-10T20:10:55.000Z",
-  "updated_at": "2026-12-10T20:11:54.000Z",
+  "updated_at": "2026-12-11T05:52:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-classification",
@@ -27,6 +27,7 @@
   ],
   "tags": [
     "transformers",
+    "onnx",
     "safetensors",
     "modernbert",
     "text-classification",
@@ -51,7 +52,7 @@
     "ur",
     "en",
     "base_model:jhu-clsp/mmBERT-base",
-    "base_model:finetune:jhu-clsp/mmBERT-base",
+    "base_model:quantized:jhu-clsp/mmBERT-base",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"
@@ -61,11 +62,12 @@
   "trending_score": 0,
   "parameters": 307531778,
   "parameters_human": "307.5M",
-  "storage_bytes": 649441306,
-  "storage_human": "649 MB",
+  "storage_bytes": 7367062095,
+  "storage_human": "7.4 GB",
   "context_length": null,
   "base_model": "jhu-clsp/mmBERT-base",
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": false,

@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "harness-hub/Qwen4-35B-A3B-fast-agent-ptc-adapted",
+  "slug": "harness-hub-qwen4-35b-a3b-fast-agent-ptc-adapted",
+  "author": "harness-hub",
+  "url": "https://huggingface.co/harness-hub/Qwen4-35B-A3B-fast-agent-ptc-adapted",
+  "created_at": "2026-12-11T11:16:41.000Z",
+  "updated_at": "2026-12-11T11:16:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "trl",
+    "grpo",
+    "async-grpo",
+    "lora",
+    "model-soup",
+    "agents",
+    "harbor",
+    "fast-agent",
+    "fast-agent-ptc",
+    "harness-adapter",
+    "text-generation",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 27537024,
+  "storage_human": "28 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Harness: AI Platform for the Autonomous SDLC",
+      "url": "https://www.harness.io/",
+      "snippet": "Harness is a unified AI software delivery platform to manage the SDLC using purpose-built AI agents."
+    },
+    {
+      "title": "Qu'est-ce qu'un harnais d'agent AI ? | Databricks Blog",
+      "url": "https://www.databricks.com/fr/blog/ai-harness",
+      "snippet": "Un harnais d'agent AI est la structure logicielle entourant un modèle de langage — outils, mémoire, bacs à sable et boucles de …"
+    },
+    {
+      "title": "Harness: AI for DevOps, Testing, AppSec & Cost Optimization",
+      "url": "https://www.harness.io/products/platform",
+      "snippet": "Harness is a unified, end-to-end AI software delivery platform to manage the SDLC using purpose-built AI agents for every team."
+    },
+    {
+      "title": "What is an AI Agent Harness? | Databricks Blog",
+      "url": "https://www.databricks.com/blog/ai-harness",
+      "snippet": "The harness is the execution layer that provides tools, memory, guardrails and workflow control. You interact with the agent, but it's …"
+    }
+  ]
+}

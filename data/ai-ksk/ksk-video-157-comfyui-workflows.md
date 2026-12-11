@@ -2,53 +2,50 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-157-comfyui-workflows` no es un modelo de aprendizaje automatico en sentido estricto, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados como companion del episodio 157 del canal AI-KSK. El contenido son ficheros JSON que orquestan nodos de ComfyUI para tareas de generacion y edicion de video: control de camara multiangulo mediante un LoRA de edicion de imagen (identificado como "2511") con nodos de tipo slider, y generacion de video con Wan2.1 en su variante flf2v (first-last frame to video) para producir bucles de segmentos encadenados por primer y ultimo fotograma.
+Este repositorio no contiene un modelo de IA en el sentido habitual (pesos, arquitectura y tokenizador), sino una coleccion de workflows de ComfyUI publicados por AI-KSK como material complementario del episodio 157 de su serie de tutoriales en video. Los ficheros JSON describen grafos de nodos para ComfyUI que orquestan modelos de terceros, principalmente Wan 2.1 FLF2V (first-last frame to video) y un LoRA de edicion de imagen para control de camara multiangulo, junto con utilidades de segmentacion, traduccion y TTS.
 
-El repositorio incluye ademas un conjunto de utilidades orientadas a la localizacion y el doblaje de video: manifiestos de segmentos, ficheros de segmentos traducidos y colas de sintesis de voz (TTS) para japones, coreano, portugues y espanol, junto con scripts de fusion de segmentos por idioma. El objetivo declarado en la model card es tutorial: sirve como material de referencia reproducible para quienes siguen el episodio, no como un producto empaquetado.
+El problema que aborda es practico: encadenar segmentos cortos de video generado (33 fotogramas por segmento Wan 2.1 FLF2V) compartiendo la imagen final de un segmento como imagen inicial del siguiente, de modo que la union sea estable y sin saltos. Incluye ademas variantes de los scripts de fusion de segmentos para japones, coreano, portugues y espanol, y manifiestos de segmentos para pipelines de doblaje o subtitulado.
 
-Es relevante ahora porque documenta un patron concreto de produccion de video con IA en ComfyUI (control de camara + encadenado de segmentos con Wan2.1) que resulta dificil de reconstruir solo viendo el video. No obstante, al tratarse de exports de workflows y no de pesos, no dispone de arquitectura, parametros ni benchmarks propios: su valor es operativo, no de rendimiento de modelo.
+Es relevante unicamente como material didactico reproducible: no hay pesos, no hay model card tecnica del modelo subyacente y no se declaran licencia ni idiomas. Cualquier evaluacion de capacidades debe hacerse sobre Wan 2.1 y el LoRA referenciado, no sobre este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; son workflows JSON de ComfyUI) |
+| Arquitectura | no disponible (conjunto de workflows ComfyUI en JSON; no es un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los workflows incluyen recursos para japones, coreano, portugues y espanol) |
+| Tipos de cuantizacion | no disponible (depende de los modelos referenciados en cada workflow) |
+| Idiomas soportados | no disponible (los workflows incluyen variantes de scripts para japones, coreano, portugues y espanol) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene ficheros `.json` de workflow, no pesos) |
+| Formato de pesos | no aplica; ficheros `.json` de workflow ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual: el repositorio no contiene pesos ni codigo de entrenamiento, sino grafos de nodos de ComfyUI exportados. Los workflows hacen referencia a modelos externos que deben existir previamente en el entorno de ejecucion, tal como advierte la propia model card ("ComfyUI workflow exports referencing models that must exist in the environment"). Entre los componentes referenciados figuran Wan2.1 en su variante flf2v y un LoRA de edicion de imagen para control de camara multiangulo, identificado en el titulo como "2511".
+No hay arquitectura ni entrenamiento propios. El repositorio es una coleccion de 22 ficheros JSON de workflow para ComfyUI, mas una imagen de portada. Los workflows se apoyan en modelos externos que deben existir en el entorno de ejecucion: Wan 2.1 FLF2V para generacion de video entre dos imagenes clave, y un LoRA de edicion de imagen etiquetado como "2511" para control de camara multiangulo mediante nodos deslizantes.
 
-La parte tecnicamente interesante es la orquestacion: el workflow `Wan2.1 flf2v 两图首尾帧循环.json` implementa un bucle de segmentos donde el ultimo fotograma de un segmento actua como primer fotograma del siguiente, lo que reduce el salto visual entre cortes. El workflow `可视化多角度摄像头控制2511.json` combina el LoRA de camara con nodos de slider para control "WYSIWYG" del angulo. Los ficheros `merge_segments*.json` y `segment_manifest*.json` gestionan la union de segmentos y el estado por idioma, y los `tts_pending_*.json` actuan como colas de trabajo para la sintesis de voz. No se dispone de informacion sobre datos de entrenamiento, RLHF/DPO ni innovaciones de atencion, al no ser componentes propios del repositorio.
+La innovacion tecnica descrita es de orquestacion, no de modelado: segmentos de 33 fotogramas con solapamiento de imagen final/inicial entre segmentos consecutivos, y un procedimiento de "scrub" de la silueta en cada union para verificar la continuidad. Los ficheros `merge_segments*.json` y `segment_manifest*.json` gestionan la concatenacion y la traduccion de segmentos de audio/texto por idioma, y `source_segments_from_srt.json` permite partir de subtitulos SRT como fuente.
 
 ## Capacidades
 
-- Control de camara multiangulo en edicion de imagen mediante LoRA y nodos de slider, con previsualizacion directa del resultado.
-- Generacion de video con Wan2.1 flf2v encadenando primer y ultimo fotograma entre segmentos para mantener continuidad.
-- Union y fusion de segmentos de video mediante workflows dedicados (`merge_segments.json` y variantes por idioma).
-- Gestion de manifiestos de segmentos para japones, coreano, portugues y espanol.
-- Generacion de colas de TTS pendiente por idioma para doblaje automatizado.
-- Extraccion de segmentos desde subtitulos SRT (`source_segments_from_srt.json`).
-- Extraccion de segmentos desde texto fuente de traduccion (`source_segments_from_translation_source_text.json`).
-- Flujos de traduccion de segmentos con ficheros `translated_segments.json` por idioma.
-- No soporta tool calling ni function calling: no es un modelo de lenguaje.
-- No soporta agentes ni razonamiento multi-paso en sentido LLM.
+- Generacion de video corto encadenado mediante Wan 2.1 FLF2V (interpolacion entre imagen inicial y final).
+- Control de camara multiangulo mediante sliders y LoRA de edicion de imagen (workflow "可视化多角度摄像头控制2511").
+- Fusion de segmentos de video con continuidad entre uniones.
+- Segmentacion a partir de subtitulos SRT o de texto fuente de traduccion.
+- Generacion de manifiestos de segmentos y estados TTS pendientes para japones, coreano, portugues y espanol.
+- Traduccion de segmentos (ficheros `translated_segments.json`).
+- No incluye tool calling, agentes, vision propia ni modo de razonamiento: son capacidades de los modelos subyacentes, no de este repositorio.
 
 ## Casos de uso
 
-- Reproduccion del episodio 157: cargar los JSON en ComfyUI con los modelos referenciados instalados para replicar exactamente los resultados mostrados en el video de YouTube o Bilibili.
-- Control de camara en postproduccion de imagen: aplicar el LoRA "2511" con los nodos de slider para reencuadrar o cambiar el angulo de una imagen de forma iterativa y visual antes de exportar.
-- Generacion de clips de video continuos: usar el workflow flf2v para producir secuencias largas donde cada segmento hereda el ultimo fotograma del anterior, evitando cortes visibles en planos de camara lenta o transiciones.
-- Doblaje multilingue de contenido: emplear las colas `tts_pending_*` y los manifiestos por idioma para generar pistas de voz en japones, coreano, portugues o espanol a partir de un mismo material fuente.
-- Localizacion de subtitulos: partir de un SRT con `source_segments_from_srt.json` y generar los segmentos traducidos para cada idioma de destino antes de la fase de TTS.
-- Ensamblaje automatizado de entregables: usar `merge_segments*.json` para unir los segmentos generados y producir un unico archivo de video por idioma sin intervencion manual.
-- Base para pipelines propios: tomar los grafos como plantilla y sustituir nodos o modelos para adaptar el flujo a otras variantes de Wan o a otros LoRAs de control de camara.
+- Produccion de clips multiangulo de un mismo sujeto: se usa el workflow de control de camara con sliders para generar vistas vecinas coherentes y se revisa la silueta en cada union antes de exportar.
+- Videos largos a partir de segmentos cortos: se encadenan segmentos Wan 2.1 FLF2V de 33 fotogramas compartiendo la imagen final como inicial del siguiente, evitando cortes visibles en el montaje.
+- Doblaje multilingue de un video: se parte de `source_segments_from_srt.json`, se generan `translated_segments.json` por idioma y se alimentan los `tts_pending_*.json` para sintesis de voz en japones, coreano, portugues o espanol.
+- Reconstruccion de tutoriales de la serie AI-KSK: los workflows sirven como referencia reproducible para quienes siguen el episodio 157 en YouTube o Bilibili.
+- Prototipado de pipelines de video generativo en ComfyUI: los JSON se pueden importar y adaptar como plantilla para experimentar con FLF2V y LoRA de camara.
+- Verificacion de continuidad en postproduccion: el flujo de "scrub" de silueta en cada union permite detectar desalineaciones antes de renderizar el video final.
+- Integracion en entornos con modelos preinstalados: util para equipos que ya tienen Wan 2.1 y el LoRA en su servidor ComfyUI y solo necesitan la topologia de nodos.
 
 ## Benchmarks y rendimiento
 
@@ -56,32 +53,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende enteramente de los modelos referenciados (Wan2.1 flf2v y el LoRA "2511"), no del repositorio en si.
-- GPU recomendadas: no disponible en la informacion proporcionada. La generacion de video con Wan2.1 suele requerir GPU de gama alta, pero no se confirma en la model card.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI es el unico entorno soportado, ya que los ficheros son exports de su grafo de nodos. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible (depende de Wan 2.1 FLF2V y del LoRA de edicion de imagen, no cuantificados en la informacion).
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU consumer: no disponible.
+- Opciones de despliegue: ComfyUI (entorno nativo de los workflows); el resto de runners no aplica porque no hay pesos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo con pesos y no existen alternativas directamente comparables en terminos de parametros, contexto o rendimiento. Como referencia cualitativa, otros repositorios de workflows de ComfyUI cumplen una funcion equivalente (material tutorial reproducible), pero no se dispone de datos para una comparativa cuantitativa.
+| Repositorio | Tipo | Contenido | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AI-KSK/ksk-video-157-comfyui-workflows | Workflows ComfyUI | 22 JSON de video, fusion, traduccion y TTS | no disponible | Hugging Face, ModelScope, Civitai |
+| Sunjian520/ksk-video-157-comfyui-workflows | Espejo de workflows | Mismo conjunto en ModelScope | no disponible | ModelScope |
+| Civitai 3066016 / 3066018 | Espejo de workflows | Workflows Wan 2.1 FLF2V y control de camara | no disponible | Civitai |
+
+No se dispone de modelos comparables en la misma categoria porque el repositorio no es un modelo entrenado.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, tokenizador ni configuracion de inferencia. Quien espere descargar y ejecutar un modelo se encontrara unicamente ficheros JSON.
-- Dependencia estricta del entorno: los workflows referencian modelos y nodos personalizados que deben estar instalados y con nombres coincidentes; de lo contrario, ComfyUI fallara al cargarlos.
-- Ausencia de licencia declarada: no se especifica licencia en la model card ni en los metadatos de Hugging Face, lo que impide confirmar si el uso comercial esta permitido.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
-- Naturaleza tutorial: la propia model card indica "Tutorial workflows, not packaged products", por lo que no hay garantia de mantenimiento ni de compatibilidad con versiones futuras de ComfyUI o de los modelos referenciados.
-- Idioma de la documentacion: titulos y descripciones parcialmente en chino, lo que puede dificultar el uso a lectores que no lo dominen.
-- Sin informacion sobre sesgos, alucinacion o limitaciones de contexto: no aplica al no ser un modelo generativo de texto, pero los modelos subyacentes (Wan2.1, LoRA) si tienen sus propias limitaciones no cubiertas aqui.
-- Enlaces a RunningHub con codigo de invitacion: pueden implicar condiciones comerciales de terceros no detalladas.
-- Fechas de creacion y actualizacion en 2026: conviene verificar la vigencia de los enlaces y de los modelos referenciados antes de reutilizar los workflows.
+- No es un modelo: no contiene pesos, tokenizador ni configuracion de inferencia; no se puede cargar con `transformers`, `vLLM` ni `llama.cpp`.
+- Los workflows referencian modelos que deben existir en el entorno; si faltan Wan 2.1, el LoRA o los nodos personalizados, los grafos no se ejecutan.
+- Licencia no declarada: no hay base explicita para uso comercial de los JSON ni de los modelos referenciados; hay que verificar las licencias de Wan 2.1 y del LoRA por separado.
+- Contiene enlaces de afiliado (RunningHub, 88API) y promocion comercial; no son parte tecnica del workflow.
+- El autor declara explicitamente que son "tutorial workflows, not packaged products" y que no esta afiliado a los autores de los modelos ni a RunningHub.
+- Sin datos de sesgo, alucinacion o robustez porque no hay modelo propio que evaluar.
+- Los scripts de fusion y manifiestos estan pensados para japones, coreano, portugues y espanol; no se declara cobertura de otros idiomas.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-157-comfyui-workflows
-- YouTube (episodio 157): https://youtu.be/Qdr9GWVfows
-- Bilibili (episodio 157): https://www.bilibili.com/video/BV1S4r5BxE4G/
+- ModelScope (espejo): https://modelscope.cn/models/Sunjian520/ksk-video-157-comfyui-workflows
+- Civitai (Wan2.1 flf2v): https://civitai.com/models/3066016
+- Civitai (control de camara 2511): https://civitai.com/models/3066018
+- Video original en YouTube: https://youtu.be/Qdr9GWVfows
+- Video original en Bilibili: https://www.bilibili.com/video/BV1S4r5BxE4G/
+- RunningHub (control de camara 2511): https://www.runninghub.ai/post/2072999294833303552?inviteCode=rh-v1111
+- RunningHub (Wan2.1 flf2v): https://www.runninghub.ai/post/2072999294359347200?inviteCode=rh-v1111
 - RunningHub (post 1): https://www.runninghub.cn/post/2010974579350577153/?inviteCode=rh-v1111
 - RunningHub (post 2): https://www.runninghub.cn/post/2011044989047939074/?inviteCode=rh-v1111
+- Recursos del video: https://pan.quark.cn/s/20c6f6f8d87b
+- 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

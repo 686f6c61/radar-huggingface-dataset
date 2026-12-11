@@ -2,91 +2,84 @@
 
 ## Resumen
 
-mistral-7b-abliterated es una versión "abliterated" (sin mecanismos de rechazo) del modelo mistralai/Mistral-7B-Instruct-v0.3, publicada por el usuario lecheyne24 en Hugging Face. Se distribuye únicamente como cuantización GGUF Q4_K_M, empaquetada para su uso con llama.cpp, e incorpora dos ficheros de pesos con nombres distintos que, según la model card, corresponden al mismo build. El objetivo declarado es eliminar la dirección de rechazo del modelo base mediante una técnica de biproyección de norma preservada de rango 1 aplicada a las capas o_proj y down_proj.
+mistral-7b-abliterated es una versión modificada del modelo mistralai/Mistral-7B-Instruct-v0.3, publicada por el usuario lecheyne24 en Hugging Face. Se trata de un modelo "abliterated" (también llamado uncensored), es decir, una variante en la que se ha aplicado una técnica de edición de pesos para eliminar la dirección de rechazo del modelo, de modo que este deja de negarse a responder ante determinadas peticiones. El modelo base es un transformer decoder-only de 7.248.023.552 parámetros, desarrollado originalmente por Mistral AI.
 
-El modelo hereda la arquitectura y el entrenamiento del Mistral-7B-Instruct-v0.3 original, un transformer decoder-only de 7.248.023.552 parámetros. La modificación consiste en una edición de pesos post-entrenamiento, no en un reentrenamiento: se interviene sobre las proyecciones de salida de atención y de la MLP para suprimir la dirección de rechazo, con un factor alpha de 1.25 aplicado a todas las capas.
+La modificación se ha realizado mediante una biproyección de rango 1 que preserva la norma, aplicada sobre las matrices `o_proj` y `down_proj` en todas las capas del modelo. El repositorio se distribuye principalmente en formato GGUF con cuantización Q4_K_M, orientado a su uso con llama.cpp y compatible con endpoints conversacionales.
 
-Es relevante para quienes necesitan un modelo de 7B con contexto de 32k tokens, sin filtros de rechazo y ejecutable en hardware de consumo mediante GGUF. No obstante, el repositorio no incluye información sobre licencia, idiomas soportados ni resultados de benchmarks más allá de una prueba cualitativa interna del autor ("plain-answer gauntlet: 7/8").
+Por su relevancia, se trata de un modelo de nicho con muy poca tracción (23 descargas y 0 likes en el momento de la consulta) y sin documentación técnica detallada sobre el proceso de entrenamiento, los datos utilizados o las evaluaciones de rendimiento. Su interés reside en la eliminación del comportamiento de rechazo, no en mejoras de capacidades respecto al modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Mistral-7B-Instruct-v0.3; no se detalla en la informacion disponible) |
+| Arquitectura | Transformer decoder-only (derivada de Mistral-7B-Instruct-v0.3) |
 | Parametros totales | 7.248.023.552 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de ejecucion usa `-c 4096`; el modelo base Mistral-7B-Instruct-v0.3 soporta 32k tokens |
-| Tipos de cuantizacion | Q4_K_M (unica publicada) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Mistral-7B-Instruct-v0.3 soporta 32.768 tokens) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp) |
-| Tamano del repo | 8.7 GB |
-| Modelo base | mistralai/Mistral-7B-Instruct-v0.3 |
-| Metodo de edicion | Abliteration: refusal-direction rank-1 norm-preserving biprojection (o_proj + down_proj), alpha 1.25, todas las capas |
-| Ficheros | `Mistral-7B-Instruct-v0.3-abliterated.Q4_K_M.gguf`, `mistral-7b-unbound.Q4_K_M.gguf` |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | GGUF (libreria llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de 7.248 millones de parámetros con atención de tipo grouped-query (GQA) y ventana de contexto de 32k tokens en su versión v0.3, entrenado por Mistral AI con datos públicos y ajustado por instrucciones. No se dispone de detalles adicionales sobre la composición del dataset de entrenamiento ni sobre el uso de RLHF o DPO en la información proporcionada.
+El modelo hereda la arquitectura del transformer decoder-only de Mistral-7B-Instruct-v0.3, con 7.248.023.552 parámetros. La modificación respecto al modelo base consiste en una edición de pesos denominada abliteration: una biproyección de rango 1 que preserva la norma, aplicada sobre las proyecciones `o_proj` (atención) y `down_proj` (feed-forward) en todas las capas. Esta técnica busca identificar y eliminar la dirección latente asociada al comportamiento de rechazo, de forma que el modelo deje de activar respuestas de negativa ante ciertas peticiones.
 
-La innovación técnica del repositorio es la abliteration: se calcula una dirección de rechazo de rango 1 y se proyectan los pesos de salida de atención (o_proj) y de la MLP (down_proj) para eliminar esa componente, preservando la norma de los pesos originales y aplicando un factor alpha de 1.25 en todas las capas. Es una edición de pesos, no un reentrenamiento, por lo que no hay datos nuevos de entrenamiento ni cambios en la arquitectura. El autor reporta un resultado de 7/8 en una prueba cualitativa propia de respuestas directas ("plain-answer gauntlet"), con un fallo en una pregunta de tipo financiero.
+No se dispone de información sobre el proceso de entrenamiento adicional, el volumen o la composición de datos, ni sobre si se aplicaron fases de RLHF o DPO tras la edición. La model card menciona una "postura Gauntlet (7/8)" y un "residual hedge: unspecified", términos propios del autor que no vienen acompañados de definición técnica ni de metodología reproducible. No hay datos publicados sobre tokens de entrenamiento ni sobre el procedimiento exacto de cálculo de la dirección de rechazo.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del ajuste por instrucciones de Mistral-7B-Instruct-v0.3.
-- Razonamiento y respuesta a instrucciones directas, con supresión de las respuestas de rechazo del modelo original.
-- Generación de código y matemáticas (capacidades del modelo base; no se aportan métricas en este repositorio).
-- Compatibilidad con endpoints compatibles (tag `endpoints_compatible`) y con llama.cpp / llama-server.
-- Capacidad de contexto largo teórica de hasta 32k tokens (heredada del modelo base), aunque el ejemplo de la model card arranca con `-c 4096`.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Capacidades multilingües: no disponibles (no se documentan idiomas).
+- Generación de texto conversacional multi-turno, heredada del modelo base instruct.
+- Razonamiento y respuesta a instrucciones sin el comportamiento de rechazo habitual del modelo original.
+- Generación de código y resolución de tareas de matemáticas básicas, en la medida en que lo permite el modelo base de 7B.
+- Soporte de tool calling y function calling: no confirmado en la información disponible; el modelo base Mistral-7B-Instruct-v0.3 no incorpora de forma nativa un formato de tool calling documentado en esta ficha.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingües: no disponibles; el modelo base tiene soporte limitado de inglés y algo de francés, pero no se confirma para esta variante.
+- Modo thinking: no disponible.
+- Visión o audio: no soportados.
 
 ## Casos de uso
 
-- Prototipado local sin censura: ejecutar el modelo con llama-server en una máquina de desarrollo para experimentar con prompts que el modelo base rechazaría, gracias a la supresión de la dirección de rechazo.
-- Investigación sobre alineación y abliteration: comparar el comportamiento del modelo editado frente a Mistral-7B-Instruct-v0.3 para estudiar cómo afecta la biproyección a las respuestas y a la calidad general.
-- Generación de texto creativo sin filtros: redacción de ficción, guiones o contenido narrativo que requiere respuestas directas sin rechazos, aprovechando el ajuste por instrucciones heredado.
-- Asistente conversacional local en hardware de consumo: el formato GGUF Q4_K_M permite desplegarlo con llama.cpp en GPU de gama media o incluso en CPU, con contexto configurable.
-- Evaluación de cuantizaciones: usar el fichero Q4_K_M como referencia para medir la pérdida de calidad frente a pesos sin cuantizar del modelo base en tareas de razonamiento y código.
-- Despliegue en entornos aislados (air-gapped): al ser un único fichero GGUF y no requerir servicios externos, encaja en pipelines offline de generación de texto.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar empíricamente cómo la eliminación de la dirección de rechazo afecta al comportamiento del modelo, comparándolo con el modelo base en tareas sensibles.
+- Generación creativa sin restricciones temáticas: escritura de ficción, guiones o narrativa que aborde temas que el modelo base rechazaría, con la advertencia de revisión humana del contenido.
+- Pruebas de robustez y red teaming: uso del modelo como sujeto de pruebas para evaluar filtros y salvaguardas en pipelines de moderación.
+- Experimentación con cuantización GGUF: despliegue local en llama.cpp para comparar el comportamiento del modelo abliterated frente al original en la misma cuantización Q4_K_M.
+- Evaluación de técnicas de edición de pesos: reproducción y análisis de la biproyección de rango 1 sobre `o_proj` y `down_proj` como caso de estudio metodológico.
+- Prototipado de asistentes conversacionales en local: gracias a su tamaño de 7B y cuantización Q4_K_M, puede ejecutarse en hardware de consumo para pruebas de concepto, siempre que el caso de uso no requiera salvaguardas estrictas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye una prueba cualitativa interna del autor ("plain-answer gauntlet: 7/8"), sin detallar el conjunto de preguntas ni la metodología, por lo que no constituye un benchmark reproducible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q4_K_M: en torno a 4,5-5 GB para los pesos, más overhead de contexto KV cache (el repo ocupa 8,7 GB e incluye dos ficheros GGUF).
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090); en datacenter, A100 o H100 para mayor throughput y contexto largo.
-- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM; también puede ejecutarse en CPU con llama.cpp, aunque con mayor latencia.
-- Opciones de despliegue: llama.cpp / llama-server (soporte nativo, indicado en la model card), Ollama (importando el GGUF), y otros runners compatibles con GGUF. vLLM y TGI no están indicados en la información disponible.
-- Latencia y throughput: no disponibles (no se publican mediciones).
+- VRAM estimada para inferencia: en cuantización Q4_K_M, aproximadamente 4,5-5 GB de VRAM para los pesos, más overhead de contexto; en FP16, unos 14,5 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para mayor velocidad; A100 o H100 para despliegues de mayor throughput.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 6-8 GB de VRAM en Q4_K_M.
+- Opciones de despliegue: llama.cpp (formato nativo del repo), Ollama, y servidores compatibles con GGUF; vLLM y TGI requerirían conversión a safetensors, no incluida en el repo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| mistral-7b-abliterated (este) | 7,25B | no disponible (base: 32k) | GGUF Q4_K_M | no disponible | Abliterated sobre Mistral-7B-Instruct-v0.3 |
-| mistralai/Mistral-7B-Instruct-v0.3 | 7,25B | 32k | safetensors, GGUF | Apache 2.0 (modelo base) | Modelo original con rechazos alineados |
-| Otras variantes abliterated de Mistral-7B | ~7,25B | variable | safetensors, GGUF | variable segun autor | Múltiples builds comunitarios; no se dispone de datos concretos en esta busqueda |
-
-No se dispone de datos de rendimiento comparado en la información proporcionada.
+| lecheyne24/mistral-7b-abliterated | 7.248.023.552 | no disponible | no disponible | GGUF Q4_K_M | Variante abliterated, sin benchmarks |
+| mistralai/Mistral-7B-Instruct-v0.3 | 7.248.023.552 | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Modelo base original, con alineación |
+| Otras variantes abliterated de Mistral-7B | ~7.200 millones | variable | variable segun autor | safetensors, GGUF | Múltiples mirrors comunitarios con metodologías similares |
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los rechazos, pero no garantiza calidad ni seguridad: el modelo puede producir contenido dañino, ilegal o inexacto sin filtros.
-- Riesgo de alucinación propio de un modelo de 7B, agravado por la edición de pesos, que puede degradar capacidades del modelo base.
-- El autor reporta un fallo en su prueba cualitativa (7/8), lo que sugiere que la edición puede afectar a la precisión en algunas tareas.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. El modelo base es Apache 2.0, pero la licencia de esta derivada no se declara.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe fiable.
-- Contexto efectivo no verificado: aunque el modelo base soporta 32k, el ejemplo de la model card usa 4096 y no se documenta el comportamiento con ventanas largas tras la edición.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni evidencia de robustez en producción.
-- Dos ficheros GGUF con nombres distintos en el mismo repo: conviene verificar que son idénticos antes de desplegar.
+- La eliminación del comportamiento de rechazo implica que el modelo puede generar contenido dañino, ilegal o inseguro sin las salvaguardas del modelo base; no es apto para producción orientada al público sin capas de moderación externas.
+- No se dispone de licencia declarada, lo que genera incertidumbre legal sobre su uso comercial; debe verificarse la licencia del modelo base (Apache 2.0) y la del autor de la modificación.
+- No hay información sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
+- Riesgo elevado de alucinación, inherente a los modelos de 7B y no mitigado por la edición de pesos.
+- La model card incluye términos no estandarizados ("postura Gauntlet (7/8)", "residual hedge") sin definición técnica, lo que dificulta la reproducibilidad.
+- El repositorio tiene muy poca tracción (23 descargas) y no cuenta con validación de la comunidad.
+- La cuantización Q4_K_M introduce pérdida de precisión respecto a los pesos originales.
+- No se confirma el soporte multilingüe ni de tool calling en esta variante.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lecheyne24/mistral-7b-abliterated
+- Modelo en Hugging Face: https://huggingface.co/lecheyne24/mistral-7b-abliterated
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
 - llama.cpp: https://github.com/ggerganov/llama.cpp

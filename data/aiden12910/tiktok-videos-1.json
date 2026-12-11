@@ -34,16 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Aiden12910 (Aiden Liu) - Hugging Face",
-      "url": "https://huggingface.co/Aiden12910",
-      "snippet": "Recent Activity updated a modelabout 5 hours ago Aiden12910/tiktok-videos published a modelabout 7 hours ago Aiden12910/tiktok-videos View all activity"
-    },
-    {
-      "title": "Aiden12910/tiktok-videos · Hugging Face",
-      "url": "https://huggingface.co/Aiden12910/tiktok-videos",
-      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

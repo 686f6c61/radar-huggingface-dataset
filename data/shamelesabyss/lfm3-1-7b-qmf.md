@@ -2,97 +2,105 @@
 
 ## Resumen
 
-LFM3-1.7B-QMF es un artefacto derivado de LiquidAI/LFM3-1.7B, el modelo hibrido de 1.700 millones de parametros desarrollado por Liquid AI. En concreto, se trata de una cuantizacion en formato propietario Quantum Morph Format (QMF v1), producida por el autor independiente ShamelesAbyss bajo la etiqueta "Quantum Morph Laboratory / Project Chimera" (version 0.9.0). No es un modelo nuevo: es una reempaquetado comprimido del modelo base de Liquid AI, con pesos convertidos a un formato que solo puede ejecutarse mediante el runtime propio `qml-cli`, escrito en Rust y con soporte de ejecucion en GPU via WGPU.
+LFM3-1.7B-QMF es un artefacto de cuantización publicado por el usuario ShamelesAbyss (bajo la etiqueta Quantum Morph Laboratory / Project Chimera) que transforma el modelo base LiquidAI/LFM3-1.7B de Liquid AI a un formato propietario denominado Quantum Morph Format (QMF v1). No se trata de un modelo nuevo ni de un ajuste fino, sino de un bundle de pesos comprimidos que requiere un runtime propio escrito en Rust (QML) y que no es cargable directamente con Transformers ni con llama.cpp/GGUF. El modelo base es un híbrido de Liquid AI con 1.7B parámetros y capacidad de razonamiento (modo thinking).
 
-La relevancia de esta publicacion es mas experimental que practica. El autor documenta mediciones de compresion agresiva (hasta 2,5 bits por parametro, con tamanos de fichero de unos 540 MB frente a los 3,46 GB del BF16 de referencia) y evalua el impacto en calidad mediante un conjunto propio llamado `titan-suite-v1`, ademas de ratios de perplejidad y acuerdo top-1. Los resultados muestran que la compresion por debajo de 3,25 bpp degrada severamente el rendimiento del modelo, especialmente en cadenas de razonamiento.
+La relevancia de este artefacto es limitada y de carácter experimental: explora compresión agresiva (2.5-3.26 bits por parámetro) sobre un modelo híbrido pequeño con trazas de razonamiento. Los propios resultados publicados por el autor muestran una degradación severa de calidad a esos ratios (perplexity ratio de 1.29x a 3.23x y acuerdo top-1 entre 53% y 77% respecto a BF16), por lo que el artefacto no es apto para uso en producción.
 
-El repositorio tiene 1,9 GB, cero descargas y cero likes en el momento de la consulta. La licencia es LFM Open License v1.0, con el umbral de 10 millones de dolares de ingresos anuales que Liquid AI impone a sus derivados. No se dispone de informacion sobre pipeline, idiomas soportados ni benchmarks estandar (MMLU, HumanEval, GSM8K) en la documentacion proporcionada.
+El repositorio tiene 15 descargas y 0 likes en el momento de la consulta, y la model card incluye avisos explícitos sobre limitaciones de recuperación, integridad y compatibilidad. La licencia derivada es LFM Open License v1.0, con umbral de facturación anual de 10 millones de dólares para uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Hibrida (modelo base LiquidAI/LFM3-1.7B); el artefacto QMF es una cuantizacion propietaria sobre esa arquitectura |
-| Parametros totales | 1.700 millones (modelo base) |
-| Parametros activos | no disponible |
+| Arquitectura | Híbrida (modelo base LiquidAI/LFM3-1.7B); artefacto en formato QMF v1 |
+| Parámetros totales | 1.7B (modelo base) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | QMF v1 con variantes: INT3 Hadamard (3,259 bpp), QMR-275 (2,750 bpp), QMR-250 (2,500 bpp); variantes QMR-225 y QMR-200-v2 evaluadas pero no distribuidas |
+| Tipos de cuantización | INT3 con Hadamard (3.259 bpp), QMR-275 (2.750 bpp), QMR-250 (2.500 bpp); QMR-225 y QMR-200-v2 evaluados pero no distribuidos |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (derivado, con umbral de 10 M USD de ingresos anuales) |
-| Formato de pesos | QMF v1 (Quantum Morph Format), ejecutable solo con `qml-cli` |
+| Licencia | LFM Open License v1.0 (license_name: lfm1.0; license: other), con umbral de 10 M USD de ingresos anuales |
+| Formato de pesos | QMF v1 (Quantum Morph Format), no compatible con safetensors ni GGUF |
+| Tamaño del repo | 1.9 GB |
+| Modelo base (commit) | LiquidAI/LFM3-1.7B (f382538cba9c99c6706a608e91c567c7b530b751) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es LFM3-1.7B de Liquid AI, un modelo hibrido de 1.700 millones de parametros. La model card no detalla la composicion exacta de la arquitectura hibrida (proporcion de capas lineales frente a atencion clasica, tipo de mezclador de estado, etc.), por lo que ese dato no esta disponible. Tampoco se aportan datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni si hubo fases de RLHF o DPO. El autor del artefacto QMF no ha realizado entrenamiento adicional: se limita a cuantizar los pesos del modelo base.
+El modelo base LFM3-1.7B de Liquid AI emplea una arquitectura híbrida (según los tags del repositorio: "hybrid", "liquid-ai", "reasoning") y está orientado a generación de texto con trazas de razonamiento delimitadas por etiquetas think. El artefacto QMF no modifica los pesos en sentido de entrenamiento: es una transformación de compresión aplicada sobre el checkpoint original, con calibración BOS y políticas propietarias QMR (Quantum Morph Ratio) que, según el autor, "protegen" las capas lineales del híbrido.
 
-La innovacion tecnica del repositorio es el pipeline de compresion QMF, que combina transformadas de Hadamard con politicas de cuantizacion propietarias (QMR-275, QMR-250) y un runtime en Rust con ejecucion GPU via WGPU. El autor reporta que las 154 operaciones lineales y de embedding se ejecutan en GPU sin fallback a CPU, con cache KV en int8. El punto interesante es la ventana operativa documentada: en modelos hibridos con modo de razonamiento, la compresion por debajo de 2,750 bpp provoca bucles de repeticion en las cadenas de razonamiento (etiquetas think), por lo que el autor retiro las variantes QMR-225 y QMR-200-v2. Esto convierte al repositorio en una fuente util de datos empiricos sobre los limites de cuantizacion en modelos hibridos pequenos con thinking.
+No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset, ni si el modelo base utilizó RLHF/DPO, porque la model card del artefacto no lo detalla y no se ha proporcionado la del modelo original. La innovación técnica declarada es el propio formato QMF v1 y un runtime nativo en Rust (QML v0.9.0) con ejecución WGPU híbrida; el autor reporta 154/154 operaciones lineales/embedding residentes en GPU y 0 operaciones lineales en CPU sobre una RTX 4070 Laptop, con kv_cache en int8. No hay información sobre decodificación especulativa ni attention linear más allá de la naturaleza híbrida del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking, heredado del modelo base LFM3-1.7B.
-- Razonamiento matematico basico (el ejemplo de la model card es "Compute 17 * 24").
-- Soporte de cadenas de razonamiento con etiquetas think, con stripping de la traza para validar la respuesta final.
-- Capacidades hibridas propias de la arquitectura Liquid (no detalladas en la model card).
-- Ejecucion en GPU via WGPU con cache KV en int8.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni multilingues en la informacion disponible.
+- Generación de texto y conversación multi-turno (pipeline text-generation).
+- Razonamiento con trazas internas delimitadas por etiquetas think (el autor aplica stripping de dichas trazas para la validación de respuesta final).
+- Capacidad de razonamiento degradada según el nivel de compresión: el propio autor reporta que por debajo de 2.750 bpp las cadenas de pensamiento entran en bucles de repetición.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (idiomas no declarados).
+- Capacidades de visión o audio: no disponible.
+- Ejecución únicamente mediante el runtime nativo QML distribuido en GitHub Releases del autor; no es cargable con Transformers, llama.cpp ni Ollama.
 
 ## Casos de uso
 
-- Evaluacion de limites de cuantizacion: el repositorio sirve como banco de pruebas para medir como degrada la compresion agresiva (de 16 bpp a 2,5 bpp) el rendimiento de un modelo hibrido con razonamiento. Util para investigadores que estudian tecnicas de cuantizacion post-entrenamiento.
-- Despliegue en hardware muy limitado: la variante QMR-275 ocupa unos 565 MiB de VRAM para pesos, lo que permite ejecutar un modelo de 1,7B en GPUs integradas o portatiles modestas, a costa de una perdida de calidad significativa (ratio de perplejidad 1,978x frente a BF16).
-- Prototipado de runtimes alternativos: el runtime `qml-cli` en Rust con WGPU puede integrarse en aplicaciones nativas que necesiten inferencia sin dependencias de Python, util para herramientas de escritorio o sistemas embebidos.
-- Investigacion sobre bucles de repeticion: el autor documenta explicitamente que las variantes por debajo de 2,5 bpp entran en bucles de repeticion en las cadenas think (8 y 12 bucles respectivamente). Este material es util para estudiar el fenomeno en modelos con modo razonamiento.
-- Reproduccion de mediciones de calidad: el conjunto `titan-suite-v1` (12 tareas) y las metricas de perplejidad, acuerdo top-1 y coseno final permiten reproducir experimentos de compresion comparando variantes.
-- Pruebas de concepto de formatos propietarios: para equipos que evaluan formatos de pesos alternativos a GGUF o safetensors, el repositorio muestra un ejemplo completo de pipeline de conversion y ejecucion.
+- Investigación sobre compresión extrema de modelos híbridos: el artefacto sirve como referencia experimental para estudiar el límite práctico de cuantización (INT3 y QMR-275) en modelos de 1.7B con razonamiento, tal como documenta el autor en su ventana operativa.
+- Reproducción de las mediciones del autor: permite replicar el benchmark titan-suite-v1 y las métricas de perplexity ratio, acuerdo top-1 y similitud coseno final sobre una RTX 4070 Laptop u otro hardware compatible con WGPU.
+- Estudio de formatos de pesos alternativos: útil para analizar el diseño de QMF v1 frente a safetensors/GGUF en cuanto a tamaño efectivo (de 3.46 GB en BF16 a 704 MB en INT3 y 540 MB en QMR-250).
+- Evaluación de runtimes en Rust: el bundle permite probar el runtime QML v0.9.0, su gestión de kv_cache int8 y la política de residencia GPU (154/154 operaciones), como caso de estudio de ingeniería de inferencia.
+- Docencia y divulgación sobre cuantización: los datos publicados ilustran de forma cuantitativa el coste en calidad de bajar de 16 bpp a 2.5-3.26 bpp en un modelo pequeño con razonamiento.
+- Archivo y preservación de artefactos de investigación: el repositorio incluye SHA256SUMS.txt y RECOVERY_GENESIS.md para verificación de integridad, lo que lo hace adecuado como objeto de preservación más que como modelo operativo.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son mediciones internas del autor con `titan-suite-v1` (12 tareas), sobre NVIDIA GeForce RTX 4070 Laptop GPU, cache KV int8 y BOS `<|startoftext|>`:
+Resultados publicados por el autor en su runtime nativo (WGPU híbrido, RTX 4070 Laptop, kv_cache int8, 154/154 operaciones GPU, 0 operaciones CPU, BOS habilitado, stripping de etiquetas think para la validación final):
 
-| Artefacto | Tamano | bpp efectivos | VRAM pesos | titan-suite-v1 | Ratio perplejidad | Acuerdo top-1 | Coseno final |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Referencia BF16 | 3.458.425.926 B | 16,004 | 3.296,69 MiB | 9/12 (75,0%) | 1,000x (11,39) | 100,0% | 1,000 |
-| int3_hadamard.qmf | 704.368.568 B | 3,259 | 670,19 MiB | 5/12 (41,7%) | 1,293x | 77,2% | 0,916 |
-| qmr-275.qmf | 594.266.330 B | 2,750 | 565,19 MiB | 3/12 (25,0%) | 1,978x | 61,4% | 0,835 |
-| qmr-250.qmf | 540.240.386 B | 2,500 | 513,66 MiB | 2/12 (16,7%) | 3,231x | 53,2% | 0,744 |
+| Artefacto | Método / política | Tamaño completo | bpp efectivos | VRAM de pesos | titan-suite-v1 | Perplexity ratio | Acuerdo top-1 | Coseno final |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Referencia (BF16) | Baseline sin comprimir | 3.458.425.926 B | 16.004 bpp | 3296.69 MiB | 9/12 (75,0%) | 1.000x (11,39) | 100,0% | 1.000 |
+| int3_hadamard.qmf | INT3 convencional (calibración BOS) | 704.368.568 B | 3.259 bpp | 670.19 MiB | 5/12 (41,7%) | 1.293x | 77,2% | 0.916 |
+| qmr-275.qmf | QMR-275 propietario (híbrido Liquid protegido) | 594.266.330 B | 2.750 bpp | 565.19 MiB | 3/12 (25,0%) | 1.978x | 61,4% | 0.835 |
+| qmr-250.qmf | QMR-250 propietario (híbrido Liquid protegido) | 540.240.386 B | 2.500 bpp | 513.66 MiB | 2/12 (16,7%) | 3.231x | 53,2% | 0.744 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+El autor indica además que evaluó QMR-225 (2.250 bpp, ratio de perplexity 6.097x, 0/12, 8 bucles de repetición) y QMR-200-v2 (2.000 bpp, ratio 12.535x, 0/12, 12 bucles de repetición) y decidió no distribuirlos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 565 MiB (QMR-275), 514 MiB (QMR-250), 670 MiB (INT3 Hadamard) solo para pesos; hay que sumar cache KV y activaciones.
-- GPU recomendadas: el autor ha validado en NVIDIA GeForce RTX 4070 Laptop GPU; el runtime usa WGPU, por lo que en teoria soporta cualquier GPU compatible con Vulkan, Metal o DX12.
-- Cabe en GPU consumer practicamente cualquiera: portatiles con RTX 4050/4060, GPUs integradas modernas e incluso iGPUs con suficiente memoria compartida.
-- Opciones de despliegue: exclusivamente `qml-cli` (runtime propio en Rust). No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato QMF es propietario.
-- Latencia y throughput: no disponibles. El autor solo reporta que las 154 operaciones lineales y de embedding son GPU-resident con 0 fallback a CPU.
+- VRAM de pesos: 3296.69 MiB en BF16, 670.19 MiB en INT3, 565.19 MiB en QMR-275 y 513.66 MiB en QMR-250, según las mediciones del autor.
+- GPU de referencia del autor: NVIDIA GeForce RTX 4070 Laptop GPU, con runtime WGPU híbrido y kv_cache int8.
+- Cabe en GPU de consumo: sí, los artefactos comprimidos (≈0.5-0.7 GB de pesos) caben en GPUs de consumo con 8 GB o más; el BF16 requiere unos 3.3 GB solo para pesos.
+- GPUs recomendadas: no hay recomendaciones oficiales más allá de la RTX 4070 Laptop usada en las mediciones; para BF16 conviene una GPU con al menos 8 GB de VRAM.
+- Opciones de despliegue: exclusivamente el runtime nativo QML (distribución estable vía GitHub Releases del autor). No compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; el autor no publica métricas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-QMF (este) | 1,7B | no disponible | QMF v1 (2,5-3,26 bpp) | LFM Open v1.0 (umbral 10 M USD) | QMF propietario |
-| LiquidAI/LFM3-1.7B (base) | 1,7B | no disponible | BF16 original | LFM Open v1.0 | safetensors |
-| Alternativas GGUF de 1,7B (p. ej. Qwen2.5-1.5B-Instruct) | ~1,5-1,7B | 32K (Qwen2.5) | GGUF Q4_K_M, Q5_K_M, etc. | Apache 2.0 (Qwen2.5) | GGUF estandar |
+| ShamelesAbyss/LFM3-1.7B-QMF | 1.7B (base) | no disponible | QMF v1 (runtime propio) | LFM Open License v1.0 | Hugging Face, 15 descargas |
+| LiquidAI/LFM3-1.7B (base) | 1.7B | no disponible | safetensors (presumiblemente) | LFM Open License v1.0 | Hugging Face (modelo original) |
+| Cuantizaciones GGUF de modelos 1-2B (p. ej. Q4_K_M) | ~1-2B | según modelo base | GGUF | según modelo base | Amplia, ecosistema llama.cpp/Ollama |
 
-La comparativa con modelos de la misma categoria es limitada porque la model card no aporta contexto, idiomas ni benchmarks estandar. Frente a una cuantizacion GGUF convencional de un modelo de tamano similar, la ventaja de QMF es el menor tamano absoluto (540-594 MB frente a ~1 GB tipico en Q4), pero la desventaja es la perdida de calidad medida (ratio de perplejidad 1,98x-3,23x) y el encierro al runtime `qml-cli`. No hay datos para comparar rendimiento real en tareas estandar.
+La comparación con alternativas estándar es desfavorable en interoperabilidad: frente a una cuantización GGUF Q4 (≈4.5 bpp efectivos) que se ejecuta en llama.cpp, Ollama y la mayoría de stacks, el artefacto QMF exige un runtime propietario y, en sus variantes más comprimidas, presenta una degradación de calidad notablemente mayor según los propios datos del autor. No se dispone de comparativas de rendimiento con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad severa: la variante QMR-250 solo acierta 2 de 12 tareas del suite interno (16,7%) y multiplica por 3,23 la perplejidad respecto a BF16. No es apta para uso en produccion que requiera fiabilidad.
-- Bucles de repeticion documentados: por debajo de 2,5 bpp las cadenas de razonamiento entran en bucles (8 y 12 repeticiones en QMR-225 y QMR-200-v2), motivo por el que el autor no las distribuye.
-- Encierro tecnologico: el formato QMF solo se ejecuta con `qml-cli`, un runtime propietario en Rust. No hay soporte en ecosistemas estandar (vLLM, llama.cpp, Ollama, TGI, transformers).
-- Licencia restrictiva: LFM Open License v1.0 impone condiciones, incluido un umbral de 10 millones de dolares de ingresos anuales para uso comercial. Hay que revisar `LICENSE` y `ATTRIBUTION.md` antes de cualquier despliegue.
-- Riesgo de alucinacion: no se documenta ninguna evaluacion de factualidad ni de sesgos. Al ser una cuantizacion agresiva de un modelo de 1,7B, el riesgo es alto y no cuantificado.
-- Idiomas: no disponibles en la informacion proporcionada. No se puede asumir soporte multilingue.
-- Repositorio sin traccion: cero descargas y cero likes; sin pipeline declarado; creado y actualizado el mismo dia (7 de diciembre de 2026). No hay evidencia de uso independiente ni validacion externa de las mediciones.
-- El autor no aporta benchmarks estandar, por lo que no se puede comparar con el modelo base en tareas de referencia.
-- El nombre "Quantum Morph" y las etiquetas "Project Chimera" son branding del autor; no implican computacion cuantica real.
+- No es un modelo nuevo ni un ajuste fino: es una cuantización en formato propietario; no debe presentarse como un modelo con capacidades adicionales.
+- No es cargable con Transformers, llama.cpp, Ollama, vLLM ni TGI; requiere el runtime QML del autor.
+- Degradación severa de calidad: perplexity ratio de 1.293x (INT3) a 3.231x (QMR-250) y acuerdo top-1 de 77,2% a 53,2% frente a BF16.
+- Bucles de repetición documentados en las cadenas de razonamiento por debajo de 2.750 bpp (8 bucles en QMR-225, 12 en QMR-200-v2), motivo por el que esos artefactos no se distribuyen.
+- Riesgo de alucinación: no cuantificado por el autor, pero esperable dado el nivel de compresión y la degradación de perplexity.
+- Idiomas soportados no declarados; no se puede garantizar calidad multilingüe.
+- Licencia LFM Open License v1.0 con umbral de 10 M USD de ingresos anuales para uso comercial; es responsabilidad del usuario revisar LICENSE y ATTRIBUTION.md.
+- El autor advierte que la model card conserva mediciones históricas y que la revisión de metadatos del 2026-12-10 no reclama nuevos resultados de calidad, throughput ni compatibilidad.
+- El repositorio incluye instrucciones de recuperación (RECOVERY_GENESIS.md) y verificación de integridad (SHA256SUMS.txt), lo que sugiere limitaciones de recuperación y portabilidad del formato.
+- Bajo interés de la comunidad (15 descargas, 0 likes) y ausencia de benchmarks estándar publicados; no hay validación independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ShamelesAbyss/LFM3-1.7B-QMF
+- Repositorio en Hugging Face: https://huggingface.co/ShamelesAbyss/LFM3-1.7B-QMF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Licencia LFM Open v1.0: incluida en el repositorio como `LICENSE` (enlace directo no disponible en la informacion proporcionada)
-- Atribucion: incluida en el repositorio como `ATTRIBUTION.md` (enlace directo no disponible en la informacion proporcionada)
-- Paper, blog o repositorio del runtime `qml-cli`: no disponible en la informacion proporcionada
-- Demos: no disponibles
+- Commit del modelo base referenciado: f382538cba9c99c6706a608e91c567c7b530b751
+- Licencia LFM Open License v1.0: LICENSE (incluido en el repositorio)
+- Atribución: ATTRIBUTION.md (incluido en el repositorio)
+- Guía de recuperación: RECOVERY_GENESIS.md (incluido en el repositorio)
+- Manifiesto de checksums: SHA256SUMS.txt (incluido en el repositorio)
+- Runtime QML: sección GitHub Releases del repositorio del autor (enlace directo no disponible)

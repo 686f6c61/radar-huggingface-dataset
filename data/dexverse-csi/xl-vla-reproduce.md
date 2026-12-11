@@ -2,96 +2,85 @@
 
 ## Resumen
 
-XL-VLA reproduce es un artefacto de investigacion publicado por Dexverse-CSI que implementa, sobre el simulador DexVerse, el espacio latente de acciones compartido entre manos ("cross-hand latent action space") propuesto en el articulo XL-VLA (arXiv:2603.10158). No se trata de un modelo de lenguaje, sino de una politica de robotica (diffusion policy) entrenada para manipulacion diestra con cuatro manos de cinco dedos: shadow, inspire, sharpa y wuji, todas ellas manos derechas con muneca flotante. El repositorio contiene dos componentes: un espacio latente compartido de 32 dimensiones con codificadores y decodificadores por mano, y una diffusion policy multitarea entrenada directamente en ese espacio latente.
+XL-VLA reproduce es un artefacto de investigacion publicado por Dexverse-CSI que reproduce, sobre el simulador DexVerse, el espacio latente de acciones compartido entre manos (cross-hand latent action space) propuesto en el articulo XL-VLA (arXiv:2603.10158). El objetivo es entrenar una unica politica de manipulacion diestra capaz de controlar cuatro manos roboticas de cinco dedos distintas (shadow, inspire, sharpa y wuji) sin necesidad de un modelo por efector: las articulaciones de los dedos se proyectan a un espacio latente compartido de 32 dimensiones y la muneca se expresa en un sistema de coordenadas estandar independiente de la mano.
 
-El objetivo tecnico es la generalizacion entre morfologias ("cross-embodiment"): en lugar de aprender una politica por cada mano, el modelo aprende a actuar en un espacio de acciones abstracto y comun, de forma que la misma politica puede ejecutarse sobre distintas manos traduciendo el vector latente a las articulaciones concretas de cada una. La accion de la politica se define como un vector de 41 dimensiones: 9 para la pose estandar de muneca (xyz mas rot6d) y 32 para el latente de dedos. En ejecucion, el latente se decodifica a las articulaciones de la mano correspondiente y la muneca se resuelve por cinematica inversa con correccion PoE.
+El repositorio contiene dos piezas: los autoencoders por mano (`latent/`), que aprenden el mapeo entre articulaciones reales y el vector latente compartido, y una Diffusion Policy multitarea (`DP/`) entrenada directamente en ese espacio latente. La accion de la politica es un vector de 41 dimensiones formado por 9 valores de muneca estandar (posicion xyz mas rotacion en rot6d) y 32 dimensiones de latente de dedos. En ejecucion, el latente se decodifica con el decodificador de la mano concreta y la muneca se resuelve por cinematica inversa con correccion PoE.
 
-El modelo es relevante como referencia reproducible para investigadores que trabajan en politicas de manipulacion multitarea y transferencia entre manos, y como ejemplo de separacion entre espacio de accion abstracto y morfologia fisica. Su alcance es acotado: cubre cuatro tareas de una sola mano en simulacion, no incluye pesos de un VLA completo ni capacidades de vision-lenguaje-accion de proposito general, y no declara idiomas ni benchmarks de lenguaje.
+Es relevante porque aborda uno de los cuellos de botella practicos de la robotica de manipulacion diestra: la fragmentacion del hardware. Al desacoplar la politica del efector mediante un cuello de botella latente, el mismo checkpoint puede desplegarse sobre manos morfologicamente distintas. El repositorio ocupa 16,8 GB, usa licencia MIT y esta etiquetado como pipeline de robotica, aunque no declara idiomas ni parametros de un modelo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion policy sobre espacio latente de acciones compartido entre manos; codificadores y decodificadores por mano (latente de 32 dimensiones) y correccion de muneca por tarea |
+| Arquitectura | Diffusion Policy sobre espacio latente de acciones; autoencoders por mano para dedos y cinematica inversa PoE para muneca |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; la politica opera sobre observaciones por paso) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robotica, sin interfaz de lenguaje) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | no disponible (modelo de robotica, sin interfaz de lenguaje natural) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 2,2 GB |
-| Entradas del modelo | observaciones del simulador DexVerse (no detalladas en la model card) |
-| Espacio de accion | 41 dimensiones: 9 de muneca estandar (xyz + rot6d) + 32 de latente de dedos |
-| Manos soportadas | shadow, inspire, sharpa, wuji (cinco dedos, mano derecha, muneca flotante) |
-| Tareas entrenadas | Dexverse-GraspBleach-v0, Dexverse-GraspPan-v0, Dexverse-GraspKettle-v0, Dexverse-FunctionalHammerStrike-v0 |
-| Pipeline declarado | robotics |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina dos piezas. La primera es un espacio latente de acciones compartido entre manos: cada mano dispone de un codificador `E_h` que proyecta sus articulaciones de dedos a un vector latente de 32 dimensiones, y de un decodificador `D_h` que realiza la operacion inversa. La muneca se excluye de ese latente y se representa en un sistema de coordenadas estandar independiente de la mano (9 dimensiones: posicion xyz mas rotacion en representacion rot6d), de modo que la accion completa de la politica es la concatenacion de muneca estandar y latente de dedos. La segunda pieza es una diffusion policy multitarea entrenada en ese espacio latente, que genera acciones denoising sobre el vector de 41 dimensiones.
+La arquitectura combina dos componentes. Por un lado, un conjunto de pares codificador-decodificador `E_h` / `D_h`, uno por cada mano de cinco dedos, que comprimen las articulaciones de los dedos a un latente de 32 dimensiones comun a todas las manos. Por otro, una Diffusion Policy multitarea que genera acciones en ese espacio latente de 41 dimensiones (9 de muneca estandar mas 32 de dedos). La muneca se normaliza a un marco independiente del efector mediante una correccion por tarea, y en tiempo de ejecucion se traduce a las articulaciones reales de cada mano con cinematica inversa y correccion PoE.
 
-En ejecucion, el vector latente se decodifica con `D_h` a las articulaciones de la mano objetivo y la muneca se resuelve mediante cinematica inversa con correccion PoE (producto de exponenciales) para obtener las articulaciones de muneca de esa mano concreta. El entrenamiento se realiza en el simulador DexVerse sobre cuatro tareas de una sola mano y cuatro morfologias de mano, todas derechas y con muneca flotante. La model card no especifica el numero de trayectorias de demostracion, el numero de pasos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO, por lo que esos datos deben considerarse no disponibles. El codigo se distribuye en la rama `dexverse` del repositorio DexLatent, dentro del paquete `dexverse_xlvla/`, sin modificar el paquete original `HandLatent/`.
+El entrenamiento se realiza en el simulador DexVerse sobre cuatro tareas de una sola mano: `Dexverse-GraspBleach-v0`, `Dexverse-GraspPan-v0`, `Dexverse-GraspKettle-v0` y `Dexverse-FunctionalHammerStrike-v0`, con cuatro manos (shadow, inspire, sharpa y wuji, todas derechas y con muneca flotante). La model card no especifica el numero de demostraciones, tokens de entrenamiento ni si se empleo RLHF o ajuste por preferencias; esos datos figuran como no disponibles. La innovacion tecnica central es el cuello de botella latente compartido, que fuerza a las distintas morfologias a alinearse en un mismo espacio de accion y permite reutilizar la politica entre efectores.
 
 ## Capacidades
 
-- Manipulacion diestra en simulacion: ejecucion de politicas de diffusion para agarre y uso de herramientas con manos de cinco dedos.
-- Generalizacion entre morfologias: una misma politica en espacio latente compartido se traduce a cuatro manos distintas (shadow, inspire, sharpa, wuji) mediante los decodificadores por mano.
-- Multitarea: una unica diffusion policy entrenada sobre cuatro tareas (GraspBleach, GraspPan, GraspKettle, FunctionalHammerStrike).
-- Control de muneca en coordenadas estandar: representacion independiente de la mano con resolucion por IK y correccion PoE.
-- Reproducibilidad de un metodo publicado: implementacion de referencia del espacio latente de manos de XL-VLA sobre DexVerse.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso basado en lenguaje.
-- No dispone de capacidades multilingues ni de procesamiento de lenguaje natural.
-- No dispone de modo de razonamiento (thinking mode), vision general ni audio.
+- Generacion de trayectorias de accion para manipulacion diestra en simulacion, condicionadas a observaciones de la tarea.
+- Control de cuatro morfologias de mano distintas (shadow, inspire, sharpa, wuji) con un unico espacio latente.
+- Ejecucion multitarea sobre cuatro tareas de grasping y uso funcional de herramientas.
+- Aprendizaje por imitacion mediante Diffusion Policy, adecuado para modelar distribuciones multimodales de acciones.
+- Transferencia cross-embodiment a nivel de politica: el mismo checkpoint se decodifica con el decodificador de cada mano.
+- No soporta tool calling, function calling, agentes de lenguaje, vision semantica ni capacidades multilingues: es un modelo de politica robotica, no un modelo de lenguaje.
+- No dispone de modo de razonamiento explicito ni de etiquetas think.
 
 ## Casos de uso
 
-- Investigacion en transferencia entre manos: usar el espacio latente compartido para entrenar una politica en una mano y evaluar su traslado a otra morfologia sin reentrenar desde cero, aprovechando que la accion se descompone en latente de dedos y muneca estandar.
-- Reproduccion de resultados de XL-VLA: comparar el comportamiento del espacio latente de 32 dimensiones sobre las cuatro tareas de DexVerse con los resultados del articulo original, sirviendo como base de verificacion experimental.
-- Desarrollo de politicas multitarea en simulacion: reutilizar la diffusion policy como linea base para tareas de agarre y uso de herramientas con manos antropomorficas de cinco dedos.
-- Prototipado de pipelines de robotica antes del despliegue fisico: validar la descomposicion accion latente mas IK de muneca en el simulador antes de portar el esquema a un robot real con una de las cuatro manos soportadas.
-- Estudio de abstracciones de accion: analizar como varia el latente de 32 dimensiones entre manos y tareas, y que dimensiones capturan sinergias de dedos, usando los codificadores y decodificadores incluidos en `latent/`.
-- Benchmark interno de diffusion policies: emplear las cuatro tareas de DexVerse como conjunto de evaluacion estandarizado para comparar nuevas politicas frente a esta implementacion de referencia.
-- Docencia y formacion: utilizar el repositorio como ejemplo completo de espacio de accion compartido, decodificacion por mano e integracion con cinematica inversa en un simulador de manipulacion.
+- Investigacion en transferencia cross-embodiment: usar el espacio latente compartido para entrenar una politica en una mano y desplegarla en otra sin reentrenar desde cero, aprovechando los decodificadores por mano incluidos en `latent/`.
+- Benchmarking de manipulacion diestra en simulacion: reproducir las cuatro tareas de DexVerse (`GraspBleach`, `GraspPan`, `GraspKettle`, `FunctionalHammerStrike`) como linea base comparable frente a politicas especificas por efector.
+- Desarrollo de pipelines de imitation learning: emplear la Diffusion Policy multitarea como referencia para evaluar tecnicas de diffusion en espacios de accion de baja dimension (41 dimensiones).
+- Prototipado de control de muneca flotante: reutilizar la capa de cinematica inversa con correccion PoE para integrar el modelo en otros simuladores o en un lazo de control real con la misma convencion de muneca.
+- Estudio de cuellos de botella latentes: analizar como afecta la dimensionalidad del latente (32) a la fidelidad de reconstruccion de dedos y a la tasa de exito por tarea.
+- Docencia y divulgacion en robotica: el repositorio MIT con estructura clara (`latent/` y `DP/`) sirve como material reproducible para explicar espacios de accion compartidos y diffusion policies.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de exito por tarea, numeros de episodios de evaluacion ni comparaciones cuantitativas con el articulo original u otras politicas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de exito, numeros de episodios ni comparaciones cuantitativas con otras politicas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 2,2 GB en disco, pero la model card no desglosa el tamano de los pesos de la diffusion policy ni de los codificadores y decodificadores por mano.
-- GPU recomendadas: no disponible. Al tratarse de una diffusion policy de manipulacion en simulacion, el cuello de botella probable es la simulacion fisica de DexVerse, no la inferencia de la red; la model card no aporta requisitos de GPU.
-- Compatibilidad con GPU de consumo: no disponible, aunque el tamano del repositorio (2,2 GB) sugiere que los pesos caben con holgura en GPUs de consumo; no se confirma en la documentacion.
-- Opciones de despliegue: no disponible. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a una politica de robotica; el uso previsto es mediante el paquete `dexverse_xlvla/` del repositorio DexLatent junto con el simulador DexVerse.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (16,8 GB) incluye pesos en safetensors de los autoencoders y la Diffusion Policy, pero no se desglosa por componente.
+- GPU recomendadas: no disponible. Por el tipo de carga (diffusion policy de baja dimension y autoencoders), es previsible que quepa en GPU de consumo, pero no hay datos oficiales que lo confirmen.
+- Compatibilidad con GPU de consumo: no confirmada por el autor.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el despliegue previsto es mediante el paquete `dexverse_xlvla/` del repositorio DexLatent (rama `dexverse`) sobre el simulador DexVerse.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| XL-VLA reproduce (Dexverse-CSI) | Diffusion policy con espacio latente de manos compartido | no disponible | no aplica | MIT | Pesos safetensors en Hugging Face, codigo en DexLatent (rama `dexverse`) |
-| XL-VLA (original, arXiv:2603.10158) | Metodo VLA con espacio latente de acciones entre manos | no disponible en la informacion proporcionada | no disponible | no disponible | Articulo en arXiv; pesos y codigo no confirmados en la informacion disponible |
-| Diffusion Policy (linea base estandar) | Politica de diffusion para manipulacion | no disponible | no aplica | no disponible | Implementaciones publicas habituales; no verificadas en esta busqueda |
+| XL-VLA reproduce (este) | no disponible | no disponible | Diffusion Policy en latente compartido entre 4 manos | MIT | Hugging Face, 0 descargas |
+| XL-VLA original (arXiv:2603.10158) | no disponible | no disponible | Espacio latente de acciones compartido entre manos | no disponible | Articulo; codigo base en DexLatent |
+| Diffusion Policy estandar (por efector) | no disponible | no disponible | Politica especifica por morfologia | variable | Multiples implementaciones publicas |
 
-La comparacion cuantitativa con alternativas no esta disponible: no hay datos de rendimiento de esta reproduccion ni del metodo original en la informacion proporcionada.
+La comparacion cuantitativa con alternativas no esta disponible: la model card no aporta metricas ni referencias de rendimiento frente a politicas especificas por mano.
 
 ## Limitaciones y advertencias
 
-- Alcance restringido a simulacion: todas las tareas se ejecutan en DexVerse; no se documenta validacion en robots fisicos ni transferencia sim-a-real.
-- Cobertura limitada de morfologias: solo cuatro manos derechas de cinco dedos con muneca flotante; no se contemplan manos izquierdas, configuraciones con muneca fija ni manos de distinto numero de dedos.
-- Una sola mano por tarea: las cuatro tareas son de una mano; no hay evidencia de manipulacion bimanual.
-- Sin datos de rendimiento: la ausencia de tasas de exito y de comparaciones con el articulo original impide evaluar la fidelidad de la reproduccion.
-- Sin informacion de sesgos: al no ser un modelo de lenguaje, no aplican sesgos linguisticos, pero tampoco se documentan sesgos de politica (por ejemplo, dependencia de la distribucion de demostraciones).
-- Riesgo de sobreajuste a las tareas y al simulador: al ser una diffusion policy multitarea entrenada sobre cuatro tareas concretas, es previsible un comportamiento degradado fuera de esa distribucion; no se cuantifica.
-- Idiomas: no aplica; el modelo no procesa texto.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero la licencia cubre los artefactos publicados, no necesariamente las dependencias del simulador DexVerse ni el codigo de terceros, cuyas condiciones deben verificarse por separado.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validacion externa por parte de la comunidad.
-- Dependencia de codigo externo: el uso requiere la rama `dexverse` del repositorio DexLatent y el simulador DexVerse, lo que anade requisitos de instalacion no detallados en la model card.
+- Ambito restringido a simulacion: todas las tareas pertenecen a DexVerse y no se documenta validacion en hardware real.
+- Solo manos derechas con muneca flotante; no cubre manos izquierdas, configuraciones bimanuales ni munecas fijas.
+- Solo cuatro tareas de grasping y una de uso de herramienta; la generalizacion a objetos o tareas nuevas no esta evaluada.
+- Sin datos de sesgos, alucinacion o robustez: al ser una politica robotica, el riesgo relevante es el fallo de ejecucion fisica, no la generacion de texto.
+- Sin metricas publicadas de exito, lo que impide juzgar su calidad frente a alternativas.
+- Licencia MIT permite uso comercial, pero el modelo depende del simulador DexVerse y del codigo DexLatent para funcionar; conviene revisar las licencias de esas dependencias.
+- Repositorio con 0 descargas y 1 like: no hay evidencia de uso comunitario ni de mantenimiento continuado.
+- El idioma de la documentacion es coreano; no hay version en castellano ni en ingles en la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Dexverse-CSI/xl-vla-reproduce
 - Articulo XL-VLA: https://arxiv.org/abs/2603.10158
-- Codigo (repositorio DexLatent, rama `dexverse`, paquete `dexverse_xlvla/`): https://github.com/EmptyBlueBox/DexLatent
+- Codigo DexLatent (rama `dexverse`, paquete `dexverse_xlvla/`): https://github.com/EmptyBlueBox/DexLatent

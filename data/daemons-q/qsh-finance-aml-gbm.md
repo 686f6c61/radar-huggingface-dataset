@@ -2,103 +2,120 @@
 
 ## Resumen
 
-El modelo `Daemons-Q/qsh-finance-aml-gbm` es un clasificador tabular para detección de lavado de dinero (AML) basado en gradient boosting (XGBoost) con características de grafo preprocesadas (Graph Feature Preprocessing, GFP). Ha sido desarrollado por Daemons-Q como parte del proyecto [QSMPC-QKD-QHE-AI-Hybrid](https://github.com/thedaemon-wizard/QSMPC-QKD-QHE-AI-Hybrid), una demostración de orquestación cuántica segura que combina computación multiparte, distribución de claves cuánticas y cifrado homomórfico. Este modelo concreto es la versión en texto plano para el caso de uso `finance_aml`; el camino cifrado utiliza un estudiante destilado, no este modelo.
+qsh-finance-aml-gbm es un modelo de clasificación tabular para detección de blanqueo de capitales (AML, anti-money laundering) publicado por Daemons-Q como parte del proyecto de demostración QSMPC-QKD-QHE-AI-Hybrid, una orquestación de seguridad post-cuántica. El modelo combina 114 características de entrada —32 atributos propios de cada transacción y de sus cuentas, 79 características de grafo por transacción (fan-in, fan-out, estadísticas de vértice y scatter-gather al estilo del Graph Feature Preprocessor de IBM) y 3 recuentos de pares— alimentando un clasificador XGBoost. Se distribuye en formato ONNX para inferencia en onnxruntime-web.
 
-El modelo se publica en formato ONNX, lo que permite su ejecución en navegador mediante ONNX Runtime Web, y es stateless en inferencia, lo que lo hace adecuado para entornos ligeros. Sin embargo, su rendimiento en la métrica objetivo (F1 de la clase minoritaria) es notablemente inferior a los baselines publicados en la literatura, y el propio autor lo presenta como una prueba de concepto de investigación, no como un sistema de producción. La arquitectura combina agregados escalares por cuenta con un clasificador XGBoost, en contraste con el GFP original de IBM que calcula patrones de subgrafo por transacción.
+El modelo resuelve un problema de clasificación binaria con un desbalance extremo: solo el 0,102 % de las transacciones del conjunto de test son positivas (2.321 de 1.523.504). Sobre un split temporal 56/14/30, alcanza un F1 de clase minoritaria de 0,6161, un AUPRC de 0,6428 frente a una línea base de 0,0015, y un AUROC de 0,9732. El entrenamiento se realizó sobre 2.843.872 transacciones y la evaluación sobre 1.523.504, con un tiempo de ejecución de 557,4 segundos.
 
-## Especificaciones técnicas
+Es relevante ahora porque se publica junto a una comparación explícita con las líneas base del estado del arte en el corpus IBM AMLworld HI-Small, incluyendo el techo publicado de ExSTraQt (0,789) y la referencia de GFP+XGBoost (0,6323). El modelo incluye además un mapa de calibración Platt ajustado sobre el split de validación, con métricas de Brier y log-loss reportadas antes y después de la calibración.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gradient boosting (XGBoost) con características de grafo preprocesadas (GFP) |
+| Arquitectura | Gradient boosting (XGBoost) sobre 114 características tabulares y de grafo |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular) |
-| Tipos de cuantizacion | no disponible (formato ONNX, cuantificable pero no documentado) |
-| Idiomas soportados | no aplica (modelo tabular) |
+| Longitud de contexto | no aplica (clasificación tabular por transacción) |
+| Tipos de cuantizacion | no disponible (pesos exportados a ONNX, presumiblemente float32) |
+| Idiomas soportados | no disponible (modelo tabular, sin procesamiento de lenguaje) |
 | Licencia | CDLA-Sharing-1.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un preprocesador de características de grafo (GFP) con un clasificador XGBoost. El GFP calcula agregados escalares por cuenta (por ejemplo, grado, fan-in/fan-out, diversidad bancaria, ráfagas de transacciones) en lugar de los patrones de subgrafo por transacción que emplea el GFP original de IBM. Esta diferencia arquitectónica es la causa declarada del bajo rendimiento en la clase minoritaria, no un problema de ajuste de hiperparámetros. El GFP original de IBM se distribuye en `snapml` bajo licencia propietaria, por lo que este proyecto lo reimplementa con agregados por cuenta.
+El modelo no es una red neuronal transformer sino un ensamblado de gradient boosting (XGBoost) que opera sobre un vector de 114 características por transacción. De ellas, 32 corresponden a atributos de la transacción y agregados causales por cuenta (11 de ellos calculados de forma causal), 79 son características de grafo por transacción calculadas en lotes de 2.048 y con un retardo máximo de 17 minutos respecto a la transacción, y 3 son recuentos de pares. No se realiza enumeración de ciclos. Las características de grafo siguen el estilo del Graph Feature Preprocessor de IBM pero son propias del proyecto, no las de IBM.
 
-El entrenamiento se realizó sobre el dataset IBM AMLworld HI-Small, que contiene 5 millones de transacciones y 515.000 cuentas, con aproximadamente una transacción de lavado por cada 981. Es un dataset sintético generado por IBM con un modelo multiagente de mundo virtual, calibrado para reflejar estadísticas reales de transacciones. La evaluación es estrictamente inductiva y con división temporal: cada fila solo ve aristas anteriores a ella en el tiempo. El bloque estructural (cierre de ciclos, scatter-gather, diversidad bancaria, ráfagas) se ajusta en la ventana de entrenamiento, mientras que los agregados por cuenta son causales. No se aplicaron técnicas de RLHF o DPO al ser un modelo tabular.
+El entrenamiento utiliza un split temporal 56/14/30 (ajuste, validación y test) sin lectura de datos más allá del horizonte de cada transacción. El conjunto de ajuste contiene 2.843.872 transacciones, el de validación 710.969 (801 positivas) y el de test 1.523.504 (2.321 positivas). El umbral de decisión es 0,745127. Se ajustó un mapa de calibración Platt sobre la validación con parámetros a = -0,650727 y b = 1,504235, que reduce el log-loss de 0,00475425 a 0,00449744 a costa de aumentar el Brier score de 0,00077072 a 0,00082539. El modelo se distribuye como modelo en texto plano: ningún camino de código lo evalúa bajo cifrado.
 
 ## Capacidades
 
-- Clasificación binaria de transacciones financieras para detectar posibles casos de lavado de dinero (clase minoritaria).
-- Inferencia stateless: cada predicción es independiente, sin estado entre llamadas, lo que facilita el despliegue en entornos sin memoria persistente.
-- Ejecución en navegador gracias al formato ONNX y a la compatibilidad con ONNX Runtime Web.
-- Integración con pipelines de privacidad: forma parte de un sistema que combina cifrado homomórfico y computación multiparte, aunque este modelo concreto opera en texto plano.
-- No soporta generación de texto, tool calling, agentes ni capacidades multimodales; su alcance es exclusivamente tabular.
+- Clasificación binaria de transacciones financieras como sospechosas o no de blanqueo de capitales.
+- Cálculo implícito de características de grafo por transacción (fan-in, fan-out, estadísticas de vértice, scatter-gather) en lotes de 2.048.
+- Agregados causales por cuenta (11 características) sin fuga de información futura.
+- Recuentos de pares como señal estructural adicional.
+- Inferencia en navegador mediante onnxruntime-web.
+- Salida de probabilidad calibrada mediante mapa Platt, con umbral de decisión configurable.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un clasificador tabular, no un modelo generativo.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Demostración de clasificación AML en navegador: al ser ONNX y stateless, puede integrarse en una página web para clasificar transacciones en tiempo real sin necesidad de servidor dedicado, útil para prototipos y demos interactivas.
-- Comparación entre modelo en texto plano y modelo cifrado: dentro del proyecto QSMPC-QKD-QHE-AI-Hybrid, este modelo sirve como referencia para evaluar la degradación de rendimiento del estudiante destilado que opera bajo cifrado homomórfico.
-- Investigación sobre características de grafo en detección de AML: permite estudiar el impacto de usar agregados por cuenta frente a patrones de subgrafo por transacción, y sirve como punto de partida para reimplementar el GFP de IBM sin dependencias propietarias.
-- Enseñanza y formación: como ejemplo de pipeline completo (preprocesado de grafos + XGBoost + exportación ONNX) en un problema de clasificación desequilibrada, con código disponible en el repositorio.
-- Benchmarking de rendimiento en hardware modesto: al ser un modelo ligero (boosting, sin redes neuronales), puede ejecutarse en CPU de gama baja o incluso en dispositivos móviles, permitiendo medir latencias y throughput en entornos restringidos.
-- Prototipo de sistema de detección de fraude con requisitos de privacidad: aunque no es apto para producción, sirve como base para experimentar con técnicas de preservación de privacidad (cifrado, computación multiparte) aplicadas a modelos tabulares.
+- Monitorización de transacciones en tiempo casi real: el modelo puntúa cada transacción con un retardo máximo de 17 minutos y un throughput medido de 557,4 segundos para 1,5 millones de transacciones de test, adecuado para pipelines de scoring por lotes en entidades financieras.
+- Detección de redes de blanqueo mediante características de grafo: los 79 atributos estructurales capturan fan-in, fan-out y patrones de dispersión que revelan cuentas mula y cadenas de transferencia, sin necesidad de enumerar ciclos.
+- Priorización de alertas en equipos de cumplimiento: con un umbral de decisión de 0,745 y una probabilidad calibrada, el equipo puede ordenar las alertas por riesgo esperado y reducir falsos positivos frente a reglas heurísticas.
+- Despliegue en el navegador para demos y auditorías: al estar en ONNX y usar onnxruntime-web, permite ejecutar la inferencia en cliente sin enviar datos sensibles a un servidor, útil en entornos de demostración de privacidad.
+- Evaluación comparativa de características de grafo: sirve como referencia reproducible para medir el impacto de features estructurales frente a líneas base como GFP+XGBoost en el corpus HI-Small.
+- Investigación en detección de fraude con desbalance extremo: el modelo documenta métricas de AUPRC, F1 de clase minoritaria, Brier y log-loss con calibración, lo que facilita la comparación metodológica con otros trabajos.
+- Integración en sistemas de scoring batch nocturno: el modelo puede ejecutarse sobre lotes de 2.048 transacciones, alineado con la ventana usada en el cálculo de características.
 
 ## Benchmarks y rendimiento
 
-El autor reporta las siguientes métricas medidas sobre el split descrito (n_train = 3.554.841, n_test = 1.523.504):
-
 | Metrica | Valor |
 |---|---|
-| Accuracy | 0.9983 |
-| AUPRC | 0.1233 |
-| AUPRC (baseline aleatorio) | 0.0015 |
-| AUROC | 0.9526 |
-| F1 clase minoritaria | 0.1519 |
-| Umbral de decision | 0.3869 |
-| Tasa de positivos | 0.0010 |
-| Tiempo de entrenamiento (wall clock) | 96.6 s |
+| Accuracy | 0,9991335762820446 |
+| AUPRC | 0,6428339350667854 |
+| AUPRC baseline | 0,0015234617040716665 |
+| AUROC | 0,9732365980304583 |
+| F1 clase minoritaria | 0,6160558464223386 |
+| Umbral de decision | 0,745127 |
+| n features | 114 |
+| n train | 2.843.872 |
+| n val | 710.969 |
+| n test | 1.523.504 |
+| Tasa de positivos | 0,00101943 |
+| Tiempo de ejecucion | 557,4 s |
+| Brier score (bruto a calibrado) | 0,00077072 a 0,00082539 |
+| Log-loss (bruto a calibrado) | 0,00475425 a 0,00449744 |
+| Brier skill frente a tasa base | 0,4574 |
 
-Comparación con baselines publicados:
+Comparación con líneas base publicadas en el corpus IBM AMLworld HI-Small (F1 de clase minoritaria):
 
-| Modelo | F1 clase minoritaria | Fuente |
+| Modelo | F1 clase minoritaria | Protocolo |
 |---|---|---|
-| Este modelo (qsh-finance-aml-gbm) | 0.1519 | Medido por el autor |
-| GFP+XGBoost (IBM AMLworld HI-Small) | 0.6323 ± 0.17 | NeurIPS 2023 D&B |
-| MEGA-PNA (AML Small HI) | 0.7401 ± 1.55 | arXiv:2412.00241v2 (preprint) |
-
-El autor explica que la brecha no es alcanzable mediante ajuste de umbral, porque el AUPRC medido (0.1233) está muy por debajo del que requeriría un F1 de 0.63. La causa es la diferencia en la arquitectura de características (agregados por cuenta vs patrones de subgrafo por transacción). No se han publicado resultados en otros benchmarks estándar como MMLU o HumanEval, ya que no es un modelo de lenguaje.
+| qsh-finance-aml-gbm | 0,6161 | Split 56/14/30 por tiempo, características propias |
+| GFP + XGBoost (NeurIPS 2023 D&B) | 0,6323 ± 0,17 | Split 60/20/20, lote de 128 |
+| GFP (Blanusa et al., arXiv:2402.08593, Tabla 4) | 0,6477 ± 0,47 | Lote de 2.048 |
+| Multi-FraudGT (MEGA, Tabla 16, TMLR 08/2026) | 0,7581 ± 0,75 | Protocolo distinto |
+| TCEE-PNA (arXiv:2610.29667) | 0,7788 ± 1,34 | Split 64/19/17, embeddings Chronos-2 congelados |
+| ExSTraQt (arXiv:2604.02899, Tabla 2) | 0,7890 ± 0,23 | Split GFP 60/20/20, cinco semillas |
 
 ## Requisitos de hardware
 
-- Al ser un modelo XGBoost exportado a ONNX, no requiere GPU; la inferencia se realiza eficientemente en CPU.
-- No se especifica VRAM ni tamaño de modelo en el repositorio, pero por la naturaleza del algoritmo (boosting sobre características tabulares) se estima un tamaño de decenas de megabytes como máximo, ejecutable en cualquier máquina moderna.
-- Compatible con ONNX Runtime (CPU), ONNX Runtime Web (navegador) y potencialmente con otros runtimes ONNX.
-- No se han publicado datos de latencia o throughput, pero al ser stateless y ligero, es adecuado para inferencia en tiempo real en entornos de baja capacidad.
-- Puede ejecutarse en dispositivos sin GPU, incluyendo portátiles, Raspberry Pi o incluso móviles mediante ONNX Runtime Mobile.
+- VRAM estimada: no disponible; el repositorio ocupa 0,1 GB y el modelo es un ensamblado XGBoost exportado a ONNX, por lo que la huella en memoria es muy reducida (del orden de decenas o pocos cientos de MB).
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Para scoring de grandes volúmenes, cualquier GPU moderna (A100, H100, RTX 4090) aceleraría la inferencia ONNX, pero no es imprescindible.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo con suficiente memoria para el runtime de ONNX; el modelo en sí es pequeño.
+- Opciones de despliegue: onnxruntime (CPU/GPU), onnxruntime-web para navegador, y exportación a otros runtimes compatibles con ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador tabular.
+- Latencia y throughput: el tiempo de ejecución medido es de 557,4 segundos para 1.523.504 transacciones de test, lo que equivale a aproximadamente 2.734 transacciones por segundo en el entorno de medida (hardware no especificado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Dataset | F1 clase minoritaria | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| qsh-finance-aml-gbm (este) | GFP (agregados por cuenta) + XGBoost | IBM AMLworld HI-Small | 0.1519 | CDLA-Sharing-1.0 | ONNX, repo público |
-| GFP+XGBoost (IBM) | GFP (patrones por transacción) + XGBoost | IBM AMLworld HI-Small | 0.6323 | Propietaria (snapml) | No disponible públicamente |
-| MEGA-PNA | Red neuronal de grafos (PNA) | AML Small HI | 0.7401 | No especificada | Preprint arXiv:2412.00241 |
+| Modelo | Tipo | Parametros | Contexto | F1 minoritaria | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| qsh-finance-aml-gbm | XGBoost + features de grafo | no disponible | no aplica | 0,6161 | CDLA-Sharing-1.0 | Hugging Face, ONNX |
+| GFP + XGBoost | Preprocesador de grafo + XGBoost | no disponible | no aplica | 0,6323 | no disponible | Referencia académica |
+| ExSTraQt | Modelo de grafo cuasi-temporal | no disponible | no aplica | 0,7890 | no disponible | Preprint arXiv |
+| TCEE-PNA | GNN con embeddings Chronos-2 | no disponible | no aplica | 0,7788 | no disponible | arXiv / ACM ICAIF |
 
-La comparativa muestra que este modelo está muy por debajo de los dos referentes. La diferencia clave es la implementación del GFP: IBM calcula patrones de subgrafo dinámicos por transacción, mientras que este proyecto usa agregados escalares estáticos por cuenta. El modelo MEGA-PNA, además, emplea una arquitectura de red neuronal de grafos más potente, aunque su licencia y disponibilidad no están claras.
+La comparación no es directa: cada trabajo usa un protocolo de split y un modo de generación de características distinto, por lo que las cifras de F1 no son estrictamente comparables. El propio autor lo advierte en la model card.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy inferior a los baselines publicados: la F1 de la clase minoritaria (0.1519) es aproximadamente una cuarta parte del baseline de IBM (0.6323). El propio autor reconoce que la brecha es estructural y no subsanable con ajuste de umbral.
-- No apto para producción: el autor lo declara explícitamente como una prueba de concepto de investigación, no como un sistema de producción.
-- Datos sintéticos: el entrenamiento se realizó sobre el dataset IBM AMLworld HI-Small, que es completamente sintético. Aunque está calibrado para reflejar estadísticas reales, puede no generalizar a datos reales de transacciones.
-- Licencia CDLA-Sharing-1.0: esta licencia de datos comunitarios exige compartir bajo los mismos términos cualquier obra derivada. Debe revisarse si es compatible con el uso comercial previsto.
-- Sesgos potenciales: al ser un dataset sintético, los patrones aprendidos pueden no capturar la diversidad de esquemas de lavado reales, y la clase minoritaria está extremadamente desbalanceada (tasa de positivos 0.001).
-- Sin soporte de tool calling, agentes ni capacidades de lenguaje: es un modelo exclusivamente tabular, no generativo.
-- No se dispone de información sobre el tamaño del modelo en parámetros ni sobre cuantizaciones específicas, lo que limita la planificación de despliegue.
+- El modelo se distribuye en texto plano; ningún camino de código lo evalúa bajo cifrado, pese a las etiquetas de privacidad y seguridad cuántica del repositorio.
+- El F1 de clase minoritaria (0,6161) queda por debajo de la línea base publicada de GFP+XGBoost (0,6323) y muy lejos del techo de ExSTraQt (0,7890), aunque los protocolos difieren.
+- La tasa de positivos es extremadamente baja (0,102 %), lo que hace que la accuracy (0,9991) sea engañosa como métrica principal.
+- El modelo produce exactamente 0 en 63.274 filas de test (2 de ellas positivas) por resolución de float32, lo que penaliza el log-loss en esos casos (34,5 nats cada uno).
+- La calibración Platt empeora el Brier score en test (de 0,00077072 a 0,00082539) aunque mejora el log-loss; la isotónica obtiene mejor Brier (0,00081774) pero peor log-loss (0,00450874).
+- No hay información sobre sesgos demográficos o geográficos, ni sobre el origen y composición del corpus más allá de HI-Small.
+- La licencia CDLA-Sharing-1.0 impone condiciones de compartición; debe revisarse antes de uso comercial.
+- No soporta procesamiento de lenguaje natural ni datos no tabulares; su ámbito es exclusivamente la clasificación de transacciones con las 114 características definidas.
+- El retardo de hasta 17 minutos en el cálculo de características limita su uso en detección en tiempo real estricto.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Daemons-Q/qsh-finance-aml-gbm)
-- [Repositorio del proyecto QSMPC-QKD-QHE-AI-Hybrid](https://github.com/thedaemon-wizard/QSMPC-QKD-QHE-AI-Hybrid)
-- [Dataset IBM AMLworld HI-Small en Kaggle](https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml)
-- [arXiv:2412.00241 - MEGA-PNA (preprint, techo publicado)](https://arxiv.org/abs/2412.00241)
-- [arXiv:2402.08593 - GFP paper (descomposición de contribución de características)](https://arxiv.org/abs/2402.08593)
+- Modelo en Hugging Face: https://huggingface.co/Daemons-Q/qsh-finance-aml-gbm
+- Repositorio del proyecto: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
+- GFP (Blanusa et al.): arXiv:2402.08593
+- ExSTraQt: arXiv:2604.02899
+- TCEE-PNA (Savvidi et al., ACM ICAIF '26): arXiv:2610.29667
+- MEGA (TMLR 08/2026): arXiv:2412.00241
+- Referencias adicionales citadas en los tags: arXiv:2507.08835, arXiv:2611.18914

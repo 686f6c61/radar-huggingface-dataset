@@ -2,112 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-RedShift-6bpw es una cuantizacion hibrida de alta calidad del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario abhinand en Hugging Face. Se trata de un checkpoint de aproximadamente 6 bits por peso (bpw) disenado especificamente para GPUs con 32 GB de VRAM, un segmento donde las alternativas habituales obligan a bajar a 4 bits (con la consiguiente perdida de fidelidad) o directamente no caben. El modelo base es un transformer MoE multimodal (image-text-to-text) de Qwen, con unos 34.860 millones de parametros totales y, por el nombre A3B, aproximadamente 3.000 millones de parametros activos por token.
+Qwen4-35B-A3B-RedShift-6bpw es una cuantización de alta fidelidad del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario abhinand. Se trata de un transformer de tipo mezcla de expertos (MoE) con 34.856.643.219 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token, disenado para tareas de imagen-texto-a-texto (image-text-to-text). El objetivo de esta versión es comprimir el modelo original en BF16 (unos 70 GiB) hasta unos 24-26 GiB, de modo que quepa en una única GPU de 32 GB sin renunciar a una calidad cercana a la referencia.
 
-La innovacion principal de esta release es la estrategia de particion: mantiene en BF16 sin tocar todo lo que no son los expertos enrutados (texto denso, atencion, expertos compartidos, `lm_head` y la torre de vision completa), anade el cabezal MTP especulativo en FP8 oficial, y comprime unicamente los expertos enrutados del MoE con EXL3 QTIP (`mul1`) a 5-6 bits. El resultado ocupa 26,03 GiB en GPU, dejando unos 5,8 GiB libres para contexto de 262K-512K en una unica tarjeta de 32 GB.
+La innovación principal es el esquema de cuantización RedShift a 6 bits por peso (6bpw) basado en EXL3, que solo cuantiza los expertos enrutados del MoE mientras mantiene en BF16 la atención, los expertos compartidos, el `lm_head` y la torre de visión. Según la model card, esto permite conservar un contexto de 262K a 512K tokens y superar en divergencia KL y en LiveCodeBench v6 a la propia versión oficial en FP8 del modelo base.
 
-Es relevante ahora porque demuestra que una cuantizacion bien disenada puede superar en fidelidad de logits (KL divergence de 0,0198 frente a 0,0264) al FP8 oficial de 37 GiB, que ni siquiera cabe en 32 GB, y mantener capacidades de vision y tool calling practicamente identicas al BF16 de referencia.
+Es relevante ahora porque demuestra que es posible ejecutar un MoE multimodal de ~35B con contexto muy largo en hardware de consumo profesional (AMD R9700 y NVIDIA Blackwell `sm_120`), manteniendo una fidelidad frente a BF16 del 94,8-95,2 % en predicción del siguiente token, con velocidades de decodificación de hasta 317 tok/s en modo greedy y 5.300 tok/s de prefill.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con atencion densa, expertos compartidos, HyperConnection y cabezal MTP especulativo |
-| Parametros totales | 34.856.643.219 (~34,86B) |
-| Parametros activos | ~3B (por el sufijo A3B del modelo base) |
-| Longitud de contexto | 262K-512K en una GPU de 32 GB (segun VRAM libre); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | Hibrida: BF16 (texto denso, atencion, expertos compartidos, `lm_head`, vision), FP8 oficial (MTP y PLE offloaded), EXL3 QTIP `mul1` K=5/K=6 (expertos enrutados); ~6,15 bpw global en GPU, 5,09 bpw en expertos enrutados |
+| Arquitectura | Transformer MoE (qwen4_moe) multimodal, cuantización EXL3/QTIP |
+| Parametros totales | 34.856.643.219 (~34,9B) |
+| Parametros activos | ~3B por token (A3B, segun nomenclatura del modelo base) |
+| Longitud de contexto | 262K–512K tokens (soportado en 32 GB de VRAM) |
+| Tipos de cuantizacion | 6bpw EXL3 (expertos enrutados); BF16 en atención, expertos compartidos, lm_head y visión; W8A16 Group-128 INT8 opcional en R9700 |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (shards `model-00001..00006` en GPU y `ple-00001..00011` offloaded) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) multimodal que procesa entradas de imagen y texto. La variante RedShift no reentrena el modelo: es una cuantizacion post-entrenamiento que reorganiza la precision de cada componente. Los expertos enrutados (114 proyecciones `gate`/`up` con K=5 y 6 proyecciones `down_proj` con K=6 en las capas L22, L23, L26, L31, L38 y L39) se comprimen con EXL3 QTIP en formato trellis `mul1`, mientras que el resto de pesos permanece en BF16.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con capacidades multimodales (pipeline image-text-to-text), lo que implica la presencia de una torre de visión integrada. La arquitectura activa aproximadamente 3.000 millones de parámetros por token sobre un total de casi 35.000 millones, lo que reduce el coste computacional por token respecto a un modelo denso del mismo tamano. Incluye una cabeza MTP (multi-token prediction) que en esta cuantización se conserva en el formato FP8 oficial.
 
-La particion resultante es: 6,09 GiB en BF16 (texto denso, atencion, expertos compartidos, `lm_head` y torre de vision), 0,85 GiB en FP8 oficial para el cabezal MTP especulativo, 17,95 GiB en EXL3 K=5 y 1,13 GiB en EXL3 K=6 para expertos enrutados, totalizando 26,03 GiB en GPU. Ademas, la tabla PLE (19,07 GiB) se descarga a disco en FP8. La calibracion se realizo sobre cinco dominios para preservar la fidelidad de logits, y el autor reporta que la decodificacion especulativa MTP mantiene una tasa de aceptacion `k=1` del 92,8% frente al 93,5% del BF16.
+Esta versión RedShift no reentrena el modelo: es una cuantización post-entrenamiento. La innovación técnica reside en el esquema de cuantización selectiva: solo los expertos enrutados del MoE se comprimen a 5-6 bits con EXL3, mientras que los componentes sensibles a la precisión (atención, expertos compartidos, `lm_head`, torre de visión) permanecen en BF16 sobre disco. Adicionalmente, las embeddings de entrada se mantienen en RAM del host y la tabla PLE (per-layer embedding) de 19,1 GiB por capa se transmite desde disco, liberando VRAM para el contexto largo. En R9700 se ofrece además una variante W8A16 con cuantización INT8 en grupo de 128 y activaciones de 16 bits. No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre procesos de RLHF/DPO en la documentación proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso en modo thinking (etiquetas think) heredado del modelo base.
-- Generacion de codigo: HumanEval 93,9% y MBPP 87,0% en esta cuantizacion.
-- Razonamiento matematico: MATH-500 80,0% y AIME 80,0% en modo greedy.
-- Vision: procesamiento image-text-to-text con DocVQA ANLS 97,50% y ChartQA 74,0%.
-- Tool calling / function calling: BFCL v3 85,0%, con soporte de llamadas a funciones multi-turno.
-- Capacidades de agente y razonamiento multi-paso, apoyadas por el cabezal MTP especulativo para acelerar la decodificacion.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Decodificacion especulativa integrada (MTP `k=1` con 92,8% de aceptacion).
+- Generación de texto y razonamiento multimodal: procesa entradas de imagen y texto y genera respuestas textuales (pipeline image-text-to-text).
+- Generación de código: evaluado en LiveCodeBench v6 con un `pass@1` del 56,39 %, lo que confirma competencia sólida en programación.
+- Razonamiento matemático: evaluado en MATH-500 y AIME con diferencias no significativas respecto a BF16.
+- Tool calling / function calling: evaluado en BFCL v3, con una diferencia de +0,5 puntos frente a BF16 (dentro del intervalo de confianza).
+- Comprensión de documentos y gráficos: evaluado en DocVQA y ChartQA.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Contexto largo: soporta ventanas de 262K a 512K tokens en una GPU de 32 GB.
+- Modo de decodificación especulativa: la model card menciona DFlash2 (incoai) para decodificación especulativa, con picos de 317 tok/s en greedy.
+- Etiquetas think: la model card no las menciona explícitamente para esta versión.
 
 ## Casos de uso
 
-- Asistente de codigo en produccion: con 93,9% en HumanEval y soporte de tool calling, puede integrarse en pipelines de CI/CD para revision de parches, generacion de tests y autocompletado en IDE, cabiendo en una sola RTX 5090 o similar de 32 GB.
-- Atencion al cliente multimodal: el modelo acepta imagenes y texto, por lo que puede gestionar conversaciones multi-turno con capturas de pantalla o documentos adjuntos, aprovechando la ventana de 262K-512K tokens para historiales largos.
-- Analisis de documentos y facturas: con DocVQA ANLS de 97,50% identico al BF16, es adecuado para extraccion de campos en documentos escaneados en entornos con GPUs de 32 GB.
-- Agente autonomo con herramientas: BFCL v3 de 85,0% permite construir agentes que encadenan busquedas, llamadas a API y ejecucion de codigo en un unico nodo de 32 GB.
-- Razonamiento matematico y cientifico asistido: MATH-500 80,0% y GPQA Diamond 74,2% lo hacen util para tutoria o generacion de problemas en dominios STEM.
-- Despliegue en estaciones de trabajo RDNA4 o Blackwell: los tags `rdna4`, `blackwell` y `sm_120` indican soporte para GPUs AMD RDNA4 y NVIDIA Blackwell, permitiendo inferencia local en hardware de consumo profesional.
-- Analisis de graficos y tablas: ChartQA 74,0% habilita la lectura de dashboards e informes visuales en herramientas de business intelligence.
+- Generación de código en producción: con un `pass@1` del 56,39 % en LiveCodeBench v6 y soporte de tool calling (BFCL v3), puede integrarse en pipelines de CI/CD para autocompletado, revisión de parches y generación de tests, ejecutándose en una sola GPU de 32 GB.
+- Análisis de documentos técnicos largos: la ventana de 262K-512K tokens permite procesar manuales, informes o bases de código completas en una sola pasada sin chunking, algo crítico para tareas de resumen y extracción de requisitos.
+- Asistente multimodal de atención al cliente: al aceptar imagen y texto, puede gestionar conversaciones multi-turno donde el usuario adjunta capturas, facturas o diagramas, manteniendo contexto largo entre turnos.
+- Automatización de análisis de gráficos y dashboards: evaluado en ChartQA y DocVQA, es adecuado para extraer conclusiones de gráficas e imágenes de documentos en flujos de business intelligence.
+- Razonamiento matemático asistido: con resultados en MATH-500 y AIME comparables a BF16, sirve para tutoría, verificación de cálculos y resolución de problemas paso a paso en entornos educativos o de investigación.
+- Despliegue en estaciones de trabajo con GPU de consumo profesional: al caber en 32 GB (R9700 o Blackwell `sm_120`), permite montar un servidor de inferencia local para equipos de desarrollo sin depender de clústeres con A100/H100.
+- Investigación sobre cuantización: sirve como referencia reproducible para estudiar el impacto de esquemas EXL3 a 6bpw en modelos MoE multimodales, dado que la model card publica métricas de divergencia KL por dominio.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | BF16 (ref.) | RedShift-6bpw | EXL3 5.13bpw | Official FP8 |
+Calidad frente a BF16 (divergencia KL y coincidencia de token):
+
+| Checkpoint | Tamano GPU | Cabe en 32 GB | KL vs BF16 | Mismo token top que BF16 |
 |---|---:|---:|---:|---:|
-| VRAM en GPU | ~70 GiB | 26,0 GiB | 20,7 GiB | 37,0 GiB |
-| MTP `k=1` aceptacion | 93,5% | 92,8% | — | 92,8% |
-| HumanEval / `+` | 92,7 / 87,2% | 93,9 / 85,4% | 95,7 / 89,0% | 92,7 / 88,4% |
-| MBPP / `+` | 89,5 / 75,9% | 87,0 / 74,4% | 90,0 / 76,4% | 88,0 / 75,4% |
-| MATH-500 | 77,0% | 80,0% | 76,5% | 79,5% |
-| GPQA Diamond | 75,3% | 74,2% | 74,7% | 79,3% |
-| AIME (greedy / 4-seed) | 76,7 / 75,8% | 80,0 / 72,9% | 78,3 / 77,9% | 78,3% / — |
-| BFCL v3 (tool calling) | 84,5% | 85,0% | 81,5% | — |
-| ChartQA (vision) | 72,0% | 74,0% | 71,0% | — |
-| DocVQA ANLS (vision) | 97,50% | 97,50% | 95,89% | 97,21% |
+| RedShift-6bpw (este modelo) | 26,0 GiB | Sí | 0,0198 | 95,2 % |
+| EXL3 5.13bpw (turboderp) | 20,7 GiB | Sí | 0,0230 | 94,7 % |
+| Unsloth UD-Q6_K_XL | ~33 GiB | No | 0,0237 | 94,9 % |
+| Official FP8 (W8A8) | 37,0 GiB | No | 0,0264 | 94,5 % |
+| Unsloth UD-Q4_K_XL | ~24 GiB | Sí | 0,0308 | 93,9 % |
+| RadixArk NVFP4 | 23,8 GiB | Sí | 0,0387 | 93,4 % |
 
-Fidelidad de logits (KL divergence frente a BF16 sobre 16.378 tokens):
+LiveCodeBench v6 completo (2024-08-01 a 2025-05-01, n=454, sin subsetting):
 
-| Checkpoint | Tamano GPU | Cabe en 32 GB | KLD media (IC 95%) | Top-1 |
-|---|---:|:---:|---|---:|
-| RedShift-6bpw | 26,0 GiB | Si | 0,0198 (0,0174-0,0224) | 95,2% |
-| EXL3 5.13bpw (turboderp) | 20,7 GiB | Si | 0,0230 (0,0203-0,0261) | 94,7% |
-| Unsloth UD-Q6_K_XL | ~33 GiB | No | 0,0237 (0,0207-0,0272) | 94,9% |
-| Official FP8 (W8A8) | 37,0 GiB | No | 0,0264 (0,0231-0,0300) | 94,5% |
-| Unsloth UD-Q4_K_XL | ~24 GiB | Si | 0,0308 (0,0272-0,0349) | 93,9% |
-| RadixArk NVFP4 | 23,8 GiB | Si | 0,0387 (0,0347-0,0429) | 93,4% |
+| Modelo | Pesos GPU texto | pass@1 global | Easy (n=110) | Medium (n=141) | Hard (n=203) | test6 (n=175) |
+|---|---:|---:|---:|---:|---:|---:|
+| BF16 referencia | ~70 GiB | 57,71 % (262/454) | 94,55 % | 68,09 % | 30,54 % | 51,43 % |
+| Official FP8 | ~36 GiB | 56,17 % (255/454) | 93,64 % | 68,79 % | 27,09 % | 52,00 % |
+| RedShift-6bpw | 24,35 GiB | 56,39 % (256/454) | 94,55 % | 68,79 % | 27,09 % | 54,29 % |
+
+Diferencias downstream frente a BF16 (puntos, con IC 95 %): HumanEval +1,2; MBPP −2,5; MATH-500 +3,0; AIME (4 semillas) −2,9; BFCL v3 +0,5; ChartQA −1,0; DocVQA 0,0. Todos los intervalos incluyen el cero, por lo que ninguna diferencia es estadísticamente significativa.
+
+Divergencia KL por dominio: prosa 0,0273; código 0,0132; matemáticas 0,0197; contexto 24K 0,0191 (frente a FP8 oficial: 0,0355; 0,0170; 0,0272; 0,0259).
+
+Rendimiento en 1× AMD Radeon AI PRO R9700: prefill de 5.140-5.331 tok/s (5.842 tok/s con `VLLM_QWEN4_FAST_PREFILL=1`), decodificación Chat 197 tok/s de media y 237 de pico, greedy 317 tok/s de pico. En Blackwell `sm_120` (beta): 144,5 tok/s en single-stream greedy sin decodificación especulativa.
 
 ## Requisitos de hardware
 
-- VRAM en GPU: 26,03 GiB para todos los pesos en GPU, mas 19,07 GiB adicionales en disco para la tabla PLE en FP8. Se recomienda una GPU de 32 GB para dejar ~5,8 GiB libres de contexto.
-- GPU recomendadas: NVIDIA RTX 5090 / RTX PRO de 32 GB (Blackwell, `sm_120`), AMD RDNA4 de 32 GB; tambien funciona en A100 40 GB, H100 y GPUs de mayor capacidad.
-- Cabe en GPU de consumo: si, en tarjetas de 32 GB (por ejemplo RTX 5090). No cabe en GPUs de 24 GB sin reducir contexto o hacer offload adicional.
-- Opciones de despliegue: vLLM (soportado explicitamente en los tags), backend EXL3; llama.cpp/Ollama no estan indicados para este formato EXL3.
-- Latencia y throughput: no disponibles de forma absoluta; la tasa de aceptacion MTP `k=1` del 92,8% implica aceleracion de decodificacion especulativa cercana a la del BF16.
+- VRAM estimada: 22,3 GiB cargados en R9700 con W8A16 (26,0 GiB en BF16 denso puro; 26,7 GiB reservados en `sm_120` bajo presupuesto de 32 GB).
+- GPU recomendadas: AMD Radeon AI PRO R9700 (32 GB) y NVIDIA Blackwell `sm_120` (32 GB, soporte beta). El modelo base BF16 requiere ~70 GiB, por lo que necesitaría A100 80 GB o H100.
+- Cabe en GPU de consumo: sí, en tarjetas de 32 GB; no cabe en GPUs de 24 GB en su configuración completa (aunque la tabla de calidad muestra variantes de 20-24 GiB de otros autores que sí caben).
+- Opciones de despliegue: vLLM (soporte principal, con variables como `VLLM_QWEN4_FAST_PREFILL`); el formato es safetensors con cuantización EXL3, no GGUF, por lo que llama.cpp/Ollama no son compatibles directamente.
+- Latencia y throughput: prefill de 5.140-5.842 tok/s y decodificación de 144-317 tok/s según GPU y modo (datos de la model card).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | KLD vs BF16 | VRAM GPU | Licencia | Disponibilidad |
-|---|---|---|---:|---:|---|---|
-| RedShift-6bpw | 34,86B (MoE ~3B activos) | 262K-512K en 32 GB | 0,0198 | 26,0 GiB | apache-2.0 | Hugging Face |
-| EXL3 5.13bpw | 34,86B (MoE) | limitado por VRAM | 0,0230 | 20,7 GiB | apache-2.0 | Hugging Face |
-| Official FP8 | 34,86B (MoE) | no cabe en 32 GB | 0,0264 | 37,0 GiB | apache-2.0 | Hugging Face |
-| Unsloth UD-Q6_K_XL | 34,86B (MoE) | no cabe en 32 GB | 0,0237 | ~33 GiB | apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Calidad vs BF16 (KL) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RedShift-6bpw (este) | 34,9B MoE (~3B activos) | 262K-512K | 0,0198 | apache-2.0 | Hugging Face, 125 descargas |
+| EXL3 5.13bpw (turboderp) | 34,9B MoE | no disponible | 0,0230 | apache-2.0 (heredada) | Hugging Face |
+| Official FP8 (W8A8) | 34,9B MoE | no disponible | 0,0264 | apache-2.0 | Hugging Face |
+| Unsloth UD-Q6_K_XL | 34,9B MoE | no disponible | 0,0237 | apache-2.0 (heredada) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion independiente no oficial; el autor advierte que podria haber errores en pesos, evaluaciones o layout, y pide abrir issues si se detectan.
-- La tabla PLE requiere 19,07 GiB en disco y offload, lo que anade latencia y dependencia de almacenamiento rapido.
-- La ventana de contexto efectiva depende de la VRAM libre: con 5,8 GiB libres se alcanzan 262K-512K tokens, pero contextos mayores requeriran GPUs de mas capacidad.
-- AIME avg@4 cae 2,92 pp frente a BF16 (72,9% vs 75,8%), dentro del intervalo de confianza pero detectable en tareas de razonamiento estocastico.
-- ChartQA baja 1,00 pp en auditoria pareada frente a BF16.
-- Riesgo de alucinacion inherente al modelo base, no mitigado por la cuantizacion.
-- Sesgos conocidos del modelo base: no disponibles en la informacion proporcionada.
-- Idiomas soportados: no disponibles; conviene validar el comportamiento multilingue antes de produccion.
-- Licencia apache-2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen4-35B-A3B por si impone restricciones adicionales.
-- El formato EXL3 requiere backend especifico (vLLM con soporte EXL3); no es compatible con llama.cpp ni Ollama de forma directa.
+- La cuantización introduce una pérdida de fidelidad frente a BF16 (KL 0,0198; 95,2 % de coincidencia de token top), aunque las diferencias downstream no sean estadísticamente significativas.
+- El soporte para Blackwell `sm_120` está marcado como beta en la model card; puede haber inestabilidades o rendimiento subóptimo.
+- El modelo depende de transmisión desde disco de la tabla PLE (19,1 GiB por capa) y de embeddings en RAM del host, por lo que requiere almacenamiento rápido (NVMe) y suficiente RAM del sistema; un disco lento degradará la latencia.
+- No es compatible con llama.cpp/Ollama al distribuirse en safetensors con EXL3; el despliegue está orientado a vLLM.
+- No se dispone de información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos en la documentación proporcionada; deben asumirse los del modelo base Qwen4-35B-A3B.
+- Aunque la licencia es apache-2.0, conviene verificar las condiciones del modelo base para uso comercial en produccion.
+- El número de descargas (125) y likes (0) es bajo, lo que sugiere poca validación comunitaria independiente de las métricas reportadas por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abhinand/Qwen4-35B-A3B-RedShift-6bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Informe de evaluacion: `EVAL_REPORT.md` en el repositorio del modelo
-- Grafico Pareto VRAM vs KL divergence: `assets/qwen4-redshift-6bpw-pareto-dark.png`
-- Grafico de KL por dominio: `assets/qwen4-redshift-6bpw-domains-dark.png`
+- Informe de evaluación: https://huggingface.co/abhinand/Qwen4-35B-A3B-RedShift-6bpw/blob/main/EVAL_REPORT.md
+- Gráfico Pareto calidad-tamano: https://huggingface.co/abhinand/Qwen4-35B-A3B-RedShift-6bpw/resolve/main/assets/qwen4-redshift-6bpw-pareto-light.png
+- Gráfico de tareas downstream: https://huggingface.co/abhinand/Qwen4-35B-A3B-RedShift-6bpw/resolve/main/assets/qwen4-redshift-6bpw-tasks-light.png
+- Gráfico LiveCodeBench v6: https://huggingface.co/abhinand/Qwen4-35B-A3B-RedShift-6bpw/resolve/main/assets/qwen4-redshift-6bpw-lcb-v6-light.png

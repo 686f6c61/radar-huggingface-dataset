@@ -2,113 +2,99 @@
 
 ## Resumen
 
-Qwen symbolic thinking: image training es un proyecto de fine-tuning de AbstractPhil que entrena a un modelo Qwen3.5-9B (variante vision-language) para describir imágenes mediante cadenas de pensamiento simbólico en lenguaje natural. El enfoque consiste en estructurar la descripción de una imagen como una secuencia corta de pasos etiquetados (`see`, `count`, `place`, `light`, `mood`...), cada uno con una sola frase, terminando en un caption final. Este formato fuerza al modelo a razonar de forma explícita y verificable antes de producir la descripción.
+Qwen symbolic thinking: image training es un adaptador LoRA de tipo vision-language desarrollado por AbstractPhil sobre el modelo base Qwen/Qwen3.5-9B. Su objetivo es ensenar al modelo a razonar por escrito sobre una imagen siguiendo una cadena de pensamiento corta y estructurada: una linea por paso (`see`, `count`, `light`, `mood`, etc.) que culmina en un caption final. El repositorio incluye los datos de entrenamiento, los conjuntos de evaluacion (screens), los adaptadores LoRA publicados durante y despues del entrenamiento, y los registros de las ejecuciones.
 
-El modelo base es Qwen/Qwen3.5-9B, adaptado mediante LoRA (rango 32) sobre el dataset AbstractPhil/thought-symbolic-image-captions, que contiene filas de imágenes (COCO 2017) y especificaciones con cadenas de pensamiento escritas por humanos. El repositorio incluye además adaptadores intermedios, pantallas de evaluación (screens), barridos de throughput y registros de ejecución, con un tamaño total de repo de 69,1 GB.
+El proyecto se enmarca en una linea de trabajo mas amplia del autor (AbstractEyes) centrada en el razonamiento simbolico aplicado a la vision, con repositorios hermanos como North-Micro-Vision y GLM-4.6V-Flash, y un dataset asociado (thought-symbolic-image-captions) construido a partir de imagenes de COCO 2017. La relevancia actual reside en que propone un formato de chain-of-thought explicito y verificable para tareas de image captioning, con evaluacion cuantitativa de si el modelo respeta la forma, el numero de pasos y la especificacion pedida.
 
-Es relevante porque demuestra un flujo completo y reproducible de destilación de comportamiento: selección del modelo base mediante screening cuantitativo, fine-tuning SFT con LoRA en minutos, y evaluación sistemática contra filas retenidas. Publicado bajo licencia Apache 2.0, permite reutilizar tanto los adaptadores como la metodología.
+El repositorio tiene un tamano de 257,6 GB, lo que refleja que contiene fundamentalmente datos (imagenes, anotaciones, resultados de evaluacion) ademas de los pesos del adaptador. La licencia es Apache-2.0 y el modelo base es Qwen3.5-9B, del que no se dispone de ficha detallada en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-language (Qwen3.5) con atención lineal opcional, adaptado vía LoRA |
-| Parametros totales | 9B (modelo base Qwen3.5-9B); no disponible desglose exacto |
-| Parametros activos | 9B (no es MoE; los adaptadores LoRA añaden parámetros de rango 32 no especificados) |
+| Arquitectura | adaptador LoRA sobre un transformer vision-language (base Qwen3.5-9B) |
+| Parametros totales | no disponible (el adaptador LoRA no publica su recuento; el base tiene 9B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos del repo son safetensors; no se mencionan cuantizaciones) |
-| Idiomas soportados | no disponibles (el dataset y las evaluaciones están en inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptadores LoRA); repo completo de 69,1 GB |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptadores LoRA en `lora/<model>/r<rank>/<stamp>_<arm>/`, con `step_N/` y `final/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.5-9B, un transformer vision-language de Qwen que, según la model card, dispone de kernels de atención lineal activables (usados en los barridos de throughput). El entrenamiento no modifica los pesos base: se aplican adaptadores LoRA de rango 32 entrenados con SFT sobre el dataset thought-symbolic-image-captions (978 filas de imágenes y 978 filas de especificación en la primera versión, 1.956 elementos en total).
+El modelo es un adaptador LoRA (bajo rango) entrenado sobre Qwen3.5-9B, un modelo vision-language. El entrenamiento se organiza en conjuntos SFT: `sft/sft_v1.json` contiene 978 filas de imagen fuera del screen y 978 filas de especificacion (1.956 items en total). Existen tambien conjuntos de filas completas (`sft/pictures_v2.json`, `sft/drawn_deep_v2.json`) y filas sinteticas (`synth/`). Ademas, el repositorio incluye `sft/v12_rows_a_by.json` con 91.138 items, usado en las lineas v1.2 de North-Micro-Vision y GLM-4.6V-Flash, derivado de la parte Apache-2.0 del dataset thought-symbolic-image-recaptioned.
 
-El entrenamiento se estructuró en brazos experimentales comparados sobre la misma pantalla de evaluación (60 imágenes retenidas y 40 especificaciones): cadenas puras (chain-only), filas completas (pensamientos + wordings: caption, prompt, tags, critique + preguntas con respuestas), y variantes que añaden 500 filas "drawn deep" sintéticas, 2.000 "closer looks" sintéticos y 1.138 "quick looks" sintéticos. Los entrenamientos duran entre 9,4 y 45 minutos (238 a 828 pasos, 2-3 épocas), ejecutados en colas desatendidas sobre una RTX PRO 6000. No se menciona RLHF ni DPO; el método es SFT puro.
+La innovacion tecnica central es el formato de razonamiento: el modelo debe producir una cadena de pensamientos en lenguaje llano, un paso por linea, con etiquetas semanticas (`see`, `count`, `light`, `mood`, etc.), y terminar con un `caption`. El dataset prohibe dos habitos: definir una palabra en lugar de observar, y comentar sobre la tarea en si. La evaluacion (screens) mide si el formato se mantiene, si el numero de pensamientos cae en el rango pedido, y que proporcion de la especificacion de la fila se ha dicho. No se detalla en la informacion disponible si hubo RLHF o DPO, ni el numero total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generación de captions de imágenes mediante cadena de pensamiento estructurada por pasos etiquetados (`see`, `count`, `place`, `light`, `mood`), con profundidad configurable.
-- Generación de "wordings" derivados de la imagen: caption, prompt (para generación de imágenes), tags y critique.
-- Respuesta a preguntas sobre la imagen con formato `question: what -> answer`, marcando la fuente (`record`, `chain` o `unknown`).
-- Procesamiento de especificaciones textuales (spec rows) además de imágenes, manteniendo el mismo formato de fila.
-- Cumplimiento estricto de formato: los mejores adaptadores alcanzan 1,00 en "row shape" (estructura de fila completa bien formada).
-- No se menciona soporte de tool calling, function calling ni capacidades agentiques en la información disponible.
+- Generacion de texto descriptivo estructurado: produce cadenas de pensamiento cortas y un caption final sobre una imagen.
+- Razonamiento visual guiado por especificacion: sigue instrucciones sobre que aspectos observar (conteo, iluminacion, ambiente, etc.).
+- Image captioning con formato controlado: respeta la forma `step: text` y el numero de pasos solicitado.
+- Capacidad de seguir ejemplos (few-shot): el screen evalua el comportamiento con instrucciones solas frente a instrucciones mas dos ejemplos.
+- Lectura de texto en imagen (lettering): el repositorio incluye conjuntos de evaluacion de lectura de rotulos en fotografias COCO (`text/anchor_pool_v1.json`, `text/text_held_v1.jsonl`), lo que sugiere capacidad de OCR o lectura de texto en escena.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling y function calling: no disponible.
+- Soporte de agentes y multi-step reasoning: no disponible como capacidad de agente; el multi-step se limita al razonamiento por pasos dentro del captioning.
 
 ## Casos de uso
 
-- Generación de captions estructurados para datasets de entrenamiento: el formato por pasos permite auditar qué "vio" el modelo antes del caption, útil para filtrar descripciones erróneas en pipelines de datos.
-- Creación de prompts para modelos de difusión: los "wordings" incluyen un campo `prompt` derivado de la imagen, aprovechable para entrenar o evaluar generadores text-to-image.
-- Etiquetado automático de imágenes con tags: el campo `tags` de la fila completa genera etiquetas coherentes con la descripción.
-- Crítica automática de fotografía y arte: el campo `critique` y los pasos `light` y `mood` producen análisis estilístico breve de imágenes.
-- Estudio de destilación de comportamiento con LoRA: el repo documenta screening de modelos base, brazos de entrenamiento y métricas comparadas, sirviendo de plantilla reproducible para fine-tunings similares.
-- Benchmarking de throughput de inferencia VLM: los barridos incluidos (filas/hora, tokens/s, memoria pico por batch) sirven de referencia para planificar capacidad de serving.
+- Generacion de descripciones de imagenes con trazabilidad: el modelo produce un caption acompanado de los pasos de observacion que lo justifican, lo que permite auditar por que se describio un objeto, una luz o un ambiente concreto.
+- Anotacion de datasets de vision: el formato estructurado (pasos mas caption) facilita la creacion de datos de entrenamiento para otros modelos de captioning con razonamiento explicito.
+- Accesibilidad: generar descripciones alternativas de imagenes para lectores de pantalla, con la posibilidad de ajustar el nivel de detalle mediante la especificacion de profundidad.
+- Analisis de fotografias artisticas o de producto: el modelo puede razonar sobre iluminacion, composicion y ambiente (`light`, `mood`) ademas de enumerar objetos, util en catalogacion o curaduria.
+- Lectura de rotulos en escena: los conjuntos de evaluacion de lettering sugieren uso en tareas de extraccion de texto en fotografias (senalizacion, carteles, etiquetas).
+- Investigacion en razonamiento visual: el repositorio publica screens, resultados por modelo y barridos de throughput, lo que permite reproducir y comparar el comportamiento de distintos modelos sobre la misma tarea.
+- Filtrado y control de calidad de descripciones generadas: las metricas de forma, rango de pensamientos y cobertura de especificacion sirven para construir evaluadores automaticos de captioning.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí publica métricas propias de la tarea:
+La model card incluye un screen de comportamiento sobre Qwen3.5-9B y Qwen3.5-4B (RTX PRO 6000, decodificacion greedy, thinking off), con estas lecturas por respuesta: forma mantenida, numero de pensamientos frente a la profundidad pedida, proporcion de la especificacion dicha y dos habitos prohibidos por el dataset.
 
-Screening de modelos base (greedy decoding, thinking off, RTX PRO 6000):
+| Modelo | Configuracion | Forma | Formato mantenido | Pensamientos en rango | Palabras de especificacion | s por fila (batch 4) |
+|---|---|---|---|---|---|---|
+| Qwen3.5-9B | instrucciones + dos ejemplos | 1.00 | 1.00 | 0.98 | 0.43 | 0.56 |
+| Qwen3.5-9B | solo instrucciones | 1.00 | 1.00 | 0.43 | 0.47 | 1.42 |
+| Qwen3.5-4B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| model | formato mantenido | pensamientos en rango | palabras de spec dichas | s por fila (batch 4) |
-|---|---|---|---|---|
-| Qwen3.5-9B (con ejemplos) | 1,00 | 0,98 | 0,43 | 0,56 |
-| Qwen3.5-9B (solo instrucciones) | 1,00 | 0,43 | 0,47 | 1,42 |
-| Qwen3.5-4B (con ejemplos) | 1,00 | 0,62 | 0,37 | 0,91 |
-| Qwen3.5-4B (solo instrucciones) | 1,00 | 0,12 | 0,48 | 1,22 |
-
-Adaptadores sobre filas completas (evaluados en las mismas 60 imágenes y 40 especificaciones):
-
-| arm | forma de fila (imágenes) | mirada larga completa (specs) | dicho/respaldado, cadena | dicho/respaldado, fila completa | definiciones |
-|---|---|---|---|---|---|
-| A_pictures_full | 1,00 | 0,53 | 0,18 / 0,24 | 0,18 / 0,25 | 0,05 |
-| C_pictures_drawn_deep | 1,00 | 1,00 | 0,17 / 0,26 | 0,18 / 0,25 | 0,20 |
-| B_pictures_synth | 1,00 | 0,72 | 0,25 / 0,31 | 0,20 / 0,28 | 0,03 |
-| E_all | 1,00 | 1,00 | 0,24 / 0,27 | 0,19 / 0,25 | 0,17 |
-| E_all_2ep | 1,00 | 1,00 | 0,22 / 0,27 | 0,21 / 0,31 | 0,10 |
-| F_all_quick | 1,00 | 0,97 | 0,31 / 0,22 | 0,18 / 0,27 | 0,20 |
-| Filas de los escritores (referencia) | 0,95 | 1,00 | 0,23 / 0,32 | igual | 0,03 |
-
-Throughput del 9B (prompt de una línea, máximo 400 tokens nuevos, kernels de atención lineal activos):
-
-| batch | filas/hora | tokens/s | memoria pico |
-|---|---|---|---|
-| 64 | 11.957 | 733 | 26 GB |
-| 128 | 13.805 | 848 | 35 GB |
-| 256 | 16.264 | 1.002 | 52 GB |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los datos anteriores corresponden al screen del autor sobre los modelos base, no a una evaluacion del adaptador LoRA frente a referencias externas.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: los barridos del propio repo muestran 26 GB de memoria pico a batch 64 y 52 GB a batch 256 con los kernels de atención lineal activos; a batch pequeño debería caber en una GPU de 24 GB, aunque no se indica explícitamente.
-- GPU de entrenamiento documentada: NVIDIA RTX PRO 6000 (los entrenamientos LoRA completos duran entre 9 y 45 minutos en esta tarjeta).
-- Consumidor: una RTX 4090 (24 GB) es plausible para inferencia con batch reducido, pero no está verificado en los datos disponibles; el entrenamiento documentado se hizo en RTX PRO 6000.
-- Despliegue: no se mencionan explícitamente vLLM, llama.cpp u Ollama; el repo distribuye adaptadores LoRA en safetensors y el código de entrenamiento/evaluación vive en GitHub (AbstractEyes/qwen-symbolic-thinking).
-- Throughput medido: hasta 16.264 filas/hora (1.002 tokens/s) a batch 256 con máximo 400 tokens nuevos por fila.
+- VRAM estimada: no disponible para el adaptador. El modelo base tiene 9B parametros; en precision de 16 bits requeriria del orden de 18 GB solo para pesos, mas memoria para el encoder visual y el contexto, aunque este dato no se confirma en la informacion proporcionada.
+- GPU recomendadas: la model card menciona una RTX PRO 6000 para la evaluacion. No se detallan otras GPU.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI). El adaptador se distribuye en formato safetensors dentro de `lora/`.
+- Latencia y throughput: el screen reporta 0,56 s por fila en batch 4 para Qwen3.5-9B con instrucciones y dos ejemplos, y 1,42 s por fila con solo instrucciones. El repositorio incluye barridos de throughput (`screens/<stamp>_throughput*/`) con filas por hora, segundos por fila, tokens por segundo y memoria pico por tamano de batch, pero los valores concretos no se detallan en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen3.5-9B (base, sin adaptar) | 9B | VLM transformer | no disponible en la ficha | Mantiene el formato con ejemplos (0,98 pensamientos en rango) pero sin vocabulario del dataset (0,43 palabras de spec) |
-| Qwen3.5-4B (base, screening) | 4B | VLM transformer | no disponible | Peor cumplimiento de profundidad (0,12-0,62) y más lento por fila en algunos casos; se descartó como objetivo principal |
-| Este modelo (9B + LoRA r32, p. ej. E_all) | 9B + adaptador | VLM + LoRA | Apache 2.0 | Forma de fila 1,00, mirada larga completa 1,00, mayor cobertura de especificación que el base |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen symbolic thinking: image training (este) | LoRA sobre 9B | no disponible | captioning con cadena de pensamiento estructurada | Apache-2.0 | Hugging Face (adaptador y datos) |
+| Qwen3.5-9B (base) | 9B | no disponible | vision-language general | no disponible | Hugging Face |
+| Qwen3.5-4B (base) | 4B | no disponible | vision-language general | no disponible | Hugging Face |
+| North-Micro-Vision v1.2 | no disponible | no disponible | captioning simbolico (linea hermana del autor) | no disponible | no disponible |
+| GLM-4.6V-Flash v1.2 | no disponible | no disponible | captioning simbolico (linea hermana del autor) | no disponible | no disponible |
 
-No hay alternativas externas de la misma categoría publicadas en la información disponible.
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada, salvo el screen parcial de Qwen3.5-9B y Qwen3.5-4B recogido en la seccion anterior.
 
 ## Limitaciones y advertencias
 
-- El proyecto es experimental y de nicho: 0 descargas registradas en Hugging Face y 1 like, sin comunidad ni validación externa.
-- La cobertura semántica es limitada: incluso los mejores adaptadores dicen solo 0,17-0,31 del contenido respaldado por las filas de referencia, por debajo de los escritores humanos (0,23/0,32 en cadena).
-- Riesgo de alucinación no cuantificado: las métricas "dicho/respaldado" sugieren que el modelo a veces afirma contenido sin respaldo (p. ej. F_all_quick: 0,31 dicho frente a 0,22 respaldado).
-- El dataset y las evaluaciones están en inglés; el comportamiento en castellano no está verificado.
-- La longitud de contexto, los tamaños exactos de los adaptadores y las cuantizaciones disponibles no están documentados en la model card.
-- Aunque la licencia Apache 2.0 permite uso comercial, depende del modelo base Qwen3.5-9B, cuya licencia no se detalla en esta ficha y debe verificarse antes de despliegue comercial.
-- Las imágenes de COCO 2017 se descargan en tiempo de ejecución desde el sitio de COCO, lo que introduce una dependencia externa en los pipelines de evaluación.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al entrenarse sobre imagenes de COCO 2017, hereda los sesgos de ese corpus.
+- Riesgo de alucinacion: el formato de pensamiento explicito no garantiza veracidad; el modelo puede describir objetos o ambientes no presentes, especialmente en pasos como `mood` o `place`.
+- Limitaciones de contexto o idioma: no se especifican la longitud de contexto ni los idiomas soportados.
+- Restricciones de licencia: el adaptador y los datos publicados son Apache-2.0, pero las fotografias de COCO conservan su propia licencia (listada en `licenses/coco_photo_licenses.json`) y las anotaciones de COCO son CC BY 4.0; las palabras de lettering son de COCO-Text (Veit et al., 2016). Las lineas no comerciales (-nc) no publican sus entradas.
+- Caveat de produccion: el repositorio pesa 257,6 GB y esta pensado como paquete de datos, screens y adaptadores, no como un checkpoint listo para servir; el despliegue requiere cargar el adaptador sobre Qwen3.5-9B.
+- El screen del autor muestra que con solo instrucciones (sin ejemplos) el modelo base acierta el rango de pensamientos solo el 43% de las veces, frente al 98% con dos ejemplos; esto condiciona el prompt de produccion.
+- No se han publicado resultados de benchmarks estandar ni evaluaciones independientes del adaptador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AbstractPhil/qwen-symbolic-thinking-image-training
-- Dataset de entrenamiento: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-captions
+- Dataset de captions: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-captions
+- Dataset recapturado: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-recaptioned
+- Codigo: https://github.com/AbstractEyes/qwen-symbolic-thinking
+- Guia de setup de lanes: https://github.com/AbstractEyes/qwen-symbolic-thinking/blob/main/docs/registry_and_lanes.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Código (GitHub): https://github.com/AbstractEyes/qwen-symbolic-thinking

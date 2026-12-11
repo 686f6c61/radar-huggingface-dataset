@@ -2,52 +2,52 @@
 
 ## Resumen
 
-KrynexAI-1.6-350M-Instruct-Mobile es un modelo de lenguaje causal de pequeno tamano (361.821.120 parametros segun los pesos en safetensors) desarrollado por KrynexLabs y orientado a inferencia en dispositivos locales, moviles y entornos edge. Esta ficha documenta la version cuantizada en formato GGUF publicada por mradermacher, que facilita su ejecucion mediante llama.cpp y herramientas compatibles sin necesidad de infraestructura de GPU dedicada. El modelo se distribuye bajo licencia Apache 2.0 y declara soporte para ingles, frances y chino.
+KrynexAI-1.6-350M-Instruct-Mobile es un modelo de lenguaje causal de tipo transformer, con aproximadamente 361,8 millones de parametros, desarrollado por KrynexLabs y orientado a inferencia en dispositivo (on-device) y entornos edge. Esta ficha concreta corresponde a la version cuantizada en formato GGUF publicada por mradermacher, que facilita su despliegue con llama.cpp, Ollama y otras herramientas compatibles con GGUF. El modelo base se distribuye bajo licencia Apache 2.0 y esta etiquetado como derivado de la familia SmolLM, con soporte declarado para ingles, frances y chino.
 
-Se trata de un modelo instructivo (chat) derivado de una base etiquetada como "Mobile", con arquitectura de tipo llama y pesos en bfloat16 en su version original. La relevancia actual del modelo reside en su reducido coste computacional: con cuantizaciones que ocupan entre 0,3 y 0,5 GB, puede desplegarse en telefonos, navegadores (via transformers.js) y sistemas embebidos, lo que lo hace util para prototipado rapido, asistentes offline y tareas de generacion de texto de baja latencia donde no es viable un modelo de mayor escala.
+El modelo resuelve el problema de disponer de un SLM (small language model) conversacional y ligero que pueda ejecutarse en hardware modesto, incluidos moviles y dispositivos integrados, sin depender de GPU de datacenter. Su tamano reducido permite cuantizaciones que ocupan entre 0,3 y 0,8 GB, lo que lo hace viable en entornos con memoria muy limitada. Es relevante ahora porque la demanda de modelos locales, eficientes energeticamente y desplegables sin conexion crece en aplicaciones de asistencia conversacional, prototipado rapido y sistemas embebidos.
 
-La informacion publica disponible es limitada: la model card del repositorio GGUF es fundamentalmente una ficha de cuantizacion generada automaticamente y no incluye detalles sobre datos de entrenamiento, ventana de contexto ni resultados de evaluacion. Esta ficha refleja esa escasez de datos de forma explicita y no inventa cifras.
+La informacion disponible sobre el modelo base es escasa: la model card del repositorio GGUF es una plantilla generica de cuantizacion de mradermacher y no detalla datos de entrenamiento, contexto maximo ni resultados de evaluacion. La ficha se completa con los datos verificables del repositorio y del modelo base, indicando explicitamente cuando un dato no esta disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (tipo llama, segun tags del repositorio) |
+| Arquitectura | Transformer causal (causal-lm), familia SmolLM segun etiquetas |
 | Parametros totales | 361.821.120 |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (y variantes i1/imatrix en repositorio aparte) |
 | Idiomas soportados | en, fr, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (version cuantizada); safetensors y bfloat16 en el modelo base |
+| Formato de pesos | GGUF (repositorio); safetensors y PyTorch en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base KrynexAI-1.6-350M-Instruct-Mobile se presenta como un transformer causal de tipo llama, segun las etiquetas del repositorio, con aproximadamente 361,8 millones de parametros almacenados en bfloat16. La version aqui documentada es una conversion a GGUF realizada por mradermacher mediante cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf), que preserva la arquitectura original y solo reduce la precision de los pesos. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el proceso de alineacion (RLHF, DPO u otro) ni innovaciones tecnicas especificas como atencion lineal o decodificacion especulativa.
+El modelo es un transformer causal de tipo decoder-only con 361,8 millones de parametros, etiquetado en el repositorio como perteneciente a la familia SmolLM y como base-model. La model card no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Las etiquetas incluyen referencias a ONNX, bfloat16, TensorBoard y transformers.js, lo que sugiere que el modelo base fue preparado para exportacion a multiples runtimes (incluido el navegador via transformers.js) y entrenado o evaluado con seguimiento mediante TensorBoard.
 
-La model card del repositorio GGUF no incluye la model card del modelo base, por lo que los detalles de entrenamiento del modelo original no estan disponibles en la informacion proporcionada. El autor de la cuantizacion indica que no hay cuantizaciones ponderadas ni con imatrix disponibles en el momento de la publicacion, y que podrian solicitarse mediante una discusion en la comunidad. El repositorio incluye ademas referencias a TensorBoard y ONNX en las etiquetas, lo que sugiere que el modelo base podria haberse publicado con artefactos de entrenamiento y exportaciones a ONNX, aunque no se detalla su contenido.
+La innovacion principal de esta publicacion no reside en la arquitectura, sino en el trabajo de cuantizacion estatica realizado por mradermacher, que genera 12 variantes GGUF con distintos niveles de compresion, desde Q2_K (0,3 GB) hasta f16 (0,8 GB). Tambien se ofrece un repositorio paralelo con cuantizaciones ponderadas/imatrix (i1-GGUF), que suelen preservar mejor la calidad en tamanos equivalentes. No se dispone de informacion sobre tecnicas de decodificacion especulativa, attention linear ni otras optimizaciones internas.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo esta etiquetado como instructivo y de chat, por lo que esta pensado para mantener dialogos de tipo pregunta-respuesta.
-- Generacion de texto general: al ser un modelo causal de lenguaje, puede completar y redactar texto libre.
-- Multilingue limitado: declara soporte para ingles, frances y chino; no se menciona el espanol.
-- Inferencia en dispositivo: disenado para ejecucion local y en entornos edge, con pesos ligeros y cuantizaciones de menos de 1 GB.
-- Compatibilidad con transformers.js: la etiqueta sugiere que puede ejecutarse en navegador mediante esta libreria.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno en ingles, frances y chino.
+- Razonamiento basico y respuesta a instrucciones, segun su naturaleza Instruct.
+- Capacidad de ejecucion local en dispositivo (on-device) y entornos edge.
+- Compatibilidad con transformers.js para inferencia en navegador.
+- Soporte de exportacion a ONNX segun las etiquetas del modelo base.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (thinking): no disponible en la informacion proporcionada.
-- Vision o audio: no disponible; el modelo es solo de texto.
+- Capacidades de vision o audio: no disponible en la informacion proporcionada.
+- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales offline en movil: el modelo puede integrarse en una aplicacion iOS o Android mediante llama.cpp para ofrecer respuestas de chat sin conexion, gracias a que las cuantizaciones Q4_K_S ocupan unos 0,4 GB y caben en la memoria de un telefono moderno.
-- Prototipado rapido de interfaces de chat: un desarrollador puede levantar un servidor local con llama.cpp u Ollama y validar flujos conversacionales antes de migrar a un modelo mayor, reduciendo costes de GPU.
-- Generacion de texto en navegador: mediante transformers.js y pesos GGUF o cuantizados, puede ejecutarse del lado del cliente para tareas de autocompletado o resumen de textos cortos sin enviar datos a un servidor.
-- Educacion y demostraciones: su tamano reducido permite ilustrar el funcionamiento de un LLM en cursos y talleres, ejecutandolo en portatiles sin GPU dedicada.
-- Filtrado y clasificacion de texto ligero: puede emplearse para tareas de etiquetado o reformulacion de frases en ingles, frances o chino dentro de pipelines de bajo coste.
-- Sistemas embebidos y IoT con capacidad de texto: en dispositivos con poca RAM, una cuantizacion Q2_K de 0,3 GB permite generar respuestas breves o mensajes predefinidos en aplicaciones de domotica o asistentes de voz locales.
-- Traduccion basica entre ingles, frances y chino: aunque no se documenta calidad, el soporte declarado de estos tres idiomas permite experimentar con traduccion de frases cortas en entornos sin conectividad.
+- Asistente conversacional offline en aplicaciones moviles: con cuantizaciones de 0,3-0,4 GB, el modelo puede integrarse en apps Android/iOS mediante llama.cpp o MLC para respuestas locales sin conexion, reduciendo latencia y preservando privacidad.
+- Prototipado rapido de chatbots: al ser un SLM de 350M, permite iterar sobre prompts y flujos conversacionales en una maquina de desarrollo sin GPU dedicada, antes de escalar a modelos mayores.
+- Inferencia en navegador con transformers.js: la etiqueta transformers.js y el formato ONNX del modelo base permiten desplegar un asistente embebido en una web que funciona enteramente en el cliente.
+- Sistemas embebidos y dispositivos IoT con recursos limitados: la variante Q2_K (0,3 GB) cabe en dispositivos con poca RAM y puede ejecutar tareas de clasificacion de texto o generacion corta.
+- Filtrado y preprocesado de texto en pipelines: el modelo puede emplearse para tareas auxiliares como resumir, reformular o clasificar fragmentos antes de pasarlos a un modelo mayor, reduciendo coste computacional.
+- Educacion y demos de IA local: util para talleres y entornos docentes donde se quiere mostrar el ciclo completo de cuantizacion, despliegue y evaluacion de un LLM sin infraestructura cloud.
+- Traduccion ligera entre ingles, frances y chino en contextos de baja exigencia, aprovechando el soporte multilingue declarado.
 
 ## Benchmarks y rendimiento
 
@@ -55,40 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,3 GB con Q2_K, 0,4 GB con Q4_K_S o Q4_K_M, 0,5 GB con Q8_0 y 0,8 GB con f16, segun los tamanos de archivo indicados en la model card.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en tarjetas con 2 GB o mas de VRAM, como GTX 1050 Ti, RTX 3050, RTX 4060 o superiores. Tambien puede ejecutarse en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer y en muchas integradas.
-- Opciones de despliegue: llama.cpp, Ollama, y herramientas compatibles con GGUF; el modelo base incluye etiquetas para transformers, ONNX y transformers.js.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera una latencia muy baja en CPU y GPU, pero no se aportan cifras.
+- VRAM estimada para inferencia: entre 0,3 GB (Q2_K) y 0,8 GB (f16) solo para los pesos; anadir overhead de contexto y runtime (tipicamente 0,2-0,5 GB adicionales).
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM; el modelo cabe holgadamente en GTX 1050, RTX 3050, RTX 4060 o superiores. Tambien es viable en CPU.
+- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas modernas e integradas con suficiente RAM compartida.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, transformers.js (navegador), ONNX Runtime, y servidores compatibles con la API de endpoints (etiqueta endpoints_compatible).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera una latencia baja en hardware moderno, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| KrynexAI-1.6-350M-Instruct-Mobile (GGUF) | 361,8 M | no disponible | Apache 2.0 | Hugging Face (GGUF) | Modelo instructivo ligero para edge; sin benchmarks publicados |
-| Qwen2.5-0.5B-Instruct | 0,49 B | 32 768 tokens (segun documentacion publica de Qwen) | Apache 2.0 | Hugging Face, GGUF, Ollama | Alternativa consolidada con contexto amplio y benchmarks publicados |
-| SmolLM2-360M-Instruct | 360 M | 8 192 tokens (segun documentacion publica de Hugging Face) | Apache 2.0 | Hugging Face, GGUF | Modelo pequeno de Hugging Face con evaluaciones publicadas |
-| TinyLlama-1.1B-Chat | 1,1 B | 2 048 tokens (segun documentacion publica) | Apache 2.0 | Hugging Face, GGUF | Mayor tamano y contexto mas corto; requiere mas recursos |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| KrynexAI-1.6-350M-Instruct-Mobile (GGUF) | 361,8 M | no disponible | Apache 2.0 | Hugging Face (GGUF) |
+| SmolLM-360M-Instruct | 360 M aprox. | no disponible | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B-Instruct | 500 M aprox. | 32k (segun model card publica) | Apache 2.0 | Hugging Face |
+| TinyLlama-1.1B-Chat | 1,1 B | 2k (segun model card publica) | Apache 2.0 | Hugging Face |
 
-Nota: los datos de contexto de los modelos comparativos provienen de su documentacion publica y no de la informacion proporcionada para este modelo; se incluyen solo como referencia orientativa. Para KrynexAI-1.6-350M-Instruct-Mobile no se dispone de datos de contexto ni de rendimiento que permitan una comparacion cuantitativa rigurosa.
+Los datos de contexto de los modelos comparables se indican segun sus model cards publicas; no se dispone de resultados de benchmarks comparativos en la informacion proporcionada para este modelo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no se documenta ninguna evaluacion de sesgo.
-- Riesgo de alucinacion: alto esperable por el reducido tamano del modelo (361,8 M de parametros) y la ausencia de datos de alineacion publicados; no debe usarse para tareas que requieran precision factual sin verificacion.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada; el soporte linguistico se limita a ingles, frances y chino, sin espanol declarado.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base KrynexLabs/KrynexAI-1.6-350M-Instruct-Mobile por si difiere.
-- Caveats para produccion: no hay benchmarks publicados, el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la model card del GGUF es una ficha de cuantizacion automatica sin informacion sobre entrenamiento o evaluacion. No se recomienda su uso en produccion sin una evaluacion propia previa.
-- Cuantizaciones de baja calidad: las variantes Q2_K y Q3_K_S, con 0,3 GB, degradan la calidad; el autor recomienda Q4_K_S o Q4_K_M para un equilibrio entre velocidad y calidad.
-- Ausencia de cuantizaciones ponderadas: no hay quants con imatrix disponibles, lo que puede afectar a la calidad en comparacion con otras publicaciones del mismo autor.
+- Sesgos conocidos: no disponible en la informacion proporcionada; al ser un modelo pequeno entrenado con datos no documentados, es probable que herede sesgos de su corpus, pero no hay evidencia publicada.
+- Riesgo de alucinacion: alto esperado por el tamano reducido (350M) y la ausencia de datos de alineacion documentados; no debe usarse para tareas factuales criticas sin verificacion.
+- Limitaciones de contexto o idioma: solo se declaran en, fr y zh; el castellano no esta soportado oficialmente. La longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base KrynexLabs/KrynexAI-1.6-350M-Instruct-Mobile por si anade condiciones adicionales.
+- Caveats para produccion: la model card del repositorio GGUF es una plantilla generica sin informacion sobre entrenamiento, evaluacion ni contexto; la calidad de las cuantizaciones bajas (Q2_K, Q3_K_S) puede degradar notablemente la coherencia. Para produccion se recomienda Q4_K_M o superior.
+- El repositorio tiene 610 descargas y 0 likes en el momento de la consulta, lo que indica adopcion limitada y poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/mradermacher/KrynexAI-1.6-350M-Instruct-Mobile-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/KrynexAI-1.6-350M-Instruct-Mobile-GGUF
 - Modelo base: https://huggingface.co/KrynexLabs/KrynexAI-1.6-350M-Instruct-Mobile
-- Pagina de resumen del autor para este modelo: https://hf.tst.eu/model#KrynexAI-1.6-350M-Instruct-Mobile-GGUF
-- README de referencia sobre uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones i1/imatrix: https://huggingface.co/mradermacher/KrynexAI-1.6-350M-Instruct-Mobile-i1-GGUF
+- Pagina de resumen de descargas del cuantizador: https://hf.tst.eu/model#KrynexAI-1.6-350M-Instruct-Mobile-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del autor de la cuantizacion: https://www.nethype.de/
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Web del cuantizador (nethype GmbH): https://www.nethype.de/

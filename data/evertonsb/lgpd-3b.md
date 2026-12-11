@@ -2,102 +2,98 @@
 
 ## Resumen
 
-lgpd-3b es un adaptador LoRA publicado por el usuario evertonsb sobre el modelo base SmolLM3-3B de Hugging Face, orientado a responder preguntas sobre la Ley General de Protección de Datos de Brasil (LGPD), el Estatuto del Niño y del Adolescente en su versión digital (ECA Digital, Lei 15.211/2025) y normativa correlata. Su particularidad es que no funciona como un oráculo jurídico de memoria: está entrenado para leer fragmentos de norma incluidos en el prompt (hasta cinco) y responder exclusivamente a partir de ellos, devolviendo siempre un objeto JSON con la respuesta y citas literales del dispositivo aplicable.
+lgpd-3b es un adaptador LoRA (PEFT) publicado por el desarrollador independiente evertonsb bajo el paraguas de la iniciativa IA SDK Brasil. Se monta sobre el modelo base SmolLM3-3B de Hugging Face y está especializado en responder consultas sobre la Ley General de Protección de Datos de Brasil (LGPD), el ECA Digital (Ley 15.211/2025) y normativa correlata, siempre citando la norma, el dispositivo concreto y el texto literal que sustenta la respuesta.
 
-El adaptador se distribuye como pesos PEFT (LoRA r=32, α=64) sobre la revisión `a07cc9a04f16550a088caea529712d1d335b0ac1` de SmolLM3-3B, con un tamaño de repositorio de 0,3 GB. Está pensado como componente de un pipeline RAG (recuperación BM25 o híbrida sobre el texto de las normas) y no como modelo de uso directo sin contexto documental. El entrenamiento se realizó en la plataforma de Synapse AI.
+El modelo resuelve un problema muy acotado: dada una pregunta y hasta cinco fragmentos de texto legal proporcionados por el usuario, devuelve un objeto JSON con la respuesta y las citas correspondientes, o bien indica que los fragmentos no permiten responder. Con ello se evita la invención de artículos y se permite actualizar la normativa sin reentrenar, ya que el conocimiento relevante viaja en el contexto y no solo en los pesos.
 
-Su relevancia radica en el enfoque de "lector fundamentado" (grounded reader) con contrato de salida estricto y capacidad de recusación: el modelo debe decir que los fragmentos no responden cuando no lo hacen, lo que reduce el riesgo de respuestas inventadas en un dominio regulado. La licencia Apache 2.0 y el tamaño de 3B parámetros lo hacen desplegable en hardware modesto.
+La versión actual (v3, diciembre de 2026) incorpora preguntas coloquiales de ciudadano, preguntas de encuadre sí/no y una búsqueda con preguntas indexadas. Sobre el modelo base de 3.100 millones de parámetros se entrenaron únicamente 60 millones (adaptador de 242 MB), con contexto de entrenamiento de 5.120 tokens. La licencia es Apache 2.0 y el idioma soportado es exclusivamente portugués.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only SmolLM3-3B |
-| Parametros totales | 3B (modelo base) + adaptador LoRA r=32 sobre proyecciones de atención y MLP |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 5.120 tokens (contexto de entrenamiento); contexto nativo del base no disponible en la información |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; cuantización del base no especificada) |
-| Idiomas soportados | Portugués (pt) |
+| Arquitectura | LoRA (PEFT) sobre SmolLM3-3B; transformer decoder-only con adaptadores de bajo rango |
+| Parametros totales | 3.100 millones (modelo base) |
+| Parametros activos | no disponible (no es MoE); 60 millones entrenados en el adaptador |
+| Longitud de contexto | 5.120 tokens de entrenamiento (contexto nativo del base no especificado en la informacion) |
+| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; la cuantizacion depende del base) |
+| Idiomas soportados | portugues (pt) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar el base SmolLM3-3B por separado |
+| Formato de pesos | safetensors (adaptador PEFT; requiere cargar el base SmolLM3-3B, revision a07cc9a04f16550a088caea529712d1d335b0ac1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (r=32, α=64, dropout 0,05) aplicado sobre todas las proyecciones de atención y MLP del transformer decoder-only SmolLM3-3B. El entrenamiento usó learning rate 2e-4 con scheduler coseno y warmup del 3%, batch efectivo de 4 (batch 1 × acumulación 4), contexto de 5.120 tokens, precisión bfloat16, semilla 42 y 1.408 pasos totales. La validación se midió cada 100 pasos sobre 863 ejemplos y se publicó el checkpoint del paso 1.200 (pérdida de validación 0,1466), al no encontrarse mejoras posteriores de al menos 0,002.
+El modelo es un adaptador LoRA de rango bajo aplicado sobre SmolLM3-3B, un transformer decoder-only de 3.100 millones de parámetros. El adaptador pesa 242 MB y entrena 60 millones de parámetros, lo que permite ajustar el comportamiento del base sin replicar los pesos completos. La integración se realiza con la librería PEFT: se carga el base en bfloat16 y se superpone el adaptador.
 
-Los datos de entrenamiento proceden de un conjunto de 7.321 ejemplos pregunta-respuesta generados a partir del texto oficial de 26 fuentes (LGPD, ECA Digital, Decreto 12.880/2026, Marco Civil da Internet, resoluciones y guías de la ANPD y Constitución Federal), con particiones fijas de 5.632 entrenamiento, 863 validación y 826 test. Cada ejemplo incluye cinco fragmentos recuperados por búsqueda híbrida y se distribuye en tres tipos: con apoyo en los fragmentos (5.411), sin apoyo (1.436, el modelo debe indicar que los fragmentos no responden) y fuera de alcance (474, recusación). El pipeline de preparación incluyó eliminación de casi duplicados, enmascaramiento de datos personales y curaduría mediante un juez automático (Claude Haiku). No se menciona RLHF ni DPO; el ajuste es supervisado sobre el formato JSON con citas.
+El entrenamiento se realizó sobre 8.825 ejemplos de pregunta-respuesta construidos a partir del texto oficial de 25 fuentes (LGPD, ECA Digital y Decreto 12.880/2026, Marco Civil da Internet, resoluciones y guías de la ANPD y Constitución Federal), con particiones separadas por dispositivo de origen: 6.460 de entrenamiento, 1.251 de validación y 1.114 de test. Cada ejemplo incluye cinco fragmentos de norma. La distribución del conjunto de entrenamiento es 5.334 ejemplos con apoyo en los fragmentos, 673 sin apoyo (el modelo debe declarar que no responden) y 453 fuera de alcance (debe rechazar). La v3 añadió 1.534 ejemplos, entre ellos 1.596 preguntas nuevas redactadas por agentes Claude simulando docentes a partir de 95 temas de tratamiento de datos, además de corregir 236 etiquetas de "sin apoyo". La innovación principal no es arquitectónica sino de formato: salida JSON estricta con citas literales y comportamiento explícito de abstención.
 
 ## Capacidades
 
-- Generación de respuestas jurídicas fundamentadas exclusivamente en fragmentos de norma proporcionados en el prompt (hasta cinco).
-- Salida estructurada en JSON con esquema fijo: `{"resposta": texto, "citacoes": [{"fonte", "dispositivo", "trecho"}]}`.
-- Cita literal del dispositivo normativo (artículo, parágrafo o inciso) que sustenta cada respuesta.
-- Recusación explícita cuando los fragmentos no sostienen la respuesta o la pregunta queda fuera del ámbito de las normas cubiertas.
-- Comprensión de terminología jurídica brasileña en portugués (LGPD, ECA Digital, Marco Civil, resoluciones ANPD).
-- Integración como componente de pipelines RAG con recuperación BM25 o híbrida previa.
-- Generación determinista recomendada (decodificación greedy, `do_sample=False`, hasta 640 tokens nuevos).
+- Generación de respuestas jurídicas en portugués sobre LGPD, ECA Digital, Marco Civil da Internet, resoluciones de la ANPD y normativa correlata.
+- Salida estructurada en JSON con los campos `resposta` y `citacoes`, donde cada cita incluye `fonte`, `dispositivo` y `trecho` literal.
+- Citación verificable: reproduce el texto exacto de la norma a partir de los fragmentos recibidos, lo que reduce la invención de artículos.
+- Abstención controlada: indica que los fragmentos no responden a la pregunta en lugar de improvisar.
+- Rechazo de preguntas fuera de alcance temático.
+- Comprensión de preguntas coloquiales de ciudadano que no nombran la ley explícitamente (incorporado en v3).
+- Preguntas de encuadre sí/no.
+- Procesamiento de hasta cinco fragmentos normativos por consulta dentro de una ventana de 5.120 tokens.
+- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento extendido según la información disponible.
 
 ## Casos de uso
 
-- Asistencia a equipos de privacidad y DPO: el modelo responde consultas internas sobre base legal, derechos del titular o plazos de notificación de incidentes citando el artículo exacto de la LGPD, siempre que el pipeline recupere previamente los fragmentos pertinentes.
-- Atención al cliente sobre derechos de datos: integrado tras un buscador sobre el texto consolidado de la LGPD, permite responder a titulares qué derechos tienen y cómo ejercerlos, con cita literal verificable y recusación cuando la consulta excede el corpus.
-- Cumplimiento de protección de menores en plataformas: responde preguntas sobre obligaciones del ECA Digital y del Decreto 12.880/2026 (verificación de edad, deberes de proveedores) a partir de los fragmentos recuperados, útil para equipos de trust & safety.
-- Generación de borradores de respuestas a requerimientos de la ANPD: el formato JSON con citas literales facilita la revisión humana y el trazado de cada afirmación a su dispositivo normativo.
-- Formación interna y onboarding legal: como capa conversacional sobre una base documental de 26 fuentes, permite a perfiles no juristas consultar normativa con respuestas acotadas y citadas.
-- Auditoría de textos y políticas de privacidad: dado un fragmento de política y los artículos relevantes recuperados, el modelo puede señalar qué dispositivo los sustenta o indicar que los fragmentos no responden, ayudando a detectar afirmaciones sin base normativa.
-- Evaluación de sistemas RAG jurídicos: el conjunto de test de 826 casos con corrección automática (JSON válido, dispositivo citado, literalidad de citas, recusación correcta) sirve como referencia para comparar recuperadores y configuraciones.
+- Asistente legal de primera línea para ciudadanos: el modelo responde en JSON con la norma y el artículo aplicable a partir de fragmentos recuperados, lo que permite construir un chat que muestre siempre la fuente y el texto literal junto a la respuesta.
+- Componente de generación en un pipeline RAG jurídico: se integra como paso final tras un recuperador que seleccione los cinco fragmentos normativos pertinentes; el modelo cita únicamente a partir de ellos y declara la ausencia de apoyo cuando la recuperación falla.
+- Revisión de avisos de privacidad y políticas de datos: dado el texto de la LGPD y de las guías de la ANPD como fragmentos, el modelo puede señalar el dispositivo que respalda o contradice cada cláusula de un documento.
+- Formación interna en protección de datos: con preguntas coloquiales indexadas, sirve para un chatbot de capacitación que responde dudas de empleados citando la norma, sin necesidad de un jurista presente.
+- Triaje de consultas en departamentos de compliance: clasifica y responde consultas recurrentes sobre bases legales, datos sensibles o tratamiento de datos de menores, derivando al equipo legal solo los casos que el modelo marca como no cubiertos por los fragmentos.
+- Verificación de respuestas generadas por otros sistemas: al exigir citas literales y abstención explícita, puede usarse como comprobador de que una respuesta jurídica está respaldada por el texto normativo recuperado.
+- Prototipado rápido en entornos con recursos limitados: al ser un adaptador de 242 MB sobre un base de 3B, se puede desplegar en una única GPU de consumo para demos y pruebas de concepto de productos legales en portugués.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 826 casos de test reservados, generación greedy de hasta 640 tokens, corrección automática sin juez LLM (regla `cited_answer_v3_text_checked`):
+| Version | Fecha | Casos de test | Acierto |
+|---|---|---|---|
+| v3 (actual) | 10/12/2026 | 813 casos compartidos con v2 | 84,4 % |
+| v3 (actual) | 10/12/2026 | 1.114 casos del test nuevo | 78,3 % |
+| v2 | 09/12/2026 | 826 casos | 84,4 % |
+| v1 | 25/11/2026 | 826 casos | 81,7 % |
 
-| Métrica | lgpd-3b | Versión anterior (mismos casos) |
-|---|---|---|
-| Acerto general | 81,7% | 32,9% |
-| Respuestas correctas (684 casos) | 78,4% | 19,3% |
-| Dispositivo esperado citado | 79,7% | 19,0% |
-| Citas literales verificadas | 88,5% | 19,7% |
-| JSON válido | 98,7% | 64,7% |
-| Recusas correctas (142 casos) | 97,9% | 99,3% |
-| Respuestas truncadas | 4 | 296 |
-| Latencia p50 / p95 (1 GPU, sin lote) | 14,4 s / 28,9 s | — |
-
-Con la regla de corrección anterior (`cited_answer_v2_passages`) la puntuación fue 82,0%. Errores más frecuentes: 63 recusaciones indebidas (había respuesta en los fragmentos), 51 citas de dispositivos vecinos (otro inciso o parágrafo), 16 respuestas sin el texto de referencia y 11 salidas fuera de JSON.
+Datos adicionales reportados para v2: 5 % de acierto sin fragmentos frente a 84,4 % con fragmentos; la tasa de rechazo indebido bajó del 9,2 % al 4,7 % entre v1 y v2. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador ocupa 0,3 GB; el modelo base de 3B en bfloat16 requiere aproximadamente 6-7 GB, y en cuantización de 4 bits del base (no publicada por el autor) cabría en torno a 2-3 GB, aunque la cuantización no está documentada para este adaptador.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para el base en bf16; A100/H100 no son necesarias por el tamaño del modelo.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares con 8 GB o más para bf16.
-- Despliegue: la model card documenta `transformers` + `peft` (`PeftModel.from_pretrained` sobre la revisión fijada del base). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un adaptador PEFT, requeriría fusión con el base o soporte de adaptadores en el servidor de inferencia.
-- Latencia observada: p50 de 14,4 s y p95 de 28,9 s por consulta en una GPU sin batching, con generación greedy de hasta 640 tokens. El throughput no está publicado.
+- VRAM estimada para inferencia: el base de 3B en bfloat16 requiere aproximadamente 6-7 GB de pesos; en cuantización de 8 bits alrededor de 4 GB y en 4 bits alrededor de 2,5-3 GB, más el adaptador (242 MB) y el espacio de activaciones y caché KV para 5.120 tokens.
+- GPU recomendadas: A100 o H100 para despliegues con concurrencia alta; RTX 4090, RTX 3090 o L4 para servicio individual en bfloat16.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en bfloat16 (RTX 3070/4060 Ti en adelante) y en tarjetas de 6 GB con cuantización de 8 o 4 bits.
+- Opciones de despliegue: transformers con PEFT (flujo documentado por el autor), vLLM con soporte de adaptadores LoRA, TGI y llama.cpp/Ollama previa conversión del base y fusión del adaptador a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lgpd-3b (este) | 3B + LoRA r=32 | 5.120 (entrenamiento) | Lector fundamentado LGPD/ECA Digital con citas JSON | Apache 2.0 | Hugging Face (adaptador PEFT) |
-| SmolLM3-3B (base) | 3B | no disponible en la información | Modelo generalista multilingüe | Apache 2.0 | Hugging Face |
-| Alternativas jurídicas en portugués de tamaño comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
+| lgpd-3b | 3,1 B (60 M entrenados) | 5.120 tokens de entrenamiento | LGPD y ECA Digital, salida JSON con citas | Apache 2.0 | Hugging Face (adaptador PEFT) |
+| SmolLM3-3B (base) | 3,1 B | no disponible en la informacion | Propósito general, multilingüe | Apache 2.0 | Hugging Face |
+| Modelos legales en portugués de propósito general | no disponible | no disponible | Consulta jurídica genérica | variable | no disponible |
 
-No se dispone en la información proporcionada de otros adaptadores jurídicos brasileños comparables con métricas publicadas; la comparación cuantitativa se limita a la versión anterior del propio adaptador recogida en la tabla de evaluación.
+No se dispone de datos de benchmarks comparativos con alternativas legales específicas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere fragmentos de norma en el prompt: sin ellos responde fuera del contrato y la calidad no está garantizada.
-- No es asesoramiento jurídico; la model card exige verificación humana de las respuestas por parte de quien responde del caso.
-- El conocimiento cubre las versiones de las normas capturadas en noviembre de 2026; reformas posteriores no están en los pesos y deben aportarse como fragmentos.
-- Sesgos: no documentados por el autor; el corpus se limita a fuentes oficiales brasileñas y al portugués.
-- Riesgo de alucinación mitigado pero no eliminado: 51 casos de test citaron dispositivos vecinos y 16 omitieron el texto de referencia; la tasa de citas literales verificadas es del 88,5%, no del 100%.
-- Tasa de recusación indebida del 63 casos sobre 826: el modelo puede negarse a responder aunque los fragmentos contengan la respuesta.
-- 11 salidas fuera de JSON en test (1,3%): los consumidores del pipeline deben validar el esquema y gestionar errores de parseo.
+- Requiere obligatoriamente fragmentos normativos en el prompt: sin ellos el acierto cae al 5 % (medido en v2), por lo que no es un modelo de conocimiento jurídico autónomo.
+- La calidad depende de la recuperación: para preguntas coloquiales, la búsqueda solo por fragmentos rinde mucho peor que la búsqueda con preguntas indexadas del Space oficial.
+- El conocimiento refleja las versiones normativas capturadas en noviembre de 2026; reformas posteriores no están en los pesos, aunque pueden incorporarse vía fragmentos.
+- No constituye asesoramiento jurídico: las respuestas deben ser revisadas por la persona responsable del caso.
 - Idioma limitado al portugués; no se documenta soporte de otras lenguas.
-- El dataset de entrenamiento es privado, lo que limita la reproducibilidad del ajuste.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el uso jurídico recae en el integrador.
-- El adaptador debe combinarse con el base en la revisión exacta indicada; otras revisiones pueden degradar el comportamiento.
+- Riesgo de alucinación residual: el 78,3 % de acierto en el test nuevo implica que aproximadamente una de cada cinco respuestas es incorrecta, y la tasa de rechazo indebido en v2 era del 4,7 %.
+- Sesgos: no documentados por el autor en la información disponible; al entrenarse con preguntas generadas por agentes Claude, puede heredar sesgos de formulación de esos datos sintéticos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe conservarse la atribución y cumplirse también la licencia del modelo base SmolLM3-3B.
+- Para producción conviene fijar la revisión del base (a07cc9a04f16550a088caea529712d1d335b0ac1) y la del adaptador, y validar el comportamiento de abstención con un conjunto propio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/evertonsb/lgpd-3b
+- Dataset de entrenamiento: https://huggingface.co/datasets/evertonsb/lgpd-3b-dataset
+- Demo chat: https://huggingface.co/spaces/evertonsb/lgpd-3b-chat
 - Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- Dataset (privado): https://huggingface.co/datasets/evertonsb/lgpd-3b-dataset
+- Iniciativa IA SDK Brasil: https://iasdkbr.org/

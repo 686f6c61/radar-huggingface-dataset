@@ -2,48 +2,51 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-228-comfyui-workflows es un repositorio de flujos de trabajo (workflows) para ComfyUI, no un modelo de pesos en sentido estricto. Lo publica el usuario AI-KSK y contiene tres grafos JSON construidos sobre LTX 2.3, un modelo de generación de vídeo, combinado con un LoRA de razonamiento denominado VBVR 240K. El repositorio se orienta a la generación de vídeo a partir de imagen (image-to-video) y a la creación de humanoides digitales, y se distribuye como material complementario de un episodio divulgativo con tutorial en YouTube y versión original en Bilibili.
+`AI-KSK/ksk-video-228-comfyui-workflows` no es un modelo de pesos en el sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI construidos alrededor de LTX 2.3, un modelo de generacion de video image-to-video. El autor, AI-KSK, publica tres grafos en estado "optimo": un image-to-video de 14 nodos, un flujo de digital human (avatar parlante) de 71 nodos y un flujo de transicion primer/ultimo fotograma con recorte en cuadricula 2x2 de 89 nodos. El repositorio acompana a un episodio de video publicado en Bilibili y YouTube.
 
-El interés del paquete es práctico: ofrece configuraciones consideradas "óptimas" por el autor para tres tareas concretas (image-to-video, digital human y transición de primer/último fotograma mediante una rejilla 2x2), con los nombres y fuerzas de los LoRA ya incorporados en los JSON. No incluye pesos de modelo: el tamaño del repositorio es de 0,0 GB, de modo que el usuario debe disponer por su cuenta de los modelos base LTX 2.3 y del LoRA VBVR 240K.
+La propuesta tecnica combina la base destilada LTX 2.3 Distill 1.1 con un LoRA de razonamiento denominado VBVR 240K y una tecnica de renderizado en tres niveles ("three-tier rendering"). El objetivo declarado es aumentar la fidelidad a los elementos ocultos del prompt sin alterar la intensidad del movimiento solicitado. El repositorio incluye los JSON de los tres grafos, con los nombres de LoRA y sus intensidades ya parseados.
 
-La relevancia es acotada: sirve a quienes ya trabajan con ComfyUI y LTX 2.3 y quieren reproducir un pipeline de vídeo con condicionamiento multi-imagen sin tener que reconstruir el grafo desde cero. La licencia figura como "other" y el idioma declarado es únicamente inglés.
+Es relevante ahora porque ejemplifica un patron creciente en el ecosistema open source de video generativo: la publicacion de recetas de inferencia (grafos, LoRA, orden de nodos) como artefacto principal, mas que pesos nuevos. El tamano del repositorio es de 0.0 GB, lo que confirma que no contiene pesos de modelo, solo configuracion y documentacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene grafos de ComfyUI para LTX 2.3, no pesos) |
+| Arquitectura | no disponible (flujo ComfyUI sobre LTX 2.3; arquitectura del modelo base no especificada) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en |
 | Licencia | other |
-| Formato de pesos | JSON de workflows de ComfyUI (no contiene safetensors ni GGUF) |
+| Formato de pesos | no aplica: el repositorio contiene workflows JSON de ComfyUI, no pesos |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ni publica un modelo. Contiene tres grafos de ComfyUI que orquestan LTX 2.3 en su variante "distilled 1.1 base", junto con un LoRA de razonamiento de 240K denominado VBVR y un esquema de renderizado en tres niveles ("three-tier rendering"). Los grafos tienen 14 nodos (image-to-video), 71 nodos (digital human) y 89 nodos (transición de primer/último fotograma con rejilla 2x2). Los nombres y las intensidades de los LoRA están extraídos y fijados en los propios JSON.
+El repositorio no entrena ni distribuye un modelo. Su contenido son tres grafos de ComfyUI que orquestan el modelo base LTX 2.3 en su variante destilada 1.1, junto con un LoRA de razonamiento identificado como VBVR 240K. La tecnica de "three-tier rendering" y el helper de recorte en cuadricula 2x2 son componentes de preprocesado y postprocesado dentro del grafo, no capas del modelo. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si el LoRA VBVR se entreno con RLHF o DPO.
 
-La innovación que describe el autor es el grupo de recorte ("crop group") que permite alimentar una rejilla 2x2 sin reescalado previo, lo que facilita las transiciones entre primer y último fotograma a partir de varias imágenes de referencia. No se detallan en la información disponible los datos de entrenamiento de LTX 2.3 ni del LoRA VBVR, ni si hubo RLHF o DPO.
+La innovacion destacable es de naturaleza practica: el grafo de 89 nodos permite alimentar una cuadricula 2x2 de imagenes como condicionamiento de primer y ultimo fotograma sin necesidad de reescalado, y el conjunto de tres niveles de renderizado busca equilibrar coste computacional y calidad. El autor documenta tambien los modos de fallo del modelo HDR mas reciente, senalando que en image-to-video pierde similitud y en video-to-video se comporta de forma incorrecta, quedando restringido a text-to-video.
 
 ## Capacidades
 
-- Generación de vídeo a partir de imagen (image-to-video) mediante el grafo de 14 nodos.
-- Creación de humanoides digitales con el grafo de 71 nodos.
-- Transición de primer a último fotograma con condicionamiento multi-imagen y rejilla 2x2 (grafo de 89 nodos).
-- Aplicación de un LoRA de razonamiento (VBVR 240K) que, según el autor, hace aparecer elementos ocultos del prompt.
-- Renderizado en tres niveles ("three-tier rendering") integrado en los flujos.
-- Los flujos están pensados para ejecutarse en ComfyUI y también están publicados en RunningHub.
+- Generacion de video a partir de imagen (image-to-video) mediante el grafo de 14 nodos.
+- Generacion de digital human o avatar parlante con el grafo de 71 nodos.
+- Transiciones controladas entre primer y ultimo fotograma usando el grafo de 89 nodos con recorte en cuadricula 2x2.
+- Condicionamiento multi-imagen sin reescalado gracias al grupo de recorte incluido.
+- Aumento de la aparicion de elementos ocultos del prompt mediante el LoRA VBVR 240K.
+- Renderizado en tres niveles para ajustar calidad y coste.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible (no es un modelo de lenguaje).
+- Capacidades multilingues: limitadas a ingles segun la metadatos del repositorio.
 
 ## Casos de uso
 
-- Reproducción de un pipeline image-to-video listo para usar: el grafo de 14 nodos permite cargar una imagen y generar un clip sin reconstruir la cadena de nodos, adecuado para prototipado rápido en ComfyUI.
-- Generación de humanoides digitales: el grafo de 71 nodos está orientado a vídeos de personas parlantes o presentadores, útil para contenido formativo o demostraciones.
-- Transiciones de primer a último fotograma: el grafo de 89 nodos, con el grupo de recorte 2x2, sirve para interpolar entre dos imágenes de referencia sin reescalado, por ejemplo en animaciones de producto.
-- Experimentación con el LoRA VBVR 240K: permite evaluar cómo el condicionamiento por razonamiento altera la aparición de elementos del prompt en el vídeo generado.
-- Docencia y divulgación: al acompañarse de tutorial en YouTube y Bilibili, el paquete sirve como material de clase para explicar flujos de vídeo en ComfyUI.
-- Ejecución en la nube sin instalación local: los enlaces a RunningHub permiten lanzar los tres grafos en un entorno alojado.
+- Prototipado rapido de image-to-video: cargar el grafo de 14 nodos en ComfyUI y sustituir la imagen de entrada para obtener clips cortos sin escribir codigo, util para equipos que evaluan el modelo base antes de invertir en infraestructura.
+- Creacion de avatares parlantes para contenido formativo: el grafo de 71 nodos esta orientado a digital human, adecuado para generar videos de presentador a partir de una imagen fija y un guion.
+- Transiciones entre escenas en edicion de video: el grafo de 89 nodos con condicionamiento de primer y ultimo fotograma permite interpolar entre dos imagenes clave, lo que sirve para construir transiciones coherentes en piezas de montaje.
+- Generacion de variaciones a partir de una cuadricula de referencias: el helper de recorte 2x2 permite introducir cuatro imagenes guia sin reescalar, util para explorar estilos o angulos manteniendo consistencia.
+- Reproduccion de resultados publicados: los JSON incluidos permiten replicar exactamente los ajustes del autor (nombres de LoRA e intensidades), lo que facilita la verificacion de sus afirmaciones sobre VBVR.
+- Integracion en pipelines de produccion de contenido corto: al ser grafos de ComfyUI, se pueden exportar a API y encadenar con otros nodos para automatizar la generacion de clips a partir de lotes de imagenes.
+- Formacion y divulgacion tecnica: el repositorio acompana a un tutorial en video, por lo que sirve como material didactico para aprender a estructurar grafos complejos en ComfyUI.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +54,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (depende de los pesos de LTX 2.3 y del LoRA VBVR, que no se incluyen en el repositorio).
+- VRAM estimada para inferencia: no disponible. Depende enteramente del modelo base LTX 2.3 y del LoRA VBVR 240K, cuyos requisitos no se detallan en el repositorio.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI local o RunningHub en la nube, según los enlaces del autor.
-- Latencia y throughput: no disponible.
+- Opciones de despliegue: ComfyUI es el entorno de ejecucion previsto; los grafos tambien estan publicados en RunningHub como servicio alojado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Este repositorio | Alternativas |
-|---|---|---|
-| Tipo de artefacto | Grafos JSON de ComfyUI sobre LTX 2.3 | no disponible |
-| Pesos incluidos | No | no disponible |
-| Contexto | no disponible | no disponible |
-| Licencia | other | no disponible |
+| Modelo | Tipo de artefacto | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AI-KSK/ksk-video-228-comfyui-workflows | Workflows ComfyUI sobre LTX 2.3 | no disponible | no disponible | other | Hugging Face, ModelScope, Civitai, RunningHub |
+| LTX 2.3 Distill 1.1 | Modelo base de video | no disponible | no disponible | no disponible | referenciado en los grafos |
+| LoRA VBVR 240K | Adaptador de razonamiento | no disponible | no disponible | no disponible | referenciado en los grafos |
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones de los modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: sin LTX 2.3 y el LoRA VBVR 240K, los grafos no son ejecutables.
-- El propio autor advierte que VBVR hace aparecer elementos ocultos del prompt, pero no aumenta la intensidad del movimiento más allá de lo que pide el prompt.
-- Con condicionamiento multi-imagen intenso, la ganancia de VBVR se reduce, porque las cuatro guías ya restringen el resultado.
-- El autor probó el modelo HDR más reciente y detectó pérdida de similitud en image-to-video y comportamiento defectuoso en video-to-video; por ahora solo lo recomienda para text-to-video.
-- Licencia "other": no se especifican los términos de uso comercial, por lo que debe consultarse antes de un despliegue en producción.
-- Idioma declarado únicamente inglés.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validación comunitaria.
+- El LoRA VBVR hace aparecer elementos ocultos del prompt, pero no incrementa la intensidad del movimiento mas alla de lo que el prompt solicita; el propio autor lo advierte de forma explicita.
+- Con condicionamiento multi-imagen intenso, la mejora de VBVR se reduce, porque las cuatro guias ya restringen el resultado.
+- El modelo HDR mas reciente presenta fallos en image-to-video (perdida de similitud) y en video-to-video; solo es fiable en text-to-video segun las pruebas del autor.
+- El repositorio no contiene pesos: quien lo descargue debe obtener por su cuenta LTX 2.3, el LoRA VBVR 240K y los nodos de ComfyUI referenciados.
+- La licencia "other" no especifica condiciones de uso comercial; es necesario consultar los terminos del modelo base y del LoRA antes de desplegar en produccion.
+- Idioma limitado a ingles segun los metadatos.
+- Los enlaces de RunningHub y 88API son de afiliado y pueden generar un beneficio economico al autor; conviene tenerlo en cuenta al evaluar la independencia de las recomendaciones.
+- No hay datos publicados de benchmarks, VRAM ni latencia, lo que impide estimar costes de despliegue con rigor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-228-comfyui-workflows
-- RunningHub, image-to-video (distill 1.1 + VBVR 240K): https://www.runninghub.ai/post/2047659084744232962/?inviteCode=rh-v1111
-- RunningHub, digital human (distill 1.1 + VBVR 240K): https://www.runninghub.ai/post/2047657281310953473/?inviteCode=rh-v1111
-- RunningHub, four-grid multi-image first/last frame: https://www.runninghub.ai/post/2047657296414642177/?inviteCode=rh-v1111
-- Tutorial en YouTube: https://www.youtube.com/watch?v=s3Ct_F3-ndU
-- Original en Bilibili: https://www.bilibili.com/video/BV1x6oLB8E1d
+- ModelScope (espejo): https://modelscope.cn/models/Sunjian520/ksk-video-228-comfyui-workflows
+- Civitai, digital human: https://civitai.com/models/3066072
+- Civitai, cuadricula multi-imagen: https://civitai.com/models/3066075
+- RunningHub, image-to-video: https://www.runninghub.ai/zh-cn/post/2072999064146583552?inviteCode=rh-v1111
+- RunningHub, digital human: https://www.runninghub.ai/zh-cn/post/2072999065048358912?inviteCode=rh-v1111
+- RunningHub, cuatro cuadriculas primer/ultimo fotograma: https://www.runninghub.ai/zh-cn/post/2072999059763535872?inviteCode=rh-v1111
+- YouTube (tutorial): https://www.youtube.com/watch?v=s3Ct_F3-ndU
+- Bilibili (original en chino): https://www.bilibili.com/video/BV1x6oLB8E1d
+- Recursos del creador en Quark: https://pan.quark.cn/s/20c6f6f8d87b

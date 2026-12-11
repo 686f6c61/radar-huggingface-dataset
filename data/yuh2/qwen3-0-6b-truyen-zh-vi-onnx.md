@@ -2,88 +2,87 @@
 
 ## Resumen
 
-yuh2/qwen3-0.6b-truyen-zh-vi-ONNX es una version cuantizada y fusionada del modelo Qwen3-0.6B de Alibaba, adaptada especificamente para traduccion de novelas web del chino al vietnamita. El autor (yuh2) ha generado los pesos en formato ONNX optimizados para ejecucion en navegador mediante WebGPU, usando la libreria transformers.js de Hugging Face. El repositorio tiene un tamano de 0,9 GB y el archivo fusionado principal ocupa 346,1 MB.
+yuh2/qwen3-0.6b-truyen-zh-vi-ONNX es un modelo derivado de Qwen3-0.6B, afinado para traduccion de chino a vietnamita en el dominio de novelas web (webnovel), y exportado a formato ONNX optimizado para WebGPU. Lo publica el usuario yuh2 y esta pensado para ejecutarse en el navegador mediante `@huggingface/transformers` (transformers.js), sin necesidad de backend ni GPU dedicada. El artefacto principal es un grafo fusionado de 522 nodos con operadores `GroupQueryAttention`, `SkipSimplifiedLayerNormalization` y `MatMulNBits`, cuantizado en `q4f16` y con un peso de 346,1 MB.
 
-El modelo parte de la arquitectura transformer densa de Qwen3 en su variante mas pequena (0,6 mil millones de parametros), lo que lo hace apto para inferencia en cliente sin GPU dedicada. La especializacion en el par chino-vietnamita y en el dominio de la novela web (webnovel) sugiere un ajuste fino sobre el modelo base, aunque la model card no detalla el proceso de entrenamiento ni los datos utilizados.
+El modelo hereda la arquitectura Qwen3 de 0,6 mil millones de parametros, un transformer denso de la familia Qwen3, y se distribuye como un paquete ONNX dentro de un repositorio de 1,3 GB que presumiblemente incluye varias variantes de cuantizacion. Su relevancia actual radica en que demuestra el patron de especializacion de modelos pequenos para tareas acotadas (traduccion zh-vi de ficcion serializada) y su despliegue en cliente via WebGPU, un escenario cada vez mas comun para aplicaciones de lectura y traduccion en tiempo real.
 
-Su relevancia radica en dos factores: por un lado, demuestra un flujo de trabajo completo de compilacion ONNX con `onnxruntime_genai.models.builder` orientado a WebGPU; por otro, ofrece una alternativa ligera y ejecutable en navegador para traduccion zh-vi de contenido literario serializado, un nicho con pocos modelos publicos especializados. La licencia no esta declarada en el repositorio, lo que limita su adopcion en produccion comercial.
+La informacion publicada es escasa: no hay model card detallada, no se declaran datos de entrenamiento ni resultados de evaluacion, y la licencia aparece como no disponible. La unica prueba documentada es un smoke test que traduce una frase al vietnamita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), exportado a ONNX con GroupQueryAttention, SkipSimplifiedLayerNormalization y MatMulNBits |
-| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B) |
-| Parametros activos | no aplica (modelo denso) |
+| Arquitectura | Transformer denso (base Qwen3), exportado a ONNX con GroupQueryAttention |
+| Parametros totales | 0,6 mil millones (heredados de Qwen3-0.6B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4f16 (pesos de 4 bits, activaciones en float16) |
-| Idiomas soportados | chino (zh), vietnamita (vi) |
+| Tipos de cuantizacion | q4f16 (artefacto principal); otras variantes no detalladas |
+| Idiomas soportados | zh, vi |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (archivo fusionado de 346,1 MB, 521 nodos) |
-| Libreria de inferencia | transformers.js (WebGPU) |
-| Tamano del repositorio | 0,9 GB |
+| Formato de pesos | ONNX (grafo fusionado, 522 nodos, 346,1 MB en q4f16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen3-0.6B, un transformer denso con atencion de consultas agrupadas (GroupQueryAttention), que en esta exportacion se ha fusionado y cuantizado a q4f16 mediante `onnxruntime_genai.models.builder`. El grafo resultante contiene 521 nodos e incorpora las optimizaciones SkipSimplifiedLayerNormalization y MatMulNBits, orientadas a reducir el coste computacional en WebGPU. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo parte de Qwen3-0.6B, un transformer denso con atencion por consultas agrupadas (GQA). La exportacion se realizo con `onnxruntime_genai.models.builder`, que fusiona operadores para WebGPU: `GroupQueryAttention` para la atencion, `SkipSimplifiedLayerNormalization` para las conexiones residuales con normalizacion y `MatMulNBits` para las multiplicaciones cuantizadas a 4 bits. El resultado es un grafo de 522 nodos que reduce el peso a 346,1 MB en `q4f16`, adecuado para ejecucion en navegador.
 
-La model card unicamente documenta el proceso de compilacion y una prueba de humo (smoke test) con una frase en vietnamita como salida esperada. No se detalla la procedencia del corpus de novelas web chinas ni el volumen de pares de traduccion utilizados para el ajuste. Tampoco se especifican innovaciones adicionales como decodificacion especulativa o atencion lineal.
+No se dispone de informacion sobre el dataset de afinado, el numero de tokens de entrenamiento, la composicion del corpus (mas alla del dominio declarado de novelas web), ni sobre si se aplicaron tecnicas de RLHF, DPO o destilacion. Tampoco se documentan innovaciones de decodificacion especulativa ni metodos de atencion lineal. El unico dato de validacion es un smoke test con una frase en vietnamita.
 
 ## Capacidades
 
-- Traduccion de texto del chino al vietnamita, con especializacion en el registro y vocabulario de novelas web (xianxia, wuxia, romance serializado y generos afines).
-- Generacion de texto autoregresiva estandar heredada del modelo base Qwen3.
-- Inferencia en navegador mediante WebGPU a traves de transformers.js, sin necesidad de servidor.
-- Ejecucion sobre ONNX Runtime con el grafo fusionado y cuantizado, lo que reduce el uso de memoria frente al modelo original.
-- Soporte limitado a los idiomas zh y vi declarados; no se documentan capacidades multilingues adicionales.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en esta exportacion.
+- Traduccion chino a vietnamita en el dominio de novelas web y ficcion serializada.
+- Generacion de texto autoregresiva basica heredada de Qwen3-0.6B.
+- Ejecucion en navegador mediante transformers.js con backend WebGPU.
+- Inferencia en cliente sin servidor, gracias al formato ONNX cuantizado.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
+- No se documenta capacidad multilingue fuera de zh y vi.
+- No se documentan modos de razonamiento extendido ni etiquetas think.
+- No se documentan capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Traduccion en el navegador de capitulos de novelas web: el modelo puede integrarse en una extension o lector web que traduzca texto chino a vietnamita en el cliente, sin enviar el contenido a un servidor, gracias al formato ONNX y a WebGPU.
-- Prototipado de lectores bilingues: util para construir demos de lectura paralela zh-vi donde el usuario selecciona un parrafo y obtiene la traduccion al instante.
-- Preprocesado editorial: traduccion asistida de borradores de novelas serializadas antes de la revision humana, aprovechando el ajuste al dominio webnovel.
-- Investigacion sobre traduccion literaria de bajo coste: sirve como linea base ligera para comparar con modelos mayores en tareas zh-vi.
-- Aplicaciones offline o con privacidad estricta: al ejecutarse en el dispositivo, es adecuado para entornos donde no se permite enviar texto a servicios en la nube.
-- Educacion y aprendizaje de idiomas: generacion de traducciones de referencia para estudiantes de chino o vietnamita que trabajen con textos narrativos.
-- Pruebas de concepto de inferencia ONNX en WebGPU: el repositorio documenta el flujo de compilacion y puede reutilizarse como plantilla para exportar otros modelos Qwen3.
+- Traduccion en linea de novelas web chinas a vietnamita: el modelo se integra en un lector web que traduce parrafos al vuelo en el navegador, sin enviar el texto a un servidor, lo que protege el contenido y reduce costes de infraestructura.
+- Extension de navegador para lectura de ficcion serializada: al ejecutarse con WebGPU y transformers.js, puede traducir capitulos completos localmente mientras el usuario navega por sitios de webnovel.
+- Aplicacion de escritorio o PWA de lectura: el peso de 346,1 MB en q4f16 permite descargar el modelo una vez y traducir sin conexion, util para usuarios con conectividad limitada.
+- Prototipado rapido de pipelines de traduccion zh-vi: sirve como linea base ligera para comparar con modelos mayores antes de escalar a produccion.
+- Filtrado y previsualizacion de contenido: un editor puede traducir fragmentos de novelas para evaluar calidad o decidir que obras licenciar, con coste computacional minimo.
+- Demo educativa de despliegue ONNX + WebGPU: util para mostrar como un modelo de 0,6B cuantizado se ejecuta en el cliente con `@huggingface/transformers`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de validacion es el smoke test documentado en la model card: `Khương Nghị đeo bám theo người của mình, không thể rời khỏi Đại Điện.`
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo fusionado q4f16 ocupa 346,1 MB, por lo que la inferencia requiere aproximadamente 0,5-1 GB de memoria, dependiendo del backend y del contexto.
-- GPU recomendadas: cualquier GPU integrada o dedicada con soporte WebGPU (por ejemplo, Apple Silicon, Intel Arc, NVIDIA RTX serie 20 o superior, AMD RDNA2 o superior).
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con WebGPU; tambien puede ejecutarse en CPU mediante ONNX Runtime, aunque con mayor latencia.
-- Opciones de despliegue: transformers.js con WebGPU en navegador; ONNX Runtime GenAI en escritorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el artefacto q4f16 ocupa 346,1 MB, por lo que la inferencia cabe en menos de 1 GB de memoria grafica o de sistema.
+- GPU recomendadas: cualquier GPU integrada o dedicada con soporte WebGPU (por ejemplo, Apple Silicon, Intel Arc, AMD RDNA2+ o NVIDIA RTX serie 20 en adelante).
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna con WebGPU; tambien puede ejecutarse en CPU mediante el backend WASM de transformers.js.
+- Opciones de despliegue: transformers.js con WebGPU o WASM, ONNX Runtime GenAI, y potencialmente otros runtimes compatibles con ONNX.
+- Latencia y throughput: no disponibles; dependen del dispositivo y del backend.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| yuh2/qwen3-0.6b-truyen-zh-vi-ONNX | 0,6 B | no disponible | zh, vi | no disponible | ONNX (q4f16) |
-| Qwen/Qwen3-0.6B | 0,6 B | no disponible en esta ficha | multilingue | Apache 2.0 (modelo base) | safetensors |
-| Helsinki-NLP/opus-mt-zh-vi | no disponible | no disponible | zh, vi | no disponible | safetensors |
+| yuh2/qwen3-0.6b-truyen-zh-vi-ONNX | 0,6B | no disponible | ONNX q4f16 | no disponible | Traduccion zh-vi en navegador |
+| Qwen3-0.6B (base) | 0,6B | no disponible en esta ficha | safetensors, GGUF | Apache 2.0 (segun modelo base) | Proposito general |
+| Modelos de traduccion zh-vi dedicados | no disponible | no disponible | variable | variable | Traduccion especializada |
 
-La comparacion con el modelo base Qwen3-0.6B es directa en cuanto a parametros, pero esta exportacion anade la cuantizacion ONNX y el ajuste al dominio zh-vi. Frente a modelos especializados de traduccion como los de la familia OPUS-MT, la ventaja principal es la ejecucion en navegador via WebGPU, aunque no se dispone de datos de calidad comparativa.
+La comparativa se limita a la relacion con el modelo base, ya que no se dispone de datos de rendimiento del modelo afinado ni de alternativas equivalentes documentadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada, lo que impide confirmar si se permite el uso comercial; es un riesgo relevante para produccion.
-- El modelo esta especializado en un unico par de idiomas (zh-vi) y en el dominio de novela web; su rendimiento fuera de ese registro es incierto.
-- No se documentan datos de entrenamiento, evaluacion ni benchmarks, por lo que no es posible verificar la calidad de las traducciones.
-- Riesgo de alucinacion y de deriva estilistica inherente a los modelos de 0,6 B, especialmente en textos largos o con terminologia especializada.
-- La longitud de contexto no esta especificada; textos muy largos pueden truncarse o degradar la coherencia.
-- El uso de cuantizacion q4f16 puede introducir perdida de precision frente al modelo en precision completa.
-- Solo se ha validado con una prueba de humo (smoke test); no hay evidencia de robustez en produccion.
-- El repositorio tiene muy pocas descargas (44) y ninguna valoracion, lo que sugiere poca validacion por parte de la comunidad.
+- No se declara licencia, por lo que el uso comercial queda sin garantias juridicas hasta que el autor la especifique.
+- El modelo esta especializado en novelas web; su rendimiento fuera de ese dominio (texto tecnico, legal, conversacional) es incierto.
+- Solo cubre zh y vi; no se documentan otros pares de idiomas.
+- No hay datos de evaluacion objetiva (BLEU, COMET, etc.) que respalden la calidad de traduccion.
+- Riesgo de alucinacion y de errores de terminologia en nombres propios y conceptos culturales propios de la ficcion china.
+- La cuantizacion q4f16 puede degradar la fidelidad respecto al modelo en precision completa.
+- El contexto maximo no esta documentado, lo que dificulta planificar la traduccion de parrafos largos.
+- El repo de 1,3 GB incluye artefactos adicionales no descritos; conviene revisar el contenido antes de desplegar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/yuh2/qwen3-0.6b-truyen-zh-vi-ONNX
-- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Libreria transformers.js: https://github.com/huggingface/transformers.js
+- Hugging Face: https://huggingface.co/yuh2/qwen3-0.6b-truyen-zh-vi-ONNX
+- Documentacion de transformers.js: https://huggingface.co/docs/transformers.js
 - ONNX Runtime GenAI model builder: https://github.com/microsoft/onnxruntime-genai
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B

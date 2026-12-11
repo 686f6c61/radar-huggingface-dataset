@@ -2,79 +2,101 @@
 
 ## Resumen
 
-Jalapeno-ASR-preview es un modelo de reconocimiento automatico del habla (ASR) publicado por Monster-Code en Hugging Face. Se distribuye bajo la libreria transformers con la pipeline `automatic-speech-recognition` y emplea una arquitectura de tipo CTC (Connectionist Temporal Classification) para la transcripcion de audio a texto. El modelo esta etiquetado unicamente para ingles (`en`) y su licencia es Apache 2.0, aunque el acceso al repositorio esta restringido y requiere aceptar condiciones en Hugging Face.
+Jalapeno-ASR-preview es un modelo de reconocimiento automático del habla (ASR) en inglés, desarrollado por Monster-Code, disenado especificamente para inferencia en streaming de baja latencia. Con solo 56,88 millones de parámetros, emplea una arquitectura de transformer causal con CTC y embeddings posicionales rotatorios (RoPE), junto con un esquema de lookahead de 160 ms (4 frames) que permite transcripcion casi en tiempo real manteniendo una ventana de contexto limitada.
 
-El repositorio ocupa 30,0 GB, un tamano considerable para un modelo ASR, lo que sugiere pesos en precision alta (posiblemente fp32) o un conjunto de checkpoints multiples. No se dispone de informacion publica sobre el numero de parametros, la longitud de contexto de audio soportada ni la composicion del dataset de entrenamiento mas alla de la referencia a `librispeech_asr` en las etiquetas. La model card no incluye resultados de benchmarks: el `model-index` declarado contiene una lista de resultados vacia.
+El modelo se entrena sobre una mezcla multidominio que cubre habla leida, conversacional, de reuniones y con acento, incluyendo LibriSpeech, AMI, People's Speech y VoxPopuli. Su propuesta de valor principal es el rendimiento: alcanza un promedio de 2.430x RTFx en GPU, lo que lo situa como una opcion extremadamente rapida para despliegues de alto throughput donde el coste computacional y la latencia son criticos.
 
-La relevancia de este modelo es limitada por su caracter de "preview" y por la ausencia de documentacion tecnica y de evaluaciones publicadas. Resulta adecuado para experimentacion controlada con transcripcion en ingles, pero no ofrece garantias suficientes para despliegues en produccion sin una evaluacion propia previa.
+Es relevante ahora porque ocupa un nicho poco cubierto: modelos ASR en streaming muy compactos con licencia Apache 2.0, que pueden ejecutarse en hardware modesto y servir como base para sistemas de transcripcion en vivo, subtitulado o asistentes de voz. No obstante, la precision reportada (WER medio del 37,95% en el suite de Open ASR Leaderboard) indica que es un modelo de preview orientado a velocidad mas que a exactitud.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CTC (Connectionist Temporal Classification) para ASR; detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (ventana de audio no documentada) |
-| Tipos de cuantizacion | no disponible (no se listan variantes GGUF, AWQ, GPTQ ni similares) |
+| Arquitectura | Transformer causal CTC con RoPE y subsampling convolucional 2D causal |
+| Parametros totales | 56,88 M (~228 MB en FP32) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (streaming con lookahead de 160 ms / 4 frames) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 30,0 GB en transformers; no se detalla safetensors, bin ni GGUF) |
+| Formato de pesos | No disponible (repo de 109,9 GB; la model card muestra definicion en PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion arquitectonica disponible es la etiqueta `ctc`, que indica que el modelo emplea decodificacion CTC, un esquema habitual en ASR que permite alinear secuencias de audio y texto sin necesidad de alineamientos foneticos explicitos. No se especifica si el encoder es un transformer, un modelo convolucional o una arquitectura hibrida, ni se detalla el mecanismo de extraccion de caracteristicas acusticas.
+El modelo sigue una arquitectura de transformer causal para CTC. La entrada de audio pasa por un subsampling convolucional 2D causal que reduce la dimension temporal 4x, con un stride de frame de 40 ms. El encoder consta de 16 capas transformer con `d_model=512`, 8 cabezas de atencion, `dim_feedforward=2048` y RoPE sin parametros adicionales. La atencion es causal con un lookahead de 4 frames (160 ms), lo que permite emitir transcripciones de forma incremental sin esperar al final del audio.
 
-Respecto al entrenamiento, la unica referencia es la etiqueta `dataset:librispeech_asr`, que apunta a LibriSpeech como fuente de datos. No se documenta el numero de horas de audio, la composicion exacta del corpus, el uso de aumentacion de datos, ni si hubo etapas de ajuste fino supervisado o tecnicas de regularizacion como SpecAugment. Tampoco se indica si se aplicaron metodos de RLHF o DPO, algo poco habitual en ASR. No hay informacion sobre innovaciones tecnicas adicionales.
+El entrenamiento se realizo durante 284.000 pasos con perdida CTC sobre splits de entrenamiento sin fuga de datos: LibriSpeech (clean y other), AMI Meeting Corpus (ihm), People's Speech (clean) y VoxPopuli (en). No se menciona uso de RLHF, DPO ni decodificacion especulativa. La innovacion tecnica principal es la combinacion de causalidad estricta con RoPE y un lookahead corto, que habilita streaming real con coste computacional minimo.
 
 ## Capacidades
 
-- Transcripcion de audio a texto en ingles mediante decodificacion CTC.
-- Procesamiento de audio con la pipeline `automatic-speech-recognition` de transformers.
-- Compatibilidad declarada con endpoints (`endpoints_compatible`), lo que permite su despliegue mediante la infraestructura de inferencia de Hugging Face.
-- Soporte de ejecucion en PyTorch.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingue no disponible: solo ingles.
-- No se documentan capacidades de vision, audio generativo ni modo "thinking".
+- Reconocimiento de voz en ingles en modo streaming con latencia de chunk de 160 ms.
+- Transcripcion de habla leida, conversacional, de reuniones y con acento (segun los dominios de entrenamiento).
+- Decodificacion CTC greedy con vocabulario de caracteres (minusculas, apostrofo, guion, coma y punto).
+- Inferencia de alto throughput (hasta 4.049x RTFx en algunos benchmarks).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio mas alla del ASR.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Transcripcion de reuniones internas en ingles: el modelo puede convertir grabaciones de audio en texto para actas y busqueda posterior, siempre que se valide la calidad con muestras representativas del dominio.
-- Subtitulado de contenido audiovisual en ingles: util para generar subtitulos automaticos en pipelines de postproduccion, con revision humana obligatoria dada la ausencia de benchmarks publicados.
-- Prototipado de asistentes de voz: sirve como componente ASR en pruebas de concepto de comandos de voz en ingles antes de migrar a un modelo con evaluacion documentada.
-- Analisis de llamadas de atencion al cliente: permite transcribir conversaciones para mineria de texto y control de calidad, sujeto a una evaluacion previa de la tasa de error en el dominio telefonico.
-- Investigacion en reconocimiento del habla: util como punto de partida para experimentos de ajuste fino con CTC sobre LibriSpeech u otros corpus en ingles.
-- Generacion de transcripciones para accesibilidad: puede emplearse para producir texto a partir de audio en entornos educativos o institucionales, con supervision humana y verificacion de sesgos.
+- Subtitulado en vivo de reuniones y videoconferencias: el lookahead de 160 ms y el bajo coste permiten generar subtitulos casi en tiempo real en el navegador o en servidores modestos, integrándose con herramientas como AMI o WebRTC.
+- Transcripcion de alto volumen por lotes: con 2.430x RTFx de media, un solo GPU puede procesar miles de horas de audio al dia, adecuado para pipelines de mineria de datos o indexacion de archivos de audio.
+- Asistentes de voz embebidos: sus 56,88 M de parametros (~228 MB en FP32) permiten desplegarlo en dispositivos edge o CPUs, sirviendo como capa ASR en asistentes locales sin conexion.
+- Analitica de centros de contacto: transcripcion de llamadas para extraccion de palabras clave, cumplimiento y busqueda, aprovechando su rendimiento en habla conversacional (AMI, People's Speech).
+- Prototipado rapido de productos de voz: al ser un modelo compacto con licencia Apache 2.0 y codigo de inferencia autocontenido, sirve como baseline para validar ideas antes de invertir en modelos mayores.
+- Investigacion en ASR en streaming: su arquitectura causal con RoPE y lookahead configurable lo convierte en una base reproducible para experimentos academicos sobre latencia y precision.
+- Transcripcion de audio con acentos y dominios diversos: entrenado con VoxPopuli y LibriSpeech other, puede usarse en entornos con variabilidad de hablantes, aunque con precision limitada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El `model-index` de la model card declara una lista de resultados vacia, por lo que no existen cifras de WER, MMLU, HumanEval ni de ninguna otra metrica que pueda citarse sin inventar datos.
+Resultados reportados en la model card (WER normalizado con `EnglishTextNormalizer` de Whisper, 100 utterances por split, decodificacion CTC greedy, lookahead de 160 ms):
+
+| Benchmark | Split | WER (%) | RTFx |
+|---|---|---|---|
+| URGENT24 (LibriSpeech Dev-Clean) | validation | 17,60 | 932,2x |
+| Voice Arena (LibriSpeech Test-Clean) | test | 21,20 | 1.249,1x |
+| SPGISpeech | test | 37,80 | 2.894,3x |
+| GigaSpeech-Cleaned | test | 38,60 | 2.964,0x |
+| VoxPopuli-AA-Cleaned | test | 40,80 | 4.049,7x |
+| Monsoon (LibriSpeech Test-Other) | test | 41,60 | 812,7x |
+| AMI-Cleaned | test | 43,70 | 2.742,7x |
+| Earnings22-Cleaned-AA-chunked | test | 62,30 | 3.802,1x |
+| Media de 8 tareas | — | 37,95 | 2.430,84x |
+
+No se han publicado resultados de benchmarks adicionales fuera de los indicados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (30,0 GB) sugiere pesos de gran volumen, pero sin conocer el numero de parametros ni la precision no puede estimarse la VRAM necesaria.
-- GPU recomendadas: no disponible. No se documentan requisitos oficiales.
-- Compatibilidad con GPU de consumo: no disponible. No puede confirmarse que quepa en RTX 4090, RTX 3090 u otras GPU de consumo sin conocer el tamano real de los pesos.
-- Opciones de despliegue: transformers (libreria declarada) y endpoints compatibles de Hugging Face. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (~228 MB de pesos mas activaciones y buffers); en FP16 o cuantizacion seria aun menor, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU moderna con CUDA es suficiente; se beneficia de tensor cores y `scaled_dot_product_attention`. Una RTX 4090, A100 o H100 ofreceran el maximo RTFx reportado.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer (incluso GTX 1050 o integradas), y tambien en CPU para uso no critico en latencia.
+- Opciones de despliegue: el codigo de la model card es PyTorch puro; no se documenta soporte oficial para vLLM, llama.cpp, Ollama o TGI. Es desplegable mediante script propio con `torch`, `numpy`, `librosa` y `huggingface_hub`.
+- Latencia y throughput estimados: ~0,41 ms de computo por segundo de audio a 16 kHz en GPU; RTFx entre 812,7x y 4.049,7x segun el benchmark.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto / streaming | WER (referencia) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Jalapeno-ASR-preview | 56,88 M | Streaming, lookahead 160 ms | 37,95% medio (8 tareas) | Apache 2.0 | Hugging Face |
+| Whisper tiny | 39 M | No streaming nativo | No disponible en la informacion | MIT | Hugging Face / OpenAI |
+| Whisper base | 74 M | No streaming nativo | No disponible en la informacion | MIT | Hugging Face / OpenAI |
+| Wav2Vec2 base | ~95 M | No streaming nativo | No disponible en la informacion | MIT / Apache 2.0 segun variante | Hugging Face |
+
+No se dispone de datos comparativos de WER homogeneos entre estos modelos en la informacion proporcionada; la comparacion se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Ausencia total de benchmarks publicados: no hay evidencia documentada de la tasa de error de palabra (WER) ni de su comportamiento en dominios distintos de LibriSpeech.
-- Modelo en estado "preview": la nomenclatura sugiere una version preliminar sin garantias de estabilidad ni soporte a largo plazo.
-- Cobertura limitada al ingles: no soporta otros idiomas, lo que restringe su uso en entornos multilingues.
-- Riesgo de sesgos: al entrenarse presumiblemente con LibriSpeech, puede presentar peor rendimiento con acentos no estadounidenses, habla espontanea, ruido de fondo o audio telefonico.
-- Riesgo de alucinacion y errores de transcripcion: en ASR, los fallos se manifiestan como sustituciones, omisiones e inserciones de palabras; sin evaluacion propia no puede acotarse su magnitud.
-- Licencia Apache 2.0: permite uso comercial, pero la ausencia de documentacion sobre el dataset y el acceso restringido obligan a revisar las condiciones adicionales impuestas por el autor en Hugging Face antes de un despliegue en produccion.
-- Sin informacion sobre cuantizaciones: no se ofrecen variantes ligeras, lo que puede dificultar el despliegue en hardware limitado.
+- Precision limitada: WER medio del 37,95% y hasta 62,30% en Earnings22, lo que lo hace inadecuado para transcripcion de alta fidelidad sin revision humana.
+- Solo ingles: no soporta otros idiomas.
+- Vocabulario restringido a caracteres en minusculas, apostrofo, guion, coma y punto; sin numeros, mayusculas ni puntuacion compleja.
+- Riesgo de alucinacion y errores en audio ruidoso, con acentos fuertes o solapamiento de hablantes, especialmente en dominios no representados en entrenamiento.
+- Es un modelo "preview": puede cambiar o retirarse sin aviso.
+- Aunque la licencia es Apache 2.0, conviene verificar que los datasets de entrenamiento (LibriSpeech, AMI, People's Speech, VoxPopuli) no impongan restricciones adicionales para uso comercial.
+- No se documentan cuantizaciones oficiales ni integracion con frameworks de serving estandar, lo que anade trabajo de ingenieria para produccion.
+- El repo ocupa 109,9 GB, muy superior al tamano del modelo, lo que puede indicar artefactos adicionales no documentados; conviene revisar antes de descargar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Monster-Code/Jalapeno-ASR-preview
-- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados al modelo.
+- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales en la informacion disponible.

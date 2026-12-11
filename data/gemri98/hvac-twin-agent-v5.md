@@ -2,99 +2,110 @@
 
 ## Resumen
 
-El modelo `GeMri98/hvac-twin-agent-v5` es un adaptador LoRA (PEFT) publicado por el usuario GeMri98 sobre el modelo base `Qwen/Qwen2.5-3B-Instruct`. Su proposito es convertir un LLM generico de 3B parametros en un agente especializado en climatizacion (HVAC) y eficiencia energetica en el contexto normativo australiano. El adaptador ensena al modelo a invocar una herramienta externa, un gemelo digital termico de tipo 2R2C para una zona de oficina, mediante un protocolo de llamada estructurado en XML (`<call>{"tool":"simulate","cooling_pct":N}</call>`), y a redactar respuestas a partir de los resultados devueltos por esa simulacion.
+HVAC twin agent v5 es un adaptador LoRA sobre el modelo base Qwen/Qwen2.5-3B-Instruct, desarrollado por GeMri98, que convierte un modelo de lenguaje de 3B parámetros en un agente especializado en simulación térmica de edificios y consulta normativa australiana. El modelo aprende a emitir llamadas estructuradas a una herramienta externa (un gemelo digital térmico 2R2C de una zona de oficina) mediante el protocolo `<call>{"tool":"simulate","cooling_pct":N}</call>`, y a responder a partir de los resultados devueltos por dicha simulación. Además, incorpora un adaptador (v6) que responde preguntas sobre la Sección J del código NCC 2022 (National Construction Code) australiano con citas verificables.
 
-El segundo componente del modelo es la capacidad de responder preguntas sobre la Seccion J del codigo NCC 2022 (National Construction Code, Volumen 1), usando pasajes recuperados mediante RAG y citandolos con marcadores `[S#]`. El repositorio incluye dos adaptadores: `adapter_v5_1`, centrado exclusivamente en el uso de la herramienta del gemelo termico, y `adapter_v6`, que combina esa habilidad con respuestas fundamentadas en el NCC y que el autor recomienda como version principal.
+El modelo resuelve un problema muy concreto: permitir que un LLM de tamaño reducido (3B) opere como orquestador de un gemelo digital térmico y como asistente documental sobre normativa energética, sin necesidad de un modelo mayor. La relevancia es acotada: se trata de un experimento de nicho, con evaluación de una sola ejecución y sin validación en edificios reales, orientado a demostrar que un LoRA pequeño puede adquirir habilidades de tool use y grounding documental en un dominio vertical.
 
-La relevancia del proyecto es acotada pero instructiva: demuestra como un modelo pequeno (3B) puede especializarse mediante LoRA en un dominio tecnico regulado, con un protocolo de tool calling propio y un pipeline de verificacion externo. Conviene subrayar que el autor es explicito sobre las limitaciones: los resultados proceden de una unica ejecucion sobre conjuntos de prueba pequenos, el gemelo termico es sintetico y el modelo no esta validado sobre edificios reales ni sirve para decisiones de cumplimiento normativo.
+La arquitectura subyacente es un transformer decoder-only (Qwen2.5-3B-Instruct) con un adaptador PEFT de tipo LoRA. El contexto, los idiomas y el pipeline no están declarados en la model card; el repositorio ocupa 0,8 GB e incluye los adaptadores, un índice de recuperación (`rag_index/`) y conjuntos de datos de entrenamiento y prueba.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-3B-Instruct) con adaptadores LoRA (PEFT) |
-| Parametros totales | 3B en el modelo base; los adaptadores LoRA no declaran recuento propio en la informacion disponible |
+| Arquitectura | Transformer decoder-only (Qwen2.5-3B-Instruct) con adaptador LoRA (PEFT) |
+| Parametros totales | 3B (modelo base); tamaños de adaptador no disponibles |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-3B-Instruct) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (el contenido de entrenamiento es en ingles: NCC 2022 y escenarios HVAC) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repo contiene safetensors del adaptador) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptadores PEFT/LoRA); el repositorio incluye ademas un indice RAG y ficheros JSONL de entrenamiento y prueba |
+| Formato de pesos | safetensors (adaptador PEFT); librería `peft` |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un entrenamiento desde cero, sino un ajuste mediante LoRA sobre Qwen2.5-3B-Instruct, un transformer decoder-only de 3B parametros. El repositorio contiene dos adaptadores: `adapter_v5_1`, entrenado para el uso de la herramienta del gemelo termico, y `adapter_v6`, que anade respuestas fundamentadas en el NCC. El protocolo de tool calling es textual y especifico del dominio: el modelo emite una etiqueta `<call>` con un JSON que contiene el nombre de la herramienta (`simulate`) y un parametro de consigna (`cooling_pct`); el gemelo termico 2R2C se ejecuta fuera del modelo y sus resultados se reinyectan en el contexto para que el modelo redacte la respuesta final.
+El modelo es un adaptador LoRA entrenado sobre Qwen/Qwen2.5-3B-Instruct, un transformer decoder-only de 3B parámetros. El adaptador se distribuye en formato PEFT (`peft` + `safetensors`) y debe cargarse junto con el modelo base. El repositorio incluye dos adaptadores: `adapter_v5_1` (solo tool use del gemelo térmico) y `adapter_v6` (tool use más respuestas fundamentadas en NCC, recomendado por el autor), además de adaptadores v7 derivados de estudios de fine-tuning (`adapter_v7_rft`, `adapter_v7_dpo`, `adapter_v7_rft_dpo`).
 
-El entrenamiento combina datos de uso de herramienta (pares pregunta-llamada y preguntas de seguimiento sobre los resultados) con datos de RAG sobre pasajes de la Seccion J del NCC 2022 (clausulas J1, J2, J6 y J9). El repositorio incluye `rag_index/`, `rag_train.jsonl`, `rag_test.jsonl` y ficheros `qa_*_v51.jsonl`. No se especifican en la informacion disponible el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. El autor indica que las respuestas de referencia para el NCC fueron redactadas por el propio Qwen sin adaptador, lo que actua como techo de calidad del adaptador.
+El entrenamiento se centra en dos habilidades: (1) emitir llamadas estructuradas a la herramienta `simulate` con el parámetro `cooling_pct`, y (2) responder preguntas sobre la Sección J del NCC 2022 (cláusulas J1, J2, J6, J9) a partir de pasajes recuperados, con citas `[S#]` o la respuesta "Not found in the provided sources." cuando no hay evidencia. El autor documenta un estudio de fine-tuning v7 con rejection-sampling SFT, DPO y la combinación de ambos, partiendo de muestras calificadas del propio v6. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF más allá de las variantes v7 (RFT/DPO).
 
-Un elemento destacable es que la verificacion no reside en los pesos, sino en el pipeline: un checker comprueba cada frase de la respuesta contra los pasajes recuperados y cada cifra contra los datos o los resultados del gemelo; si falla, se rehace el borrador una vez y, si vuelve a fallar, se abstiene.
+Una innovación destacable es el "checker" del pipeline (no incluido en los pesos): cada frase de la respuesta se verifica contra los pasajes recuperados y cada número contra los datos o los resultados del gemelo; si falla, se reescribe una vez y, si vuelve a fallar, se abstiene.
 
 ## Capacidades
 
-- Uso de herramienta del gemelo termico: genera llamadas estructuradas `<call>{"tool":"simulate","cooling_pct":N}</call>` y responde a partir de los resultados de la simulacion 2R2C.
-- Respuestas fundamentadas en el NCC 2022 Seccion J con citas `[S#]` y abstenccion explicita ("Not found in the provided sources.") cuando el pasaje no esta en las fuentes recuperadas.
-- Tool calling de dominio especifico (no generico): el protocolo esta disenado para una unica herramienta de simulacion.
-- Razonamiento multi-turno dentro del bucle agente-herramienta-agente.
-- Capacidad de abstenerse ante preguntas no respondibles con las fuentes recuperadas (4/4 en la prueba manual del autor).
-- No se documentan capacidades de vision, audio, codigo general ni matematicas fuera del dominio.
+- Tool use estructurado: emite llamadas `<call>{"tool":"simulate","cooling_pct":N}</call>` que disparan la simulación del gemelo térmico 2R2C.
+- Respuesta fundamentada en resultados de simulación: interpreta la salida del gemelo y responde a partir de ella.
+- Respuestas sobre NCC 2022 Sección J con citas `[S#]` a pasajes recuperados.
+- Abstención explícita ("Not found in the provided sources.") cuando la respuesta no está en las fuentes.
+- Integración con RAG: el repo incluye `rag_index/`, `rag_train.jsonl` y `rag_test.jsonl`.
+- Protocolo de agente multi-turno: mantiene el protocolo `<call>` en el primer turno (14/16 en filas reservadas).
+- No se documentan capacidades de visión, audio, matemáticas avanzadas ni multilingüismo.
 
 ## Casos de uso
 
-- Asistente de simulacion termica para ingenieros HVAC: el modelo traduce una pregunta en lenguaje natural ("que pasa si bajo el enfriamiento al 60 %?") a una llamada al gemelo 2R2C y devuelve la respuesta en texto a partir de los resultados, sin que el usuario tenga que manejar la API de la simulacion.
-- Consulta normativa asistida sobre la Seccion J del NCC 2022: recuperacion de pasajes y respuesta con citas `[S#]`, util como primer filtro documental antes de la revision de un especialista.
-- Prototipado de agentes de eficiencia energetica en edificios: sirve como ejemplo reproducible de como integrar un LLM pequeno con un simulador fisico y un indice RAG en un pipeline verificable.
-- Formacion y divulgacion tecnica: el repositorio incluye datos de entrenamiento y prueba, lo que permite estudiar el comportamiento de un LoRA de dominio y el diseno de un checker de fidelidad.
-- Evaluacion de arquitecturas de abstenccion: el modelo y su pipeline son un caso de estudio sobre como forzar rechazos cuando la evidencia recuperada es insuficiente.
-- Demostraciones de tool calling con modelos de 3B en hardware modesto: al ser un adaptador sobre un modelo pequeno, puede desplegarse en entornos con recursos limitados para pruebas internas.
-- No es adecuado para certificacion, diseno de instalaciones ni decisiones de cumplimiento, segun advierte el propio autor.
+- Simulación térmica asistida por lenguaje natural: un usuario describe un escenario (por ejemplo, "día normal con 40 % de refrigeración") y el modelo emite la llamada al gemelo, ejecuta la simulación y responde con los resultados. Adecuado por su protocolo de tool use entrenado específicamente para `simulate`.
+- Consulta de normativa NCC Sección J: el modelo recupera pasajes de J1, J2, J6 y J9 y responde con citas `[S#]`, lo que permite a un técnico localizar la cláusula aplicable sin leer el documento completo.
+- Verificación de respuestas con abstención: en un pipeline con el checker, el modelo se abstiene cuando no hay evidencia, lo que reduce el riesgo de respuestas inventadas en dominios regulados.
+- Prototipado de agentes verticales de bajo coste: al ser un LoRA de 3B, puede desplegarse en hardware modesto para validar flujos de tool use + RAG antes de escalar a modelos mayores.
+- Docencia y demostración de tool calling: el protocolo `<call>` explícito y los datasets de prueba (`qa_*_v51.jsonl`) sirven para ilustrar cómo se entrena y evalúa un agente con herramientas.
+- Evaluación de técnicas de alineación: los adaptadores v7 (RFT, DPO, RFT+DPO) y los resultados con intervalos bootstrap permiten estudiar el efecto de estas técnicas en un dominio acotado.
+- No debe usarse para decisiones de cumplimiento normativo ni de diseño de edificios, según advierte el propio autor.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor son de una unica ejecucion y sobre conjuntos pequenos; se reproducen tal cual, sin extrapolacion.
+Resultados publicados en la model card (una sola ejecución, sin benchmark formal):
 
 | Prueba | Resultado |
 |---|---|
-| Uso de herramienta del gemelo, tipos de pregunta vistos, correccion estricta (v5.1) | 93,3 % dia normal; 89,7 % ola de calor |
-| Uso de herramienta, tipo de pregunta NO visto ("full cooling") | Aproximadamente 20 % (sin generalizacion real) |
-| v6 mantiene el protocolo `<call>` (primer turno coincide con la llamada de referencia, 16 filas reservadas) | 14/16 (igual que v5.1) |
-| Filas reservadas del NCC, respuesta fundamentada y citada (12): Qwen sin adaptador / v5.1 / v6 | 9 / 3 / 10 |
-| 20 preguntas manuales sobre el NCC (16 respondibles, 4 no respondibles), con checker | 12 respondidas, 4 abstenidas; 4/4 no respondibles rechazadas; 0 claramente erroneas en revision |
-| Cifras del gemelo en la demo del agente | Coincidencia exacta con una ejecucion directa del gemelo |
+| Tool use del gemelo, tipos de pregunta vistos, grading estricto (v5.1) | 93,3 % día normal; 89,7 % ola de calor |
+| Tool use, tipo de pregunta NO visto ("full cooling") | ~20 % (sin generalización real) |
+| v6 mantiene el protocolo `<call>` (primer turno, 16 filas reservadas) | 14/16 (igual que v5.1) |
+| Filas reservadas NCC, fundamentadas y citadas (12): Qwen plano / v5.1 / v6 | 9 / 3 / 10 |
+| 20 preguntas NCC manuales (16 respondibles, 4 no), con checker | 12 respondidas, 4 abstenidas; 4/4 no respondibles rechazadas; 0 claramente erróneas |
+| Números del gemelo en la demo | coincidencia exacta con una ejecución directa |
+
+Estudio v7 (partiendo de v6), % estricto con IC bootstrap al 95 %:
+
+| Brazo | Día normal (n=300) | Ola de calor (n=200) | Tipo `full` (n=200) |
+|---|---|---|---|
+| base (sin ajustar) | 31,3 [26,0; 36,7] | 33,5 [27,0; 40,0] | 5,0 [2,0; 8,5] |
+| v5.1 | 90,0 [86,3; 93,3] | 88,5 [84,0; 93,0] | 27,0 [21,0; 33,5] |
+| v6 (inicio) | 88,3 [84,7; 92,0] | 86,5 [82,0; 91,0] | 24,0 [18,5; 30,0] |
+| v7 RFT | 88,7 [85,0; 92,0] | 87,0 [82,0; 91,5] | 21,5 [16,0; 27,0] |
+| v7 DPO | 88,3 [84,7; 92,0] | 87,0 [82,5; 91,5] | 24,0 [18,5; 30,0] |
+| v7 RFT+DPO | 88,7 [85,0; 92,0] | 87,0 [82,0; 91,5] | 21,0 [15,5; 26,5] |
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de un modelo base de 3B parametros con adaptadores LoRA, la inferencia en FP16 requiere del orden de 6-7 GB de VRAM; en cuantizacion de 8 bits, alrededor de 3-4 GB; en 4 bits, aproximadamente 2-2,5 GB (estimaciones orientativas, no publicadas por el autor).
-- GPU recomendadas: cualquier GPU consumer con al menos 8 GB (RTX 3060, RTX 4060, RTX 4070) para FP16; A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 8 GB o mas en FP16 y practicamente cualquiera con 6 GB en cuantizacion.
-- Opciones de despliegue: PEFT con Transformers (carga del adaptador sobre el modelo base), vLLM con soporte LoRA, llama.cpp u Ollama si se fusionan y convierten los pesos, y TGI con adaptadores. El repositorio no documenta configuraciones de despliegue.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el modelo base de 3B en fp16 requiere aproximadamente 6-7 GB; en cuantización de 4 bits, unos 2-3 GB. El adaptador LoRA añade una sobrecarga mínima (repo de 0,8 GB).
+- GPU recomendadas: cualquier GPU con 8 GB o más para fp16; RTX 3060/4060, RTX 4090, A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 y similares.
+- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama para el modelo base; el adaptador PEFT se carga con la librería `peft` o se fusiona con el base. No se documentan opciones específicas en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GeMri98/hvac-twin-agent-v5 | 3B + LoRA | No disponible | HVAC, gemelo termico, NCC Seccion J | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-3B-Instruct (modelo base) | 3B | No disponible en esta ficha | Proposito general, instrucciones | Apache 2.0 | Ampliamente disponible |
-| Alternativas de dominio HVAC | No disponible | No disponible | No disponible | No disponible | No disponible |
+| HVAC twin agent v5 (este) | 3B + LoRA | No disponible | Tool use térmico + RAG NCC | Apache 2.0 | Hugging Face |
+| Qwen/Qwen2.5-3B-Instruct | 3B | No disponible en la información | LLM generalista | Apache 2.0 | Hugging Face |
+| Otros agentes verticales de 3B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de informacion sobre otros adaptadores o modelos especializados en HVAC y normativa australiana comparables. La comparacion mas directa es con el modelo base: segun los datos del autor, el adaptador v6 mejora la citacion consistente y la abstenccion (10/12 frente a 9/12 en filas reservadas del NCC) pero no supera a Qwen sin adaptador en comprension del texto normativo, ya que las respuestas de referencia fueron generadas por ese mismo modelo.
+La comparación directa con alternativas de la misma categoría no está disponible en la información proporcionada. El propio autor indica que v6 no supera a Qwen plano en lectura del NCC (9 frente a 10 en filas reservadas), sino en consistencia de citas y abstención.
 
 ## Limitaciones y advertencias
 
-- v6 no es mejor que Qwen sin adaptador leyendo el NCC; solo cita de forma mas consistente y se abstiene mejor. Las respuestas de referencia las escribio Qwen, por lo que el adaptador no puede superar a su profesor.
-- Los resultados proceden de una unica ejecucion sobre 20 preguntas redactadas por una IA y revisadas parcialmente por el autor (3 de 12 respuestas verificadas contra ncc.abcb.gov.au). No es un benchmark.
-- El checker verifica fidelidad al texto recuperado, no relevancia: dos respuestas vagas pasaron el filtro.
-- El modelo no puede decidir si un escenario de edificio cumple una clausula normativa.
-- El indice RAG mezcla texto de variaciones estatales (por ejemplo, NSW); no debe asumirse nada sobre normativa especifica de Victoria.
-- El gemelo termico y los escenarios son sinteticos y no estan validados sobre un edificio real. No apto para decisiones de cumplimiento ni de diseno.
-- El autor no redistribuye el PDF de la guia NABERS; el texto del NCC es (c) Commonwealth of Australia y Estados y Territorios, publicado por ABCB bajo CC BY 4.0.
-- Licencia Apache 2.0 en el adaptador, pero el uso comercial requiere revisar las condiciones del modelo base y de las fuentes normativas citadas.
-- Riesgo de alucinacion en preguntas fuera del dominio o cuando la recuperacion falla; el pipeline de abstenccion mitiga pero no elimina este riesgo.
-- Idioma: el contenido y los datos de entrenamiento estan en ingles; no se documenta soporte multilingue.
+- v6 no es mejor que Qwen plano leyendo el NCC; las respuestas de referencia fueron escritas por Qwen plano, por lo que no puede superar a su "profesor".
+- Evaluación de una sola ejecución con 20 preguntas manuales redactadas por una IA y revisadas parcialmente (3 de 12 respuestas verificadas). No es un benchmark.
+- El checker verifica fidelidad al texto recuperado, no relevancia; dos respuestas vagas pasaron el filtro.
+- No puede decidir si un escenario de edificio cumple una cláusula.
+- El índice mezcla texto de variaciones estatales (por ejemplo, NSW); no asumir reglas específicas de Victoria.
+- Gemelo y escenarios sintéticos; no validado en un edificio real. No apto para cumplimiento normativo ni decisiones de diseño.
+- Generalización limitada: ~20 % en el tipo de pregunta no visto "full cooling".
+- Idiomas soportados y longitud de contexto no declarados.
+- Licencia Apache 2.0 permite uso comercial, pero el texto NCC está bajo CC BY 4.0 y requiere atribución al Commonwealth de Australia y al ABCB.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GeMri98/hvac-twin-agent-v5
+- Hugging Face: https://huggingface.co/GeMri98/hvac-twin-agent-v5
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- National Construction Code (ABCB): https://ncc.abcb.gov.au
-- No se han encontrado en la informacion disponible enlaces a papers, blogs, repositorios de codigo ni demos adicionales.
+- NCC (Australian Building Codes Board): https://ncc.abcb.gov.au
+- No se han encontrado en la información disponible papers, blogs, repositorios o demos adicionales.

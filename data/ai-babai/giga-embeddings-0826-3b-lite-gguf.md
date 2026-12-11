@@ -2,106 +2,110 @@
 
 ## Resumen
 
-Giga Embeddings 3B Lite es una cuantización independiente del modelo de embeddings `ai-sage/Giga-Embeddings-instruct-3B-0826`, publicada por el usuario ai-babai. Se trata de un modelo de recuperación de información (retrieval) orientado a búsqueda semántica en ruso e inglés, comprimido a un único fichero GGUF de 696 MB mediante una técnica experimental de cuantización ternaria (PTQ1_0) sobre pesos GPTQ. El objetivo es claro: permitir búsqueda semántica en ruso sobre hardware modesto, incluido CPU en Windows, sin necesidad de GPU.
+Giga Embeddings 3B Lite es una cuantización ternaria del modelo de embeddings `ai-sage/Giga-Embeddings-instruct-3B-0826`, publicada por ai-babai. Su propósito es hacer viable la búsqueda semántica y el retrieval para RAG en ruso sobre hardware de consumo, sin GPU dedicada y con un consumo de memoria mínimo. El archivo GGUF ocupa 696 MB, aproximadamente una novena parte del BF16 original (6,308 GB), gracias al formato ternario `PTQ1_0` de PrismML (Bonsai).
 
-El modelo base tiene 3.150.605.312 parámetros y produce embeddings de 2.048 dimensiones, con pooling de media y normalización L2. La versión Lite exige el fork Prism de llama.cpp para cargar el tipo de tensor experimental 143; el llama.cpp estándar rechaza el fichero. Es, por tanto, una pieza de infraestructura para pipelines de RAG y motores de búsqueda, no un modelo generativo.
+El modelo base es un transformer de 3.150.605.312 parámetros orientado a generación de embeddings de 2.048 dimensiones, con pooling de media y normalización L2. Esta variante Lite no es un modelo generativo: es un encoder de frases que produce vectores para similitud semántica, con soporte para instrucciones de tarea mediante prefijos del tipo "Instruct: ... Query: ...". Los idiomas declarados son ruso e inglés, con especial énfasis en recuperación de documentos en ruso (RuBQ).
 
-Su relevancia actual radica en la relación calidad/tamaño: con 696 MB conserva un nDCG@10 de 0,80254 en un subconjunto de RuBQ, frente a 0,90699 del BF16 de 6,3 GB, y supera claramente a otras cuantizaciones de 1 bit del mismo modelo (IQ1_S e IQ1_M, en torno a 0,68). Es una opción práctica cuando el presupuesto de memoria o disco es la restricción principal.
+La relevancia actual reside en que demuestra que un modelo de embeddings de 3B puede comprimirse a menos de 700 MB manteniendo un nDCG@10 de 0,8025 en un subconjunto interno de RuBQ, lo que permite desplegar búsqueda semántica local en portátiles y equipos sin acelerador. La licencia MIT facilita su integración comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (modelo de embeddings, base Giga-Embeddings-instruct-3B-0826); pesos empaquetados con GPTQ ternario y codificación PTQ1_0 de Prism |
-| Parametros totales | 3.150.605.312 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens recomendados por entrada, incluidos tokens especiales y prefijo de consulta |
-| Tipos de cuantizacion | PTQ1_0 (ternaria experimental, fichero de 695.937.824 bytes); el modelo base dispone de BF16, Q4_K_M, IQ2_XS + Q4_K, IQ1_S e IQ1_M |
-| Idiomas soportados | ru, en |
+| Arquitectura | Transformer (encoder de embeddings), basado en `ai-sage/Giga-Embeddings-instruct-3B-0826` |
+| Parámetros totales | 3.150.605.312 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens por entrada (incluyendo tokens especiales) |
+| Tipos de cuantización | Ternaria `PTQ1_0` (Bonsai, PrismML); el modelo base ofrece BF16, Q4_K_M, IQ2_M, IQ2_XS + Q4_K |
+| Idiomas soportados | ruso (ru), inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (fichero `giga-embeddings-0826-3b-lite-ptq1_0.gguf`) |
+| Formato de pesos | GGUF (ejecutable en Prism llama.cpp) |
+| Dimensión de embedding | 2.048, mean-pooled y L2-normalizada |
+| Tamaño del archivo | 696 MB (repo: 0,7 GB) |
+| Modelo base | ai-sage/Giga-Embeddings-instruct-3B-0826 |
+| Cuantizado por | ai-babai |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer encoder de 3B parámetros especializado en embeddings de texto, con instrucciones de tarea en el prompt (formato `Instruct: ...\nQuery: ...` para consultas y texto plano para documentos). La salida son vectores de 2.048 dimensiones con mean pooling y normalización L2. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
+El modelo base es un transformer de 3B parámetros especializado en embeddings de frases, con un cabezal de pooling de media y normalización L2 que produce vectores de 2.048 dimensiones. Está diseñado para recibir instrucciones de tarea: las consultas se prefijan con "Instruct: \<descripción de la tarea\>\nQuery: \<texto\>", mientras que los documentos se codifican como texto plano. Esta separación entre instrucción y contenido permite adaptar el mismo modelo a distintos dominios de retrieval sin reentrenamiento.
 
-La aportación de esta ficha es el proceso de compresión: cuantización post-entrenamiento con GPTQ ternario adaptado de OpenBonsai, calibración con SberQuAD y la codificación PTQ1_0 de Prism. El resultado empaqueta los pesos en un fichero de 696 MB. La evaluación reportada compara inferencia empaquetada y densa: la similitud coseno media entre embeddings empaquetados y densos fue de 0,99964 sobre ocho entradas y de 0,99969 sobre 64 consultas, con idéntico nDCG@10 y Recall@10 en una prueba reducida de CPU. La evaluación completa de 192 consultas usó paso denso con pesos desquantizados y tokenizador de Hugging Face.
+La innovación principal de esta ficha no está en el entrenamiento del modelo base, sino en la cuantización: el formato ternario `PTQ1_0` de PrismML (Bonsai) reduce los pesos a valores {-1, 0, +1} con escalas, logrando una compresión de aproximadamente 9x respecto a BF16. Según la model card, la calidad se midió sobre pesos dequantizados y la paridad del formato empaquetado se verificó por separado. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de embeddings de texto para búsqueda semántica y recuperación de pasajes (feature extraction / sentence similarity).
-- Recuperación bilingüe ruso-inglés con instrucciones de tarea específicas para consulta y documento.
-- Vectores de 2.048 dimensiones, mean-pooled y normalizados L2, listos para índices vectoriales.
-- Servicio compatible con el endpoint `/v1/embeddings` de llama-server (API estilo OpenAI).
-- Ejecución en CPU sin GPU (`-ngl 0`), con soporte verificado en Windows x64 y macOS CPU.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo de embeddings.
-- No dispone de visión, audio ni modo de pensamiento.
+- Generación de embeddings de texto para similitud semántica y búsqueda por vectores.
+- Recuperación de pasajes (retrieval) para pipelines RAG, con soporte de instrucciones de tarea.
+- Búsqueda semántica multilingüe limitada a ruso e inglés.
+- Codificación de consultas y documentos con prefijos diferenciados ("Instruct:" / "Query:").
+- Producción de vectores de 2.048 dimensiones, mean-pooled y L2-normalizados, listos para índices vectoriales.
+- Inferencia en CPU pura (Windows x64, Linux x86-64/ARM64, macOS Intel y Apple Silicon con Metal).
+- Servidor compatible con la API `/v1/embeddings` de Prism llama.cpp.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking: es exclusivamente un modelo de embeddings.
 
 ## Casos de uso
 
-- Búsqueda semántica en ruso sobre corpus documentales: indexar pasajes con el modelo y consultar con el prefijo `Instruct:` y `Query:`; los 512 tokens por entrada cubren párrafos habituales de Wikipedia o documentación.
-- RAG (retrieval-augmented generation) en entornos sin GPU: el fichero de 696 MB cabe en un servidor modesto o en un portátil, y el endpoint `/v1/embeddings` se integra con orquestadores que hablan la API de OpenAI.
-- Deduplicación y clustering de textos rusos: los embeddings normalizados permiten similitud coseno directa para agrupar noticias, tickets o registros duplicados.
-- Motor de búsqueda interno para empresas con documentación en ruso e inglés: la naturaleza bilingüe del modelo base permite un único índice para ambos idiomas.
-- Clasificación y enrutado por similitud: comparar la consulta del usuario con un conjunto de intenciones predefinidas mediante vecinos más cercanos, sin entrenar un clasificador.
-- Despliegue en escritorio o edge: la guía del autor documenta ejecución en CPU de Windows con llama-server, útil para demos, prototipos y entornos air-gapped.
-- Evaluación de pipelines de recuperación: al ser una cuantización del mismo modelo base, sirve para comparar el impacto de la compresión en la calidad del índice antes de decidir el tamaño de despliegue.
+- Búsqueda semántica local en ruso: indexar una base documental y consultar con lenguaje natural desde un portátil sin GPU, gracias a los 696 MB del GGUF y a la ejecución en CPU con Prism llama.cpp.
+- RAG sobre corpus rusos en entornos con recursos limitados: recuperar pasajes relevantes de una base de conocimiento para alimentar a un LLM generativo, usando el prefijo de instrucción para adaptar la tarea de retrieval.
+- Asistencia documental en estaciones de trabajo sin acelerador: desplegar `llama-server` con `--embeddings` en Windows o Linux y consumir la API `/v1/embeddings` desde una aplicación interna.
+- Deduplicación y clustering de documentos: generar embeddings de pasajes y agrupar por similitud coseno para detectar contenido duplicado o temáticamente próximo en corpus bilingües ru/en.
+- Motor de búsqueda para wikis y bases de conocimiento corporativas: el modelo está entrenado y evaluado sobre RuBQ (Wikipedia en ruso), lo que lo hace adecuado para documentación enciclopédica y técnica en ese idioma.
+- Prototipado rápido de sistemas de recomendación de contenido: calcular similitud entre artículos o fichas y sugerir elementos relacionados sin infraestructura de GPU.
+- Filtrado previo en pipelines de moderación o clasificación: usar los embeddings como特征 de entrada para clasificadores ligeros sobre texto ruso.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre un subconjunto de RuBQ con 192 consultas, 4.096 documentos y 299 pares relevantes conocidos. Cada variante re-codificó consultas y documentos desde cero. La fila Lite usa paso denso con pesos desquantizados y tokenizador de Hugging Face; el resto usa llama.cpp CUDA en una RTX 4090.
+Resultados de retrieval en un subconjunto interno de RuBQ (192 consultas, 4.096 documentos), según la model card:
 
-| Variante | Tamano de fichero | nDCG@10 | Recall@10 |
-|---|---:|---:|---:|
-| BF16 GGUF | 6,308 GB | 0,90699 | 0,99523 |
-| Q4_K_M | 1,961 GB | 0,90553 | 0,99523 |
-| IQ2_XS + Q4_K | 989 MB | 0,87527 | 0,98524 |
-| Giga Embeddings 3B Lite | 696 MB | 0,80254 | 0,93924 |
-| Mixed IQ1_S | 698 MB | 0,68842 | 0,82943 |
-| IQ1_M | 696 MB | 0,68004 | 0,83811 |
+| Variante | Tamaño | nDCG@10 | MRR@10 | Recall@10 |
+|---|---:|---:|---:|---:|
+| BF16 GGUF | 6,308 GB | 0,90699 | 0,89958 | 0,99523 |
+| Q4_K_M | 1,961 GB | 0,90553 | 0,89690 | 0,99523 |
+| IQ2_M | 1,147 GB | 0,89200 | 0,88668 | 0,99349 |
+| IQ2_XS + Q4_K | 989,2 MB | 0,87527 | 0,86915 | 0,98524 |
+| PTQ1_0 Lite | 696 MB | 0,80254 | 0,78907 | 0,93924 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generativos en la información disponible, lo cual es esperable al tratarse de un modelo de embeddings.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo es un encoder de embeddings y no un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el fichero pesa 695.937.824 bytes (696 MB) y la descarga completa con el archivo de Prism para CPU Windows suma 715,5 MB.
-- GPU recomendadas: no aplica para la variante Lite; el autor solo verificó CPU. Los paquetes GPU están disponibles desde PrismML, pero Metal, CUDA, Ollama y LM Studio figuran como no verificados para este fichero.
-- Cabe en cualquier GPU de consumo, pero su uso previsto es CPU; el modelo base en BF16 (6,3 GB) sí requiere GPU con al menos 8 GB para un rendimiento cómodo.
-- Opciones de despliegue: Prism llama.cpp (obligatorio; el llama.cpp estándar rechaza el tipo de tensor 143). Comando documentado: `llama-server.exe -m .\giga-embeddings-0826-3b-lite-ptq1_0.gguf --embeddings --host 127.0.0.1 --port 18742 -c 1024 -ngl 0 --fit off`.
-- Latencia y throughput: no disponibles. La evaluación de calidad se hizo con paso denso, no con el paso empaquetado, por lo que no hay cifras de rendimiento del camino de inferencia ternario a escala.
+- VRAM estimada: no requiere GPU; el archivo GGUF de 696 MB cabe holgadamente en memoria RAM de cualquier equipo moderno.
+- GPU recomendadas: no aplica para CPU; en macOS se ha verificado con Apple M4 Pro usando Metal (`-ngl 99`). En GPU NVIDIA/AMD sería necesario comprobar compatibilidad con Prism llama.cpp, no documentada en la ficha.
+- Cabe en cualquier GPU de consumo por tamaño, pero el soporte de aceleración no está verificado más allá de Metal en Apple Silicon.
+- Opciones de despliegue: Prism llama.cpp (`llama-server` con `--embeddings`), con binarios para Windows x64, Ubuntu x86-64, Ubuntu ARM64, macOS Apple Silicon y macOS Intel. No se menciona soporte de vLLM, TGI, Ollama ni llama.cpp estándar.
+- Configuración recomendada: `-c 1024`, `-ngl 0` en CPU, `--fit off`. La longitud de entrada por petición está limitada a 512 tokens.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (nDCG@10 RuBQ) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | nDCG@10 (RuBQ interno) | Licencia | Formato |
 |---|---|---:|---:|---|---|
-| Giga Embeddings 3B Lite (esta ficha) | 3,15B | 512 tokens/entrada | 0,80254 | MIT | GGUF, requiere Prism llama.cpp |
-| Giga Embeddings 3B Q4_K_M | 3,15B | 512 tokens/entrada | 0,90553 | MIT | GGUF, llama.cpp estándar |
-| Giga Embeddings 3B BF16 | 3,15B | 512 tokens/entrada | 0,90699 | MIT | safetensors / GGUF |
-| Giga Embeddings 3B IQ2_XS + Q4_K | 3,15B | 512 tokens/entrada | 0,87527 | MIT | GGUF, llama.cpp estándar |
+| Giga Embeddings 3B Lite (PTQ1_0) | 3,15B | 512 | 0,80254 | MIT | GGUF ternario |
+| Giga Embeddings 3B (BF16) | 3,15B | 512 | 0,90699 | MIT | GGUF |
+| Giga Embeddings 3B (Q4_K_M) | 3,15B | 512 | 0,90553 | MIT | GGUF |
+| Giga Embeddings 3B (IQ2_M) | 3,15B | 512 | 0,89200 | MIT | GGUF |
 
-La comparación se limita a variantes del mismo modelo base porque la información proporcionada no incluye datos de modelos de embeddings alternativos. La conclusión práctica: Lite sacrifica unos 0,10 puntos de nDCG@10 frente a BF16 a cambio de reducir el fichero de 6,3 GB a 696 MB, y mejora en más de 0,12 puntos a las cuantizaciones IQ1 del mismo tamaño.
+No se dispone de datos de otros modelos de embeddings comparables (por ejemplo, de la familia BGE, E5 o mE5) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere un fork específico de llama.cpp (Prism, revisión `prism-b10826-c9c34bc`); el llama.cpp estándar rechaza el fichero con el error de tipo de tensor 143.
-- Solo se han verificado Windows x64 CPU y macOS CPU compilado desde fuente; Metal, CUDA, Ollama y LM Studio no están verificados para este fichero.
-- Limitación de tokenización: la versión de Prism puede dividir texto cirílico con acento agudo combinante de forma distinta al tokenizador de referencia (25 frente a 24 tokens en un pasaje con «Ки́жи»). Si se requiere tokenización exacta, hay que codificar con el tokenizador fijado de Hugging Face, incluyendo BOS y EOS, y enviar los IDs como array anidado.
-- Pérdida de calidad medible frente al modelo completo: 0,80254 frente a 0,90699 de nDCG@10 y 0,93924 frente a 0,99523 de Recall@10.
-- Al cambiar de codificador hay que re-codificar todo el corpus, ya que mezclar vectores de versiones distintas invalida el índice.
-- Mantener cada entrada en 512 tokens o menos, incluidos tokens especiales y prefijo de consulta, para respetar las condiciones de evaluación.
-- Riesgo de sesgo y alucinación: no disponible en la información proporcionada; al ser un modelo de recuperación, el riesgo se traslada al corpus indexado y no a la generación.
-- Licencia MIT, que permite uso comercial, pero conviene revisar `THIRD_PARTY_NOTICES.md` del repositorio por las dependencias de la cadena de cuantización.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta: es una publicación reciente y sin validación comunitaria amplia.
+- Pérdida de calidad notable frente a BF16: el nDCG@10 cae de 0,907 a 0,803 y el Recall@10 de 0,995 a 0,939; para aplicaciones sensibles a la precisión conviene usar Q4_K_M o IQ2_M.
+- Contexto limitado a 512 tokens por entrada, incluyendo tokens especiales; no apto para documentos largos sin troceado previo.
+- Solo ruso e inglés; el rendimiento en otros idiomas no está documentado.
+- Es un modelo de embeddings, no generativo: no responde preguntas ni genera texto.
+- Requiere el fork Prism llama.cpp y binarios específicos; no se garantiza compatibilidad con llama.cpp estándar, Ollama, vLLM o TGI.
+- Los binarios para macOS Intel y Linux ARM64 no fueron probados con este archivo según la model card.
+- Riesgo de sesgos y alucinaciones propio del modelo base: no se documentan evaluaciones de sesgo ni de robustez.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base `ai-sage/Giga-Embeddings-instruct-3B-0826` y del formato `PTQ1_0` de PrismML.
+- El modelo se creó y actualizó en diciembre de 2026 según los metadatos; verificar la vigencia de los binarios y del repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ai-babai/giga-embeddings-0826-3b-lite-gguf
-- Modelo base: https://huggingface.co/ai-sage/Giga-Embeddings-instruct-3B-0826/tree/ed7db5c91b900b39381b27b6e9c0a3d31137cd29
-- Fichero GGUF: `giga-embeddings-0826-3b-lite-ptq1_0.gguf` (en el repositorio)
-- Instrucciones en ruso: README.ru.md (en el repositorio)
-- Sumas de verificación: SHA256SUMS (en el repositorio)
-- Manifiesto de cuantización: manifest.json (en el repositorio)
-- Licencia: LICENSE (en el repositorio)
-- Avisos de terceros: THIRD_PARTY_NOTICES.md (en el repositorio)
-- Release de Prism llama.cpp: https://github.com/PrismML-Eng/llama.cpp/releases/tag/prism-b10826-c9c34bc
-- OpenBonsai (GPTQ ternario): https://github.com/esokullu/openbonsai/tree/13dd7f32850921960de89a2268c9ac37717b81b3
+- Modelo en Hugging Face: https://huggingface.co/ai-babai/giga-embeddings-0826-3b-lite-gguf
+- GGUF Lite: https://huggingface.co/ai-babai/giga-embeddings-0826-3b-lite-gguf/blob/main/giga-embeddings-0826-3b-lite-ptq1_0.gguf
+- Modelo base: https://huggingface.co/ai-sage/Giga-Embeddings-instruct-3B-0826
+- Colección GGUF de Giga Embeddings 0826: https://huggingface.co/collections/ai-babai/giga-embeddings-0826-gguf-llamacpp-and-ollama
+- GGUF principal (BF16, Q4_K_M, IQ2_M, IQ2_XS): https://huggingface.co/ai-babai/giga-embeddings-0826-3b-gguf
+- Repositorio Prism llama.cpp: https://github.com/PrismML-Eng/llama.cpp
+- Release Prism `prism-b10826-c9c34bc`: https://github.com/PrismML-Eng/llama.cpp/releases/tag/prism-b10826-c9c34bc
+- README en ruso: https://huggingface.co/ai-babai/giga-embeddings-0826-3b-lite-gguf/blob/main/README.ru.md
+- Paper referenciado (arXiv:2608.23806): https://arxiv.org/abs/2608.23806

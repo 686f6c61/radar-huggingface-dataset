@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B_qvb8_1e-3_n-gram_5e-3 es un paquete de pesos cuantizados del modelo Qwen4-35B-A3B de Alibaba Qwen, publicado por el usuario addiesam. No es un modelo nuevo ni un fine-tune: es una compresion con el formato propietario QVB8 del checkpoint original en bf16, disenada para ejecutarse exclusivamente con el motor de inferencia QVB8 del mismo autor. El paquete aplica una compresion con cota L-infinito (tau = 0.001 en todos los pesos, salvo la tabla n-gram, a tau = 0.005), lo que garantiza que el error maximo de cada peso restaurado frente al original queda acotado.
+Qwen4-35B-A3B_qvb8_1e-3_n-gram_5e-3 es un paquete de pesos comprimidos del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) desarrollado por el equipo Qwen de Alibaba. Lo publica el usuario addiesam bajo licencia Apache 2.0 como parte del ecosistema QVB8, un motor de inferencia propio que decodifica los pesos comprimidos directamente en la GPU mediante kernels CUDA. El paquete no es cargable con `transformers`: requiere el motor QVB8 v1.5.1 o superior.
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con atencion dispersa (cada token lee como maximo 2.048 tokens previos), cuatro flujos de residual con compuertas, una tabla n-gram con hashing de 20.000 millones de pesos y un drafter MTP integrado. El paquete ocupa 55,7 GB en disco frente a los 113,6 GB del checkpoint bf16, y el motor lo ejecuta con aproximadamente 31 GiB de VRAM si la tabla n-gram se mantiene en RAM de host (opcion por defecto).
+El modelo base combina atención dispersa con indexador (cada token lee como máximo 2.048 tokens previos), cuatro flujos de residuo con compuertas (gated residual streams), una tabla n-gram con hashing de 20.000 millones de pesos y un borrador MTP (multi-token prediction) integrado para decodificación especulativa. La compresión QVB8 aplica una cota L∞ certificada: cada peso restaurado difiere del original en menos de tau (0,001 para todos los pesos salvo la tabla n-gram, a 0,005), con el error máximo real almacenado en `manifest.json`.
 
-La relevancia de este paquete es doble: por un lado, demuestra una estrategia de compresion con garantia de error maximo en lugar de error medio; por otro, permite ejecutar un MoE de 35B en hardware relativamente modesto (una DGX Spark GB10) a velocidades de 21-33 tok/s. La contrapartida es que no es cargable en transformers ni en otros motores: requiere el motor QVB8 v1.5.1 o superior.
+La relevancia práctica está en el tamaño: el checkpoint bf16 original ocupa 113,6 GB, mientras que este paquete ocupa 55,7 GB en disco y se ejecuta con aproximadamente 31 GiB de VRAM si la tabla n-gram reside en RAM del host. Eso permite servir un MoE de 35B en hardware de una sola GPU de gama alta, con una fidelidad medida de KL 0,077 y un 90,7 % de coincidencia top-1 frente a la referencia bf16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion dispersa (indexer, max. 2.048 tokens previos), 4 flujos de residual con compuertas, tabla n-gram con hashing y drafter MTP |
-| Parametros totales | 828.760.723 en el fichero safetensors del repo (los pesos comprimidos se empaquetan en bundles; el modelo base se denomina 35B-A3B) |
-| Parametros activos | no disponible (el nombre del modelo base sugiere aproximadamente 3B activos, pero no se confirma en la informacion proporcionada) |
-| Longitud de contexto | no disponible (se documenta que cada token atiende como maximo a 2.048 tokens previos en la atencion dispersa) |
-| Tipos de cuantizacion | QVB8 con cota L-infinito: tau = 0.001 en todos los pesos, tau = 0.005 en la tabla n-gram; media de 7,71 bits por peso en los tensores comprimidos (8,5 en la tabla n-gram) |
+| Arquitectura | Transformer MoE con atención dispersa indexada, gated residual streams, tabla n-gram con hashing y borrador MTP |
+| Parametros totales | 35B (modelo base); 828.760.723 tensores reportados en safetensors del repo |
+| Parametros activos | A3B (aproximadamente 3B activos por token, según nomenclatura del modelo base) |
+| Longitud de contexto | no disponible (la atención dispersa limita la lectura a 2.048 tokens previos por token) |
+| Tipos de cuantizacion | QVB8 con cota L∞ certificada; tau 0,001 general y 0,005 para la tabla n-gram; media de 7,71 bits por peso (8,5 en la tabla n-gram) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | QVB8 (bundles `experts_gate_up_proj.bundle` y `experts_down_proj.bundle` por carpeta, mas `model.safetensors` con los tensores en bf16 exacto y `manifest.json`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | QVB8 (543 archivos; `model.safetensors` con tensores exactos en bf16 y bundles de expertos); no compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B combina mixture of experts con atencion dispersa: un indexer selecciona como maximo 2.048 tokens previos por token, lo que reduce el coste de atencion en contextos largos. Incorpora cuatro flujos de residual con compuertas, una tabla n-gram con hashing de 20.000 millones de pesos (un unico gather por token) y un drafter MTP (multi-token prediction) incluido en el checkpoint para decodificacion especulativa. El paquete comprimido conserva en bf16 exacto los routers del MoE, los pesos de los residuales con compuertas, `in_proj_a`/`in_proj_b` de la atencion lineal, normas, compuertas y la torre de vision; comprime 21.435 tensores, incluidos los 20.992 matrices de expertos y los 128 fragmentos de la tabla n-gram.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 expertos por capa en 40 capas más el módulo MTP. Incorpora atención dispersa con indexador que restringe cada token a un máximo de 2.048 tokens de contexto previo, cuatro flujos de residuo con compuertas y una tabla n-gram con hashing de 20.000 millones de pesos que actúa como memoria de secuencias. El checkpoint incluye un borrador MTP propio para decodificación especulativa, que el motor combina con extensión por copia de texto previo (drafter `n-gram_with_mtp`).
 
-El entrenamiento del modelo base no se detalla en la informacion disponible (numero de tokens, composicion del dataset, RLHF/DPO). La innovacion del paquete es la compresion con cota L-infinito: tras empaquetar cada tensor se verifica el error maximo frente al valor bf16 original y se registra en `manifest.json` (`max_err`). La fidelidad medida frente a la referencia bf16 en GPU es KL 0,077 y acuerdo top-1 del 90,7%; la misma referencia ejecutada en CPU frente a GPU difiere ya en KL 0,070 y top-1 del 91,6%, de modo que el paquete anade menos de 0,01 de KL sobre el redondeo bf16.
+La compresión QVB8 no es un esquema de cuantización por bloques al uso: garantiza que el error máximo absoluto de cada peso restaurado quede por debajo de tau, verificado tensor a tensor tras el empaquetado. Se mantienen exactos en bf16 los routers MoE, los pesos de gated residual, las proyecciones `in_proj_a`/`in_proj_b` de atención lineal, normas, compuertas y la torre de visión. Los 21.435 tensores comprimidos incluyen las 20.992 matrices de expertos y los 128 fragmentos de la tabla n-gram. No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y prosa (aproximadamente 21 tok/s en una DGX Spark GB10 con 8 borradores especulativos).
-- Generacion y reescritura de codigo (aproximadamente 33 tok/s en el mismo hardware).
-- Razonamiento multi-paso mediante el drafter MTP y decodificacion especulativa `n-gram_with_mtp`.
-- Entrada de imagen: la torre de vision se almacena exacta en bf16 y se activa con `--vision on` en el motor v1.5.1.
-- Tool calling y function calling: no confirmado en la informacion disponible.
-- Capacidades de agente: no confirmadas en la informacion disponible.
-- Multilingue: no disponible.
-- Modo thinking: no disponible.
+- Generación de texto conversacional y prosa libre.
+- Generación y reescritura de código, con throughput superior en ese dominio (33 tok/s frente a 21 tok/s en prosa).
+- Entrada de imagen mediante la torre de visión, almacenada exacta en bf16 y activable con `--vision on` en el motor.
+- Decodificación especulativa con borrador MTP y extensión n-gram para acelerar la generación.
+- Razonamiento multi-paso implícito en la arquitectura MoE, aunque no se documenta un modo de pensamiento explícito.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un MoE de gran tamano en hardware de una sola GPU: con la tabla n-gram en RAM de host, el motor ocupa unos 31 GiB de VRAM, lo que permite servir Qwen4-35B-A3B en una DGX Spark GB10 o en una GPU con 32-48 GB.
-- Generacion de prosa y documentacion tecnica: a 21 tok/s en una sola peticion, es adecuado para asistentes de escritura interactivos donde la latencia importa mas que el throughput agregado.
-- Reescritura y generacion de codigo en pipelines de desarrollo: los 33 tok/s reescribiendo codigo y el soporte del drafter MTP lo hacen util para tareas de refactorizacion asistida o generacion de tests en local.
-- Procesamiento de imagenes con la torre de vision exacta: activando `--vision on` se pueden construir flujos de descripcion de imagenes o extraccion de informacion visual sin degradar la torre.
-- Servicio multiusuario ligero: con dos peticiones simultaneas mantiene 15-20 tok/s por peticion, suficiente para un equipo pequeno o un entorno de investigacion.
-- Evaluacion de tecnicas de compresion: el paquete sirve como referencia reproducible de compresion con cota L-infinito, con `max_err` verificable por tensor en `manifest.json`.
-- Investigacion sobre decodificacion especulativa: el drafter MTP incluido y el modo `n-gram_with_mtp` permiten medir el impacto del borrador n-gram en la velocidad de generacion.
+- Servicio de chat en una sola GPU: el paquete ocupa unos 31 GiB de VRAM con la tabla n-gram en RAM del host, de modo que un MoE de 35B puede atender conversaciones multi-turno en una estación de trabajo con GPU de 48 GB o superior.
+- Reescritura y generación de código en pipelines internos: el motor alcanza 33 tok/s en tareas de código, adecuado para autocompletado o transformación de fragmentos en herramientas de desarrollo.
+- Procesamiento de documentos con imagen: la torre de visión exacta permite extraer información de capturas o diagramas combinándola con generación de texto.
+- Despliegue en hardware tipo DGX Spark (GB10): el autor reporta 21 tok/s en prosa y 1.570 tok/s de prefill en ese equipo, un escenario realista para prototipos y demos.
+- Investigación sobre compresión certificada: el paquete sirve para reproducir los experimentos de cota L∞ y comparar fidelidad (KL, top-1) frente al checkpoint bf16.
+- Atención a dos peticiones concurrentes: el motor sostiene 15–20 tok/s por petición con dos solicitudes simultáneas, suficiente para un servicio de baja concurrencia.
+- Evaluación de decodificación especulativa: el borrador MTP incluido permite medir el impacto del drafter `n-gram_with_mtp` en latencia y calidad.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Fidelidad vs bf16 original (texto de 3.232 tokens) | KL 0,077; acuerdo top-1 90,7% |
-| Referencia bf16 en CPU vs GPU (solo redondeo) | KL 0,070; acuerdo top-1 91,6% |
-| Generacion de prosa nueva, 1 peticion, 8 borradores | ~21 tok/s |
-| Reescritura de codigo, 1 peticion | ~33 tok/s |
-| Dos peticiones simultaneas | 15-20 tok/s por peticion |
+| Fidelidad vs bf16 (texto de 3.232 tokens) | KL 0,077; coincidencia top-1 90,7 % |
+| Referencia CPU vs GPU en bf16 (solo redondeo) | KL 0,070; top-1 91,6 % |
+| Throughput, una petición, prosa | ~21 tok/s |
+| Throughput, una petición, reescritura de código | ~33 tok/s |
+| Throughput, dos peticiones concurrentes | 15–20 tok/s cada una |
 | Prefill | ~1.570 tok/s |
-| VRAM en tarjeta, tabla n-gram en RAM de host | ~30,7 GiB |
-| VRAM en tarjeta, tabla n-gram en GPU | ~51,5 GiB |
+| VRAM en tarjeta (tabla n-gram en RAM) | ~30,7 GiB |
+| VRAM en tarjeta (tabla n-gram en GPU) | ~51,5 GiB |
 
-Hardware de medida: una DGX Spark (GB10), motor QVB8 v1.5.1, `scripts/qwen4_server.sh`, decodificacion greedy. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 31 GiB con la tabla n-gram en RAM de host (opcion por defecto, `NGRAM_DEVICE=cpu`); unos 51,5 GiB con la tabla en la GPU (`NGRAM_DEVICE=cuda`).
-- GPU recomendadas: DGX Spark (GB10) validada por el autor; por VRAM, encajan A100 40/80 GB, H100 y GPUs consumer de 32 GB o mas (RTX 5090) con la tabla n-gram en host.
-- Cabe en GPU consumer: si, en tarjetas con al menos 32 GB de VRAM manteniendo la tabla n-gram en RAM de host.
-- Despliegue: exclusivamente con el motor QVB8 v1.5.1 o superior (script `scripts/qwen4_server.sh`); no es cargable en transformers, vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~21 tok/s en prosa y ~33 tok/s en codigo con una peticion; 15-20 tok/s por peticion con dos simultaneas; prefill de ~1.570 tok/s.
-- Almacenamiento: 55,7 GB en disco; el checkpoint bf16 equivalente ocupa 113,6 GB.
+- VRAM estimada: ~31 GiB con la tabla n-gram en RAM del host (configuración por defecto, `NGRAM_DEVICE=cpu`); ~51,5 GiB con la tabla en la GPU (`NGRAM_DEVICE=cuda`), misma velocidad según el autor.
+- GPU recomendadas: DGX Spark (GB10) validada por el autor; se requieren al menos 32 GB de VRAM para la configuración por defecto y 52 GB o más para la variante con tabla en GPU (A100 80 GB, H100, RTX 6000 Ada, etc.).
+- GPU de consumo: una RTX 4090 de 24 GB no cabe en la configuración por defecto; se necesitaría hardware con 32 GB o más.
+- Despliegue: exclusivamente mediante el motor QVB8 v1.5.1 o superior; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~21 tok/s en prosa y ~33 tok/s en código con una petición; 15–20 tok/s con dos concurrentes; prefill ~1.570 tok/s en DGX Spark.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Motor |
+| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B_qvb8_1e-3_n-gram_5e-3 | MoE 35B-A3B (828,8M en safetensors del repo) | no disponible | QVB8 | apache-2.0 | QVB8 v1.5.1+ |
-| Qwen4-35B-A3B (original) | MoE 35B-A3B | no disponible | bf16 | apache-2.0 | transformers y otros |
-| Otros paquetes QVB8 del mismo modelo | MoE 35B-A3B | no disponible | QVB8 | apache-2.0 | QVB8 v1.5.1+ |
+| Qwen4-35B-A3B (bf16) | 35B MoE | no disponible | safetensors bf16 | Apache 2.0 | transformers, vLLM, etc. |
+| Qwen4-35B-A3B_qvb8 (este) | 35B MoE | no disponible | QVB8 | Apache 2.0 | solo motor QVB8 |
+| Alternativas de 30–40B MoE | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks estandar para comparar el rendimiento frente a alternativas de la misma categoria; la comparacion disponible se limita a tamano en disco, VRAM y fidelidad frente al original.
+El checkpoint bf16 original ocupa 113,6 GB y requiere hardware de mayor capacidad; este paquete reduce el espacio a 55,7 GB en disco y unos 31 GiB en tarjeta, a cambio de depender de un motor propietario. No se dispone de datos de benchmarks para comparar rendimiento de tarea con otros modelos.
 
 ## Limitaciones y advertencias
 
-- No es cargable en transformers ni en otros motores: requiere el motor QVB8 v1.5.1 o superior, lo que limita la portabilidad y crea dependencia de un unico implementador.
-- La cota L-infinito cubre solo los pesos almacenados: no garantiza que las respuestas sean identicas a las del original ni correctas.
-- El modelo base es sensible al redondeo bf16: dos ejecuciones bf16 correctas ya difieren en KL 0,070, por lo que parte de la divergencia no es atribuible a la compresion.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplican los riesgos habituales de un modelo generativo.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue.
-- La tabla n-gram de 20.000 millones de pesos se carga por defecto en RAM de host; si se mueve a la GPU, la VRAM sube a ~51,5 GiB.
-- Uso comercial: la licencia apache-2.0 del paquete lo permite, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B y las condiciones del motor QVB8.
-- El repo contiene 543 ficheros con bundles de expertos; el motor debe leerlos sin descomprimir, lo que anade requisitos de version estrictos.
+- Dependencia total del motor QVB8 v1.5.1 o superior: no carga en `transformers` ni en otros motores, lo que limita la portabilidad y crea dependencia de un proyecto de un solo autor.
+- La cota L∞ certifica el error de los pesos almacenados, no la corrección ni la equivalencia de las respuestas con el modelo original.
+- Sensibilidad al redondeo bf16: dos ejecuciones bf16 correctas ya difieren en KL 0,070, y el paquete añade menos de 0,01 adicional.
+- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de sesgo ni de seguridad.
+- Idiomas soportados no documentados; no se garantiza cobertura multilingüe.
+- La tabla n-gram de 20.000 millones de pesos añade complejidad operativa (`NGRAM_DEVICE`) y consumo de RAM del host en la configuración por defecto.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el motor deben verificarse por separado.
+- El repositorio usa bundles de expertos (`experts_gate_up_proj.bundle`) que requieren el motor para su lectura; no son inspeccionables con herramientas estándar.
+- No hay benchmarks de tareas publicados, solo métricas de fidelidad y throughput.
 
 ## Enlaces
 
-- Hugging Face del paquete: https://huggingface.co/addiesam/Qwen4-35B-A3B_qvb8_1e-3_n-gram_5e-3
+- Hugging Face: https://huggingface.co/addiesam/Qwen4-35B-A3B_qvb8_1e-3_n-gram_5e-3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Motor QVB8: https://github.com/addiesam/qvb8
-- Release del motor v1.5.1: https://github.com/addiesam/qvb8/releases/tag/v1.5.1
+- Release del motor: https://github.com/addiesam/qvb8/releases/

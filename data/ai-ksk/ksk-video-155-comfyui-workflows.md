@@ -2,51 +2,49 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-155-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de ficheros de workflow de ComfyUI publicados por el creador de contenido AI-KSK como material complementario del episodio 155 de su serie de tutoriales en video. El repositorio contiene 26 ficheros JSON que definen grafos de nodos para ComfyUI, orientados a la generacion de video con la familia de modelos LTX-2, incluyendo control de camara mediante LoRAs, generacion de video a partir de imagen (image-to-video) y de texto (text-to-video), y gestion de segmentos de audio y subtitulos para doblaje multilingue.
+AI-KSK/ksk-video-155-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) de ComfyUI exportados en formato JSON, publicados como material complementario del episodio 155 del canal AI-KSK. Los ficheros orquestan modelos de generación de vídeo de la familia LTX-2 (texto a vídeo e imagen a vídeo) con control de cámara, junto con utilidades de segmentación, traducción y TTS para el doblaje de los vídeos generados. El repositorio no contiene pesos de modelo: el tamaño del repo es de 0,0 GB y no se declaran parámetros, arquitectura ni contexto.
 
-El valor practico del repositorio es educativo: los workflows referencian modelos que deben existir previamente en el entorno del usuario (por ejemplo, checkpoints LTX-2, LoRAs de control de camara y variantes NVFP4), pero no incluyen los pesos. La model card indica explicitamente que se trata de "workflows de tutorial, no productos empaquetados", y que la publicacion es independiente y no afiliada a los autores de los modelos ni a RunningHub.
+El interés del material es práctico: proporciona grafos listos para importar en ComfyUI que cubren tanto la ruta estándar (FP8) como la ruta NVFP4 de LTX-2, además de variantes para composición de primer y último fotograma con dos o tres imágenes. También incluye manifiestos de segmentos y flujos de fusión (`merge_segments`) para japonés, coreano, portugués y español, lo que permite construir un pipeline de localización de vídeo sobre las generaciones.
 
-Dado que el repositorio no contiene pesos de modelo, no hay arquitectura, parametros, contexto ni licencia de modelo que reportar. Las secciones siguientes reflejan esta naturaleza y marcan como "no disponible" todo dato que no figure en la informacion proporcionada.
+Dado que se trata de un artefacto de tutorial y no de un modelo empaquetado, esta ficha documenta el repositorio como lo que es: un conjunto de plantillas de ComfyUI que dependen de que los modelos referenciados (LTX-2 y sus LoRA de control de cámara) estén instalados en el entorno del usuario. No hay información sobre licencia del contenido ni sobre los modelos subyacentes en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows ComfyUI, no contiene pesos de modelo) |
+| Arquitectura | no disponible (repositorio de workflows ComfyUI en JSON; no contiene modelo) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los workflows referencian variantes NVFP4 y no destiladas de LTX-2, pero el repo no incluye pesos) |
-| Idiomas soportados | no disponible (los workflows incluyen segmentos para japones, coreano, portugues, espanol e ingles por defecto) |
+| Tipos de cuantizacion | FP8 y NVFP4 (referenciados en los nombres de los workflows para los modelos LTX-2 subyacentes) |
+| Idiomas soportados | no disponible para el repositorio; los workflows de segmentación y TTS cubren japones, coreano, portugues y espanol |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (los ficheros del repo son JSON de workflow de ComfyUI) |
+| Formato de pesos | no aplica; los ficheros son JSON de ComfyUI (no hay safetensors ni GGUF en el repo) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado. Contiene 26 ficheros JSON de definicion de grafos de ComfyUI. Los workflows se agrupan en tres familias: (1) generacion de video con LTX-2 usando tecnicas de primer/ultimo fotograma a partir de 2 o 3 imagenes, en variantes NVFP4 y no NVFP4; (2) control de camara ("镜头控制") en modalidades image-to-video y text-to-video, con modelos no destilados de alta calidad y variantes NVFP4; y (3) un pipeline de postproduccion de audio y subtitulos que incluye `merge_segments`, `segment_manifest`, `source_segments_from_srt`, `source_segments_from_translation_source_text`, `translated_segments` y `tts_pending`, con variantes linguisticas para japones, coreano, portugues y espanol.
+No hay arquitectura ni entrenamiento que describir: el repositorio contiene 26 ficheros JSON de grafos de ComfyUI y tres imágenes de portada. Los grafos orquestan modelos LTX-2 (texto a vídeo e imagen a vídeo) con adaptadores LoRA de control de cámara, en variantes FP8 y NVFP4, y en versiones destiladas y no destiladas. La model card menciona siete LoRA de control de cámara del ecosistema LTX-2, aunque no se detallan sus características técnicas.
 
-Los workflows de video hacen referencia a LoRAs de control de camara (la model card menciona "7大镜头控制LoRA") y a checkpoints LTX-2 que el usuario debe tener instalados. No se proporciona informacion sobre el dataset de entrenamiento, el numero de tokens, ni tecnicas de RLHF/DPO, porque esos datos pertenecen a los modelos referenciados (LTX-2), no a este repositorio.
+La parte de postproducción incluye flujos de segmentación a partir de subtítulos SRT (`source_segments_from_srt.json`) o de texto fuente de traducción, manifiestos de segmentos por idioma, ficheros de segmentos traducidos y colas de TTS pendientes. No se especifica qué motor de TTS ni qué modelo de traducción se usan en esos grafos.
 
 ## Capacidades
 
-- Definicion de grafos de ComfyUI para generacion de video con LTX-2 en modalidad text-to-video e image-to-video.
-- Control de camara ("director-level camera movement") mediante LoRAs de control, segun la model card.
-- Generacion de video a partir de primer y ultimo fotograma usando 2 o 3 imagenes de referencia.
-- Variantes NVFP4 (cuantizacion de 4 bits en formato NVFP4) y variantes no destiladas de alta calidad para los mismos flujos.
-- Fusion de segmentos de video (`merge_segments`) con manifiestos por idioma.
-- Extraccion de segmentos desde SRT y desde texto fuente de traduccion.
-- Gestion de segmentos traduccidos y cola de sintesis de voz (TTS pending) para japones, coreano, portugues y espanol.
-- No incluye pesos de modelo, tokenizador, ni servicio de inferencia; es material de configuracion.
+- Generación de vídeo a partir de texto (T2V) mediante LTX-2 con control de cámara, en variante FP8 y NVFP4.
+- Generación de vídeo a partir de imagen (I2V) con control de cámara, en variante FP8 y NVFP4.
+- Composición de primer y último fotograma con dos o tres imágenes de entrada.
+- Segmentación de guiones a partir de subtítulos SRT o de texto fuente de traducción.
+- Fusión de segmentos de vídeo (`merge_segments`) con variantes por idioma.
+- Generación de colas de TTS pendientes para japonés, coreano, portugués y español.
+- No incluye tool calling, razonamiento multi-paso ni capacidades de agente: es un conjunto de grafos de inferencia de difusión de vídeo.
 
 ## Casos de uso
 
-- Reproduccion de tutoriales de video generativo: un desarrollador puede cargar los JSON en ComfyUI para replicar exactamente los resultados mostrados en el episodio 155 de AI-KSK, siempre que instale los checkpoints LTX-2 y LoRAs referenciados.
-- Prototipado de control de camara en produccion audiovisual: los workflows de "镜头控制" permiten experimentar con movimientos de camara definidos por LoRA en flujos image-to-video y text-to-video antes de invertir en pipelines propios.
-- Generacion de transiciones primer/ultimo fotograma: los workflows de 2 y 3 imagenes sirven para crear interpolaciones entre fotogramas clave, utiles en animatica y storyboards.
-- Doblaje multilingue automatizado: la familia `segment_manifest_*`, `translated_segments` y `tts_pending_*` define un pipeline para segmentar, traducir y sintetizar voz en japones, coreano, portugues y espanol a partir de un SRT.
-- Benchmarking de variantes NVFP4 frente a no destiladas: los pares de workflows equivalentes (con y sin NVFP4) permiten comparar calidad y velocidad en el mismo hardware.
-- Base para automatizacion en RunningHub: los enlaces de RunningHub de la model card apuntan a ejecuciones hospedadas de estos workflows, utiles para quien no dispone de GPU local.
-- Material docente para ensenar ComfyUI: los JSON sirven como ejemplos de grafos complejos con nodos de video, audio y gestion de segmentos.
+- Prototipado de vídeo generativo con control de cámara: importar los grafos `非蒸馏高质量LXT2镜头控制文生视频.json` o `NVFP4非蒸馏高质量LXT2镜头控制文生视频.json` en ComfyUI para producir clips con movimientos de cámara definidos por los LoRA de LTX-2, útil para equipos que quieren evaluar la calidad del control de cámara sin escribir el grafo desde cero.
+- Animación de imágenes fijas con transición controlada: usar los grafos de primer y último fotograma (`LTX 2图_3图首尾帧.json`) para interpolar entre dos imágenes clave, por ejemplo en storyboards o animáticas publicitarias.
+- Doblaje automatizado de vídeo generado: encadenar `source_segments_from_srt.json`, los manifiestos por idioma y `tts_pending_*.json` para producir pistas de voz en japonés, coreano, portugués o español a partir de los subtítulos del vídeo original.
+- Localización de contenido a cuatro idiomas: los flujos `merge_segments_<idioma>.json` permiten recomponer el vídeo con los segmentos traducidos y las pistas TTS correspondientes, lo que sirve como base para pipelines de distribución multilingüe.
+- Comparativa de precisión FP8 frente a NVFP4: los pares de grafos equivalentes en ambas rutas permiten medir en el mismo entorno la diferencia de calidad y de velocidad entre las dos cuantizaciones sobre hardware Blackwell.
+- Formación y documentación interna: los JSON sirven como referencia reproducible para enseñar a un equipo cómo se estructura un pipeline de vídeo generativo con segmentación, traducción y TTS en ComfyUI.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende enteramente de los checkpoints LTX-2 y LoRAs que el usuario instale, no del repositorio.
-- GPU recomendadas: no disponible. Los workflows incluyen variantes NVFP4, orientadas a hardware con soporte de FP4 (tipicamente GPUs Blackwell), pero no se confirma en la informacion.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI es el entorno de destino obligatorio; los workflows son JSON nativos de ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este repositorio.
-- Latencia y throughput: no disponible.
+- No aplica al repositorio en sí (0,0 GB, solo JSON); los requisitos dependen de los modelos LTX-2 que se carguen en ComfyUI.
+- La ruta NVFP4 requiere hardware con soporte para FP4 (GPU Blackwell, por ejemplo serie RTX 50 o B200); la ruta FP8 es la opción para GPU Ada y Hopper (RTX 4090, L40S, H100).
+- VRAM concreta para inferencia de LTX-2: no disponible en la información proporcionada.
+- Despliegue: ComfyUI como entorno de ejecución de los grafos; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a difusión de vídeo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay modelos comparables en la misma categoria porque este repositorio no es un modelo, sino un conjunto de workflows de ComfyUI. Como referencia cualitativa, otros repositorios de workflows de ComfyUI en Hugging Face comparten la misma naturaleza (JSON sin pesos), pero no se dispone de datos concretos para una comparativa numerica.
+No disponible. El repositorio no es un modelo y la información proporcionada no incluye datos de otros conjuntos de workflows comparables.
 
 ## Limitaciones y advertencias
 
-- No contiene pesos de modelo: los workflows fallaran si el entorno no dispone de los checkpoints LTX-2, LoRAs de control de camara y modelos NVFP4 referenciados.
-- La model card indica explicitamente que son "workflows de tutorial, no productos empaquetados"; no estan pensados para uso en produccion sin adaptacion.
-- El repositorio es una publicacion independiente de AI-KSK y no esta afiliado a los autores de LTX-2 ni a RunningHub; no hay garantia de soporte ni de compatibilidad futura con versiones de ComfyUI.
-- Licencia no disponible: no se puede confirmar si los workflows pueden reutilizarse comercialmente; conviene contactar al autor antes de un uso comercial.
-- Idiomas: los workflows cubren japones, coreano, portugues y espanol para el pipeline de audio, pero no se declara soporte de otros idiomas.
-- Riesgo de alucinacion y sesgos: no aplica al repositorio en si; depende de los modelos LTX-2 referenciados.
-- Los enlaces de RunningHub incluyen un codigo de invitacion (`inviteCode=rh-v1111`), lo que sugiere un programa de referidos; conviene tenerlo en cuenta al evaluar los recursos enlazados.
-- Fecha de creacion indicada como 2026-11-15, posterior a la fecha actual; puede tratarse de un error de metadatos o de un repositorio programado, lo que anade incertidumbre sobre su vigencia.
+- No es un modelo: no contiene pesos ni código de inferencia; sin los modelos LTX-2 y los LoRA de control de cámara instalados en el entorno, los grafos no se ejecutan.
+- Licencia no declarada: no hay información sobre condiciones de uso comercial del repositorio ni de los modelos a los que hace referencia.
+- Los enlaces a RunningHub incluyen códigos de referido del autor y el propio autor declara que puede recibir una compensación; conviene tenerlo en cuenta antes de usarlos.
+- La model card incluye enlaces de afiliado a 88API y avisos de monetización que no forman parte del contenido técnico.
+- Los ficheros `translated_segments.json` aparecen repetidos cinco veces en la tabla de workflows con el mismo nombre, lo que sugiere versiones por idioma no diferenciadas en el listado; puede requerir revisión manual al importarlos.
+- El repositorio se declara como tutorial y no como producto empaquetado; no hay garantías de mantenimiento ni de compatibilidad con versiones futuras de ComfyUI o de los nodos personalizados que referencian.
+- No se especifican sesgos, tasas de alucinación ni limitaciones idiomáticas del contenido generado, porque dependen de los modelos LTX-2 subyacentes, no documentados aquí.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-155-comfyui-workflows
-- YouTube (episodio 155): https://youtu.be/DJRhC6IdZVM
-- Bilibili (episodio 155): https://www.bilibili.com/video/BV1vfrNBkEHc/
-- RunningHub workflow 1: https://www.runninghub.cn/post/2009183975582994433/?inviteCode=rh-v1111
-- RunningHub workflow 2: https://www.runninghub.cn/post/2009191002166267905/?inviteCode=rh-v1111
-- RunningHub workflow 3: https://www.runninghub.cn/post/2009549891193806850/?inviteCode=rh-v1111
-- RunningHub workflow 4: https://www.runninghub.cn/post/2009643822036291585/?inviteCode=rh-v1111
-- RunningHub workflow 5: https://www.runninghub.cn/post/2009643815291854849/?inviteCode=rh-v1111
-- RunningHub workflow 6: https://www.runninghub.cn/post/2009643807456890881/?inviteCode=rh-v1111
+- Vídeo en YouTube: https://youtu.be/DJRhC6IdZVM
+- Vídeo en Bilibili: https://www.bilibili.com/video/BV1vfrNBkEHc/
+- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-155-comfyui-workflows
+- Civitai, workflow LTX-2 de primer y último fotograma con 2 o 3 imágenes: https://civitai.com/models/3064827
+- Civitai, workflow LTX-2 de control de cámara I2V (FP8): https://civitai.com/models/3064829
+- Civitai, workflow LTX-2 de control de cámara T2V (FP8): https://civitai.com/models/3064830
+- Civitai, workflow LTX-2 de control de cámara I2V (NVFP4): https://civitai.com/models/3064831
+- RunningHub, T2V con control de cámara LXT2 no destilado: https://www.runninghub.ai/post/2072999305289703424?inviteCode=rh-v1111
+- RunningHub, I2V con control de cámara LXT2 no destilado: https://www.runninghub.ai/post/2072999302605348864?inviteCode=rh-v1111
+- RunningHub, LTX-2 primer y último fotograma con 2 o 3 imágenes: https://www.runninghub.ai/post/2072999305893683200?inviteCode=rh-v1111
+- RunningHub, T2V con control de cámara LXT2 NVFP4: https://www.runninghub.ai/post/2072999304773804032?inviteCode=rh-v1111
+- RunningHub, I2V con control de cámara LXT2 NVFP4: https://www.runninghub.ai/post/2072999304224350208?inviteCode=rh-v1111
+- RunningHub, LTX-2 primer y último fotograma NVFP4: https://www.runninghub.ai/post/2072999303528095744?inviteCode=rh-v1111

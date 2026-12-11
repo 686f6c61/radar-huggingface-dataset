@@ -59,8 +59,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "benANONYMOUS/Qwen-4-35B-A3B-Uncensored-GGUF",
-  "renamed_at": "2026-12-10T07:42:21.331Z",
+  "renamed_to": "benANONYMOUS/Qwen-4-56B-A3B-Uncensored-GGUF.MLX",
+  "renamed_at": "2026-12-11T07:18:29.296Z",
   "benchmarks": [],
   "sources": []
 }

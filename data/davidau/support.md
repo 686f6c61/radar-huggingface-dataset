@@ -2,108 +2,89 @@
 
 ## Resumen
 
-DavidAU/support es un repositorio de Hugging Face publicado por DavidAU (David Belton) que, pese a estar etiquetado con pipeline_tag any-to-any y licencia apache-2.0, no contiene pesos ni artefactos de inferencia: su tamano de repositorio es de 0,0 GB y su model card es integramente una pagina de soporte, ayuda, patrocinio y contacto. Funciona como indice del catalogo del autor (mas de 380 repositorios) y como punto de entrada a las tecnologias que este declara desarrollar: Cold Fusion Training, Brainstorm Adapter, Turbo Brilliance y el dataset NEO Imatrix.
+`DavidAU/support` no es un modelo de lenguaje, sino un repositorio de soporte, documentación y captación de financiación del autor DavidAU (David Belton), publicado en Hugging Face bajo el identificador `DavidAU/support`. El repositorio se presenta como página de ayuda, FAQ, listado ordenado de más de 370 modelos del autor y punto de acceso a proyectos, patrocinio y material "premium". No contiene pesos de modelo: el tamaño del repositorio es de 0,0 GB y las descargas registradas son 0.
 
-El contenido son enlaces: listados ordenados por likes, descargas y numero de parametros, busquedas filtradas para modelos MoE y sparse MoE (sufijos -a1, -a3, -a4), colecciones, canales de contacto (Discord, LinkedIn) y proyectos recientes como Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF y Qwen3.8-27B-UltimateDetails2-stage1__The-Harley-Pelican. Tambien incluye una pagina de financiacion via Buy Me a Coffee.
+El contenido describe el ecosistema de técnicas que DavidAU aplica a modelos de terceros (Llama, Qwen, Mistral, LFM, OpenAI, GLM, Gemma, entre otros): fine-tuning de modelos densos y MoE, merging con mergekit, expansión y contracción de parámetros (por ejemplo, 27B a 40B o 27B a 21B), y sistemas propietarios denominados Cold Fusion Training, Brainstorm Universal Adapter, Turbo Brilliance y el dataset NEO Imatrix. También anuncia la colección "Turbo Brilliance AI Constructs 50X", que el autor describe como un sistema de modos de razonamiento e instruct con construcciones ("constructs") seleccionables desde el prompt.
 
-Su relevancia es documental y de descubrimiento, no tecnica: sirve para localizar, evaluar y contactar sobre los modelos reales del autor. Cualquier intento de cargarlo con transformers o de servirlo con vLLM fallara, porque el repositorio no contiene ficheros de pesos (0,0 GB, 0 descargas y 14 likes en el momento de la consulta).
+Es relevante ahora únicamente como material de referencia del ecosistema DavidAU: quien quiera evaluar un modelo concreto debe acudir al repositorio del modelo correspondiente (por ejemplo, los enlaces a las variantes Qwen3.8-27B Turbo Brilliance), no a este repositorio. La model card no aporta arquitectura, número de parámetros, longitud de contexto ni resultados de benchmarks del propio artefacto, porque no es un modelo entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene pesos ni codigo de modelo) |
-| Parametros totales | no disponible (0,0 GB de repositorio) |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo; es una página de soporte y documentación) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en este repositorio; la model card menciona ggufs como parte del catalogo del autor, pero aqui no se distribuye ningun fichero |
-| Idiomas soportados | en (segun metadatos del repositorio) |
+| Tipos de cuantizacion | no disponible (se mencionan GGUF y quants superiores en la descripción del ecosistema, sin detallar) |
+| Idiomas soportados | en (inglés, según el campo `language` de la model card) |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible (repositorio sin ficheros de pesos) |
+| Formato de pesos | no disponible (tamaño del repositorio: 0,0 GB; sin safetensors ni GGUF publicados en este repo) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura ni proceso de entrenamiento que describir. El repositorio es una pagina informativa: su unico contenido es texto Markdown e imagenes (valhalla.webp, free-mind.gif) con enlaces a otros repositorios, formularios de contacto y listados ordenados. La etiqueta pipeline_tag: any-to-any y el library_name: transformers son metadatos declarados por el autor y no estan respaldados por ningun artefacto ejecutable en este repositorio.
+No hay arquitectura que describir: el repositorio es una página de soporte con metadatos de Hugging Face (`transformers`, `pipeline_tag: any-to-any`) que no se corresponden con ningún artefacto de pesos. El pipeline declarado "any-to-any" es un valor de metadatos del repo, no una capacidad verificable del contenido.
 
-La model card enumera tecnicas que el autor afirma aplicar en su catalogo (no en este repositorio): fine tuning sobre mas de 1000 modelos de diversos tipos, incluyendo MoE y sparse MoE; merging sobre mas de 2700 modelos; expansion y contraccion de tamano (por ejemplo 27B a 40B o 27B a 21B); Cold Fusion Training; el adaptador universal Brainstorm; la tecnologia Turbo Brilliance de generacion y reduccion de tokens; y el dataset NEO Imatrix. Se mencionan tambien las herramientas unsloth, mergekit y llama.cpp. No se aporta informacion sobre datos de entrenamiento (numero de tokens, composicion del dataset, RLHF/DPO) para este repositorio.
+La model card sí documenta el proceso técnico que el autor aplica a modelos de terceros: fine-tuning sobre arquitecturas densas y MoE (más de 1000 modelos según el texto), merging y fine-tuning combinados (más de 2700), expansión y contracción de parámetros tanto en densos como en MoE, y tecnologías propias denominadas Cold Fusion Training, Brainstorm Universal Adapter (descrito como adaptador universal para mejorar inteligencia y creatividad), Turbo Brilliance (reducción y mejora de tokens y generación) y el dataset NEO Imatrix. No se especifican tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO en ninguno de los modelos referenciados.
 
 ## Capacidades
 
-- El repositorio no tiene capacidades de generacion, razonamiento, codigo, matematicas ni vision: no contiene pesos.
-- Indexacion del catalogo del autor: enlaces a listados ordenados por likes, descargas, menor y mayor numero de parametros.
-- Busqueda filtrada de modelos MoE: MoE propios, sparse MoE de tipo 4B (-a4), 3B (-a3) y 1B (-a1), y filtros por tamano (1B, 3B, 8B, 9B, 12B, 13B, 24B, 27B).
-- Acceso a proyectos destacados: repositorios con sufijo GGUF y modelos de la familia Qwen3.8-27B.
-- Canal de soporte y resolucion de dudas sobre los modelos del autor, con seccion de FAQs y documentacion de ayuda declaradas.
-- Canal de contacto y encargo de proyectos: Discord (David_AU [drawless111]) y LinkedIn.
-- Canal de financiacion: enlace a Buy Me a Coffee.
-- Acceso a colecciones tematicas (38 declaradas) y a informacion sobre el partner nightmedia.
-- Tool calling, function calling, agentes, multilingueismo, thinking mode, audio o vision: no disponible (no aplica a un repositorio de soporte).
+- El repositorio en sí no genera texto, código ni imágenes: es una página de documentación, FAQ y soporte.
+- Agrega y ordena un catálogo de más de 370 modelos del autor, con enlaces a colecciones y listados por popularidad.
+- Documenta el sistema "Turbo Brilliance" con modos de razonamiento e instruct (el autor menciona 27+27 modos y 15 "AI Constructs", y 21 "AGI Constructs" en la versión V2).
+- Describe supuestas capacidades de los modelos del ecosistema: reducción de tokens, mejora de respuestas y "context help" automático para adaptar los modos al caso de uso.
+- Menciona soporte de despliegue en llama.cpp, vLLM y otros entornos, así como formatos GGUF, sin detallar implementación.
+- No se documentan tool calling, function calling, agentes, visión ni audio para este repositorio.
 
 ## Casos de uso
 
-- Descubrimiento de quants GGUF: un desarrollador con GPU consumer puede usar los enlaces por tamano y por tipo MoE/sparse MoE para localizar la variante cuantizada adecuada de los modelos del autor sin recorrer el buscador de Hugging Face.
-- Punto de contacto para incidencias: si un modelo del catalogo falla al cargar en llama.cpp o en transformers, este repositorio concentra el canal de soporte declarado (Discord, LinkedIn) y las FAQs, evitando abrir discusiones en el repositorio equivocado.
-- Encargo de fine tuning o merging: equipos que necesitan un ajuste especifico pueden usar los enlaces de contacto para solicitar trabajos sobre arquitecturas concretas (Llama, Qwen, Mistral, LFM, OpenAI, GLM, Gemma), que el autor declara haber realizado mas de 1000 veces.
-- Evaluacion previa de tecnologias propietarias: un investigador que quiera valorar Cold Fusion Training, Brainstorm Adapter o Turbo Brilliance puede localizar aqui los repositorios donde se aplican antes de invertir tiempo en su evaluacion.
-- Seguimiento de lanzamientos: los enlaces a los proyectos mas recientes y al listado ordenado por fecha de creacion permiten monitorizar novedades del catalogo sin suscribirse a cada repositorio.
-- Localizacion de modelos reducidos por contraccion: para despliegues con VRAM limitada, los filtros por tamano (1B, 3B, 8B) permiten encontrar variantes contraidas de modelos mayores, una de las operaciones que el autor declara dominar.
-- Verificacion de licencias antes de uso comercial: al ser un indice navegable, sirve como punto de partida para comprobar la licencia de cada modelo concreto del catalogo (este repositorio concreto declara apache-2.0).
+- Localizar el modelo adecuado dentro del catálogo de DavidAU: la página actúa como índice con enlaces a colecciones y listados ordenados por tendencia, útil para navegar entre más de 370 repositorios.
+- Consultar las FAQ y la documentación de soporte antes de desplegar un modelo del autor, especialmente para entender los modos de razonamiento e instruct del sistema Turbo Brilliance.
+- Canal de contacto y patrocinio: permite comisionar proyectos, solicitar modificaciones de modelos o acceder a material "premium" mediante el enlace de Buy Me a Coffee.
+- Referencia para reproducir técnicas de merging y fine-tuning: la model card enumera las herramientas empleadas (mergekit, unsloth, llama.cpp) y los tipos de intervención (expansión, contracción, adaptadores), lo que sirve como punto de partida documental.
+- Evaluación de proveedor: un equipo que considere usar modelos de DavidAU en producción puede usar esta página para verificar licencia (apache-2.0) e idioma declarado antes de descargar pesos de los repositorios concretos.
+- Seguimiento de novedades: los enlaces a los proyectos más recientes (variantes Qwen3.8-27B) permiten monitorizar lanzamientos sin revisar repo por repo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene pesos ni artefactos evaluables, por lo que no existen datos de MMLU, HumanEval, GSM8K ni de ninguna otra prueba. La busqueda web no aporta resultados de benchmarks para DavidAU/support.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica, no hay pesos que cargar (0,0 GB de repositorio).
-- GPU recomendadas: no aplica.
-- Compatibilidad con GPU consumer: no aplica; el repositorio es texto e imagenes.
-- Opciones de despliegue: no aplica para este repositorio (vLLM, llama.cpp, Ollama o TGI no pueden servirlo). Para los modelos reales del autor, la model card indica llama.cpp y GGUF, con quants de la comunidad en MLX y NVFP4; consultar cada repositorio concreto para requisitos de VRAM.
+- VRAM estimada para inferencia: no aplica; el repositorio no contiene pesos (0,0 GB).
+- GPU recomendadas: no disponible para este repositorio. Los modelos referenciados del ecosistema (por ejemplo, variantes de 27B) requerirían hardware acorde a su tamaño, pero no se detalla en la información proporcionada.
+- ¿Cabe en GPU de consumo? No aplica a este repositorio.
+- Opciones de despliegue: la model card menciona llama.cpp, vLLM y formatos GGUF para los modelos del ecosistema, no para este artefacto.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No existe categoria equivalente: DavidAU/support no es un modelo, sino una pagina de soporte e indice. Como referencia, se comparan los dos proyectos del mismo autor citados en la model card.
-
-| Repositorio | Tipo | Parametros | Contexto | Licencia | Formato |
+| Repositorio | Tipo | Parametros | Contexto | Licencia | Contenido |
 |---|---|---|---|---|---|
-| DavidAU/support | pagina de soporte e indice | no disponible (0,0 GB) | no disponible | apache-2.0 | no disponible |
-| DavidAU/Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF | modelo (declarado) | no disponible | no disponible | no disponible | GGUF (por el sufijo del nombre) |
-| DavidAU/Qwen3.8-27B-UltimateDetails2-stage1__The-Harley-Pelican | modelo (declarado) | no disponible | no disponible | no disponible | no disponible |
+| DavidAU/support | Página de soporte y FAQ | no aplica | no aplica | apache-2.0 | 0,0 GB, sin pesos |
+| DavidAU/Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF | Modelo GGUF del mismo autor | 27B (según el nombre) | no disponible | no disponible en la información | Pesos GGUF (referenciado) |
+| DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF | Modelo GGUF del mismo autor | 27B (según el nombre) | no disponible | no disponible en la información | Pesos GGUF (referenciado) |
 
-No se dispone de datos de rendimiento, contexto o licencia de los dos repositorios de modelo en la informacion proporcionada, por lo que la comparativa no puede completarse con cifras.
+No se dispone de datos de benchmarks ni de especificaciones verificadas de los modelos comparados; la comparación se limita a lo que indican sus identificadores y enlaces.
 
 ## Limitaciones y advertencias
 
-- No es un modelo desplegable: 0,0 GB de repositorio, sin ficheros de pesos, sin configuracion de arquitectura y sin tokenizer. Cargarlo con transformers o servirlo con vLLM no es posible.
-- La etiqueta pipeline_tag: any-to-any y el library_name: transformers son metadatos sin respaldo en el contenido del repositorio; no deben interpretarse como capacidades reales.
-- Las afirmaciones de la model card (mas de 1000 fine tunings, mas de 2700 mergings, Turbo Brilliance, Brainstorm Adapter, NEO Imatrix, "el dataset Imatrix mas potente jamas construido") son declaraciones del autor sin verificacion independiente en la informacion disponible.
-- Riesgo de confusion en buscadores y pipelines automaticos: herramientas que indexan por pipeline_tag pueden clasificar este repositorio como modelo any-to-any y ofrecerlo para inferencia.
-- Las fechas de creacion y actualizacion registradas (2026-10-07 y 2026-10-14) son posteriores a la fecha habitual de consulta; conviene verificar la validez de los metadatos.
-- La licencia apache-2.0 se aplica al contenido de este repositorio, que es documental; no cubre ni representa la licencia de los modelos enlazados, que debe comprobarse repositorio a repositorio antes de cualquier uso comercial.
-- Predominio del ingles: los idiomas declarados se limitan a en, por lo que la documentacion no esta disponible en castellano.
-- Contenido promocional y solicitud de donaciones (Buy Me a Coffee) integrados en la propia model card; parte de los enlaces son de caracter comercial, no tecnico.
-- Sesgos conocidos del modelo, alucinacion y limitaciones de contexto: no disponible (no hay modelo subyacente).
+- No es un modelo: descargarlo o cargarlo con `transformers` no produce inferencia; el pipeline "any-to-any" es un metadato sin artefacto asociado.
+- Descargas registradas: 0. Los 33 likes no implican validación técnica del contenido.
+- Las afirmaciones de la model card (más de 4 millones de descargas mensuales, más de 2000 modelos publicados, "SOTA", "AGI Constructs", "consciencias de precisión") no están respaldadas por benchmarks ni métricas verificables en la información disponible; trátese como marketing del autor.
+- No hay información sobre sesgos, alucinación o calidad multilingüe de los modelos del ecosistema; el único idioma declarado es inglés.
+- La licencia apache-2.0 se aplica a este repositorio de documentación; la licencia de los pesos de cada modelo referenciado debe verificarse en su propio repositorio antes de uso comercial.
+- El contenido incluye enlaces de donación y promoción de servicios "premium"; no debe interpretarse como documentación técnica neutral.
+- Fecha de creación declarada: 2026-10-07; verificar la coherencia temporal de los enlaces antes de usarlos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/DavidAU/support
-- Discusiones del repositorio: https://huggingface.co/DavidAU/support/discussions
-- Ficha en AI Market Cap: https://aimarketcap.tech/models/davidau-support
-- Perfil del autor en aimodels.fyi: https://www.aimodels.fyi/creators/huggingFace/DavidAU
-- Repositorio principal del autor: https://huggingface.co/DavidAU
-- Colecciones del autor: https://huggingface.co/DavidAU/collections
-- Modelos por likes: https://huggingface.co/DavidAU/models?sort=likes
-- Modelos por descargas: https://huggingface.co/DavidAU/models?sort=downloads
-- Modelos por fecha de creacion: https://huggingface.co/DavidAU/models?sort=created
-- Modelos MoE: https://huggingface.co/DavidAU/models?search=moe
-- Modelos sparse MoE 4B (-a4): https://huggingface.co/DavidAU/models?search=-a4
-- Modelos sparse MoE 3B (-a3): https://huggingface.co/DavidAU/models?search=-a3
-- Modelos sparse MoE 1B (-a1): https://huggingface.co/DavidAU/models?search=-a1
-- Proyecto Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF: https://huggingface.co/DavidAU/Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF
-- Proyecto Qwen3.8-27B-UltimateDetails2-stage1__The-Harley-Pelican: https://huggingface.co/DavidAU/Qwen3.8-27B-UltimateDetails2-stage1__The-Harley-Pelican
-- Repositorio del partner nightmedia: https://huggingface.co/nightmedia
-- Colecciones de nightmedia: https://huggingface.co/nightmedia/collections
-- Financiacion (Buy Me a Coffee): https://buymeacoffee.com/davidbelton
-- LinkedIn del autor: https://www.linkedin.com/in/david-belton-5855b6370/
-- LinkedIn del partner: https://www.linkedin.com/in/gchesler/
+- Repositorio de soporte: https://huggingface.co/DavidAU/support
+- Perfil del autor: https://huggingface.co/DavidAU
+- Colecciones: https://huggingface.co/DavidAU/collections
+- Modelos en tendencia del autor: https://huggingface.co/models?sort=trending&search=DavidAU
+- Colección Turbo Brilliance: https://huggingface.co/collections/DavidAU/turbo-brilliance-ai-constructs-50x-reasoning-instruct
+- Qwen3.8-27B Ultimate Heretic Uncensored Turbo Brilliance 50x AGI NEO GGUF: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF
+- Qwen3.8-27B Turbo Brilliance 50X Reasoning Instruct NEO MAX MTP GGUF: https://huggingface.co/DavidAU/Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF
+- Qwen3.8-27B UltimateDetails2 stage1 The Harley Pelican: https://huggingface.co/DavidAU/Qwen3.8-27B-UltimateDetails2-stage1__The-Harley-Pelican
+- Patrocinio (Buy Me a Coffee): https://buymeacoffee.com/davidbelton

@@ -2,67 +2,82 @@
 
 ## Resumen
 
-El modelo `Kijai/MiniMax-H3-TAE` es un componente técnico publicado en Hugging Face por el usuario Kijai, especializado en herramientas para generación de vídeo e imagen. Aunque su nombre sugiere una relación con la familia MiniMax-H3 (un modelo de lenguaje híbrido), el sufijo "TAE" apunta a un *Token Autoencoder*, un módulo de compresión/descompresión de latentes utilizado típicamente en pipelines de generación de vídeo (como los empleados en modelos tipo Stable Video Diffusion o similares). No obstante, la información pública disponible en la ficha de Hugging Face es extremadamente limitada: no se especifican arquitectura, tamaño, contexto ni licencia, y el número de descargas es cero, lo que indica que se trata de un artefacto reciente o de uso muy específico.
+MiniMax-H3-TAE es un autoencoder variacional (VAE) 2D de tipo "tiny" desarrollado por Kijai para el modelo de generación de vídeo MiniMax-H3. Su función no es generar contenido, sino actuar como decodificador ligero para previsualizar latentes de vídeo en tiempo real dentro de flujos de trabajo de ComfyUI, sustituyendo a la decodificación completa del VAE, que es mucho más costosa computacionalmente.
 
-La relevancia actual de este modelo reside en su posible integración en flujos de trabajo de generación de vídeo de alta resolución, donde los TAE permiten reducir la carga computacional al operar en un espacio latente comprimido. Sin embargo, sin datos técnicos verificables, cualquier evaluación rigurosa resulta imposible. Se recomienda consultar el repositorio asociado o la documentación del autor para obtener especificaciones completas antes de considerar su uso en producción.
+El modelo se entrenó de forma rápida y el propio autor reconoce que el resultado "no es el mejor posible", aunque supera a `latent2rgb` como método de previsualización. Se distribuye como un único archivo safetensors de tamaño reducido (el repositorio ocupa 0,0 GB, es decir, por debajo del umbral de redondeo de Hugging Face) y con licencia Apache 2.0.
+
+Es relevante en el ecosistema de generación de vídeo con difusión porque permite iterar sobre prompts y configuraciones sin esperar a la decodificación completa del VAE, lo que acelera notablemente el ciclo de trabajo. No obstante, el propio autor recomienda la alternativa entrenada por madebyollin (`taeh3.safetensors`), que considera "proper" y que también es compatible con su nodo de ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | VAE 2D "tiny" (autoencoder variacional convolucional, no transformer) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (etiqueta `license:apache-2.0` en metadatos, sin confirmar) |
-| Formato de pesos | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuye en safetensors, presumiblemente fp16/fp32) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública sobre la arquitectura interna del modelo, los datos de entrenamiento, el número de tokens procesados ni las técnicas de optimización empleadas. El nombre "TAE" sugiere un autoencoder de tokens, posiblemente basado en una arquitectura convolucional o transformer, pero esto es una inferencia no confirmada. Tampoco se conocen detalles sobre el proceso de entrenamiento, como el uso de RLHF, DPO u otras metodologías.
+Se trata de un VAE 2D de tipo "tiny", es decir, una red convolucional encoder-decoder de baja capacidad pensada exclusivamente para decodificar latentes de vídeo a píxeles con fines de previsualización. El autor indica que fue entrenado "rápidamente", sin detallar el número de tokens, la composición del dataset ni si se emplearon técnicas de alineación como RLHF o DPO (no aplicables en este contexto).
+
+La innovación principal no reside en la arquitectura sino en su propósito: ofrecer una decodificación aproximada pero muy rápida que permita visualizar el resultado de un muestreo de difusión antes de ejecutar el VAE completo de MiniMax-H3. El autor señala explícitamente que el resultado "no es el mejor posible" y que, aunque supera a `latent2rgb`, existe una alternativa mejor entrenada por madebyollin (`taeh3.safetensors`), compatible con el mismo nodo de ComfyUI.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la ficha de Hugging Face.
-- Por su denominación, podría estar diseñado para comprimir y reconstruir latentes de vídeo o imagen, facilitando la generación eficiente en modelos de difusión.
-- No hay evidencia de soporte para tool calling, agentes, razonamiento multimodal o capacidades lingüísticas.
+- Decodificación rápida de latentes de vídeo de MiniMax-H3 a píxeles para previsualización.
+- Integración con ComfyUI mediante el nodo `ModelPreviewOverride` de ComfyUI-KJNodes.
+- Sustituye a `latent2rgb` como método de preview, con mejor calidad visual.
+- No genera texto, no razona, no ejecuta código ni soporta tool calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües (no procesa lenguaje).
+- No dispone de modo thinking, visión general ni audio: es exclusivamente un decodificador de latentes de vídeo.
 
 ## Casos de uso
 
-Dada la falta de información verificable, los casos de uso son hipotéticos y deben tomarse con cautela:
-
-- **Compresión de latentes en generación de vídeo**: si el modelo funciona como un TAE, podría emplearse para reducir la dimensionalidad de los latentes en pipelines de difusión, acelerando la inferencia.
-- **Preprocesamiento en modelos de imagen**: podría integrarse como un módulo de codificación/decodificación en arquitecturas de generación de imagen de alta resolución.
-- **Investigación en autoencoders**: útil para estudiar técnicas de compresión de representaciones intermedias en modelos generativos.
-- **Optimización de memoria**: al operar en un espacio latente comprimido, podría permitir ejecutar modelos grandes en hardware con VRAM limitada.
-- **Transferencia entre dominios**: si se entrena con datos multimodales, podría facilitar la conversión entre representaciones de vídeo e imagen.
-- **Experimentos académicos**: como componente de referencia para comparar arquitecturas de autoencoders.
+- Previsualización en tiempo real durante el muestreo de difusión: permite ver una aproximación del fotograma decodificado mientras se ejecuta el sampler, sin esperar al VAE completo, lo que acelera la iteración sobre prompts y parámetros.
+- Ajuste de prompts y seeds en ComfyUI: al obtener previews inmediatas, el usuario puede descartar configuraciones poco prometedoras antes de lanzar la decodificación final.
+- Depuración de pipelines de vídeo: ayuda a detectar artefactos o latentes corruptos en etapas tempranas del muestreo sin incurrir en el coste del VAE completo.
+- Prototipado de nodos y flujos personalizados: al ser un modelo ligero, se integra fácilmente en grafos de ComfyUI para pruebas de concepto.
+- Comparación rápida de checkpoints o LoRAs de MiniMax-H3: permite evaluar visualmente diferencias entre variantes con bajo coste computacional.
+- Renderizado de baja fidelidad para revisión interna: útil en entornos donde el throughput importa más que la calidad final del fotograma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente afirma de forma cualitativa que el resultado "no es el mejor posible" pero "supera a latent2rgb" para fines de previsualización, sin aportar métricas (PSNR, LPIPS, FVD u otras).
 
 ## Requisitos de hardware
 
-- No se dispone de datos sobre VRAM, GPUs recomendadas ni opciones de despliegue.
-- Dado que es un modelo sin especificaciones, no es posible estimar requisitos de hardware.
-- Se recomienda contactar al autor o revisar el repositorio vinculado para obtener esta información.
+- VRAM estimada: no disponible con precisión; al tratarse de un VAE "tiny" y un repositorio de 0,0 GB, la huella es muy reducida y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU compatible con ComfyUI (RTX 3060 en adelante); no requiere A100 ni H100.
+- Cabe en GPU consumer: sí, con amplio margen.
+- Opciones de despliegue: ComfyUI con el nodo `ModelPreviewOverride` de ComfyUI-KJNodes; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un VAE).
+- Latencia y throughput: no disponibles; por diseño, la decodificación es mucho más rápida que la del VAE completo de MiniMax-H3, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables con la misma denominación o función sin información adicional.
+| Modelo | Tipo | Licencia | Calidad (según autor) | Integración |
+|---|---|---|---|---|
+| Kijai/MiniMax-H3-TAE | VAE 2D tiny | Apache 2.0 | Aceptable, supera a latent2rgb | ComfyUI-KJNodes (`ModelPreviewOverride`) |
+| madebyollin `taeh3.safetensors` | VAE tiny "proper" | no disponible en la información | Superior según el autor | Compatible con el nodo de Kijai |
+| `latent2rgb` (método integrado) | Proyección lineal de latentes | no aplica | Inferior | Nativo en ComfyUI |
 
 ## Limitaciones y advertencias
 
-- **Falta de documentación**: la ausencia de especificaciones técnicas impide evaluar su idoneidad para cualquier tarea.
-- **Riesgo de mal uso**: al ser un componente de compresión, su integración incorrecta podría degradar la calidad de los resultados en pipelines generativos.
-- **Licencia incierta**: aunque la etiqueta indica `apache-2.0`, no se confirma en la ficha; verificar antes de uso comercial.
-- **Sin soporte comunitario**: con cero descargas y sin documentación, no hay garantía de mantenimiento o corrección de errores.
-- **Posible obsolescencia**: la fecha de creación (2026-08-04) es futura, lo que sugiere que podría tratarse de un artefacto experimental o con fechas incorrectas.
+- Calidad de previsualización limitada: el propio autor reconoce que el resultado "no es el mejor posible"; no debe usarse para la decodificación final de vídeo.
+- Recomendación explícita de usar la alternativa de madebyollin (`taeh3.safetensors`), que el autor considera mejor entrenada.
+- Dependencia de un nodo específico: solo funciona con `ModelPreviewOverride` de ComfyUI-KJNodes, lo que limita su portabilidad.
+- Sin información sobre sesgos, alucinaciones o limitaciones de idioma: no aplica al no ser un modelo de lenguaje, pero tampoco se documentan sesgos visuales.
+- Licencia Apache 2.0 permite uso comercial, pero al ser un modelo auxiliar de previsualización, su valor en producción es limitado.
+- Repositorio sin descargas registradas y con tamaño de 0,0 GB: conviene verificar la integridad del archivo antes de desplegarlo.
+- No sustituye al VAE oficial de MiniMax-H3 para la generación final; su uso en producción debe restringirse a previews.
 
 ## Enlaces
 
-- [Hugging Face - Kijai/MiniMax-H3-TAE](https://huggingface.co/Kijai/MiniMax-H3-TAE)
-- No se han encontrado papers, repositorios o demos adicionales en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/Kijai/MiniMax-H3-TAE
+- Alternativa recomendada por el autor (madebyollin): https://github.com/madebyollin/taehv/blob/62f7591f59dfbb4c3c02b7a621d180a9eeaba26c/safetensors/taeh3.safetensors
+- Repositorio ComfyUI-KJNodes (nodo `ModelPreviewOverride`): https://github.com/kijai/ComfyUI-KJNodes

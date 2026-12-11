@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "marcelolx/whistle-ptbr",
+  "slug": "marcelolx-whistle-ptbr",
+  "author": "marcelolx",
+  "url": "https://huggingface.co/marcelolx/whistle-ptbr",
+  "created_at": "2026-12-11T10:21:17.000Z",
+  "updated_at": "2026-12-11T10:21:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "automatic-speech-recognition",
+    "speech-to-text",
+    "cactus-compute",
+    "whistle",
+    "portuguese",
+    "pt-br",
+    "edge-ai",
+    "on-device",
+    "w4a8",
+    "pt",
+    "dataset:google/fleurs",
+    "dataset:espnet/yodas-granary",
+    "dataset:freds0/BRSpeech",
+    "dataset:fsicoli/common_voice_17_0",
+    "dataset:fsicoli/common_voice_22_0",
+    "dataset:facebook/multilingual_librispeech",
+    "dataset:falabrasil/cetuc",
+    "base_model:Cactus-Compute/whistle",
+    "base_model:finetune:Cactus-Compute/whistle",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 29468063,
+  "storage_human": "29 MB",
+  "context_length": null,
+  "base_model": "Cactus-Compute/whistle",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "FLEURS pt_br (test, 909 clips)",
+      "metric": null,
+      "value": 19.01
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS pt_br (test, 909 clips)",
+      "metric": null,
+      "value": 7.94
+    },
+    {
+      "task": null,
+      "dataset": "Common Voice 17 pt (test, 300 clips)",
+      "metric": null,
+      "value": 22.49
+    },
+    {
+      "task": null,
+      "dataset": "Common Voice 17 pt (test, 300 clips)",
+      "metric": null,
+      "value": 8.38
+    }
+  ],
+  "sources": []
+}

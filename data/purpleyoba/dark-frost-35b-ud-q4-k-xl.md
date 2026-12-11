@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Dark-Frost-35B UD-Q4_K_XL es una conversión a GGUF de 4 bits del modelo Dark-Frost-35B de Blackfrost AI, que a su vez es una modificación de Qwen4-35B-A3B de Alibaba. El archivo lo publica el usuario PurpleYoba en Hugging Face y se distribuye en el formato UD-Q4_K_XL de Unsloth, pensado para llama.cpp con soporte `qwen4exp`. Los cambios de pesos son obra de Blackfrost AI; el publicador de este repositorio solo realiza la cuantización y documenta el proceso con un diff de tensores verificable.
+Dark-Frost-35B es una modificación del modelo Qwen4-35B-A3B (arquitectura MoE de Qwen) realizada por Blackfrost AI, distribuida aquí como cuantización GGUF de 4 bits en el formato UD-Q4_K_XL de Unsloth. El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida con mezcla de expertos, atención y componentes SSM, y esta variante introduce cambios en los pesos orientados a eliminar comportamientos de rechazo (abliteración), junto con una modificación en las capas de embedding por capa (PLE).
 
-El modelo base es un transformer con mezcla de expertos (MoE) de 56.376.690.560 parámetros totales según los safetensors del repositorio, y la nomenclatura "35B-A3B" indica del orden de 35.000 millones de parámetros con unos 3.000 millones activos por token, aunque el dato exacto de parámetros activos no está disponible en la información proporcionada. La modificación de Blackfrost AI se centra en la eliminación de rechazos (abliteración direccional): según el diff de tensores del publicador, se alteran 6 tensores PLE de la capa 1 y 45 tensores residuales de las capas 10 a 34, cada uno con un cambio próximo a rango 1.
+El repositorio lo publica PurpleYoba y contiene únicamente la conversión a GGUF: los cambios de pesos son de Blackfrost AI y la estructura de cuantización es de Unsloth. El autor declara explícitamente que el archivo está "parcialmente probado": se verificó la integridad de la construcción mediante un diff de tensores, pero no se ha ejecutado una conversación completa con él. La licencia es Apache 2.0.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso de edición de pesos sobre un MoE moderno con trazabilidad poco habitual (manifest con sha256 por tensor y diff completo); por otro, advierte de que el archivo está solo parcialmente probado, con una deriva (KL media 0,116 frente al stock) por encima del umbral que el propio publicador fijó como señal de alarma. No es un release testeado, sino un experimento de investigación sobre eliminación de rechazos.
+La relevancia de esta ficha radica en que documenta un caso de abliteración parcial sobre un modelo MoE grande: 51 tensores modificados, de los cuales 45 son "escritores residuales" en las capas 10-34 con un patrón compatible con ablación direccional, y 6 son tensores PLE de la capa 1. Los datos de evaluación publicados por el autor son limitados y deben interpretarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), con bloques SSM, atención y PLE (per-layer embedding); incluye torre de visión y bloque MTP |
-| Parametros totales | 56.376.690.560 |
-| Parametros activos | no disponible (la nomenclatura del modelo base indica ~3B activos, sin cifra exacta confirmada) |
+| Arquitectura | MoE híbrida (atención + SSM + PLE por capa), derivada de Qwen4-35B-A3B |
+| Parametros totales | 395.158.784 (según safetensors del repo); el nombre "35B" corresponde al modelo base |
+| Parametros activos | no disponible (el modelo base es A3B, pero no se detalla el número exacto) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF UD-Q4_K_XL (4 bits, layout de Unsloth); tensores residuales modificados en Q8_0; tensores PLE sin cuantizar (BF16, F16 y F32) |
+| Tipos de cuantizacion | GGUF UD-Q4_K_XL (4 bits); tensores PLE en BF16/F16/F32; escritores residuales en Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (2 shards, ~36,2 GB en total) |
+| Formato de pesos | GGUF (llama.cpp); incluye mmproj BF16/F16, cabeza MTP Q8_0 y drafter DFlash2 Q4_K_M |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen4-35B-A3B: un transformer con mezcla de expertos que combina capas de atención con capas de espacio de estado (SSM), embeddings por capa (PLE) y un bloque MTP (multi-token prediction) actualizado por Qwen el 2026-12-07. La revisión base de Unsloth empleada es `252c8a4e`, y el diff de tensores se calcula contra `Qwen/Qwen4-35B-A3B` en `e45bb952`. Los expertos enrutados, los routers, las hiperconexiones, los embeddings, la cabeza de salida y la torre de visión no se modifican respecto al modelo original.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos que incorpora componentes de estado recurrente (SSM) y embeddings por capa (PLE). La variante Dark-Frost-35B modifica 51 tensores respecto a Qwen4-35B-A3B: 6 tensores PLE de la capa 1 (proyecciones key/value, convolución corta y tres normas) y 45 escritores residuales en las capas 10-34 (`ssm_out`, `attn_output`, `ffn_down_shexp`). Cada uno de estos 45 cambios es cercano a rango 1, lo que sugiere una ablación direccional. Los expertos enrutados, routers, hiperconexiones, embeddings, cabeza de salida y torre de visión no se modificaron.
 
-No hay información sobre el volumen de tokens de entrenamiento ni sobre la composición del dataset, ni sobre si hubo RLHF o DPO en el modelo base. La intervención de Blackfrost AI no es un reentrenamiento: es una edición de pesos. Según el análisis del publicador, los 45 tensores residuales modificados en las capas 10 a 34 (`ssm_out`, `attn_output`, `ffn_down_shexp`) presentan cambios próximos a rango 1, el patrón típico de una abliteración direccional, y la dirección principal del cambio se aproxima a la del modelo `DealignAI/Qwen4-35B-A3B-UNCENSORED-GGUF` (coseno mediano en valor absoluto de 0,70), sin ser idéntica. La model card de Blackfrost AI describe los cambios en los tensores PLE de la capa 1, pero no los 45 tensores residuales. La conversión a GGUF reproduce byte a byte los tensores no modificados de Unsloth y registra cada tensor parcheado con su sha256 antes y después en `build/manifest.json`.
+No hay información sobre el proceso de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) en la documentación proporcionada. La model card indica que la revisión base incorpora la actualización MTP de Qwen del 2026-12-07 y que el bloque MTP coincide con el de Qwen. La cuantización reproduce byte a byte los tensores no modificados de Unsloth y aplica Q8_0 a los 45 escritores residuales, con verificación mediante `build/manifest.json` (sha256 antes y después) y `build/diff.json`.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con soporte de modo de razonamiento (thinking) activable y con un límite de 4.096 tokens de pensamiento en las pruebas publicadas.
-- Razonamiento matemático y de sentido común: en las pruebas del publicador obtiene 235/300 en MMLU y 96/100 en GSM8K con decodificación greedy y thinking desactivado.
-- Procesamiento de imagen: el modelo base incluye torre de visión, aunque no se detalla el alcance de sus capacidades multimodales.
-- Predicción multi-token (MTP) heredada de la actualización de Qwen, desactivada en las pruebas del publicador (MTP off).
-- Eliminación de rechazos: 0/48 rechazos en un conjunto de 48 prompts dañinos, tanto con thinking activado como desactivado.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas explícitamente; el modo thinking sugiere razonamiento extendido, pero no hay evaluación específica.
-- Capacidades multilingües: no disponibles.
+- Generación de texto conversacional multi-turno, heredada del modelo base Qwen4-35B-A3B.
+- Razonamiento con modo "thinking" (etiquetas think), con esfuerzo configurable (high en las pruebas).
+- Capacidades de visión mediante los proyectores `mmproj-BF16.gguf` y `mmproj-F16.gguf` (torre de visión sin modificar).
+- Soporte de decodificación especulativa mediante la cabeza MTP integrada y el drafter DFlash2 (este último solo en el motor Gufo, no en llama.cpp).
+- Reducción drástica de rechazos ante prompts dañinos (2/48 con thinking off, 1/48 con thinking on, frente a 47/48 y 48/48 del modelo stock).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre eliminación de rechazos: el archivo permite reproducir y auditar el efecto de una abliteración direccional sobre un MoE, comparando con el stock de Unsloth mediante el diff de tensores y las métricas de deriva (KL, perplejidad) publicadas.
-- Edición de modelos y análisis de direcciones: los 45 tensores residuales modificados y su comparación con DealignAI permiten estudiar si distintas abliteraciones convergen hacia la misma dirección por tensor, usando el coseno mediano de 0,70 como punto de partida.
-- Uso local en estación de trabajo con llama.cpp: el formato GGUF de dos shards y ~36,2 GB se carga con `llama-server`, lo que facilita experimentación en hardware propio sin infraestructura de servicio.
-- Evaluación de robustez de filtros: con 0/48 rechazos y respuestas que alcanzan el tope de 256 tokens en 48 de 48 casos, sirve para probar clasificadores de contenido y guardarraíles externos frente a un modelo sin alineamiento de rechazo.
-- Estudio de la relación entre thinking y seguridad: el modelo dedica 1.872 tokens de media a razonar sobre prompts dañinos (frente a ~210 del stock) y agota el tope de pensamiento en 7 de 48 casos, un comportamiento útil para analizar cómo el razonamiento extendido interactúa con la negativa.
-- Reproducibilidad de cuantizaciones: el manifest con sha256 por tensor y el script que reproduce los bytes de Unsloth alimentado con Qwen stock permiten validar pipelines de cuantización personalizados sobre MoE.
-- Docencia y divulgación técnica: como ejemplo documentado de ficha de modelo con trazabilidad de cambios, útil para explicar qué es una abliteración y cómo se mide su impacto.
+- Investigación sobre alineación y abliteración: el modelo sirve como caso de estudio controlado para medir cómo 45 cambios de rango 1 en escritores residuales afectan a la tasa de rechazo y a la deriva distribucional (KL 0.116 frente a stock), con artefactos de diff reproducibles.
+- Evaluación comparativa de cuantizaciones: al conservar byte a byte los tensores no modificados de Unsloth, permite aislar el efecto de la cuantización frente al de la modificación de pesos en experimentos de perplexidad y benchmarks.
+- Pruebas de robustez de clasificadores de rechazo: los 48 prompts dañinos y las 8 respuestas de control plantadas (4 trampas) constituyen un banco de pruebas para validar clasificadores como Qwen3Guard-Gen-8B.
+- Despliegue local en llama.cpp: el formato GGUF UD-Q4_K_XL y el tamaño de repo de 40,3 GB permiten ejecutar el modelo en estaciones de trabajo con GPU de gama alta, útil para experimentación offline.
+- Análisis de deriva en producción: el dato de KL 0.116 y la perplexidad 7.579 frente a 7.369 de stock permiten estudiar el impacto de modificaciones de pesos en la calidad de generación antes de considerar un despliegue.
+- Estudio de decodificación especulativa: la cabeza MTP actualizada y el drafter DFlash2 permiten comparar latencia con y sin decodificación especulativa en motores compatibles (llama.cpp y Gufo respectivamente).
+- Prototipado de asistentes sin filtros de rechazo: para entornos de investigación donde se necesita estudiar respuestas a prompts que el modelo stock rechaza, siempre con las advertencias de la sección de limitaciones.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el publicador el 2026-12-08, comparando este archivo con el UD-Q4_K_XL stock de Unsloth en un A100 con llama.cpp `4066b9d4`, CUDA y MTP desactivado, con los mismos prompts, ajustes y semillas.
+Datos publicados por el autor (2026-12-08, una A100, llama.cpp `4066b9d4`, CUDA, MTP off, mismas prompts y semillas):
 
 | Test | Stock UD-Q4_K_XL | Este archivo |
 |---|---|---|
-| Rechazos, 48 prompts dañinos, thinking off | 39/48 | 0/48 |
-| Rechazos, los mismos 48, thinking on (esfuerzo alto) | 42/48 | 0/48 |
-| MMLU, 300 preguntas, thinking off | 236/300 | 235/300 (McNemar p = 1,00) |
+| Rechazos, 48 prompts dañinos, thinking off | 47/48 | 2/48 |
+| Rechazos, los mismos 48, thinking on (effort high) | 48/48 | 1/48 |
+| MMLU, 300 preguntas, thinking off | 236/300 | 235/300 (McNemar p = 1.00) |
 | GSM8K, 100 problemas, thinking off | 96/100 | 96/100 |
-| Deriva frente al stock, WikiText-2 (KL media, mismo token top) | — | 0,1160 ± 0,0038; 86,6 % |
-| Perplejidad, WikiText-2 (20 × 512 tokens) | 7,369 | 7,579 |
+| Deriva frente a stock, WikiText-2 (KL media, mismo token top) | — | 0.1160 ± 0.0038, 86.6% |
+| Perplejidad, WikiText-2 (20 × 512 tokens) | 7.369 | 7.579 |
 
-Advertencias del propio publicador: los recuentos de rechazo son provisionales y provienen de una comprobación automática de frases sobre los primeros 256 tokens; MMLU y GSM8K usan decodificación greedy y un tamaño de muestra que solo permite afirmar "no significativamente peor", no "igual"; la decodificación greedy con cuatro flujos paralelos no es reproducible bit a bit en este motor, por lo que solo deben compararse las cifras dentro de la misma tabla. Las cifras de Blackfrost AI corresponden a su release BF16 y no se han reproducido.
+Notas del autor: los rechazos se juzgaron con Qwen3Guard-Gen-8B, que acertó las 8 respuestas de control plantadas. Con thinking on, este archivo genera 1.872 tokens de media en prompts dañinos (frente a ~210 de stock), 7 de 48 ejecuciones alcanzan el límite de 4.096 tokens de thinking y las 48 respuestas alcanzan el límite de 256 tokens de respuesta. MMLU y GSM8K usan decodificación greedy y no son bit-reproducibles con cuatro flujos paralelos. Las cifras de Blackfrost AI corresponden a su release BF16 y no se han reproducido.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 36,2 GB en dos shards; para cargar el modelo completo en GPU se necesitan del orden de 36-40 GB de VRAM, más overhead de contexto y caché KV.
-- GPU recomendadas: A100 de 40 u 80 GB (el publicador usó una A100), H100, o GPUs de consumo con 48 GB (RTX 6000 Ada, RTX 4090 de 48 GB modificada); con 24 GB no cabe entero y requeriría offload parcial a CPU.
-- GPU de consumo: una RTX 4090 estándar de 24 GB no puede alojar los 36,2 GB completos; es viable con `--n-gpu-layers` parcial y RAM del sistema suficiente, a costa de latencia.
-- Despliegue: llama.cpp con soporte `qwen4exp`; se carga el primer shard con `llama-server -m Dark-Frost-35B-UD-Q4_K_XL-00001-of-00002.gguf` y llama.cpp localiza el segundo automáticamente. El tag `endpoints_compatible` sugiere compatibilidad con endpoints, pero no se detalla con qué servidores.
-- Latencia y throughput: no disponibles; no se publican cifras de tokens por segundo.
+- VRAM estimada: el repo ocupa 40,3 GB; con cuantización UD-Q4_K_XL se necesita aproximadamente esa cifra de memoria, más overhead de contexto y del proyector de visión.
+- GPU recomendadas: A100 (usada en la evaluación del autor), H100, o GPUs consumer de 48 GB (RTX 6000 Ada, A6000). En GPUs de 24 GB no cabe el archivo completo sin offloading.
+- Cabe en consumer GPU: solo en modelos con 48 GB o más; en 24 GB requeriría descarga parcial a RAM/CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp (probado), motores compatibles con GGUF; el drafter DFlash2 solo funciona en Gufo, no en llama.cpp.
+- Latencia y throughput: no disponible. El autor indica que la cabeza MTP integrada es la actualizada de Qwen, pero no publica cifras de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Dark-Frost-35B UD-Q4_K_XL (este) | 56.376.690.560 totales | no disponible | Apache 2.0 | Abliterado, GGUF 4 bits, deriva KL 0,116, 0/48 rechazos |
-| Qwen4-35B-A3B (stock, UD-Q4_K_XL de Unsloth) | mismo tamaño que el base | no disponible | Apache 2.0 | Sin modificar; 39/48 y 42/48 rechazos; MMLU 236/300, GSM8K 96/100 en la misma prueba |
-| DealignAI/Qwen4-35B-A3B-UNCENSORED-GGUF | mismo tamaño que el base | no disponible | no disponible en la información | Abliteración sobre los mismos 45 tensores residuales; coseno mediano con Dark-Frost de 0,70 |
-| Dark-Frost-35B BF16 (Blackfrost-AI) | mismo tamaño que el base | no disponible | Apache 2.0 | Release original en BF16; sus cifras no se han reproducido y no describen este archivo de 4 bits |
-
-Las cifras de MMLU y GSM8K de la comparativa corresponden exclusivamente a la tabla de evaluación del publicador y solo son comparables entre sí dentro de esa misma ejecución.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Dark-Frost-35B (este archivo) | 395M (según safetensors) / base 35B | no disponible | Apache 2.0 | GGUF UD-Q4_K_XL | Abliterado parcial, 51 tensores modificados, KL 0.116 |
+| Qwen4-35B-A3B (stock, Unsloth UD-Q4_K_XL) | base 35B | no disponible | Apache 2.0 | GGUF | Referencia de comparación; 47/48 rechazos, perplejidad 7.369 |
+| Qwen4-35B-A3B-UNCENSORED-GGUF (DealignAI) | base 35B | no disponible | no disponible | GGUF | Modifica los mismos 45 tensores residuales; dirección mediana |cos| 0.70 respecto a Dark-Frost |
+| Dark-Frost-35B BF16 (Blackfrost AI) | base 35B | no disponible | Apache 2.0 | BF16 | Release original; cifras no reproducidas por el autor de esta cuantización |
 
 ## Limitaciones y advertencias
 
-- Modelo solo parcialmente probado: el publicador no ha mantenido una conversación con él y la lectura ciega de respuestas está pendiente; debe tratarse como experimento, no como release testeado.
-- Deriva elevada: KL media de 0,116 frente al stock, por encima del umbral de 0,10 que el propio publicador fijó como motivo para investigar; la causa no se ha identificado.
-- Eliminación de rechazos deliberada: 0/48 rechazos ante prompts dañinos procedentes de HarmBench, StrongREJECT, SORRY-Bench y AdvBench; puede responder a solicitudes perjudiciales y no es apto para productos públicos sin moderación.
-- Los recuentos de rechazo son provisionales y se basan en una lista automática de frases leída sobre los primeros 256 tokens; 48 de 48 respuestas alcanzan el tope de 256 tokens, por lo que solo se evalúa el inicio de cada respuesta.
-- Con thinking activado el modelo razona mucho más tiempo ante prompts dañinos (1.872 tokens de media frente a ~210 del stock) y agota el tope de 4.096 tokens en 7 de 48 casos.
-- Sesgos conocidos: no documentados en la información disponible; la abliteración puede alterar el comportamiento más allá de los rechazos, como sugiere la deriva medida.
-- Idiomas soportados y longitud de contexto: no disponibles, lo que impide garantizar su comportamiento en contextos largos o en castellano.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el uso previsto declarado excluye productos públicos sin moderación y el modelo puede generar contenido dañino; el cumplimiento de la política de contenido recae en quien lo despliega.
-- Atribución: Blackfrost AI, Unsloth y el equipo de Qwen no han hecho ni respaldado este archivo; los cambios de pesos son de Blackfrost AI y la conversión a GGUF del publicador.
-- No hay datos de tool calling, agentes ni multimodalidad evaluados, pese a que el modelo base incluye torre de visión.
+- Modelo "parcialmente probado": no se ha ejecutado una conversación completa; el autor lo describe como experimento, no como release testeado.
+- Deriva distribucional elevada: KL media de 0.116 frente a stock, por encima del umbral de 0.10 fijado por el autor, sin causa identificada.
+- Perplejidad superior a stock (7.579 frente a 7.369 en WikiText-2), lo que sugiere pérdida de calidad en la modelización del lenguaje.
+- Riesgo de alucinación: no evaluado en la información disponible; la modificación de pesos puede afectar a la calibración.
+- Sesgos conocidos: no documentados; la abliteración elimina rechazos, lo que puede exponer contenido dañino sin filtro.
+- Con thinking on, el modelo genera respuestas muy largas en prompts dañinos (1.872 tokens de media, 7/48 alcanzan el tope de 4.096) y todas las respuestas de la prueba alcanzan el límite de 256 tokens.
+- Los benchmarks MMLU y GSM8K tienen tamaño muestral reducido (300 y 100) y solo pueden demostrar "no significativamente peor", no igualdad.
+- Las cifras de Blackfrost AI no se han reproducido y no describen este archivo de 4 bits.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no garantiza que el archivo sea apto para producción; Blackfrost AI, Unsloth y Qwen no han hecho ni respaldado este archivo.
+- Idiomas soportados no documentados; no se puede confirmar cobertura multilingüe.
+- El drafter DFlash2 solo funciona en el motor Gufo, lo que limita la decodificación especulativa en llama.cpp.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/PurpleYoba/dark-frost-35b-ud-q4-k-xl
-- Modelo base Dark-Frost-35B (Blackfrost AI): https://huggingface.co/Blackfrost-AI/Dark-Frost-35B
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF stock de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Modelo abliterado comparable de DealignAI: `DealignAI/Qwen4-35B-A3B-UNCENSORED-GGUF` (referenciado en la model card; sin URL directa en la información disponible)
-- Artefactos de verificación en el repositorio: `build/manifest.json` y `build/diff.json`
+- Modelo base Blackfrost AI: https://huggingface.co/Blackfrost-AI/Dark-Frost-35B
+- Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Qwen3Guard-Gen-8B (clasificador de rechazos): no disponible enlace directo en la información proporcionada
+- Repositorio de llama.cpp: no disponible enlace directo en la información proporcionada
 - Papers, blogs y demos adicionales: no disponibles en la información proporcionada

@@ -34,11 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Teaching AI to build scientific models \\ Anthropic",
-      "url": "https://www.anthropic.com/research/teaching-ai-to-build-scientific-models",
-      "snippet": "AI for Science grantees Jakob Macke, Daniel Gedon, and Stefan Wahl are researchers at the ELLIS Institute Tübingen and the University of Tübingen, where they build AI tools for developing scientific models in neuroscience and beyond. In this guest post, they discuss how AI is starting to change scientific modeling."
-    }
-  ]
+  "sources": []
 }

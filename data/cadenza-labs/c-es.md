@@ -2,77 +2,82 @@
 
 ## Resumen
 
-Cadenza-Labs/c-es es un modelo publicado en Hugging Face por el laboratorio Cadenza-Labs bajo licencia Apache 2.0. La informacion disponible es muy limitada: el repositorio tiene un tamano de 2,9 GB en formato safetensors, lo que sugiere un modelo de escala pequena o mediana (probablemente en el rango de 1 a 4 mil millones de parametros, dependiendo de la precision de los pesos almacenados). El acceso esta restringido (gated), por lo que es necesario aceptar condiciones en la plataforma antes de descargar los pesos.
+Cadenza-Labs/c-es es un modelo publicado en Hugging Face por el laboratorio Cadenza-Labs bajo licencia Apache 2.0. El repositorio, de 2,9 GB y con pesos en formato safetensors, aparece etiquetado con la región "us" y sin pipeline declarado, lo que impide clasificarlo automáticamente como text-generation, text-to-speech u otra tarea concreta. El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos.
 
-El modelo no dispone de pipeline declarado, ni de idiomas especificados, ni de tarjeta de modelo con documentacion tecnica en la informacion proporcionada. El identificador "c-es" podria sugerir un enfoque hacia el castellano, pero no hay confirmacion oficial al respecto. Fue creado y actualizado el 1 de noviembre de 2026, con cero descargas y cero likes en el momento de la consulta, lo que indica un lanzamiento muy reciente o un modelo practicamente desconocido en la comunidad.
+El nombre "c-es" sugiere una posible orientación al castellano (código ISO 639-1 "es"), pero la model card no declara idiomas soportados ni pipeline, de modo que esta interpretación no puede confirmarse con la información disponible. Tampoco se especifican arquitectura, número de parámetros ni longitud de contexto. El tamaño del repositorio (2,9 GB) es compatible con un modelo de varios miles de millones de parámetros en precisión de 16 bits o con un modelo mayor cuantizado, pero se trata de una estimación indirecta, no de un dato confirmado.
 
-Dada la ausencia de documentacion, esta ficha se limita a reflejar los datos verificables del repositorio y marca explicitamente como "no disponible" cualquier especificacion que no pueda confirmarse. Se recomienda precaucion antes de evaluar el modelo para uso en produccion.
+La relevancia actual del modelo es limitada por la ausencia de documentación técnica y de benchmarks publicados. Se desconoce si emplea técnicas de alineación como RLHF o DPO, y no hay información sobre datos de entrenamiento. Cualquier evaluación en producción debería partir de una inspección directa de los archivos del repositorio y de la model card una vez aceptado el acceso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible (repo de 2,9 GB en safetensors) |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se listan pesos safetensors) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida) en la documentacion disponible. El unico dato tecnico verificable es el formato de pesos (safetensors) y el tamano del repositorio (2,9 GB), que es compatible con un modelo de parametros moderados o con pesos en precision reducida, pero no permite determinar la arquitectura ni el numero de parametros con certeza.
+No se ha publicado información sobre la arquitectura del modelo en la información disponible. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida con componentes de espacio de estados o cualquier otra variante. Tampoco se especifican el número de capas, la dimensión oculta, el mecanismo de atención ni la estrategia de tokenización.
 
-Tampoco hay informacion sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o instruction tuning. Cualquier afirmacion al respecto seria especulativa y no se incluye en esta ficha.
+Respecto al entrenamiento, se desconoce el volumen de tokens utilizados, la composición del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, y cualquier innovación técnica asociada (decodificación especulativa, atención lineal, etc.). El repositorio contiene únicamente pesos en safetensors y la licencia Apache 2.0, sin documentación adicional accesible.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No se confirma soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se confirman capacidades multilingues ni el grado de cobertura del castellano.
-- No se confirman capacidades multimodales (vision, audio) ni modos especiales de razonamiento.
+- Generación de texto: no confirmada; el pipeline no está declarado en Hugging Face.
+- Razonamiento y matemáticas: no disponible.
+- Generación de código: no disponible.
+- Visión: no disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles; el sufijo "es" del nombre sugiere orientación al castellano, pero no está documentado.
+- Modo de razonamiento explícito (etiquetas think): no disponible.
+- Audio: no disponible.
 
 ## Casos de uso
 
-- Evaluacion experimental: dado que el modelo carece de documentacion publica, un uso realista inicial es su evaluacion controlada en tareas de generacion de texto para caracterizar su comportamiento antes de considerarlo en cualquier pipeline.
-- Investigacion sobre modelos recientes: util para investigadores que quieran analizar las caracteristicas de un modelo publicado sin tarjeta tecnica y comparar su comportamiento con alternativas documentadas.
-- Pruebas de integracion con safetensors: el formato de pesos permite cargar el modelo en frameworks estandar (transformers, vLLM si la arquitectura es compatible) para validar pipelines de despliegue.
-- Experimentacion con licencia permisiva: la licencia Apache 2.0 facilita su uso en prototipos internos y en productos comerciales, sujeto a las condiciones de acceso gated.
-- Benchmarking interno: puede emplearse como referencia en comparativas internas frente a modelos de tamano similar, siempre que se documenten las limitaciones de la ausencia de datos oficiales.
-- Fines educativos: adecuado para estudiar el ciclo de vida de un modelo recien publicado, desde el acceso gated hasta la carga de pesos y la inferencia basica.
+No es posible detallar casos de uso concretos y realistas sin conocer la tarea, el tamaño y las capacidades del modelo. La información disponible no permite confirmar que el modelo genere texto, código, audio o representaciones vectoriales. A continuación se indican únicamente escenarios genéricos que requerirían validación previa:
+
+- Evaluación exploratoria en un entorno controlado: descargar los pesos tras aceptar las condiciones de acceso y ejecutar pruebas de inferencia básicas para identificar la tarea real del modelo.
+- Análisis de la arquitectura: inspeccionar los archivos safetensors para determinar el número de parámetros, la configuración de capas y el tokenizador asociado.
+- Prototipado interno: una vez confirmada la tarea, integrar el modelo en un pipeline de pruebas con vLLM o transformers según el formato de pesos.
+- Investigación comparativa: usar el modelo como referencia en estudios de evaluación si se confirma su naturaleza y su dominio de aplicación.
+- Fine-tuning experimental: la licencia Apache 2.0 permite modificar y redistribuir el modelo, lo que facilita experimentos de ajuste fino una vez validada su arquitectura.
+- Despliegue en local: dado el tamaño del repositorio (2,9 GB), podría caber en GPU de consumo, pero esto depende de la cuantización y del número real de parámetros, que se desconoce.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Como referencia orientativa, un repositorio de 2,9 GB en safetensors sugiere que los pesos caben en GPUs consumer con 8-12 GB de VRAM en su formato original, aunque la VRAM real dependera de la arquitectura, la longitud de contexto y el tipo de cuantizacion aplicada.
-- GPU recomendadas: no disponibles de forma oficial. Por tamano de repositorio, es plausible que el modelo quepa en GPUs consumer como RTX 3060 12 GB, RTX 4070 o superiores, pero no hay confirmacion.
-- Cabe en consumer GPU: probablemente si, segun el tamano del repositorio, pero sin garantia oficial.
-- Opciones de despliegue: al ser pesos safetensors, podria cargarse con transformers o vLLM si la arquitectura es compatible; no se confirma soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; depende del número de parámetros, que no consta.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no confirmado; el repositorio de 2,9 GB sugiere que podría ser viable en GPUs con 8-16 GB de VRAM, pero es una estimación indirecta.
+- Opciones de despliegue: no disponible; se desconoce si el modelo es compatible con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de datos sobre parametros, contexto y arquitectura impide establecer una comparativa rigurosa con modelos de la misma categoria.
+No disponible. No se conocen modelos comparables porque se desconoce la categoría, el tamaño y la tarea del modelo.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Ausencia total de tarjeta de modelo y documentacion tecnica: no se puede verificar arquitectura, parametros, contexto ni datos de entrenamiento.
-- Riesgo elevado de comportamiento impredecible en produccion por falta de evaluaciones publicadas.
-- No se puede descartar sesgo o alucinacion, pero tampoco confirmar su magnitud sin datos.
-- No se confirma el soporte del castellano ni de otros idiomas, pese a que el identificador "c-es" pueda sugerirlo.
-- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las condiciones de acceso gated del repositorio.
-- Cero descargas y cero likes en el momento de la consulta: no existe validacion por parte de la comunidad.
-- Fecha de creacion futura respecto a la mayoria de referencias actuales: conviene verificar la vigencia y el mantenimiento del repositorio.
+- Ausencia de documentación técnica: no hay model card con arquitectura, datos de entrenamiento ni evaluación.
+- Acceso restringido: es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede limitar la reproducibilidad.
+- Idiomas no declarados: no se puede confirmar el soporte del castellano pese al sufijo "es" del nombre.
+- Riesgo de alucinación: no evaluable sin benchmarks ni pruebas de inferencia.
+- Sesgos conocidos: no disponibles.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene verificar las condiciones adicionales del acceso gated.
+- Pipeline no declarado: la integración automática con herramientas de Hugging Face puede fallar o requerir configuración manual.
+- Fecha de creación futura (2026-11-01): conviene verificar la autenticidad y el estado del repositorio antes de confiar en él para producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Cadenza-Labs/c-es
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la información disponible.

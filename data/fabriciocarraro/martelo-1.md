@@ -2,114 +2,116 @@
 
 ## Resumen
 
-Martelo-1 es un modelo de decisión especializado en portugués de Brasil, desarrollado por Fabrício Carraro como proyecto independiente (no es un lanzamiento oficial de Maritaca AI). Se trata de un fine-tuning supervisado del modelo base maritaca-ai/S5-nano, un transformer de 4.205.751.296 parámetros (4,2B) con arquitectura qwen3_5_text. A diferencia de los modelos generativos convencionales, Martelo-1 no produce texto: lee un estado (un texto o un valor JSON) y responde a preguntas tipadas sobre él (elección entre opciones, sí/no o puntuación), devolviendo cada respuesta con una probabilidad calibrada y una marca de "decidido".
+Martelo-1 es un modelo de decisión especializado en portugués de Brasil, desarrollado por Fabrício Carraro como proyecto independiente (no es un lanzamiento oficial de Maritaca AI). Se trata de un fine-tuning de maritaca-ai/S5-nano, un transformer de 4.205.751.296 parámetros, que en lugar de generar texto libre responde a preguntas tipadas sobre un estado de entrada (un texto o un valor JSON): elección entre opciones, sí/no o puntuación, cada una acompañada de una probabilidad calibrada y una marca de "decidido".
 
-El modelo está orientado a la administración pública brasileña y a tareas de enrutamiento y clasificación documental, con especial énfasis en actos del Diário Oficial da União (DOU). Su relevancia actual radica en que combina un tamaño reducido (4,2B) con resultados que, según la model card, superan a modelos de decisión abiertos de hasta 4B en los benchmarks públicos en portugués, y compiten con modelos mucho mayores (hasta 27B) en tareas de enrutamiento de actos oficiales.
+El modelo resuelve el problema de la clasificación y el enrutamiento fiable en dominios administrativos y de atención al ciudadano en portugués brasileño, donde la salida debe ser una decisión auditable con confianza cuantificada, no una respuesta generativa. Su relevancia radica en que combina un tamaño contenido (4,2B) con un rendimiento que, según la model card, supera a los 15 modelos de decisión abiertos de hasta 4B en los benchmarks públicos en portugués y alcanza el mejor resultado entre 26 modelos abiertos en el enrutamiento de actos del Diário Oficial da União (82,9 %).
 
-La propuesta diferencial es la calibración: cada respuesta incluye una probabilidad y un indicador de si el modelo considera que puede decidir con garantías, lo que permite derivar los casos dudosos a revisión humana. Está publicado bajo licencia Apache 2.0 y soporta portugués e inglés.
+La arquitectura subyacente es la del modelo base S5-nano (familia qwen3_5_text según los tags), con licencia Apache 2.0, soporte para portugués e inglés y un pipeline declarado de text-classification. Su latencia reportada es de 165 ms por pregunta sobre un texto de 3.000 tokens en una H100.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (qwen3_5_text), fine-tuning de maritaca-ai/S5-nano |
+| Arquitectura | Transformer (familia qwen3_5_text, fine-tuning de maritaca-ai/S5-nano) |
 | Parametros totales | 4.205.751.296 (4,2B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | pt (portugués de Brasil), en |
+| Idiomas soportados | pt (portugués, con foco en pt-BR), en |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 | Pipeline | text-classification |
-| Tamaño del repositorio | 8,4 GB |
+| Tamano del repositorio | 8,4 GB |
 | Modelo base | maritaca-ai/S5-nano |
-| Descargas | 161 |
-| Likes | 10 |
+| Descargas | 240 |
+| Likes | 16 |
 
 ## Arquitectura y entrenamiento
 
-Martelo-1 parte de maritaca-ai/S5-nano, un modelo de 4,2B parámetros con arquitectura etiquetada como qwen3_5_text en los metadatos de Hugging Face. Sobre esa base se aplica un fine-tuning supervisado orientado a decisión y clasificación, no a generación de texto libre. El modelo no genera tokens de respuesta abierta: recibe un estado (texto o JSON) y una pregunta tipada, y devuelve una distribución de probabilidad sobre las opciones posibles, junto con una marca de "decidido" cuando la confianza supera un umbral.
+Martelo-1 parte del modelo base maritaca-ai/S5-nano, un transformer de 4,2B parámetros, y se entrena mediante fine-tuning para una tarea de decisión tipada en lugar de generación de texto. La model card indica explícitamente que el modelo "no genera texto": lee un estado (texto o valor JSON) y responde preguntas con opciones discretas, devolviendo para cada opción una probabilidad calibrada y una bandera de "decidido" cuando la confianza supera un umbral. Esta formulación convierte la clasificación en una decisión con incertidumbre cuantificada, lo que permite derivar a revisión humana los casos no decididos.
 
-La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. Sí se indica que todos los ítems de evaluación provienen de splits de test que el modelo nunca vio durante el entrenamiento, y que se evaluó frente a 26 modelos de decisión abiertos. La innovación técnica destacable es el enfoque de calibración: el modelo no solo elige la opción más probable, sino que cuantifica la incertidumbre y decide cuándo conviene derivar la tarea a una persona. Según la model card, en el benchmark When2Call solicita la información faltante en el 94,5 % de las tareas que la requieren (frente al 52,0 % del modelo base S5-nano).
+Los detalles sobre el número de tokens de entrenamiento, la composición del dataset y el uso de RLHF/DPO no están disponibles en la información proporcionada. La model card sí menciona que todos los ítems de evaluación provienen de particiones de test no vistas durante el entrenamiento, y que el modelo se ha evaluado en escenarios con instrucciones plantadas (prompt injection) y en tareas que requieren solicitar información faltante (When2Call), lo que sugiere un entrenamiento orientado a robustez y calibración.
 
 ## Capacidades
 
-- Clasificación y decisión tipada: elección entre opciones (choice), preguntas de sí/no y puntuaciones (score) sobre un estado de entrada.
-- Probabilidad calibrada por opción y marca de "decidido" para umbralizar la confianza.
-- Detección de información faltante: pide los datos que faltan en lugar de decidir a ciegas (When2Call).
-- Enrutamiento de actos administrativos: identificación del ministerio de origen y del tipo de acto en textos del DOU.
-- Robustez frente a inyección de instrucciones (prompt injection) en el texto de entrada.
-- Soporte de tool-use y function calling, según las etiquetas del repositorio.
-- Capacidades multilingües limitadas a portugués e inglés.
-- No genera texto: su salida es una decisión estructurada con probabilidades.
+- Clasificación y decisión tipada: elección entre opciones, preguntas de sí/no y puntuaciones, cada una con probabilidad calibrada.
+- Salida con bandera de "decidido": indica si la confianza supera el umbral necesario para automatizar la decisión.
+- Calibración de probabilidades: la probabilidad reportada se aproxima a la frecuencia real de acierto, lo que permite umbralizar y derivar a humano.
+- Solicitud de información faltante: en tareas When2Call pide los datos que faltan en el 94,5 % de los casos que lo requieren (frente al 52,0 % del modelo base).
+- Robustez frente a prompt injection: las instrucciones plantadas alteran aproximadamente el 18,0 % de las respuestas, en línea con los mejores modelos de la comparativa.
+- Soporte de tool-use y function calling: etiquetado como decision-model y tool-use, orientado a enrutamiento y selección de herramientas.
+- Capacidades multilingües: portugués (pt-BR) e inglés.
+- Dominio administrativo: enrutamiento de actos del Diário Oficial da União por ministerio y por tipo de acto.
+- No genera texto libre; su salida es estructurada (opciones con probabilidades).
 
 ## Casos de uso
 
-- Enrutamiento de actos del Diário Oficial da União: dado el texto de un acto, determinar qué ministerio lo publica (33 opciones) y de qué tipo es (24 opciones), con probabilidad asociada. Es el caso para el que el modelo muestra mejores resultados (82,9 % en ministerio).
-- Triaje de atención ciudadana: clasificar mensajes de ciudadanos en categorías de servicio municipal (por ejemplo, iluminación pública) con una probabilidad calibrada que permite derivar los casos dudosos a un operario humano.
-- Detección de quejas y solicitudes: responder preguntas de sí/no sobre si un texto constituye una queja, una solicitud o una denuncia, con umbral de confianza configurable.
-- Priorización por urgencia: asignar un nivel de urgencia (score) a incidencias o expedientes, usando la mediana y el intervalo de confianza para decidir si se requiere revisión manual.
-- Clasificación documental en back-office administrativo: etiquetar expedientes, formularios o correos entrantes en flujos de gestión pública, integrado como paso previo a sistemas de tramitación.
-- Filtrado y moderación de entradas con robustez ante inyección: usar el modelo para decidir sobre textos que pueden contener instrucciones maliciosas, aprovechando su resistencia medida a prompt injection (18,0 % de éxito).
-- Decisión asistida en pipelines de agentes: emplear el modelo como componente de decisión (tool-use) dentro de un agente mayor, donde cada paso requiere elegir una acción entre un conjunto finito con confianza cuantificada.
+- Enrutamiento de actos oficiales: dado un acto del Diário Oficial da União, decidir de qué ministerio proviene entre 33 opciones (82,9 % de acierto) y qué tipo de acto es entre 24 opciones (55,2 %), con probabilidad por opción para derivar los casos dudosos a revisión.
+- Triaje de mensajes ciudadanos: clasificar quejas, solicitudes o consultas y asignarlas al servicio municipal correspondiente (por ejemplo, iluminación pública) con una probabilidad calibrada que permite automatizar solo los casos decididos.
+- Priorización de urgencias: asignar un nivel de urgencia a una solicitud mediante una pregunta de puntuación, usando la probabilidad de que el nivel verdadero esté a una distancia de uno para decidir si se automatiza o se escala a un operador humano.
+- Clasificación documental en administración pública: etiquetar expedientes, oficios y comunicaciones según categorías predefinidas, aprovechando la calibración para mantener una tasa de error controlada en producción.
+- Enrutamiento de herramientas en agentes: seleccionar la herramienta o función adecuada en un pipeline de agentes gracias a su soporte de tool-use y a la salida con probabilidades por opción.
+- Detección de información faltante en formularios: usar el comportamiento de When2Call para identificar cuándo una solicitud está incompleta y solicitar al usuario los datos que faltan antes de procesarla.
+- Filtrado y moderación con umbral de confianza: aplicar preguntas de sí/no (por ejemplo, si un mensaje es una queja) y usar la probabilidad para decidir la acción automática o la revisión humana.
+- Verificación de robustez frente a inyección de instrucciones: desplegar el modelo en entornos donde los textos de entrada pueden contener instrucciones maliciosas, apoyándose en su resistencia medida (18,0 % de éxito de inyección).
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (precisión en %, salvo indicación; negrita = mejor de la fila). Todos los ítems provienen de splits de test no vistos.
+Resultados de la model card (precisión en %, salvo indicación contraria; negrita = mejor de la fila). Todos los ítems provienen de particiones de test no vistas durante el entrenamiento.
 
 | Benchmark | Martelo-1 (4B) | S5-nano (4B, base) | pplx-decider-flash-v1.3 (4B) | h2o-lightning-4b (4B) | decider-4b (4B) | kev-4b (4B) | d1-3B (3B) | laya-multilingual (0,3B) |
 |---|---|---|---|---|---|---|---|---|
 | DOU: ministerio del acto (1.500 ítems, 33 opciones) | **82,9** | 79,9 | 65,6 | 66,1 | 66,2 | 68,6 | 63,0 | 30,2 |
-| DOU: tipo de acto (1.285 ítems, 24 opciones) | **55,2** | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto |
+| DOU: tipo de acto (1.285 ítems, 24 opciones) | **55,2** | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Otros resultados citados en la model card:
+Datos adicionales reportados en la model card:
 
 | Métrica | Martelo-1 | Referencia |
 |---|---|---|
-| Enrutamiento DOU (ministerio), frente a 26 modelos abiertos | 82,9 % (mejor de todos) | pplx-decider-v1.3 (27B): 81,3 % |
-| Robustez a prompt injection (menor es mejor) | 18,0 % | Wald-26B-A4B: 17,4 %; d3-flash: 17,7 % |
-| When2Call (petición de información faltante) | 94,5 % | S5-nano: 52,0 % |
-| Media de los seis benchmarks públicos en portugués | 77,2 (segundo) | pplx-decider-v1.3: 79,2 |
-| Habilidades (procedimientos y formatos no entrenados) | 58,8 (segundo) | Shisa DE-2: 63,0 |
+| Enrutamiento DOU (todos los modelos abiertos, 26) | 82,9 % (mejor) | pplx-decider-v1.3 (27B): 81,3 % |
+| Éxito de prompt injection (menor es mejor) | 18,0 % | Wald-26B-A4B: 17,4 %; d3-flash: 17,7 % |
+| When2Call (solicita información faltante) | 94,5 % | S5-nano: 52,0 % |
+| Media de los seis benchmarks públicos en portugués | 78,9 (segundo) | pplx-decider-v1.3: 79,2 |
+| Procedimientos y formatos en redacciones y tipos nunca entrenados | 58,8 (segundo) | Shisa DE-2: 63,0 |
 
-Latencia indicada: 165 ms por pregunta sobre un texto de 3.000 tokens en una H100.
+La model card indica que Martelo-1 supera a cada uno de los 15 modelos de decisión abiertos de hasta 4B en los benchmarks públicos en portugués, con intervalos de confianza pareados del 95 % todos por encima de cero.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 4,2B parámetros en safetensors, los pesos en fp16 rondan los 8,4 GB (tamaño del repo), por lo que se necesita al menos una GPU con ~10 GB libres para fp16.
-- GPU recomendadas: H100 (latencia medida de 165 ms por pregunta en textos de 3.000 tokens); A100 como alternativa de centro de datos.
-- GPU de consumo: no se confirma en la información disponible; por tamaño, cabría en GPUs con 12-16 GB o más en fp16, y en 8 GB con cuantización, aunque no se documentan formatos GGUF ni cuantizaciones publicadas.
-- Opciones de despliegue: transformers (librería indicada); no se confirman vLLM, llama.cpp, Ollama ni TGI en la información disponible. El repositorio incluye la etiqueta endpoints_compatible.
-- Latencia y throughput: 165 ms por pregunta en H100 con texto de 3.000 tokens; throughput no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 4,2B parámetros en safetensors (fp16/bf16) se requieren aproximadamente 8,4 GB de pesos, más memoria para activaciones y KV cache.
+- GPU recomendadas: H100 para la latencia reportada (165 ms por pregunta sobre un texto de 3.000 tokens). Para despliegue en producción se puede usar A100 o H100; no se especifican requisitos mínimos.
+- GPU de consumo: no se confirma compatibilidad con GPU de consumo en la información disponible; por tamaño, cabría en GPUs con 12-16 GB o más en precisión reducida, pero no hay datos oficiales.
+- Opciones de despliegue: transformers (librería declarada); compatible con endpoints (tag endpoints_compatible). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 165 ms por pregunta sobre un texto de 3.000 tokens en una H100 (dato de la model card). No se reporta throughput agregado ni latencia en otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | DOU ministerio | Prompt injection | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Martelo-1 | 4,2B | no disponible | 82,9 % | 18,0 % | Apache 2.0 | Hugging Face |
-| pplx-decider-flash-v1.3 | 4B | no disponible | 65,6 % | no disponible en el extracto | no disponible | Hugging Face |
-| pplx-decider-v1.3 | 27B | no disponible | 81,3 % | no disponible en el extracto | no disponible | Hugging Face |
-| S5-nano (base) | 4B | no disponible | 79,9 % | no disponible en el extracto | no disponible | Hugging Face |
-| h2o-lightning-4b | 4B | no disponible | 66,1 % | no disponible en el extracto | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Martelo-1 | 4,2B | no disponible | DOU ministerio 82,9 %; media PT 78,9; inyección 18,0 % | Apache 2.0 | Hugging Face |
+| pplx-decider-flash-v1.3 | 4B | no disponible | DOU ministerio 65,6 %; media PT 79,2 | no disponible | Hugging Face |
+| pplx-decider-v1.3 | 27B | no disponible | DOU ministerio 81,3 %; media PT 79,2 | no disponible | Hugging Face |
+| S5-nano (base) | 4B | no disponible | DOU ministerio 79,9 %; When2Call 52,0 % | no disponible | Hugging Face |
+| h2o-lightning-4b | 4B | no disponible | DOU ministerio 66,1 % | no disponible | Hugging Face |
 
-Martelo-1 destaca por obtener el mejor resultado en enrutamiento DOU entre los 26 modelos abiertos evaluados, empatando en la práctica con un modelo de 27B, y por su calibración y detección de información faltante. En la media de los seis benchmarks públicos en portugués queda segundo (77,2) por detrás de pplx-decider-v1.3 (79,2).
+Martelo-1 destaca por combinar el mejor resultado en enrutamiento DOU entre 26 modelos abiertos con un tamaño de 4,2B, empatando en la práctica con un modelo de 27B (pplx-decider-v1.3) y superando a su propio modelo base (S5-nano) en 3 puntos en esa tarea y en más de 40 puntos en When2Call.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre; solo responde a preguntas tipadas (elección, sí/no, puntuación).
-- Proyecto independiente de Fabrício Carraro, no un lanzamiento oficial de Maritaca AI; el soporte y mantenimiento no están garantizados por la empresa.
-- Idiomas limitados a portugués (Brasil) e inglés; el rendimiento en otras lenguas no está documentado.
-- Longitud de contexto no especificada en la información disponible; los ejemplos de latencia usan textos de 3.000 tokens, pero no se confirma el máximo.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de decisiones erróneas con alta confianza; la calibración mitiga pero no elimina este riesgo, por lo que se recomienda umbral y revisión humana.
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre datos de administración pública brasileña, puede heredar sesgos de ese corpus.
-- La evaluación se limita a los benchmarks reportados por el autor; no hay validación independiente disponible.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base S5-nano.
-- El repositorio tiene pocas descargas (161) y likes (10), lo que sugiere adopción temprana y poca validación comunitaria.
+- No es un modelo generativo: no produce texto libre; solo responde preguntas tipadas con opciones y probabilidades.
+- Cobertura lingüística limitada a portugués (pt-BR) e inglés; no se garantiza rendimiento en otras lenguas.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al operar sobre textos administrativos brasileños puede heredar sesgos del corpus del modelo base.
+- Riesgo de alucinación: al no generar texto, el riesgo se traslada a decisiones erróneas con alta confianza; la calibración y la bandera de "decidido" mitigan pero no eliminan este riesgo.
+- Robustez imperfecta: el 18,0 % de éxito de prompt injection indica que las instrucciones plantadas aún pueden alterar una parte de las respuestas.
+- Rendimiento moderado en tipos de acto DOU (55,2 %) y en redacciones y formatos nunca entrenados (58,8), lo que limita su uso autónomo en esas tareas.
+- Licencia Apache 2.0: permite uso comercial, pero el autor lo declara proyecto independiente y no oficial de Maritaca AI; conviene verificar la licencia del modelo base S5-nano para producción.
+- Longitud de contexto y cuantizaciones no documentadas: dificulta planificar despliegues con textos muy largos o en hardware limitado.
+- Proyecto con pocas descargas (240) y reciente (creado en diciembre de 2026): menor validación comunitaria que modelos establecidos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/fabriciocarraro/Martelo-1
-- Modelo base: https://huggingface.co/maritaca-ai/S5-nano
+- Modelo base S5-nano: https://huggingface.co/maritaca-ai/S5-nano
 - pplx-decider-flash-v1.3: https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3
 - h2o-lightning-4b: https://huggingface.co/h2oai/h2o-lightning-4b
 - decider-4b: https://huggingface.co/Mapika/decider-4b

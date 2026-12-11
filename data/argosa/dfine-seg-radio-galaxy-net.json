@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ArgoSA/D-FINE-seg · Hugging Face",
-      "url": "https://huggingface.co/ArgoSA/D-FINE-seg",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - ArgoHA/radiogalaxynet-dfine-vs-galdino",
-      "url": "https://github.com/ArgoHA/radiogalaxynet-dfine-vs-galdino/tree/main/",
-      "snippet": "The config is dfine/config.yaml: S model, COCO-detection init (auto-downloaded), 640² input, one keypoint with OKS sigma 0.107 (Gal-DINO's value), flips and 90° rotations. Photometric augmentations are off because the image channels encode radio intensity. The best checkpoint is picked on the val split."
-    }
-  ]
+  "sources": []
 }

@@ -2,49 +2,47 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-162-comfyui-workflows` no es un modelo de lenguaje ni un modelo generativo en sentido estricto: es un repositorio de ficheros de workflow de ComfyUI publicados como material complementario del episodio 162 del canal AI-KSK. El contenido son grafos de nodos en JSON que orquestan tareas de segmentación, traducción y síntesis de voz (TTS) sobre vídeo, presumiblemente en el contexto del entrenamiento de un LoRA de sincronización audio-vídeo para LTX-2. El título original del episodio menciona formación de LoRA con AI-Toolkit y ejecución en GPUs RTX 4090/5090.
+AI-KSK/ksk-video-162-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de recursos asociado al episodio 162 del tutorial del creador AI-KSK sobre ComfyUI. El contenido descrito en su model card gira en torno al entrenamiento de un LoRA de sincronizacion audio-video sobre LTX-2, siguiendo la metodologia oficial de AI-Toolkit, con configuraciones de referencia para GPU de 24 GB (RTX 4090) y para una RTX 5090 en resolucion 1024.
 
-El repositorio tiene un tamaño declarado de 0.0 GB, cero descargas y cero likes en el momento de la consulta, y no expone pipeline, licencia ni idiomas en sus metadatos. Los workflows están organizados por idioma de destino (japonés, coreano, portugués y español) e incluyen manifiestos de segmentos, extracción de segmentos desde SRT, traducción y colas de TTS pendiente. Se trata, por tanto, de material didáctico reproducible, no de un artefacto empaquetado para producción.
+El repositorio no contiene pesos de modelo, tokenizador, pipeline ni configuracion de inferencia. El propio autor indica explicitamente que el workflow JSON redistribuible de ComfyUI no esta disponible en el momento de la publicacion, por lo que el artefacto principal del tutorial no se distribuye a traves de este repositorio. El tamano del repo es de 0.0 GB, lo que confirma que no aloja ficheros de modelo.
 
-Su relevancia es acotada: sirve como referencia práctica para quien quiera montar un pipeline de doblaje o localización automática de vídeo dentro de ComfyUI, pero no constituye un modelo evaluable con benchmarks ni ofrece garantías de soporte. Cualquier uso en producción exige revisar y adaptar manualmente cada grafo, así como disponer de los modelos referenciados en el entorno de ejecución.
+Por tanto, esta ficha documenta un repositorio de acompanamiento de contenido audiovisual (portadas, enlaces a video y referidos a plataformas de computo y APIs), no un modelo evaluable. Los datos tecnicos de arquitectura, entrenamiento y rendimiento no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows de ComfyUI, no un modelo) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo; el tutorial trata sobre LoRA para LTX-2) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible en metadatos; los workflows cubren japonés, coreano, portugués y español |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | JSON (grafos de ComfyUI); no contiene pesos |
+| Formato de pesos | no disponible (el repo tiene 0.0 GB y no incluye workflow JSON redistribuible) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado, sino artefactos de configuración: 20 ficheros JSON que describen grafos de ComfyUI. La estructura sugiere un pipeline en varias fases. Primero, `source_segments_from_srt.json` y `source_segments_from_translation_source_text.json` extraen segmentos de texto desde subtítulos o desde un texto fuente. Después, los `segment_manifest_<idioma>.json` organizan esos segmentos por idioma. A continuación, los `translated_segments.json` (con varias entradas repetidas en el listado) contienen las traducciones, y los `tts_pending_<idioma>.json` alimentan la cola de síntesis de voz. Finalmente, `merge_segments.json` y sus variantes por idioma (`_japanese`, `_korean`, `_portuguese`, `_spanish`) recombinan los segmentos procesados.
+No hay arquitectura de modelo que describir en este repositorio. El material de la model card hace referencia, como tema del tutorial, al entrenamiento de un LoRA de sincronizacion audio-video sobre el modelo LTX-2 mediante AI-Toolkit. La configuracion mencionada emplea una GPU de 24 GB (RTX 4090) para entrenamiento a 512 y una RTX 5090 para 1024, y recomienda comparar identidad y audio sobre el mismo fragmento de personaje.
 
-El contexto declarado en la model card es el entrenamiento de un LoRA de sincronización audio-vídeo para LTX-2 siguiendo el enfoque de AI-Toolkit, con instrucciones para arrancar en RTX 4090/5090 y una imagen en la nube gratuita (Compshare) para seis horas de entrenamiento. No se especifican volúmenes de datos, composición del dataset, ni si hubo RLHF o DPO, porque el repositorio no entrena ningún modelo base: solo distribuye los grafos que acompañan al tutorial.
+No se proporcionan datos sobre el dataset de entrenamiento del LoRA, numero de tokens, composicion, ni sobre tecnicas de alineacion como RLHF o DPO. Tampoco se detalla la innovacion tecnica concreta del flujo de trabajo mas alla de la referencia al enfoque oficial de AI-Toolkit.
 
 ## Capacidades
 
-- Orquestación de pipelines de segmentación de texto a partir de subtítulos SRT o de un texto fuente.
-- Generación de manifiestos de segmentos por idioma para japonés, coreano, portugués y español.
-- Traducción de segmentos con salida estructurada en JSON (`translated_segments.json`).
-- Preparación de colas de TTS pendiente por idioma, lo que permite paralelizar la síntesis de voz.
-- Fusión y recombinación de segmentos procesados mediante `merge_segments.json` y sus variantes localizadas.
-- Reproducibilidad del flujo dentro de ComfyUI, siempre que estén presentes los modelos referenciados en el entorno.
-- No incluye tool calling, agentes, razonamiento multi-paso ni modo thinking: son grafos declarativos, no un modelo con capacidades cognitivas.
+- No aplica: el repositorio no contiene un modelo con capacidades de generacion, razonamiento, codigo, vision o audio.
+- El contenido es documental: enlaces a un video tutorial (YouTube y Bilibili), portadas del episodio y enlaces de referido a plataformas de computo (CompShare) y de APIs (88API).
+- No se distribuye el workflow JSON de ComfyUI, segun indica el propio autor.
+- No hay soporte de tool calling, agentes ni modo thinking, al no existir modelo.
+- No hay capacidades multilingues que evaluar.
 
 ## Casos de uso
 
-- Doblaje automático de vídeo a español: usar `segment_manifest_spanish.json` y `tts_pending_spanish.json` para generar una pista de voz en castellano a partir de los subtítulos originales, y recombinar con `merge_segments_spanish.json`. Es adecuado porque el flujo ya está separado por fases y permite inspeccionar cada paso.
-- Localización multi-idioma de un mismo vídeo: reutilizar el mismo `source_segments_from_srt.json` y generar manifiestos para japonés, coreano, portugués y español, produciendo cuatro pistas dobladas con un solo origen de segmentos.
-- Prototipado de un pipeline de TTS por lotes: encolar segmentos en `tts_pending_<idioma>.json` y procesarlos con el nodo TTS que corresponda, lo que facilita la paralelización y el reintento de segmentos fallidos.
-- Docencia y formación interna: usar los grafos como plantilla para explicar a un equipo cómo se estructura un pipeline de traducción y doblaje en ComfyUI, dado que el repositorio está pensado como material de tutorial.
-- Investigación sobre sincronización audio-vídeo: emplear los workflows junto con el LoRA de LTX-2 descrito en el episodio para experimentar con la alineación entre pista de voz generada y vídeo.
-- Integración en una herramienta interna de subtitulado: adaptar `source_segments_from_translation_source_text.json` para aceptar texto plano en lugar de SRT y alimentar un servicio de traducción propio.
+- Consulta del tutorial en video: util para desarrolladores interesados en el entrenamiento de LoRAs de sincronizacion audio-video sobre LTX-2 con AI-Toolkit, accediendo al walkthrough en YouTube o Bilibili.
+- Referencia de configuracion de hardware: la model card menciona presets para RTX 4090 (24 GB, 512) y RTX 5090 (1024), lo que puede servir como orientacion inicial para planificar recursos de entrenamiento.
+- Punto de partida para localizar recursos del episodio: el repositorio enlaza a un paquete de recursos alojado en Quark, util para quien siga la serie de tutoriales.
+- Evaluacion de plataformas de computo en la nube: los enlaces a CompShare permiten comparar opciones de despliegue, aunque se trata de enlaces de referido del creador.
+- Descubrimiento de plataformas de API multimodelo: el enlace a 88API puede servir para explorar rutas de acceso a APIs de terceros, con la advertencia de que es un enlace de afiliado.
+- Documentacion de la serie AI-KSK: util como indice de episodios para quienes siguen el contenido del autor y necesitan localizar el episodio 162.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +50,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende de los modelos que referencien los grafos (LTX-2, modelo de traducción y modelo TTS), no del repositorio en sí.
-- GPU recomendadas: la model card menciona RTX 4090 y RTX 5090 para el entrenamiento del LoRA de LTX-2; no se detallan requisitos para la inferencia de los workflows.
-- Cabe en GPU de consumo: sí, según la referencia del autor a 4090/5090, aunque el requisito real vendrá impuesto por los modelos cargados en cada grafo.
-- Opciones de despliegue: ComfyUI es el entorno natural; también se ofrece una imagen en la nube gratuita (Compshare) para seis horas de entrenamiento.
-- Latencia y throughput: no disponibles.
+- No aplica para inferencia de un modelo: el repositorio no contiene pesos.
+- El tutorial referencia entrenamiento en una GPU de 24 GB (RTX 4090) para resolucion 512 y una RTX 5090 para 1024.
+- No se especifican requisitos de VRAM para inferencia, opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) ni metricas de latencia o throughput.
+- El autor menciona una imagen en la nube con 6 horas gratuitas en 4090 a traves de CompShare, sujeta a las condiciones de esa plataforma.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo de artefacto | Idiomas cubiertos | Licencia | Descargas |
-|---|---|---|---|---|
-| AI-KSK/ksk-video-162-comfyui-workflows | Workflows JSON de ComfyUI | ja, ko, pt, es | no disponible | 0 |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre repositorios equivalentes de workflows de ComfyUI para doblaje multi-idioma en la información proporcionada.
+No disponible. No existe un modelo en este repositorio que pueda compararse con alternativas de la misma categoria. Como referencia tematica, el tutorial se centra en LoRA sobre LTX-2, pero no se aportan datos de parametros, contexto, rendimiento ni licencia que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede evaluarse con MMLU, HumanEval ni métricas similares; carece de pesos y de pipeline declarado.
-- Los workflows referencian modelos externos que deben existir en el entorno; si falta alguno, los grafos fallan al cargar.
-- El autor indica explícitamente que son workflows de tutorial, no productos empaquetados, por lo que no hay garantía de mantenimiento ni de compatibilidad entre versiones de ComfyUI.
-- La licencia no está declarada, lo que impide confirmar si el uso comercial está permitido; conviene contactar con el autor antes de reutilizarlos en producción.
-- El listado de ficheros repite `translated_segments.json` cinco veces sin distinguir rutas, lo que puede provocar ambigüedad al descargar o sustituir ficheros.
-- No hay datos de sesgos, alucinación ni calidad de traducción; la calidad final dependerá de los modelos de traducción y TTS que se conecten a los grafos.
-- El repositorio se declara independiente y no afiliado a los autores de los modelos ni a RunningHub; no hay soporte oficial.
-- Fecha de creación y actualización en 2026, con cero descargas: no hay evidencia de uso en la comunidad ni de validación por terceros.
+- El repositorio no contiene un modelo ni pesos: no es utilizable para inferencia ni para evaluacion tecnica.
+- El workflow JSON redistribuible de ComfyUI no esta disponible segun la propia model card.
+- No se declara licencia, lo que impide determinar condiciones de uso comercial o redistribucion.
+- La model card incluye enlaces de referido (CompShare, 88API) y el autor declara posibles comisiones; deben tratarse como contenido promocional.
+- El autor indica que la publicacion es independiente y no esta afiliada a los autores del modelo ni a RunningHub.
+- No hay informacion sobre sesgos, alucinacion o limitaciones de contexto e idioma porque no existe modelo evaluable.
+- Los enlaces a recursos externos (Quark, CompShare, 88API) pueden cambiar o dejar de estar disponibles sin aviso.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-162-comfyui-workflows
-- Vídeo en YouTube: https://youtu.be/mtiaNbR8rQc
-- Vídeo en Bilibili: https://www.bilibili.com/video/BV1s9zHBPEed/
-- Imagen en la nube (Compshare): https://www.compshare.cn/images/jj1jxP9DBYGe?referral_code=A7fTQUYY9lCDFJwA6MMvoq
+- Video en YouTube: https://youtu.be/mtiaNbR8rQc
+- Video en Bilibili: https://www.bilibili.com/video/BV1s9zHBPEed/
+- Recursos del episodio (Quark): https://pan.quark.cn/s/872505f6c12f
+- Imagen en la nube CompShare (referido): https://www.compshare.cn/images/jj1jxP9DBYGe?referral_code=A7fTQUYY9lCDFJwA6MMvoq
+- Plataforma 88API (referido): https://88api.ai/sign-up?aff=usx3

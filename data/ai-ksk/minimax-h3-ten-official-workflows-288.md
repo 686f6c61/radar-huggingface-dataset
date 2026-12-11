@@ -2,102 +2,98 @@
 
 ## Resumen
 
-`AI-KSK/minimax-h3-ten-official-workflows-288` no es un modelo de pesos, sino un paquete de diez grafos de ComfyUI exportados para el stack de vídeo omni-modal MiniMax H3. Los flujos cubren cuatro rutas de condicionamiento por fotogramas (texto a vídeo, primer fotograma, último fotograma y primer-y-último fotograma) y seis variantes de referencia a vídeo (R2V-01 a R2V-06) que combinan imágenes, clips de vídeo y pistas de audio como material de referencia.
+MiniMax H3 es un modelo de generacion de video omni-modal desarrollado por MiniMax, presentado en este repositorio de Hugging Face no como pesos del modelo, sino como un paquete de diez grafos de ComfyUI exportados del episodio 288 de un tutorial. El paquete documenta cuatro rutas de condicionamiento por fotogramas (texto a video, primer fotograma, ultimo fotograma y primer-y-ultimo fotograma) y seis variantes de referencia-a-video (R2V-01 a R2V-06) que cubren referencias multi-imagen, video puro, personaje con video de movimiento, personaje con audio independiente, personaje con video y audio emparejado, y personaje con video de movimiento y audio nuevo.
 
-El paquete lo publica el usuario AI-KSK y se presenta explícitamente como una recopilación de exportaciones, no como el modelo original ni como una plantilla oficial. El autor advierte que no se ha ejecutado ninguna inferencia para este paquete: no hay renders, ni mediciones de tiempo, ni cifras de VRAM, ni afirmaciones de calidad. Los pesos de H3, el codificador de texto, los VAE y los medios de entrada no están incluidos.
+El repositorio, publicado por el usuario AI-KSK, tiene un tamano de 0.0 GB y no incluye los pesos de H3, el codificador de texto, los VAE ni los medios de entrada. Se trata exclusivamente de las exportaciones de los grafos y un manifiesto SHA256, sin inferencia ejecutada, sin mediciones de tiempo, sin cifras de VRAM y sin afirmaciones de calidad. La relevancia de este paquete es practica: sirve como referencia reproducible de configuracion de ComfyUI para el stack de video de MiniMax H3, no como un modelo desplegable por si mismo.
 
-Su relevancia es práctica: sirve como referencia reproducible de cableado de nodos para quien ya tenga el stack MiniMax H3 en ComfyUI y quiera replicar rutas de condicionamiento concretas con parámetros de muestreo fijos (res_multistep, 20 pasos, denoise 1). El repositorio ocupa 0.0 GB y contiene únicamente los JSON de los flujos, diez portadas promocionales y un manifiesto SHA256.
+La informacion disponible no permite confirmar la arquitectura interna de H3, su numero de parametros, su longitud de contexto ni sus idiomas soportados. Lo que si se documenta con detalle son los requisitos compartidos de los grafos: el UNET `minimax_h3_fl2va_bf16.safetensors`, el CLIP `qwen3vl_32b_minimax_h3_int8_convrot.safetensors` (tipo `minimax`), y dos VAE, uno de video en fp16 y otro de audio en fp32.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el paquete contiene grafos de ComfyUI para el stack MiniMax H3; no incluye pesos) |
+| Arquitectura | no disponible (stack de video omni-modal MiniMax H3; pesos no incluidos) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los grafos referencian `minimax_h3_fl2va_bf16.safetensors` y `qwen3vl_32b_minimax_h3_int8_convrot.safetensors`) |
+| Tipos de cuantizacion | int8 para el codificador de texto (`qwen3vl_32b_minimax_h3_int8_convrot`); bf16 para el UNET; fp16 para VAE de video; fp32 para VAE de audio |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no aplica: el repo contiene JSON de flujos de ComfyUI, imágenes de portada y `SHA256SUMS.json`; los pesos referenciados son safetensors |
+| Formato de pesos | safetensors (referenciados, no incluidos en el repo) |
 
 ## Arquitectura y entrenamiento
 
-No hay información sobre arquitectura ni entrenamiento del modelo subyacente MiniMax H3 en la información proporcionada. Lo que sí se detalla es la topología de los grafos: todos comparten `UNETLoader` con `minimax_h3_fl2va_bf16.safetensors`, `CLIPLoader` con `qwen3vl_32b_minimax_h3_int8_convrot.safetensors` (tipo `minimax`), y dos `VAELoader`, uno de vídeo (`minimax_h3_video_vae_fp16.safetensors`) y otro de audio (`minimax_h3_audio_vae_fp32.safetensors`). Ninguno de los diez grafos contiene nodos LoRA.
+No se dispone de informacion sobre la arquitectura interna de MiniMax H3 ni sobre su proceso de entrenamiento en los datos proporcionados. El paquete documenta unicamente la topologia de los grafos de ComfyUI: los nodos de condicionamiento son `MiniMaxH3ImageToVideo` (rutas T2V y de fotogramas) y `MiniMaxH3ReferenceToVideo` (rutas R2V), con este ultimo guardado a 1344x768, 124 y `match`. El muestreo en los diez grafos usa `KSamplerSelect` con `res_multistep` y `BasicScheduler` simple, 20 pasos, denoise 1, a traves de `SamplerCustomAdvanced`. Ninguno de los grafos guardados contiene nodos LoRA.
 
-El muestreo es idéntico en los diez flujos: `KSamplerSelect` con `res_multistep`, `BasicScheduler` en modo `simple`, 20 pasos, denoise 1, orquestado mediante `SamplerCustomAdvanced`. El condicionamiento se realiza con `MiniMaxH3ImageToVideo` en las rutas de fotogramas (01–04) y con `MiniMaxH3ReferenceToVideo` en las rutas de referencia (05–10), este último guardado a 1344x768, 124 y `match`. Todas las salidas se escriben con `SaveVideo` bajo el prefijo `video/MiniMax_H3`.
-
-Los flujos de fotogramas incluyen: último fotograma (48 nodos / 56 enlaces, dos ramas paralelas de 10 s y 5 s a 9:16 y 0,8 MP), texto a vídeo (23 / 24, 10 s a 16:9 y 0,8 MP, sin entrada de imagen), primer-y-último fotograma (27 / 32, dos `LoadImage`, 10 s a 16:9 y 0,8 MP) y primer fotograma (25 / 28, un `LoadImage`, 10 s a 9:16 y 0,8 MP). Los flujos de referencia van de 34 a 37 nodos y de 43 a 47 enlaces, con resoluciones de 16:9 a 0,4 MP (05 y 06) o 9:16 a 0,4 MP (07–10) y duraciones de 4, 5 o 10 s según la variante.
+El codificador de texto referenciado es `qwen3vl_32b_minimax_h3_int8_convrot.safetensors`, lo que sugiere el uso de un Qwen3-VL de 32B en int8 como encoder multimodal de texto e imagen. Los VAE separados de video (fp16) y audio (fp32) indican que el stack genera video y audio de forma conjunta. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (T2V) sin entrada de imagen, con resolución 16:9 a 0,8 MP y 10 s de duración.
-- Generación de vídeo condicionada por primer fotograma, por último fotograma o por ambos simultáneamente, útil para fijar el inicio, el final o la transición entre dos estados visuales.
-- Referencia a vídeo multi-imagen (R2V-01): cuatro ranuras `LoadImage` más una pista de audio recortada con `TrimAudioDuration`.
-- Referencia a vídeo puro (R2V-02): clip de referencia obtenido mediante `LoadVideo`, `Video Slice` y `GetVideoComponents`.
-- Referencia de personaje más vídeo de movimiento (R2V-03), con imágenes de personaje, clip de movimiento y audio.
-- Referencia de personaje más audio independiente (R2V-04), sin vídeo de referencia; marcado como local-only.
-- Referencia de personaje más vídeo con su pista de audio emparejada (R2V-05).
-- Referencia de personaje más vídeo de movimiento con una nueva pista de audio que sustituye a la original (R2V-06).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo en la información disponible.
+- Generacion de video a partir de texto (T2V) con prompts de escena, como el ejemplo guardado de POV en primera persona de MotoGP.
+- Generacion de video condicionada por primer fotograma, ultimo fotograma, o ambos simultaneamente, preservando la identidad del sujeto entre fotogramas.
+- Referencia a video (R2V) con multiples imagenes de referencia (cuatro slots de LoadImage).
+- Referencia a video puro mediante LoadVideo, Video Slice y GetVideoComponents.
+- Referencia de personaje combinada con video de movimiento.
+- Referencia de personaje combinada con audio independiente (ruta local-only).
+- Referencia de personaje con video y su pista de audio emparejada.
+- Referencia de personaje con video de movimiento y una nueva pista de audio que sustituye a la original.
+- Generacion de audio conjunta con el video, segun la presencia de VAE de audio y nodos LoadAudio con TrimAudioDuration.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni thinking mode en la informacion disponible.
 
 ## Casos de uso
 
-- Reconstrucción de la canalización de vídeo en ComfyUI: importar los JSON y sustituir únicamente las rutas de los safetensors y los medios de entrada para obtener un grafo funcional con parámetros de muestreo ya fijados (res_multistep, 20 pasos, denoise 1).
-- Interpolación entre dos fotogramas fijos: el flujo 03 (primer-y-último fotograma) permite generar la transición entre un estado inicial y uno final conocidos, útil en animación de producto o viñetas publicitarias.
-- Extensión hacia atrás desde un fotograma final: el flujo 01 (último fotograma) está pensado para cuando el destino está fijado y el modelo debe inventar el desarrollo previo, por ejemplo para cerrar un plano concreto de un montaje.
-- Vídeo con personaje consistente: los flujos 07 y 10 permiten mantener la identidad de un personaje a partir de imágenes de referencia mientras se transfiere el movimiento de un clip separado, aplicable a doblaje visual o sustitución de actor en prototipos.
-- Sincronización y sustitución de audio: los flujos 08, 09 y 10 permiten trabajar con audio independiente o con la pista emparejada del vídeo de referencia, útiles para localización de contenido o para reemplazar la banda sonora sin rehacer el movimiento.
-- Base para pruebas comparativas de rutas de condicionamiento: al compartir todos los grafos el mismo sampler, scheduler y número de pasos, sirven para aislar el efecto de la ruta de condicionamiento (texto, fotograma o referencia) manteniendo el resto de variables constante.
-- Punto de partida para automatización en RunningHub o Civitai: nueve de los diez flujos tienen página pública en esas plataformas, lo que permite comparar el comportamiento del grafo exportado con el render alojado.
+- Prototipado de pipelines de video generativo en ComfyUI: los diez grafos sirven como plantillas importables para arrancar flujos T2V y R2V sin construir la topologia desde cero, con nodos y conexiones ya definidos.
+- Generacion de video con fotograma final fijo: la ruta 01 permite fijar el destino y dejar que el modelo invente el desarrollo previo, util para animar transiciones hacia una imagen concreta.
+- Interpolacion entre primer y ultimo fotograma: la ruta 03 mantiene el mismo sujeto en ambos extremos, adecuada para animaciones de producto o retratos con estado inicial y final conocidos.
+- Creacion de video a partir de texto en formato vertical: la ruta 02 genera 10 segundos en 16:9 a 0.8 MP sin entrada de imagen, apropiada para clips promocionales o escenas conceptuales.
+- Referencia de personaje con movimiento: las rutas 07 y 10 permiten transferir el movimiento de un video de referencia a un personaje dado por imagenes, util para doblaje visual o animacion de avatares.
+- Sincronizacion de audio con personaje: las rutas 08 y 09 combinan imagenes de personaje con audio independiente o con la pista emparejada del video, aplicable a doblaje y videoclips.
+- Evaluacion comparativa de rutas de condicionamiento: al compartir los mismos requisitos de carga y muestreo, los diez grafos permiten comparar systematicamente el efecto de cada ruta sobre el resultado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se ejecutó inferencia para este paquete y que no hay cifras de render, tiempos, VRAM ni afirmaciones de calidad.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ejecuto inferencia para este paquete: no hay render, ni tiempos, ni cifras de VRAM, ni afirmaciones de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El autor no proporciona cifra alguna de VRAM para este paquete.
+- VRAM estimada para inferencia: no disponible. El autor no proporciona cifras de VRAM.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no se puede confirmar si el stack H3 cabe en tarjetas consumer.
-- Opciones de despliegue: ComfyUI es el único entorno documentado, dado que los artefactos son grafos nativos de ComfyUI con nodos `UNETLoader`, `CLIPLoader`, `VAELoader`, `MiniMaxH3ImageToVideo`, `MiniMaxH3ReferenceToVideo`, `SamplerCustomAdvanced` y `SaveVideo`.
-- Alternativas de despliegue como vLLM, llama.cpp, Ollama o TGI: no disponibles para este stack según la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI, con los nodos `UNETLoader`, `CLIPLoader`, `VAELoader`, `MiniMaxH3ImageToVideo`, `MiniMaxH3ReferenceToVideo`, `KSamplerSelect`, `BasicScheduler`, `SamplerCustomAdvanced` y `SaveVideo`.
+- Ficheros requeridos: `minimax_h3_fl2va_bf16.safetensors` (UNET), `qwen3vl_32b_minimax_h3_int8_convrot.safetensors` (CLIP, tipo `minimax`), `minimax_h3_video_vae_fp16.safetensors` y `minimax_h3_audio_vae_fp32.safetensors` (VAE). No incluidos en el repositorio.
 - Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio ocupa 0.0 GB; los pesos y VAE referenciados no están incluidos y deben obtenerse por separado desde Comfy-Org/MiniMax-H3.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones del modelo subyacente que permitan una comparación rigurosa con alternativas de la misma categoría.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- El paquete no contiene pesos, codificador de texto, VAE ni medios de entrada; sin esos archivos los grafos no se pueden ejecutar.
-- No se ha ejecutado ninguna inferencia: no hay evidencia de que los flujos produzcan resultados correctos tal y como están guardados.
-- El flujo 08 (R2V-04) es local-only y no tiene página pública en RunningHub; no se debe asumir paridad con el resto.
-- La licencia no está disponible, lo que impide confirmar si el uso comercial es posible; hay que verificar la licencia del modelo MiniMax H3 original por separado.
-- El autor no reclama la autoría de las plantillas originales; los enlaces a Comfy-Org/MiniMax-H3 y al blog de MiniMax se conservan en las notas de los grafos.
-- Los flujos incluyen rutas y nombres de archivo en chino; pueden requerir normalización en sistemas con codificación distinta.
-- Algunos flujos guardan dos ramas en un mismo archivo (por ejemplo, el 01 con 10 s y 5 s), lo que puede confundir si se importa sin revisar los nodos de salida.
-- No hay información sobre sesgos, riesgo de alucinación visual, limitaciones idiomáticas ni comportamiento en producción del modelo subyacente.
+- El repositorio no contiene pesos del modelo, codificador de texto, VAE ni medios de entrada; solo los grafos exportados y un manifiesto SHA256. No es desplegable por si mismo.
+- No se ejecuto inferencia para el paquete: no hay evidencia de calidad, tiempos ni consumo de VRAM.
+- La ruta R2V-04 (personaje con audio independiente) es local-only; no se reclama enlace de RunningHub para ella.
+- Los enlaces de RunningHub incluyen un codigo de invitacion que puede beneficiar al autor.
+- La licencia no esta disponible, por lo que no puede confirmarse el uso comercial.
+- Los idiomas soportados no estan disponibles.
+- No se documentan sesgos conocidos ni riesgo de alucinacion; al tratarse de generacion de video, la fidelidad de la salida respecto a las referencias no esta verificada.
+- El paquete no se reclama como autor de la plantilla original; las notas Markdown de los grafos enlazan a los ficheros oficiales de Comfy-Org/MiniMax-H3 y al blog de MiniMax H3.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-ten-official-workflows-288
-- Flujo 01, último fotograma (RunningHub internacional): https://www.runninghub.ai/zh-cn/post/2084544642758037506?inviteCode=rh-v1111
-- Flujo 01, último fotograma (RunningHub China): https://www.runninghub.cn/post/2084544642758037506/?inviteCode=rh-v1111
-- Flujo 01, último fotograma (Civitai): https://civitai.com/models/3033405
-- Flujo 02, texto a vídeo (RunningHub internacional): https://www.runninghub.ai/zh-cn/post/2084544656423088130?inviteCode=rh-v1111
-- Flujo 02, texto a vídeo (RunningHub China): https://www.runninghub.cn/post/2084544656423088130/?inviteCode=rh-v1111
-- Flujo 02, texto a vídeo (Civitai): https://civitai.com/models/3033407
-- Flujo 03, primer-y-último fotograma (RunningHub internacional): https://www.runninghub.ai/zh-cn/post/2084850865038520322?inviteCode=rh-v1111
-- Flujo 03, primer-y-último fotograma (RunningHub China): https://www.runninghub.cn/post/2084850865038520322/?inviteCode=rh-v1111
-- Flujo 03, primer-y-último fotograma (Civitai): https://civitai.com/models/3033409
-- Flujo 04, primer fotograma (RunningHub internacional): https://www.runninghub.ai/zh-cn/post/2084850825154875394?inviteCode=rh-v1111
-- Flujo 04, primer fotograma (RunningHub China): https://www.runninghub.cn/post/2084850825154875394/?inviteCode=rh-v1111
-- Flujo 04, primer fotograma (Civitai): https://civitai.com/models/3033412
-- Flujo 05, R2V-01 multi-imagen (RunningHub internacional): https://www.runninghub.ai/zh-cn/post/2084544634998575105?inviteCode=rh-v1111
-- Flujo 05, R2V-01 multi-imagen (RunningHub China): https://www.runninghub.cn/post/2084544634998575105/?inviteCode=rh-v1111
-- Flujo 05, R2V-01 multi-imagen (Civitai): https://civitai.com/models/3033414
-- Flujo 06, R2V-02 vídeo de referencia (RunningHub internacional): https://www.runninghub.ai/zh-cn/post/2084850819463208962?inviteCode=rh-v1111
-- Flujo 06, R2V-02 vídeo de referencia (RunningHub China): https://www.runninghub.cn/post/2084850819463208962/?inviteCode=rh-v1111
-- Modelos oficiales Comfy-Org/MiniMax-H3 y blog de MiniMax H3: enlazados en las notas Markdown de los propios grafos, no reproducidos aquí porque la información proporcionada no incluye las URL completas.
+- Tutorial original en YouTube: https://youtu.be/RhszI-72alU
+- Video en Bilibili: https://www.bilibili.com/video/BV1MrMk69Ejk/
+- RunningHub internacional (ruta 01): https://www.runninghub.ai/post/2084856939058995202?inviteCode=rh-v1111
+- RunningHub China (ruta 01): https://www.runninghub.cn/post/2084544642758037506/?inviteCode=rh-v1111
+- Civitai (ruta 01): https://civitai.com/models/3033405
+- RunningHub internacional (ruta 02): https://www.runninghub.ai/post/2084884460173434882?inviteCode=rh-v1111
+- RunningHub China (ruta 02): https://www.runninghub.cn/post/2084544656423088130/?inviteCode=rh-v1111
+- Civitai (ruta 02): https://civitai.com/models/3033407
+- RunningHub internacional (ruta 03): https://www.runninghub.ai/post/2084544510515855361?inviteCode=rh-v1111
+- RunningHub China (ruta 03): https://www.runninghub.cn/post/2084850865038520322/?inviteCode=rh-v1111
+- Civitai (ruta 03): https://civitai.com/models/3033409
+- RunningHub internacional (ruta 04): https://www.runninghub.ai/post/2084544525590413313?inviteCode=rh-v1111
+- RunningHub China (ruta 04): https://www.runninghub.cn/post/2084850825154875394/?inviteCode=rh-v1111
+- Civitai (ruta 04): https://civitai.com/models/3033412
+- RunningHub internacional (ruta 05): https://www.runninghub.ai/post/2084856950755741698?inviteCode=rh-v1111
+- RunningHub China (ruta 05): https://www.runninghub.cn/post/2084544634998575105/?inviteCode=rh-v1111

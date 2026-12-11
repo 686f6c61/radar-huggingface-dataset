@@ -2,104 +2,100 @@
 
 ## Resumen
 
-Kvark-Sparkle-2.1-35B-A3B es un ajuste fino (fine-tune) de razonamiento del modelo Qwen4-35B-A3B, desarrollado por Egzakta AI Lab y publicado bajo licencia Apache 2.0. Su objetivo principal es reducir de forma drastica el numero de tokens de pensamiento (thinking tokens) necesarios para resolver una tarea, manteniendo la precision del modelo base. Segun el autor, consigue un 42% menos de tokens de razonamiento en mediana, un 1,40x mas velocidad en agentes de codigo y un 39% menos de coste de API en tareas de agente, con una precision media practicamente identica (78,6% frente a 78,4% del base).
+Kvark-Sparkle-2.1-35B-A3B es un ajuste fino (fine-tune) orientado a razonamiento del modelo Qwen/Qwen4-35B-A3B, desarrollado por Egzakta AI Lab. Se distribuye como un reemplazo directo del modelo base con licencia Apache 2.0: mantiene la arquitectura Mixture-of-Experts (MoE) de Qwen4, sus capas de vision y su cabeza de decodificacion especulativa MTP (multi-token prediction), pero modifica el comportamiento de razonamiento para reducir de forma sustancial el numero de tokens de pensamiento generados.
 
-El modelo conserva la arquitectura del Qwen4-35B-A3B original: un transformer de tipo mixture-of-experts (MoE) con capacidad multimodal image-text-to-text, capa de vision y cabeza de decodificacion especulativa MTP (multi-token prediction) con 3 tokens de borrador. El fine-tune no modifica los expertos en FP8, las capas de vision ni la cabeza MTP; solo ajusta el comportamiento de razonamiento. Esto lo convierte en un reemplazo directo (drop-in replacement) del modelo base en despliegues existentes.
+El objetivo del modelo es el razonamiento eficiente: segun el autor, reduce los tokens de pensamiento un 32 % de media (mediana del 42 % por problema) sobre 1.632 problemas de validacion, manteniendo una precision practicamente identica a Qwen4 (78,6 % frente a 78,4 %). Esto se traduce en menor coste de inferencia y mayor velocidad en flujos de agentes de codigo, con cifras declaradas de 2,01x de aceleracion en Pi y 1,40x en OpenCode, y una reduccion de coste en OpenRouter del 36-39 %.
 
-Es relevante ahora porque el coste de inferencia en modelos de razonamiento esta dominado por la longitud de las cadenas de pensamiento. Un modelo que mantiene la precision reduciendo casi a la mitad los tokens de razonamiento tiene un impacto directo en coste por tarea, latencia y viabilidad de despliegue en produccion, especialmente en pipelines de agentes de codigo y atencion automatizada.
+El modelo se publica en varias variantes de pesos (BF16, FP8, GGUF y un adaptador LoRA) y esta pensado para despliegues en vLLM, SGLang, llama.cpp, Ollama y LM Studio. Su pipeline declarado es image-text-to-text, por lo que conserva capacidad multimodal heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con cabeza MTP de decodificacion especulativa |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con decodificacion especulativa MTP; base Qwen4 |
 | Parametros totales | 56.823.261.843 (segun safetensors); el nombre comercial indica 35B-A3B |
-| Parametros activos | 3B (segun nomenclatura A3B; no disponible desglose oficial en la informacion) |
-| Longitud de contexto | 131.072 tokens (configuracion recomendada en vLLM); no disponible el maximo nativo exacto |
-| Tipos de cuantizacion | BF16 (repo principal), FP8 (variante recomendada), GGUF de Q8_0 a IQ4_XS |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | 3B (denominacion A3B; no se detalla desglose oficial) |
+| Longitud de contexto | 131.072 tokens (configuracion de ejemplo en vLLM con `--max-model-len 131072`) |
+| Tipos de cuantizacion | BF16, FP8, GGUF (Q8_0 a IQ4_XS), LoRA |
+| Idiomas soportados | Ingles (en); no se declaran otros idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16 y FP8), GGUF |
+| Formato de pesos | safetensors (BF16 y FP8), GGUF, adaptador PEFT LoRA |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer de tipo mixture-of-experts con capacidades multimodales (procesa imagen y texto) y una cabeza de prediccion multi-token (MTP) que actua como borrador para decodificacion especulativa. El fine-tune de Egzakta se centra en el comportamiento de razonamiento: segun el autor, deja intactos todos los expertos en FP8, las capas de vision y la cabeza MTP=3, y solo ajusta la politica de generacion de tokens de pensamiento. El resultado es un modelo que produce cadenas de razonamiento mas cortas para el mismo problema.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer MoE con atencion estandar y capas de vision, sobre el que se aplica un fine-tune de razonamiento. Segun la model card, el ajuste deja intactos todos los expertos en FP8, las capas de vision y la cabeza borrador MTP=3 actualizada de Qwen del 8 de diciembre. La innovacion principal no reside en cambios estructurales, sino en el comportamiento aprendido: el modelo genera cadenas de pensamiento mas cortas sin perder precision, lo que se traduce en menor latencia y coste.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card menciona el uso de un parametro `reasoning_effort` (por ejemplo, `high`) para acotar el pensamiento, lo que sugiere un control explicito del presupuesto de razonamiento en tiempo de inferencia. La innovacion destacable es la combinacion de reduccion de tokens de pensamiento con decodificacion especulativa MTP=3, que acelera la generacion en vLLM y llama.cpp.
+No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El modelo soporta decodificacion especulativa MTP con `num_speculative_tokens` configurable (valor recomendado 3), lo que acelera la generacion. Se ofrece tambien un adaptador LoRA de 87 MB (PEFT) o 60 MB (GGUF) para aplicar en vivo sobre Qwen4 en cache o fusionarlo localmente.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo de pensamiento acotable mediante `reasoning_effort`.
-- Razonamiento matematico de competicion (AIME, HMMT) y resolucion de problemas cientificos (GPQA).
-- Generacion de codigo y agentes de codigo (LiveCodeBench, OpenCode, Pi).
-- Soporte de tool calling / function calling con parser `qwen4` en vLLM.
-- Capacidades multimodales image-text-to-text heredadas del modelo base (capas de vision intactas).
-- Razonamiento sobre documentos financieros (FinBench) y busqueda multi-documento (FRAMES).
-- Planificacion multi-paso (F2 Planning) y uso de herramientas (BFCL).
-- Multilingue limitado: solo ingles declarado.
+- Generacion de texto y razonamiento multi-paso con modo de pensamiento configurable (`reasoning_effort`: `off`, `low`, `high`, `xhigh`).
+- Razonamiento matematico (evaluado en AIME 2025 y 2026).
+- Generacion de codigo y agentes de codigo (evaluado en LiveCodeBench v6).
+- Capacidad multimodal image-text-to-text heredada de Qwen4 (capas de vision intactas).
+- Soporte de tool calling / function calling con parser `qwen4` en vLLM (`--enable-auto-tool-choice --tool-call-parser qwen4`).
+- Soporte de agentes y razonamiento multi-paso con control de presupuesto de pensamiento.
+- Decodificacion especulativa MTP para acelerar la inferencia.
+- Idiomas: solo ingles declarado.
 
 ## Casos de uso
 
-- Agentes de codigo en produccion: integrado en OpenCode o Pi con `reasoning_effort` explicito, el modelo reduce el coste por tarea un 39% frente al base y es 1,40x mas rapido, lo que lo hace adecuado para pipelines de CI/CD y revision automatizada de codigo.
-- Atencion al cliente automatizada: la ventana de contexto de hasta 131k tokens permite gestionar conversaciones multi-turno largas, y la reduccion de tokens de pensamiento baja la latencia por respuesta.
-- Razonamiento matematico asistido: con un 88,0% en AIME 25+26, sirve para tutoria y verificacion de problemas de competicion, usando `reasoning_effort: high` para acotar el pensamiento.
-- Analisis de documentos financieros: el 92,2% en FinBench lo hace util para extraccion y razonamiento sobre informes financieros con coste de razonamiento reducido.
-- Automatizacion de tareas con herramientas: el soporte de tool calling (71,1% en BFCL) permite construir agentes que invocan APIs y funciones externas.
-- Planificacion de tareas multi-paso: el 78,8% en F2 Planning lo habilita para orquestacion de flujos con multiples pasos y dependencias.
-- Procesamiento multimodal: al conservar las capas de vision, puede usarse en tareas image-text-to-text como descripcion de imagenes o extraccion de informacion visual combinada con razonamiento.
+- Agentes de codigo en produccion: con `reasoning_effort: high` y temperatura 0,6 el modelo mantiene el pensamiento acotado, lo que lo hace adecuado para flujos como OpenCode, donde el autor declara 8/8 tareas completadas frente a 5/8 del base y un 40 % menos de coste.
+- Razonamiento matematico asistido: resolucion de problemas tipo competicion (AIME) con cadenas de pensamiento mas cortas, reduciendo coste por consulta en plataformas de tutoria o evaluacion automatica.
+- Sustitucion directa de Qwen4 en pipelines existentes: al ser drop-in con la misma arquitectura y parser, se puede migrar cambiando el identificador del modelo en vLLM o SGLang sin reescribir la integracion.
+- Atencion al cliente con contexto largo: la ventana de 131.072 tokens permite conversaciones multi-turno y documentos extensos en una sola llamada.
+- Procesamiento de documentos con imagenes: al conservar las capas de vision, puede extraer y razonar sobre informacion de capturas, formularios o diagramas junto con texto.
+- Despliegue en hardware de gama alta limitado: la variante GGUF (IQ4_XS, 32,4 GB) permite ejecucion en llama.cpp u Ollama en equipos con menos VRAM que el BF16.
+- Evaluacion y benchmarking de razonamiento eficiente: util como referencia para estudiar el equilibrio entre precision y longitud de pensamiento en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor, evaluados en pesos FP8 con vLLM, MTP=3 y `reasoning_effort: high`. Muestreo: temperature 1,0, top_p 0,95, top_k 20, limite de 32.768 tokens.
+Resultados declarados por el autor (FP8, MTP=3, `high` reasoning effort, no verificados de forma independiente):
 
-| Benchmark | Items | Sparkle 2.1 | Qwen4 base | Tokens medios (2.1 / base) | Coste razonamiento por 1.000 tareas | Reduccion tokens y coste |
-|---|---:|---:|---:|---:|---:|---:|
-| MMLU-Pro | 524 | 83,0% | 83,4% | 704 / 1.752 | 0,21 $ / 0,53 $ | -59,8% |
-| IFEval | 251 | 86,1% | 82,5% | 703 / 1.625 | 0,21 $ / 0,49 $ | -56,8% |
-| FinBench | 77 | 92,2% | 92,2% | 208 / 373 | 0,06 $ / 0,11 $ | -44,2% |
-| GPQA Diamond | 97 | 79,4% | 82,5% | 4.286 / 7.136 | 1,29 $ / 2,14 $ | -39,9% |
-| FRAMES | 400 | 70,8% | 72,3% | 260 / 385 | 0,08 $ / 0,12 $ | -32,4% |
-| LiveCodeBench v6 | 76 | 52,6% | 51,3% | 8.613 / 11.651 | 2,58 $ / 3,50 $ | -26,1% |
-| BFCL | 45 | 71,1% | 68,9% | 34 / 44 | 0,01 $ / 0,01 $ | -22,1% |
-| AIME 25+26 | 25 | 88,0% | 84,0% | 6.815 / 8.238 | 2,04 $ / 2,47 $ | -17,3% |
-| F2 Planning | 104 | 78,8% | 75,0% | 12.575 / 14.848 | 3,77 $ / 4,45 $ | -15,3% |
-| HMMT 25+26 | 33 | 72,7% | 78,8% | 11.897 / 13.918 | no disponible | no disponible |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| IFEval (251-item confirm split) | Strict prompt accuracy | 86,1 |
+| AIME 2025 + 2026 (25-item confirm split) | Accuracy | 88,0 |
+| MMLU-Pro (524-item confirm split) | Accuracy | 83,0 |
+| GPQA Diamond (97-item confirm split) | Accuracy | 79,4 |
+| LiveCodeBench v6 (76-item confirm split) | pass@1 | 52,6 |
 
-Precision media: 78,6% (Sparkle 2.1) frente a 78,4% (Qwen4 base). Reduccion media de tokens de pensamiento: -31,9%. Coste medio de razonamiento: 0,66 $ frente a 0,97 $ por 1.000 tareas. Las truncaciones por el limite de 32k cayeron de 71 a 43 (-39,4%). Los benchmarks FRAMES y FinBench fueron evaluados por jueces cruzados (Gemma-4-31B-IT y Qwen4-35B-A3B-FP8, 97,7% de acuerdo).
+A nivel agregado sobre 1.632 problemas de validacion, el autor declara 78,6 % de precision frente a 78,4 % de Qwen4, con una reduccion media del 31,9 % de tokens de pensamiento (mediana del 42,3 % por problema) y un coste en OpenRouter de 0,66 USD frente a 0,97 USD por 1.000 tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: BF16 requiere aproximadamente 106 GB de pesos; FP8 unos 55 GB; GGUF entre 32 y 50 GB segun cuantizacion (Q8_0 a IQ4_XS).
-- GPU recomendadas: 1x A100 80 GB o H100 80 GB para FP8 con vLLM/SGLang; multiples GPU para BF16.
-- Consumer GPU: la variante GGUF Q4_K_M (en torno a 32-40 GB) puede caber en GPUs de 48 GB como RTX 6000 Ada o A6000; no cabe en RTX 4090 (24 GB) sin cuantizaciones agresivas por debajo de IQ4_XS.
-- Despliegue: vLLM y SGLang (FP8, recomendado), llama.cpp, Ollama y LM Studio (GGUF), Transformers (BF16).
-- Latencia y throughput: el autor declara 1,40x mas rapido en agentes de codigo que el base, gracias a la reduccion de tokens de pensamiento y a la decodificacion especulativa MTP=3. No se dispone de cifras absolutas de tokens por segundo.
+- BF16 (repo completo, 113,7 GB): requiere multiples GPU de 80 GB o una configuracion con suficiente memoria agregada; no cabe en GPU de consumo.
+- FP8 (60,2 GB): recomendado para vLLM o SGLang en 1 GPU de 80 GB o superior (A100 80 GB, H100, H200).
+- GGUF Q8_0 a IQ4_XS (32,4 a 49,9 GB): apto para llama.cpp, Ollama y LM Studio; las cuantizaciones mas bajas pueden caber en GPU de consumo con 24 GB solo parcialmente, dependiendo del offload a CPU.
+- LoRA (87 MB PEFT / 60 MB GGUF): se aplica sobre Qwen4 en cache o se fusiona localmente, reduciendo el coste de almacenamiento.
+- Despliegue: vLLM (recomendado con FP8 y MTP=3), SGLang, llama.cpp, Ollama, LM Studio, Transformers.
+- Aceleracion: decodificacion especulativa MTP con 3 tokens; el autor declara 2,01x de velocidad en Pi y 1,40x en OpenCode frente al base.
+- No se publican cifras de latencia absoluta ni throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision media (benchmarks del autor) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kvark-Sparkle-2.1-35B-A3B | 56,8B totales, 3B activos | 131k (recomendado) | 78,6% | Apache 2.0 | HF (BF16, FP8, GGUF) |
-| Qwen4-35B-A3B (base) | 56,8B totales, 3B activos | 131k | 78,4% | Apache 2.0 | HF |
-| Gemma-4-31B-IT | no disponible | no disponible | no disponible | no disponible | citado como juez en la model card |
-
-La comparativa directa mas fiable es con su modelo base Qwen4-35B-A3B: misma precision media, pero con un 31,9% menos de tokens de pensamiento y un 39% menos de coste de razonamiento. No se dispone de datos de benchmarks de terceros para comparar con otros modelos de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Kvark-Sparkle-2.1-35B-A3B | 56,8B totales / 3B activos (MoE) | 131.072 | Apache 2.0 | Fine-tune de razonamiento eficiente; 78,6 % agregado declarado |
+| Qwen/Qwen4-35B-A3B (base) | 35B-A3B (MoE) | no disponible en la informacion | Apache 2.0 | Modelo base; 78,4 % agregado declarado por el autor; mas tokens de pensamiento |
+| Alternativas de otros proveedores | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index).
-- Ligera perdida de precision en GPQA Diamond (79,4% frente a 82,5%) y HMMT 25+26 (72,7% frente a 78,8%) respecto al base; conviene validar en tareas cientificas y matematicas de alta dificultad.
-- Riesgo de alucinacion inherente a los modelos de razonamiento; la reduccion de tokens de pensamiento podria agravar errores en tareas que requieren cadenas largas.
-- El limite de 32k tokens en las evaluaciones provoco truncaciones (43 casos), lo que puede afectar a tareas de razonamiento muy extenso.
-- Requiere pasar `reasoning_effort` explicitamente en agentes de codigo para acotar el pensamiento; sin ello el comportamiento puede diferir del reportado.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base Qwen4-35B-A3B antes de uso comercial.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; no hay evidencia de adopcion en produccion.
+- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false`); las particiones de evaluacion son reducidas (25 a 524 items segun suite).
+- Riesgo de alucinacion inherente a los modelos de razonamiento; la reduccion de tokens de pensamiento podria afectar a tareas que requieren cadenas muy largas, aunque el autor declara paridad de precision.
+- El modo de pensamiento debe acotarse en agentes de codigo (temperatura 0,6 con `reasoning_effort: high`) para evitar desbordamiento del presupuesto de tokens.
+- El nombre comercial (35B-A3B) no coincide con el recuento real de parametros en safetensors (56,8B); conviene verificar el desglose de parametros activos antes de dimensionar hardware.
+- Aunque la licencia es Apache 2.0, el uso comercial debe respetar las condiciones del modelo base Qwen4.
+- El repositorio tiene pocas descargas (104) y likes (3); es un modelo reciente con poca validacion comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face (BF16): https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B
+- Modelo en Hugging Face: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B
 - Variante FP8: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B-FP8
 - Variante GGUF: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B-GGUF
+- Adaptador LoRA: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B-LoRA
+- Dataset de evaluacion: https://huggingface.co/datasets/Egzakta/Kvark-Sparkle-2.1-35B-A3B-evals
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Egzakta AI Lab: https://egzakta.com
+- Sitio del autor: https://egzakta.com

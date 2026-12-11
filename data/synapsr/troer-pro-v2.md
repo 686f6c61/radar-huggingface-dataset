@@ -2,63 +2,58 @@
 
 ## Resumen
 
-Troer Pro v2 es un adaptador de traducción automática para bretón (incluida la variante gwenedeg o vannetais) y gallo hacia y desde francés, desarrollado por Synapsr. Se distribuye como un adaptador PEFT (LoRA) sobre el modelo base google/madlad400-3b-mt, un encoder-decoder T5 de 3.000 millones de parámetros, y se publica bajo licencia Apache 2.0 con un paquete de pesos de aproximadamente 0,4 GB. La versión etiquetada es v2.0.0, presentada por el autor como la release de producción recomendada de la familia Troer.
+Troer Pro v0.2 es un adaptador LoRA (PEFT) para traducción automática entre bretón (incluyendo las variantes gwenedeg/vannetais y el estándar peurunvan) y gallo, en ambos sentidos respecto al francés. Lo desarrolla Synapsr y se construye sobre el modelo base google/madlad400-3b-mt, un encoder-decoder T5 de 3B parámetros con licencia Apache 2.0. El paquete de pesos del adaptador ocupa unos 0,4 GB, lo que permite desplegarlo sobre el modelo base sin duplicar los 3B parámetros completos.
 
-El modelo aborda un nicho con poca cobertura comercial: la traducción entre francés y las lenguas regionales de Bretaña, incluyendo la variante dialectal vannetais y el gallo de Alta Bretaña, que herramientas como DeepL o NLLB-200 no soportan. Frente al modelo base MADLAD-400 3B sin ajustar, el autor declara mejoras sustanciales en chrF++ sobre el conjunto de evaluación BrezhBench v1 (50,02 global frente a 26,73 del base).
+El modelo aborda un problema concreto: la cobertura muy limitada de las lenguas minoritarias de Bretaña en los sistemas de traducción comerciales. Según la model card, DeepL y NLLB-200 no soportan bretón, y Google Translate no cubre el gallo. Troer Pro v0.2 se presenta como una alternativa de pesos abiertos, con licencia Apache 2.0 y ejecución local, que además cubre el gallo y la variante vannetais, ausentes en la mayoría de herramientas.
 
-La relevancia actual reside en que combina licencia permisiva (Apache 2.0), un tamaño manejable para despliegue en GPU de consumo y cobertura de dialectos que las soluciones propietarias ignoran. No obstante, los resultados proceden de conjuntos de evaluación pequeños (48 y 200 frases) y no están verificados de forma independiente.
+La relevancia actual reside en su rendimiento declarado frente a herramientas establecidas en bretón: en la suite BrezhBench v1 obtiene un chrF++ global de 50,02, por encima de Google Translate (50,09 en la comparativa del autor, prácticamente empatado) y muy por encima del modelo base MADLAD-400 3B sin ajustar (26,73). Es, por tanto, un ejemplo de ajuste fino eficiente de un modelo multilingüe grande para un dominio lingüístico de bajos recursos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder T5 (base google/madlad400-3b-mt) con adaptador LoRA (PEFT) |
-| Parametros totales | 3.000 millones (modelo base); el adaptador LoRA añade un número no especificado de parámetros |
+| Arquitectura | Encoder-decoder T5 (MADLAD-400 3B) con adaptador LoRA (PEFT) |
+| Parametros totales | 3B en el modelo base; el adaptador LoRA se distribuye aparte (repo de 0,4 GB) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización depende del modelo base) |
-| Idiomas soportados | Bretón (peurunvan, gwenedeg/vannetais), gallo y francés |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del runtime sobre el modelo base) |
+| Idiomas soportados | Bretón (peurunvan, gwenedeg/vannetais), gallo y francés (br, fr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Modelo base | google/madlad400-3b-mt |
-| Tamaño del repositorio | 0,4 GB |
-| Pipeline | translation |
-| Biblioteca | peft |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar google/madlad400-3b-mt |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado sobre google/madlad400-3b-mt, un transformer encoder-decoder de la familia T5 con 3.000 millones de parámetros. MADLAD-400 fue preentrenado de forma multilingüe sobre datos web masivos; el ajuste fino con LoRA especializa ese conocimiento hacia el par bretón-francés y gallo-francés sin modificar los pesos originales del modelo base. El paquete distribuido contiene únicamente los pesos del adaptador (0,4 GB), por lo que la inferencia requiere descargar el modelo base completo.
+El modelo es un adaptador LoRA sobre google/madlad400-3b-mt, un transformer encoder-decoder de la familia T5 con 3B parámetros, preentrenado de forma multilingüe sobre aproximadamente 400 idiomas. El adaptador modifica los pesos del modelo base para especializarlo en el par bretón/gallo-francés, sin reentrenar la totalidad de los 3B parámetros. La model card menciona el uso de un corpus propio denominado Mega-Corpus v6, con 590.449 filas, y un mecanismo de auditoría de fuga de datos (LeakageFirewall) que verifica que las frases de evaluación no aparezcan en el conjunto de entrenamiento.
 
-El autor menciona un corpus de entrenamiento denominado Mega-Corpus v6, con 590.449 filas, y afirma haber aplicado un filtro de fuga de datos (LeakageFirewall) para garantizar que los conjuntos de evaluación no solapen con el entrenamiento. No se detalla en la información disponible la composición exacta del corpus, el número de tokens de entrenamiento, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones de decodificación o atención más allá de las propias del modelo base T5.
+No se especifican en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card sí destaca la evaluación con fuga cero sobre las suites BrezhBench v1 y BOUQuET, y menciona variantes posteriores (Troer Max v0.4 y v0.5) con configuraciones de 48 capas y TEaR-v2, pero esos detalles corresponden a otros modelos de la familia, no a esta versión v0.2.
 
 ## Capacidades
 
-- Traducción automática bidireccional entre bretón y francés, y entre gallo y francés.
-- Cobertura de la ortografía estándar peurunvan y de la variante dialectal gwenedeg (vannetais).
-- Manejo de mutaciones consonánticas y sintaxis del bretón, con una puntuación declarada de fidelidad gramatical simbólica del 99,17.
-- Traducción de terminología y topónimos (chrF++ de 65,76 en esa categoría según el autor).
-- Procesamiento de registros orales y radiofónicos en la variante KLT, aunque con rendimiento notablemente inferior (chrF++ de 35,91).
-- Traducción de textos del dominio cotidiano, conversacional, instructivo y de redes sociales, según la evaluación sobre BOUQuET.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, visión ni audio.
+- Traducción automática bidireccional bretón-francés y gallo-francés.
+- Cobertura de variantes dialectales del bretón: peurunvan (estándar), gwenedeg/vannetais y registro oral/radio (KLT).
+- Manejo de mutaciones consonánticas y sintaxis del bretón, con una puntuación declarada de fidelidad gramatical simbólica del 99,17 %.
+- Traducción de terminología especializada y topónimos.
+- Traducción de texto en ocho dominios reales según la evaluación BOUQuET: conversación, instrucciones, redes sociales, web, narración, reflexión y comentarios.
+- No se documentan capacidades de tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Localización de sitios web institucionales bilingües: traducción de contenido administrativo y cultural del francés al bretón estándar (peurunvan), donde el modelo alcanza su mejor chrF++ declarado (63,2).
-- Traducción de documentación y señalética para colectividades bretonas: el soporte de terminología y topónimos (chrF++ de 65,76) lo hace adecuado para nombres de lugares y vocabulario especializado.
-- Preservación y accesibilidad de patrimonio oral: transcripción y traducción de entrevistas radiofónicas en KLT, asumiendo una calidad menor (chrF++ de 35,91) que requiere revisión humana.
-- Atención al ciudadano en bretón: integración en formularios o chatbots que traduzcan consultas en francés a bretón y viceversa, con el modelo desplegado en local para evitar dependencias de servicios en la nube que no cubren la lengua.
-- Traducción de contenido para redes sociales y comunidades locales: el modelo rinde de forma razonable en dominios conversacionales y de comentarios según la evaluación BOUQuET.
-- Investigación lingüística sobre el gallo: única opción open source declarada con cobertura de gallo (chrF++ de 35,83), útil para estudios comparativos y para generar corpus paralelos preliminares.
-- Despliegue en infraestructura propia: al ser un adaptador sobre un T5 de 3B con licencia Apache 2.0, puede ejecutarse en servidores con una sola GPU para pipelines de traducción por lotes sin coste por token.
+- Traducción de documentación oficial y administrativa al bretón: el modelo cubre el estándar peurunvan con chrF++ de 63,2, adecuado para producir borradores que un revisor humano valide antes de su publicación.
+- Localización de sitios web y aplicaciones al bretón y al gallo: al ejecutarse en local sobre un modelo de 3B, permite procesar grandes volúmenes de cadenas sin enviar contenido a servicios en la nube.
+- Subtitulado y transcripción de radio en bretón oral: la pista de evaluación "Oral Radio / KLT" (chrF++ 35,91) indica que puede asistir en la traducción de registros orales, aunque con calidad inferior a la del texto estándar.
+- Preservación y estudio del gallo: es una de las pocas opciones abiertas con cobertura de gallo (chrF++ 35,83), útil para proyectos de documentación lingüística de la Haute-Bretagne.
+- Traducción de contenido comunitario y redes sociales: la evaluación BOUQuET incluye dominios de conversación y comentarios, por lo que encaja en moderación o adaptación de contenido generado por usuarios.
+- Investigación en traducción de lenguas de bajos recursos: al ser un adaptador LoRA Apache 2.0 sobre un modelo base abierto, sirve como punto de partida reproducible para experimentos de ajuste fino y comparación de metodologías.
+- Integración en herramientas de escritura para hablantes de bretón: el tamaño de 3B permite desplegarlo en una GPU de consumo y ofrecer traducción asistida en tiempo casi real dentro de un editor.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente). Conjunto BrezhBench v1 (48 ítems, 6 pistas):
+Resultados declarados por el autor (no verificados de forma independiente) en la suite BrezhBench v1, con 48 ítems y seis pistas:
 
 | Metrica | Valor |
 |---|---|
-| chrF++ global (48 ítems) | 50,02 |
-| BLEU global (48 ítems) | 27,21 |
+| chrF++ global (6 pistas, 48 ítems) | 50,02 |
+| BLEU global (6 pistas, 48 ítems) | 27,21 |
 | Fidelidad gramatical simbólica | 99,17 |
 | chrF++ solo bretón (40 ítems) | 52,60 |
 | chrF++ peurunvan (estándar) | 63,20 |
@@ -66,9 +61,9 @@ Resultados declarados por el autor (no verificados de forma independiente). Conj
 | chrF++ oral/radio (KLT) | 35,91 |
 | chrF++ vannetais (gwenedeg) | 27,80 |
 | chrF++ terminología y topónimos | 65,76 |
-| chrF++ gallo | 35,83 |
+| chrF++ gallo (Haute-Bretagne) | 35,83 |
 
-Conjunto Meta/Mozilla BOUQuET (bre_Latn ↔ fra_Latn, test-200, 8 dominios):
+Evaluación externa en Meta/Mozilla BOUQuET (bre_Latn ↔ fra_Latn, subconjunto de 200 frases, ocho dominios, sin solapamiento con entrenamiento):
 
 | Metrica | Valor |
 |---|---|
@@ -77,50 +72,50 @@ Conjunto Meta/Mozilla BOUQuET (bre_Latn ↔ fra_Latn, test-200, 8 dominios):
 | chrF++ BR → FR | 44,55 |
 | chrF++ FR → BR | 35,73 |
 
-Comparativa declarada por el autor en BrezhBench v1 (chrF++ global / solo bretón):
+Comparativa del autor en BrezhBench v1 (chrF++ global sobre 48 ítems):
 
-| Solución | Global 48 | Bretón 40 |
-|---|---|---|
-| Synapsr Troer Max v4 | 63,73 | 68,74 |
-| Synapsr Troer Max v5 | 59,42 | 63,30 |
-| Portail OPAB (2026) | 54,29 | 62,11 |
-| Google Translate | 50,09 | 57,30 |
-| Troer Pro v2 (este modelo) | 50,02 | 52,60 |
-| Troer Mini v2 (484M) | 48,44 | 52,46 |
-| lgrobol M2M-100 418M | 30,08 | 31,61 |
-| TranslateGemma-12B (base) | 30,02 | 30,31 |
-| Google MADLAD-400 3B | 26,73 | 26,65 |
-| Apertium | 12,63 | 14,71 |
+| Solucion | Global 48 | Breton 40 | Gallo |
+|---|---:|---:|---:|
+| Synapsr Troer Max v0.4 | 63,73 | 68,74 | 36,4 |
+| Portail OPAB (ed. 2026) | 54,29 | 62,11 | N/A |
+| Google Translate | 50,09 | 57,30 | N/A |
+| Synapsr Troer Pro v0.2 (este modelo) | 50,02 | 52,60 | 35,8 |
+| Synapsr Troer Mini v0.2 (484M) | 48,44 | 52,46 | 26,5 |
+| lgrobol M2M-100 418M | 30,08 | 31,61 | N/A |
+| TranslateGemma-12B (base) | 30,02 | 30,31 | 28,4 |
+| Google MADLAD-400 3B | 26,73 | 26,65 | N/A |
+| Apertium | 12,63 | 14,71 | N/A |
 
 ## Requisitos de hardware
 
-- El adaptador pesa 0,4 GB, pero la inferencia requiere cargar el modelo base MADLAD-400 3B completo.
-- VRAM estimada: en fp16, aproximadamente 6-7 GB para los pesos del modelo base más memoria para activaciones; en int8, alrededor de 3-4 GB; en int4, en torno a 2 GB.
-- Cabe en GPU de consumo: una RTX 3060 de 12 GB o una RTX 4090 de 24 GB pueden ejecutar el modelo en fp16 sin problema.
-- GPU profesionales recomendadas para producción: A100, H100 o L4 para mayor throughput en lotes.
-- Opciones de despliegue: al ser un adaptador PEFT sobre T5, puede servirse con la librería transformers (cargando base y adaptador), con TGI o con vLLM si se fusiona el adaptador en los pesos; llama.cpp y Ollama requerirían convertir el modelo fusionado a GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- El adaptador ocupa 0,4 GB, pero la inferencia requiere cargar el modelo base MADLAD-400 3B completo.
+- En precisión fp16, el modelo base necesita aproximadamente 6 GB de VRAM, más el espacio para activaciones y caché; en cuantización de 8 bits baja a unos 3-4 GB y en 4 bits a unos 2 GB, aunque estas cifras son estimaciones y no aparecen en la información proporcionada.
+- Cabe en GPUs de consumo como la RTX 3060 de 12 GB, la RTX 4070 o la RTX 4090; para despliegues de mayor volumen se recomienda A100 o H100.
+- Opciones de despliegue: transformers con PEFT para cargar el adaptador, y runtimes de inferencia compatibles con modelos T5 (por ejemplo TGI o vLLM); llama.cpp y Ollama no están confirmados para este adaptador en la información disponible.
+- No se publican datos de latencia ni de throughput en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | chrF++ global (BrezhBench 48) | Licencia | Cobertura gallo |
+| Modelo | Parametros | Cobertura | chrF++ global (BrezhBench 48) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Troer Pro v2 | 3B (LoRA) | No disponible | 50,02 | Apache 2.0 | Sí |
-| Google MADLAD-400 3B | 3B | No disponible | 26,73 | Apache 2.0 | No |
-| lgrobol M2M-100 418M | 418M | No disponible | 30,08 | No disponible | No |
-| Troer Mini v2 | 484M | No disponible | 48,44 | MIT | Sí |
-| Google Translate | Propietario | No disponible | 50,09 | Propietario | No |
+| Troer Pro v0.2 | 3B (LoRA) | br, gwenedeg, gallo ↔ fr | 50,02 | Apache 2.0 | Pesos abiertos en HF |
+| Troer Mini v0.2 | 484M | br, gallo ↔ fr | 48,44 | MIT | Pesos abiertos en HF |
+| Google MADLAD-400 3B (base) | 3B | multilingüe, sin gallo | 26,73 | Apache 2.0 | Pesos abiertos |
+| lgrobol M2M-100 418M | 418M | solo BR → FR | 30,08 | Abierta | Pesos abiertos en HF |
+| Google Translate | No disponible | br, sin gallo | 50,09 | Propietaria | Solo API en la nube |
+
+Frente a su modelo base, el ajuste LoRA multiplica por casi dos el chrF++ en bretón. Frente a Google Translate queda prácticamente empatado en la métrica global, pero añade gallo, variantes dialectales y ejecución local. Troer Mini v0.2 es la alternativa ligera de la misma familia para CPU o móvil, con menor cobertura del gallo.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks proceden del propio autor, con conjuntos pequeños (48 y 200 frases) y marcados como no verificados; deben tomarse como indicativos.
-- El rendimiento en vannetais (gwenedeg) es bajo (chrF++ de 27,8) y en gallo moderado-bajo (35,83), por lo que la calidad en esas variantes requiere revisión humana.
-- El registro oral y radiofónico en KLT obtiene chrF++ de 35,91, claramente inferior al texto estándar.
-- No se documentan sesgos específicos, pero al derivar de un modelo preentrenado con datos web masivos puede heredar sesgos de ese corpus.
-- Riesgo de alucinación y de traducciones fluentes pero inexactas, especialmente en dominios no representados en el corpus de ajuste.
-- La longitud de contexto no está documentada; textos largos pueden requerir segmentación.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base MADLAD-400 antes de un uso comercial a gran escala.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Los benchmarks son declarados por el autor y figuran como no verificados; conviene tratarlos con cautela hasta que exista una evaluación independiente.
+- El rendimiento en vannetais (chrF++ 27,8) y en gallo (35,83) es notablemente inferior al del bretón estándar (63,2), por lo que estos registros requieren revisión humana.
+- El registro oral y radio (35,91) también presenta una calidad claramente inferior al texto escrito estándar.
+- Riesgo de alucinación y de traducciones gramaticalmente plausibles pero semánticamente incorrectas, especialmente en terminología muy específica o en frases ambiguas.
+- El modelo solo cubre bretón, gallo y francés; no debe esperarse calidad en otros pares lingüísticos.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, el adaptador depende del modelo base MADLAD-400 3B, cuya licencia también debe respetarse.
+- No se documentan sesgos específicos ni limitaciones de longitud de contexto en la información disponible.
+- La fecha de creación del repositorio (2026) y el bajo número de descargas (20) sugieren un proyecto reciente y poco contrastado por la comunidad.
 
 ## Enlaces
 
@@ -128,5 +123,6 @@ Comparativa declarada por el autor en BrezhBench v1 (chrF++ global / solo bretó
 - Modelo base: https://huggingface.co/google/madlad400-3b-mt
 - Dataset de evaluación BOUQuET: https://huggingface.co/datasets/facebook/bouquet
 - Perfil del autor: https://huggingface.co/Synapsr
-- Repositorio de evaluación del autor: eval/benchmark_competitors_48.json y eval/benchmark_bouquet_200.json (referenciados en la model card, no enlazados de forma directa en la información disponible)
-- Portal OPAB citado como referencia: niverel.brezhoneg.bzh
+- Repositorio de evaluación citado en la model card: eval/benchmark_competitors_48.json y eval/benchmark_bouquet_200.json (dentro del repositorio del modelo)
+- Portal OPAB (herramienta comparada): https://niverel.brezhoneg.bzh
+- Adaptador M2M-100 comparado: https://huggingface.co/lgrobol/m2m100_418M_br_fr

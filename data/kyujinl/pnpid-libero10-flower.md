@@ -2,90 +2,89 @@
 
 ## Resumen
 
-PnPID FLOWER LIBERO-10 checkpoints es un conjunto de pesos para modelos de tipo VLA (vision-language-action) orientados a robótica, publicados por el usuario KyujinL en Hugging Face. El repositorio contiene checkpoints FLOWER afinados sobre el benchmark LIBERO-10, partiendo de los pesos preentrenados `mbreuss/flower_vla_pret` (concretamente el fichero `360000_model_weights.pt`). Se distribuyen dos variantes: `vanilla`, que corresponde al modelo FLOWER original con `model.use_aux_loss=false`, y `ours`, que incorpora una pérdida auxiliar de dinámica inversa con `model.use_aux_loss=true`.
+PnPID FLOWER LIBERO-10 checkpoints es una coleccion de puntos de control de un modelo de vision-lenguaje-accion (VLA) para robotica, publicada por el usuario KyujinL en Hugging Face. El modelo parte del checkpoint preentrenado `mbreuss/flower_vla_pret` (FLOWER VLA) y se afina sobre el benchmark LIBERO-10, un conjunto de tareas de manipulacion robotica con instrucciones en lenguaje natural. El repositorio contiene tanto la variante "vanilla" (FLOWER original) como una variante "ours" que incorpora una perdida auxiliar de dinamica inversa.
 
-El problema que aborda es el control de políticas visomotoras en tareas de manipulación de horizonte largo, evaluadas en el benchmark LIBERO-10 con 50 ensayos por tarea. La relevancia actual es acotada: se trata de un artefacto de investigación reproducible (checkpoints más configuración Hydra) más que de un modelo listo para producción. El único resultado publicado en la model card corresponde a `vanilla/seed42/step30k/` con una tasa de éxito de 0,880 durante el entrenamiento.
+La relevancia de esta publicacion es acotada y experimental: se trata de un artefacto de investigacion asociado al proyecto PnPID, no de un modelo de proposito general. El tamano del repositorio (15,8 GB) corresponde a los pesos completos en formato de checkpoint de PyTorch Lightning, no a un modelo de lenguaje de gran escala. No se dispone de informacion sobre la arquitectura interna, el numero de parametros ni la composicion del dataset de entrenamiento mas alla de lo indicado en la model card.
 
-El tamaño del repositorio es de 7,8 GB, lo que es coherente con un transformer VLA de escala media que incluye pesos del modelo y pesos EMA. No se especifican en la información disponible el número de parámetros, la longitud de contexto ni los idiomas soportados.
+El modelo resuelve el problema de control robotico guiado por instrucciones en el entorno LIBERO-10. Su interes reside en la comparacion entre la variante vanilla y la variante con perdida auxiliar de dinamica inversa, que constituye la contribucion metodologica del trabajo. No obstante, la informacion publicada es muy limitada y no permite evaluar el modelo fuera de su contexto de evaluacion original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-language-action) basada en FLOWER; detalles internos no disponibles |
+| Arquitectura | VLA (vision-lenguaje-accion) FLOWER; detalles internos no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en `model.ckpt`, formato Lightning) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | checkpoint de PyTorch Lightning (`model.ckpt`) con pesos EMA en `callbacks.EMA.ema_weights`; configuración Hydra en `.hydra/` |
+| Formato de pesos | checkpoint de PyTorch Lightning (`model.ckpt`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura concreta no se detalla en la información disponible más allá de que se trata de un modelo VLA denominado FLOWER, con un flag `model.use_aux_loss` que activa o desactiva una pérdida auxiliar de dinámica inversa. La variante `ours` emplea esa pérdida auxiliar, mientras que `vanilla` no la usa. El punto de partida es el checkpoint preentrenado `mbreuss/flower_vla_pret` (`360000_model_weights.pt`), sobre el que se realiza un ajuste fino específico para LIBERO-10.
+El modelo es un VLA basado en FLOWER, un framework de vision-lenguaje-accion para robotica. El punto de partida es el checkpoint preentrenado `mbreuss/flower_vla_pret` (concretamente `360000_model_weights.pt`). El ajuste fino se realiza sobre LIBERO-10, un benchmark de manipulacion robotica con diez tareas descritas mediante instrucciones en lenguaje natural.
 
-El entrenamiento se ejecutó con 4 GPUs, batch de 4 por GPU y acumulación de gradiente de 2, resultando en un batch global de 32, durante 30 000 pasos de optimizador (30 épocas × 1000 pasos). Se aplicó EMA con decay 0,999 y el cargador de evaluación utiliza los pesos EMA. Los checkpoints publicados eliminan `optimizer_states` pero conservan los pesos del modelo y los pesos EMA idénticos al checkpoint original. Cada carpeta incluye la configuración Hydra completa de la ejecución (`config.yaml`, `hydra.yaml`, `overrides.yaml`), lo que permite reproducir la evaluación.
+El entrenamiento se ejecuto con 4 GPUs, tamano de lote 4 por GPU y acumulacion de gradientes de 2, lo que da un lote global de 32, durante 30.000 pasos del optimizador (30 epocas de 1.000 pasos), con decaimiento EMA de 0,999. La innovacion metodologica declarada es la incorporacion de una perdida auxiliar de dinamica inversa en la variante "ours" (`model.use_aux_loss=true`), frente a la variante "vanilla" que emplea el modelo original sin dicha perdida (`model.use_aux_loss=false`). No se detalla la composicion del dataset de entrenamiento, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Control visomotor para manipulación robótica: genera acciones a partir de observaciones visuales e instrucciones, evaluado en tareas de LIBERO-10.
-- Ejecución de políticas de horizonte largo: el benchmark LIBERO-10 agrupa tareas de manipulación de varios pasos.
-- Ajuste fino reproducible: los checkpoints incluyen la configuración Hydra de la ejecución de entrenamiento.
-- Variante con pérdida auxiliar de dinámica inversa (`ours`) frente a la variante base (`vanilla`).
-- Soporte de tool calling: no disponible.
-- Soporte de agentes multi-paso en el sentido de LLM: no disponible.
-- Capacidades multilingües: no disponibles.
-- Modo thinking, visión general o audio: no disponibles.
+- Control robotico guiado por instrucciones en lenguaje natural en el entorno LIBERO-10.
+- Percepcion visual y mapeo a acciones motoras (paradigma vision-lenguaje-accion).
+- Variante con perdida auxiliar de dinamica inversa para mejorar la representacion de la dinamica del entorno.
+- Evaluacion estandarizada mediante el script `flower/evaluation/flower_eval_libero.py`.
+- No se documentan capacidades de generacion de texto general, codigo, matematicas, tool calling, agentes ni multimodalidad fuera del ambito robotico.
+- Soporte multilingue: no disponible.
 
 ## Casos de uso
 
-- Investigación en políticas VLA: reproducir los resultados de LIBERO-10 con el checkpoint `vanilla/seed42/step30k/` usando el script `flower/evaluation/flower_eval_libero.py` y la configuración Hydra incluida, lo que permite comparar de forma controlada frente a otras políticas.
-- Estudio de pérdidas auxiliares en robótica: comparar la variante `ours` (con pérdida de dinámica inversa) frente a `vanilla` para medir el impacto de la señal auxiliar en la tasa de éxito.
-- Evaluación estandarizada de manipulación: ejecutar el benchmark LIBERO-10 con 50 ensayos por tarea para obtener métricas comparables entre checkpoints.
-- Reproducibilidad de experimentos: el repositorio conserva la configuración exacta de entrenamiento (batch global 32, 30 000 pasos, EMA 0,999), lo que facilita replicar el pipeline en 4 GPUs.
-- Base para ajuste fino adicional: partir de estos checkpoints afinados en LIBERO-10 para adaptarlos a nuevos conjuntos de tareas de manipulación.
-- Docencia y formación en VLA: usar el par de checkpoints y la configuración Hydra como material didáctico para ilustrar el flujo completo de entrenamiento y evaluación de una política visomotora.
+- Investigacion en manipulacion robotica: el checkpoint permite reproducir los resultados de LIBERO-10 y comparar la variante vanilla con la variante con perdida auxiliar de dinamica inversa en un entorno controlado.
+- Evaluacion de perdidas auxiliares en VLA: sirve como linea base para estudiar si la dinamica inversa mejora la tasa de exito en tareas de manipulacion, gracias a los checkpoints emparejados por semilla y paso.
+- Reproducibilidad de experimentos: la inclusion de la carpeta `.hydra/` con `config.yaml`, `hydra.yaml` y `overrides.yaml` permite reconstruir la configuracion exacta del entrenamiento.
+- Desarrollo de pipelines de evaluacion robotica: el comando de evaluacion documentado facilita integrar el modelo en flujos automatizados de validacion con MuJoCo y EGL.
+- Estudio de estabilidad del entrenamiento: el uso de EMA (decaimiento 0,999) y la publicacion de pesos EMA permite analizar el efecto de la media movil en el rendimiento final.
+- Base para ajuste fino en otras tareas LIBERO: el checkpoint puede servir de inicializacion para experimentos en otros conjuntos de tareas del benchmark, aunque esto no esta documentado por el autor.
 
 ## Benchmarks y rendimiento
 
-| Checkpoint | Benchmark | Ensayos por tarea | Tasa de éxito |
+| Modelo / variante | Benchmark | Tasa de exito | Configuracion |
 |---|---|---|---|
-| `vanilla/seed42/step30k/` | LIBERO-10 | 50 | 0,880 |
+| `vanilla/seed42/step30k` | LIBERO-10 | 0,880 | 50 ensayos por tarea, durante entrenamiento |
 
-No se han publicado en la información disponible resultados para la variante `ours` ni para otras semillas o pasos. Tampoco se aportan métricas de MMLU, HumanEval, GSM8K ni de otros benchmarks de lenguaje, que no aplican a este tipo de modelo.
+No se han publicado resultados de benchmarks para la variante "ours" ni comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (7,8 GB) incluye pesos del modelo y pesos EMA, por lo que la huella en memoria podría situarse en ese orden, pero no se confirma.
-- GPU recomendadas: no disponibles de forma explícita; el entrenamiento se realizó con 4 GPUs y la evaluación del ejemplo se lanza con `CUDA_VISIBLE_DEVICES=0`, lo que sugiere que la inferencia cabe en una sola GPU.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: evaluación mediante el repositorio PnPID_flower con `flower/evaluation/flower_eval_libero.py`, que requiere MuJoCo (`MUJOCO_GL=egl`) y `OMP_NUM_THREADS`/`MKL_NUM_THREADS` ajustados. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 15,8 GB en pesos completos, lo que sugiere requisitos de GPU de gama alta para cargar el checkpoint sin cuantizar.
+- GPU recomendadas: no disponible de forma explicita; el entrenamiento se realizo con 4 GPUs (modelo no especificado).
+- Compatibilidad con GPU de consumo: no confirmada; el tamano del checkpoint hace improbable su ejecucion en GPUs de consumo sin cuantizacion, pero no se aportan datos.
+- Opciones de despliegue: evaluacion mediante el script `flower_eval_libero.py` del repositorio PnPID_flower, con MuJoCo (`MUJOCO_GL=egl`) y PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrenamiento | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PnPID FLOWER LIBERO-10 (`vanilla`) | VLA para robótica | Ajuste fino sobre `mbreuss/flower_vla_pret`, 30 000 pasos, 4 GPUs | no disponible | no disponible | Hugging Face, 7,8 GB |
-| FLOWER (`mbreuss/flower_vla_pret`) | VLA preentrenado | Preentrenamiento base | no disponible | no disponible | Pesos referenciados como punto de partida |
-| Flower Model 0.1.0 | Herramientas y modelos para IA colaborativa | no disponible | no disponible | no disponible | Documentación en flower.ai |
+| PnPID FLOWER LIBERO-10 (vanilla) | no disponible | no disponible | 0,880 en LIBERO-10 | no disponible | Hugging Face |
+| FLOWER VLA preentrenado (`mbreuss/flower_vla_pret`) | no disponible | no disponible | no disponible | no disponible | Hugging Face (referenciado) |
+| Alternativas VLA para LIBERO (p. ej. OpenVLA, pi0) | no disponibles en esta ficha | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada.
+No se dispone de datos suficientes para una comparativa rigurosa con otros modelos VLA; la informacion proporcionada solo cubre el modelo objeto de la ficha y su checkpoint de partida.
 
 ## Limitaciones y advertencias
 
-- Solo se publica un resultado de evaluación (`vanilla/seed42/step30k/`, tasa de éxito 0,880) y únicamente durante el entrenamiento; no hay resultados independientes para la variante `ours`.
-- No se especifica la licencia, lo que impide determinar si el uso comercial está permitido.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas; al tratarse de un modelo de robótica, estos conceptos no aplican directamente, pero tampoco se aporta información sobre sesgos en los datos de entrenamiento.
-- La evaluación depende de un repositorio externo (PnPID_flower) y de variables de entorno concretas (`MUJOCO_GL=egl`, hilos de OpenMP/MKL), lo que añade fricción a la reproducibilidad.
-- La carpeta `.hydra/` es oculta y el cargador de evaluación la necesita; si no se descarga correctamente, la evaluación falla.
-- El checkpoint elimina `optimizer_states`, por lo que no sirve para reanudar el entrenamiento tal cual.
-- No hay garantías de generalización fuera de LIBERO-10 ni de transferencia al mundo real.
+- Informacion muy limitada: no se documentan parametros, contexto, licencia ni idiomas, lo que impide evaluar el modelo para uso en produccion.
+- Licencia no disponible: no puede confirmarse el uso comercial ni la redistribucion de los pesos.
+- Ambito restringido: el modelo esta disenado y evaluado exclusivamente para LIBERO-10; no se garantiza su generalizacion a otras tareas o entornos roboticos.
+- Resultados solo para la variante vanilla: la variante "ours" (con perdida auxiliar) no presenta tasa de exito publicada en la model card.
+- Tasa de exito medida durante el entrenamiento: el 0,880 corresponde a la evaluacion durante el entrenamiento, no a una evaluacion independiente posterior.
+- Riesgo de sobreajuste al benchmark: al afinarse sobre LIBERO-10, el rendimiento puede no transferirse a escenarios reales.
+- Dependencia de herramientas especificas: la evaluacion requiere el repositorio PnPID_flower, MuJoCo y configuracion Hydra, lo que anade complejidad de reproduccion.
+- Sin datos sobre sesgos, alucinacion o comportamiento fuera de distribucion en entornos fisicos.
+- El repositorio incluye una carpeta oculta `.hydra/` que debe verificarse tras la descarga; su ausencia impide la evaluacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/KyujinL/pnpid-libero10-flower
-- Checkpoint de partida: `mbreuss/flower_vla_pret` (referenciado en la model card; no se incluye URL directa en la información disponible)
-- Documentación de Flower Model: https://flower.ai/docs/model/
-- Repositorio PnPID_flower: referenciado en la model card como raíz desde la que se lanza la evaluación; no se incluye URL directa en la información disponible.
+- Checkpoint de partida: https://huggingface.co/mbreuss/flower_vla_pret
+- Repositorio de evaluacion: PnPID_flower (referenciado en la model card; URL no disponible)

@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-W4A16-FP8PLE",
   "created_at": "2026-12-09T00:12:55.000Z",
-  "updated_at": "2026-12-10T06:47:48.000Z",
+  "updated_at": "2026-12-11T01:43:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -37,8 +37,8 @@
     "image-text-to-text",
     "en",
     "zh",
-    "base_model:master-is-six/Qwen4-35B-A3B-RP-Uncensored",
-    "base_model:quantized:master-is-six/Qwen4-35B-A3B-RP-Uncensored",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
     "license:apache-2.0",
     "region:us"
   ],
@@ -50,7 +50,7 @@
   "storage_bytes": 45721813548,
   "storage_human": "45.7 GB",
   "context_length": null,
-  "base_model": "master-is-six/Qwen4-35B-A3B-RP-Uncensored",
+  "base_model": "Qwen/Qwen4-35B-A3B, master-is-six/Qwen4-35B-A3B-RP-Uncensored",
   "formats": [
     "safetensors"
   ],

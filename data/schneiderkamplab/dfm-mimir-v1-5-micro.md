@@ -2,89 +2,111 @@
 
 ## Resumen
 
-DFM-Mimir-v1.5-Micro es un modelo de lenguaje de tipo decoder-only publicado por schneiderkamplab bajo la arquitectura Mimir2ForCausalLM. Con 311.428.096 parametros totales, se posiciona en la categoria de modelos "micro" orientados a generacion de texto y conversacion. El checkpoint final fue entrenado durante tres epochs sobre la mezcla DFM15 danes-ingles, alcanzando el paso de optimizador 1.139.963, y la exportacion de inferencia utiliza pesos promediados por media movil exponencial (EMA).
+DFM-Mimir-v1.5-Micro es un modelo de lenguaje de tipo causal publicado por schneiderkamplab bajo el identificador `schneiderkamplab/DFM-Mimir-v1.5-Micro`. Se presenta como el checkpoint final de la variante "Micro" de la familia Mimir v1.5, entrenado durante tres épocas sobre una mezcla danesa-inglesa denominada DFM15. El modelo emplea la arquitectura `Mimir2ForCausalLM` y un tokenizador de 65.536 entradas, con un total de 311.428.096 parámetros según los pesos en safetensors. La exportación de inferencia utiliza pesos promediados por media móvil exponencial (EMA).
 
-El modelo emplea un tokenizer de 65.536 entradas y se distribuye en formato safetensors compatible con la libreria transformers, lo que facilita su integracion en pipelines estandar de Hugging Face. Su tamano reducido lo hace candidato a despliegues en hardware modesto, aunque la informacion publica disponible es muy limitada: no se detallan la licencia, los idiomas oficialmente soportados ni resultados de evaluacion.
+La relevancia del modelo radica en su enfoque en tareas danesas e inglesas y en la publicación de un archivo de evaluaciones por checkpoint con 23 de 25 pasos documentados, lo que facilita el análisis de la evolución del entrenamiento. Los resultados reportados incluyen puntuaciones en BoolQ, Winogrande, GSM8K, HumanEval, GEC-DaLA y PIQA-da, así como una métrica agregada "semantic-v1" que alcanza 51,42 en el paso 1.139.963. El autor advierte que parte de las tareas de evaluación presentan solapamiento con el corpus de entrenamiento DFM15, por lo que las cifras deben interpretarse con cautela.
 
-La relevancia de esta ficha radica en documentar de forma rigurosa lo poco que se sabe y senalar explicitamente los vacios de informacion, de modo que desarrolladores e investigadores puedan decidir con criterio si merece la pena evaluar el modelo en sus propios entornos.
+El modelo se distribuye en formato transformers con pesos safetensors y está etiquetado como compatible con endpoints y orientado a generación de texto conversacional. No se especifican licencia ni idiomas en los metadatos de Hugging Face, y el tamaño del repositorio (140,2 GB) es notablemente superior al de los pesos del modelo, probablemente por los artefactos de evaluación y checkpoints intermedios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mimir2ForCausalLM (decoder-only, transformers) |
+| Arquitectura | Mimir2ForCausalLM (transformer causal) |
 | Parametros totales | 311.428.096 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo en safetensors; no se publican variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible oficialmente; el entrenamiento uso una mezcla danes-ingles (DFM15) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | danes e ingles (segun la mezcla DFM15); no confirmado en metadatos |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tokenizer | 65.536 entradas |
-| Pasos de optimizador | 1.139.963 |
-| Epochs de entrenamiento | 3 |
-| Pesos de inferencia | media movil exponencial (EMA) |
-| Tamano del repo | 13,1 GB |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer decoder-only identificada como Mimir2ForCausalLM, implementada sobre la libreria transformers. No se especifican en la informacion disponible detalles sobre el numero de capas, dimensiones ocultas, mecanismos de atencion (por ejemplo, atencion lineal o decodificacion especulativa) ni sobre posibles innovaciones arquitectonicas adicionales.
+El modelo sigue la arquitectura `Mimir2ForCausalLM`, un transformer causal de 311 millones de parámetros con un tokenizador de 65.536 entradas. El checkpoint final se entrenó durante tres épocas sobre la mezcla DFM15, que combina datos en danés e inglés, y el último paso de optimizador registrado es 1.139.963. La exportación para inferencia emplea pesos EMA, una técnica habitual para estabilizar la calidad del modelo final promediando parámetros a lo largo del entrenamiento.
 
-El entrenamiento se realizo durante tres epochs sobre la mezcla DFM15 danes-ingles, con un total de 1.139.963 pasos de optimizador. La exportacion de inferencia emplea pesos EMA, una tecnica habitual para estabilizar la calidad del modelo final. No se documentan en la informacion proporcionada el volumen total de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron fases de RLHF, DPO u otras tecnicas de alineacion.
+El autor publica un archivo de evaluaciones por checkpoint con 23 de 25 pasos documentados, incluyendo revisiones de pesos y de reanudación, puntuaciones de benchmarks y registros numéricos descargables. La métrica agregada semantic-v1 pasa de 27,86 en el paso 50.000 a 51,42 en el paso 1.139.963, lo que refleja una mejora sostenida a lo largo del entrenamiento. No se detallan en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el marco de transformers.
-- Orientacion conversacional segun los tags del repositorio (conversational).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Capacidad multilingue potencial limitada a danes e ingles por la mezcla de entrenamiento; no confirmada oficialmente.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de vision, audio o modo thinking: no disponible.
+- Generación de texto causal y conversacional, según la etiqueta `text-generation` y `conversational`.
+- Razonamiento y respuesta a preguntas de sentido común (evaluado en BoolQ y Winogrande).
+- Razonamiento matemático (evaluado en GSM8K).
+- Generación de código (evaluado en HumanEval).
+- Corrección gramatical en danés (evaluado en GEC-DaLA).
+- Inferencia de sentido común en danés (evaluado en PIQA-da).
+- Soporte bilingüe danés-inglés según la mezcla de entrenamiento DFM15.
+- Compatibilidad declarada con endpoints (`endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente o razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales: con 311 millones de parametros, el modelo puede ejecutarse en entornos de desarrollo sin GPU dedicada, lo que permite iterar sobre prompts y flujos conversacionales antes de escalar a modelos mayores.
-- Experimentacion academica en PLN danes e ingles: la mezcla DFM15 lo hace adecuado como linea base para investigacion sobre modelos pequenos en estos idiomas, siempre que se valide su calidad con evaluaciones propias.
-- Generacion de texto en aplicaciones de bajo coste: su tamano permite desplegarlo en CPU o GPU de gama de entrada para tareas de completado de texto no criticas.
-- Filtrado y clasificacion de texto mediante generacion condicionada: puede emplearse en pipelines de preprocesado donde se requiera un modelo ligero que genere etiquetas o resumenes breves.
-- Educacion y demostraciones: util como ejemplo didactico de un modelo decoder-only con tokenizer de 65.536 entradas y pesos EMA para ilustrar el ciclo completo de entrenamiento y exportacion.
-- Evaluacion comparativa de tokenizers y arquitecturas: su configuracion concreta permite estudiar el impacto del vocabulario y del promediado EMA en modelos de escala micro.
+- Generación de texto conversacional en danés e inglés: el modelo puede emplearse en asistentes de chat de dominio general para estos dos idiomas, aprovechando su entrenamiento en la mezcla DFM15 y su formato de pesos listo para transformers.
+- Respuesta a preguntas de comprensión lectora: con una puntuación de 84,92 en BoolQ, es adecuado para sistemas de pregunta-respuesta sobre pasajes cortos en inglés.
+- Razonamiento de sentido común: su rendimiento en Winogrande (63,93) permite usarlo en tareas de resolución de ambigüedades y elección entre alternativas.
+- Problemas matemáticos de primaria y secundaria: con 79,68 en GSM8K, puede integrarse en tutores automáticos o asistentes educativos que resuelvan problemas aritméticos paso a paso.
+- Generación y asistencia de código: con 46,34 de tasa de paso en HumanEval, es viable para autocompletado o generación de fragmentos en entornos de desarrollo con supervisión humana.
+- Corrección gramatical en danés: aunque GEC-DaLA reporta 0,00 en exact match, la tarea está contemplada en la evaluación; conviene validar su utilidad real antes de desplegarlo en producción para esta función.
+- Investigación sobre dinámica de entrenamiento: el archivo de evaluaciones por checkpoint (23 de 25 pasos) lo convierte en un recurso útil para estudiar la evolución de métricas durante el preentrenamiento y el ajuste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados por el autor (porcentajes). Las referencias externas corresponden a ejecuciones registradas en HRM-test; Gemma usa configuración sin thinking. Los protocolos de prompting, número de ejemplos y presupuestos de decodificación pueden diferir entre ejecuciones.
+
+| Modelo y checkpoint | BoolQ | Winogrande | GSM8K | HumanEval | GEC-DaLA | PIQA-da |
+|---|---:|---:|---:|---:|---:|---:|
+| DFM-Mimir-v1.5-Micro · 1.139.963 | 84,92 | 63,93 | 79,68 | 46,34 | 0,00 | 40,74 |
+| Qwen 3.5 9B | 89,30 | 75,14 | 95,53 | 87,80 | 51,95 | 62,04 |
+| Gemma 4 E2B | 64,11 | 54,62 | 88,32 | 73,78 | 36,91 | 46,30 |
+
+Evaluación agregada semantic-v1 (porcentajes):
+
+| Modelo | Overall | Danés | Inglés | Math/Code |
+|---|---:|---:|---:|---:|
+| DFM-Mimir-v1.5-Micro · 1.139.963 | 51,42 | 55,59 | 65,45 | 40,63 |
+| Qwen 3.5 9B · thinking disabled | 70,60 | 67,56 | 77,29 | 61,08 |
+
+El autor advierte que la auditoría del corpus DFM15 encontró solapamiento de entrenamiento en varias tareas de evaluación, por lo que estas cifras son anteriores al filtrado de solapamiento y deben interpretarse como comparaciones descriptivas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 311 millones de parametros en fp16, aproximadamente 0,62 GB solo para pesos; en fp32, unos 1,25 GB. El repo ocupa 13,1 GB, lo que sugiere que puede contener multiples ficheros o pesos en mayor precision, por lo que conviene revisar los ficheros antes de desplegar.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente para fp16; una RTX 3060, RTX 4060 o superior ofrece margen holgado.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer moderna e incluso en CPU.
-- Opciones de despliegue: transformers (libreria declarada), y potencialmente vLLM, TGI o llama.cpp si se generan conversiones, aunque no se publican artefactos para estas herramientas.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con 311 millones de parámetros, en fp16 los pesos ocupan aproximadamente 0,62 GB; en fp32, unos 1,25 GB. La VRAM total dependerá del contexto y del backend, pero cabe holgadamente en cualquier GPU consumer moderna.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores funcionan sin problema. Para despliegue en servidor, A100 o H100 no son necesarias pero son compatibles.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU consumer con más de 4 GB de VRAM, e incluso en CPU para inferencia de baja latencia.
+- Opciones de despliegue: transformers (librería declarada), y previsiblemente vLLM, llama.cpp u Ollama si se generan conversiones GGUF, aunque no se confirma en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DFM-Mimir-v1.5-Micro | 311 M | no disponible | no disponible | Hugging Face (transformers) |
-| Modelos micro de referencia (p. ej., GPT-2 small, 124 M) | 124 M | 1.024 tokens | MIT | Amplia |
-| Modelos pequenos multilingues (p. ej., familia Qwen2.5-0.5B) | 500 M | 32.768 tokens | Apache 2.0 | Amplia |
+| Modelo | Parámetros | Contexto | BoolQ | Winogrande | GSM8K | HumanEval | Licencia |
+|---|---:|---|---:|---:|---:|---:|---|
+| DFM-Mimir-v1.5-Micro | 311 M | no disponible | 84,92 | 63,93 | 79,68 | 46,34 | no disponible |
+| Qwen 3.5 9B | 9 B (aprox.) | no disponible | 89,30 | 75,14 | 95,53 | 87,80 | no disponible en la información |
+| Gemma 4 E2B | no disponible | no disponible | 64,11 | 54,62 | 88,32 | 73,78 | no disponible en la información |
 
-No se dispone de datos de rendimiento del modelo que permitan una comparacion cuantitativa con alternativas. La comparativa anterior es orientativa por escala y disponibilidad, no por resultados medidos.
+La comparación debe tomarse con cautela: los modelos de referencia son de mayor tamaño (Qwen 3.5 9B) o de familia distinta (Gemma 4 E2B), y los protocolos de evaluación pueden no ser idénticos. DFM-Mimir-v1.5-Micro supera a Gemma 4 E2B en BoolQ y Winogrande, pero queda por debajo en GSM8K, HumanEval y PIQA-da.
 
 ## Limitaciones y advertencias
 
-- Informacion publica muy escasa: no se documentan licencia, idiomas oficiales, contexto maximo ni datos de evaluacion.
-- Riesgo de alucinacion inherente a modelos generativos de este tamano, agravado por la ausencia de benchmarks publicados.
-- Sesgos potenciales derivados de la mezcla DFM15 danes-ingles, no evaluados ni documentados.
-- Limitacion idiomatica probable a danes e ingles; el rendimiento en castellano no esta verificado.
-- Restricciones de licencia para uso comercial desconocidas: es imprescindible contactar con el autor antes de un despliegue en produccion.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad.
-- El tamano del repo (13,1 GB) es desproporcionado para 311 M de parametros, lo que puede indicar pesos duplicados o en alta precision; conviene inspeccionar los ficheros antes de desplegar.
-- No se garantiza compatibilidad con herramientas de inferencia distintas de transformers sin conversion previa.
+- Solapamiento de entrenamiento: la auditoría del corpus DFM15 detectó solapamiento en varias tareas de evaluación, por lo que las puntuaciones de benchmarks pueden estar infladas y no reflejar generalización real.
+- GEC-DaLA con exact match 0,00: la tarea de corrección gramatical en danés no muestra resultados útiles en la evaluación reportada, lo que limita su uso directo para esa función.
+- Idiomas: el modelo está orientado a danés e inglés; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Licencia no disponible: no se especifica licencia en los metadatos, lo que impide confirmar si el uso comercial está permitido. Es imprescindible contactar con el autor antes de un despliegue en producción.
+- Riesgo de alucinación: como todo modelo causal de 311 millones de parámetros, es propenso a generar contenido plausible pero incorrecto, especialmente en tareas de razonamiento complejo o conocimiento factual.
+- Sesgos: no se documentan sesgos conocidos en la información disponible; la mezcla danesa-inglesa puede introducir sesgos culturales y lingüísticos propios del corpus.
+- Contexto: no se especifica la longitud máxima de contexto, lo que dificulta planificar casos de uso con ventanas largas.
+- Tamaño del repositorio: 140,2 GB frente a los ~0,6 GB de pesos en fp16, lo que sugiere la presencia de checkpoints intermedios y artefactos de evaluación; conviene revisar qué se descarga antes de clonar.
+- Madurez: 106 descargas y 0 likes en el momento de la consulta indican una adopción muy limitada; no hay evidencia de validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/schneiderkamplab/DFM-Mimir-v1.5-Micro
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados al modelo.
+- Modelo en Hugging Face: https://huggingface.co/schneiderkamplab/DFM-Mimir-v1.5-Micro
+- Índice de evaluaciones por checkpoint: https://huggingface.co/schneiderkamplab/DFM-Mimir-v1.5-Micro/blob/main/checkpoint-evaluations/index.md
+- CSV de evaluaciones por checkpoint: https://huggingface.co/schneiderkamplab/DFM-Mimir-v1.5-Micro/blob/main/checkpoint-evaluations/index.csv
+- Resultados por tarea y fuentes: https://huggingface.co/schneiderkamplab/DFM-Mimir-v1.5-Micro/blob/main/checkpoint-evaluations/comparison.csv
+- Métricas del paso 1.139.963: https://huggingface.co/schneiderkamplab/DFM-Mimir-v1.5-Micro/blob/main/checkpoint-evaluations/step-1139963.json
+- Métricas de referencia semantic-v1: https://huggingface.co/schneiderkamplab/DFM-Mimir-v1.5-Micro/blob/main/checkpoint-evaluations/semantic-v1-baselines.json
+- Protocolos de referencia del modelo base DFM-Mimir-v1.5: https://huggingface.co/danish-foundation-models/DFM-Mimir-v1.5/blob/521b40b36a79918014544b970d4c2669ff1530eb/README.md#protocol-and-interpretation
+- Repositorio del modelo base DFM-Mimir-v1.5: https://huggingface.co/danish-foundation-models/DFM-Mimir-v1.5

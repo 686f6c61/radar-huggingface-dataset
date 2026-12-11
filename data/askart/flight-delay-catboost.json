@@ -49,6 +49,24 @@
   "benchmarks": [
     {
       "task": "Flight arrival delay (> 15 min) classification",
+      "dataset": "2015 Flight Delays and Cancellations (US DOT) + METAR weather, 73 whole days held out",
+      "metric": "ROC-AUC on 73 unseen days (weather model)",
+      "value": 0.698
+    },
+    {
+      "task": "Flight arrival delay (> 15 min) classification",
+      "dataset": "2015 Flight Delays and Cancellations (US DOT) + METAR weather, 73 whole days held out",
+      "metric": "Recall @ calibrated threshold 0.20 (weather model)",
+      "value": 0.545
+    },
+    {
+      "task": "Flight arrival delay (> 15 min) classification",
+      "dataset": "2015 Flight Delays and Cancellations (US DOT) + METAR weather, 73 whole days held out",
+      "metric": "Precision @ calibrated threshold 0.20 (weather model)",
+      "value": 0.309
+    },
+    {
+      "task": "Flight arrival delay (> 15 min) classification",
       "dataset": "2015 Flight Delays and Cancellations (US DOT), 20 % hold-out of the first 2.1 M rows",
       "metric": "ROC-AUC (full model)",
       "value": 0.786
@@ -84,5 +102,31 @@
       "value": 0.297
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "askART - Art Prices, Auction Records & Artist Information",
+      "url": "https://www.askart.com/",
+      "snippet": "Copyright© 2000-2026 askART All Rights Reserved® | askART is a registered trademark | Site Terms"
+    },
+    {
+      "title": "Artist Search | askART",
+      "url": "https://www.askart.com/search",
+      "snippet": "Search across 500,000+ artists in askART's art pricing database with online database of 500,000+ artists with millions of auction …"
+    },
+    {
+      "title": "Sign In - askART",
+      "url": "https://www.askart.com/help/signin",
+      "snippet": "Quick help for signing in to askART. Check your sign-in status, reset your session, and get back into your account."
+    },
+    {
+      "title": "Auction Search | askART",
+      "url": "https://www.askart.com/search/auctions",
+      "snippet": "Browse upcoming and past art auctions from leading auction houses. Search by auction name, auction house, and date ranges to …"
+    },
+    {
+      "title": "What's My Art Worth: Price Art | askART",
+      "url": "https://www.askart.com/how-to-price-art",
+      "snippet": "I've always had a love for art, but with askART I've caught the \"art fever!\" I've literally used it to learn more about art in general and …"
+    }
+  ]
 }

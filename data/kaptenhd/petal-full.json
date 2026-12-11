@@ -35,11 +35,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "[2209.01188] Petals: Collaborative Inference and Fine-tuning of ...",
-      "url": "https://arxiv.org/abs/2209.01188",
-      "snippet": "However, these techniques have ... In this work, we propose Petals - a system for inference and fine-tuning of large models collaboratively by joining the resources of multiple parties...."
-    }
-  ]
+  "sources": []
 }

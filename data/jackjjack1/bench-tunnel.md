@@ -2,82 +2,86 @@
 
 ## Resumen
 
-`Jackjjack1/bench-tunnel` no es un modelo de IA, sino un repositorio de Hugging Face que contiene un script de aprovisionamiento (`bench-tunnel.sh`) para configurar un Mac como nodo de trabajo remoto accesible por SSH a través de Tailscale. El script automatiza la instalación de Xcode Command Line Tools, Homebrew, Tailscale, el servicio de Remote Login, la generación de un par de claves ed25519, tmux y una estructura de directorios (`~/bench/{in,done,out,logs,src}`) pensada para ejecutar trabajos en cola.
+`Jackjjack1/bench-tunnel` no es un modelo de inteligencia artificial. El repositorio de Hugging Face contiene un script de aprovisionamiento (`bench-tunnel.sh`) que configura un Mac para trabajo remoto sobre SSH a través de Tailscale, orientado a flujos de trabajo dirigidos por agentes. El autor lo publica bajo el espacio de nombres Jackjjack1 y lo describe como una utilidad para "preparar un banco de trabajo" (bench) accesible desde un agente conversacional.
 
-El propósito declarado es habilitar flujos de trabajo dirigidos por agentes sobre una máquina macOS: el agente deposita scripts `*.sh` en `~/bench/in/` y recoge los resultados en `~/bench/out/`, con un componente llamado "courier" (`~/bench/courier.sh`) que gestiona la cola. Está etiquetado como "Built with ML Intern", una herramienta de Hugging Face para asistentes de ML.
+El contenido es puramente operativo: instala Xcode Command Line Tools, Homebrew, Tailscale, activa Remote Login, genera un par de claves ed25519, instala tmux y crea una estructura de directorios `~/bench/{in,done,out,logs,src}` con un script `courier.sh` que recoge trabajos `*.sh` de `in/` y deja resultados en `out/`. No hay pesos, tokenizador, configuración de arquitectura ni artefactos de inferencia.
 
-Dado que no contiene pesos, arquitectura ni datos de entrenamiento, esta ficha documenta el artefacto tal como existe: un script de automatización de infraestructura, no un modelo. Los campos propios de un modelo (parámetros, contexto, benchmarks) no son aplicables y se marcan como no disponibles.
+Por tanto, esta ficha documenta la ausencia de un modelo: no se puede evaluar arquitectura, contexto, licencia ni rendimiento porque no existen. Cualquier uso en producción debería tratarse como una herramienta de automatización de infraestructura, no como un modelo de lenguaje, y requiere revisión de seguridad antes de ejecutarla, dado que descarga y ejecuta código remoto con `curl | bash`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es un script de aprovisionamiento en Bash) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible (el script y su documentación están en inglés) |
+| Arquitectura | no disponible (no es un modelo de IA; es un script de shell) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | no disponible (el repositorio contiene un script `.sh`, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el artefacto es un script de shell (`bench-tunnel.sh`) que orquesta herramientas del sistema en macOS. La secuencia documentada es: instalación de Xcode Command Line Tools, Homebrew, Tailscale (vía cask), activación de Remote Login mediante `systemsetup -setremotelogin on` junto con la etiqueta launchd de sshd para macOS 15+ (con fallback a la etiqueta de macOS 14 y anteriores), generación de un par de claves ed25519 en `~/.ssh/id_ed25519` con la clave pública en `authorized_keys`, instalación de tmux y creación de `~/bench/{in,done,out,logs,src}`, y finalmente `tailscale up` con impresión de la IP, el usuario y la línea exacta a pegar de vuelta en el chat.
+No existe arquitectura de red neuronal ni proceso de entrenamiento. El artefacto es un script Bash que orquesta instalaciones del sistema en macOS: Xcode Command Line Tools, Homebrew, Tailscale (cask), Remote Login mediante `systemsetup -setremotelogin on` y la etiqueta launchd de sshd para macOS 15 o superior, con retroceso a la etiqueta de macOS 14 y anteriores. Además genera una clave ed25519 en `~/.ssh/id_ed25519`, la registra en `authorized_keys`, instala tmux y crea el árbol `~/bench/{in,done,out,logs,src}`.
 
-No hay datos de entrenamiento, RLHF, DPO ni innovaciones de inferencia que documentar. La única "innovación" operativa es el patrón de cola de trabajos basado en directorios y el componente courier, que permite a un agente externo enviar y recoger tareas sin intervención manual.
+La "innovación" técnica, si se puede llamar así, es el patrón de courier: `~/bench/courier.sh` vigila `~/bench/in/` para ejecutar trabajos `*.sh` y depositar los resultados en `~/bench/out/`. No hay datos de entrenamiento, tokens, RLHF, DPO ni mecanismos de atención. El script finaliza con `tailscale up` e imprime IP, usuario y la línea exacta que el usuario debe pegar de vuelta en el chat.
 
 ## Capacidades
 
-- Aprovisionamiento automatizado de un Mac como nodo remoto: instala y configura las dependencias necesarias en un solo comando.
-- Activación de acceso SSH remoto, incluyendo el manejo de la etiqueta launchd específica de macOS 15+ con fallback para versiones anteriores.
-- Configuración de red privada mediante Tailscale, con salida de la IP asignada y del usuario para facilitar la conexión.
-- Generación de claves SSH ed25519 y registro de la clave pública en `authorized_keys`.
-- Creación de una estructura de cola de trabajos por directorios (`in`, `done`, `out`, `logs`, `src`) con un courier para procesar scripts.
-- Ejecución de trabajos en segundo plano mediante tmux, lo que permite sesiones persistentes.
-- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes en el sentido de un modelo de lenguaje.
+- No genera texto, código, matemáticas ni visión: no es un modelo generativo.
+- No soporta tool calling ni function calling en el sentido de un LLM; la "herramienta" es el propio script.
+- No implementa razonamiento multi-paso ni agentes autónomos; el agente que lo invoca es externo (el chat de ML Intern).
+- Aprovisiona un Mac para acceso SSH remoto sobre Tailscale.
+- Instala y configura dependencias de desarrollo (Xcode CLT, Homebrew, tmux).
+- Configura autenticación por clave ed25519 sin passphrase indicada.
+- Crea un mecanismo de cola de trabajos basado en ficheros (`in/`, `out/`, `done/`, `logs/`, `src/`).
 
 ## Casos de uso
 
-- Configuración de un Mac como runner remoto para agentes: el script deja la máquina lista para recibir trabajos por SSH a través de Tailscale, lo que permite a un agente externo ejecutar tareas sin acceso físico.
-- Laboratorio doméstico de automatización: un desarrollador puede convertir un Mac mini o un portátil en un nodo de ejecución de scripts con una sola orden, sin configurar manualmente SSH, claves y red privada.
-- Cola de tareas asíncronas: el patrón `~/bench/in/` y `~/bench/out/` permite depositar scripts y recoger resultados, útil para procesamiento por lotes o tareas de larga duración supervisadas por un agente.
-- Entornos de CI/CD ligeros sobre hardware Apple: permite ejecutar scripts de compilación o pruebas en macOS real, algo relevante para proyectos que necesitan Xcode o herramientas nativas de Apple.
-- Acceso remoto seguro entre máquinas: Tailscale más claves ed25519 configuradas automáticamente reduce la superficie de error frente a una configuración manual de SSH expuesto a internet.
-- Reproducibilidad de entornos: al ser un script idempotente en su mayor parte, facilita reconstruir la misma configuración en varias máquinas para pruebas o desarrollo en equipo.
+- Preparación de un Mac de laboratorio para acceso remoto: el script activa Remote Login y Tailscale, de modo que un agente o un operador pueda conectarse por SSH sin configuración manual.
+- Automatización de tareas por lotes en macOS: el patrón courier permite depositar scripts en `~/bench/in/` y recoger resultados en `~/bench/out/`, útil para ejecutar benchmarks o compilaciones de forma desatendida.
+- Entornos de desarrollo reproducibles: la instalación de Xcode CLT, Homebrew y tmux deja una base homogénea para proyectos que requieren toolchain de Apple.
+- Integración con agentes conversacionales: el flujo de pegar la línea `IP=... / USER=...` en el chat está diseñado para que un agente continúe la sesión sobre la máquina provisionada.
+- Acceso remoto seguro entre dispositivos: Tailscale proporciona una red privada WireGuard, lo que evita exponer SSH a Internet abierto.
+- Recolección de logs y artefactos: los directorios `logs/` y `out/` facilitan la recuperación de evidencias tras ejecuciones automáticas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de latencia, throughput ni evaluaciones de calidad, porque no es un modelo.
 
 ## Requisitos de hardware
 
-- Hardware: un Mac con macOS (el script contempla macOS 15+ y versiones 14 o anteriores); no se especifican requisitos mínimos de CPU, RAM o disco.
-- VRAM: no aplica, al no ejecutar un modelo de IA.
-- GPU recomendadas: no aplica.
-- Cabe en consumer GPU: no aplica.
-- Opciones de despliegue: ejecución directa mediante `bash <(curl -fsSL https://huggingface.co/Jackjjack1/bench-tunnel/resolve/main/bench-tunnel.sh)`; requiere conexión a internet para descargar Homebrew, Tailscale y dependencias.
-- Latencia y throughput: no disponibles; dependen del hardware y de la red Tailscale.
+- No requiere VRAM ni GPU: es un script de aprovisionamiento para macOS.
+- Requisitos reales: un Mac con macOS (se mencionan rutas específicas para macOS 15+ y 14 o anterior), conexión a Internet y permisos de administrador para `systemsetup` y para instalar casks de Homebrew.
+- No cabe ni deja de caber en GPU consumer: la pregunta no aplica.
+- Opciones de despliegue: ejecución directa mediante `bash <(curl -fsSL https://huggingface.co/Jackjjack1/bench-tunnel/resolve/main/bench-tunnel.sh)`.
+- Latencia y throughput: no disponibles; dependen del tiempo de instalación de Xcode CLT, Homebrew y Tailscale en la máquina destino.
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican alternativas comparables en la información proporcionada, ya que el artefacto es un script de aprovisionamiento y no un modelo. Herramientas conceptualmente relacionadas serían gestores de configuración como Ansible o scripts de bootstrap de dotfiles, pero no se dispone de datos para una comparación cuantitativa.
+| Herramienta | Tipo | Requisitos | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| bench-tunnel | Script de aprovisionamiento macOS | macOS, admin, Internet | no disponible | Hugging Face (Jackjjack1) |
+| Ansible playbooks | Gestión de configuración | Linux/macOS, Python | GPL-3.0 (Ansible) | Público |
+| Tailscale SSH | Acceso remoto gestionado | Cliente Tailscale | Propietaria/BSD (cliente) | Público |
+
+No hay modelos de IA comparables porque el artefacto no es un modelo.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona y no puede usarse para tareas de inferencia.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de usarlo en producción.
-- Ejecución de código remoto: el comando recomendado descarga y ejecuta un script directamente desde Hugging Face (`curl | bash`), lo que implica confiar en el contenido del repositorio y en su integridad; es recomendable revisar el script antes de ejecutarlo.
-- Modifica la configuración del sistema: activa Remote Login, instala software vía Homebrew y añade claves SSH, cambios que afectan a la seguridad de la máquina.
-- Dependencia de Tailscale: el flujo asume una cuenta y red Tailscale operativas; sin ellas, el paso de conexión no funcionará.
-- Especificidad de plataforma: diseñado para macOS; no es portable a Linux ni Windows sin adaptación.
-- Mantenimiento incierto: repositorio con 0 descargas y 0 likes, creado y actualizado el mismo día (2026-11-10), sin señales de mantenimiento ni comunidad.
-- Sin documentación sobre manejo de errores, idempotencia o reversión de cambios; un fallo a mitad de ejecución puede dejar el sistema en un estado parcial.
+- No es un modelo de IA: no debe evaluarse como LLM ni usarse para generación de texto.
+- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución.
+- Ejecución de código remoto: el comando `curl | bash` descarga y ejecuta un script sin verificación de integridad ni firma; riesgo de suministro si el repositorio se modifica.
+- Genera una clave ed25519 sin passphrase indicada en la model card, lo que puede debilitar la seguridad si la máquina se compromete.
+- Activa Remote Login y Tailscale, ampliando la superficie de ataque de la máquina si no se revisan las ACL de Tailscale.
+- No hay idiomas, sesgos ni alucinaciones que evaluar; las advertencias son de seguridad operacional, no de calidad de modelo.
+- Fechas de creación y actualización del repositorio (2026) no verificables contra fuentes independientes.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Jackjjack1/bench-tunnel
-- Script de aprovisionamiento: https://huggingface.co/Jackjjack1/bench-tunnel/resolve/main/bench-tunnel.sh
-- Hugging Face ML Intern (herramienta citada en la model card): https://hf.co/chat?mode=ml-intern
+- Script principal: https://huggingface.co/Jackjjack1/bench-tunnel/resolve/main/bench-tunnel.sh
 - Tailscale: https://tailscale.com
 - Homebrew: https://brew.sh
+- Documentación de Remote Login en macOS: https://support.apple.com/guide/mac-help/mchlp1066/mac

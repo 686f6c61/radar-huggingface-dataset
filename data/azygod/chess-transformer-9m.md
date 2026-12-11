@@ -2,63 +2,57 @@
 
 ## Resumen
 
-ChessTransformer-9.2M es un modelo neuronal compacto de ajedrez desarrollado por el usuario azygod, publicado en Hugging Face bajo licencia MIT. Se trata de una red de política y valor (policy-value network) de 9.241.158 parámetros construida sobre una arquitectura Board Transformer de 12 capas, entrenada desde cero sobre 36,94 millones de posiciones públicas de Lichess (30,01 millones de evaluaciones de Stockfish en la nube más 6,93 millones de posiciones de puzzles tácticos). El modelo resuelve el problema de la evaluación y selección de jugadas sin necesidad de búsqueda explícita, y también puede integrarse en búsqueda MCTS con PUCT.
+ChessTransformer-9.2M es una red neuronal de ajedrez de doble cabeza (política y valor) desarrollada por el usuario azygod, entrenada desde cero sobre 36,94 millones de posiciones públicas de Lichess. Con solo 9,24 millones de parámetros, está disenada para jugar ajedrez tanto en modo sin búsqueda (1-ply) como integrada en una búsqueda PUCT MCTS, lo que la hace relevante como pieza compacta y de código abierto para investigación en motores neuronales de ajedrez.
 
-La relevancia del modelo reside en su relación entre tamaño y rendimiento: con menos de 10 millones de parámetros alcanza unos 2150 Elo en modo sin búsqueda (1-ply) y hasta 2835 Elo con 400 simulaciones MCTS frente a Stockfish 17.1, según los datos declarados por el autor. Además, el pipeline completo de entrenamiento se ejecutó en 7 horas sobre una única GPU NVIDIA Tesla T4, lo que lo convierte en un caso práctico de entrenamiento de un motor de ajedrez neuronal con recursos muy limitados.
+El modelo emplea una arquitectura de Board Transformer de 12 capas con representación canónica de 64 casillas, embeddings 2D RoPE sobre (rango, columna) y una cabeza de política de atención bilineal al estilo LC0 BT4 que cubre las 1.858 geometrías de movimiento legal canónicas. La cabeza de valor produce una distribución WDL (victoria, tablas, derrota) mediante atención agrupada con 4 consultas, complementada por una cabeza auxiliar escalar de centipeones.
 
-El modelo se distribuye como pesos FP32 en safetensors (aproximadamente 37 MB) y forma parte de un ecosistema más amplio que incluye el dataset abierto ChessTransformer-37M (CC0-1.0) y el repositorio GitHub con código fuente, pipeline de entrenamiento e interfaces UCI y web. No es un modelo de lenguaje: su dominio es exclusivamente el ajedrez.
+Su interés radica en que demuestra que un modelo de menos de 10 millones de parámetros, entrenado en una sola GPU Tesla T4 en 7 horas, alcanza aproximadamente 2.000 Elo sin búsqueda y hasta 2.695 Elo con 400 simulaciones MCTS frente a Stockfish 19, con una tasa de movimientos legales sin máscara del 100%. El conjunto de datos, el código y los pesos se publican de forma abierta bajo licencias permisivas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Board Transformer de 12 capas, Pre-RMSNorm, doble cabeza (política y valor) |
-| Parametros totales | 9.241.158 (9.241M) |
+| Arquitectura | Transformer de 12 capas Pre-RMSNorm con representación de tablero de 64 casillas (Board Transformer) |
+| Parametros totales | 9.241.158 (9,241 M) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible (secuencia fija de 64 casillas) |
 | Tipos de cuantizacion | No disponible (pesos exportados en FP32) |
-| Idiomas soportados | No aplica (modelo específico de ajedrez) |
+| Idiomas soportados | No aplica (modelo de ajedrez, no lingüístico) |
 | Licencia | MIT |
 | Formato de pesos | safetensors (FP32, ~37 MB) |
 
-Detalles adicionales de arquitectura declarados por el autor: `d_model=256`, `n_heads=8`, `d_ff=640` con SwiGLU, embeddings posicionales rotatorios 2D (2D RoPE) sobre rango y columna, QK-Norm y SDPA fusionada. La cabeza de política es de tipo bilinear attention (estilo LC0 BT4) con `d_policy=128` sobre 1.858 geometrías canónicas de jugadas legales, incluidas las 66 subpromociones. La cabeza de valor es una WDL `[Win, Draw, Loss]` con attention pooling de 4 consultas más una cabeza auxiliar escalar de centipeones con `tanh(cp / 600)`.
-
 ## Arquitectura y entrenamiento
 
-El modelo procesa una representación de tablero como secuencia de 64 tokens canónicos desde la perspectiva del lado al que le toca mover: un embedding de pieza (13 valores), un embedding de casilla (64 valores), una proyección de enroques (4 valores) y un embedding de captura al paso sin ramas (9 valores). El backbone es un Transformer de 12 capas con Pre-RMSNorm, atención de 8 cabezas y feed-forward SwiGLU de dimensión 640, con RoPE 2D sobre las coordenadas del tablero. Las dos cabezas se entrenan conjuntamente: la de política predice la distribución sobre las 1.858 jugadas legales canónicas y la de valor estima WDL y centipeones.
+El modelo es un Transformer de 12 capas con Pre-RMSNorm, dimensión de modelo d_model=256, 8 cabezas de atención y feed-forward SwiGLU de dimensión d_ff=640. La entrada es una secuencia canónica de 64 tokens de casilla orientada al lado que mueve, combinando embeddings de pieza (piece_emb[0..12]), de casilla (square_emb[0..63]), una proyección de enroque (castling_proj[4]) y un embedding de captura al paso sin ramas (ep_emb[0..8]). Usa embeddings posicionales rotatorios 2D (2D RoPE) sobre (rango, columna), QK-Norm y SDPA fusionada. La cabeza de política es una atención bilineal estilo LC0 BT4 con d_policy=128 sobre 1.858 geometrías de movimiento legal canónicas (incluidas las 66 subpromociones); la cabeza de valor es una WDL [Victoria, Tablas, Derrota] con atención agrupada de 4 consultas más una cabeza auxiliar escalar tanh(cp/600).
 
-El entrenamiento se realizó en dos etapas sobre una única Tesla T4 (15 GB de VRAM) con PyTorch 2.6 en FP16 y `torch.compile(fullgraph=True)`, a unas 2.960–3.200 posiciones por segundo. La etapa 1 (5,5 horas, 57,90M pasos de posición) usó la mezcla completa de 36,94M posiciones con batch de 1024, AdamW fusionado, LR coseno de 1,5e-3 a 1e-4 y EMA con decaimiento 0,999. La etapa 2 (1,5 horas, 15,72M pasos) aplicó un annealing de alta profundidad sobre fragmentos de evaluaciones de Stockfish con profundidad mayor o igual a 24, con LR coseno de 2e-4 a 1e-5. En total, 7 horas y 73,62M pasos de posición. Los pesos exportados son los del EMA en FP32.
+El entrenamiento se realizó desde cero sobre 36,94 millones de posiciones: 30.007.624 evaluaciones de Stockfish en la nube de Lichess (con 30.376 posiciones de validación sin fuga) y 6.933.253 posiciones de puzzles tácticos de Lichess (con 4.705 puzzles de test en 6 tramos de rating). Se usó una sola NVIDIA Tesla T4 (15 GB VRAM) con PyTorch 2.6 en FP16 y torch.compile(fullgraph=True), logrando 2.960-3.200 posiciones/s durante 7,0 horas y 73,62M position-steps. El calendario fue en dos etapas: la etapa 1 (5,5 h, 57,90M pos-steps) mezcló evaluaciones y puzzles con batch 1024, AdamW fusionado, LR coseno de 1,5e-3 a 1e-4 y EMA 0,999; la etapa 2 (1,5 h, 15,72M pos-steps) hizo annealing de alta profundidad sobre fragmentos con depth >= 24 y LR coseno de 2e-4 a 1e-5. Los pesos exportados son los de EMA en FP32.
 
 ## Capacidades
 
-- Predicción de política de jugadas: distribución sobre 1.858 jugadas legales canónicas, con 100% de tasa de jugadas legales sin máscara en la validación declarada.
-- Evaluación de posición: cabeza WDL (victoria, tablas, derrota) y cabeza auxiliar de centipeones.
-- Juego sin búsqueda (1-ply): selección directa de jugada a partir de la política, con ~2150 Elo declarado frente a Stockfish 17.1.
-- Integración en búsqueda MCTS con PUCT: usa política y valor WDL para guiar el árbol, alcanzando ~2475 Elo con 100 simulaciones y ~2835 Elo con 400 simulaciones.
-- Resolución de puzzles tácticos: 70,2% de resolución completa y 83,8% de acierto en el primer movimiento en modo sin búsqueda sobre puzzles de Lichess retenidos.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible en el sentido de agentes LLM; el multi-paso se limita a la búsqueda MCTS.
-- Capacidades multilingües: no aplica.
-- Capacidades especiales: representación canónica lado-a-mover, inclusión de subpromociones, cabeza WDL calibrada (Brier 0,0123) y cabeza de centipeones.
+- Predicción de política de movimientos: distribución sobre 1.858 movimientos legales canónicos, con 100% de tasa de movimientos legales sin máscara en validación.
+- Predicción de valor WDL: estimación de probabilidad de victoria, tablas y derrota, más una cabeza auxiliar de centipeones.
+- Juego sin búsqueda (1-ply): selección directa del movimiento de mayor probabilidad, alcanzando ~2.000 Elo frente a Stockfish 19.
+- Integración con búsqueda PUCT MCTS: uso de política y valor para guiar la búsqueda, alcanzando ~2.405 Elo con 100 simulaciones y ~2.695 Elo con 400 simulaciones.
+- Resolución de puzzles tácticos: 70,2% de tasa de resolución completa en puzzles de Lichess no vistos.
+- No soporta tool calling, function calling, agentes multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- No dispone de modo de razonamiento explícito, visión ni audio.
 
 ## Casos de uso
 
-- Motor de ajedrez ligero para análisis en tiempo real: el modelo puede evaluar posiciones y proponer jugadas en una sola pasada, con latencia baja en GPU de consumo, lo que lo hace adecuado para análisis interactivo en aplicaciones de escritorio o web sin depender de Stockfish.
-- Entrenamiento e investigación en ajedrez neuronal: al ser un modelo pequeño con pipeline reproducible y dataset abierto CC0-1.0, sirve como banco de pruebas para experimentos de arquitectura, funciones de pérdida o esquemas de búsqueda en entornos con una sola GPU.
-- Integración en interfaces UCI: el repositorio GitHub incluye una interfaz UCI, por lo que el modelo puede conectarse a GUIs de ajedrez convencionales (Arena, CuteChess, lichess-bot) para partidas y torneos automatizados.
-- Generación de puzzles y material didáctico: la cabeza de política y la tasa de resolución de puzzles permiten construir ejercicios tácticos y evaluar su dificultad por franjas de rating.
-- Análisis de partidas y detección de errores: la cabeza de centipeones (MAE de 80,2 cp en posiciones sin mate) permite señalar jugadas imprecisas en partidas amateur con una calibración razonable.
-- Despliegue en entornos con recursos limitados: con ~37 MB de pesos FP32 y 9,24M de parámetros, cabe en GPUs de consumo e incluso en CPU para inferencia sin búsqueda, lo que facilita su uso en dispositivos embebidos o servicios de bajo coste.
-- Componente de un sistema híbrido de búsqueda: puede usarse como red de política y valor dentro de un motor MCTS propio, sustituyendo o complementando evaluaciones de Stockfish en etapas de poda o priorización.
+- Motor de ajedrez ligero para análisis en tiempo real: el modelo puede evaluar posiciones y proponer movimientos en modo 1-ply con latencia mínima, adecuado para interfaces web o aplicaciones móviles donde no se dispone de GPU potente.
+- Entrenamiento e investigación en motores neuronales: sirve como banco de pruebas compacto para estudiar el efecto de la búsqueda MCTS, la calibración WDL o el diseno de cabezas de política, gracias a su tamano reducido y a su pipeline reproducible en una T4.
+- Análisis táctico automatizado: con un 70,2% de resolución de puzzles, puede integrarse en herramientas de entrenamiento que sugieran jugadas tácticas a jugadores de club.
+- Generación de datasets etiquetados: la cabeza de valor y la política pueden usarse para anotar posiciones con evaluaciones WDL y centipeones, alimentando otros pipelines de aprendizaje.
+- Benchmarking de búsqueda: al comparar los resultados 1-ply, MCTS-100 y MCTS-400, permite estudiar la curva de rendimiento frente a presupuesto de simulación en un motor de bajo coste.
+- Despliegue embebido en aplicaciones de ajedrez: los pesos FP32 de ~37 MB y los 9,24M de parámetros permiten ejecución en CPU o GPU de gama baja, con integración vía UCI según el repositorio del autor.
+- Educacion y divulgacion: como ejemplo didáctico de arquitectura Board Transformer con RoPE 2D y cabeza bilineal, útil en cursos de aprendizaje profundo aplicado a juegos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente).
-
-Validación retenida con 30.000 posiciones de Stockfish sin fuga de datos:
+Resultados declarados por el autor (no verificados):
 
 | Metrica | Valor |
-|---|---:|
+|---|---|
 | Policy Top-1 Accuracy | 54,30% |
 | Policy Top-3 Accuracy | 83,01% |
 | Policy Top-5 Accuracy | 91,99% |
@@ -66,62 +60,45 @@ Validación retenida con 30.000 posiciones de Stockfish sin fuga de datos:
 | Raw Unmasked Legal Move Rate | 100,00% (1.200/1.200) |
 | WDL Accuracy | 85,13% |
 | Win-Prob Brier Score | 0,0123 |
-| Centipawn MAE (non-mate) | 80,2 cp |
+| Centipawn MAE (no mate) | 80,2 cp |
+| Elo sin búsqueda (1-ply) vs Stockfish 19 | 2.000 ± 94 |
+| Elo MCTS 100 sims vs Stockfish 19 | 2.405 ± 119 |
+| Elo MCTS 400 sims vs Stockfish 19 | 2.695 ± 136 |
 
-Torneo contra Stockfish 17.1 (12 aperturas estándar, blancas y negras equilibradas):
-
-| Modo | Elo estimado (IC 95%) | Resultados destacados |
-|---|---:|---|
-| Searchless (1-ply) | 2150,0 ± 108,0 | SF-1320: +20=0-0; SF-1500: +19=1-0; SF-1700: +17=3-0; SF-1900: +11=6-3; SF-2100: +10=7-3 |
-| MCTS (100 sims) | 2475,0 ± 128,0 | SF-1500: +19=1-0; SF-1800: +18=1-1; SF-2100: +14=5-1; SF-2400: +11=8-1 |
-| MCTS (400 sims) | 2835,0 ± 215,0 | SF-1800: +10=0-0; SF-2100: +9=1-0; SF-2400: +9=1-0; SF-2600: +8=0-2 |
-
-Puzzles tácticos de Lichess retenidos (6 franjas de rating):
-
-| Rating del puzzle | Resolucion completa sin busqueda (n=200) | Primer movimiento sin busqueda | Resolucion completa MCTS-100 (n=40) | Primer movimiento MCTS-100 |
-|---|---:|---:|---:|---:|
-| <1200 | 0,0% | 0,0% | 0,0% | 0,0% |
-| 1200-1500 | 0,0% | 0,0% | 0,0% | 0,0% |
-| 1500-1800 | 0,0% | 0,0% | 0,0% | 0,0% |
-| 1800-2100 | 0,0% | 0,0% | 0,0% | 0,0% |
-| 2100-2400 | 0,0% | 0,0% | 0,0% | 0,0% |
-| 2400+ | 0,0% | 0,0% | 0,0% | 0,0% |
-| Global | 70,2% | 83,8% | 79,6% | 90,4% |
-
-Nota: la tabla por franjas de rating aparece con valores 0,0% en todas las filas en la información proporcionada, mientras que la fila global indica 70,2% y 83,8%; se reproduce tal cual, sin corregir, porque no se dispone de los datos desglosados reales.
+Resultados de la suite de 12 aperturas equilibradas frente a Stockfish 19: en modo 1-ply, +19=1-0 vs SF19-1320, +16=4-0 vs SF19-1500, +14=4-2 vs SF19-1700, +9=8-3 vs SF19-1900 y +6=6-8 vs SF19-2100. En MCTS-100: +20=0-0 vs SF19-1500, +17=1-2 vs SF19-1800, +14=5-1 vs SF19-2100 y +10=5-5 vs SF19-2400. En MCTS-400: +10=0-0 vs SF19-1800, +8=2-0 vs SF19-2100, +6=4-0 vs SF19-2400, +6=3-1 vs SF19-2600 y +0=7-3 vs SF19-2800.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; los pesos FP32 ocupan ~37 MB, por lo que la inferencia sin búsqueda cabe holgadamente en cualquier GPU con al menos 1 GB de VRAM, y en CPU es viable.
-- GPU recomendadas: el modelo se entrenó en una única NVIDIA Tesla T4 (15 GB); para inferencia son suficientes GPUs de consumo como RTX 3060, RTX 4060 o superiores. Para MCTS con 400 simulaciones conviene una GPU dedicada para reducir la latencia por simulación.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna con soporte CUDA; también es posible ejecutarlo en CPU para el modo sin búsqueda.
-- Opciones de despliegue: el repositorio GitHub incluye código fuente, pipeline de entrenamiento, interfaz UCI y UI web. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo. El despliegue típico sería mediante PyTorch con safetensors o a través de la interfaz UCI.
-- Latencia y throughput: el autor declara unas 2.960–3.200 posiciones por segundo durante el entrenamiento en T4 FP16; no se proporcionan cifras de latencia de inferencia ni throughput en producción en la información disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (pesos de ~37 MB más activaciones de la secuencia de 64 tokens); en la práctica cabe en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el entrenamiento se realizó en una NVIDIA Tesla T4 (15 GB), y la inferencia funciona en RTX 4090, RTX 3060 o incluso CPU.
+- Cabe en GPU consumer: sí, en todas las GPU modernas de NVIDIA, AMD e Intel, y en CPU.
+- Opciones de despliegue: PyTorch nativo (pesos safetensors), integración UCI según el repositorio del autor; no se mencionan soportes de vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles para inferencia; durante el entrenamiento se alcanzaron 2.960-3.200 posiciones/s en una T4 con FP16 y torch.compile.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento declarado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Elo (MCTS) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ChessTransformer-9.2M (azygod) | 9,24M | Tablero de 64 casillas | ~2150 Elo sin búsqueda; ~2835 Elo MCTS-400 | MIT | Hugging Face + GitHub |
-| Leela Chess Zero (redes pequeñas, p. ej. BT4) | Decenas de millones | Tablero de 64 casillas | No disponible en la información proporcionada | GPL / otras según red | lczero.org |
-| Stockfish (NNUE) | No aplica (motor clásico + red) | Tablero | Referencia de comparación en los torneos del autor | GPLv3 | stockfishchess.org |
+| ChessTransformer-9.2M | 9,24M | Secuencia fija de 64 casillas | 2.695 (400 sims) | MIT | Pesos y dataset abiertos en HF |
+| Leela Chess Zero (redes pequenas) | No disponible | No aplica | No disponible | GPL (motor) / varias (redes) | Abierto |
+| Stockfish NNUE | No disponible | No aplica | No disponible | GPLv3 | Abierto |
 
-No se dispone de datos comparativos verificados de otros modelos neuronales de ajedrez de tamaño similar en la información proporcionada; la comparación con LC0 y Stockfish se ofrece solo como referencia contextual y no debe interpretarse como una evaluación equiparable, ya que las condiciones de entrenamiento, búsqueda y evaluación difieren.
+No se dispone de datos comparativos directos de benchmarks entre estos modelos en la informacion proporcionada; la comparativa se limita a categoria y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks y Elo son datos declarados por el autor y marcados como no verificados (`verified: false`); no han sido reproducidos de forma independiente.
-- La tabla de puzzles por franjas de rating aparece con valores 0,0% en todas las filas, lo que sugiere un posible error de publicación o de extracción; la cifra global (70,2%) no está respaldada por el desglose mostrado.
-- El modelo es específico de ajedrez: no procesa lenguaje natural, no tiene capacidades multilingües ni de tool calling, y no debe presentarse como un LLM.
-- Riesgo de alucinación en el sentido de jugadas legales: aunque el autor declara un 100% de jugadas legales sin máscara en validación, no hay garantía formal fuera de la distribución de entrenamiento; conviene mantener una máscara de legalidad en producción.
-- Limitación de contexto: la entrada es una posición de tablero de 64 casillas; no maneja historial de partida ni variantes más allá de lo codificado en la representación canónica.
-- Restricciones de licencia: MIT permite uso comercial y modificación con atribución; el dataset asociado es CC0-1.0, pero conviene revisar los términos de las evaluaciones de Stockfish subyacentes si se redistribuyen derivados.
-- Caveat para producción: el rendimiento Elo depende fuertemente del número de simulaciones MCTS; el modo sin búsqueda (~2150 Elo) es notablemente inferior al modo con búsqueda (~2835 Elo a 400 simulaciones), por lo que la elección del modo debe alinearse con los requisitos de latencia y calidad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria ni reportes de terceros sobre su comportamiento en producción.
+- Los resultados de Elo y precision son declarados por el autor y no han sido verificados de forma independiente (verified: false en el model-index).
+- El modelo no es un modelo de lenguaje: no procesa texto, no soporta tool calling ni agentes, y su "contexto" es una representacion fija de tablero.
+- Riesgo de alucinacion en el sentido de movimientos suboptimos: aunque la tasa de legalidad sin mascara es del 100%, la precision Top-1 es del 54,3%, por lo que en modo 1-ply puede elegir jugadas inferiores a las de un motor con busqueda.
+- Rendimiento limitado en posiciones de alta profundidad tactica: el Elo cae frente a Stockfish 19 a partir de 2.100 en modo 1-ply y de 2.800 en MCTS-400 (0 victorias, 7 tablas, 3 derrotas).
+- Sesgos de los datos: entrenado sobre evaluaciones de Stockfish en la nube de Lichess y puzzles tacticos, lo que puede infrarrepresentar estilos de juego no tacticos o posiciones poco frecuentes en Lichess.
+- Licencia MIT permite uso comercial, pero el autor no ofrece garantias; el dataset asociado es CC0-1.0.
+- No se documentan limitaciones de idioma porque el modelo no es linguistico; no aplica.
+- Para produccion, conviene validar el comportamiento en el rango de Elo objetivo y considerar el uso de MCTS para mitigar errores de la politica 1-ply.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/azygod/chess-transformer-9m
-- Dataset ChessTransformer-37M: https://huggingface.co/datasets/azygod/chess-transformer-37m
-- Repositorio GitHub (código, pipeline, UCI y UI web): https://github.com/azygoss/chess-transformer
-- No se han encontrado otros enlaces (papers, blogs o demos) en la información proporcionada.
+- Dataset: https://huggingface.co/datasets/azygod/chess-transformer-37m
+- Codigo fuente, pipeline de entrenamiento, UCI y Web UI: https://github.com/azygoss/chess-transformer
+- Video de demostracion (partida vs Stockfish 19): https://huggingface.co/azygod/chess-transformer-9m/resolve/main/assets/chesstransformer_win_vs_sf19_2600.mp4

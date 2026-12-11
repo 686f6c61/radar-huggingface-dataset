@@ -5,7 +5,7 @@
   "author": "Zesearch",
   "url": "https://huggingface.co/Zesearch/Zevo-Legal-L4",
   "created_at": "2026-12-06T00:36:09.000Z",
-  "updated_at": "2026-12-06T00:36:17.000Z",
+  "updated_at": "2026-12-10T22:11:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -17,7 +17,7 @@
     "peft",
     "safetensors",
     "zevo",
-    "legal",
+    "law",
     "text-generation",
     "grpo",
     "conversational",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 20,
+  "downloads_30d": 23,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Zesearch/Zevo-Law-L4",
+  "renamed_at": "2026-12-11T06:32:41.514Z",
   "benchmarks": [],
   "sources": []
 }

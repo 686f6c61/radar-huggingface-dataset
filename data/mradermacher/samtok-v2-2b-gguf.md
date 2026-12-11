@@ -2,51 +2,51 @@
 
 ## Resumen
 
-SAMTok-v2-2B es un modelo multimodal vision-lenguaje de 2.400 millones de parámetros desarrollado originalmente por el laboratorio MSALabPKU y distribuido en formato GGUF por mradermacher. Está construido sobre la arquitectura Qwen3.5 (según las etiquetas del repositorio) y está especializado en tareas de segmentación visual, en concreto segmentación referida (referring segmentation), captioning denso con anclaje (dense-grounded captioning), captioning de regiones y prompting visual. No es un modelo conversacional de propósito general, sino una herramienta especializada en la comprensión y descripción detallada de regiones de imagen.
+SAMTok-v2-2B es un modelo multimodal vision-language desarrollado por MSALabPKU (Universidad de Pekín) y cuantizado a formato GGUF por mradermacher. Está especializado en tareas de segmentación de imagen, segmentación referida (referring segmentation), captioning denso con anclaje visual (dense-grounded captioning) y captioning por regiones, además de admitir indicaciones visuales (visual prompts). Con 2.406.174.528 parámetros, se posiciona como una alternativa compacta para pipelines de visión por computador que requieren comprensión semántica de regiones de imagen junto con generación de texto.
 
-La relevancia de esta ficha radica en que se trata de una cuantización GGUF de un modelo base reciente (MSALabPKU/SAMTok-v2-2B), lo que permite ejecutar un modelo multimodal de segmentación y captioning en hardware de consumo mediante llama.cpp y derivados. El repositorio GGUF incluye tanto los pesos del modelo en distintos niveles de cuantización (de Q2_K a f16) como el proyector multimodal (mmproj) en Q8_0 y f16, necesario para procesar imágenes.
+La relevancia de esta ficha radica en que la versión GGUF permite ejecutar un modelo multimodal de 2B parámetros en hardware de consumo mediante llama.cpp y herramientas compatibles, algo que el modelo original en transformers requiere más recursos para mover. El modelo base (MSALabPKU/SAMTok-v2-2B) se entrenó sobre los datasets DenseWorld-v2 y Honey-Data-1M, y soporta inglés, chino y otros idiomas.
 
-El modelo soporta inglés y chino, con etiqueta multilingüe, y se distribuye bajo licencia Apache 2.0. Su tamaño compacto (2,4B parámetros) y su enfoque en tareas de visión lo sitúan como una alternativa ligera a modelos de segmentación y captioning de mayor tamaño, adecuada para despliegues en local o en entornos con recursos limitados.
+Esta cuantización está publicada bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en productos. El repositorio ocupa 23,7 GB e incluye múltiples niveles de cuantización, desde Q2_K (1,3 GB) hasta f16 (4,9 GB), más los suplementos multimodales mmproj en Q8_0 y f16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal vision-lenguaje basado en Qwen3.5 (según etiquetas del repo) |
-| Parametros totales | 2.406.174.528 (2,4B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Vision-language multimodal (transformer; detalles internos no disponibles) |
+| Parametros totales | 2.406.174.528 |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; proyector multimodal en mmproj-Q8_0 y mmproj-f16 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
 | Idiomas soportados | en, zh, multilingual |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estáticas); modelo base en safetensors |
+| Formato de pesos | GGUF (modelo base original en transformers/safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de las etiquetas del repositorio, que apuntan a una base Qwen3.5 y a un diseño multimodal vision-lenguaje. El modelo incorpora un proyector multimodal (mmproj) que se distribuye por separado en el repositorio GGUF, lo que confirma una arquitectura de dos componentes: un codificador visual y un modelo de lenguaje que consume las representaciones visuales proyectadas. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+SAMTok-v2-2B es un modelo multimodal vision-language que combina un codificador visual con un modelo de lenguaje para realizar tareas de segmentación y captioning anclado. La información disponible no detalla la arquitectura interna exacta (tipo de vision encoder, mecanismo de fusión, número de capas o dimensión oculta), por lo que esos datos deben considerarse no disponibles. El modelo está diseñado específicamente para producir tokens o representaciones que permiten segmentación de imagen y captioning denso con anclaje a regiones, lo que sugiere un diseño orientado a la alineación entre regiones visuales y texto.
 
-Las tareas declaradas en las etiquetas (segmentación referida, captioning denso con anclaje, captioning de regiones y prompting visual) indican un entrenamiento orientado a la localización y descripción fina de regiones de imagen, más que a la conversación general. No se han publicado en la información disponible detalles sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+El entrenamiento se realizó sobre los datasets DenseWorld-v2 (MSALabPKU) y Honey-Data-1M (Open-Bee), orientados a captioning denso y datos multimodales a gran escala. No se especifica en la información proporcionada el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. La cuantización GGUF fue realizada por mradermacher con versión de quantize_version 2, output_tensor_quantised 1 y convert_type hf, generando cuantizaciones estáticas (no se han publicado cuantizaciones con imatrix/weighted por el autor de la cuantización).
 
 ## Capacidades
 
-- Segmentación referida: localización de objetos o regiones a partir de una descripción textual.
-- Captioning denso con anclaje (dense-grounded captioning): generación de descripciones detalladas vinculadas a regiones concretas de la imagen.
-- Captioning de regiones: descripción de áreas específicas indicadas por el usuario.
-- Prompting visual: uso de la imagen como entrada junto con instrucciones textuales.
-- Comprensión multimodal vision-lenguaje.
-- Soporte multilingüe limitado a inglés, chino y etiqueta genérica multilingüe.
-- No se documenta soporte de tool calling ni de agentes multi-paso en la información disponible.
-- No se documenta modo thinking ni capacidades de audio.
+- Segmentación de imagen (image segmentation) a partir de indicaciones textuales o visuales.
+- Segmentación referida (referring segmentation): localizar y segmentar objetos descritos en lenguaje natural.
+- Captioning denso con anclaje (dense-grounded captioning): generar descripciones detalladas vinculadas a regiones de la imagen.
+- Captioning por regiones (region-captioning): describir regiones específicas de una imagen.
+- Soporte de indicaciones visuales (visual prompts) para guiar la segmentación o el captioning.
+- Comprensión multimodal vision-language en inglés, chino y otros idiomas (multilingual).
+- Generación de texto conversacional en el contexto de tareas visuales.
+- No se dispone de información sobre soporte de tool calling, function calling, agentes multi-paso, modo thinking, audio u otras capacidades especiales.
 
 ## Casos de uso
 
-- Anotación automática de datasets de visión: el modelo puede generar captioning denso con anclaje para etiquetar imágenes y regiones, acelerando la creación de datasets de entrenamiento para otros modelos de detección o segmentación.
-- Segmentación referida en pipelines de edición de imagen: dado un prompt textual ("el coche rojo aparcado a la izquierda"), el modelo localiza la región correspondiente para su posterior recorte o modificación.
-- Descripción de regiones para accesibilidad: generación de descripciones detalladas de zonas concretas de una imagen para sistemas de lectura de pantalla o audiodescripción.
-- Análisis de imágenes en entornos con recursos limitados: al caber en cuantizaciones de 1,3 a 1,9 GB, puede desplegarse en GPUs de consumo mediante llama.cpp para tareas de captioning y segmentación en local.
-- Preprocesado en pipelines de visión por computador: uso del modelo como paso previo para generar regiones candidatas o descripciones que alimenten etapas posteriores de un sistema mayor.
-- Investigación en visión-lenguaje: modelo ligero para experimentar con prompting visual y segmentación referida sin necesidad de infraestructura de gran escala.
-- Moderación o inspección de contenido visual: descripción de regiones específicas de imágenes para revisión semiautomática.
+- Anotación automática de datasets de visión: el modelo puede generar captioning denso y segmentaciones para etiquetar imágenes a escala, reduciendo el esfuerzo manual en la construcción de datasets de entrenamiento.
+- Segmentación referida en herramientas de edición de imagen: un usuario describe un objeto ("el coche rojo a la izquierda") y el modelo devuelve la máscara de segmentación correspondiente, integrándose en editores o pipelines de retoque.
+- Generación de descripciones accesibles: producir descripciones detalladas de regiones de una imagen para sistemas de accesibilidad o alt-text automático en plataformas web.
+- Análisis de imágenes médicas o industriales asistido: segmentar y describir regiones de interés en imágenes técnicas, siempre con supervisión humana dada la naturaleza crítica del dominio.
+- Moderación y análisis de contenido visual: identificar y describir regiones concretas de imágenes para clasificación o revisión de contenido en plataformas.
+- Integración en pipelines de visión por computador con llama.cpp: al estar en GGUF, puede desplegarse en entornos con recursos limitados para tareas de segmentación y captioning en tiempo casi real.
+- Preprocesamiento para sistemas RAG multimodales: generar descripciones ancladas a regiones que luego se indexan junto con las imágenes para búsqueda semántica.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +54,42 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 1,3 GB (Q2_K) y 2,7 GB (Q8_0) para los pesos del modelo, más 0,5 GB (mmproj-Q8_0) o 0,8 GB (mmproj-f16) para el proyector multimodal. En total, aproximadamente 1,8 GB en la configuración más ligera y 3,5 GB en la más pesada.
-- La versión f16 completa ocupa 4,9 GB, más el proyector.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4/Q5; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para mayor comodidad y throughput.
-- Cabe en GPUs de consumo: sí, en cuantizaciones Q2_K a Q8_0 con el proyector correspondiente.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio, servidores compatibles con GGUF); requiere cargar el archivo mmproj junto con los pesos del modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,3 GB (Q2_K) hasta 2,7 GB (Q8_0) para los pesos del modelo, más 0,5-0,8 GB para el suplemento mmproj; la f16 requiere unos 4,9 GB más el mmproj.
+- GPU recomendadas: cualquier GPU consumer con al menos 4-6 GB de VRAM puede ejecutar las cuantizaciones Q4_K_M o Q5_K_M con el mmproj; para f16 se recomienda 8 GB o más. GPU de datacenter (A100, H100) no son necesarias para este tamaño, aunque pueden usarse para mayor throughput.
+- Cabe en GPU consumer: sí, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4090, entre otras, usando cuantizaciones Q4_K_M o superiores.
+- Opciones de despliegue: llama.cpp y frontends compatibles con GGUF (por ejemplo, Ollama o LM Studio, siempre que soporten modelos multimodales con mmproj); el modelo base puede ejecutarse con transformers.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán del hardware, la cuantización y la resolución de imagen de entrada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se puede señalar que el modelo base MSALabPKU/SAMTok-v2-2B es la referencia directa, y que las cuantizaciones GGUF de mradermacher permiten su ejecución en hardware de consumo frente al formato original en safetensors. Para una comparativa rigurosa con alternativas de segmentación referida o captioning denso sería necesario consultar benchmarks publicados, que no están disponibles en esta información.
+| Modelo | Parametros | Contexto | Tarea principal | Licencia | Formato |
+|---|---|---|---|---|---|
+| SAMTok-v2-2B (esta ficha) | 2,4B | no disponible | Segmentación referida y captioning denso | Apache 2.0 | GGUF, safetensors |
+| SAM 2 (Meta) | no disponible en la información | no disponible | Segmentación de imagen y vídeo | Apache 2.0 | safetensors |
+| Florence-2 (Microsoft) | ~0,23B-0,77B | no disponible | Vision-language unificada (detección, captioning, segmentación) | MIT | safetensors |
+| Qwen2-VL-2B | ~2B | no disponible | Vision-language general | Apache 2.0 | safetensors, GGUF |
+
+Nota: los datos de los modelos comparativos no provienen de la información proporcionada en esta ficha y pueden requerir verificación; se incluyen como referencia de categoría.
 
 ## Limitaciones y advertencias
 
-- No se han publicado datos sobre sesgos conocidos del modelo.
-- Riesgo de alucinación inherente a los modelos de lenguaje y visión-lenguaje; las descripciones y segmentaciones pueden ser inexactas.
-- Cobertura lingüística limitada a inglés, chino y etiqueta multilingüe genérica; el rendimiento en castellano no está documentado.
-- Longitud de contexto no disponible, lo que dificulta planificar conversaciones o imágenes de gran resolución.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K) pueden degradar la calidad de las segmentaciones y descripciones; se recomienda Q4_K_M o superior para producción.
-- Es necesario cargar el proyector multimodal (mmproj) junto con los pesos; omitirlo impide el procesamiento de imágenes.
-- El repositorio GGUF no incluye pesos con imatrix/weighted quants, según indica el autor.
-- Modelo especializado: no está pensado como asistente conversacional general.
+- No se dispone de información sobre sesgos conocidos del modelo; como todo modelo entrenado con datos web, es probable que herede sesgos presentes en los datasets DenseWorld-v2 y Honey-Data-1M.
+- Riesgo de alucinación en la generación de captions: las descripciones pueden incluir objetos o atributos no presentes en la imagen, especialmente en regiones ambiguas o de baja resolución.
+- La longitud de contexto no está documentada, lo que limita la planificación de despliegues con entradas largas o múltiples imágenes.
+- El soporte idiomático declarado es inglés, chino y multilingüe, pero no se especifica el nivel de calidad en castellano; conviene validar el rendimiento en español antes de usarlo en producción.
+- Aunque la licencia es Apache 2.0, deben revisarse las licencias de los datasets de entrenamiento y del modelo base para confirmar el uso comercial sin restricciones adicionales.
+- Las cuantizaciones estáticas de baja precisión (Q2_K, Q3_K_S) pueden degradar notablemente la calidad de segmentación y captioning; se recomienda Q4_K_M o superior para producción.
+- No se han publicado cuantizaciones con imatrix/weighted por el autor de la cuantización, lo que puede afectar la calidad relativa frente a otras alternativas cuantizadas.
+- El modelo está especializado en tareas visuales concretas; no debe asumirse un rendimiento generalista en razonamiento textual o código.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/SAMTok-v2-2B-GGUF
 - Modelo base: https://huggingface.co/MSALabPKU/SAMTok-v2-2B
-- Página de descarga del autor: https://hf.tst.eu/model#SAMTok-v2-2B-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#SAMTok-v2-2B-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- Guía de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Notas sobre tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Gráfico de comparación de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Dataset DenseWorld-v2: https://huggingface.co/datasets/MSALabPKU/DenseWorld-v2
+- Dataset Honey-Data-1M: https://huggingface.co/datasets/Open-Bee/Honey-Data-1M

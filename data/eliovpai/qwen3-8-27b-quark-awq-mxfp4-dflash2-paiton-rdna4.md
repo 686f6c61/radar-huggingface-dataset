@@ -2,139 +2,115 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo entrenado desde cero, sino un paquete de despliegue (runtime overlay) publicado por EliovpAI para servir el checkpoint Qwen3.8-27B en cuantizacion MXFP4 sobre una unica GPU AMD Radeon AI PRO R9700 (arquitectura RDNA4, gfx1201). El paquete combina kernels HIP nativos de Paiton, tecnicas adaptadas de los proyectos Radiance y libr4d, y decodificacion especulativa DFlash2, todo ello dentro del runtime oficial de vLLM 0.28 para ROCm, sin necesidad de instalar un motor alternativo ni de compilar nada.
+Qwen3.8-27B-Quark-AWQ-MXFP4-DFlash2-Paiton-RDNA4 es un artefacto de despliegue, no un modelo entrenado desde cero. Lo publica EliovpAI y empaqueta el checkpoint Qwen3.8-27B (27 000 millones de parametros, familia Qwen3.8) en formato MXFP4/NVFP4 junto con un runtime compilado de vLLM para ROCm sobre GPUs AMD RDNA4 (gfx1201), concretamente la Radeon AI PRO R9700 de 32 GB. El objetivo es hacer viable la inferencia de un modelo de 27B con contexto muy largo en hardware AMD de consumo profesional, algo que el ecosistema CUDA/Blackwell cubre de serie pero que en RDNA4 requiere trabajo de compilacion y cuantizacion especifico.
 
-El problema que aborda es de eficiencia de servicio, no de capacidad del modelo: segun las mediciones del autor, con el mismo checkpoint MXFP4 y el mismo presupuesto de cache, Paiton entrega un 57 % mas de throughput a ocho peticiones concurrentes, un 22 % mas de decode ponderado y entre un 12,5 % y un 17,3 % mas de velocidad de prefill que la configuracion Radiance + DFlash2 sobre el mismo hardware. El cambio mas notable en experiencia de uso es la gestion de cache: 2,89 veces mas capacidad estimada de tokens en el mismo pool de 5 GiB, con la mediana de tiempo hasta el primer token cayendo de 6,59 segundos a 195 ms a ocho peticiones concurrentes (incluyendo cola).
+La pieza tecnica diferencial es DFlash2, un cabezal de decodificacion especulativa (draft model) que acelera la generacion aceptando varios tokens por paso del modelo objetivo. El paquete combina pesos MXFP4 del checkpoint de Unsloth con el draft DFlash2 en FP8 de tcclaviger, y anade un launcher que fija la imagen de contenedor por digest. Segun la model card, un unico contenedor sirve tanto la ruta MXFP4 como una ruta opcional de pesos de 3 bits, con cache de prefijo, soporte de imagenes y hasta 262 144 tokens por peticion.
 
-Es relevante ahora porque demuestra que es posible servir un modelo de 27 000 millones de parametros cuantizado en MXFP4 con latencias utilizables en una sola GPU de estacion de trabajo AMD, usando la API OpenAI estandar de vLLM y sin salir del ecosistema ROCm. La contrapartida es que el alcance declarado es estrecho: solo generacion de texto, solo RDNA4/gfx1201, licencia no especificada y sin validacion independiente.
+Es relevante ahora porque demuestra que un 27B cuantizado a 4 bits puede correr con contexto de 200K o mas en una sola GPU de 32 GB, con throughput de 156-180 tok/s en decodificacion de una peticion y cerca de 480-490 tok/s agregados con ocho peticiones concurrentes. La ficha describe el artefacto tal como lo publica su autor; los datos de rendimiento proceden de sus propias mediciones y no han sido replicados de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no se describe la arquitectura del checkpoint base Qwen3.8-27B; el paquete es un overlay de runtime, no un modelo nuevo) |
-| Parametros totales | 27 000 millones (segun la denominacion del modelo base; no se publica desglose) |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | 8 192 tokens por peticion en el perfil probado (limite del benchmark y de la configuracion por defecto); no se documenta la ventana nativa del modelo base |
-| Tipos de cuantizacion | Pesos MXFP4 (checkpoint Quark-AWQ-MXFP4); cache KV en FP8; el motor stock emula W4A4 y las rutas aceleradas usan W4A8 |
+| Arquitectura | Transformer denso (Qwen3.8), con decodificacion especulativa DFlash2 |
+| Parametros totales | 27 000 millones (modelo objetivo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 65 536 tokens por defecto; 200 000 en perfil largo; 262 144 en modo long-kv4; 524 288 experimental |
+| Tipos de cuantizacion | MXFP4, NVFP4 (checkpoint Unsloth), FP8 (draft DFlash2), INT3/W3Rot (ruta alternativa) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio no incluye pesos: descarga aproximadamente 21,9 GB de snapshots de los autores originales, objetivo + borrador) |
-| Motor de inferencia | vLLM 0.28 ROCm (entrada `vllm.entrypoints.openai.api_server`) con plugin Paiton y DFlash2 |
-| Hardware objetivo | Una Radeon AI PRO R9700 (RDNA4, gfx1201); no se declara soporte para otras arquitecturas de GPU |
-| Configuracion probada | 8 peticiones concurrentes, contexto de 8 192 tokens, cache KV en FP8, pool de cache de 5 GiB, chunks de prefill de hasta 4 096 tokens, DFlash2 con 7 tokens especulativos |
-| Tamano del repositorio | 0,0 GB (solo overlay de runtime, referencias fijadas, checksums y evidencias de benchmark) |
+| Formato de pesos | safetensors cuantizados (NVFP4/MXFP4/FP8) cargados via runtime Paiton |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento ni ajuste fino en este repositorio: el autor lo declara explicitamente ("this repository does not duplicate them or introduce new fine-tuning"). Lo que se distribuye es una capa de runtime nativa que se superpone a la libreria vLLM instalada, que permanece sin modificar. La aceleracion proviene de tres fuentes combinadas: kernels HIP propios de Paiton, tecnicas importadas de Radiance y libr4d, y DFlash2 como mecanismo de decodificacion especulativa con siete tokens de borrador y drafting sin padding.
+El modelo subyacente es un transformer denso de la familia Qwen3.8 con 27 000 millones de parametros. No hay informacion en la model card sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esos detalles corresponden al modelo original de Qwen y no se reproducen aqui. Lo que si documenta el autor es la capa de despliegue: los pesos se cargan en formato NVFP4 (checkpoint de Unsloth) a traves de una ruta de ejecucion MXFP4 implementada en el plugin Paiton para vLLM sobre ROCm 10, con kernels compilados especificamente para gfx1201 (RDNA4).
 
-El modelo base es `amd/Qwen3.8-27B-Quark-AWQ-MXFP4` (cuantizacion Quark de AMD sobre un Qwen3.8-27B) y el borrador especulativo procede de `tcclaviger/Qwen3.8-27B-DFlash2-FP8`. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, porque esa informacion pertenece a los autores originales del checkpoint y no a este paquete. La innovacion tecnica destacable es de sistema: mantener la API y la libreria oficiales de vLLM mientras se sustituyen las rutas criticas por kernels nativos y se integra decodificacion especulativa, obteniendo ganancias de throughput y, sobre todo, de latencia bajo carga concurrente mediante una gestion de cache mas eficiente.
+La innovacion principal es DFlash2, un modelo borrador en FP8 que actua como cabezal de decodificacion especulativa. El modelo objetivo propone tokens y el borrador los verifica en paralelo, de modo que se aceptan varios tokens por iteracion y se reduce el coste por token generado. El runtime anade cache de prefijo (APC), gestion de KV cache en cuatro niveles de precision (hasta kv4 para sesiones de codigo largas) y la posibilidad de extender la cache a RAM del sistema o a NVMe, lo que permite conservar el estado entre reinicios del contenedor. El launcher fija la imagen por digest SHA-256, de modo que no hace falta autenticarse en el registro para desplegar.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con streaming, expuesta mediante un endpoint compatible con `/v1/chat/completions` de OpenAI.
-- Plantilla de chat con parametro `enable_thinking`, lo que indica que el modelo base dispone de un modo de razonamiento activable o desactivable por peticion.
-- Decodificacion especulativa DFlash2 con siete tokens de borrador, integrada de forma transparente para el cliente.
-- Servicio concurrente: el perfil por defecto se cualifica con ocho peticiones simultaneas.
-- Prefill por chunks de hasta 4 096 tokens, lo que permite procesar entradas de varios miles de tokens.
-- Almacenamiento de cache KV en FP8 con un pool de 5 GiB, con una capacidad estimada de 74 430 slots de tokens segun el autor.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado especificamente; el limite de contexto de 8 192 tokens en el perfil probado restringe cadenas de agente largas.
-- Capacidades multilingues: no disponibles.
-- Vision, audio u otras modalidades: el autor indica expresamente que el paquete no reclama soporte de entrada de imagenes.
-- El autor solo cualifica generacion de texto en esta configuracion.
+- Generacion de texto y razonamiento multi-turno con contexto de hasta 262 144 tokens en el modo long-kv4.
+- Generacion de codigo: la model card reporta HumanEval de 95,12 en la ruta MXFP4 y 92,68 en la ruta de 3 bits con kv4.
+- Matematicas: GSM8K de 95,68 en MXFP4 y 95,45 en el modo de codigo de 3 bits.
+- Tool calling en XML, validado tanto en modo ordinario como en streaming, segun las pruebas del autor.
+- Procesamiento de imagenes: el perfil con `--vision` reduce la cache de texto disponible pero habilita entradas visuales, util para capturas de pantalla.
+- Modo thinking opcional, controlado mediante `chat_template_kwargs.enable_thinking` en la API compatible con OpenAI.
+- Cache de prefijo persistente, incluso tras reiniciar el contenedor en el modo `--extend-cache`.
+- Servidor compatible con la API de OpenAI en `/v1/chat/completions`, con nombre de modelo `Qwen3.8`.
 
 ## Casos de uso
 
-- Servicio de chat multi-turno interno: con 8 192 tokens de contexto por peticion, cache KV en FP8 y una mediana de 195 ms hasta el primer token a ocho peticiones concurrentes, el modelo es apto para asistentes conversacionales de back-office con carga moderada en una sola GPU.
-- Generacion y revision de codigo en herramientas de desarrollo: el ejemplo incluido en la model card resuelve tareas de programacion (por ejemplo, escribir una funcion en Python que elimine duplicados preservando el orden) con temperatura 0 y modo thinking desactivado, lo que encaja en asistentes de autocompletado o revision de parches.
-- Procesado por lotes de documentos de entrada media: el prefill probado cubre entradas de aproximadamente 1 556, 3 024 y 5 226 tokens a 3 181, 3 521 y 3 367 tokens por segundo respectivamente, adecuado para resumir o reescribir informes, tickets o documentacion tecnica en pipelines offline.
-- Inferencia on-premise con soberania de datos: al ejecutarse como contenedor Docker con acceso local a la GPU y publicar la API en `127.0.0.1:8000`, permite mantener los datos dentro de la organizacion sin depender de APIs externas.
-- Backend de bajo capex para prototipos: una unica Radeon AI PRO R9700 sirve el modelo completo, lo que reduce el coste de experimentacion frente a configuraciones multi-GPU.
-- Banco de pruebas de rendimiento de vLLM sobre ROCm: los ficheros `BENCHMARKS.md`, `metrics.json`, `throughput.csv` y `deployment-check.json` permiten reproducir y comparar configuraciones de motor (stock, Radiance, Paiton) con la misma carga de 188 peticiones.
-- Extraccion y reescritura de texto en herramientas internas: la API compatible con OpenAI permite sustituir un endpoint en la nube por este despliegue cambiando unicamente la URL base, siempre que la tarea quepa en 8 192 tokens.
-- Evaluacion de estrategias de decodificacion especulativa: el paquete permite medir el efecto de DFlash2 con siete tokens de borrador frente a rutas no especulativas manteniendo fijo el checkpoint.
+- Agentes de codigo de sesion larga: el modo `long-kv4` mantiene 262 144 tokens y, segun el autor, resolvio el 87,5 % de tareas en sesiones de 20 turnos que crecian de 100K a 181K tokens sin degradacion. Encaja en asistentes tipo IDE que acumulan historial de repositorio.
+- Analisis de documentos extensos: el perfil de 200 000 tokens permite procesar un informe completo o un expediente legal en una sola peticion, con cache de prefijo para reutilizar el documento entre preguntas.
+- Revision de capturas de pantalla y UI: la ruta con `--vision` admite imagenes junto a texto, adecuada para agentes que inspeccionan interfaces o diagramas y generan parches.
+- Atencion al cliente multi-turno: con 65 536 tokens por peticion y 174 634 tokens de cache de texto compartida, un mismo servidor atiende varias conversaciones concurrentes sin recargar contexto.
+- Generacion de codigo en pipelines de CI/CD: el endpoint compatible con OpenAI y el tool calling en streaming permiten integrarlo en herramientas que invocan funciones del repositorio (ejecutar tests, abrir PRs) desde un runner con GPU AMD.
+- Evaluacion de modelos en hardware AMD: sirve como banco de pruebas para medir el impacto de MXFP4 frente a INT3 en calidad (las tablas muestran una caida de MMLU-Pro de 62,57 a 59,93 al bajar a 3 bits) antes de fijar una configuracion de produccion.
+- Despliegue en estaciones de trabajo con Radeon AI PRO R9700: una sola tarjeta de 32 GB sostiene el modelo, el draft y la cache KV, lo que evita clusters multi-GPU para prototipos internos.
 
 ## Benchmarks y rendimiento
 
-Todos los datos proceden del autor del paquete y no se ha encontrado validacion independiente. Carga completa de 188 peticiones, mismo checkpoint MXFP4 y mismo presupuesto de cache:
+Datos publicados por el autor en la model card (no verificados de forma independiente):
 
-| Metrica (carga completa) | Radiance + DFlash2 | Paiton + DFlash2 |
-|---|---:|---:|
-| Decode serial ponderado | 86,0 tok/s | 104,9 tok/s |
-| Una peticion concurrente | 76,9 tok/s | 89,6 tok/s |
-| Dos peticiones concurrentes | 142,7 tok/s | 165,7 tok/s |
-| Cuatro peticiones concurrentes | 187,1 tok/s | 254,8 tok/s |
-| Ocho peticiones concurrentes | 200,3 tok/s | 314,5 tok/s |
-| Prefill, ~1 556 tokens de entrada | 2 828,4 tok/s | 3 181,5 tok/s |
-| Prefill, ~3 024 tokens de entrada | 3 002,7 tok/s | 3 521,2 tok/s |
-| Prefill, ~5 226 tokens de entrada | 2 925,8 tok/s | 3 367,2 tok/s |
-| Slots de tokens estimados en el pool de cache de 5 GiB | 25 746 | 74 430 |
+| Metrica | `run-mxfp4.sh` | `run-3bit.sh` | `run-3bit.sh --mode long-kv4` |
+|---|---:|---:|---:|
+| GSM8K | 95,68 | 95,22 | 95,45 |
+| HumanEval | 95,12 | 94,51 | 92,68 |
+| MMLU-Pro | 62,57 | 60,57 | 59,93 |
+| Decodificacion, 1 peticion (tok/s) | 156 | 180 | 173 |
+| 8 peticiones concurrentes, salida total (tok/s) | 428 | 489 | 479 |
 
-Matriz comun de 54 peticiones con limite de generacion de 128 tokens, comparando tres motores sobre los mismos pesos:
+| Perfil | Tokens por peticion | Cache de texto compartida | Peticiones largas simultaneas | Cache de prefijo |
+|---|---:|---:|---|---|
+| MXFP4 65K | 65 536 | 174 634 | 2 | no |
+| MXFP4 long | 200 000 | una peticion | 1 | si |
+| 3 bits 65K | 65 536 | 393 216 | 6 | no |
+| 3 bits long | 262 144 (245 000 con imagenes) | 316 325 | 1 mas cortas | si |
+| 3 bits long-kv4 | 262 144 | 628 877 | 2 mas una de 100K | si |
+| 3 bits long-512k (experimental) | 524 288 | 594 290 | 1 mas cortas | si |
 
-| Motor | Throughput a 8 peticiones concurrentes |
-|---|---:|
-| vLLM stock O2 | 33,7 tok/s |
-| Radiance + DFlash2 | 175,6 tok/s |
-| Paiton + DFlash2 | 328,5 tok/s |
-
-Tiempo hasta el primer token (incluye cola; menor es mejor):
-
-| Peticiones concurrentes | Radiance, mediana | Paiton, mediana |
-|---|---:|---:|
-| Una | 94,8 ms | 105,0 ms |
-| Dos | 148,6 ms | 159,9 ms |
-| Cuatro | 1 626,8 ms | 180,1 ms |
-| Ocho | 6 585,5 ms | 194,8 ms |
-
-No se han publicado en la informacion disponible resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros); las cifras anteriores son exclusivamente de rendimiento de servicio.
+En sesiones de codigo de 20 turnos (100K a 181K tokens) el modo de 3 bits con kv4 resolvio el 87,5 % de las tareas, frente al 83,75 % del perfil MXFP4 long.
 
 ## Requisitos de hardware
 
-- GPU obligatoria: una Radeon AI PRO R9700 (RDNA4, gfx1201) con acceso a `/dev/kfd` y `/dev/dri`. El autor no reclama soporte para otras arquitecturas de GPU.
-- Pesos: aproximadamente 21,9 GB de ficheros combinados (modelo objetivo + borrador DFlash2), que se descargan y verifican en el primer arranque y se reutilizan desde cache en arranques posteriores.
-- Cache: pool de 5 GiB con almacenamiento KV en FP8 en el perfil probado. No se publica un desglose de VRAM total; con una R9700 de 32 GB el conjunto de pesos y pool ajusta, pero conviene reservar margen para activaciones y chunks de prefill de hasta 4 096 tokens.
-- GPU de consumo: no se declara compatibilidad. Las tarjetas de consumo basadas en RDNA4 comparten la familia gfx1201, pero el paquete no ofrece validacion ni garantia para ellas, y el propio autor advierte que no reclama soporte de otras arquitecturas.
-- Sistema operativo: Linux x86-64 con Docker.
-- Despliegue: imagen `ghcr.io/eliovp/paiton-vllm-plugin` fijada por digest, que incluye el runtime oficial vLLM 0.28 ROCm y el plugin Paiton; endpoint OpenAI en el puerto 8000. No se documentan rutas de despliegue con llama.cpp, Ollama, TGI ni formatos GGUF (el checkpoint es MXFP4 y depende de vLLM/ROCm).
-- Latencia y throughput medidos: 89,6 tok/s con una peticion concurrente y 314,5 tok/s con ocho en la carga de 188 peticiones; 328,5 tok/s a ocho peticiones en la matriz de 128 tokens; prefill entre 3 181 y 3 521 tok/s.
-- Consideraciones de configuracion: en el perfil probado, el prefix caching y la planificacion asincrona estan desactivados; activarlos puede alterar las cifras.
+- GPU: una Radeon AI PRO R9700 con 32 GB de VRAM y acceso a dispositivo AMD funcional; es el unico acelerador validado en la model card.
+- Plataforma: Linux x86-64, Python 3 y Docker; el runtime se distribuye como imagen de contenedor de aproximadamente 9,6 GB sin pesos.
+- VRAM: el modelo objetivo en MXFP4/NVFP4 ocupa del orden de 14-16 GB, el draft DFlash2 en FP8 anade unos pocos GB, y el resto queda para cache KV; la configuracion de 262 144 tokens con kv4 exige los 32 GB completos.
+- Almacenamiento: los pesos se descargan aparte con la CLI `hf`; el modo `--extend-cache` puede volcar entre 0,7 y 2,8 millones de tokens de cache a RAM o NVMe.
+- Despliegue: plugin Paiton sobre vLLM 0.29 con ROCm 10, lanzado mediante scripts `run-mxfp4.sh` y `run-3bit.sh`; no se documenta soporte para llama.cpp, Ollama ni TGI.
+- Throughput: 156-180 tok/s en una peticion y 428-489 tok/s agregados con ocho peticiones, medidos en la R9700.
+- No se documenta compatibilidad con GPUs NVIDIA ni con otras arquitecturas AMD distintas de gfx1201.
 
 ## Comparativa con modelos similares
 
-La comparacion disponible no es entre modelos distintos, sino entre motores de inferencia sobre el mismo checkpoint y el mismo hardware, que es el eje del paquete:
+| Modelo | Parametros | Contexto | Cuantizacion | Hardware objetivo | Licencia |
+|---|---:|---:|---|---|---|
+| Qwen3.8-27B MXFP4 + DFlash2 (este) | 27B | 65K-262K (512K experimental) | MXFP4, NVFP4, INT3, FP8 draft | Radeon AI PRO R9700 (RDNA4) | no disponible |
+| unsloth/Qwen3.8-27B-NVFP4 | 27B | no disponible | NVFP4 | NVIDIA Blackwell | no disponible |
+| tcclaviger/Qwen3.8-27B-DFlash2-FP8 | 27B | no disponible | FP8 | no disponible | no disponible |
+| EliovpAI/Qwen3.8-27B-W3Rot-INT3-Paiton-RDNA4 | 27B | hasta 262K | INT3 | Radeon AI PRO R9700 (RDNA4) | no disponible |
 
-| Motor | Modelo y pesos | Contexto probado | Throughput a 8 concurrentes | TTFT mediana a 8 concurrentes | Licencia |
-|---|---|---|---|---|---|
-| vLLM stock O2 | Qwen3.8-27B MXFP4, emulacion W4A4 nativa del checkpoint | 8 192 tokens en el perfil comparado | 33,7 tok/s (matriz de 128 tokens) | no disponible | no disponible |
-| Radiance + DFlash2 | Qwen3.8-27B MXFP4, rutas W4A8 aceleradas | 8 192 tokens | 200,3 tok/s (carga completa) / 175,6 tok/s (matriz) | 6 585,5 ms | no disponible |
-| Paiton + DFlash2 (este paquete) | Qwen3.8-27B MXFP4 sobre vLLM 0.28 ROCm oficial | 8 192 tokens | 314,5 tok/s (carga completa) / 328,5 tok/s (matriz) | 194,8 ms | no disponible |
-
-Comparacion con modelos alternativos de tamano similar (por ejemplo, otras familias de 27 000-32 000 millones de parametros en cuantizacion de 4 bits): no disponible en la informacion proporcionada. Tampoco se dispone de especificaciones tecnicas de los checkpoints base (`amd/Qwen3.8-27B-Quark-AWQ-MXFP4` y `tcclaviger/Qwen3.8-27B-DFlash2-FP8`) mas alla de su identificador.
+Las tres alternativas son variantes del mismo modelo base Qwen3.8-27B, no modelos distintos; la comparacion real es de formato y plataforma. La ruta NVFP4 de Unsloth apunta a NVIDIA, la FP8 de tcclaviger sirve como draft, y la INT3 de EliovpAI es la variante de menor precision del mismo autor, con menor calidad medida (MMLU-Pro 59,93 frente a 62,57) pero mayor cache disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede determinar si el uso comercial esta permitido. Conviene consultar las licencias del checkpoint base y del modelo original de Qwen antes de cualquier despliegue en produccion.
-- Idiomas soportados no documentados: no se puede asumir un comportamiento multilingue correcto sin evaluacion previa.
-- Benchmarks autoinformados: todas las cifras provienen del autor del paquete. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y no se ha encontrado verificacion externa.
-- Alcance multimodal descartado: el autor indica expresamente que el paquete no reclama soporte de entrada de imagenes.
-- Contexto limitado en el perfil probado: 8 192 tokens por peticion. La cifra de 74 430 slots de tokens es una estimacion de capacidad de cache, no una ventana de contexto validada por peticion.
-- Dependencia de hardware muy concreta: validado unicamente en RDNA4/gfx1201 con Linux x86-64 y Docker. No hay soporte declarado para NVIDIA, Intel ni para GPUs AMD de generaciones anteriores.
-- Dependencia de descargas externas: el repositorio ocupa 0,0 GB y no contiene los pesos; el primer arranque descarga aproximadamente 21,9 GB desde los repositorios de los autores originales. Si esos repositorios cambian o desaparecen, el despliegue se rompe.
-- Configuracion no optimizada por defecto: prefix caching y planificacion asincrona desactivados en el perfil probado, lo que puede reducir el rendimiento en cargas con prefijos repetidos si no se reconfigura.
-- Sin informacion sobre sesgos, tasas de alucinacion o comportamiento en dominios sensibles; al ser una cadena de cuantizacion (AWQ + MXFP4) sobre un modelo base no documentado aqui, la degradacion respecto al modelo original no esta cuantificada.
-- La model card proporcionada esta truncada en la seccion de auditoria del runtime, por lo que no se puede verificar el contenido completo de las comprobaciones de integridad.
-- La fecha de creacion del repositorio (15 de septiembre de 2026) y la ausencia de descargas sugieren un paquete muy reciente, sin rodaje en produccion.
+- La licencia no esta declarada en la informacion disponible; antes de uso comercial hay que verificar la licencia del modelo base Qwen3.8 y la del plugin Paiton.
+- Los benchmarks son mediciones del autor en una unica configuracion de hardware; no hay replicacion independiente y las cifras de calidad pueden no trasladarse a otros entornos.
+- El artefacto esta atado a RDNA4 (gfx1201) y a una version concreta de vLLM y ROCm; no funcionara en GPUs NVIDIA ni en generaciones AMD anteriores sin recompilar kernels.
+- El modo de 512K tokens esta marcado como experimental y solo admite una peticion larga simultanea.
+- La cuantizacion a 3 bits reduce la calidad de forma medible (MMLU-Pro cae 2,64 puntos respecto a MXFP4); para tareas sensibles conviene la ruta MXFP4.
+- Riesgo de alucinacion inherente a un modelo de 27B, no caracterizado en la model card; no hay evaluacion de sesgos ni de robustez.
+- La model card no documenta idiomas soportados; el comportamiento multilingue depende del modelo base y no esta validado en este empaquetado.
+- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta, y su tamano declarado es de 0,0 GB, lo que sugiere que los pesos no estan alojados en el propio repo sino referenciados.
+- El servidor expone la API en `127.0.0.1:18982` sin mencion de autenticacion; no debe exponerse directamente a Internet.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/EliovpAI/Qwen3.8-27B-Quark-AWQ-MXFP4-DFlash2-Paiton-RDNA4
-- Modelo base (target): https://huggingface.co/amd/Qwen3.8-27B-Quark-AWQ-MXFP4
-- Modelo base (borrador DFlash2): https://huggingface.co/tcclaviger/Qwen3.8-27B-DFlash2-FP8
-- Proyecto Radiance: https://github.com/magiccodingman/vllm-radiance
-- Proyecto libr4d: https://codeberg.org/StillDeadcode/libr4d
-- Imagen de contenedor: ghcr.io/eliovp/paiton-vllm-plugin@sha256:9b2dae214076d35de785e073b31294b033a376b16e6bc1ec1fdada4e54d96c59
-- Evidencias de benchmark incluidas en el repositorio (rutas relativas a la raiz del repo): `BENCHMARKS.md`, `metrics.json`, `throughput.csv`, `release-audit.json`, `deployment-check.json`, `three-engine-throughput.png`, `full-confirmation.png`
-- La busqueda web realizada no devolvio resultados relevantes: unicamente coincidencias de la aplicacion Quick Share de Microsoft Store, sin ninguna relacion con el modelo.
+- Modelo en Hugging Face: https://huggingface.co/EliovpAI/Qwen3.8-27B-Quark-AWQ-MXFP4-DFlash2-Paiton-RDNA4
+- Repositorio del plugin Paiton: https://github.com/Eliovp-BV/paiton-vllm-plugin
+- README del modelo en el plugin: https://github.com/Eliovp-BV/paiton-vllm-plugin/blob/main/models/Qwen3.8-MXFP4-DFlash2/README.md
+- Resultados de contexto largo: https://github.com/Eliovp-BV/paiton-vllm-plugin/blob/main/models/Qwen3.8-MXFP4-DFlash2/README.md#current-benchmark-results
+- Checkpoint objetivo NVFP4: https://huggingface.co/unsloth/Qwen3.8-27B-NVFP4
+- Draft DFlash2 FP8: https://huggingface.co/tcclaviger/Qwen3.8-27B-DFlash2-FP8
+- Variante de 3 bits del mismo autor: https://huggingface.co/EliovpAI/Qwen3.8-27B-W3Rot-INT3-Paiton-RDNA4
+- Imagen de contenedor: `ghcr.io/eliovp/paiton-vllm-plugin:qwen38-rocm10-vllm029-20261005-r1`

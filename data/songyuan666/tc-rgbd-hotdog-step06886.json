@@ -21,8 +21,8 @@
     "hotdog",
     "cook_hot_dogs",
     "dataset:behavior-1k/2025-challenge-demos",
-    "base_model:Songyuan666/TC-pi0.5",
-    "base_model:finetune:Songyuan666/TC-pi0.5",
+    "base_model:Songyuan666/HiSTG",
+    "base_model:finetune:Songyuan666/HiSTG",
     "region:us"
   ],
   "likes": 0,

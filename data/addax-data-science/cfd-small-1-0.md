@@ -2,92 +2,81 @@
 
 ## Resumen
 
-Addax-Data-Science/CFD-SMALL-1-0 es un repositorio de Hugging Face publicado por Addax Data Science que redistribuye un modelo de visión por computador orientado a la detección de peces, desarrollado originalmente por Filippo Varini, Dan Morris y los contribuidores del proyecto Community Fish Detector. No se trata de un modelo de lenguaje: el identificador CFD corresponde a Community Fish Detector y el sufijo SMALL apunta a una variante de tamaño reducido dentro de esa familia.
+CFD-SMALL-1-0 es un modelo de visión por computador especializado en la detección de peces en imágenes, desarrollado originalmente por Filippo Varini, Dan Morris y los contribuidores del proyecto Community Fish Detector. El repositorio de Hugging Face lo publica Addax Data Science como redistribución empaquetada para su integración directa en la plataforma AddaxAI, una herramienta de análisis de imágenes de fauna. No se trata, por tanto, de un modelo de lenguaje, sino de un detector de objetos orientado a un dominio muy concreto: la identificación y localización de peces en fotografías de campo.
 
-El repositorio actúa como espejo de conveniencia para facilitar su integración en AddaxAI, la plataforma de Addax Data Science, y cada modelo redistribuido conserva su licencia original y su atribución. El tamaño del repositorio es de 0,1 GB, coherente con un detector de imágenes compacto, pero la model card no publica arquitectura, número de parámetros, resolución de entrada, composición del dataset ni procedimiento de entrenamiento.
+El modelo se distribuye bajo licencia Apache 2.0 y ocupa apenas 0,1 GB en el repositorio, lo que sitúa su tamaño en el rango de los detectores ligeros aptos para inferencia en CPU o en GPU de consumo. La model card no proporciona detalles sobre la arquitectura exacta, el número de parámetros ni la longitud de contexto (concepto, por otra parte, no aplicable a un detector de objetos). La información disponible se limita a la atribución de autoría, los enlaces al repositorio original y la procedencia de las imágenes de ejemplo.
 
-Su relevancia es de nicho: interesa a equipos que trabajan con cámaras trampa, vídeo subacuático o monitorización de fauna íctica y quieren un detector ya empaquetado para AddaxAI. Para cualquier otro uso, la ausencia de documentación técnica y de datos de rendimiento en la información disponible obliga a consultar el repositorio original del proyecto antes de plantear su adopción en producción.
+Su relevancia actual radica en el ecosistema de monitorización ecológica: los proyectos de ciencia ciudadana y las cámaras trampa generan volúmenes masivos de imágenes que requieren filtrado automático. Un detector pequeño y especializado como este permite procesar lotes grandes con requisitos de hardware modestos, integrándose en pipelines de AddaxAI sin necesidad de infraestructura pesada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (detector de objetos; la model card no especifica la familia) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se describe una arquitectura MoE) |
+| Parametros activos | no aplica (no es un modelo MoE) |
 | Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de visión, no procesa texto) |
-| Licencia | no disponible en el repositorio; se indica que hereda la licencia del proyecto original Community Fish Detector |
-| Formato de pesos | no disponible |
-| Tarea | detección de peces en imágenes (según la descripción del proyecto de origen) |
-| Tamaño del repositorio | 0,1 GB |
-| Desarrollador original | Filippo Varini, Dan Morris y contribuidores de Community Fish Detector |
-| Redistribuidor | Addax Data Science (AddaxAI) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (repo de 0,1 GB; la model card no lista los ficheros) |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no incluye ningún detalle sobre la arquitectura del modelo. No se especifica si se trata de una red convolucional de detección de objetos de una etapa o de dos etapas, ni el backbone, la resolución de entrada, el número de parámetros o el tamaño de la cabeza de detección. Tampoco se documentan técnicas de aumento de datos, función de pérdida ni método de anclaje.
+La model card no documenta la arquitectura interna del modelo. Por el contexto del proyecto (Community Fish Detector, integrado en AddaxAI) y por el tamaño del repositorio (0,1 GB), se trata con alta probabilidad de un detector de objetos ligero, pero no se dispone de confirmación explícita sobre la familia arquitectónica, el número de parámetros ni la resolución de entrada.
 
-Respecto al entrenamiento, la model card únicamente remite al repositorio de GitHub del proyecto Community Fish Detector para obtener información ampliada, atribución y cita académica. No se indica el número de imágenes de entrenamiento, la composición del dataset, las especies cubiertas, el régimen de anotación ni si hubo etapas de ajuste fino posteriores. La única cifra objetiva disponible es el tamaño del repositorio, 0,1 GB, que sugiere un conjunto de pesos pequeño y, por tanto, un modelo de capacidad reducida, pero esto es una inferencia a partir del tamaño del archivo y no un dato declarado por el autor.
+Respecto a los datos de entrenamiento, la información disponible son las imágenes de ejemplo incluidas en `examples/`, con sus créditos: el dataset Fish de Roboflow (CC0), el dataset Deep Vision (CC BY 4.0), el Community Fish Detection Dataset distribuido vía LILA BC y el dataset MIT Sea Grant River Herring (CDLA-Permissive). No se especifican el número total de imágenes, la composición exacta del dataset, las técnicas de aumento de datos ni si hubo fases de ajuste fino adicionales. Tampoco se documentan innovaciones técnicas como decodificación especulativa o mecanismos de atención lineal, que en cualquier caso no resultan aplicables a este tipo de modelo.
 
 ## Capacidades
 
-- Detección de peces en imágenes: el modelo se distribuye como parte de la familia Community Fish Detector, orientada a localizar individuos de peces en imágenes o fotogramas de vídeo.
-- Integración con AddaxAI: el repositorio está empaquetado específicamente para que la plataforma AddaxAI pueda cargarlo como modelo redistribuido.
-- Procesamiento por lotes de imágenes: al ser un modelo de visión, encaja en flujos de inferencia offline sobre directorios de imágenes, propio de los pipelines de cámaras trampa.
-- Generación de texto: no aplica. No es un modelo de lenguaje.
-- Razonamiento, matemáticas y código: no aplica.
-- Tool calling o function calling: no disponible, y previsiblemente no aplica a un modelo de detección.
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingües: no aplica.
-- Modo thinking, visión generativa, audio o vídeo con descripción textual: no disponible.
+- Detección de peces en imágenes: localización de instancias mediante cajas delimitadoras, según se deduce del propósito del proyecto Community Fish Detector.
+- Procesamiento de imágenes de campo procedentes de cámaras trampa, vídeos subacuáticos y datasets de ciencia ciudadana.
+- Integración con la plataforma AddaxAI para el análisis por lotes de imágenes de fauna.
+- Inferencia ligera: el tamaño del repositorio (0,1 GB) sugiere un modelo apto para ejecución en hardware modesto.
+- No dispone de generación de texto, razonamiento, código, matemáticas ni capacidades multilingües.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
+- No se documentan modos especiales como thinking mode, visión multimodal general o audio.
 
 ## Casos de uso
 
-- Monitorización de poblaciones ícticas con cámaras trampa subacuáticas: el modelo permite procesar automáticamente las capturas de una cámara fija y obtener detecciones de peces sin revisar manualmente cada imagen, lo que reduce el coste de los estudios de seguimiento a largo plazo.
-- Cribado previo de vídeo de larga duración: en lugar de revisar horas de grabación, se ejecuta el detector fotograma a fotograma (o con muestreo temporal) para localizar los segmentos con presencia de peces y concentrar el esfuerzo humano en esos tramos.
-- Conteo asistido en acuicultura y piscifactorías: combinado con un paso de conteo posterior sobre las cajas detectadas, sirve para estimar el número de individuos visibles en tanques o canales, siempre que el dominio de imagen se parezca al de entrenamiento.
-- Estudios de paso de peces en infraestructuras fluviales: escalas de peces, azudes y centrales hidroeléctricas pueden instrumentarse con cámaras y usar el detector para registrar eventos de paso y su frecuencia temporal.
-- Anotación asistida para investigación ecológica: las detecciones se usan como propuesta inicial que un anotador humano corrige, acelerando la creación de datasets etiquetados de fauna íctica.
-- Detección temprana de especies invasoras: si el modelo está entrenado con las clases adecuadas, puede emplearse como alerta temprana en masas de agua donde se vigila la aparición de especies no nativas; requiere verificar antes la cobertura de clases del modelo.
-- Docencia y ciencia ciudadana: proyectos educativos o de voluntariado pueden desplegar el detector sobre imágenes aportadas por participantes para clasificar y contabilizar peces de forma semiautomática.
-- Integración en pipelines de AddaxAI: al estar empaquetado para esa plataforma, se puede incorporar como componente de un flujo mayor de análisis de datos de biodiversidad sin trabajo adicional de conversión de formato.
+- Monitorización de poblaciones piscícolas: el modelo permite filtrar automáticamente imágenes de cámaras trampa subacuáticas y contar instancias de peces, reduciendo la revisión manual en estudios de ecología.
+- Ciencia ciudadana: integrado en AddaxAI, procesa lotes de imágenes enviadas por voluntarios y descarta las que no contienen peces, agilizando la curaduría de datasets.
+- Análisis de vídeo de ríos y estuarios: al ser un detector ligero, puede ejecutarse sobre fotogramas extraídos de grabaciones continuas para generar series temporales de presencia.
+- Investigación en biodiversidad: sirve como primer filtro en pipelines de anotación, marcando candidatos que después revisa un experto humano.
+- Automatización de inventarios en piscifactorías: detección de individuos en imágenes de tanques para estimaciones de densidad, siempre que el dominio visual sea similar al de entrenamiento.
+- Educación y prototipado: su licencia Apache 2.0 y su reducido tamaño permiten desplegarlo en entornos docentes o en prototipos de bajo coste sin infraestructura GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de detección (mAP, precisión, recall, F1) ni comparaciones con otros detectores, y la búsqueda web realizada no ha devuelto documentación técnica del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,1 GB, por lo que, si el peso se corresponde con un único conjunto de pesos, la huella de memoria del modelo sería muy reducida, pero se trata de una inferencia a partir del tamaño del repositorio y no de un dato declarado.
-- GPU recomendadas: no disponible. No se especifican requisitos de cómputo, ni si el modelo está preparado para CUDA, ROCm, Metal o CPU.
-- Encaje en GPU de consumo: no disponible. Dado el tamaño del repositorio, es plausible que quepa en GPUs de consumo e incluso que la inferencia en CPU sea viable, pero no hay confirmación por parte del autor.
-- Opciones de despliegue: la vía prevista por el redistribuidor es AddaxAI. No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros servidores de inferencia, que en cualquier caso están orientados a modelos de lenguaje y no aplicarían a un detector de imágenes.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible en la model card; por el tamaño del repositorio (0,1 GB) el modelo debería caber holgadamente en GPUs de consumo, aunque no se confirma.
+- GPU recomendadas: no disponibles. Un detector de este tamaño podría ejecutarse en RTX 3060, RTX 4090 o incluso en CPU, pero se trata de una estimación no verificada.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño del repositorio; sin confirmación oficial.
+- Opciones de despliegue: no documentadas. La vía prevista es la integración con AddaxAI; no se mencionan vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables aquí).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones que permitan comparar este modelo con alternativas de la misma categoría (por ejemplo, otros detectores de peces o detectores de objetos genéricos ajustados a fauna íctica). Cualquier comparación requeriría consultar el repositorio original del proyecto Community Fish Detector y ejecutar una evaluación propia sobre un conjunto de datos común.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparación rigurosa con otros detectores de peces o detectores de objetos ligeros.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se publican arquitectura, parámetros, resolución de entrada, dataset ni métricas, lo que impide estimar su comportamiento antes de probarlo.
-- Sesgos desconocidos: al no especificarse la composición del conjunto de entrenamiento, no se puede saber si el modelo generaliza a distintas especies, aguas, iluminaciones o calidades de imagen.
-- Riesgo de degradación en condiciones adversas: turbidez del agua, reflejos, baja iluminación, oclusión parcial o peces muy pequeños son escenarios habituales donde un detector de este tipo puede fallar; no hay datos publicados que cuantifiquen ese impacto.
-- Falsos positivos y falsos negativos: no hay métricas de precisión ni recall, por lo que no se puede calibrar el umbral de confianza ni estimar el error esperado en producción.
-- Licencia no declarada en el repositorio: la model card indica que cada modelo conserva su licencia original y remite a los archivos de licencia y al repositorio del proyecto, pero no especifica cuál es. Antes de cualquier uso comercial es obligatorio revisar la licencia de Community Fish Detector y cumplir sus términos.
-- Modelo redistribuido, no desarrollado por el publicador: el mantenimiento, las actualizaciones y el soporte dependen del proyecto original; el repositorio de Addax Data Science actúa como espejo y puede quedar desactualizado.
-- Naturaleza del modelo: no genera texto, no razona y no admite instrucciones en lenguaje natural. Cualquier caso de uso debe plantearse como detección de objetos sobre imágenes.
-- Sin garantías de rendimiento ni de soporte: no hay benchmarks, ni versionado documentado de cambios, ni información sobre el proceso de validación previo a la publicación.
+- La model card es una ficha de redistribución: no documenta arquitectura, parámetros, dataset de entrenamiento ni métricas, lo que dificulta evaluar su calidad antes de usarlo.
+- Es un modelo de dominio específico (detección de peces); su rendimiento fuera de ese dominio no está documentado y probablemente sea deficiente.
+- Riesgo de falsos positivos y negativos en condiciones visuales distintas a las del entrenamiento (turbidez, iluminación, especies no representadas).
+- Sesgos potenciales derivados de la composición del dataset, que no se detalla; los créditos de las imágenes de ejemplo sugieren una mezcla de fuentes con posibles desequilibrios geográficos y de especie.
+- Licencia Apache 2.0 para el paquete redistribuido, pero la model card advierte de que cada modelo conserva su licencia original y que el usuario debe revisar los términos individuales antes del uso.
+- Al ser una redistribución, la responsabilidad sobre actualizaciones y soporte recae en el proyecto original (Community Fish Detector), no en el repositorio de Hugging Face.
+- No apto para tareas de texto, razonamiento o generación: cualquier uso fuera de la visión por computador es inadecuado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Addax-Data-Science/CFD-SMALL-1-0
-- Repositorio original en GitHub (Community Fish Detector): https://github.com/filippovarini/community-fish-detector
-- Instrucciones de cita del proyecto original: https://github.com/filippovarini/community-fish-detector#citing-this-work
-- Licencia del proyecto original: https://github.com/filippovarini/community-fish-detector
-- Plataforma AddaxAI: https://addaxdatascience.com/addaxai/
-- Sitio de Addax Data Science: https://addaxdatascience.com/
-
-Nota: la búsqueda web realizada no ha devuelto resultados relevantes sobre el modelo. Los enlaces obtenidos corresponden a contenidos no relacionados (la especie de antílope addax y empresas homónimas) y se han descartado por no aportar información técnica.
+- [Modelo en Hugging Face](https://huggingface.co/Addax-Data-Science/CFD-SMALL-1-0)
+- [Repositorio original Community Fish Detector](https://github.com/filippovarini/community-fish-detector)
+- [Instrucciones de citación](https://github.com/filippovarini/community-fish-detector#citing-this-work)
+- [Licencia del proyecto original](https://github.com/filippovarini/community-fish-detector)
+- [AddaxAI](https://addaxdatascience.com/addaxai/)
+- [Addax Data Science](https://addaxdatascience.com/)

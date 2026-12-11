@@ -5,7 +5,7 @@
   "author": "saimcodes",
   "url": "https://huggingface.co/saimcodes/Inkling-2-Mini-LA-REAP-64E",
   "created_at": "2026-11-27T22:00:25.000Z",
-  "updated_at": "2026-12-01T17:42:44.000Z",
+  "updated_at": "2026-12-10T17:34:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 162,
+  "downloads_30d": 178,
   "trending_score": 0,
   "parameters": 14154512936,
   "parameters_human": "14.15B",

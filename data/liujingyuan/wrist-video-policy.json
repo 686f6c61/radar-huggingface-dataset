@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "liujingyuan/wrist-video-policy",
+  "slug": "liujingyuan-wrist-video-policy",
+  "author": "liujingyuan",
+  "url": "https://huggingface.co/liujingyuan/wrist-video-policy",
+  "created_at": "2026-11-29T10:05:30.000Z",
+  "updated_at": "2026-12-11T09:34:01.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "robotics",
+    "video-generation",
+    "model-stitching",
+    "wrist-camera",
+    "en",
+    "arxiv:2611.31079",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 61512872186,
+  "storage_human": "61.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Hướng Dẫn Cách Xóa Âm Thanh Video Trên Canva Chi Tiết Nhất",
+      "url": "https://tinhte.vn/thread/huong-dan-cach-xoa-am-thanh-video-tren-canva-chi-tiet-nhat.3918509/",
+      "snippet": "Dec 17, 2024 · Ứng dụng Canva đã trở nên quen thuộc với rất nhiều người, đặc biệt là những ai yêu thích thiết kế. Với giao diện …Read more"
+    }
+  ]
+}

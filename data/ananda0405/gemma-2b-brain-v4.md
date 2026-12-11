@@ -2,49 +2,53 @@
 
 ## Resumen
 
-ananda0405/gemma-2b-brain-v4 es un ajuste fino (finetune) del modelo unsloth/gemma-4-E2B-it-unsloth-bnb-4bit, que a su vez deriva de la familia Gemma 4 de Google en su variante E2B (orientada a dispositivos de borde y a un consumo reducido de recursos). El autor del ajuste es el usuario ananda0405, que lo publica en Hugging Face bajo licencia Apache 2.0. El pipeline declarado es image-text-to-text, lo que indica que el modelo conserva la capacidad multimodal de entrada (imagen y texto) de la variante base.
+gemma-2b-brain-v4 es un ajuste fino (finetune) del modelo multimodal unsloth/gemma-4-E2B-it-unsloth-bnb-4bit, publicado por el usuario ananda0405 en Hugging Face. A pesar del nombre "2b", los pesos reales en safetensors suman 5.123.178.051 parametros (aproximadamente 5,1 mil millones), lo que sugiere que el nombre comercial no refleja el tamano real del checkpoint, probablemente por herencia de la familia Gemma 4 E2B sobre la que se construye. Se distribuye tanto en formato nativo (safetensors, libreria transformers) como en GGUF cuantizado para llama.cpp, con soporte explicito para modelos vision-language.
 
-El modelo se presenta como un ajuste conversacional entrenado con Unsloth y la libreria TRL de Hugging Face, una combinacion habitual para reducir el coste de memoria y acelerar el entrenamiento de modelos pequenos. La model card es extremadamente escueta: no documenta el dataset de ajuste, el numero de pasos, la composicion de los datos ni los hiperparametros empleados. El repositorio figura con 0.0 GB de tamano, lo que sugiere que los pesos no estan efectivamente alojados o que el repositorio esta vacio en el momento de la consulta.
+El modelo resuelve el caso de uso de inferencia local de un VLM conversacional de tamano medio: acepta entradas de imagen y texto y genera respuestas, con un pipeline image-text-to-text declarado. Su relevancia practica radica en que combina un checkpoint base ya cuantizado en 4 bits por Unsloth con una conversion a GGUF (Q4_K_M y un proyector multimodal F16 separado), lo que permite desplegarlo en hardware de consumo mediante llama.cpp u Ollama, aunque con las limitaciones que se detallan mas abajo.
 
-Por su tamano (variante E2B de Gemma 4) y su naturaleza multimodal, el modelo apunta a casos de uso de inferencia en local, prototipado rapido y tareas conversacionales con entrada de imagen, pero la ausencia de documentacion tecnica y de benchmarks hace que su evaluacion en produccion requiera una validacion empirica propia por parte del desarrollador.
+La informacion publicada por el autor es muy escasa: la model card se limita a instrucciones de uso con llama-cli y llama-mtmd-cli, la lista de ficheros GGUF disponibles y una nota sobre la gestion de ficheros mmproj en Ollama. No se documentan datos de entrenamiento, hiperparametros del finetune, benchmarks ni composicion del dataset, por lo que muchos campos de esta ficha quedan marcados como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), variante Gemma 4 E2B; detalles no disponibles |
-| Parametros totales | no disponible (variante E2B de Gemma 4; cifra exacta no documentada) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (vision-language), derivada de Gemma 4 E2B; detalles de atencion no disponibles |
+| Parametros totales | 5.123.178.051 (segun safetensors) |
+| Parametros activos | no disponible (no se declara como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos base en bnb-4bit (4 bits, bitsandbytes); otras cuantizaciones no documentadas |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | GGUF Q4_K_M y proyector multimodal F16 (mmproj); checkpoint base en bnb-4bit |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (formato estandar de transformers; no confirmado en el repositorio) |
+| Formato de pesos | safetensors, GGUF |
+| Modelo base | unsloth/gemma-4-E2B-it-unsloth-bnb-4bit |
+| Tamano del repo | 14,7 GB |
+| Pipeline | image-text-to-text |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de unsloth/gemma-4-E2B-it-unsloth-bnb-4bit, es decir, una version de la variante E2B de Gemma 4 ya cuantizada a 4 bits con bitsandbytes y distribuida por Unsloth. La arquitectura subyacente corresponde a la familia Gemma 4 de Google, de tipo transformer con capacidades multimodales de entrada (imagen y texto). No se dispone de informacion sobre el numero exacto de capas, dimension del modelo, mecanismo de atencion ni innovaciones especificas de la variante E2B en la informacion proporcionada.
+El modelo es un finetune del checkpoint unsloth/gemma-4-E2B-it-unsloth-bnb-4bit, que a su vez es una version cuantizada en 4 bits (bitsandbytes) del modelo instructivo Gemma 4 E2B. La arquitectura subyacente es, por tanto, la de Gemma 4 en su variante E2B, un transformer multimodal con torre de vision y proyector hacia el espacio de embeddings del modelo de lenguaje. El autor no documenta si el finetune se aplico sobre el modelo completo, sobre adaptadores LoRA fusionados o sobre modulos especificos; Unsloth se menciona unicamente como herramienta de entrenamiento y conversion a GGUF, no como prueba de la tecnica concreta empleada.
 
-El entrenamiento del ajuste se realizo con Unsloth y la libreria TRL, segun declara la model card, lo que implica tecnicas de entrenamiento eficiente en memoria (posiblemente LoRA o QLoRA, aunque no se especifica). No se documentan el numero de tokens de entrenamiento, la composicion del dataset, la existencia de RLHF o DPO, ni los hiperparametros utilizados. Tampoco se indica si el ajuste preserva integramente las capacidades multimodales del modelo base o si se centro en texto.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). La unica innovacion observable es de caracter operativo: la separacion del proyector multimodal en un fichero mmproj independiente en F16, lo que permite cargar la parte de vision en llama.cpp sin cuantizarla, preservando la calidad de las representaciones visuales mientras el LLM se ejecuta en Q4_K_M.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base Gemma 4 E2B instruct.
-- Procesamiento de entrada multimodal imagen-texto (pipeline image-text-to-text declarado).
-- Capacidad de razonamiento y respuesta a instrucciones propia de un modelo instruct, sujeta a la degradacion que pueda introducir el ajuste.
-- Soporte de tool calling y function calling: no documentado en la model card; no se puede confirmar.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: limitadas al ingles segun el campo language.
-- Modo thinking, vision o audio especiales: no documentados.
+- Generacion de texto conversacional en ingles, heredada del checkpoint instructivo Gemma 4 E2B.
+- Procesamiento de imagenes y texto (image-text-to-text): responde a preguntas sobre imagenes de entrada.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible; el uso de `--jinja` en llama-cli sugiere plantillas de chat compatibles con herramientas, pero no se documenta explicitamente.
+- Razonamiento multi-paso y uso como agente: no documentado.
+- Capacidades multilingues: limitadas al ingles segun el campo de idiomas del repositorio.
+- Modo thinking: no documentado.
+- Vision: si, mediante el fichero mmproj F16 y llama-mtmd-cli.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en ingles: el modelo puede emplearse para validar flujos de dialogo multi-turno en local antes de migrar a un modelo mayor, gracias a su tamano reducido y a la cuantizacion a 4 bits que facilita su ejecucion en hardware modesto.
-- Descripcion de imagenes en aplicaciones de accesibilidad: al conservar el pipeline image-text-to-text, puede generar descripciones textuales de imagenes para lectores de pantalla, aunque la calidad debe validarse empiricamente por la falta de benchmarks.
-- Clasificacion y extraccion de informacion a partir de capturas o documentos escaneados: el modelo puede recibir una imagen y devolver texto estructurado, util en pipelines de digitalizacion de bajo coste.
-- Experimentacion academica con ajuste fino: sirve como caso de estudio de un finetune realizado con Unsloth y TRL sobre un modelo multimodal cuantizado, para comparar tecnicas de entrenamiento eficiente.
-- Chatbot de soporte interno en ingles: para equipos que necesitan un asistente ligero desplegado en infraestructura propia sin dependencia de APIs externas, siempre que se acepte la ausencia de garantias de calidad documentadas.
-- Generacion de respuestas en entornos con recursos limitados: su naturaleza E2B y la cuantizacion 4-bit permiten desplegarlo en GPUs de consumo o incluso en CPU, adecuado para demos y entornos de desarrollo.
+- Asistente conversacional local en ingles: desplegado con llama.cpp u Ollama en un equipo de sobremesa, el modelo puede mantener dialogos multi-turno sin conexion a internet, usando la plantilla jinja para el formateo de chat.
+- Descripcion y analisis de imagenes en local: con llama-mtmd-cli y el fichero mmproj F16, se pueden enviar capturas o fotografias y obtener descripciones textuales, util para prototipos de accesibilidad o catalogacion de imagenes.
+- Extraccion de informacion de documentos escaneados: el modelo puede recibir una imagen de un recibo o formulario y devolver los campos relevantes en texto, siempre que la calidad de la imagen y la longitud del contenido quepan en el contexto no documentado.
+- Prototipado rapido de aplicaciones VLM: al estar disponible en GGUF Q4_K_M, se puede integrar en un pipeline de investigacion para validar ideas antes de invertir en modelos mayores, con un coste de hardware bajo.
+- Educacion y demostraciones: su tamano manejable permite ejecutarlo en portatiles con GPU de gama media para talleres sobre modelos multimodales y cuantizacion.
+- Generacion de codigo asistida: aunque no esta especializado, el checkpoint instructivo subyacente puede resolver tareas sencillas de programacion en ingles; conviene validar la salida antes de usarla en produccion.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +56,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; al tratarse de una variante E2B con pesos en 4 bits, es plausible que quepa en GPUs de consumo con 8-16 GB, pero la cifra exacta no esta documentada.
-- GPU recomendadas: no disponible. Por el perfil del modelo, GPUs de consumo como RTX 3060, 4060 o 4090 serian candidatas razonables, sin confirmacion oficial.
-- Compatibilidad con GPU de consumo: probable por el tamano de la variante E2B, no confirmada.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag presente) y, previsiblemente, llama.cpp u Ollama si se generan pesos GGUF, aunque no se distribuyen en el repositorio.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el fichero Q4_K_M de un modelo de ~5,1 mil millones de parametros ocupa aproximadamente 3-4 GB; el proyector mmproj F16 anade unos cientos de MB. Para el checkpoint en safetensors completo se necesitarian del orden de 10-11 GB en bf16/fp16.
+- GPU recomendadas: RTX 3060 12 GB o superior para la version GGUF Q4_K_M con vision; A100 o H100 solo si se necesita el checkpoint completo en precision alta.
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB de VRAM para el GGUF cuantizado; en CPU mediante llama.cpp con RAM suficiente.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-mtmd-cli), Ollama (con la salvedad del Modelfile para vision), y transformers para el formato safetensors.
+- Latencia y throughput estimados: no disponibles; dependen del hardware y de la cuantizacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ananda0405/gemma-2b-brain-v4 | no disponible (variante E2B) | no disponible | Si (image-text-to-text) | apache-2.0 | Hugging Face, repo de 0.0 GB |
-| unsloth/gemma-4-E2B-it-unsloth-bnb-4bit | variante E2B | no disponible | Si | segun modelo base | Hugging Face |
-| Gemma 4 E2B instruct (Google) | variante E2B | no disponible | Si | Gemma license (no apache-2.0) | Hugging Face, Kaggle |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| gemma-2b-brain-v4 | 5,12 B | no disponible | apache-2.0 | Hugging Face (safetensors + GGUF) |
+| unsloth/gemma-4-E2B-it-unsloth-bnb-4bit (base) | no disponible | no disponible | no disponible | Hugging Face |
+| Gemma 4 E2B instructivo (original) | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa se limita a las variantes de la misma familia, ya que no se dispone de datos de rendimiento para contrastar con modelos de otros desarrolladores. La diferencia principal frente al modelo base es el ajuste fino y el cambio de licencia declarada a apache-2.0, extremo que conviene verificar dado que el modelo original de Google suele distribuirse bajo su propia licencia.
+No se dispone de datos de rendimiento comparativo ni de especificaciones completas de los modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al heredar el modelo base, es probable que arrastre sesgos de los datos de preentrenamiento de Gemma 4, sin que el autor los haya evaluado.
-- Riesgo de alucinacion: no cuantificado; la ausencia de benchmarks y de evaluacion del ajuste impide estimar la fiabilidad de las respuestas.
-- Limitaciones de idioma: el modelo declara unicamente ingles, por lo que su uso en castellano u otros idiomas no esta soportado oficialmente.
-- Restricciones de licencia: se declara apache-2.0, pero al derivar de un modelo de Google bajo licencia Gemma, conviene revisar la compatibilidad y las obligaciones de atribucion antes de un uso comercial.
-- Repositorio de 0.0 GB: los pesos podrian no estar disponibles o el repositorio estar incompleto, lo que impediria su descarga y uso directo.
-- Falta total de documentacion sobre el dataset de ajuste, hiperparametros y evaluacion: no es posible reproducir el entrenamiento ni verificar sus mejoras respecto al modelo base.
-- Sin soporte documentado de tool calling ni de agentes: no se debe asumir su disponibilidad en produccion sin pruebas previas.
-- Fecha de creacion futura (2026-12-08) en los metadatos: inconsistencia que sugiere datos de publicacion poco fiables.
+- El nombre "gemma-2b" no coincide con el tamano real del checkpoint (5,12 B parametros); conviene verificar el consumo de recursos antes de desplegarlo.
+- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- No se documentan sesgos conocidos, pero al derivar de un modelo entrenado con datos web es probable que herede sesgos del corpus original.
+- Riesgo de alucinacion: inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad.
+- La licencia apache-2.0 se declara en el repositorio, pero el modelo base y los pesos de Gemma pueden estar sujetos a terminos adicionales; conviene revisar la licencia del checkpoint original antes de uso comercial.
+- Ollama no soporta ficheros mmproj separados para vision; es necesario crear un modelo unificado en bf16 con el Modelfile, lo que incrementa los requisitos de memoria.
+- No hay informacion sobre la longitud de contexto, lo que impide garantizar el manejo de entradas largas o conversaciones extensas.
+- El repositorio tiene muy pocas descargas (128) y ningun "like", por lo que no ha sido validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ananda0405/gemma-2b-brain-v4
+- Hugging Face: https://huggingface.co/ananda0405/gemma-2b-brain-v4
 - Modelo base: https://huggingface.co/unsloth/gemma-4-E2B-it-unsloth-bnb-4bit
 - Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL de Hugging Face: https://github.com/huggingface/trl

@@ -2,95 +2,86 @@
 
 ## Resumen
 
-`AI-KSK/flux3-klein-4k-reconstruction-320` no es un modelo de pesos, sino un paquete de flujos de trabajo (workflows) para ComfyUI orientado a la reconstruccion y el reescalado de imagenes hasta un objetivo de 3840 pixeles en el lado largo, con generacion automatica de descripciones (captioning) como paso intermedio. El repositorio agrupa tres grafos JSON independientes que cubren tres modos de entrada: imagen unica con captioning remoto via RHLLMChatNode, lote a partir de un ZIP en RunningHub y lote desde carpeta local con captions generados por un modelo GGUF mediante llama.cpp. Los grafos contienen 16, 17 y 19 nodos respectivamente.
+Flux 3 Klein 4k reconstruction 320 es un paquete de flujos de trabajo (workflows) para ComfyUI publicado por el usuario AI-KSK bajo el identificador `AI-KSK/flux3-klein-4k-reconstruction-320`. No se trata de una publicacion de pesos de modelo, sino de una coleccion de tres archivos JSON que describen grafos de nodos orientados a la reconstruccion y el reescalado de imagenes hasta un objetivo de 4K, apoyandose en los pesos `flux3_image_klein_sd_int8_convrot.safetensors`, `qwen3vl_4b_int8_convrot.safetensors`, `flux2-vae.safetensors` y `RealESRGAN_x4plus.pth`, que no se incluyen en el repositorio.
 
-El autor lo publica bajo el identificador AI-KSK y lo etiqueta como reconstruccion 4K de FLUX 3 Klein. Es importante subrayar que el repositorio tiene un tamano de 0.0 GB y que las weights referenciadas (`flux3_image_klein_sd_int8_convrot.safetensors`, `qwen3vl_4b_int8_convrot.safetensors`, `flux2-vae.safetensors` y `RealESRGAN_x4plus.pth`) no se incluyen: deben obtenerse por separado. Tampoco se proporciona lockfile de versiones de nodos, enlaces verificados a las weights upstream ni requisitos de hardware.
+Los tres flujos cubren escenarios distintos: reconstruccion de una sola imagen con captioning mediante un nodo LLM remoto (16 nodos), reconstruccion por lotes a partir de un ZIP en RunningHub (17 nodos) y reconstruccion por lotes desde una carpeta local con captions generados por un modelo GGUF (19 nodos). El paquete es relevante para quienes ya trabajan con el ecosistema ComfyUI y quieren un punto de partida reproducible para pipelines de upscaling y reconstruccion, aunque el propio autor advierte que no incluye verificacion de resultados, enlaces a pesos upstream ni requisitos de hardware.
 
-Su relevancia es practica para quien ya trabaja con el ecosistema FLUX en ComfyUI y necesita una plantilla reproducible de pipelines de upscaling por lotes con captioning automatico. No aporta innovacion en arquitectura de modelos ni resultados de evaluacion; su valor esta en la orquestacion de nodos y en la documentacion de las conexiones entre ellos.
+El repositorio tiene un tamano de 0.0 GB, cero descargas y cero likes en el momento de la consulta, y no declara licencia, idiomas ni pipeline. La fecha de creacion es el 2 de noviembre de 2026 y la ultima actualizacion el 10 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (paquete de workflows ComfyUI, no modelo) |
+| Arquitectura | no disponible (paquete de workflows para ComfyUI, no un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 en las weights referenciadas (`sd_int8_convrot`, `qwen3vl_4b_int8_convrot`); Q4_K en el GGUF de captioning local |
+| Tipos de cuantizacion | no disponible (los pesos referenciados usan sufijo `int8_convrot` y `Q4_K`/`BF16` en el caso GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (FLUX 3 Klein, Qwen3-VL 4B, FLUX2 VAE), GGUF (captioner local), .pth (RealESRGAN) |
+| Formato de pesos | no aplica: el repo contiene JSON de workflows y portadas PNG; los pesos referenciados son `.safetensors`, `.pth` y `.gguf` |
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual: el repositorio no contiene un modelo entrenado ni documenta datos de entrenamiento, RLHF o DPO. Lo que define la arquitectura efectiva es la topologia de los grafos de ComfyUI. En los tres flujos la ruta de imagen pasa por un upscaler de modelo, un nodo `ImageScaleToMaxDimension`, `ReferenceMultiLatent`, muestreo y decodificacion VAE. El nodo de escalado almacena `["lanczos", 3840]` y su titulo describe un objetivo de lado largo; `ReferenceMultiLatent` conserva la resolucion. El sampler almacena `[9527, "fixed", 16, 1, "euler", "simple", 1]`, que la documentacion del autor describe como preset de 16 pasos y CFG 1, aunque el export carece de un esquema completo de widgets con nombre.
+No se trata de un modelo entrenado, sino de un conjunto de grafos de nodos para ComfyUI. El flujo comun pasa por un upscaler de modelo, un nodo `ImageScaleToMaxDimension` configurado con `["lanczos", 3840]` (objetivo de lado largo), un nodo `ReferenceMultiLatent` con `keep resolution`, muestreo y decodificacion VAE. El sampler almacena `[9527, "fixed", 16, 1, "euler", "simple", 1]`, que las notas del autor describen como preset de 16 pasos y CFG 1, aunque el export carece de un esquema completo de widgets con nombre.
 
-La innovacion tecnica, si puede llamarse asi, es la combinacion de captioning visual (Qwen3-VL 4B en los flujos remotos, un GGUF de Qwen3.8-27B abliterated en el local) con reconstruccion guiada por ese texto: la descripcion generada se conecta a un `CLIPTextEncode` que alimenta el muestreo. En el flujo 01 el LLM ve la imagen original, no la ampliada. No hay verificacion de que se preserve la identidad ni la composicion de la imagen fuente; las peticiones del autor en ese sentido no constituyen una medicion de fidelidad.
+Las dependencias de carga incluyen `flux3_image_klein_sd_int8_convrot.safetensors`, `qwen3vl_4b_int8_convrot.safetensors`, `flux2-vae.safetensors` y `RealESRGAN_x4plus.pth`. Los dos primeros flujos usan `RHLLMChatNode` (servicio remoto) y el tercero usa nodos `llama-cpp` con `Huihui-Qwen3.8-27B-abliterated-Q4_K.gguf`, `Qwen3.8-27B-mmproj-BF16.gguf` y el string de procesador `Qwen3.8`. No se proporciona informacion sobre datos de entrenamiento, RLHF/DPO ni innovaciones de decodificacion, porque el artefacto no es un modelo.
 
 ## Capacidades
 
-- Reconstruccion y reescalado de imagenes con objetivo de 3840 px en el lado largo mediante upscaler de modelo mas escalado Lanczos.
-- Captioning automatico de la imagen de entrada mediante LLM multimodal (RHLLMChatNode con identificador `google/gemini-3.1-flash-lite-preview` en los flujos 01 y 02).
-- Captioning local sin servicio remoto mediante llama.cpp con un GGUF de Qwen3.8-27B y su proyector multimodal.
-- Procesamiento por lotes desde archivo ZIP con preservacion de metadatos de nombre y salida empaquetada de nuevo en ZIP.
-- Procesamiento por lotes desde carpeta local con `BatchImageLoader` y `BatchImageSaver`.
-- Comparacion lado a lado de imagen original frente a resultado mediante nodos de comparacion de rgthree.
-- Guardado individual y en archivo comprimido con prefijos configurables (`AIKSK_FLUX3_KLEIN_FINAL_4K_SINGLE`, `AIKSK_FLUX3_KLEIN_FINAL_RH_BATCH`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades propias de un LLM de proposito general; esas funciones dependen de los modelos subyacentes referenciados, no del paquete.
+- Orquestacion de pipelines de reconstruccion de imagen en ComfyUI mediante grafos JSON importables.
+- Upscaling con modelo (`RealESRGAN_x4plus`) combinado con reescalado por lado largo a 3840 px mediante Lanczos.
+- Captioning automatico de la imagen de entrada mediante un nodo LLM remoto (`RHLLMChatNode`) en los flujos 01 y 02.
+- Captioning local mediante `llama_cpp_instruct_adv` con un VLM GGUF en el flujo 03.
+- Procesamiento por lotes desde un ZIP (flujo 02) y desde una carpeta local (flujo 03), con guardado individual y en archivo comprimido.
+- Comparacion original versus resultado mediante nodos de comparacion de rgthree.
+- No incluye tool calling, agentes, razonamiento multi-paso ni capacidades multilingues propias: esas funciones dependen de los modelos externos referenciados.
 
 ## Casos de uso
 
-- Restauracion de un catalogo fotografico de producto: el flujo 03 permite apuntar a una carpeta local con cientos de imagenes, generar caption por imagen con el GGUF y reconstruir cada una a 3840 px de lado largo, guardando resultados fuera de la carpeta de entrada para evitar colisiones.
-- Preparacion de material grafico para impresion o pantallas de alta densidad: el objetivo de 3840 px en el lado largo cubre 4K UHD en orientacion horizontal y permite recortes posteriores con margen.
-- Automatizacion en entorno cloud sin GPU local: el flujo 02 esta disenado para RunningHub y acepta un ZIP como entrada, procesa cada imagen y devuelve un ZIP con los resultados y los nombres emparejados.
-- Prototipado y validacion de un pipeline de upscaling antes de un lote grande: el flujo 01 esta pensado explicitamente para inspeccionar una sola imagen, su caption generado y el resultado decodificado antes de pasar al procesamiento masivo.
-- Generacion de descripciones de imagenes como subproducto: el caption devuelto por el nodo LLM puede reutilizarse para metadatos, alt-text o indexacion, no solo como condicionamiento del muestreo.
-- Comparacion de estrategias de captioning: al disponer de una variante remota (Gemini via RH) y una local (GGUF via llama.cpp) sobre el mismo grafo base, sirve para evaluar coste, latencia y calidad de descripcion en el mismo conjunto de imagenes.
-- Integracion en cadenas de postproduccion existentes en ComfyUI: los JSON se importan directamente y pueden combinarse con otros nodos del ecosistema para tareas de retoque, matting o composicion.
+- Restauracion de imagenes de archivo: cargar una foto antigua o de baja resolucion en el flujo 01, generar un caption con el nodo LLM remoto y producir una version reescalada a lado largo 3840 px para catalogacion o impresion.
+- Preparacion de material grafico para impresion a gran formato: usar el flujo 01 sobre una unica imagen autorizada y revisar la comparacion original/resultado antes de enviar a produccion.
+- Procesamiento por lotes de un catalogo de producto: empaquetar las imagenes en un ZIP, ejecutar el flujo 02 en RunningHub y obtener salida individual mas archivo ZIP con nombres emparejados, util para equipos que ya operan en esa plataforma.
+- Pipeline local sin dependencia de servicios externos: usar el flujo 03 con una carpeta local y un VLM GGUF para generar captions y reconstruir imagenes en una maquina con GPU, manteniendo los datos en el entorno del usuario.
+- Generacion de descripciones automaticas para accesibilidad o metadatos: aprovechar el captioning de los flujos 01 y 02 para producir texto asociado a cada imagen antes de la reconstruccion.
+- Prototipado de flujos de upscaling en ComfyUI: servir como plantilla editable para ingenieros que quieran sustituir el upscaler, el sampler o el nodo de captioning por alternativas propias.
+- Auditoria de calidad visual: emplear el nodo de comparacion de rgthree para revisar pares original/reconstruido en tandas pequenas antes de escalar a lotes grandes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el paquete no es una release de pesos ni un benchmark, y que no se verifican ni el exito de la salida, ni la mejora de calidad, ni la preservacion de la relacion de aspecto, ni un tamano fijo de 3840x2160.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el paquete no es una publicacion de pesos ni un benchmark, y que no se verifican resultados de salida, tamanos fijos como 3840x2160, preservacion de relacion de aspecto ni mejoras de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Depende enteramente de las weights que se carguen (FLUX 3 Klein en int8, Qwen3-VL 4B en int8, VAE FLUX2 y RealESRGAN x4plus), cuyos tamanos no se documentan en el repositorio.
-- GPU recomendadas: no disponible. El autor no proporciona requisitos de hardware.
-- Compatibilidad con GPU de consumo: no verificada. Un modelo de difusion de imagen en int8 mas un VLM de 4B en int8 y un upscaler ESRGAN puede requerir agregar VRAM considerable, pero sin datos de tamano no es posible afirmarlo.
-- Opciones de despliegue: ComfyUI es el unico entorno contemplado. Los flujos 01 y 02 requieren el nodo RHLLMChatNode y configuracion de servicio remoto; el flujo 03 requiere nodos de llama.cpp (`lihaoyun6/ComfyUI-llama-cpp_vlm`), el plugin `dchuk/comfyui-batch-image-processing` y `rgthree-comfy`.
+- VRAM estimada: no disponible. El autor no proporciona requisitos de hardware ni lockfile de versiones probadas.
+- GPU recomendadas: no disponible. Depende de los pesos externos referenciados (FLUX 3 Klein en int8, Qwen3-VL 4B en int8, Qwen3.8 27B en Q4_K), cuyos requisitos no se detallan en el repositorio.
+- Compatibilidad con GPU de consumo: no verificada. El uso de un VLM de 27B en Q4_K en el flujo 03 sugiere necesidades de VRAM elevadas, pero no se confirma.
+- Opciones de despliegue: ComfyUI con los nodos `RHLLMChatNode`, `ReferenceMultiLatent`, nodos de escalado, `rgthree-comfy`, `dchuk/comfyui-batch-image-processing` y `lihaoyun6/ComfyUI-llama-cpp_vlm`; el flujo 02 requiere el plugin HAIGC y configuracion del servicio RunningHub.
 - Latencia y throughput: no disponibles. No se incluye ninguna medicion de tiempo ni de coste por lote.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo sino un paquete de workflows, por lo que la comparacion con modelos de difusion o VLM no es homogenea. Como referencia cualitativa de las dependencias que orquesta:
-
-| Componente | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FLUX 3 Klein (referenciado) | Modelo de difusion de imagen | no disponible | no disponible | no disponible | weights no incluidas |
-| Qwen3-VL 4B (referenciado) | VLM | 4B (segun nombre) | no disponible | no disponible | weights no incluidas |
-| Qwen3.8-27B abliterated Q4_K (referenciado) | LLM/VLM local | 27B (segun nombre) | no disponible | no disponible | weights no incluidas |
-| RealESRGAN x4plus (referenciado) | Upscaler GAN | no disponible | no aplica | no disponible | weights no incluidas |
+No disponible. El artefacto es un paquete de workflows, no un modelo, por lo que no procede compararlo con modelos de pesos. Como alternativas funcionales dentro de ComfyUI podrian citarse plantillas de upscaling con RealESRGAN o flujos de captioning con VLMs, pero la informacion proporcionada no incluye datos comparativos verificables.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es un conjunto de archivos JSON de workflow mas imagenes de portada promocionales. Las portadas no son salidas verificadas ni entradas de inferencia por defecto.
-- No hay lockfile de versiones de nodos ni enlaces verificados a las weights upstream. La compatibilidad con versiones concretas de ComfyUI, de los nodos de escalado, de `ReferenceMultiLatent` y de rgthree debe comprobarse manualmente.
-- El export de los grafos carece de un esquema completo de widgets con nombre, por lo que los mapeos de parametros del sampler no deben inferirse; hay que confirmarlos en la UI correspondiente.
-- Los flujos 01 y 02 envian imagenes a un servicio remoto. El identificador `google/gemini-3.1-flash-lite-preview` no establece endpoint, tipo de credencial, precio ni invocacion verificada. Es imprescindible revisar la configuracion del servicio y los permisos de transferencia de imagen antes de usarlos con material sensible.
-- El flujo 03 referencia `Huihui-Qwen3.8-27B-abliterated-Q4_K.gguf`, `Qwen3.8-27B-mmproj-BF16.gguf` y el string de procesador `Qwen3.8`; la propia nota del autor deja la compatibilidad sujeta a verificacion. Un modelo abliterated puede presentar un comportamiento menos alineado y mayor propension a generar contenido inapropiado en las descripciones.
-- El upscaler permanece conectado en el flujo 03 pese a estar descrito como opcional, lo que puede alterar el resultado esperado.
-- No se certifica funcionamiento offline ni ejecucion automatica por lotes correcta. `BatchProgressFormatter` es cableado auxiliar de estado, no evidencia de finalizacion.
-- No se verifica preservacion de identidad, composicion, relacion de aspecto ni tamano final. El objetivo de 3840 px es una intencion declarada, no un resultado garantizado.
-- No hay informacion sobre sesgos, riesgo de alucinacion en los captions, idiomas soportados ni licencia, lo que impide evaluar su uso comercial.
-- El repositorio registra 0 descargas y 0 likes, sin historial de uso que respalde su fiabilidad en produccion.
+- No es un modelo: no contiene pesos, no se puede cargar con `transformers`, vLLM ni llama.cpp directamente.
+- Los pesos referenciados (`flux3_image_klein_sd_int8_convrot.safetensors`, `qwen3vl_4b_int8_convrot.safetensors`, `flux2-vae.safetensors`, `RealESRGAN_x4plus.pth`) no estan incluidos y no se ofrecen enlaces upstream verificados.
+- No hay lockfile de versiones de nodos ni requisitos de hardware; la compatibilidad de nodos como `ReferenceMultiLatent`, los nodos de escalado y rgthree queda a verificar por el usuario.
+- El sampler almacena `[9527, "fixed", 16, 1, "euler", "simple", 1]` sin esquema completo de widgets; el autor pide confirmar la UI correspondiente en lugar de inferir mapeos de parametros.
+- El flujo 01 envia imagenes a un servicio remoto (`RHLLMChatNode` con identificador `google/gemini-3.1-flash-lite-preview`); no se establece endpoint, tipo de credencial, precio ni invocacion verificada. Revisar permisos de transferencia de imagen antes de usarlo.
+- El flujo 03 referencia `Huihui-Qwen3.8-27B-abliterated-Q4_K.gguf` y deja la compatibilidad del procesador a verificacion; no hay certificacion offline ni ejecucion automatica de lote confirmada.
+- Las portadas son artefactos promocionales, no salidas verificadas ni entradas de inferencia por defecto.
+- No se declara licencia, lo que impide confirmar condiciones de uso comercial.
+- Riesgo de alucinacion en los captions generados por los modelos LLM/VLM externos; no se documenta ningun control de calidad sobre el texto devuelto.
+- No se verifican preservacion de identidad, composicion, relacion de aspecto ni calidad de salida.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/flux3-klein-4k-reconstruction-320
-- Workflow 01 (imagen unica con captioning RH): https://huggingface.co/AI-KSK/flux3-klein-4k-reconstruction-320/blob/main/workflows/01_FLUX3_Klein_4K_%E5%8D%95%E5%9B%BE_RH_LLM%E8%87%AA%E5%8A%A8%E7%BB%86%E8%8A%82%E5%A2%9E%E5%BC%BA_%E6%9C%80%E7%BB%88%E7%89%88.json
-- Workflow 02 (ZIP en RunningHub): https://huggingface.co/AI-KSK/flux3-klein-4k-reconstruction-320/blob/main/workflows/02_FLUX3_Klein_4K_RunningHub_%E7%BA%BF%E4%B8%8AZIP%E5%85%A8%E8%87%AA%E5%8A%A8%E6%89%B9%E9%87%8F_%E6%9C%80%E7%BB%88%E7%89%88.json
-- Workflow 03 (carpeta local con GGUF): https://huggingface.co/AI-KSK/flux3-klein-4k-reconstruction-320/blob/main/workflows/03_FLUX3_Klein_4K_%E6%9C%AC%E5%9C%B0%E6%96%87%E4%BB%B6%E5%A4%B9%E6%89%B9%E9%87%8F_GGUF%E8%A7%86%E8%A7%89%E5%8F%8D%E6%8E%A8_dchuk_V23_%E9%87%8D%E5%BB%BA%E7%89%88.json
-- Plugin de procesamiento por lotes citado: https://github.com/dchuk/comfyui-batch-image-processing
-- Nodos llama.cpp para ComfyUI citados: https://github.com/lihaoyun6/ComfyUI-llama-cpp_vlm
-- Nodos de utilidades citados: https://github.com/rgthree/rgthree-comfy
-- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.
+- Workflow 01 (single image + RH captioning): `workflows/01_FLUX3_Klein_4K_单图_RH_LLM自动细节增强_最终版.json`
+- Workflow 02 (RunningHub ZIP): `workflows/02_FLUX3_Klein_4K_RunningHub_线上ZIP全自动批量_最终版.json`
+- Workflow 03 (carpeta local + GGUF): `workflows/03_FLUX3_Klein_4K_本地文件夹批量_GGUF视觉反推_dchuk_V23_重建版.json`
+- Dependencia `dchuk/comfyui-batch-image-processing`: no disponible (sin URL en la informacion proporcionada)
+- Dependencia `lihaoyun6/ComfyUI-llama-cpp_vlm`: no disponible (sin URL en la informacion proporcionada)
+- Dependencia `rgthree-comfy`: no disponible (sin URL en la informacion proporcionada)

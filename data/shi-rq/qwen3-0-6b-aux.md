@@ -2,91 +2,113 @@
 
 ## Resumen
 
-Qwen3-0.6B-AUX es un ajuste fino (fine-tune) del modelo base Qwen3-0.6B-Base, publicado por el usuario shi-rq en Hugging Face. Se trata de un modelo auxiliar de tipo "juez" (judge model) empleado dentro de un sistema denominado CaIR, cuyo propósito es evaluar o puntuar respuestas generadas por otros modelos. El modelo parte de la arquitectura Qwen3 en su variante más pequeña, con aproximadamente 596 millones de parámetros, y se distribuye con licencia Apache 2.0.
+Qwen3-0.6B-AUX es un modelo auxiliar de evaluacion (judge model) desarrollado por el usuario shi-rq para su uso dentro de CaIR, un pipeline de entrenamiento por preferencias o refuerzo. Se trata de un ajuste fino del modelo base Qwen/Qwen3-0.6B-Base, un transformer decoder-only de aproximadamente 596 millones de parametros, destilado a partir de 20.555 muestras de juicio generadas por Qwen3-32B. Su proposito no es la generacion de texto general, sino emitir veredictos binarios (si/no) sobre pares de respuestas a prompts de matematicas, programacion competitiva y conocimiento general.
 
-La relevancia de este modelo es acotada: no es un modelo de propósito general, sino una pieza de infraestructura para pipelines de evaluación automática o de selección de respuestas. Su entrenamiento consistió en destilar 20.555 muestras de juicio generadas por Qwen3-32B, un modelo mucho mayor, lo que le permite aproximar el comportamiento evaluador de un modelo grande con un coste computacional muy inferior.
+La relevancia del modelo reside en su relacion calidad/tamano: con menos de 600 millones de parametros alcanza una consistencia del 75,0% en test con el juicio agregado de su profesor Qwen3-32B, frente al 38,4% del modelo base sin ajustar. Esto lo convierte en una alternativa ligera para tareas de evaluacion automatica dentro de bucles de RLHF/RLVR, donde el coste de invocar un juez grande (o una API externa) en cada paso resulta prohibitivo.
 
-Al estar basado en Qwen3-0.6B-Base, hereda las limitaciones de un modelo de menos de mil millones de parámetros: capacidad de razonamiento limitada, contexto reducido en la práctica y un conocimiento del mundo restringido. Es, por tanto, un componente especializado y no un sustituto de un LLM generalista. La información pública disponible es muy escasa: la model card es mínima y no se han publicado benchmarks ni detalles de entrenamiento más allá de la mención a la destilación.
+El modelo se distribuye bajo licencia Apache 2.0, en formato safetensors y compatible con la libreria transformers y con text-generation-inference. No se documentan idiomas soportados ni una longitud de contexto especifica en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3), según modelo base |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-0.6B-Base) |
 | Parametros totales | 596.049.920 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización GGUF/AWQ no publicada por el autor) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cabe esperar compatibilidad con cuantizaciones estandar de la familia Qwen3, sin confirmar) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen3-0.6B-Base, un transformer decoder-only de la familia Qwen3. No se dispone de detalles oficiales sobre el número de capas, dimensiones ocultas o mecanismos de atención específicos en la información proporcionada; estos datos corresponden al modelo base y no han sido reproducidos por el autor en la model card.
+El modelo parte de Qwen3-0.6B-Base, un transformer decoder-only denso de la familia Qwen3. Sobre esa base se realizo un ajuste fino supervisado (destilacion) usando 20.555 muestras de juicio generadas por Qwen3-32B. El objetivo de entrenamiento es la evaluacion de pares de respuestas: el modelo recibe un prompt junto con dos respuestas candidatas y debe emitir un veredicto sobre cual es preferible (o si una satisface el criterio), replicando el comportamiento de un juez de mayor capacidad.
 
-El entrenamiento consistió en un ajuste fino supervisado (o destilación) sobre 20.555 muestras de juicio generadas por Qwen3-32B. El objetivo es que el modelo pequeño aprenda a emitir evaluaciones o veredictos similares a los de un modelo grande en tareas de juicio dentro del sistema CaIR. No se documenta si hubo RLHF, DPO ni otras etapas de alineamiento, ni la composición exacta del dataset más allá del número de muestras.
+No se detalla en la informacion disponible la composicion exacta del dataset de destilacion, el numero de tokens de entrenamiento, ni si se aplicaron tecnicas de RLHF o DPO adicionales. La model card indica que el modelo profesor se ejecuto con las etiquetas think desactivadas y temperatura 1.0 para generar las etiquetas, y que el modelo destilado se evalua con decodificacion greedy. Los dominios cubiertos por las muestras son MATH, Codeforces y SuperGPQA.
 
 ## Capacidades
 
-- Generación de texto orientada a tareas de evaluación y juicio (judge model).
-- Emisión de veredictos o puntuaciones sobre respuestas candidatas, imitando el comportamiento de Qwen3-32B en ese dominio.
-- Integración con la librería transformers y con text-generation-inference (según los tags del repositorio).
-- Compatibilidad declarada con endpoints (tag endpoints_compatible).
-- Conversacional y text-generation según los tags del modelo.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Evaluacion de pares de respuestas (judge binario) en dominios de matematicas, programacion competitiva y conocimiento general.
+- Generacion de texto condicionada al formato de juicio empleado en el entrenamiento.
+- Razonamiento de verificacion: comparacion de la correccion de soluciones a problemas de MATH y Codeforces.
+- Capacidad multilingue: no disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad general; su uso previsto es como componente de evaluacion dentro de un pipeline mayor.
+- Modo thinking: no disponible (el profesor se uso con las etiquetas think desactivadas).
 
 ## Casos de uso
 
-- Evaluación automática de respuestas en pipelines de LLM: el modelo actúa como juez barato que puntúa salidas de otros modelos dentro de un sistema de selección o ranking, sustituyendo a un modelo grande en la fase de filtrado.
-- Filtrado de datos sintéticos: al ser un juez ligero, puede emplearse para descartar muestras de baja calidad en la generación de datasets de entrenamiento a gran escala, donde ejecutar Qwen3-32B sería prohibitivo.
-- Selección de mejores respuestas (best-of-N): dado un conjunto de candidatas generadas por un modelo generador, el juez puntúa cada una y permite elegir la mejor antes de devolverla al usuario.
-- Componente de sistemas de RLHF o RLAIF: puede servir como reward model aproximado en entornos con recursos limitados, siempre que la tarea de juicio coincida con la distribución de entrenamiento.
-- Evaluación de calidad en CI/CD de aplicaciones LLM: integrado como test automático que verifica que las respuestas de un modelo cumplen criterios de calidad en cada despliegue.
-- Prototipado e investigación: al ocupar 1,2 GB en safetensors, permite experimentar con arquitecturas de evaluación y juez en una sola GPU de consumo antes de escalar a modelos mayores.
-- Despliegue en entornos con restricciones de privacidad: al ser pequeño y de licencia Apache 2.0, puede ejecutarse en local para evaluar contenido sensible sin enviar datos a APIs externas.
+- Evaluacion automatica en bucles de RLHF/RLVR: actuar como juez ligero que puntua pares de respuestas generadas por la politica en entrenamiento, sustituyendo llamadas a APIs externas o a modelos de 32B y reduciendo el coste por paso.
+- Filtrado de datos sinteticos: descartar respuestas de baja calidad en la generacion de datasets de matematicas o codigo, usando el veredicto del modelo como criterio de admision.
+- Verificacion de soluciones en pipelines de evaluacion de modelos: comparar dos candidatos generados por un modelo mayor y seleccionar el mejor (best-of-n) sin invocar al juez grande en cada comparacion.
+- Control de calidad en generacion de codigo: evaluar pares de soluciones a problemas tipo Codeforces, donde el modelo muestra su mejor rendimiento relativo (81,7% de consistencia con el profesor en test).
+- Componente de un sistema de recompensas en entrenamiento: integrarse como reward model binario dentro de frameworks de RL para tareas de razonamiento, dado su bajo coste de inferencia.
+- Despliegue en hardware limitado para investigacion: servir el modelo en una unica GPU de consumo para experimentar con pipelines de evaluacion sin depender de infraestructura de gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los resultados publicados miden la consistencia (balanced accuracy) frente al juicio agregado de distintos jueces de referencia sobre pares de respuestas a prompts de MATH, Codeforces y SuperGPQA.
+
+Consistencia con el profesor Qwen3-32B (voto mayoritario de 8 juicios, thinking off, temperatura 1.0):
+
+| Modelo | Dev | Test | Test MATH / Codeforces / SuperGPQA |
+|---|---|---|---|
+| Qwen3-0.6B-Base | 36,9% | 38,4% | 27,4 / 43,9 / 43,7 |
+| Qwen3-0.6B-AUX | 79,1% | 75,0% | 70,5 / 81,7 / 72,8 |
+| Qwen3-32B (profesor) | 84,9% | 84,7% | 78,8 / 88,6 / 86,8 |
+
+Consistencia con GPT-6 Luna (test):
+
+| Modelo | Test | MATH | Codeforces | SuperGPQA |
+|---|---|---|---|---|
+| Qwen3-0.6B-AUX | 68,2% | 56,5% | 78,2% | 70,0% |
+| Qwen3-32B | 73,4% | 62,6% | 81,1% | 76,4% |
+| DeepSeek-V4.1-Flash-1017 | 63,7% | 63,9% | 68,1% | 59,2% |
+| GPT-6 Luna | 86,8% | 86,4% | 88,2% | 86,0% |
+
+Consistencia con DeepSeek-V4.1-Flash-1017 (test):
+
+| Modelo | Test | MATH | Codeforces | SuperGPQA |
+|---|---|---|---|---|
+| Qwen3-0.6B-AUX | 68,5% | 60,7% | 76,6% | 68,4% |
+| Qwen3-32B | 72,2% | 67,3% | 77,5% | 71,7% |
+| DeepSeek-V4.1-Flash-1017 | 84,5% | 85,2% | 79,0% | 89,2% |
+| GPT-6 Luna | 78,1% | 77,1% | 82,4% | 74,9% |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 2,4 GB solo para pesos; en bf16/fp16, unos 1,2 GB.
-- En cuantización de 8 bits: alrededor de 0,6 GB; en 4 bits: alrededor de 0,3-0,4 GB (estimaciones según el número de parámetros, no publicadas por el autor).
-- GPU recomendadas: cualquier GPU de consumo moderna es suficiente, como RTX 3060, RTX 4060, RTX 4090; también cabe en GPUs de datacenter (A100, H100) aunque estaría infrautilizada.
-- Cabe holgadamente en GPU de consumo e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: transformers, text-generation-inference (según tags); llama.cpp, Ollama o vLLM no están confirmados por el autor, aunque al ser safetensors y arquitectura Qwen3 podrían ser viables con conversión previa.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB en precision completa (fp16/bf16), en torno a 0,6-0,7 GB en cuantizacion de 8 bits y unos 0,3-0,4 GB en 4 bits, calculado a partir del numero de parametros (las cifras exactas de cuantizacion no estan confirmadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; A100, H100, L40S o RTX 4090 son sobredimensionadas para este modelo y adecuadas solo si se busca alto throughput por lotes.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible); llama.cpp, Ollama o vLLM son plausibles por compatibilidad con la arquitectura Qwen3, aunque no estan confirmados por el autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| shi-rq/Qwen3-0.6B-AUX | 596 M | no disponible | Apache 2.0 | Juez destilado de Qwen3-32B sobre 20.555 muestras |
-| Qwen/Qwen3-0.6B-Base | 596 M | no disponible en esta ficha | Apache 2.0 | Modelo base sin ajuste de juicio; propósito general |
-| Qwen/Qwen3-32B | 32 B | no disponible en esta ficha | Apache 2.0 (según familia Qwen3) | Modelo profesor del que se destilaron las muestras de juicio |
-| Modelos juez dedicados de tamaño similar | no disponible | no disponible | no disponible | No se dispone de comparativas publicadas para este modelo |
+| Modelo | Parametros | Contexto | Consistencia test con profesor | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-0.6B-AUX | 596 M | no disponible | 75,0% | Apache 2.0 | Hugging Face |
+| Qwen3-0.6B-Base | 596 M | no disponible | 38,4% | Apache 2.0 | Hugging Face |
+| Qwen3-32B (profesor) | 32 B | no disponible | 84,7% | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+La comparativa se limita a los modelos incluidos en la model card; no se dispone de datos de otros jueces ligeros comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card extremadamente escasa: no se documentan datos de entrenamiento, evaluación, sesgos ni limitaciones.
-- Es un modelo especializado en juicio; su uso como modelo generativo general producirá resultados de baja calidad en comparación con modelos mayores.
-- Riesgo de alucinación elevado en tareas fuera de la distribución de las 20.555 muestras de destilación.
-- Al derivar de un modelo de 0,6 B, su capacidad de razonamiento y conocimiento factual es limitada.
-- Idiomas soportados no declarados; no se garantiza un comportamiento multilingüe correcto.
-- Longitud de contexto no documentada; no se debe asumir la ventana nativa de Qwen3 sin verificación.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, el autor no ofrece garantías ni soporte.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- La fecha de creación indicada (2026-12-08) es futura respecto a la fecha habitual de consulta; conviene verificar la integridad del repositorio antes de usarlo en producción.
+- Modelo especializado: su rendimiento fuera de la tarea de juicio (generacion abierta, instrucciones generales) no esta documentado y probablemente sea deficiente tras el ajuste fino.
+- Sesgos de destilacion: replica los sesgos y errores sistematicos de Qwen3-32B como juez, incluidos los de sus etiquetas generadas con temperatura 1.0.
+- Riesgo de alucinacion: como juez binario puede emitir veredictos sin fundamento; la metrica del autor penaliza respuestas sin veredicto, lo que sugiere que este fallo ocurre.
+- Cobertura de dominios limitada: entrenado sobre MATH, Codeforces y SuperGPQA; su comportamiento en otros dominios (redaccion, dialogo, derecho, medicina) es desconocido.
+- Idiomas: no se documenta soporte multilingue; no debe asumirse.
+- Longitud de contexto: no disponible; no se recomienda su uso con prompts largos sin verificacion previa.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo en produccion.
+- Madurez: modelo con muy pocas descargas (89) y sin likes; no hay evidencia de uso extendido ni de validacion independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shi-rq/Qwen3-0.6B-AUX
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- Modelo profesor (Qwen3-32B): https://huggingface.co/Qwen/Qwen3-32B
+- Modelo profesor: https://huggingface.co/Qwen/Qwen3-32B

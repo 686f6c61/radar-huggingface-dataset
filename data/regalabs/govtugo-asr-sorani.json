@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 0,
+  "downloads_30d": 4,
   "trending_score": 0,
   "parameters": 2038052480,
   "parameters_human": "2.04B",
@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Rega Voice — text to speech in Kurdish and Arabic",
-      "url": "https://www.regalabs.dev/en/voice",
-      "snippet": "Rega Voice turns a script into speech in Sorani, Arabic, Turkish, Persian, English, or Chinese — streamed as it renders, sealed with provenance, yours to publish."
-    },
-    {
-      "title": "RegaLabs | Voice infrastructure for every conversation",
-      "url": "https://www.regalabs.dev/en/docs",
-      "snippet": "RegaLabs serves Sorani, Turkish, Persian, Arabic, English, and Chinese voice, with Badini and Kurmanji recognition, translation, and subtitles."
-    },
-    {
-      "title": "RegaLabs/RegaLabs-TTS at main - Hugging Face",
-      "url": "https://huggingface.co/RegaLabs/RegaLabs-TTS/tree/main/sorani",
-      "snippet": "Notebooks Google Colab Kaggle main RegaLabs-TTS /sorani 16.3 kB Ctrl+K Ctrl+K 1 contributor History:4 commits shahryyar Extend Sorani content filter blocklist and re-sign word list 50689ce 12 days ago __init__.py Safe 250 BytesUpload RegaLabs-TTS model weights, infer.py, and app.py Gradio demo15 days ago censor.py 10.4 kBExtend Sorani content filter blocklist and re-sign word list12 days ago ..."
-    },
-    {
-      "title": "RegaLabs/RegaLabs-TTS at main - Hugging Face",
-      "url": "https://huggingface.co/RegaLabs/RegaLabs-TTS/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "RegaLabs (@RegaLabsDev) / X",
-      "url": "https://x.com/RegaLabsDev",
-      "snippet": "the path of your future. Kurdistan, iraq regalabs.dev Joined August 2026 25 Following 1 Followers Mention Follow RepliesRepliesMediaMedia RegaLabs @RegaLabsDev 5h"
-    }
-  ]
+  "sources": []
 }

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-CaptchaKrakenV2-CNN-large es un detector de elementos interactivos de captchas basado en Mask R-CNN con backbone ResNet-18. Lo desarrolla CaptchaKraken como parte de la familia V2 de detectores de su pipeline de resolucion de captchas, y su funcion es localizar sobre la imagen del tablero los elementos con los que debe interactuar un modelo posterior: rejillas, celdas, elementos arrastrables, zonas de destino, sliders, campos de texto, botones y areas de clic. El repositorio incluye tanto el checkpoint de entrenamiento (`detector_r18.pt`) como el modelo exportado a ONNX (`detector.onnx`) que ejecuta el cliente sobre CPU mediante onnxruntime.
+CaptchaKrakenV2-CNN-large es un detector de objetos basado en Mask R-CNN con backbone ResNet-18, desarrollado por CaptchaKraken. Su funcion no es resolver captchas, sino localizar y marcar los elementos interactivos de un tablero de captcha (rejillas, celdas, elementos arrastrables, zonas de destino, deslizadores, campos de texto, botones, areas de clic y elementos de relleno) para que los modelos pointer de la familia V2 (SunlightV2-0.8B, TwilightV2-2B, MidnightV2-4B) puedan leer esas marcas numeradas y decidir la accion.
 
-El modelo se entrena exclusivamente con tableros generados de forma sintetica: 44.565 tableros procedentes de 149 generadores distintos para el checkpoint de 10 clases, y 46.065 tableros para la exportacion ONNX de 11 clases, que anade la clase `checkbox` aprendida de capturas reales de widgets de reCAPTCHA, hCaptcha, Turnstile, CaptchaFox y GeeTest v4. No es un modelo de lenguaje ni un transformer generativo: es un detector de objetos de vision por computador con salida de cajas, etiquetas, puntuaciones y mascaras de instancia.
+El modelo se distribuye en dos artefactos dentro del mismo repositorio: un checkpoint de entrenamiento en PyTorch (`detector_r18.pt`) con 10 clases y un export ONNX (`detector.onnx`) con una clase adicional, `checkbox`, destinado a ejecutarse en CPU mediante onnxruntime en el cliente `captchakraken`. Este segundo artefacto es el que se usa en produccion para localizar rejillas y casillas de verificacion.
 
-Su relevancia es acotada pero concreta: dentro del ecosistema CaptchaKraken actua como etapa de percepcion que alimenta a los modelos puntero de la familia V2 (SunlightV2-0.8B, TwilightV2-2B y MidnightV2-4B), que leen las marcas numeradas que este detector dibuja sobre el tablero. El autor lo etiqueta explicitamente como "test build, not yet promoted to serving", es decir, una compilacion de pruebas aun no promovida a produccion.
+La relevancia del modelo radica en su papel como componente de vision de bajo coste dentro de un pipeline de resolucion de captchas: al ejecutarse en CPU y con un backbone ligero, permite separar la deteccion de elementos (barata) del razonamiento del modelo de lenguaje (caro). El repositorio ocupa 0,3 GB y el autor lo etiqueta como build de prueba, aun no promocionado a serving.
 
 ## Especificaciones tecnicas
 
@@ -16,96 +16,126 @@ Su relevancia es acotada pero concreta: dentro del ecosistema CaptchaKraken actu
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible (exportacion ONNX en float, opset 17) |
-| Idiomas soportados | no disponible (la clase `checkbox` se entreno con un idioma retenido en el conjunto de validacion) |
+| Tipos de cuantizacion | no disponible (export ONNX en float32; el checkpoint PyTorch se distribuye sin cuantizar) |
+| Idiomas soportados | no disponible (el modelo no procesa texto; la clase `checkbox` se entreno con widgets en varios idiomas, con uno reservado para validacion) |
 | Licencia | LGPL-3.0 |
-| Formato de pesos | ONNX (`detector.onnx`, opset 17) y checkpoint PyTorch (`detector_r18.pt`) |
-| Clases detectadas | `grid, cell, item, draggable, drop_target, slider, text_input, button, click_area, fill` (checkpoint) y `checkbox` adicional (ONNX) |
-| Entrada ONNX | tensor `image`, float (3, H, W) en rango 0-1 |
-| Salidas ONNX | boxes, labels, scores, masks; nombres de clase en metadatos `classes` |
-| Tamano del repo | 0,3 GB |
+| Formato de pesos | PyTorch (`detector_r18.pt`) y ONNX (`detector.onnx`, opset 17) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Mask R-CNN, un detector de instancias que extiende Faster R-CNN con una rama de segmentacion de mascaras, usando ResNet-18 como backbone. El checkpoint se serializa como un diccionario con las claves `state_dict`, `classes`, `min_size` y `max_size`, y se carga mediante `src/detector.py`. La exportacion ONNX mantiene la misma red con una clase adicional (`checkbox`) y se ejecuta sobre los kernels de CPU de onnxruntime, lo que indica que el diseno prioriza inferencia en CPU sin GPU.
+El modelo es una Mask R-CNN con backbone ResNet-18, una arquitectura de deteccion de instancias que produce simultaneamente cajas delimitadoras, etiquetas de clase, puntuaciones y mascaras de segmentacion. El checkpoint de entrenamiento contiene un diccionario con `state_dict`, `classes`, `min_size` y `max_size`, y se carga mediante `src/detector.py`. El export ONNX tiene como entrada `image` un tensor float de forma (3, H, W) con valores en el rango 0-1, y como salidas boxes, labels, scores y masks; los nombres de clase se guardan en los metadatos del modelo bajo la clave `classes`.
 
-El entrenamiento es puramente sintetico y controlado: 12 epocas sobre 44.565 tableros generados por 149 generadores para el checkpoint de 10 clases, y 6 epocas sobre 46.065 tableros (los 149 generadores mas widgets de checkbox) para la exportacion ONNX. La validacion se realiza sobre conjuntos retenidos de tableros generados (4.456 y 4.606 tableros respectivamente). Para la clase `checkbox` se incorporaron capturas reales de widgets de cinco proveedores comerciales fotografiados en todos sus temas, tamanos, idiomas y ratios de pixel, reteniendo un idioma completo para validacion. No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa, ya que no es un modelo generativo.
+El checkpoint `detector_r18.pt` se entreno el 2026-10-30 durante 12 epocas sobre 44.565 tableros generados a partir de 149 generadores, con 10 clases. El export `detector.onnx` se entreno el 2026-10-31 durante 6 epocas sobre 46.065 tableros (los 149 generadores mas widgets de casilla de verificacion), e incorpora una clase 11, `checkbox`, aprendida a partir de widgets reales de reCAPTCHA, hCaptcha, Turnstile, CaptchaFox y GeeTest v4 fotografiados en todos los temas, tamanos, idiomas y ratios de pixel, con un idioma reservado para validacion. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, al no tratarse de un modelo generativo.
 
 ## Capacidades
 
-- Deteccion de instancias con mascaras sobre imagenes de tableros de captcha, con 10 clases en el checkpoint y 11 en la exportacion ONNX.
-- Localizacion de rejillas (`grid`) y celdas (`cell`), con precision practicamente perfecta en validacion (AP 0.999 y 0.955 respectivamente en el modelo ONNX).
-- Deteccion de elementos de interaccion variados: `item`, `draggable`, `drop_target`, `slider`, `text_input`, `button`, `click_area` y `fill`.
-- Deteccion de la casilla de verificacion (`checkbox`) de widgets de reCAPTCHA, hCaptcha, Turnstile, CaptchaFox y GeeTest v4.
-- Inferencia en CPU mediante onnxruntime, sin necesidad de GPU.
-- Salida estructurada (cajas, etiquetas, puntuaciones y mascaras) apta para consumo programatico por un cliente.
-- Integracion como etapa de percepcion previa a los modelos puntero de la familia V2, que leen las marcas numeradas dibujadas sobre el tablero.
+- Deteccion y segmentacion de instancias de elementos interactivos en tableros de captcha: `grid`, `cell`, `item`, `draggable`, `drop_target`, `slider`, `text_input`, `button`, `click_area` y `fill` en el checkpoint de 10 clases.
+- Deteccion adicional de la clase `checkbox` (casilla de verificacion de widgets de proveedor) en el export ONNX de 11 clases.
+- Generacion de mascaras de segmentacion por instancia, ademas de cajas y puntuaciones de confianza.
+- Dibujo de marcas numeradas sobre el tablero, que los modelos pointer V2 leen para seleccionar la accion.
+- Ejecucion en CPU mediante onnxruntime con kernels de CPU, sin necesidad de GPU.
 - No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un detector visual.
+- No procesa lenguaje natural ni audio; su unica entrada es la imagen del tablero.
 
 ## Casos de uso
 
-- Resolucion automatizada de captchas de rejilla: el detector localiza la rejilla y sus celdas, y el cliente puede contar y numerar las celdas exactas; en validacion con capturas reales, 252 de 252 tableros de rejilla de reCAPTCHA y hCaptcha se leyeron con el numero exacto de celdas y 0 de 1095 tableros de otro tipo se interpretaron erroneamente como rejilla.
-- Deteccion de casillas de verificacion en formularios con widgets de terceros: la clase `checkbox` permite localizar la casilla en widgets de cinco proveedores distintos, con 96 de 96 casillas retenidas encontradas en validacion.
-- Segmentacion de elementos arrastrables y zonas de destino: util para captchas de tipo puzzle o slider, donde el modelo identifica la pieza (`draggable`) y la zona donde debe soltarse (`drop_target`).
-- Etapa de percepcion en pipelines de agentes de navegacion web: el detector puede alimentar un modulo que decida sobre que elemento de la pagina interactuar, dado que distingue botones, campos de texto y areas de clic.
-- Automatizacion de pruebas de QA sobre flujos con captcha: permite verificar de forma programatica que un formulario renderiza correctamente sus widgets y sus casillas de verificacion en distintos temas, tamanos e idiomas.
-- Procesamiento por lotes en servidores sin GPU: al ejecutarse sobre onnxruntime en CPU, encaja en entornos de un solo nucleo o pocos nucleos virtuales, donde la variante lite (MobileNetV3) cubre el caso de uno o dos vCPU.
-- Generacion de datos anotados para entrenar otros detectores: las mascaras y cajas predichas sobre tableros sinteticos pueden servir como pseudoetiquetas en un pipeline de destilacion.
+- Deteccion de rejillas en captchas de tipo grid: el modelo localiza la rejilla y sus celdas con AP de 0,999 y 0,955 respectivamente en el export ONNX, lo que permite al cliente `captchakraken` numerar las celdas antes de que el modelo pointer decida cuales seleccionar.
+- Localizacion de casillas de verificacion en widgets reales: la clase `checkbox` alcanza una mascara AP50 de 1,000 y AP de 0,936, y se encontraron las 96 casillas de widgets reservadas para validacion, lo que lo hace adecuado para identificar el punto de clic en reCAPTCHA, hCaptcha, Turnstile, CaptchaFox y GeeTest v4.
+- Preprocesado para modelos pointer en produccion: el detector dibuja marcas numeradas que los modelos SunlightV2-0.8B, TwilightV2-2B y MidnightV2-4B leen; en tableros marcados, el 2B resuelve el 70,5% y el 4B el 71,6% frente al 50,2% del 0,8B, lo que demuestra el valor del marcado del detector en el pipeline.
+- Despliegue en entornos con CPU limitada: al ejecutarse en onnxruntime sobre CPU, puede integrarse en servicios sin GPU; para una o dos vCPU existe la variante lite con MobileNetV3-Large en el repositorio CaptchaKrakenV2-CNN-lite.
+- Automatizacion de pruebas de accesibilidad y QA sobre formularios con widgets de terceros: el detector identifica botones, campos de texto, deslizadores y areas de clic, lo que permite verificar que los elementos interactivos se renderizan en las posiciones esperadas en distintos temas y ratios de pixel.
+- Extraccion de estructura de tableros para analisis de datos: las cajas y mascaras permiten reconstruir la geometria del tablero (numero de celdas, posicion de elementos arrastrables y zonas de destino) para tareas de monitorizacion o generacion de datasets sinteticos.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Metrica | Resultado |
-|---|---|---|
-| Checkpoint `detector_r18.pt`, validacion (4.456 tableros) | mask mAP@0.5 | 0.917 |
-| Checkpoint `detector_r18.pt`, validacion (4.456 tableros) | box mAP@0.5 | 0.922 |
-| Checkpoint `detector_r18.pt`, clase `fill` | mask AP50 | 0.317 |
-| `detector.onnx`, validacion (4.606 tableros) | mask mAP@0.5 | 0.919 |
-| `detector.onnx`, validacion (4.606 tableros) | box mAP@0.5 | 0.922 |
-| `detector.onnx`, clase `checkbox` | mask AP50 / AP | 1.000 / 0.936 |
-| `detector.onnx`, clase `grid` | AP | 0.999 |
-| `detector.onnx`, clase `cell` | AP | 0.955 |
-| `detector.onnx`, capturas reales de rejilla (reCAPTCHA/hCaptcha) | tableros leidos con numero exacto de celdas | 252/252 |
-| `detector.onnx`, capturas reales de otro tipo | tableros leidos erroneamente como rejilla | 0/1095 |
-| `detector.onnx`, casillas de verificacion retenidas | casillas encontradas | 96/96 |
+Resultados del checkpoint `detector_r18.pt` (validacion sobre 4.456 tableros generados reservados):
 
-Los numeros por clase completos estan en `detector_r18.metrics.json` y `detector.onnx.metrics.json`. No se han publicado comparaciones con modelos externos.
+| Metrica | Valor |
+|---|---|
+| Mask mAP@0.5 | 0,917 |
+| Box mAP@0.5 | 0,922 |
+| Clase `fill` (mask AP50) | 0,317 (clase debil) |
+
+Resultados del export `detector.onnx` (validacion sobre 4.606 tableros):
+
+| Metrica | Valor |
+|---|---|
+| Mask mAP@0.5 | 0,919 |
+| Box mAP@0.5 | 0,922 |
+| `checkbox` mask AP50 | 1,000 |
+| `checkbox` AP | 0,936 |
+| `grid` AP | 0,999 |
+| `cell` AP | 0,955 |
+
+Pruebas sobre capturas reales del export ONNX:
+
+| Prueba | Resultado |
+|---|---|
+| Tableros reCAPTCHA/hCaptcha leidos con el numero exacto de celdas | 252/252 |
+| Otros tableros leidos erroneamente como uno solo | 0/1095 |
+| Casillas de verificacion de widgets reservadas encontradas | 96/96 |
+
+Rendimiento de los modelos pointer V2 sobre 1.067 tableros reales etiquetados a mano (porcentaje de tableros resueltos, servidos con vLLM 0.25.1 en una RTX 5080):
+
+| Modelo | Todos (plain) | Click | Grid | Video | Type |
+|---|---|---|---|---|---|
+| 0.8B | 53,5% | 60,4 | 31,8 | 56,3 | 33,3 |
+| 0.8B q4 | 53,9% | 61,6 | 29,6 | 57,0 | 33,3 |
+| 2B | 72,6% | 76,3 | 75,8 | 54,4 | 50,0 |
+| 4B | 75,4% | 78,3 | 78,9 | 59,5 | 50,0 |
+| 4B q4 | 75,1% | 77,9 | 78,9 | 59,5 | 50,0 |
+
+En tableros marcados por el detector CNN (solo imagenes fijas, sobre los tableros que los cinco runs marcaron):
+
+| Modelo | Todos (904) | Click (673) | Grid (223) | Type (8) |
+|---|---|---|---|---|
+| 0.8B | 50,2% | 58,5 | 26,0 | 25,0 |
+| 0.8B q4 | 49,8% | 58,8 | 22,9 | 37,5 |
+| 2B | 70,5% | 73,3 | 62,3 | 62,5 |
+| 4B | 71,6% | 73,7 | 65,5 | 62,5 |
+| 4B q4 | 71,0% | 73,6 | 63,7 | 62,5 |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo esta disenado para ejecutarse con onnxruntime sobre kernels de CPU, sin requisito de GPU.
-- VRAM estimada: no aplica en el despliegue ONNX documentado; para el checkpoint PyTorch en GPU no se proporcionan cifras.
-- GPU recomendadas: no disponible; el autor no documenta despliegue en GPU. Cualquier GPU consumer con suficiente memoria para un ResNet-18 Mask R-CNN seria en principio viable, pero no hay datos publicados.
-- Cabe en consumer GPU: si, en principio, dado el tamano reducido del backbone (ResNet-18) y un repo de 0,3 GB, aunque el autor no lo especifica.
-- Opciones de despliegue: onnxruntime (CPU) para `detector.onnx`, con el cliente `captchakraken`; PyTorch para cargar `detector_r18.pt` mediante `src/detector.py`. Para entornos de uno o dos vCPU existe la variante lite con MobileNetV3-Large.
+- VRAM estimada para inferencia: no disponible de forma explicita; el export ONNX esta disenado para ejecutarse en CPU con onnxruntime, por lo que no requiere GPU.
+- GPU recomendadas: no aplica para el export ONNX; el checkpoint PyTorch puede ejecutarse en GPU convencional, pero no se documentan requisitos.
+- Cabe en GPU de consumo: si, al ser un detector con backbone ResNet-18; no se especifican modelos concretos.
+- Opciones de despliegue: onnxruntime con kernels de CPU (via cliente `captchakraken`); el checkpoint PyTorch se carga con `src/detector.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
 - Latencia y throughput: no disponibles.
+- Variante lite: `detector-lite.onnx` con MobileNetV3-Large, pensada para una o dos vCPU, en el repositorio CaptchaKrakenV2-CNN-lite.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Clases | Formato | Licencia | Estado |
+| Modelo | Arquitectura | Clases | Formato | Licencia | Uso |
 |---|---|---|---|---|---|
-| CaptchaKrakenV2-CNN-large | Mask R-CNN + ResNet-18 | 10 (checkpoint) / 11 (ONNX) | ONNX, PyTorch | LGPL-3.0 | Test build, no promovido a serving |
-| CaptchaKrakenV2-CNN-lite | MobileNetV3-Large | no disponible | ONNX (`detector-lite.onnx`) | LGPL-3.0 | Orientado a uno o dos vCPU |
-| SunlightV2-0.8B | no disponible (modelo puntero) | no aplica | no disponible | no disponible | Parte de la familia V2 |
-| TwilightV2-2B | no disponible (modelo puntero) | no aplica | no disponible | no disponible | Parte de la familia V2 |
-| MidnightV2-4B | no disponible (modelo puntero) | no aplica | no disponible | no disponible | Parte de la familia V2 |
+| CaptchaKrakenV2-CNN-large | Mask R-CNN + ResNet-18 | 10 (checkpoint) / 11 (ONNX, incluye `checkbox`) | PyTorch + ONNX | LGPL-3.0 | Detector de elementos de tableros de captcha |
+| CaptchaKrakenV2-CNN-lite | Mask R-CNN + MobileNetV3-Large | no disponible | ONNX | LGPL-3.0 (presumible, mismo autor) | Detector lite para 1-2 vCPU |
+| SunlightV2-0.8B | Modelo pointer (LLM) | no aplica | no disponible | no disponible | Resolucion de tableros marcados, 50,2% en tableros marcados |
+| TwilightV2-2B | Modelo pointer (LLM) | no aplica | no disponible | no disponible | Resolucion de tableros marcados, 70,5% en tableros marcados |
 
-No se dispone de datos de benchmarks de los modelos puntero ni de detectores externos comparables en la informacion proporcionada.
+No se dispone de informacion sobre otros detectores de captchas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor lo marca como "test build, not yet promoted to serving": no debe considerarse un artefacto de produccion estable.
-- La clase `fill` es debil en el checkpoint, con mask AP50 de 0.317, muy por debajo del resto de clases; las predicciones sobre esa clase deben tratarse con cautela.
-- El entrenamiento es mayoritariamente sintetico (tableros generados por 149 generadores); el rendimiento sobre captchas reales fuera de las familias evaluadas (rejillas de reCAPTCHA/hCaptcha y widgets de cinco proveedores) no esta documentado.
-- La validacion de la clase `checkbox` se hizo reteniendo un idioma completo, pero no se detalla el resto de la cobertura linguistica ni de temas.
-- Riesgo de alucinacion en sentido estricto no aplica (no es generativo), pero si existe riesgo de falsos positivos de deteccion; los datos publicados indican 0 de 1095 tableros no rejilla clasificados erroneamente como rejilla, aunque la muestra es limitada.
-- Licencia LGPL-3.0: permite uso comercial, pero impone obligaciones de copyleft sobre la biblioteca modificada y requisitos de enlace dinamico; conviene revisar el cumplimiento antes de integrarlo en productos propietarios.
-- No se documentan sesgos, idiomas soportados ni limitaciones de contexto (no aplica contexto).
-- El uso del modelo para resolver captchas puede contravenir los terminos de servicio de los proveedores afectados y la legislacion aplicable en materia de acceso no autorizado a sistemas; es responsabilidad del usuario evaluar la legalidad del caso de uso.
+- El modelo no resuelve captchas por si mismo: solo localiza y marca elementos; necesita un modelo pointer V2 para completar la tarea.
+- Clase `fill` debil: mask AP50 de 0,317 en el checkpoint de entrenamiento, muy por debajo del resto de clases.
+- El autor etiqueta el repositorio como build de prueba, aun no promocionado a serving, por lo que su uso en produccion no esta validado por el autor.
+- Las metricas de validacion proceden de tableros generados sinteticamente (4.456 y 4.606 tableros); las pruebas con capturas reales se limitan a reCAPTCHA/hCaptcha (252 tableros) y a casillas de widgets (96), sin cobertura documentada para otros tipos reales.
+- La comparativa entre tamanos de los modelos pointer tiene sesgos reconocidos por el autor: el 0.8B se entreno con una version anterior de los datos, los tableros marcados dependen del checkpoint del detector y el 4B uso un checkpoint distinto al del 0.8B y el 2B; las filas de `Type` tienen solo 12 tableros plain y 8 marcados.
+- Licencia LGPL-3.0: el uso comercial exige cumplir las obligaciones de la licencia (entre ellas, permitir la sustitucion de la biblioteca y liberar las modificaciones de la misma), lo que conviene revisar antes de integrarlo en productos propietarios.
+- No se documentan sesgos demograficos ni de otro tipo, pero al entrenarse con tableros generados y widgets reales, su rendimiento puede degradarse ante nuevos proveedores de captcha o variaciones de renderizado no vistas.
+- Riesgo de falsos positivos o negativos en capturas reales fuera de las condiciones de entrenamiento (temas, tamanos, ratios de pixel e idiomas no cubiertos).
+- No se dispone de informacion sobre latencia, throughput ni requisitos de memoria en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CaptchaKraken/CaptchaKrakenV2-CNN-large
+- Repositorio Hugging Face: https://huggingface.co/CaptchaKraken/CaptchaKrakenV2-CNN-large
 - Variante lite: https://huggingface.co/CaptchaKraken/CaptchaKrakenV2-CNN-lite
-- Modelo puntero SunlightV2-0.8B: https://huggingface.co/CaptchaKraken/SunlightV2-0.8B
-- Modelo puntero TwilightV2-2B: https://huggingface.co/CaptchaKraken/TwilightV2-2B
-- Modelo puntero MidnightV2-4B: https://huggingface.co/CaptchaKraken/MidnightV2-4B
+- Modelo pointer SunlightV2-0.8B: https://huggingface.co/CaptchaKraken/SunlightV2-0.8B
+- Modelo pointer TwilightV2-2B: https://huggingface.co/CaptchaKraken/TwilightV2-2B
+- Modelo pointer MidnightV2-4B: https://huggingface.co/CaptchaKraken/MidnightV2-4B
+- Resultados por tablero 0.8B: https://huggingface.co/CaptchaKraken/SunlightV2-0.8B/blob/main/eval/serve_1030_0.8b.jsonl
+- Resultados por tablero 0.8B q4: https://huggingface.co/CaptchaKraken/SunlightV2-0.8B-q4/blob/main/eval/serve_1030_0.8b.w4a16-gptq.jsonl
+- Resultados por tablero 2B: https://huggingface.co/CaptchaKraken/TwilightV2-2B/blob/main/eval/serve_1102_2b.jsonl
+- Resultados por tablero 4B: https://huggingface.co/CaptchaKraken/MidnightV2-4B-q4/blob/main/eval/served_bf16.jsonl
+- Resultados por tablero 4B q4: https://huggingface.co/CaptchaKraken/MidnightV2-4B-q4/blob/main/eval/served_q4.jsonl

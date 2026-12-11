@@ -41,11 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Baseline models Gym (for MuJoCo environments) - AllenAct",
-      "url": "https://allenact.org/projects/gym_baselines/",
-      "snippet": "An open source framework for research in Embodied-AI from AI2"
-    }
-  ]
+  "sources": []
 }

@@ -2,81 +2,90 @@
 
 ## Resumen
 
-Humanizer-2B-i1-GGUF es una colección de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base Humanizer-2B, publicado por el usuario jkleeedo. El repositorio no contiene un modelo original, sino una redistribución optimizada para inferencia local mediante llama.cpp y herramientas compatibles con el formato GGUF. La fecha de creacion del repositorio (2026-12-08) y la ausencia de descargas o interacciones sugieren un artefacto reciente y de baja difusion.
+Humanizer-2B-i1-GGUF es la colección de cuantizaciones GGUF, generadas con calibración imatrix, del modelo base jkleeedo/Humanizer-2B. El modelo original es un transformer de aproximadamente 1.880 millones de parámetros (1,88 B) especializado en reescritura de texto con estilo humano ("humanizer"), es decir, transformar texto generado por máquina en una redacción más natural, variada y menos reconocible como producción automática. El autor de las cuantizaciones es mradermacher, un conocido publicador de versiones GGUF de modelos open source, y la licencia es Apache 2.0.
 
-La informacion disponible es muy limitada: la model card del repositorio de cuantizacion unicamente documenta el proceso de conversion (convert_type hf, quantize_version 2, output_tensor_quantised 1) y enumera los tipos de cuantizacion generados. No se especifican arquitectura, contexto, licencia ni idiomas del modelo base. El dato de parametros totales reportado en la metadata de safetensors es de 812.958, una cifra anomala que no se corresponde con un modelo de 2B y que probablemente refleja un error de conteo o un tensor parcial.
+La relevancia de esta ficha radica en que las cuantizaciones permiten ejecutar un modelo de reescritura de 2 B en hardware de consumo, con ficheros que van desde 0,9 GB (IQ1) hasta 1,7 GB (Q6_K). El modelo declara soporte multilingüe para once idiomas (inglés, portugués, español, francés, alemán, polaco, ruso, turco, japonés, coreano y chino), lo que lo hace utilizable en flujos de post-procesado de texto en varios mercados.
 
-Por tanto, esta ficha debe interpretarse como una descripcion del artefacto de cuantizacion y de sus opciones de despliegue, no como una evaluacion del modelo base, sobre el que no hay informacion tecnica verificable en la documentacion proporcionada.
+Al tratarse de una cuantización y no de un modelo entrenado desde cero, las capacidades y limitaciones reales dependen del modelo base jkleeedo/Humanizer-2B. La información disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es escasa; esta ficha indica explícitamente los datos no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 812.958 (segun metadata de safetensors; discrepante con la denominacion "2B") |
-| Parametros activos | no aplica (no se ha confirmado que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, small-IQ4_NL, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de safetensors del modelo base) |
+| Arquitectura | Transformer (según modelo base; detalles internos no disponibles) |
+| Parametros totales | 1.881.825.088 (aprox. 1,88 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q2_K_S, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (todas con calibración imatrix) |
+| Idiomas soportados | en, pt, es, fr, de, pl, ru, tr, ja, ko, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Humanizer-2B (jkleeedo/Humanizer-2B). La model card del repositorio de cuantizacion no describe si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un SSM, ni detalla el dataset de entrenamiento, el numero de tokens procesados o si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo base jkleeedo/Humanizer-2B es un transformer de 1,88 B de parámetros orientado a la tarea de reescritura estilística. La model card del repositorio cuantizado no documenta la arquitectura interna (número de capas, dimensión oculta, mecanismo de atención, uso de GQA, etc.), el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se especifica la longitud de contexto nativa.
 
-Lo unico documentado es el proceso de cuantizacion: se han generado cuantizaciones ponderadas con imatrix (weighted/imatrix quants) a partir del repositorio original, con convert_type hf y quantize_version 2, lo que indica el uso de la cadena de herramientas de llama.cpp para convertir pesos de safetensors a GGUF y aplicar cuantizacion por bloques con matrices de importancia. La metadata tambien marca output_tensor_quantised: 1, señal de que los tensores de salida fueron cuantizados. No se documenta ninguna innovacion arquitectonica adicional.
+La innovación técnica de este repositorio concreto es el proceso de cuantización: mradermacher genera versiones GGUF con calibración imatrix (fichero imatrix incluido, de 0,1 GB) y ofrece tanto cuantizaciones estáticas (en el repositorio hermano Humanizer-2B-GGUF) como dinámicas i1. La calibración imatrix mejora la calidad de las cuantizaciones de baja precisión respecto a métodos estáticos, especialmente en los rangos IQ2 e IQ3.
 
 ## Capacidades
 
-- Generacion de texto: capacidad basica inferida por el nombre del modelo y su formato, aunque no se detalla en la documentacion.
-- Razonamiento y codigo: no disponible.
-- Matematicas: no disponible.
-- Vision: no disponible; no se menciona componente multimodal.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, audio, etc.): no disponible.
-
-La ausencia de model card descriptiva impide confirmar cualquiera de estas capacidades; la unica evidencia es el nombre "Humanizer", que podria sugerir un proposito de reescritura o naturalizacion de texto, pero no se confirma en la documentacion.
+- Reescritura de texto con estilo humano: reformulación de contenido para reducir marcas típicas de texto generado por IA (repeticiones, estructuras formulaicas, vocabulario predecible).
+- Generación de texto conversacional, según la etiqueta "conversational" del repositorio.
+- Soporte multilingüe declarado para once idiomas, con especial cobertura de lenguas europeas y asiáticas principales.
+- Adaptación de estilo y tono en la reescritura (etiqueta "style").
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documenta modo thinking, visión, audio ni otras capacidades multimodales.
+- No se documentan capacidades específicas de código o matemáticas.
 
 ## Casos de uso
 
-- Despliegue en entornos con recursos limitados: las cuantizaciones IQ1_S, IQ1_M e IQ2_XXS permiten ejecutar el modelo en hardware muy modesto (CPU o GPU con poca VRAM), util para pruebas de concepto y prototipado rapido.
-- Inferencia en CPU con llama.cpp: al estar en formato GGUF, el modelo puede ejecutarse en portatiles sin GPU dedicada usando las cuantizaciones Q4_K_M o Q5_K_M, que suelen ofrecer el mejor equilibrio tamano/calidad.
-- Integracion en aplicaciones de escritorio: herramientas como Ollama o LM Studio pueden cargar estos ficheros GGUF para asistentes locales sin conexion, lo que resulta adecuado si la licencia lo permite (dato no disponible).
-- Experimentacion con pipelines de cuantizacion: el repositorio sirve como referencia para estudiar el efecto de distintas cuantizaciones (Q2 a Q6, IQ1 a IQ4) sobre un mismo modelo base, comparando perplejidad y calidad de salida.
-- Filtrado y preprocesado de texto: si el modelo base esta orientado a la humanizacion de texto, podria emplearse para reescribir borradores o normalizar contenido en pipelines de generacion, aunque esta funcion no esta confirmada.
-- Servicio de bajo throughput en edge: con cuantizaciones Q2_K o Q3_K_M, el modelo puede desplegarse en dispositivos edge con memoria limitada para tareas de generacion corta, siempre que se valide la calidad antes de produccion.
+- Post-procesado de contenido generado por IA: integrar el modelo en un pipeline que reciba la salida de un LLM generador y la reescriba con Humanizer-2B para reducir la detección automática de texto sintético, por ejemplo en blogs o marketing de contenidos.
+- Humanización de textos traducidos automáticamente: aplicar el modelo tras una traducción para corregir estructuras rígidas y mejorar la naturalidad en los once idiomas soportados.
+- Edición de estilo en herramientas de escritura: usar el modelo como paso de "suavizado" en editores que ofrezcan una opción de reescritura más natural, con despliegue local en el escritorio del usuario gracias a los 1-2 GB de las cuantizaciones.
+- Generación de variantes de copy para A/B testing: producir múltiples reformulaciones de un mismo mensaje publicitario o de correo, con bajo coste computacional al ejecutarse en una sola GPU de consumo.
+- Anonimización estilística de textos: reescribir documentos para eliminar la huella estilística del autor o del sistema generador original, útil en entornos de publicación que exigen originalidad.
+- Filtrado y enriquecimiento de datasets: en la preparación de corpus para entrenamiento, reescribir muestras para diversificar estilos y reducir sesgos de plantilla en los datos.
+- Despliegue en entornos con recursos limitados: servir el modelo en CPU o en GPUs integradas mediante llama.cpp u Ollama para tareas de reescritura por lotes sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio cuantizado no incluye métricas de calidad (perplejidad, tasas de detección, evaluaciones humanas) ni comparaciones con el modelo base en precisión completa. Tampoco se documentan latencia ni throughput medidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision, ya que el numero real de parametros no esta confirmado. Para un modelo denso de 2B, las cuantizaciones Q4_K_M ocuparian aproximadamente 1,2-1,5 GB, Q6_K en torno a 1,7-2 GB e IQ2_XXS alrededor de 0,7-0,9 GB; estas cifras son estimaciones genericas para 2B y no mediciones del repositorio.
-- GPU recomendadas: no disponibles. Para un modelo de 2B en Q4, una RTX 3060 de 12 GB o una RTX 4060 de 8 GB serian suficientes; en el extremo inferior, una GTX 1650 de 4 GB podria cargar las cuantizaciones mas pequenas.
-- Cabe en GPU de consumo: probablemente si, en funcion del tamano real del modelo base, que no se ha verificado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa sin conversion adicional.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: entre 0,9 GB (IQ1_S/IQ1_M) y 1,7 GB (Q6_K) para los pesos; añadir overhead de contexto y de la implementación (típicamente 0,5-1 GB adicionales según longitud de contexto).
+- GPU recomendadas: cualquier GPU con 2-4 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090 o superiores ofrecen amplio margen para lotes grandes.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU discreta moderna e incluso en GPUs integradas con memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el repositorio declara compatibilidad con endpoints. Para el modelo base en precisión completa, transformers.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño (2 B) se espera inferencia en tiempo real en GPU de consumo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, y la falta de datos sobre el modelo base impide establecer una comparacion rigurosa de parametros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+|---|---|---|---|---|---|
+| Humanizer-2B (este) | 1,88 B | No disponible | Reescritura estilo humano, multilingüe | Apache 2.0 | GGUF, safetensors |
+| Modelos de reescritura/parafraseo de 1-3 B (p. ej. variantes de T5 o GPT-2 fine-tuneados) | 0,1-3 B | Variable | Parafraseo general | Variable | Variable |
+| LLM generalistas pequeños (p. ej. Qwen2.5-1.5B, Llama-3.2-1B) | 1-1,5 B | 32K-128K | Generación general | Apache 2.0 / Llama | GGUF, safetensors |
+
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas. La comparativa anterior es orientativa por categoría y tamaño, no por rendimiento medido.
 
 ## Limitaciones y advertencias
 
-- La metadata reporta 812.958 parametros totales, lo que contradice la denominacion "2B"; es necesario verificar el modelo base antes de cualquier uso en produccion.
-- No se especifica la licencia del modelo base ni de las cuantizaciones, por lo que no puede confirmarse el uso comercial.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni calidad de las respuestas.
-- No se documentan los idiomas soportados; no debe asumirse un rendimiento multilingue.
-- Las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS) degradan notablemente la calidad y no son recomendables para tareas sensibles.
-- El repositorio tiene cero descargas y cero likes, sin validacion comunitaria; conviene tratar los artefactos con cautela.
-- La model card no incluye instrucciones de uso, plantilla de chat ni parametros de generacion recomendados.
-- No se confirma compatibilidad con tool calling ni con modos de razonamiento extendido.
+- No hay información pública sobre sesgos del modelo base; al ser un modelo de reescritura multilingüe, puede reproducir sesgos estilísticos o culturales de sus datos de entrenamiento.
+- Riesgo de alucinación y de alteración de contenido: al reescribir, el modelo puede modificar el significado original, añadir información no presente o eliminar matices; requiere revisión humana en usos sensibles.
+- Longitud de contexto no documentada: no se puede garantizar el comportamiento en textos largos ni el truncado seguro.
+- Las cuantizaciones de muy baja precisión (IQ1, IQ2, Q2_K) degradan la calidad de forma notable; la propia model card advierte que IQ1 es "para desesperados" y Q2_K_S es de "muy baja calidad". Para producción se recomienda Q4_K_M o superior.
+- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base; conviene verificar la licencia del modelo original jkleeedo/Humanizer-2B antes de un despliegue comercial.
+- El repositorio tiene 0 likes y una fecha de creación futura en los metadatos (2026-12-08), lo que sugiere posible error de metadatos o un modelo muy reciente con poca validación comunitaria; no hay evidencia de evaluaciones independientes.
+- No se documenta soporte de tool calling ni de agentes; no debe asumirse para integraciones que lo requieran.
 
 ## Enlaces
 
-- Repositorio de cuantizacion: https://huggingface.co/mradermacher/Humanizer-2B-i1-GGUF
+- Repositorio Hugging Face (cuantizaciones imatrix): https://huggingface.co/mradermacher/Humanizer-2B-i1-GGUF
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Humanizer-2B-GGUF
 - Modelo base: https://huggingface.co/jkleeedo/Humanizer-2B
+- Página de descarga del autor: https://hf.tst.eu/model#Humanizer-2B-i1-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Guía sobre tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantización del autor: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

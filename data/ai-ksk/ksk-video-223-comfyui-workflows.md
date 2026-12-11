@@ -2,50 +2,49 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-223-comfyui-workflows no es un modelo de lenguaje al uso, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados junto a un episodio divulgativo sobre LTX 2.3 Distill 1.1, un modelo de generacion de video. El repositorio contiene tres grafos JSON de ComfyUI: uno de 78 nodos para generacion multi-imagen con primer y ultimo fotograma, otro de 71 nodos para digital human (avatar humano parlante) y una entrada compacta de 15 nodos. El material gira en torno a la version destilada 1.1 de LTX 2.3, presentada como una actualizacion directa (drop-in) respecto a la 1.0: se cambia el loader, se elimina la LoRA de aceleracion y se mantiene VBVR.
+AI-KSK/ksk-video-223-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI asociados al episodio "LTX 2.3 Distill 1.1 Quietly Lands" del creador AI-KSK. El repositorio empaqueta tres grafos JSON de ComfyUI pensados para ejecutar el modelo de generacion de video LTX 2.3 en su variante destilada 1.1, junto con las notas de comparacion de clonacion de voz que acompanan al video.
 
-El interes practico del repositorio esta en que documenta una ruta de migracion de un solo nodo entre versiones, incluye notas comparativas de clonacion de voz entre LongCat, OmniVoice y VoxCPM2, y senala explicitamente una discrepancia entre la narracion del episodio y los JSON publicados. No obstante, el propio autor advierte de que el modelo 1.1 completo sigue ocupando aproximadamente 46 GB, por lo que la ruta con LoRA existe para quienes no disponen de ese margen de memoria.
+El contenido se centra en dos tareas: generacion de video a partir de multiples imagenes clave (primer y ultimo fotograma) y generacion de "digital humans" (avatares parlantes) con sincronizacion labial, empleando el acelerador VBVR y un LoRA de aceleracion. El propio autor lo describe como una actualizacion "drop-in" desde la version 1.0: basta con cambiar el loader y eliminar el LoRA de aceleracion.
 
-Se trata de un artefacto de acompanamiento (workflows, no pesos) con licencia "other", idioma declarado ingles, cero descargas y cero likes en el momento de la consulta, y un tamano de repositorio de 0.0 GB, lo que confirma que no aloja pesos del modelo. No hay informacion sobre arquitectura, parametros ni contexto del modelo subyacente en los datos disponibles.
+Es relevante ahora porque documenta la migracion practica a LTX 2.3 destilado 1.1 dentro del ecosistema ComfyUI, un entorno muy extendido entre creadores que trabajan con difusion de video. El repositorio no contiene pesos de modelo (tamano de 0.0 GB), solo los archivos de grafo y documentacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene workflows de ComfyUI, no pesos) |
+| Arquitectura | no disponible (repositorio de workflows para LTX 2.3, no un modelo propio) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se menciona una LoRA de aceleracion como alternativa al modelo completo de ~46 GB) |
+| Tipos de cuantizacion | no disponible (se menciona una ruta alternativa mediante LoRA de aceleracion) |
 | Idiomas soportados | en |
 | Licencia | other |
-| Formato de pesos | no disponible (los artefactos publicados son ficheros JSON de grafos de ComfyUI) |
+| Formato de pesos | no disponible (el repositorio contiene grafos JSON de ComfyUI; no incluye pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo subyacente (LTX 2.3 Distill 1.1) en los datos proporcionados: no se detalla si es un transformer de difusion, un modelo hibrido ni su composicion de datos de entrenamiento, numero de tokens o tecnicas de alineacion como RLHF o DPO. Lo unico que se indica es que se trata de una version destilada (distill) y que la actualizacion 1.1 funciona como sustituto directo de la 1.0 mediante el cambio del nodo loader, la retirada de la LoRA de aceleracion y el mantenimiento de VBVR.
+El repositorio no describe la arquitectura interna del modelo subyacente LTX 2.3 destilado 1.1; solo documenta su uso dentro de ComfyUI. Segun la model card, la version 1.1 se distribuye en forma completa con un tamano aproximado de 46 GB, y existe una ruta alternativa mediante LoRA para equipos con menos margen de memoria. La actualizacion desde 1.0 se plantea como sustitucion directa del loader y eliminacion del LoRA de aceleracion, manteniendo el componente VBVR.
 
-La innovacion documentada en el repositorio es de caracter operativo, no arquitectonico: una ruta de migracion de un solo nodo entre 1.0 y 1.1, mejoras reportadas en el movimiento de boca de los digital humans y una mayor estabilidad en image-to-video. Tambien se incluyen notas de comparacion de clonacion de voz entre tres sistemas (LongCat, OmniVoice y VoxCPM2), evaluados de oido por el autor.
+Los tres grafos incluidos tienen 78 nodos (multi-imagen primer/ultimo fotograma), 71 nodos (digital human) y 15 nodos (entrada compacta de digital human). No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF/DPO).
 
 ## Capacidades
 
-- Generacion de video a partir de imagenes (image-to-video) con flujos de ComfyUI.
-- Generacion multi-imagen con control de primer y ultimo fotograma (workflow de 78 nodos).
-- Creacion de digital humans o avatares humanos parlantes (workflow de 71 nodos y entrada compacta de 15 nodos).
-- Clonacion de voz, con comparativa entre LongCat, OmniVoice y VoxCPM2.
-- Migracion entre versiones del modelo (1.0 a 1.1) mediante sustitucion del loader.
-- Ejecucion en plataforma alojada mediante los workflows publicados en RunningHub.
-- Soporte de tool calling, agentes, razonamiento multi-paso, matematicas o vision: no disponible (no aplica a un repositorio de workflows de video).
+- Generacion de video a partir de multiples imagenes clave (primer y ultimo fotograma) mediante el grafo de 78 nodos.
+- Generacion de digital humans con movimiento labial mejorado respecto a la version 1.0.
+- Image-to-video con mayor estabilidad segun las notas del autor.
+- Integracion con aceleracion VBVR y ruta alternativa mediante LoRA de aceleracion.
+- Comparacion de clonacion de voz entre LongCat, OmniVoice y VoxCPM2 (documentada en el episodio, no ejecutada por el repositorio).
+- Soporte de ejecucion en ComfyUI y en plataformas alojadas (RunningHub, ModelScope, Civitai).
 
 ## Casos de uso
 
-- Produccion de avatares parlantes para videos corporativos: el workflow de digital human de 71 nodos permite generar un presentador sintetico con movimiento de boca mejorado en la version 1.1, adecuado para formacion interna o comunicacion de producto.
-- Generacion de video con control de fotograma inicial y final: el grafo de 78 nodos posibilita definir la primera y la ultima imagen de una secuencia, util para transiciones controladas en piezas de marketing o animaticos.
-- Prototipado rapido de video en ComfyUI: la entrada compacta de 15 nodos sirve para validar un pipeline minimo antes de escalar al grafo completo.
-- Clonacion de voz para doblaje o narracion: las notas comparativas entre LongCat, OmniVoice y VoxCPM2 orientan la eleccion del sistema de voz segun timbre y emocion, aplicable a localizacion de contenido.
-- Migracion de pipelines existentes de LTX 2.3 1.0 a 1.1: la ruta de un solo nodo permite actualizar instalaciones en produccion sin rehacer los grafos.
-- Despliegue en infraestructura alojada: los workflows publicados en RunningHub permiten ejecutar los grafos sin disponer de GPU local con 46 GB de margen para el modelo completo.
-- Experimentacion con la ruta LoRA: para equipos con VRAM limitada, la alternativa de LoRA de aceleracion permite probar el modelo destilado sin cargar la version completa.
+- Produccion de avatares parlantes: el grafo de digital human (71 nodos) permite generar un personaje con sincronizacion labial a partir de una imagen y audio, aprovechando la mejora en el movimiento de boca de la version 1.1.
+- Generacion de video con primer y ultimo fotograma: util para crear transiciones controladas entre dos imagenes clave en piezas de video cortas o animaciones.
+- Prototipado rapido en ComfyUI: el grafo compacto de 15 nodos sirve como punto de entrada para probar el pipeline sin montar el grafo completo.
+- Migracion desde LTX 2.3 1.0: el repositorio documenta el camino de un solo nodo para actualizar instalaciones existentes sin rehacer el flujo.
+- Comparativa de clonacion de voz: las notas del episodio ayudan a elegir entre LongCat, OmniVoice y VoxCPM2 para un proyecto de doblaje o narracion sintetica.
+- Despliegue en plataformas alojadas: los enlaces a RunningHub permiten ejecutar los grafos sin disponer de hardware local con 46 GB de margen.
+- Reproduccion de tutoriales: util para quienes siguen el video de YouTube o Bilibili y quieren los JSON exactos empleados en la grabacion.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +52,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo 1.1 completo ocupa aproximadamente 46 GB, segun el autor, lo que condiciona la VRAM disponible para inferencia.
-- Existe una ruta alternativa mediante LoRA de aceleracion para equipos sin ese margen de memoria; no se especifican los requisitos exactos de VRAM de esa ruta.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el dato de ~46 GB sugiere que la version completa excede la VRAM de las GPU de consumo habituales, aunque no se confirma.
-- Opciones de despliegue: ComfyUI (local) y RunningHub (plataforma alojada con los workflows publicados).
+- El modelo completo LTX 2.3 destilado 1.1 ocupa aproximadamente 46 GB, lo que condiciona la VRAM necesaria para cargarlo.
+- Existe una ruta alternativa mediante LoRA de aceleracion para equipos sin margen suficiente; no se detallan los requisitos exactos de esa ruta.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Viabilidad en GPU de consumo: no disponible; el tamano de 46 GB sugiere que no cabe en GPUs de consumo de gama alta sin cuantizacion o sin la ruta LoRA.
+- Opciones de despliegue: ComfyUI como entorno principal; tambien plataformas alojadas (RunningHub, ModelScope, Civitai).
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo de artefacto | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| AI-KSK/ksk-video-223-comfyui-workflows | Workflows de ComfyUI para LTX 2.3 Distill 1.1 | no disponible | no disponible | other | Hugging Face y RunningHub |
-| LTX 2.3 Distill 1.0 | Modelo de video (version previa) | no disponible | no disponible | no disponible | no disponible en la informacion |
-| LongCat | Sistema de clonacion de voz (comparado por el autor) | no disponible | no disponible | no disponible | no disponible en la informacion |
-| OmniVoice | Sistema de clonacion de voz (comparado por el autor) | no disponible | no disponible | no disponible | no disponible en la informacion |
-| VoxCPM2 | Sistema de clonacion de voz (comparado por el autor) | no disponible | no disponible | no disponible | no disponible en la informacion |
+| AI-KSK/ksk-video-223-comfyui-workflows | Repositorio de workflows ComfyUI para LTX 2.3 | no disponible | no disponible | other | Solo grafos JSON y documentacion; no incluye pesos |
+| LTX 2.3 1.0 (referencia) | Modelo de video | no disponible | no disponible | no disponible | Version previa; requiere LoRA de aceleracion |
+| LTX 2.3 1.1 (modelo subyacente) | Modelo de video destilado | no disponible | no disponible | no disponible | Tamano completo aproximado de 46 GB |
 
-No se dispone de datos de parametros, contexto ni rendimiento de los modelos comparados; la comparativa se limita a la categoria y a la mencion en la model card.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos del modelo, sino ficheros JSON de workflows; no debe tratarse como un modelo descargable para inferencia directa.
-- El modelo 1.1 completo ocupa aproximadamente 46 GB, lo que limita su ejecucion a equipos con suficiente memoria; la ruta LoRA es la alternativa indicada por el autor.
-- El autor reporta que el personaje se distorsiona ligeramente al final de un resultado de image-to-video con la version 1.1 y lo atribuye al azar, no al modelo; conviene validar los resultados en produccion.
-- La evaluacion de clonacion de voz es subjetiva ("de oido"): LongCat gano en timbre y emocion, VoxCPM2 sono mas plano y OmniVoice solo se comparo en clonacion.
-- Existe una discrepancia reconocida entre la narracion del episodio y los JSON publicados; hay que verificar los grafos antes de usarlos.
-- Licencia "other": no se detallan los terminos de uso comercial; es necesario consultar las condiciones del autor y del modelo subyacente antes de un despliegue en produccion.
-- Idioma declarado: solo ingles (en).
-- Sesgos y riesgo de alucinacion: no disponible en la informacion proporcionada.
+- El repositorio no contiene pesos de modelo; es un paquete de workflows y documentacion, por lo que no puede evaluarse como modelo de forma aislada.
+- El modelo 1.1 completo ocupa aproximadamente 46 GB, lo que limita su ejecucion en hardware de consumo.
+- El autor reporta que el personaje se distorsiona ligeramente al final de un resultado de image-to-video en 1.1 y lo atribuye al azar, no al modelo; conviene validar resultados en produccion.
+- La comparacion de clonacion de voz se basa en juicio auditivo subjetivo, sin metricas objetivas: LongCat gano en timbre y emocion, VoxCPM2 sono mas plano y OmniVoice solo se comparo en clonacion.
+- El autor senala un punto donde la narracion del video y el JSON entregado no coinciden; hay que revisar los grafos antes de confiar en la descripcion hablada.
+- Licencia "other": no se especifican los terminos exactos, por lo que el uso comercial requiere consultar al autor.
+- Idioma documentado: solo ingles.
+- Los enlaces a RunningHub incluyen codigos de invitacion con posible beneficio de referido para el autor; la model card tambien incluye un enlace de afiliado a 88API.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-223-comfyui-workflows
-- Workflow digital human (LTX 2.3 1.1 + VBVR): https://www.runninghub.ai/post/2045068946071621633/?inviteCode=rh-v1111
-- Workflow multi-imagen primer/ultimo fotograma: https://www.runninghub.ai/post/2045068937519439873/?inviteCode=rh-v1111
-- Tercer workflow (titulado image-to-video): https://www.runninghub.ai/post/2045068954359570434/?inviteCode=rh-v1111
-- Tutorial en YouTube: https://www.youtube.com/watch?v=fRRc0RnsoQo
-- Original en chino (Bilibili): https://www.bilibili.com/video/BV17Td5BgETn
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-223-comfyui-workflows
+- Video tutorial (YouTube): https://www.youtube.com/watch?v=fRRc0RnsoQo
+- Video original (Bilibili): https://www.bilibili.com/video/BV17Td5BgETn
+- Workflow digital human en RunningHub: https://www.runninghub.ai/post/2072999095406731264?inviteCode=rh-v1111
+- Workflow multi-imagen primer/ultimo fotograma en RunningHub: https://www.runninghub.ai/post/2072999094286852096?inviteCode=rh-v1111
+- Tercer workflow en RunningHub (image-to-video): https://www.runninghub.ai/post/2072999092667850752?inviteCode=rh-v1111
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-223-comfyui-workflows
+- Workflow digital human en Civitai: https://civitai.com/models/3066066
+- Workflow multi-imagen en Civitai: https://civitai.com/models/3066067
+- Recursos del creador (Quark): https://pan.quark.cn/s/20c6f6f8d87b

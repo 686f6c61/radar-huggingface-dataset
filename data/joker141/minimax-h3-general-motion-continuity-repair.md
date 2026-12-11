@@ -2,80 +2,90 @@
 
 ## Resumen
 
-JOKER141/MiniMax-H3-General-Motion-Continuity-Repair es un LoRA (Low-Rank Adaptation) de propósito general diseñado para reparar problemas de continuidad de movimiento en vídeos generados por el modelo base MiniMax-H3. Desarrollado por el autor JOKER141, este adaptador se centra en corregir fallos concretos de animación, como slow-motion no deseado, transiciones de acción faltantes, trayectorias de extremidades anómalas y rupturas en interacciones entre personajes o con armas. A diferencia de un LoRA de combate tradicional, que potencia la velocidad y el impacto, este modelo busca estabilizar los momentos débiles de la generación sin alterar el estilo general.
+MiniMax-H3-General-Motion-Continuity-Repair es un LoRA (adaptador de bajo rango) desarrollado por el usuario JOKER141 sobre el modelo base MiniMaxAI/MiniMax-H3. Su propósito es corregir fallos de continuidad y coherencia en el movimiento generado por el modelo base en escenas dinámicas: desde carrera, deporte y danza hasta acrobacias, interacción entre personajes, combate y manejo de armas. No se trata de un modelo de lenguaje ni de un modelo multimodal de propósito general, sino de un adaptador de refinamiento para generación de vídeo con movimiento, empaquetado en un repositorio de 0,3 GB.
 
-El modelo se apoya en el modelo base MiniMax-H3, tanto en su versión original de MiniMaxAI como en la adaptación de Comfy-Org. El repositorio tiene un tamaño de 0,2 GB y está pensado para integrarse en flujos de trabajo de generación de vídeo, especialmente en ComfyUI. Es relevante porque permite salvar clips que serían descartados por defectos de movimiento de menos de un segundo, mejorando la eficiencia en la producción de vídeo generado por IA.
+El adaptador se presenta en su versión V2, denominada internamente "BUNNY Motion Repair V2", y se centra en los puntos donde el modelo base falla con más frecuencia: saltos mortales, giros, volteretas, inversiones del cuerpo y recuperación de orientación. Según la model card, el entrenamiento se orienta a mecánicas corporales generales (estructura anatómica, percepción de orientación y recuperación de momento) en lugar de a coreografías concretas, lo que busca maximizar la generalización a movimientos no vistos durante el entrenamiento.
+
+Es relevante para equipos que ya trabajan con MiniMax-H3 en pipelines de generación de vídeo y necesitan reducir la tasa de descartes por transiciones rotas, ralentizaciones no deseadas o trayectorias de miembros incoherentes. El adaptador incluye un trigger word opcional ("bunny_crisp_motion") y recomendaciones de peso específicas según se use solo o combinado con un LoRA de combate.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (Low-Rank Adaptation) sobre MiniMax-H3 |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vídeo) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre MiniMaxAI/MiniMax-H3; la arquitectura del modelo base no se detalla en la informacion disponible |
+| Parametros totales | no disponible (el repositorio ocupa 0,3 GB, compatible con un adaptador de bajo rango) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, zh |
-| Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Licencia | minimax-h3-community-license (license: other) |
+| Formato de pesos | no disponible (repositorio de 0,3 GB; la model card no especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un LoRA, una técnica de ajuste fino de bajo rango que modifica los pesos del modelo base MiniMax-H3 sin necesidad de reentrenarlo por completo. El autor indica que se entrenó sobre un dataset de 100 clips de vídeo, seleccionados mediante un proceso de filtrado manual y revisión asistida por IA. Cada clip fue revisado fotograma a fotograma, prestando especial atención a los momentos de movimiento, interacción y contacto, y se descartó el material que no cumplía los criterios establecidos. Tras la selección, se aplicó una estrategia de etiquetado (captioning) específica para el proyecto y se realizó el entrenamiento final.
+La informacion disponible describe un adaptador LoRA sobre el modelo base MiniMaxAI/MiniMax-H3, sin detallar la arquitectura interna del modelo base (transformer, difusión, híbrida u otra) ni el número de parámetros del adaptador. El repositorio ocupa 0,3 GB, un tamaño coherente con un adaptador de bajo rango y no con un modelo completo.
 
-La innovación técnica principal no reside en la arquitectura, sino en el enfoque del entrenamiento: en lugar de potenciar todas las animaciones, el LoRA se entrena para corregir fallos puntuales de continuidad, como la pérdida de un movimiento, la desaparición de un objeto o una trayectoria articular anómala. Esto permite que el modelo actúe como un parche de reparación en lugar de un modificador global de estilo.
+Respecto al entrenamiento, la model card indica que el dataset incluye escenas de carrera, deporte, danza, acrobacias, interacción entre personajes, combate y movimiento de armas, con un incremento explícito de datos de rotación e inversión de cuerpo completo respecto a la versión V1. También se incorporaron datos de animaciones de ejecución y remate con armas. El enfoque declarado es "orientado a capacidad": se entrena el modelo para aprender estructura corporal, sentido de orientación y recuperación de momento, en lugar de memorizar nombres de movimientos concretos, con el objetivo de generalizar mejor. No se especifican en la informacion proporcionada el número de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reparación de slow-motion no deseado en secuencias generadas por MiniMax-H3.
-- Reconstrucción de transiciones de acción faltantes, completando la cadena de movimiento.
-- Corrección de trayectorias de extremidades anómalas o "extrañas" en personajes.
-- Mejora de la coordinación entre movimientos en escenas complejas.
-- Aumento del seguimiento de prompts de acción, haciendo que las secuencias generadas sigan el orden de acciones indicado.
-- Mejora de la continuidad en interacciones entre personajes, reduciendo rupturas de contacto.
-- Reducción de problemas en animaciones con armas: desaparición de armas, clipping, golpes inestables y reacciones incompletas.
-- Compatibilidad con LoRAs de combate, permitiendo una combinación de velocidad e impacto con corrección de continuidad.
-- Uso independiente con peso recomendado de 0,9, o combinado con un Combat LoRA en un rango de 0,5 a 0,7.
-- Trigger word opcional: `bunny_crisp_motion`, que sirve como identificador explícito del LoRA, aunque no es necesario para el uso normal.
+- Reparación de continuidad de movimiento en vídeo generado con MiniMax-H3: corrige ralentizaciones no deseadas, transiciones de acción ausentes y cadenas de movimiento incompletas.
+- Corrección de trayectorias de miembros anómalas y de coordinación entre partes del cuerpo.
+- Estabilización de movimientos de alta dificultad: saltos mortales, giros, volteretas, inversiones y recuperación de orientación tras la inversión.
+- Mejora de la adherencia al prompt de acción, haciendo que la secuencia siga el orden de acciones solicitado.
+- Mejora de la continuidad en interacciones entre personajes.
+- Soporte de escenas con armas: reduce la desaparición de armas, el clipping y la inestabilidad en golpes rápidos, así como reacciones de impacto incompletas.
+- Funciona como LoRA de propósito general, no exclusivo de combate, y puede combinarse con un LoRA de combate para repartir responsabilidades (velocidad e impacto frente a continuidad y lógica de acción).
+- Trigger word opcional: "bunny_crisp_motion".
+- Idiomas de la documentación y de los prompts: inglés y chino.
 
 ## Casos de uso
 
-- Producción de vídeos de acción: en una secuencia de combate generada, el LoRA repara las transiciones faltantes entre golpes, evitando que el clip se descarte por un fallo de menos de un segundo. Se aplica directamente en el flujo de ComfyUI sobre el modelo base.
-- Animación deportiva: para clips de running o deportes, corrige el efecto slow-motion involuntario, devolviendo la velocidad realista al movimiento. Es útil en generación de material deportivo para publicidad o simulación.
-- Danza y acrobacias: mejora la coordinación en movimientos complejos como giros, saltos y acrobacias, reduciendo trayectorias articulares anómalas que resultan poco naturales.
-- Interacción entre personajes: en escenas donde dos personajes interactúan (un apretón de manos, un empujón), repara las rupturas de contacto y restaura la continuidad de la interacción, evitando que se vea como un fallo de renderizado.
-- Animación de armas en videojuegos: para escenas de combate con espadas o armas de fuego, reduce la desaparición de armas, el clipping y las reacciones de impacto incompletas, mejorando la credibilidad de las animaciones de ejecución o finalización.
-- Post-producción de vídeo generado: en un pipeline de producción donde se generan múltiples variantes de un clip, el LoRA se aplica a los candidatos que tienen un fallo de movimiento puntual, permitiendo recuperarlos en lugar de volver a generarlos desde cero.
-- Generación de vídeos con prompts complejos: para prompts que especifican una secuencia de acciones (por ejemplo, "correr, saltar y aterrizar"), el LoRA mejora el seguimiento de la orden, haciendo que la secuencia resultante respete el orden indicado.
+- Producción de vídeo de acción para cine o publicidad: aplicar el LoRA con peso aproximado de 0,9 sobre clips generados con MiniMax-H3 para recuperar tomas descartadas por una transición rota de menos de un segundo y convertirlas en material utilizable.
+- Animación de deportes y danza: usar el adaptador para mantener la continuidad en secuencias de carrera, giros y saltos, donde el modelo base tiende a ralentizar el movimiento o a perder la cadena de acciones.
+- Acrobacias y parkour: emplear el LoRA en las tomas con inversiones y volteretas para estabilizar la orientación del cuerpo y la recuperación tras el giro, que son los puntos de fallo más frecuentes del modelo base según la model card.
+- Escenas de combate cuerpo a cuerpo: combinar con un LoRA de combate con pesos de 0,5-0,7 en la primera etapa y 0,2-0,3 en la segunda, dejando que el LoRA de combate aporte velocidad e impacto y este adaptador corrija la coordinación y la lógica de la acción.
+- Animaciones con armas: aplicar el adaptador en planos de golpes rápidos, remates y ejecuciones para reducir la desaparición del arma, el clipping y las reacciones de impacto incompletas.
+- Interacción entre personajes: usar el LoRA para mantener la continuidad de las interacciones y evitar que las trayectorias de los miembros de dos personajes se crucen de forma incoherente.
+- Refinamiento en dos etapas dentro de un pipeline de generación: una primera pasada con peso alto para corregir la estructura del movimiento y una segunda con peso bajo (0,2-0,3) para consolidar la estabilidad sin perder intensidad ni velocidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos en la información disponible. El autor reporta mejoras cualitativas en pruebas A/B, observando mejoras en las siguientes áreas: slow-motion no deseado, transiciones de acción faltantes, trayectorias anómalas, coordinación de acciones, seguimiento de prompts, continuidad de interacciones y algunos eventos de retroalimentación de movimiento. No se proporcionan métricas numéricas ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe resultados cualitativos de pruebas A/B: mejoras observadas en ralentizaciones no deseadas, transiciones de movimiento ausentes, trayectorias de miembros anómalas, coordinación, adherencia al prompt, continuidad de interacciones y algunos eventos de retroalimentación de movimiento incorrectos. No se aportan métricas numéricas ni comparaciones cuantitativas con otros adaptadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Al ser un LoRA, el coste adicional de memoria sobre la inferencia del modelo base MiniMax-H3 es mínimo, pero no se especifica el consumo exacto.
-- GPU recomendada: no disponible. Depende del modelo base MiniMax-H3 y del flujo de trabajo de ComfyUI.
-- Compatibilidad con GPU de consumo: no disponible. El modelo base MiniMax-H3 puede requerir hardware de gama alta, pero el LoRA en sí no debería aumentar significativamente los requisitos.
-- Opciones de despliegue: el modelo está diseñado para integrarse en ComfyUI, y también puede usarse como un adaptador sobre el modelo base en otros entornos compatibles con LoRA.
-- Latencia y throughput: no disponible. No se han publicado mediciones de rendimiento.
+- VRAM estimada para inferencia: no disponible. El adaptador ocupa 0,3 GB, pero los requisitos reales vienen determinados por el modelo base MiniMax-H3, cuyas especificaciones no se detallan en la informacion proporcionada.
+- GPU recomendadas: no disponible para el modelo base; el adaptador en sí es ligero y no añade una carga significativa de memoria sobre el modelo base.
+- Compatibilidad con GPU de consumo: no disponible; depende enteramente de si MiniMax-H3 cabe en GPU de consumo.
+- Opciones de despliegue: no disponible. La model card no menciona vLLM, llama.cpp, Ollama, TGI ni ningún otro runtime; el adaptador está pensado para cargarse junto al modelo base en el entorno de generación de vídeo correspondiente.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. El único punto de referencia es el modelo base MiniMax-H3, sobre el que actúa el LoRA, pero no se ofrece una comparativa con otros LoRAs de reparación de movimiento.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| MiniMax-H3-General-Motion-Continuity-Repair (este) | LoRA sobre MiniMax-H3 | no disponible (repo de 0,3 GB) | no disponible | minimax-h3-community-license | Reparación general de continuidad de movimiento; V2 con foco en inversiones y rotaciones |
+| MiniMaxAI/MiniMax-H3 (modelo base) | Modelo base de generación | no disponible | no disponible | minimax-h3-community-license | Sin el adaptador, presenta los fallos de continuidad que este LoRA corrige |
+| Combat LoRA para MiniMax-H3 | LoRA sobre MiniMax-H3 | no disponible | no disponible | no disponible | Orientado a velocidad e impacto en combate; se recomienda combinarlo con este adaptador |
+| Versión V1 de Motion Repair | LoRA sobre MiniMax-H3 | no disponible | no disponible | no disponible | Predecesora de este adaptador, con menor entrenamiento en rotaciones e inversiones |
+
+No se dispone de datos de parámetros, contexto ni rendimiento cuantitativo de las alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un interruptor universal de calidad de movimiento: si el modelo base MiniMax-H3 ya genera correctamente la escena, la diferencia puede ser imperceptible.
-- No es un LoRA de combate dedicado: pueden persistir errores como cambio repentino de mano, agarre inestable, desaparición ocasional de armas o errores complejos de colisión.
-- El uso de pesos elevados puede reestructurar la lógica del movimiento, afectar el estilo visual o alterar las características de audio.
-- En la segunda etapa (Stage 2), pesos demasiado altos pueden sobre-estabilizar la secuencia y reducir la intensidad, velocidad e impacto del movimiento.
-- La licencia no está especificada, por lo que el uso comercial es incierto y requiere verificación con el autor.
-- El modelo depende del modelo base MiniMax-H3, por lo que las limitaciones de ese modelo (como la calidad de generación en ciertos escenarios) también se aplican.
+- Es una herramienta de reparación, no un generador autónomo: en fotogramas de transición extremos pueden aparecer defectos menores ocasionales, según reconoce la model card.
+- Con pesos altos (por encima de los valores recomendados) puede reconfigurar toda la lógica del movimiento, alterar el estilo visual o modificar las características de audio.
+- En la segunda etapa, pesos superiores a 0,2-0,3 pueden estabilizar en exceso la secuencia y reducir la amplitud, la velocidad y el impacto del movimiento.
+- Cuando el modelo base ya resuelve bien una escena, la diferencia con y sin el adaptador puede ser muy pequeña; el beneficio se concentra en los casos donde el modelo base falla.
+- La licencia es minimax-h3-community-license (license: other), no una licencia de código abierto estándar; es imprescindible revisar sus términos antes de cualquier uso comercial.
+- El adaptador hereda las limitaciones del modelo base MiniMax-H3, cuyas características de sesgo, alucinación y contexto no se detallan en la informacion disponible.
+- La documentación y los idiomas declarados son inglés y chino; no se menciona soporte para castellano en prompts.
+- El repositorio no registra descargas y la información técnica publicada es fundamentalmente cualitativa, sin métricas reproducibles.
+- El trigger word "bunny_crisp_motion" es opcional; su efecto real no está cuantificado en la model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JOKER141/MiniMax-H3-General-Motion-Continuity-Repair
-- README: https://huggingface.co/JOKER141/MiniMax-H3-General-Motion-Continuity-Repair/blob/main/README.md
-- Modelo base MiniMaxAI/MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Modelo base Comfy-Org/MiniMax-H3: https://huggingface.co/Comfy-Org/MiniMax-H3
+- Repositorio del adaptador: https://huggingface.co/JOKER141/MiniMax-H3-General-Motion-Continuity-Repair
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Licencia del modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE

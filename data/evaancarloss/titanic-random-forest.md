@@ -2,98 +2,93 @@
 
 ## Resumen
 
-`EvaanCarloss/titanic-random-forest` es un repositorio de Hugging Face que, segun la informacion disponible, contiene un clasificador Random Forest entrenado con scikit-learn para predecir la supervivencia de pasajeros del Titanic, acompanado de una aplicacion interactiva construida con Gradio (version 4.19.0, `app_file: app.py`). No se trata de un modelo de lenguaje ni de una red neuronal profunda: es un ensemble de arboles de decision sobre un problema tabular binario de dominio publico, el clasico dataset de la competicion "Titanic - Machine Learning from Disaster" de Kaggle.
+`titanic-random-forest` es un clasificador tabular basado en Random Forest, implementado con scikit-learn por el autor EvaanCarloss. Resuelve un problema binario de clasificación: predecir la supervivencia de pasajeros del naufragio del Titanic, dentro del marco de la competición clásica de Kaggle "Titanic - Machine Learning from Disaster". No es un modelo de lenguaje ni una red neuronal: es un ensamblado de árboles de decisión entrenado sobre un dataset tabular de pequeñas dimensiones.
 
-El autor es el usuario `EvaanCarloss`. El repositorio se creo el 2026-10-28 y se actualizo el 2026-10-29, y en el momento de la consulta acumula 0 descargas y 0 likes. La model card visible en la busqueda web aparece como inexistente ("No model card"), mientras que el contenido del README extraido corresponde a la configuracion YAML de un Space de Gradio y a un titulo en portugues ("Previsor de Sobrevivencia do Titanic"). Esto sugiere que el repositorio se genero como artefacto de acompanamiento de una demo, sin documentacion tecnica sobre hiperparametros, datos de entrenamiento o metricas.
+El modelo emplea únicamente cuatro atributos (`Pclass`, `Sex`, `SibSp`, `Parch`) y aplica one-hot encoding sobre la variable `Sex` mediante `pd.get_dummies()`, generando las columnas binarias `Sex_female` y `Sex_male`. El pipeline completo se documenta en un notebook de Jupyter junto con un script de inferencia e interfaz Gradio (`app.py`).
 
-Por todo ello, su relevancia practica es la de un ejemplo docente o una demo minima de despliegue de un modelo clasico en Hugging Face, no la de un componente para produccion. Esta ficha documenta lo que se puede verificar y marca explicitamente como "no disponible" todo lo que el autor no publica.
+Su relevancia es fundamentalmente didáctica y de referencia: sirve como línea base reproducible para la competición del Titanic y como ejemplo mínimo de despliegue de un modelo tabular con interfaz web. La accuracy declarada por el autor en el public score de Kaggle es de 0,77511, un valor coherente con los baselines habituales de este dataset.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Random Forest (ensemble de arboles de decision, `RandomForestClassifier` de scikit-learn) |
-| Parametros totales | no disponible (no se documentan numero de arboles, profundidad maxima ni numero de caracteristicas de entrada) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo tabular, no secuencial) |
-| Tipos de cuantizacion | no aplica (los ensembles de arboles no se cuantizan como los transformers; no se documenta ninguna tecnica de compresion) |
-| Idiomas soportados | no disponible (el modelo no procesa texto libre; la interfaz de la demo esta redactada en portugues) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (no se especifica; en pipelines de scikit-learn es habitual `pickle`/`joblib`, pero no esta confirmado en el repositorio) |
-
-Otros datos verificables: pipeline declarado en Hugging Face como "no disponible", etiqueta unica `region:us`, 0 descargas y 0 likes en la fecha de consulta.
+| Arquitectura | Random Forest Classifier (scikit-learn), ensamblado de árboles de decisión |
+| Parametros totales | no disponible (no aplica; modelo no neuronal) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular de 4 atributos) |
+| Tipos de cuantizacion | no disponible (no aplica a scikit-learn) |
+| Idiomas soportados | no disponible (la model card declara pt y en, sin relevancia para la tarea) |
+| Licencia | MIT |
+| Formato de pesos | no disponible (artefacto de scikit-learn, presumiblemente pickle/joblib; no se especifica) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Random Forest, es decir, un ensemble de arboles de decision entrenados sobre submuestras bootstrap del conjunto de datos con seleccion aleatoria de caracteristicas en cada division; la prediccion final se obtiene por voto mayoritario o media de probabilidades entre los arboles. Es un metodo no parametrico, sin retropropagacion ni GPU, y su coste de inferencia es proporcional al numero de arboles y a su profundidad. El unico dato tecnico confirmado es el uso de `RandomForestClassifier` de scikit-learn dentro de una app Gradio; la version exacta de la libreria y los hiperparametros (numero de estimadores, `max_depth`, `min_samples_split`, criterio de impureza, semilla) no estan publicados.
+El modelo es un `RandomForestClassifier` de scikit-learn, es decir, un ensamblado de árboles de decisión entrenados sobre submuestras bootstrap del dataset con selección aleatoria de atributos en cada división. No hay fases de preentrenamiento, ajuste fino ni RLHF/DPO: el entrenamiento se realiza directamente sobre el conjunto `train.csv` de la competición del Titanic.
 
-Tampoco hay informacion sobre el preprocesamiento aplicado (imputacion de edades, codificacion de variables categoricas como sexo o puerto de embarque, ingenieria de caracteristicas como el tamano de la familia o el titulo extraido del nombre), sobre el split de entrenamiento/validacion ni sobre el numero de filas utilizadas. El dataset Titanic es publico y bien conocido, pero cualquier detalle sobre como lo proceso este autor concreto debe considerarse no disponible. No consta entrenamiento con RLHF, DPO ni ninguna innovacion tecnica destacable; es un flujo clasico de machine learning supervisado.
+El preprocesamiento se limita a la selección de cuatro atributos (`Pclass`, `Sex`, `SibSp`, `Parch`) y a la codificación one-hot de `Sex`. No se documenta en la información disponible el número de árboles, la profundidad máxima, el criterio de impureza ni el resto de hiperparámetros del bosque, ni tampoco si se aplicó validación cruzada o búsqueda de hiperparámetros. Tampoco se especifica el tamaño del conjunto de entrenamiento más allá del propio dataset del Titanic.
 
 ## Capacidades
 
-- Clasificacion binaria tabular: predice si un pasajero sobrevive o no a partir de un conjunto cerrado de campos del formulario de la demo.
-- Interfaz interactiva: la aplicacion Gradio permite introducir los datos de un pasajero y obtener la prediccion en el navegador.
-- Inferencia en CPU: al ser un modelo de arboles, no requiere acelerador hardware.
-- Explicabilidad implicita limitada: los Random Forest permiten extraer importancia de caracteristicas, pero el repositorio no publica ni expone dicho analisis.
-- Generacion de texto: no soportada.
-- Razonamiento, matematicas y codigo: no soportados.
-- Tool calling / function calling: no soportado.
-- Agentes y razonamiento multi-paso: no soportado.
-- Capacidades multilingues: no aplica.
-- Vision, audio, modo "thinking": no soportados.
+- Clasificación binaria tabular: predice supervivencia (0/1) a partir de cuatro atributos del pasajero.
+- Inferencia interactiva mediante una interfaz Gradio incluida en `app.py`.
+- Pipeline reproducible end-to-end: notebook de análisis exploratorio, entrenamiento y generación de `submission.csv`.
+- Generación de ficheros de submission en el formato exigido por Kaggle.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No tiene capacidades multilingües, de visión, audio ni modo de razonamiento.
+- No es un modelo generativo: no produce texto.
 
 ## Casos de uso
 
-- Docencia y material de ejemplo: sirve para ilustrar un flujo completo de clasificacion supervisada (carga de datos, entrenamiento, serializacion del modelo y publicacion en Hugging Face con una demo Gradio), sin necesidad de GPU ni de infraestructura de inferencia.
-- Prueba de concepto de despliegue de modelos tabulares: el patron `app.py` + Gradio + artefacto de modelo se puede replicar para validar rapidamente como se sirve un clasificador scikit-learn desde un Space.
-- Plantilla de comparacion de algoritmos: al ser un Random Forest, se puede usar como linea base frente a regresion logistica o XGBoost en el mismo dataset, tal y como hacen otros proyectos publicos del mismo dominio.
-- Demostracion educativa de sesgo historico: permite discutir como variables como el sexo o la clase del billete dominan la prediccion y por que eso refleja las politicas de evacuacion de 1912, no una regla causal generalizable.
-- Ejercicio de auditoria de repositorios: util como caso practico para revisar que documenta y que omite una model card (aqui, licencia, idiomas, metricas y formato de pesos ausentes).
-- Base para un analisis de importancia de caracteristicas: si se recupera el artefacto del modelo, se pueden extraer las importancias y contrastarlas con las de otros notebooks publicos sobre el mismo dataset.
+- Línea base para la competición del Titanic: permite obtener rápidamente un public score de referencia (0,77511) contra el que comparar modelos más elaborados.
+- Material didáctico de machine learning: el notebook sirve para ilustrar un flujo completo de preprocesamiento, entrenamiento y evaluación sobre datos tabulares.
+- Demostración de despliegue con Gradio: `app.py` ejemplifica cómo exponer un modelo scikit-learn mediante una interfaz web para pruebas manuales.
+- Prueba de pipelines de submission en Kaggle: genera `submission.csv` con el formato correcto, útil para validar el flujo de envío antes de usar modelos más complejos.
+- Ejercicio de ingeniería de atributos: punto de partida para experimentar con nuevas variables (tarifa, edad, título extraído del nombre) y medir su impacto en accuracy.
+- Referencia en docencia y tutoriales: modelo pequeño y de ejecución trivial en CPU que no requiere GPU ni infraestructura especial.
+- Validación de infraestructura de serving de modelos tabulares: al ser un artefacto ligero, permite probar endpoints de inferencia sin coste de cómputo significativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en la model card (no verificados, `verified: false`):
 
-Los resultados de busqueda web incluyen notebooks de terceros sobre el mismo dataset (por ejemplo, un notebook de Kaggle que declara un 82,78 % de exactitud en la competicion Titanic), pero corresponden a otros autores y a otras implementaciones, no a este repositorio, por lo que no son atribuibles al modelo de `EvaanCarloss`.
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Tabular Classification | Titanic - Machine Learning from Disaster | Accuracy | 0,77511 |
+
+No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo se ejecuta en CPU.
-- GPU recomendadas: ninguna. Cualquier CPU moderna es suficiente para inferencia de un Random Forest de este tipo.
-- Compatibilidad con GPU de consumo: irrelevante; no hay componente neuronal que acelerar.
-- Memoria RAM: no documentada; un ensemble sobre el dataset Titanic (unas 891 filas en la version publica de Kaggle) tipicamente ocupa del orden de megabytes o decenas de megabytes, aunque el tamano exacto del artefacto no se especifica.
-- Opciones de despliegue: Gradio (la declarada en la model card), o alternativas habituales para scikit-learn como FastAPI, Flask o BentoML; no aplican vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles. No se publican mediciones.
+- VRAM: no requiere GPU; el modelo se ejecuta íntegramente en CPU.
+- GPU recomendadas: ninguna; no aplica.
+- Cabe en cualquier equipo consumer: el coste de memoria es del orden de kilobytes a pocos megabytes, dependiendo del número de árboles (no especificado).
+- Opciones de despliegue: ejecución local con Python y scikit-learn; interfaz Gradio mediante `app.py`; no aplican vLLM, llama.cpp, Ollama ni TGI por no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada; para un bosque de este tamaño sobre cuatro atributos, la inferencia por muestra es del orden de microsegundos en CPU, aunque no se aporta medición oficial.
 
 ## Comparativa con modelos similares
 
-| Modelo / enfoque | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Tipo | Atributos de entrada | Accuracy (Titanic) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `EvaanCarloss/titanic-random-forest` | no disponible | no aplica | no disponible | no disponible | Hugging Face, 0 descargas |
-| Regresion logistica sobre Titanic (linea base habitual) | no disponible | no aplica | no disponible para este autor | variable segun implementacion | multiples notebooks publicos |
-| XGBoost / gradient boosting sobre Titanic | no disponible | no aplica | no disponible para este autor | variable segun implementacion | multiples notebooks publicos |
-| `KevinOcran/titanic` (Random Forest ajustado) | no disponible | no aplica | compara regresion logistica, Random Forest y XGBoost; sin cifras en el extracto | no disponible | GitHub |
+| titanic-random-forest | Random Forest (scikit-learn) | 4 | 0,77511 (declarada) | MIT | Hugging Face |
+| Regresión logística | Modelo lineal | variable | no disponible | no aplica | implementación estándar |
+| Gradient boosting (XGBoost/LightGBM) | Ensamblado de árboles con boosting | variable | no disponible | no aplica | librerías open source |
 
-La comparacion es estructural, no de rendimiento: no existen numeros publicados por el autor que permitan situar este repositorio frente a las alternativas.
+No se dispone de resultados de benchmarks de los modelos alternativos en la información proporcionada, por lo que la comparación numérica de rendimiento no está disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card en Hugging Face: sin licencia, sin metricas, sin hiperparametros y sin formato de pesos declarado. Cualquier uso en produccion exigiria inspeccionar el repositorio directamente.
-- Licencia no disponible: no se puede asumir permiso de uso comercial. Ante la duda, debe contactarse con el autor.
-- Ambito de aplicacion minimo: predice supervivencia en un dataset historico de 1912; no generaliza a ningun otro dominio ni a poblaciones actuales.
-- Riesgo de sesgo: el modelo aprende de un evento historico con evacuacion desigual por sexo y clase social; las predicciones reflejan esas desigualdades y no deben interpretarse como criterios justos de decision.
-- Riesgo de sobreajuste y de fuga de informacion: no se documenta el split ni la validacion, practicas en las que este dataset es propenso a errores metodologicos.
-- Sin soporte de texto, vision ni audio: no es un sustituto de un LLM en ninguna tarea generativa.
-- Idioma: la interfaz esta en portugues y no se declara ningun idioma soportado; la documentacion tecnica es practicamente inexistente.
-- Idoneidad: adecuado como demo o ejercicio didactico; no recomendado como dependencia en sistemas reales sin una reevaluacion completa por parte de quien lo integre.
+- El modelo solo utiliza cuatro atributos, lo que descarta información potencialmente predictiva como edad, tarifa, puerto de embarque o cabina.
+- La accuracy de 0,77511 está declarada por el autor y marcada como no verificada; no debe tomarse como resultado auditado.
+- No se documentan hiperparámetros, semilla aleatoria ni protocolo de validación, lo que dificulta la reproducibilidad exacta.
+- Riesgo de sobreajuste al dataset del Titanic, que es muy pequeño y con distribución específica; no generaliza a otros dominios tabulares.
+- No es un modelo de lenguaje: no admite prompts, contexto, tool calling ni generación de texto; cualquier uso fuera de la clasificación tabular de pasajeros del Titanic carece de sentido.
+- La model card declara idiomas pt y en, pero esta etiqueta es irrelevante para la tarea y no implica capacidades lingüísticas.
+- Licencia MIT: permite uso comercial y modificación, pero el modelo se distribuye sin garantías y el dataset del Titanic tiene sus propias condiciones de uso en Kaggle.
+- El formato exacto de los pesos no se especifica; para producción habría que serializar y versionar el artefacto de scikit-learn explícitamente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/EvaanCarloss/titanic-random-forest
-- Notebook de referencia en Kaggle sobre el mismo dataset: https://www.kaggle.com/code/joshuanguyenolson/titanic-random-forest-classification
-- Proyecto GitHub con pipeline y Random Forest ajustado sobre Titanic: https://github.com/KevinOcran/titanic
-- Notebook en Google Colab sobre Random Forest y Titanic: https://colab.research.google.com/github/lmadhuranga/ML/blob/master/8_Random_forest_titanic.ipynb
-- Articulo tutorial sobre Random Forest con el dataset Titanic: https://io.traffine.com/en/articles/random-forest-with-titanic
-
-Nota: los cuatro ultimos enlaces son recursos de terceros encontrados en la busqueda web y no forman parte del repositorio ni de la documentacion oficial del autor.
+- Modelo en Hugging Face: https://huggingface.co/EvaanCarloss/titanic-random-forest
+- Repositorio GitHub (según la model card): https://github.com/CarlosEduDev/titanic-random-forest
+- Competición Kaggle Titanic - Machine Learning from Disaster: https://www.kaggle.com/c/titanic

@@ -2,92 +2,93 @@
 
 ## Resumen
 
-iForensics voice models es un repositorio de pesos publicado por el usuario LucasJaqq que empaqueta dos modelos de análisis de voz entrenados para tareas de seguridad biométrica: detección de deepfakes (anti-spoofing, tarea `cm`) y verificación de hablante (tarea `sv`). No se trata de un modelo generativo de lenguaje, sino de un paquete de checkpoints de audio orientado a pipelines de autenticación por voz y análisis forense. El repositorio ocupa 0,4 GB y se distribuye bajo licencia `other`, con soporte declarado de chino e inglés.
+iForensics Voice Models es una colección de modelos de análisis de voz publicada por el usuario LucasJaqq en Hugging Face. No se trata de un unico modelo, sino de un paquete de runs de entrenamiento empaquetados para la libreria `voice_analysis`, que agrupa sistemas de dos tareas: deteccion de deepfakes (anti-spoofing) y verificacion de hablante (speaker verification). El repositorio ocupa 3,8 GB e incluye tanto los modelos de entrega actuales como versiones anteriores conservadas para comparacion.
 
-El componente de detección de deepfake se construye sobre WavLM-base-plus con el codificador congelado más una capa de pooling estadístico con atención (ASP), entrenado sobre el corpus completo ASVspoof5 (aproximadamente un millón de enunciados) durante 3 épocas, con recálculo del umbral de decisión sobre el mismo conjunto. El componente de verificación de hablante combina características fbank de 80 dimensiones con una arquitectura ECAPA-TDNN y ASP, entrenada sobre CN-Celeb 1 y 2 (2.993 hablantes, 650.000 enunciados) durante 8 épocas.
+La propuesta tecnica combina encoders preentrenados congelados (XLS-R de 300M y WavLM Base+) con cabezas de pooling estadistico por atencion y clasificadores lineales o AAM-Softmax. Para la tarea de anti-spoofing se reporta un EER del 4,2 % en el conjunto de test de ASVspoof 5 con el modelo principal basado en XLS-R. Para verificacion de hablante se ofrecen tres variantes con enfoques clasicos (ECAPA-TDNN, x-vector TDNN con PLDA) y una basada en XLS-R.
 
-La relevancia del paquete es práctica: ofrece checkpoints listos para integrar en sistemas de autenticación biométrica y detección de audio sintético, con métricas EER publicadas en la propia model card y con la particularidad de incluir los ficheros de configuración del modelo base de Hugging Face para permitir la carga sin conexión a la red. El repositorio está pensado como artefacto de despliegue de una aplicación mayor (`voice_analysis`), no como modelo autónomo con API de inferencia estandarizada.
+Es relevante ahora porque empaqueta en un unico artefacto reproducible pipelines de deteccion de voz sintetica y biometria de voz, dos areas con demanda creciente en verificacion de identidad y moderacion de contenido. La informacion disponible es limitada: no hay pipeline declarado, cero descargas y cero likes, y la model card esta mayoritariamente en chino tradicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dos modelos: WavLM-base-plus (codificador congelado) + ASP para anti-spoofing; ECAPA-TDNN + ASP sobre fbank80 para verificación de hablante |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio, no de texto; ventana dependiente del frontend de características) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | zh, en |
-| Licencia | other |
-| Formato de pesos | no disponible (pesos de PyTorch empaquetados en el directorio de ejecución; se mencionan ficheros `hf_config/` sin pesos) |
+| Arquitectura | Multiples: XLS-R 300M congelado + pooling estadistico por atencion; WavLM Base+ congelado + pooling por atencion; ECAPA-TDNN (canal 1024); x-vector TDNN |
+| Parametros totales | No disponible (XLS-R 300M como encoder en los modelos principales) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelos de audio, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Chino (zh) e ingles (en) |
+| Licencia | other (terminos no especificados en la model card) |
+| Formato de pesos | No disponible (pesos dentro de carpetas de run; `hf_config/` contiene solo configuracion, sin pesos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo de detección de deepfake (`full_data_weaker_aug_freeze_encoder_v3__cal_asvspoof5_full`) usa WavLM-base-plus como extractor de representaciones con el codificador congelado, seguido de una cabeza de pooling estadístico con atención (ASP). Se entrenó durante 3 épocas sobre el conjunto completo ASVspoof5, en torno a un millón de enunciados, y el umbral de decisión se recalibró sobre el mismo conjunto. El nombre del run sugiere una estrategia de aumento de datos más suave ("weaker_aug") y congelación del codificador ("freeze_encoder"). El paquete incluye el historial de entrenamiento, el log y los resultados de evaluación sobre FoR e In the Wild, además de los ficheros de configuración del modelo base de Hugging Face para carga offline.
+El repositorio agrupa cinco modelos de entrega y tres modelos anteriores. El detector de deepfakes principal (`g1125-cm03`) usa un encoder XLS-R de 300M congelado, seguido de pooling estadistico por atencion y un clasificador lineal binario; se entreno durante 3 epocas sobre ASVspoof 5 completo y el umbral se calibro en el conjunto de validacion de ASVspoof 5. La variante secundaria de deteccion (`full_data_weaker_aug_freeze_encoder_v3__cal_asvspoof5_full`) sustituye el encoder por WavLM Base+ congelado con la misma cabeza de pooling y recalibra el umbral sobre la validacion completa.
 
-El modelo de verificación de hablante (`sv_full_fbank_ecapa`) emplea características fbank de 80 dimensiones con una arquitectura ECAPA-TDNN y ASP, entrenada durante 8 épocas sobre CN-Celeb 1 y 2, que suman 2.993 hablantes y 650.000 enunciados. Los pesos contienen únicamente parámetros y la tabla de identificadores de hablante, sin ficheros de audio. No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación, algo esperable en modelos discriminativos de audio.
+Para verificacion de hablante hay tres variantes de entrega entrenadas con Common Voice en chino de Taiwan: `cv1130-sv05` usa XLS-R 300M congelado con pooling por atencion y AAM-Softmax con puntuacion coseno; `cv1130-sv07` usa fbank de 80 dimensiones con ECAPA-TDNN de 1024 canales y AAM-Softmax; `cv1130-sv09` usa MFCC de 23 dimensiones con x-vector TDNN, pooling estadistico y puntuacion PLDA mediante `backend.npz`. Los modelos anteriores incluyen un ECAPA-TDNN entrenado con CN-Celeb 1+2, un modelo multitarea WavLM Base+ congelado con dos ramas y un `microsoft/wavlm-base-plus-sv` sin entrenamiento adicional. Todos los datos de entrenamiento son corpus publicos (ASVspoof 5, Common Voice, CN-Celeb) y los pesos solo contienen parametros y tablas de identificadores de hablante, sin audio.
 
 ## Capacidades
 
-- Detección de deepfake y audio sintético (anti-spoofing) en tarea de contramedida (`cm`), con salida de puntuación y umbral calibrado.
-- Verificación de hablante (`sv`) para autenticación biométrica uno-a-uno.
-- Extracción de embeddings de hablante mediante ECAPA-TDNN sobre fbank80.
-- Procesamiento de audio en chino e inglés según la declaración de idiomas del repositorio.
-- Carga offline del modelo base gracias a los ficheros `hf_config/` incluidos.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso; no es un modelo de lenguaje.
-- No se documenta soporte de visión, audio generativo ni modo de razonamiento extendido.
+- Deteccion de deepfakes y audio sintetico (anti-spoofing) con EER reportado del 4,2 % en test de ASVspoof 5 para el modelo principal.
+- Verificacion de hablante con puntuacion coseno o PLDA segun la variante.
+- Extraccion de embeddings de hablante mediante encoders XLS-R, WavLM, ECAPA-TDNN o x-vector.
+- Procesamiento de audio en chino e ingles.
+- Empaquetado para su descarga automatica con `python -m voice_analysis pull-models`.
+- Modelo multitarea (deteccion y verificacion con encoder compartido) disponible en la version anterior `multi_a5full_cnceleb_wavlm`.
+- No se documentan capacidades de generacion de texto, codigo, vision, tool calling ni agentes.
 
 ## Casos de uso
 
-- Autenticación biométrica por voz: el modelo `sv_full_fbank_ecapa` permite comparar la voz de un usuario con su embedding registrado, con un EER de evaluación del 0,106 sobre CN-Celeb, adecuado para verificación en segundo factor.
-- Detección de llamadas fraudulentas con voz sintética: el detector anti-spoofing con EER de desarrollo de 0,038 sobre ASVspoof5 puede filtrar audio generado por TTS o clonación de voz antes de que llegue a un operador humano.
-- Protección de sistemas de banca telefónica: combinación de verificación de hablante y anti-spoofing en el mismo pipeline para validar identidad y detectar suplantación en la misma llamada.
-- Análisis forense de grabaciones: uso del detector de deepfake para marcar evidencias de audio manipuladas en investigaciones, con puntuaciones calibradas sobre ASVspoof5.
-- Incorporación a un servicio de verificación de identidad (KYC) por voz: el modelo de hablante aporta la comparación biométrica y el de anti-spoofing la comprobación de que el audio es humano.
-- Despliegue dentro de la aplicación `voice_analysis`: el repositorio está empaquetado para descargarse con `python -m voice_analysis pull-models`, lo que facilita la integración en esa consola y en pipelines internos que ya usen esa librería.
-- Investigación en contramedidas de audio: los historiales, logs y resultados de evaluación incluidos permiten reproducir y comparar experimentos sobre ASVspoof5 y CN-Celeb.
+- Moderacion de contenido de audio: el detector `g1125-cm03` puede clasificar clips entrantes como reales o sinteticos antes de su publicacion, usando el umbral calibrado en ASVspoof 5.
+- Verificacion de identidad por voz en aplicaciones de atencion telefonica: `cv1130-sv05` genera embeddings con XLS-R y compara con puntuacion coseno contra la plantilla del usuario registrado.
+- Deteccion de fraude en llamadas (voice cloning): combinar el detector de deepfakes con la verificacion de hablante permite marcar llamadas donde la voz no coincide con el titular o suena sintetica.
+- Autenticacion biometrica en dispositivos con recursos limitados: la variante `cv1130-sv09` con MFCC de 23 dimensiones y x-vector TDNN es la mas ligera del paquete y usa PLDA para la decision.
+- Analisis forense de grabaciones: el paquete permite procesar audio con dos encoders distintos (XLS-R y WavLM) y contrastar sus veredictos como control cruzado.
+- Investigacion en anti-spoofing: los runs empaquetados y las configuraciones en `hf_config/` permiten reproducir la inferencia sin conexion a los repositorios de los modelos base.
+- Integracion en pipelines de `voice_analysis`: la descarga automatizada al arrancar la consola simplifica el despliegue en entornos con la libreria instalada.
 
 ## Benchmarks y rendimiento
 
-| Modelo / tarea | Conjunto de evaluación | Métrica | Resultado |
-|---|---|---|---|
-| Detección de deepfake (`full_data_weaker_aug_freeze_encoder_v3__cal_asvspoof5_full`) | ASVspoof5 (dev) | EER | 0,038 |
-| Verificación de hablante (`sv_full_fbank_ecapa`) | CN-Celeb (dev) | EER | 0,101 |
-| Verificación de hablante (`sv_full_fbank_ecapa`) | CN-Celeb (eval) | EER | 0,106 |
+| Modelo | Tarea | Conjunto de evaluacion | Metrica | Resultado |
+|---|---|---|---|---|
+| `g1125-cm03` | Deteccion de deepfakes | ASVspoof 5 test | EER | 4,2 % |
+| `full_data_weaker_aug_freeze_encoder_v3__cal_asvspoof5_full` | Deteccion de deepfakes | ASVspoof 5 test | EER | 5,5 % |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks de lenguaje, al no tratarse de un modelo de texto. Tampoco se detallan métricas adicionales como min-tDCF, AUC o precisión/recall para el detector de deepfake.
+No se han publicado resultados de benchmarks de verificacion de hablante (EER, minDCF) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. WavLM-base-plus ronda los 95 millones de parámetros y ECAPA-TDNN es un modelo compacto, por lo que ambos checkpoints deberían caber holgadamente en GPUs de consumo, aunque no se confirma en la información proporcionada.
-- GPU recomendadas: no disponible. Por el tamaño de los componentes, una RTX 3060 o superior sería suficiente en la práctica, pero es una estimación no confirmada por el autor.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del repositorio (0,4 GB) y la naturaleza de los modelos; sin confirmación oficial.
-- Opciones de despliegue: la librería propietaria `voice_analysis` mediante `python -m voice_analysis pull-models`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de audio discriminativos.
+- VRAM estimada: no disponible de forma explicita; el repo completo ocupa 3,8 GB y el encoder principal es XLS-R de 300M, por lo que la inferencia cabe en GPUs de consumo con holgura en precision FP32.
+- GPU recomendadas: no especificadas por el autor; por tamano de encoder, una RTX 3060 de 12 GB o superior es suficiente para los modelos basados en XLS-R y WavLM.
+- Cabe en GPU de consumo: si, dado el tamano de los encoders (300M y Base+).
+- Opciones de despliegue: la libreria `voice_analysis` con `pull-models`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Arquitectura | Contexto / datos | Licencia | Disponibilidad |
+| Modelo | Tarea | Parametros | Contexto | Rendimiento | Licencia |
 |---|---|---|---|---|---|
-| iForensics voice models (este) | Anti-spoofing y verificación de hablante | WavLM-base-plus + ASP; ECAPA-TDNN + ASP | Audio; ASVspoof5 y CN-Celeb | other | Hugging Face, 0 descargas |
-| WavLM (Microsoft) | Representaciones de voz para múltiples tareas | Transformer sobre audio | Audio; LibriSpeech y otros | MIT (según versión) | Hugging Face, ampliamente usado |
-| ECAPA-TDNN (SpeechBrain) | Verificación de hablante | TDNN con atención y estadísticas | Audio; VoxCeleb | Apache 2.0 | SpeechBrain / Hugging Face |
-| AASIST | Anti-spoofing | Grafo atencional sobre espectrogramas | Audio; ASVspoof | MIT | Repositorio público |
+| iForensics `g1125-cm03` | Anti-spoofing | XLS-R 300M congelado | No aplica | EER 4,2 % en ASVspoof 5 test | other |
+| iForensics `cv1130-sv07` | Speaker verification | ECAPA-TDNN 1024 canales | No aplica | No disponible | other |
+| `microsoft/wavlm-base-plus-sv` | Speaker verification | WavLM Base+ | No aplica | No disponible en esta ficha | MIT (modelo base referenciado) |
 
-La comparativa se limita a los componentes arquitectónicos de referencia, ya que no se dispone de datos de benchmarks cruzados en la información proporcionada. Los EER publicados (0,038 en dev para anti-spoofing y 0,101/0,106 en dev/eval para hablante) no son directamente comparables con los de los modelos base sin conocer las condiciones exactas de evaluación.
+No se dispone de datos de benchmarks de alternativas comparables en la informacion proporcionada para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos; al entrenar sobre ASVspoof5 y CN-Celeb, el rendimiento puede degradarse en dominios de audio distintos (teléfono, micrófono lejano, ruido de fondo).
-- Riesgo de falsos negativos en deepfakes generados con técnicas no representadas en ASVspoof5; el umbral está calibrado sobre ese corpus y puede no transferir a otros ataques.
-- La licencia es `other`, sin texto de licencia visible en la información disponible; es imprescindible revisar las condiciones antes de un uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo día (28 de octubre de 2026 según los metadatos), lo que indica ausencia de validación comunitaria.
-- El paquete está diseñado para la librería `voice_analysis` y su estructura de directorios de ejecución; no es un modelo autónomo con `pipeline` de Hugging Face, lo que complica su integración directa en otros entornos.
-- Los idiomas declarados son chino e inglés; el rendimiento en castellano no está documentado.
-- No se especifican los formatos de pesos ni los parámetros totales, lo que dificulta estimar requisitos de hardware con precisión.
-- El nombre del run de anti-spoofing incluye "weaker_aug", lo que sugiere un aumento de datos reducido y posible menor robustez ante variaciones acústicas.
+- La licencia es "other" y no se detallan los terminos; es necesario contactar con el autor antes de un uso comercial.
+- Solo se declaran chino e ingles como idiomas; el rendimiento en otros idiomas no esta documentado.
+- Los EER reportados (4,2 % y 5,5 %) proceden de ASVspoof 5 y no se han validado en dominios externos, por lo que puede haber degradacion en audio real de telefonia o entornos ruidosos.
+- El umbral de decision esta calibrado sobre ASVspoof 5; en produccion conviene recalibrarlo con datos propios.
+- No hay resultados publicados de verificacion de hablante, lo que impide estimar su precision real.
+- El repositorio tiene cero descargas y cero likes, sin pipeline declarado; el soporte y mantenimiento no estan garantizados.
+- Los pesos no incluyen audio, pero las tablas de identificadores de hablante pueden ser sensible respecto a la privacidad.
+- No se documentan sesgos demograficos ni de acento de los corpus de entrenamiento (Common Voice Taiwan, CN-Celeb).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/LucasJaqq/iforensics-voice-models
-- No se han encontrado en la información disponible enlaces adicionales a papers, blogs, repositorios de código ni demos.
+- Repositorio en Hugging Face: https://huggingface.co/LucasJaqq/iforensics-voice-models
+- Modelo base referenciado: https://huggingface.co/microsoft/wavlm-base-plus-sv
+- Corpus ASVspoof 5: no disponible en la informacion proporcionada
+- Corpus Common Voice: no disponible en la informacion proporcionada
+- Corpus CN-Celeb: no disponible en la informacion proporcionada

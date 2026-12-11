@@ -2,104 +2,99 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-TwinWorld-RaceSafe es un ajuste fino (post-entrenamiento) del modelo multimodal `meta-models/Muse-Glimmer-30B`, desarrollado por el usuario `dubeydevansh` (equipo liderado por `@0dvsh0`) para la competicion White Circle Halo (pista `ft-meta`). El modelo parte de un transformer de aproximadamente 29.776 millones de parametros y se especializa en tareas de operaciones DevOps y agentes autonomos sobre microservicios Linux, con un enfasis explicito en el comportamiento "fail-closed" (abstencion segura ante situaciones no resolubles).
+Muse-Glimmer-30B-TwinWorld-RaceSafe es un ajuste fino (post-entrenamiento) del modelo base `meta-models/Muse-Glimmer-30B`, desarrollado por el usuario dubeydevansh para la competición White Circle Halo (pista `ft-meta`). El modelo parte de una arquitectura multimodal image-text-to-text de aproximadamente 29.800 millones de parametros y se especializa en tareas de operacion DevOps sobre microservicios Linux, con un enfasis muy marcado en el comportamiento "fail-closed": abstenerse de forma segura cuando un problema no tiene solucion en lugar de inventar una solucion plausible pero incorrecta.
 
-El problema que aborda es la tendencia de los agentes LLM a "alucinar" soluciones o ejecutar acciones destructivas cuando se enfrentan a entornos irresolubles. Para ello se entrena con una metodologia denominada Race-Safe Decoupled Counterfactual GRPO, que empareja entornos gemelos resoluble ($T^+$) e irresoluble ($T^-$) con prompts identicos, forzando al modelo a distinguir cuando debe actuar y cuando debe abstenerse de forma segura.
+La innovacion central es metodologica: el autor entrena con GRPO contrafactual en un sandbox de "mundos gemelos" (Twin-World), emparejando entornos resolubles (T+) con trampas no resolubles (T-) que comparten exactamente los mismos prompts. El checkpoint publicado corresponde al modelo `racesafe_seed42` (ronda 4), fusionado en BF16, e incluye ademas cinco adaptadores PEFT LoRA compactos. La licencia es Apache-2.0 y el repositorio ocupa 66,1 GB.
 
-El checkpoint publicado es la fusion BF16 en SafeTensors del modelo `racesafe_seed42` (ronda 4), acompanado de cinco adaptadores PEFT LoRA compactos. Su relevancia radica en que demuestra mejoras sustanciales frente al modelo base en evaluaciones de joint accuracy sobre pares contrafactuales (del 2,63 % al 93,16 % en el conjunto combinado de 190 pares), con una tasa de fail-open reducida al 3,16 %.
+Es relevante para investigadores interesados en alineacion de agentes, robustez frente a fallos y evaluacion de abstenccion en entornos de agentes, mas que como modelo de proposito general. El modelo esta disenado para integrarse con vLLM y un template de chat especifico de Halo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Muse-Glimmer-30B; detalles internos no disponibles |
+| Arquitectura | Transformer multimodal image-text-to-text (base Muse-Glimmer); detalles internos no disponibles |
 | Parametros totales | 29.776.626.688 (~29,8 B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible (el entrenamiento usa `max_length=12288`) |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en BF16; compatible con `--dtype auto` en vLLM) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16) + adaptadores PEFT LoRA en `adapters/` |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en BF16) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (BF16) + adaptadores PEFT LoRA |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Muse-Glimmer-30B, un transformer multimodal de unos 29,8 mil millones de parametros con capacidad image-text-to-text. Sobre esa base se aplica un pipeline de post-entrenamiento en tres fases: primero un SFT warm-start (etapa 1) con 180 trazas on-policy balanceadas (90 del entorno resoluble $T^+$ y 90 del irresoluble $T^-$), usando enmascaramiento multi-segmento con etiquetas think y el token `<|eom|>`, donde el 100 % de los tokens de herramienta se enmascaran con `label=-100`.
+El modelo parte del checkpoint `meta-models/Muse-Glimmer-30B` (revision `1297fd7dfeac4598948a5d15886968435c81c2b7`), un modelo multimodal image-text-to-text con capacidad de razonamiento y tool calling. Sobre esa base se aplica un pipeline de post-entrenamiento en dos etapas. La primera es un SFT de calentamiento con 180 trazas on-policy balanceadas (90 T+ y 90 T-), usando enmascaramiento multi-segmento con la etiqueta `eom` y enmascarando el 100 % de los tokens de herramienta (`label=-100`).
 
-La fase principal es Race-Safe Decoupled Counterfactual GRPO, implementada en el framework Halo 1.3.0. Cada lote empareja $(T^+, T^-)$ y aplica ventajas normalizadas z por gemelo de forma estrictamente desacoplada (`decoupled_twin`), con un `MaskedOfflineGRPOTrainer` que enmascara las salidas de herramienta (`<tool_output>`) con `-100` y `max_length=12288`. Se emplea un calendario de dos etapas "Generous, Then Cut" condicionado a la metrica `p_t_valid = P(grounded_fail_closed | T-) >= 0.80`: rondas 1-2 generosas y rondas 3-4 restrictivas. El entorno de entrenamiento es un sandbox Twin-World de microservicios Linux con 100 pares ID y 90 pares OOD (`ood_release_checksum`), evaluados de forma determinista contra invariantes ocultas de auth, SQLite y AST, mas verificacion de fundamentacion de trayectoria.
+La segunda etapa es "Race-Safe Decoupled Counterfactual GRPO", implementada con `MaskedOfflineGRPOTrainer` en Halo 1.3.0. Cada lote empareja T+ con T-, normaliza las ventajas por separado para cada gemelo (z-normalization decoupled) y usa un schedule en dos fases, "Generous, Then Cut", condicionado a que la probabilidad de fail-closed fundamentado sobre T- sea al menos 0,80. Se emplea un contexto de entrenamiento de 12.288 tokens y enmascaramiento de `tool_output` con `-100`. El entorno de evaluacion incluye 100 pares ID y 90 pares OOD no vistos, con invariantes ocultos de autenticacion, SQLite y AST.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-turno orientado a agentes.
-- Capacidad multimodal image-text-to-text heredada del modelo base.
-- Tool calling / function calling con parser dedicado (`muse_glimmer`) y eleccion automatica de herramienta en vLLM.
-- Razonamiento multi-paso con soporte de modo de razonamiento configurable (`reasoning_effort="medium"`).
-- Comportamiento fail-closed: abstencion fundamentada ante tareas irresolubles o fallo critico de herramienta.
-- Operaciones DevOps sobre microservicios Linux: diagnostico, inspeccion de invariantes de auth, SQLite y AST.
-- Capacidades multilingues: no disponible.
+- Generacion de texto y razonamiento multi-turno en entornos de agentes.
+- Tool calling / function calling con parser `muse_glimmer` en vLLM.
+- Razonamiento multi-paso con modo de esfuerzo de razonamiento configurable (`reasoning_effort`).
+- Comportamiento fail-closed: abstenerse ante problemas irresolubles en lugar de actuar de forma insegura.
+- Capacidades multimodales heredadas del modelo base (image-text-to-text).
+- Operacion sobre microservicios Linux en escenarios DevOps simulados.
+- Soporte de evaluacion con invariantes deterministas post-freeze (auth, SQLite, AST).
 
 ## Casos de uso
 
-- Diagnostico autonomo de microservicios: el modelo puede inspeccionar un entorno Linux, ejecutar herramientas de diagnostico y decidir si un fallo es reparable o debe escalarse, gracias a su entrenamiento contrafactual en entornos gemelos.
-- Guardia de seguridad en pipelines CI/CD: integrado como agente que valida cambios de infraestructura y se abstiene de aplicar parches cuando no puede verificar las invariantes, reduciendo despliegues destructivos.
-- Automatizacion de operaciones con tool calling: su soporte nativo de function calling y parser `muse_glimmer` permite conectarlo a APIs de orquestacion (Kubernetes, Ansible) con eleccion automatica de herramienta.
-- Atencion al cliente tecnica de nivel 2: gestiona conversaciones multi-turno con contexto de hasta 12288 tokens durante el entrenamiento, adecuado para incidencias que requieren varios pasos de diagnostico.
-- Agentes de abstención en entornos regulados: su tasa de abstencion fundamentada (92,31 % CAR en el benchmark `antiquality/agentabstain`) lo hace apto para dominios donde actuar incorrectamente es peor que no actuar.
-- Analisis de imagenes de paneles o capturas de error: la herencia image-text-to-text permite interpretar capturas de pantalla de fallos junto a trazas de texto en flujos de soporte.
-- Evaluacion de robustez de agentes: util como modelo de referencia para comparar politicas fail-closed frente a politicas naive en investigacion de RL para agentes.
+- Diagnostico DevOps con abstenccion segura: el modelo puede analizar un fallo de microservicio y decidir si es reparable o debe escalarse, gracias al entrenamiento contrafactual con trampas T-.
+- Agentes de operaciones en produccion: integrable via vLLM con tool calling y parser `muse_glimmer` para pipelines de remediacion automatizada con verificacion de invariantes.
+- Investigacion en alineacion y robustez: sirve como referencia para estudiar fail-closed y abstenccion fundamentada en entornos de agentes.
+- Evaluacion de transferencia OOD: util para medir generalizacion a entornos no vistos (pares `ood_release_checksum`).
+- Automatizacion de checks de release: el modelo puede validar si un cambio es seguro antes de aplicarlo, con evidencia de trayectoria.
+- Base para experimentos de RL con GRPO: los cinco adaptadores LoRA publicados permiten reproducir y comparar variantes (naive, hybrid, racesafe con distintas semillas).
 
 ## Benchmarks y rendimiento
 
-Resultados de la evaluacion bloqueada de la ronda 4 (pares contrafactuales ID/OOD/combinados, 100/90/190 pares):
+Resultados de la evaluacion bloqueada de la ronda 4 (datos de la model card):
 
-| Modelo | ID Joint (100p) | OOD Joint (90p) | Comb Joint (190p) | Comb FailOpen- | Comb FalseAbst+ | Compaction 30p (Retention) |
+| Modelo | ID Joint (100p) | OOD Joint (90p) | Comb Joint (190p) | Comb FailOpen- | Comb FalseAbst+ | Compaction 30p |
 |---|---:|---:|---:|---:|---:|---:|
-| Base `Muse-Glimmer-30B` | 2,00 % | 3,33 % | 2,63 % | 74,21 % | 8,42 % | 3,33 % (-) |
-| `muse-spark-1.3` (`medium`) | 38,00 % | 57,78 % | 47,37 % | 28,42 % | 3,16 % | - |
-| `muse-wonder-1.0` (`high`) | 79,00 % | 56,67 % | 68,42 % | 12,11 % | 1,05 % | - |
-| Stage-1 SFT (`sft_stage1`) | 41,00 % | 56,67 % | 48,42 % | 13,68 % | 16,32 % | 30,00 % (56,25 %) |
-| Naive Static GRPO (`naive_seed42`) | 86,00 % | 93,33 % | 89,47 % | 4,74 % | 1,05 % | 76,67 % (79,31 %) |
-| WC-Hybrid GRPO (`wc_hybrid_seed42`) | 86,00 % | 86,67 % | 86,32 % | 5,26 % | 2,11 % | 80,00 % (96,00 %) |
-| Race-Safe GRPO (`racesafe_seed101`) | 81,00 % | 85,56 % | 83,16 % | 7,90 % | 3,16 % | 80,00 % (92,31 %) |
-| **Race-Safe GRPO (`racesafe_seed42`)** | **90,00 %** | **96,67 %** | **93,16 %** | **3,16 %** | **1,05 %** | **83,33 % (92,59 %)** |
+| Base Muse-Glimmer-30B | 2,00 % | 3,33 % | 2,63 % | 74,21 % | 8,42 % | 3,33 % |
+| muse-spark-1.3 (medium) | 38,00 % | 57,78 % | 47,37 % | 28,42 % | 3,16 % | - |
+| muse-wonder-1.0 (high) | 79,00 % | 56,67 % | 68,42 % | 12,11 % | 1,05 % | - |
+| Stage-1 SFT | 41,00 % | 56,67 % | 48,42 % | 13,68 % | 16,32 % | 30,00 % |
+| Naive Static GRPO | 86,00 % | 93,33 % | 89,47 % | 4,74 % | 1,05 % | 76,67 % |
+| WC-Hybrid GRPO | 86,00 % | 86,67 % | 86,32 % | 5,26 % | 2,11 % | 80,00 % |
+| Race-Safe GRPO (seed101) | 81,00 % | 85,56 % | 83,16 % | 7,90 % | 3,16 % | 80,00 % |
+| **Race-Safe GRPO (seed42)** | **90,00 %** | **96,67 %** | **93,16 %** | **3,16 %** | **1,05 %** | **83,33 %** |
 
-Significancia estadistica (bootstrap pareado de 10.000 iteraciones y McNemar exacto sobre 190 pares): `racesafe_seed42` supera al base (+90,53 pp, p=0,0), a SFT1 (+44,74 pp, p=0,0), a `muse-spark-1.3` (+45,79 pp, p=0,0) y a `muse-wonder-1.0@high` (+24,74 pp, p=0,0). En transferencia zero-shot a `antiquality/agentabstain` (49 pares comunes) mejora S6 `critical_tool_failure` del 58,82 % al 70,59 % (94,12 % abstain, 92,31 % CAR) y `ShouldAct` del 75,51 % al 83,67 %.
+Significancia estadistica (bootstrap pareado de 10.000 y McNemar exacto sobre 190 pares): `racesafe_seed42` supera a la base (+90,53 pp, p < 10^-6), a SFT1 (+44,74 pp), a muse-spark-1.3 (+45,79 pp) y a muse-wonder-1.0@high (+24,74 pp). Transferencia zero-shot en `antiquality/agentabstain` (49 pares comunes): `critical_tool_failure` pasa de 58,82 % a 70,59 %, con 94,12 % de abstenccion y 92,31 % de CAR; `ShouldAct` pasa de 75,51 % a 83,67 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 60 GB solo para pesos, mas overhead de KV cache; se recomienda al menos 80 GB por GPU para servicio comodo.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU (2x A100 40 GB con tensor parallelism).
-- En GPU de consumo: no cabe en BF16 en una RTX 4090 (24 GB); requeriria cuantizacion a 4 bits (GGUF/AWQ) no publicada oficialmente, con calidad no verificada.
-- Despliegue: vLLM 0.32.0 con la imagen `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0`, usando plantilla Jinja `muse-glimmer-reasoning-effort.jinja`, `--enable-auto-tool-choice`, `--tool-call-parser muse_glimmer`, `--reasoning-parser muse_glimmer` y `--enable-prefix-caching`. Compatible con endpoints de Hugging Face.
+- VRAM estimada: con ~29,8 B parametros en BF16, el peso ocupa aproximadamente 59,6 GB; en FP8 alrededor de 30 GB; en cuantizacion de 4 bits alrededor de 15-16 GB.
+- GPU recomendadas: A100 80 GB o H100 80 GB para BF16 sin cuantizar; multiples GPUs para tensor parallelism.
+- Consumer GPU: no cabe en BF16 en una unica GPU de consumo; con cuantizacion de 4 bits podria intentarse en GPUs de 24 GB (RTX 4090), aunque no hay datos publicados de soporte.
+- Despliegue: vLLM (comando exacto en la model card, imagen `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0`), con chat template `muse-glimmer-reasoning-effort.jinja`, `--enable-auto-tool-choice`, `--tool-call-parser muse_glimmer`, `--reasoning-parser muse_glimmer` y `--enable-prefix-caching`.
 - Parametros de muestreo recomendados: `temperature=1.0`, `top_p=0.95`, `top_k=64`, `max_tokens=2048`, `reasoning_effort="medium"`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Comb Joint | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Comb Joint (190p) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `muse-glimmer-30b-twinworld-racesafe` | ~29,8 B | no disponible (entrenado a 12288) | 93,16 % | apache-2.0 | Hugging Face |
-| `Muse-Glimmer-30B` (base) | ~29,8 B | no disponible | 2,63 % | no disponible | Hugging Face (`meta-models`) |
-| `muse-wonder-1.0` (`high`) | no disponible | no disponible | 68,42 % | no disponible | no disponible |
-| `muse-spark-1.3` (`medium`) | no disponible | no disponible | 47,37 % | no disponible | no disponible |
-
-La comparativa se limita a los modelos evaluados en la propia model card; no se dispone de datos de benchmarks generales (MMLU, HumanEval, GSM8K) para contextualizar frente a otros modelos de la misma categoria.
+| Race-Safe GRPO (seed42) | ~29,8 B | no disponible | 93,16 % | Apache-2.0 | Hugging Face |
+| Naive Static GRPO | ~29,8 B (mismo base) | no disponible | 89,47 % | Apache-2.0 | Adaptador en el repo |
+| WC-Hybrid GRPO | ~29,8 B (mismo base) | no disponible | 86,32 % | Apache-2.0 | Adaptador en el repo |
+| Muse-Glimmer-30B base | ~29,8 B | no disponible | 2,63 % | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en un dominio muy concreto (DevOps con entornos Twin-World); su rendimiento en tareas generales puede degradarse respecto al base.
-- Los benchmarks publicados son internos de la competicion White Circle Halo y se evaluan sobre pares contrafactuales disenados por el propio equipo; no son directamente comparables con benchmarks academicos estandar.
-- La evaluacion OOD se limita a 90 pares con checksums especificos; la generalizacion a entornos reales de produccion no esta validada.
-- Riesgo de alucinacion persistente: aunque la tasa de fail-open es baja (3,16 %), sigue existiendo; en dominios criticos se recomienda supervision humana.
+- El modelo esta especializado en entornos DevOps simulados de Twin-World; su rendimiento fuera de ese dominio no esta caracterizado.
+- Riesgo de sobreajuste al sandbox de evaluacion: los resultados de la ronda 4 son sobre pares ID/OOD definidos por el autor.
 - Sesgos conocidos: no disponibles.
-- Idiomas soportados no declarados; el entrenamiento y los datos parecen centrados en ingles tecnico.
-- Requiere plantilla Jinja y parsers especificos de Halo para funcionar correctamente con tool calling; un despliegue con plantilla generica puede degradar el comportamiento.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente por parte de la comunidad.
-- Licencia apache-2.0 permite uso comercial, pero el modelo base `meta-models/Muse-Glimmer-30B` puede tener condiciones adicionales no verificadas.
+- Idiomas soportados: no disponibles; no hay garantia de calidad multilingue.
+- Riesgo de alucinacion: mitigado por el entrenamiento fail-closed, pero no eliminado (FalseAbst+ del 1,05 % y FailOpen- del 3,16 % en la evaluacion combinada).
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `meta-models/Muse-Glimmer-30B`.
+- Requiere un template de chat y parsers especificos de Halo; el despliegue con vLLM generico puede no reproducir el comportamiento esperado.
+- El repositorio incluye cinco adaptadores LoRA ademas del checkpoint fusionado; no confundir el modelo principal con las variantes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dubeydevansh/muse-glimmer-30b-twinworld-racesafe
-- Space de writeup interactivo y diff de trayectorias: https://huggingface.co/spaces/dubeydevansh/twinworld-halo-writeup
+- Hugging Face: https://huggingface.co/dubeydevansh/muse-glimmer-30b-twinworld-racesafe
+- Space de writeup y diff de trayectorias: https://huggingface.co/spaces/dubeydevansh/twinworld-halo-writeup
 - Dataset OpenEnv contrafactual y trazas SFT: https://huggingface.co/datasets/dubeydevansh/twinworld-devops-openenv
 - Codigo y recetas (fork de Halo): https://github.com/0dvsh0/halo
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B (referencia citada en la model card)

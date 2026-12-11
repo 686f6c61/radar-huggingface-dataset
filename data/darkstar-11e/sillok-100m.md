@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Sillok-LM 100M es un modelo de lenguaje causal decoder-only entrenado desde cero sobre el corpus digital completo de los Anales de la Dinastía Joseon (Joseon Wangjo Sillok, 1392-1863), la crónica oficial de los 30 monarcas de la dinastía coreana. Lo desarrolla Gyungmin Jo (조경민), investigador vinculado a la Academy of Korean Studies (AKS-DHLAB), y se publica bajo el identificador `darkstar-11e/sillok-100m` en Hugging Face con licencia Apache-2.0.
+Sillok-LM 100M es un modelo de lenguaje causal decoder-only entrenado desde cero por Gyungmin Jo (Academia de Estudios Coreanos, AKS-DHLAB) sobre el corpus completo de los *Anales de la Dinastía Joseon* (조선왕조실록), la crónica histórica oficial que cubre el periodo 1392-1863. El modelo, publicado bajo el identificador `darkstar-11e/sillok-100m`, está diseñado específicamente para humanidades digitales, imputación de texto histórico y generación estilística de historiografía en chino clásico.
 
-El modelo resuelve un problema muy concreto de las humanidades digitales: la generación y estructuración de texto historiográfico en chino clásico (lzh) con metadatos bibliográficos modernos en coreano. Con 125.848.320 parámetros reales según los safetensors (la model card declara 100.682.496), emplea una arquitectura estilo Llama-3 con RoPE, GQA, SwiGLU y RMSNorm, y una longitud de contexto máxima de 1.024 tokens. Su vocabulario de 32.768 tokens es un BPE byte-level personalizado para hanja y hangul.
+Con 100,7 millones de parámetros y una arquitectura tipo Llama-3 (RoPE, GQA, SwiGLU, RMSNorm), el modelo emplea un tokenizador BPE a nivel de byte de 32.768 entradas especializado en hanja (caracteres chinos) y hangul. Su innovación principal es el modelado bidireccional entre el chino clásico de los anales y los títulos modernos en coreano añadidos por el Instituto Nacional de Historia de Corea (NIKH), lo que permite tanto la redacción directa de entradas históricas como la summarización inversa de texto clásico a titulares académicos.
 
-Es relevante ahora por dos motivos: primero, porque demuestra que un modelo de tamaño muy reducido puede capturar la estructura formal de un corpus histórico altamente regular si el entrenamiento y el tokenizador están bien alineados con el dominio; segundo, porque expone explícitamente la distinción entre el texto original en chino clásico y los títulos añadidos por historiadores modernos del NIKH, lo que lo convierte en una herramienta bidireccional de redacción y resumen archivístico.
+El modelo es relevante ahora porque digitaliza y hace accesible un corpus de 67,7 millones de caracteres en chino clásico (381.701 artículos, 673 volúmenes XML, 30 monarcas) para investigación computacional, con licencia Apache 2.0 y un estudio web interactivo disponible. Es un caso poco habitual de modelo pequeño entrenado desde cero para un dominio histórico muy específico, con control tokens para estructuras historiográficas como los comentarios editoriales de los cronistas (史論).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo Llama-3 (RoPE, GQA, SwiGLU, RMSNorm), compatible con `LlamaForCausalLM` |
-| Parametros totales | 125.848.320 (safetensors); la model card declara 100.682.496 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Llama-3 style decoder-only Transformer (RoPE, GQA, SwiGLU, RMSNorm) |
+| Parametros totales | 125.848.320 (según safetensors); 100.682.496 según model card |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP16/BF16 safetensors) |
-| Idiomas soportados | ko, lzh (chino clásico); la model card menciona también en en las etiquetas |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (FP16/BF16) |
-
-Otros datos técnicos: 12 capas, dimensión oculta 768, dimensión intermedia 2.048, 12 cabezas de atención y 4 cabezas clave-valor (GQA). Base de frecuencia RoPE theta = 500.000,0. Tokenizador BPE byte-level de 32.768 entradas especializado en hanja y hangul. Entrenamiento de 4.400 pasos, aproximadamente 12,1 épocas sobre 760 millones de tokens. Pérdida de validación 2,9128 (perplejidad 18,41, precisión top-1 del 48,71%). Tamaño del repositorio: 0,3 GB.
+| Tipos de cuantizacion | FP16 / BF16 (safetensors); no se documentan cuantizaciones GGUF/INT8 |
+| Idiomas soportados | Coreano (ko), chino clásico/literario (lzh), inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (FP16/BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con la pila estándar de Llama-3: normalización RMSNorm, activación SwiGLU, atención con Grouped-Query Attention (12 cabezas de consulta frente a 4 de clave-valor) y embeddings posicionales rotatorios con theta elevado a 500.000,0. La ventana de contexto es de 1.024 tokens, coherente con la granularidad de las entradas individuales de los anales, que rara vez superan ese tamaño por artículo.
+El modelo sigue una arquitectura transformer decoder-only al estilo Llama-3 con 12 capas, dimensión oculta de 768, dimensión intermedia de 2.048, 12 cabezas de atención y 4 cabezas clave-valor (Grouped-Query Attention), con una frecuencia base de RoPE de 500.000,0. El tokenizador es un BPE a nivel de byte de 32.768 entradas personalizado para hanja y hangul.
 
-El entrenamiento se realizó desde cero sobre 760 millones de tokens extraídos de 673 volúmenes XML del National Institute of Korean History (NIKH), que cubren 30 monarcas, 381.701 artículos y 67.707.578 caracteres en chino clásico. Se completaron 4.400 pasos, equivalentes a unas 12,1 épocas. No se documentan fases de RLHF ni DPO. La innovación técnica principal no está en la arquitectura sino en la ingeniería del corpus: un parser con herencia estricta de contexto en árbol DOM (año → mes → día → artículo) que evita la contaminación de fechas entre días, dado que el marcador cíclico de 60 ganji solo aparece en la primera entrada de cada jornada. Además, se incorporaron 5.873 instancias de comentario editorial del historiador (史論, saron) mediante el token de control `<|postscript|>`, y se modeló de forma bidireccional la relación entre el título moderno en coreano y el cuerpo en chino clásico.
+El entrenamiento se realizó desde cero durante 4.400 pasos, lo que equivale a aproximadamente 12,1 épocas sobre 760 millones de tokens del corpus de los Anales. La pérdida de validación final fue de 2,9128 (perplejidad 18,41, precisión top-1 del 48,71%). El corpus fuente son 673 volúmenes XML, 30 monarcas y 381.701 artículos del NIKH, con 67,7 millones de caracteres en chino clásico. Destacan tres innovaciones: el modelado bidireccional entre títulos modernos y texto clásico, el entrenamiento con el token de control `<|postscript|>` sobre 5.873 instancias de comentarios editoriales de cronistas (史論), y una herencia de contexto cronológico basada en árbol DOM para evitar contaminación de fechas entre días.
 
 ## Capacidades
 
-- Generación de texto causal en chino clásico historiográfico con estructura formal de los anales.
-- Redacción directa (forward drafting): dado un rey, una fecha, una materia y un título moderno, produce una entrada cronológica auténtica en hanja.
-- Resumen inverso (reverse summarization): dado un texto en chino clásico, extrae un título archivístico profesional en coreano moderno.
-- Generación de comentario editorial del historiador (史論) mediante el token `<|postscript|>`.
-- Control estructurado mediante tokens especiales: `<|bos|>`, `<|king|>`, `<|date|>`, `<|subject|>`, `<|title|>`, `<|hanja|>`, `<|postscript|>`, `<|eos|>`.
-- Clasificación implícita en 12 clases temáticas historiográficas (materia) mediante el token `<|subject|>`.
-- Manejo de fechas con marcador cíclico de 60 ganji y herencia de contexto cronológico.
-- Capacidad multilingüe limitada a coreano (ko) y chino clásico (lzh); el inglés aparece en las etiquetas pero no se documenta entrenamiento específico en esa lengua.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Generación de texto en chino clásico con estilo historiográfico de los Anales de Joseon.
+- Redacción directa de entradas cronológicas: dado un monarca, fecha y título moderno, genera el texto en hanja correspondiente.
+- Summarización inversa: dado texto en chino clásico, extrae un título moderno en coreano de grado académico.
+- Generación de comentarios editoriales de cronistas (史論) mediante el token `<|postscript|>`.
+- Modelado bidireccional coreano moderno ↔ chino clásico.
+- Soporte de control tokens estructurales: `<|bos|>`, `<|king|>`, `<|date|>`, `<|subject|>`, `<|title|>`, `<|hanja|>`, `<|postscript|>`.
+- Generación de texto causal estándar compatible con `LlamaForCausalLM`.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Investigación en humanidades digitales: el modelo permite generar entradas sintéticas de los anales para probar hipótesis estilísticas o completar lagunas documentales, gracias a su entrenamiento exclusivo sobre el corpus Sillok y a su control por tokens bibliográficos.
-- Catalogación y enriquecimiento archivístico: la función de resumen inverso (`<|hanja|>` → `<|title|>`) permite generar títulos modernos en coreano para fragmentos de chino clásico que carezcan de encabezado, agilizando la descripción de fondos documentales.
-- Docencia de historia coreana y chino clásico: con solo 0,3 GB de pesos y contexto de 1.024 tokens, puede desplegarse en entornos educativos modestos para ilustrar la estructura formal de los anales y la relación entre texto original y glosa moderna.
-- Generación de comentario historiográfico: el token `<|postscript|>` permite producir textos con la forma del 史論 confuciano, útil para estudios sobre retórica moral en la historiografía de la dinastía.
-- Prototipado rápido de pipelines de NLP histórico: al ser compatible con `LlamaForCausalLM` y pesar 0,3 GB, sirve como banco de pruebas para tokenizadores, esquemas de prompting estructurado y evaluaciones de perplejidad sobre corpus clásicos antes de escalar a modelos mayores.
-- Análisis de estructura cronológica: el modelado explícito de la jerarquía año-mes-día-artículo con herencia de ganji permite experimentos sobre resolución de referencias temporales en textos históricos, un problema recurrente en NLP de documentos premodernos.
-- Creación de contenido divulgativo con estilo de época: escritores y divulgadores pueden generar pasajes con la forma y el registro de los anales para ilustrar publicaciones, siempre con revisión humana dado el riesgo de alucinación.
+- Investigación en humanidades digitales: el modelo permite analizar estilométricamente los Anales, generar variantes de entradas históricas y estudiar la evolución del chino clásico administrativo entre los siglos XIV y XIX con un modelo entrenado exclusivamente en ese dominio.
+- Imputación de texto histórico dañado: dado un fragmento incompleto de un artículo de los Anales, el modelo puede completar el texto en hanja respetando el estilo y la estructura cronológica del corpus original.
+- Generación de titulares archivísticos: a partir de texto en chino clásico extraído de fuentes primarias, el modelo produce títulos modernos en coreano con formato académico, útil para catalogación y bases de datos históricas.
+- Creación de material didáctico: el modelo puede generar entradas sintéticas de los Anales para ejercicios de traducción de chino clásico a coreano moderno en cursos universitarios de historia coreana.
+- Reconstrucción de comentarios editoriales: mediante el token `<|postscript|>`, se pueden generar o completar los comentarios morales de los cronistas (史論) que acompañaban a ciertos artículos, útiles para estudiar la retórica confuciana en la historiografía oficial.
+- Estudio de la estructura cronológica: el modelo, entrenado con herencia de contexto de árbol DOM, sirve para experimentar con la generación de entradas que respeten la jerarquía año-mes-día-artículo y los marcadores cíclicos de 60 días (ganji).
+- Prototipado de asistentes para archivos históricos: con solo 100,7M de parámetros y licencia Apache 2.0, puede desplegarse en entornos con recursos limitados para consultas sobre el corpus Sillok.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card únicamente reporta métricas internas de validación:
-
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
 | Pérdida de validación | 2,9128 |
 | Perplejidad | 18,41 |
 | Precisión top-1 | 48,71% |
 | Pasos de entrenamiento | 4.400 |
-| Épocas | ~12,1 sobre 760M tokens |
+| Tokens de entrenamiento | ~760M (12,1 épocas) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card solo reporta métricas de validación del propio corpus.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16, los 125,8 millones de parámetros ocupan aproximadamente 0,25 GB de pesos; con overhead de activaciones y caché KV para 1.024 tokens, el consumo real se sitúa holgadamente por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin aprovechar su capacidad.
-- Cabe en cualquier GPU de consumo actual e incluso en CPU; también es viable en dispositivos de borde y en entornos sin acelerador.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` (documentado en la model card), y previsiblemente llama.cpp, Ollama y vLLM al ser compatible con la arquitectura Llama, aunque estas integraciones no se documentan explícitamente.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia muy baja en GPU moderna, pero no se aportan cifras.
+- VRAM estimada para inferencia en FP16: aproximadamente 250 MB para los pesos (100,7M parámetros × 2 bytes), más overhead de activaciones y contexto.
+- Cabe holgadamente en cualquier GPU consumer, incluidas GTX 1660, RTX 3060, RTX 4090, así como en CPU y Apple Silicon (el modelo hermano de 350M se entrenó en MPS de Apple Silicon).
+- GPU recomendadas: no se requieren GPU de datacenter (A100, H100); cualquier GPU con al menos 1-2 GB de VRAM es suficiente.
+- Opciones de despliegue: transformers (compatible con `LlamaForCausalLM`), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; no se documenta soporte explícito de llama.cpp, Ollama o vLLM, aunque al ser arquitectura Llama-3 deberían ser adaptables.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (LLM especializados en chino clásico o en corpus historiográficos coreanos) en los datos proporcionados. La model card no incluye comparativas con alternativas.
-
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| Sillok-LM 100M | 125,8M (safetensors) | 1.024 | Apache-2.0 | Especializado en Anales Joseon |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Sillok-LM 100M | 100,7M | 1.024 | Apache 2.0 | Chino clásico histórico coreano |
+| Sillok-LM 350M | 347,1M | no disponible | Apache 2.0 | Chino clásico histórico coreano (escala superior) |
+| Modelos generalistas pequeños (p. ej. Qwen2.5-0.5B) | ~500M | 32.768 | Apache 2.0 | Multilingüe general, no especializado en chino clásico |
+
+El modelo hermano Sillok-LM 350M (26 capas, dimensión 1.024, FFN 3.072, 16/4 cabezas) presenta una pérdida de validación de 3,2509 (perplejidad 25,81) sobre 5.000 pasos, lo que sugiere que el 100M, pese a ser más pequeño, logra mejor perplejidad en su configuración de entrenamiento multi-época. No se dispone de comparativas con modelos especializados en chino clásico de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo se entrenó exclusivamente sobre los Anales de la Dinastía Joseon; su dominio es extremadamente estrecho y no debe esperarse un rendimiento generalista fuera de ese registro.
-- La ventana de contexto de 1.024 tokens limita la generación a entradas breves; no es adecuado para documentos largos ni para razonamiento multi-turno extenso.
-- Riesgo de alucinación en nombres, fechas y cargos: aunque la estructura formal sea correcta, los detalles factuales pueden ser inventados, especialmente en fechas y ganji.
-- El tokenizador está especializado en hanja y hangul; el rendimiento en otros idiomas, incluido el inglés pese a la etiqueta, no está documentado.
-- La discrepancia entre los parámetros declarados en la model card (100.682.496) y los reales en safetensors (125.848.320) debe tenerse en cuenta al planificar el despliegue.
-- La licencia Apache-2.0 permite uso comercial, pero el corpus fuente está sujeto a la licencia KOGL Tipo 1 / AI License del NIKH, lo que puede imponer condiciones adicionales sobre los datos derivados.
-- No se documentan evaluaciones de sesgo; al tratarse de un corpus confuciano de los siglos XV-XIX, es previsible que reproduzca perspectivas históricas jerárquicas y moralizantes propias de la historiografía de la época.
-- No hay evidencia de soporte para tool calling, agentes ni integración con pipelines de producción más allá de la generación de texto.
+- Contexto muy limitado: solo 1.024 tokens, insuficiente para artículos largos o conversaciones multi-turno.
+- Entrenado exclusivamente sobre los Anales de Joseon: el conocimiento fuera de ese dominio es prácticamente nulo y el riesgo de alucinación en temas generales es alto.
+- No es un modelo de instrucciones: no se documenta ajuste por RLHF, DPO o instruction tuning, por lo que no sigue instrucciones de forma fiable.
+- Idiomas: aunque la model card declara ko, lzh y en, el inglés probablemente tiene un soporte muy marginal al no formar parte del corpus de entrenamiento principal.
+- Sesgos: el corpus refleja la perspectiva confuciana oficial de la corte Joseon, con sesgos de género, clase y legitimidad dinástica inherentes a la historiografía oficial.
+- Licencia Apache 2.0 permite uso comercial, pero la fuente de datos (NIKH) está bajo KOGL Type 1 / AI License, lo que conviene verificar para redistribuciones del corpus.
+- Discrepancia en el recuento de parámetros: safetensors reporta 125.848.320 frente a los 100.682.496 de la model card; conviene validar el checkpoint antes de producción.
+- No apto para tareas de razonamiento, código, matemáticas o agentes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/darkstar-11e/sillok-100m
+- Hugging Face: https://huggingface.co/darkstar-11e/sillok-100m
+- Modelo hermano 350M: https://huggingface.co/darkstar-11e/sillok-350m
 - Repositorio GitHub: https://github.com/tsarkr/sillok
-- Web Studio interactivo: https://sillok.tsar.kr
-- Espejo del Web Studio: https://sillok-blue.vercel.app/
-- Fuente de datos primaria: National Institute of Korean History (NIKH, 국사편찬위원회)
+- Estudio web interactivo: https://sillok.tsar.kr
+- Espejo del estudio web: https://sillok-blue.vercel.app/
+- Resumen legible por IA: https://sillok.tsar.kr/llms.txt
+- Fuente de datos (NIKH): Instituto Nacional de Historia de Corea (국사편찬위원회)

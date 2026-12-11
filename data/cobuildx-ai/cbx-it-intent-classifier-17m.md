@@ -2,110 +2,99 @@
 
 ## Resumen
 
-cbx-it-intent-classifier-17M es un clasificador de texto encoder-only desarrollado por CobuildX-AI, especializado en detectar la intención de tickets de service desk de TI. Clasifica cada ticket en una de 50 intenciones de TI agrupadas en diez familias (identidad y acceso, software, hardware, red, comunicacion, datos, seguridad, ciclo de vida del empleado y otros), incluyendo categorias de escape como `OUT_OF_SCOPE` e `INSUFFICIENT_INFORMATION`. El modelo se presenta como version v0.1 y esta afinado a partir de Ettin encoder 17m de jhu-clsp.
+cbx-it-intent-classifier-17M es un clasificador de texto en ingles especializado en detectar la intencion de tickets de service desk de TI. Lo desarrolla CobuildX-AI y se distribuye bajo licencia Apache-2.0. Resuelve un problema muy concreto: enrutar automaticamente tickets de helpdesk hacia una de 50 intenciones de TI (por ejemplo `PASSWORD_RESET`, `VPN_ISSUE`, `SOFTWARE_INSTALL` o `PHISHING_REPORT`), incluyendo dos categorias de escape: `OUT_OF_SCOPE` para peticiones que no son de TI e `INSUFFICIENT_INFORMATION` para tickets sin peticion clara.
 
-Con 16.876.082 parametros y una ventana de 1.024 tokens, el modelo prioriza latencia y coste sobre precision bruta: segun la model card, procesa un ticket en aproximadamente 3 ms en CPU, lo que lo hace adecuado para enrutado de tickets a gran volumen en local, sin coste por llamada. Sobre el benchmark propio de 3.000 tickets alcanza un 81,2% de accuracy y 0,808 de macro F1, por debajo del modelo hermano de 68M (88,0%) y de una API comercial zero-shot (90,6%), pero con una latencia dos ordenes de magnitud inferior.
+El modelo es un fine-tune del encoder Ettin de 17M parametros (jhu-clsp/ettin-encoder-17m), una arquitectura de tipo ModernBERT, con 16.876.082 parametros totales. Su ventana de entrada es de 1.024 tokens (unas 750 palabras). La propuesta de valor es el coste y la latencia: segun el autor, procesa un ticket en aproximadamente 1,5 ms en CPU de portatil, lo que lo hace apto para clasificacion en linea de alto volumen sin coste por llamada.
 
-La relevancia actual reside en su perfil de despliegue: licencia Apache-2.0, formato safetensors, compatibilidad con `transformers` y con text-embeddings-inference, y un tamano que cabe holgadamente en cualquier GPU consumer. Es una pieza de infraestructura para automatizar la primera linea de un ITSM, no un modelo generativo.
+Es relevante ahora por la tendencia a sustituir APIs de clasificacion remotas por modelos pequenos desplegados localmente en pipelines de ITSM. El autor publica una comparativa frente a un modelo de decision por API (Jev) y frente a un enfoque zero-shot (GLiClass), y ofrece tambien una variante de 68M parametros. La version actual es v0.1 y puede fijarse con `revision="v0.1"`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base Ettin encoder 17m) |
+| Arquitectura | Encoder transformer tipo ModernBERT (base: Ettin encoder 17M) |
 | Parametros totales | 16.876.082 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens (aproximadamente 750 palabras) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en el repo; no se documentan variantes GGUF/ONNX) |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | 1.024 tokens (entrada; texto mas largo se trunca) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor evalua en fp16 en GPU) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-| Tarea | text-classification (50 clases) |
-| Modelo base | jhu-clsp/ettin-encoder-17m |
-| Version | v0.1 (fijable con `revision="v0.1"`) |
-| Tamano del repo | 0,1 GB |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo ModernBERT, heredado de Ettin encoder 17m, con una cabeza de clasificacion sobre 50 clases. La entrada es un unico ticket en texto plano (asunto y/o cuerpo); si supera los 1.024 tokens, se trunca. La salida incluye la intencion predicha, su descripcion de una linea, su familia, una confianza y el top 3 de intenciones.
+El modelo parte del encoder Ettin de 17M parametros, una arquitectura de tipo ModernBERT orientada a eficiencia en CPU y contextos moderados. Sobre esa base se ha realizado un fine-tune de clasificacion supervisada para 50 clases de intencion de TI agrupadas en diez familias (identidad y acceso, software, hardware, red, comunicacion, datos e infraestructura, seguridad, ciclo de vida del empleado y otros).
 
-El entrenamiento se realizo sobre 30.000 tickets sinteticos de service desk de TI generados por CobuildX, 600 por intencion, con variedad de longitudes (una linea, correos cortos, hilos largos con firmas y errores pegados) y estilos (formal, telegrafico, con erratas, ingles no nativo, estilo chat). La model card no documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales, ni el numero de tokens de entrenamiento mas alla del recuento de tickets. El modelo se entreno sin label smoothing, lo que se traduce en confianzas muy altas incluso en predicciones erroneas.
+Los datos de entrenamiento son 30.000 tickets sinteticos de service desk de TI escritos por CobuildX para este modelo, 600 por intencion, con variedad de longitudes (desde una linea hasta hilos largos con firmas y errores pegados) y de estilos (formal, telegrafico, con erratas, ingles no nativo, estilo chat). No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion adicionales; se trata de un fine-tune supervisado convencional. El autor indica que el modelo se entreno sin label smoothing, lo que explica que la confianza de la clase top sea a menudo cercana a 1,0 incluso en respuestas incorrectas.
 
 ## Capacidades
 
-- Clasificacion de intencion de tickets de TI en 50 clases cerradas, agrupadas en diez familias.
-- Deteccion de peticiones fuera de alcance (`OUT_OF_SCOPE`) y de tickets sin peticion clara (`INSUFFICIENT_INFORMATION`).
-- Salida con confianza y top 3 de intenciones, util para revision humana o enrutado con umbral.
-- Procesamiento de tickets de hasta 1.024 tokens, incluyendo hilos con firmas y errores pegados.
-- Inferencia local de bajisima latencia (3 ms por ticket en CPU segun la model card).
-- Integracion con `transformers` mediante `pipeline("text-classification")` y con text-embeddings-inference.
-- No soporta generacion de texto, tool calling, agentes, vision, audio ni razonamiento multi-paso; es exclusivamente un clasificador.
+- Clasificacion de intencion de tickets de TI en 50 clases predefinidas, con descripcion de una linea y familia por intencion (definidas en `intent_config.json`).
+- Deteccion de peticiones fuera de alcance (`OUT_OF_SCOPE`) y de tickets sin informacion suficiente (`INSUFFICIENT_INFORMATION`).
+- Salida con la intencion, su descripcion, su familia, una puntuacion de confianza y el top 3 de intenciones.
+- Procesamiento de texto de ticket (asunto y/o cuerpo) de hasta 1.024 tokens, con truncado del exceso.
+- Inferencia local de muy baja latencia en CPU, apta para clasificacion en linea.
+- Compatibilidad con `transformers` pipeline de `text-classification` y con text-embeddings-inference / endpoints compatibles.
+- No soporta tool calling, agentes, vision, audio ni generacion de texto: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Enrutado automatico de tickets en un ITSM: el modelo clasifica cada ticket entrante en una de las 50 intenciones y lo asigna a la cola o al equipo correspondiente, con el top 3 como alternativa cuando la confianza es baja.
-- Triaje de primera linea en helpdesk: separar peticiones accionables (`PASSWORD_RESET`, `VPN_ISSUE`, `SOFTWARE_INSTALL`) de tickets fuera de alcance o incompletos, reduciendo el tiempo de primera respuesta.
-- Deteccion de tickets de seguridad: identificar `PHISHING_REPORT`, `MALWARE_REPORT` y `SECURITY_INCIDENT_REPORT` para escalarlos de inmediato a un flujo prioritario.
-- Automatizacion de solicitudes de acceso e identidad: clasificar `ACCESS_REQUEST`, `MFA_SETUP`, `ACCOUNT_UNLOCK` y similares para disparar flujos de aprobacion o autoservicio.
-- Soporte a onboarding y offboarding: reconocer `EMPLOYEE_ONBOARDING` y `EMPLOYEE_OFFBOARDING` para lanzar los checklists de alta y baja de empleado.
-- Analitica de volumen de tickets: etiquetar lotes historicos de tickets para construir dashboards de demanda por familia de intencion y priorizar mejoras de autoservicio.
-- Prefiltro en pipelines con modelos mayores: usar el clasificador de 17M como primera etapa barata y derivar solo los casos ambiguos al modelo de 68M o a una API externa.
+- Enrutamiento automatico de tickets de helpdesk: cada ticket entrante se clasifica en una de las 50 intenciones y se asigna al grupo de resolucion correspondiente, aprovechando la latencia de aproximadamente 1,5 ms por ticket en CPU para procesar colas completas en tiempo real.
+- Triaje de seguridad: deteccion de `PHISHING_REPORT`, `MALWARE_REPORT` y `SECURITY_INCIDENT_REPORT` para escalar de inmediato al equipo de seguridad, con la ventaja de que el modelo corre en local y el contenido sensible del ticket no sale de la infraestructura.
+- Filtrado previo a un LLM mayor: usar el clasificador como primera etapa para descartar `OUT_OF_SCOPE` e `INSUFFICIENT_INFORMATION` y reservar modelos generativos caros solo para los tickets que requieren respuesta redactada.
+- Analitica y etiquetado retrospectivo: clasificar grandes volumenes de tickets historicos para construir dashboards de demanda por familia de intencion y detectar picos (por ejemplo, aumentos de `VPN_ISSUE` o `WIFI_ISSUE`).
+- Automatizacion de auto-servicio: enrutar intenciones como `PASSWORD_RESET` o `MFA_SETUP` a flujos de autogestion sin intervencion humana, usando el top 3 de intenciones para ofrecer opciones al usuario.
+- Clasificacion en el borde o en entornos con restricciones: al ser un modelo de 17M con licencia Apache-2.0 y pesos safetensors, puede desplegarse en contenedores pequenos o en portatiles de agentes sin dependencia de APIs externas ni coste por llamada.
+- Preetiquetado para anotacion humana: generar etiquetas candidatas con confianza y top 3 para que los anotadores solo revisen los casos dudosos, acelerando la construccion de un dataset propio.
 
 ## Benchmarks y rendimiento
 
-Benchmark propio de CobuildX: 3.000 tickets en ingles, 60 por intencion, separados del entrenamiento. Accuracy y macro F1 sobre las 50 intenciones.
+Resultados publicados por el autor sobre su benchmark de 3.000 tickets en ingles (60 por intencion), separado del entrenamiento:
 
-| Modelo | Accuracy | Macro F1 | Latencia por ticket |
-|---|---|---|---|
-| Jev (API de modelo de decision), zero-shot | 90,6% | 0,903 | 289 ms (API) |
-| cbx-it-intent-classifier-68M | 88,0% | 0,877 | 14 ms (CPU, local) |
-| cbx-it-intent-classifier-17M (este modelo) | 81,2% | 0,808 | 3 ms (CPU, local) |
-| GLiClass large v1.0, zero-shot | 56,3% | 0,558 | no medido |
+| Modelo | Accuracy | Macro F1 | Latencia por ticket (CPU) | Latencia por ticket (GPU) |
+|---|---|---|---|---|
+| Jev (API de modelo de decision), zero-shot | 90,6% | 0,903 | 289 ms (API remota) | no aplica (API remota) |
+| cbx-it-intent-classifier-68M | 88,0% | 0,877 | 7,6 ms | 10,7 ms |
+| cbx-it-intent-classifier-17M (este modelo) | 81,2% | 0,808 | 1,5 ms | 4,9 ms |
+| GLiClass large v1.0, zero-shot | 56,3% | 0,558 | 270 ms | 25,9 ms |
 
-Datos adicionales de la model card:
+Notas de la evaluacion segun el autor: CPU Apple M4 (4 hilos) y GPU NVIDIA TITAN RTX (modelos CBX en fp16); latencia mediana de 3 ejecuciones sobre las mismas 1.000 tickets del benchmark, incluyendo tokenizacion. En el split sintetico de test (3.000 tickets retenidos de la distribucion de entrenamiento) el modelo alcanza 92,0% de accuracy y macro F1 de 0,920.
 
-| Metrica | Valor |
-|---|---|
-| Accuracy en split sintetico de test (3.000 tickets retenidos de la distribucion de entrenamiento) | 92,0% |
-| Macro F1 en split sintetico de test | 0,920 |
-| Latencia CPU (8 hilos, Intel Core i7-10700) | 3,38 ms por ticket |
-| Latencia GPU (NVIDIA TITAN RTX) | 4,86 ms por ticket |
-
-La model card atribuye la mayor parte de la brecha frente a Jev a pares de intenciones relacionadas: `DEVICE_REPLACEMENT` frente a `HARDWARE_FAILURE`, `ACCOUNT_CREATE` frente a `EMPLOYEE_ONBOARDING`, `EMPLOYEE_OFFBOARDING` frente a `ACCESS_REVOKE`, y `MFA_SETUP`/`SOFTWARE_LICENSE` frente a `IT_INFORMATION_REQUEST`.
+El autor senala que la mayor parte de la brecha frente a Jev se concentra en pares de intenciones relacionadas: `DEVICE_REPLACEMENT` frente a `HARDWARE_FAILURE`, `ACCOUNT_CREATE` frente a `EMPLOYEE_ONBOARDING`, `EMPLOYEE_OFFBOARDING` frente a `ACCESS_REVOKE`, y `MFA_SETUP` / `SOFTWARE_LICENSE` frente a `IT_INFORMATION_REQUEST`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en precision completa (16,9M de parametros en safetensors, repo de 0,1 GB); en fp16 o int8 el consumo es marginal.
-- GPU recomendadas: cualquier GPU moderna sirve; el modelo se ha medido en NVIDIA TITAN RTX y funciona en CPU. Para lotes grandes, A100 o H100 permiten throughput muy alto, aunque el cuello de botella sera la tokenizacion.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y en CPU sin GPU dedicada.
-- Opciones de despliegue: `transformers` (pipeline de text-classification), text-embeddings-inference, y el wrapper propio `cbx_intent.IntentClassifier` incluido en el repo. No se documentan variantes GGUF para llama.cpp/Ollama.
-- Latencia: 3,38 ms por ticket en CPU de 8 hilos y 4,86 ms en GPU TITAN RTX, segun la model card; el throughput escala con el batching.
-- No se publican cifras de throughput agregado (tickets por segundo) en la informacion disponible.
+- VRAM estimada para inferencia: el modelo tiene 16,9M parametros; en fp32 ocupa aproximadamente 68 MB de pesos y en fp16 unos 34 MB, por lo que la VRAM necesaria es minima (del orden de cientos de MB incluyendo activaciones y overhead del runtime).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el autor evalua en una NVIDIA TITAN RTX. No requiere A100 ni H100.
+- Cabe holgadamente en GPU consumer (RTX 3060, RTX 4090, etc.) y en CPU de portatil; el autor reporta 1,5 ms por ticket en CPU Apple M4 con 4 hilos.
+- Opciones de despliegue: `transformers` pipeline, text-embeddings-inference y endpoints compatibles; el autor incluye un wrapper propio (`cbx_intent`) y un `example.py`.
+- Latencia y throughput: 1,5 ms por ticket en CPU y 4,9 ms en GPU (TITAN RTX, fp16) segun el autor; el throughput agregado depende del batching y del runtime, y no se publica una cifra concreta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy (benchmark CobuildX) | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Accuracy (benchmark del autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cbx-it-intent-classifier-17M | 16,9M | 1.024 tokens | 81,2% | Apache-2.0 | Local, CPU/GPU |
-| cbx-it-intent-classifier-68M | no disponible | no disponible | 88,0% | no disponible | Local, CPU/GPU |
-| Jev (TypeSafe System One API) | no disponible (API) | no disponible | 90,6% | propietaria (API) | Nube, coste por llamada |
-| GLiClass large v1.0 | no disponible | no disponible | 56,3% | no disponible | Local |
+| cbx-it-intent-classifier-17M | 16,9M | 1.024 tokens | 81,2% | Apache-2.0 | Hugging Face (local) |
+| cbx-it-intent-classifier-68M | no disponible | no disponible | 88,0% | no disponible en la informacion | Hugging Face (local) |
+| Jev (TypeSafe System One) | no disponible (API) | no disponible | 90,6% | no disponible (servicio) | API remota |
+| GLiClass large v1.0 | no disponible | no disponible | 56,3% | no disponible en la informacion | Hugging Face (zero-shot) |
 
-El modelo de 68M de la misma familia es la alternativa natural cuando se prioriza precision sobre latencia; Jev es la opcion de mayor precision pero con coste por llamada y latencia de API. No se dispone de datos de otros clasificadores de intencion de TI comparables en la informacion proporcionada.
+La comparativa se limita a los modelos incluidos en la evaluacion del autor; no se dispone de datos de otros clasificadores de intencion de TI para contrastar.
 
 ## Limitaciones y advertencias
 
-- Datos de entrenamiento completamente sinteticos: el texto real de tickets, los nombres de sistemas internos y la jerga de cada empresa pueden diferir; es imprescindible validar sobre tickets propios antes de usarlo en produccion.
-- Una sola intencion por ticket: si un ticket contiene dos peticiones, el modelo devuelve la que considera principal; el top 3 ayuda a cubrir este caso, pero no lo resuelve.
-- Solapamiento entre intenciones relacionadas: la mayoria de los errores se concentran en pares como `DEVICE_REPLACEMENT`/`HARDWARE_FAILURE` o `ACCOUNT_CREATE`/`EMPLOYEE_ONBOARDING`.
-- Calibracion de la confianza: al entrenarse sin label smoothing, la confianza superior suele estar cerca de 1,0 incluso en respuestas incorrectas; cualquier umbral de revision o derivacion debe calibrarse con tickets propios.
-- Solo ingles: no se ha entrenado ni evaluado en otros idiomas, incluido el castellano.
-- Ventana limitada a 1.024 tokens: los hilos largos se truncan y pueden perder la peticion real si aparece al final.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios distintos al de entrenamiento.
-- Version v0.1: conviene fijar la revision con `revision="v0.1"` para evitar cambios inesperados en el repositorio.
+- Datos de entrenamiento completamente sinteticos: el texto real de tickets, los nombres de sistemas internos y la jerga de cada empresa pueden diferir; el autor recomienda probar con tickets propios antes de confiar en el modelo.
+- Una sola intencion por ticket: si un ticket contiene dos peticiones, el modelo devuelve solo la principal.
+- Calibracion deficiente: al entrenarse sin label smoothing, la confianza top suele estar cerca de 1,0 incluso en respuestas incorrectas; cualquier umbral de revision o derivacion manual debe calibrarse con tickets propios.
+- Solo ingles: no cubre tickets en castellano ni en otros idiomas.
+- Ventana de 1.024 tokens: los tickets mas largos se truncan, lo que puede perder informacion relevante en hilos extensos.
+- Rendimiento inferior al de la API Jev en el benchmark del autor (81,2% frente a 90,6%), con confusiones concentradas en pares de intenciones relacionadas.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea con alta confianza.
+- Sesgos: no se documentan sesgos especificos en la informacion disponible; al ser datos sinteticos, la distribucion de estilos puede no reflejar la de un helpdesk real.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Ettin y de cualquier dependencia del wrapper `cbx_intent`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CobuildX-AI/cbx-it-intent-classifier-17M
-- Modelo base Ettin encoder 17m: https://huggingface.co/jhu-clsp/ettin-encoder-17m
-- Version de 68M de la misma familia: https://huggingface.co/CobuildX-AI/cbx-it-intent-classifier-68M
+- Variante de 68M: https://huggingface.co/CobuildX-AI/cbx-it-intent-classifier-68M
+- Modelo base Ettin encoder 17M: https://huggingface.co/jhu-clsp/ettin-encoder-17m

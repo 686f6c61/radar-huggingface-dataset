@@ -34,16 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Lucien-shark/Linny-TokenBased-Gen2.2 at main - Hugging Face",
-      "url": "https://huggingface.co/Lucien-shark/Linny-TokenBased-Gen2.2/tree/main",
-      "snippet": "Like 0 License:unknown Model card FilesFiles and versions xet Community Copy to bucket new main Linny-TokenBased-Gen2.2 19.6 GB Ctrl+K Ctrl+K 1 contributor History:63 commits Lucien-shark Upload Linny_TokenBased_Gen2.2.pt with huggingface_hub 6184c2f verified5 minutes ago .gitattributes Safe 1.52 kBinitial commitabout 8 hours ago Linny ..."
-    },
-    {
-      "title": "Hugging Face",
-      "url": "https://huggingface.co/api/models/Lucien-shark/Linny-TokenBased-Gen2.0",
-      "snippet": "{\"_id\":\"69f2a083ada285df7c367b3c\",\"id\":\"Lucien-shark/Linny-TokenBased-Gen2.0\",\"private\":false,\"tags\":[\"license:unknown\",\"region:us\"],\"downloads\":0,\"likes\":1,\"modelId ..."
-    }
-  ]
+  "sources": []
 }

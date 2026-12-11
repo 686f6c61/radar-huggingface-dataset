@@ -2,49 +2,50 @@
 
 ## Resumen
 
-MetaDecision-31B-Rain es un modelo de decisión derivado de `google/gemma-4-31B-it`, publicado por MeTask-Rain como servicio para el benchmark JevBench. No es un modelo de propósito general: se trata de un adaptador LoRA de rango 16 sobre la versión cuantizada oficial de Google (QAT W4A16 con compressed-tensors, pesos de 4 bits y grupo de tamaño 32), empaquetado junto con el checkpoint base en un repositorio PEFT que se carga mediante vLLM con `enable_lora` y `max_lora_rank=16`. El adaptador se aplica a todas las peticiones y se entrena sobre las proyecciones q/k/v/o/gate/up/down del modelo de lenguaje.
+MetaDecision-31B-Rain es un adaptador LoRA de tipo PEFT publicado por MeTask-Rain sobre el modelo base `google/gemma-4-31B-it`, en su variante oficial de entrenamiento con cuantización (QAT) W4A16 de Google. El modelo está diseñado como servicio de decisión para JevBench, un entorno de evaluación de agentes, y se distribuye como dos piezas separadas que se cargan conjuntamente y no se fusionan: el checkpoint base cuantizado de Google y el adaptador LoRA entrenado por el autor. La licencia declarada es Apache 2.0, aunque el enlace de licencia apunta a la licencia de la familia Gemma 4 de Google.
 
-La particularidad técnica del artefacto es que el adaptador incluye, para las 10 capas de atención completa (5, 11, …, 59), una copia byte a byte del LoRA de `k_proj` en el `v_proj`, de modo que vLLM aplique la misma actualización a claves y valores tal como se hizo durante el entrenamiento. El modelo base y el adaptador se distribuyen sin fusionar, con los pesos fijados por SHA-256 en el manifiesto del servicio.
+La relevancia del modelo es doble. Por un lado, demuestra un patrón de despliegue poco habitual: adaptadores LoRA sobre checkpoints QAT W4A16 servidos con vLLM 0.31.0 y aplicados por petición, lo que permite mantener el peso base comprimido en 4 bits y el adaptador en mayor precisión. Por otro lado, su propósito es acotado y especializado (toma de decisiones dentro de un benchmark concreto), no un modelo de propósito general.
 
-Su relevancia es acotada y muy específica: sirve como servicio de decisión para JevBench, leyendo decisiones de las log-probabilidades del siguiente token de las formas de respuesta en una sola pasada de prompt, con una segunda pasada corta de borrador (máximo 192 tokens, plazo de 9 s) en hasta el 49 % de las decisiones. La licencia declarada es Apache 2.0, aunque el enlace de licencia apunta a los términos de Gemma 4 de Google, lo que conviene verificar antes de cualquier uso comercial.
+No hay información pública sobre el número de parámetros activos, la longitud de contexto efectiva tras el adaptador, los idiomas soportados ni los resultados de evaluación en JevBench. La model card es deliberadamente escueta y remite a los archivos de servicio y a un repositorio de GitHub para los detalles de datos y atribución.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4) con adaptador LoRA sobre el modelo base; atención completa en 10 capas (5, 11, …, 59) |
-| Parametros totales | 31B (modelo base `google/gemma-4-31B-it`); parámetros del adaptador no disponibles |
-| Parametros activos | no disponible (no es un MoE según la información proporcionada) |
+| Arquitectura | Transformer (familia Gemma 4) con adaptador LoRA sobre checkpoint QAT W4A16; no disponible el detalle de capas ni atención |
+| Parametros totales | 31B (según denominación del modelo base `google/gemma-4-31B-it`) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos base en W4A16 (4 bits, grupo de tamaño 32, simétrico, compressed-tensors); adaptador en BF16; entrenamiento sobre checkpoint q4_0 no cuantizado |
+| Tipos de cuantizacion | Base en W4A16 (QAT de Google, formato compressed-tensors); adaptador LoRA en PEFT (rango máximo 16 según `max_lora_rank=16` en vLLM) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (con `license_link` a los términos de Gemma 4 de Google) |
-| Formato de pesos | safetensors (checkpoint compressed-tensors + `adapter/adapter_model.safetensors` en formato PEFT) |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | safetensors / compressed-tensors para el base; adaptador en formato PEFT (LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer Gemma 4 de 31B parámetros en su variante instruct (`-it`), servido a través de la release oficial de Google con cuantización consciente del entrenamiento (QAT) W4A16 en formato compressed-tensors: pesos de 4 bits, grupo de tamaño 32 y simetría, revisión `52f3f65bc7a02d555763bc923bd1d9094898219d`. Sobre esa base se aplica un adaptador LoRA de rango 16 y alpha 32 sobre las proyecciones q/k/v/o/gate/up/down del modelo de lenguaje, entrenado en BF16 por el autor sobre la versión `qat-q4_0-unquantized` del mismo modelo base (revisión `1e4d8beecacb8b7590c1d8bedd7335f687bf311f`).
+El modelo se compone de dos artefactos que se cargan juntos y nunca se fusionan. El primero es el checkpoint oficial `google/gemma-4-31B-it-qat-w4a16-ct` en la revisión `52f3f65bc7a02d555763bc923bd1d9094898219d`, copiado byte a byte. El segundo es un adaptador LoRA en formato PEFT entrenado por MeTask-Rain sobre `google/gemma-4-31B-it-qat-q4_0-unquantized` en la revisión `1e4d8beecacb8b7590c1d8bedd7335f687bf311f`. Ambos conjuntos de archivos corresponden al repositorio `MeTask-Rain/metask-jev-rain-31B-trained` y están fijados por SHA-256 en el `MODEL_MANIFEST.json` del código de servicio.
 
-La innovación destacable no está en el entrenamiento sino en el empaquetado para inferencia: el fichero `adapter/adapter_model.safetensors` contiene los tensores entrenados sin cambios y, para las 10 capas de atención completa, un LoRA de `v_proj` que es copia byte a byte del LoRA de `k_proj` (20 tensores), de forma que vLLM aplique la actualización a claves y valores igual que en entrenamiento. Base y adaptador se cargan juntos y no se fusionan. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. La única innovación técnica documentada es el esquema de despliegue: servir el base cuantizado en 4 bits con vLLM 0.31.0 y aplicar el adaptador LoRA en cada petición mediante `LoRARequest`, con `enable_lora=True` y `max_lora_rank=16`. Este patrón permite reutilizar un único checkpoint base pesado y cambiar el comportamiento por adaptador sin recargar el modelo.
 
 ## Capacidades
 
-- Generación de texto y decisión sobre formas de respuesta: el servicio lee decisiones a partir de las log-probabilidades del siguiente token de las opciones en una única pasada de prompt.
-- Segunda pasada de borrador (drafting) de hasta 192 tokens bajo un plazo de 9 s, aplicada a hasta el 49 % de las decisiones.
-- Relectura con opciones en orden inverso para decisiones de elección cuando el margen de la primera pasada es inferior a 4.
-- Post-calibración de probabilidades por tipo de decisión (documentada en `DISCLOSURE.md`).
-- Integración con vLLM 0.31.0 mediante LoRA dinámico (`enable_lora`, `max_lora_rank=16`).
-- Capacidades del modelo base Gemma 4 31B-it (razonamiento, código, matemáticas, multilingüismo) potencialmente presentes, aunque no documentadas ni garantizadas en esta ficha.
-- Tool calling, function calling, agentes y thinking mode: no disponibles en la información proporcionada.
+- Generación de texto orientada a toma de decisiones dentro del entorno JevBench.
+- Aplicación de un adaptador LoRA específico por petición, lo que permite alternar comportamientos sin recargar el modelo base.
+- Servicio mediante vLLM con soporte de LoRA dinámico.
+- Capacidades heredadas del modelo base Gemma 4 31B (generación, razonamiento y código), aunque no se documentan explícitamente en la model card.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Servicio de decisión para JevBench: el modelo se usa tal cual para responder las decisiones del benchmark, leyendo las log-probabilidades de las formas de respuesta y aplicando la post-calibración por tipo; es su propósito declarado y el único documentado.
-- Clasificación de opciones múltiples con probabilidades calibradas: en pipelines donde se necesita una distribución sobre un conjunto cerrado de respuestas, la lectura de log-probabilidades en una pasada evita generar texto libre y reduce latencia.
-- Evaluación de modelos con LoRA dinámico en vLLM: sirve como ejemplo reproducible de despliegue de un adaptador PEFT sobre un checkpoint compressed-tensors W4A16, útil para equipos que quieran replicar la configuración.
-- Enrutamiento o selección de herramientas en agentes: si se valida su comportamiento fuera de JevBench, el patrón de decisión por log-probabilidades puede adaptarse a elegir entre herramientas o acciones predefinidas.
-- Investigación sobre calibración de probabilidades: el esquema de post-calibración por tipo y la relectura con opciones invertidas son un caso de estudio para estudiar sesgos de orden en decisiones de modelos.
-- Despliegue de bajo coste en una sola GPU: al usar pesos de 4 bits con grupo 32 y un adaptador de rango 16, el conjunto es adecuado para servir en hardware con VRAM limitada frente al modelo completo en BF16, siempre que se acepte la pérdida de precisión de la cuantización.
+- Servicio de decisión para JevBench: el modelo se emplea como componente de decisión dentro del benchmark, aplicando el adaptador LoRA en cada petición mediante vLLM. Es su propósito declarado y el escenario para el que fue entrenado.
+- Evaluación de agentes en entornos controlados: al estar fijado por SHA-256 en el manifiesto del servicio, permite reproducir exactamente las decisiones de un agente en una evaluación, lo que resulta adecuado para benchmarks reproducibles.
+- Despliegue multi-adaptador sobre un único base: al mantener el base W4A16 y cargar adaptadores por petición, se puede servir este comportamiento junto con otros adaptadores sobre el mismo Gemma 4 31B sin duplicar el peso base en memoria.
+- Investigación en QAT y LoRA: el modelo sirve como caso de estudio de adaptadores LoRA entrenados sobre checkpoints QAT cuantizados, útil para estudiar la interacción entre cuantización de 4 bits y adaptación de bajo rango.
+- Integración en pipelines de evaluación automatizada: el código de servicio y el manifiesto permiten integrar el modelo en un runner de evaluación que verifique la integridad de los pesos antes de ejecutar.
+- Reproducción de experimentos: la fijación por revisión y hash de ambos artefactos facilita la replicación de resultados en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
@@ -52,42 +53,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con pesos base W4A16 de 4 bits y 31B parámetros, el peso del modelo ronda los 16 GB, a lo que hay que sumar caché KV, activaciones y el adaptador LoRA en BF16; el total real depende de la longitud de contexto y del lote.
-- GPU recomendadas: no especificadas por el autor; por tamaño, cabría esperar GPUs de 24 GB o más (RTX 4090, L40S, A100 40/80 GB, H100), pero no hay confirmación en la información proporcionada.
-- ¿Cabe en GPU de consumo? Probable en GPUs de 24 GB con cuantización W4A16 y contexto moderado, aunque no está verificado ni documentado.
-- Opciones de despliegue: vLLM 0.31.0 con `enable_lora=True` y `max_lora_rank=16`, cargando el adaptador como `LoRARequest`. Otros motores (llama.cpp, Ollama, TGI) no están documentados para este artefacto.
-- Latencia y throughput: no disponibles; el servicio impone un plazo de 9 s para la pasada de borrador y limita esta a 192 tokens, pero no se publican cifras de latencia ni de tokens por segundo.
+- VRAM estimada para inferencia: el base está en W4A16 (4 bits por peso), por lo que un modelo de 31B requiere aproximadamente 16-18 GB solo para los pesos, más overhead de activaciones y KV cache. No se dispone de cifras oficiales.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, un base de 31B en 4 bits encaja en GPUs de 24 GB o más, pero no se confirma.
+- ¿Cabe en GPU de consumo? No confirmado. Un base de 31B en W4A16 podría caber en una RTX 4090 de 24 GB, pero el adaptador, el contexto y la KV cache pueden exceder esa cifra.
+- Opciones de despliegue: vLLM 0.31.0 es el único soportado explícitamente según la model card, con `enable_lora=True` y `max_lora_rank=16`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| MetaDecision-31B-Rain | 31B (base) + LoRA r16 | no disponible | W4A16 (grupo 32) + LoRA BF16 | apache-2.0 (enlace a licencia Gemma 4) | Hugging Face, vLLM |
-| google/gemma-4-31B-it | 31B | no disponible | BF16 y variantes QAT | términos de Gemma 4 | Hugging Face |
-| google/gemma-4-31B-it-qat-w4a16-ct | 31B | no disponible | W4A16 compressed-tensors | términos de Gemma 4 | Hugging Face |
-| MeTask-Rain/metask-jev-rain-31B-trained | 31B (base) + LoRA r16 | no disponible | W4A16 + LoRA BF16 | apache-2.0 | Hugging Face |
+| MetaDecision-31B-Rain | 31B | no disponible | Apache 2.0 | safetensors + LoRA PEFT | Adaptador de decisión para JevBench sobre Gemma 4 31B QAT W4A16 |
+| google/gemma-4-31B-it | 31B | no disponible | Licencia Gemma 4 | safetensors | Modelo base de propósito general |
+| google/gemma-4-31B-it-qat-w4a16-ct | 31B | no disponible | Licencia Gemma 4 | compressed-tensors | Checkpoint QAT W4A16 oficial usado como base |
 
-La comparación se limita a variantes del mismo modelo base porque no se dispone de datos de rendimiento que permitan contrastarlo con alternativas de otros autores.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: está diseñado como servicio de decisión para JevBench; su comportamiento fuera de ese dominio no está documentado ni validado.
-- Sin benchmarks publicados: no hay evidencia de rendimiento en tareas generales (MMLU, HumanEval, GSM8K) ni comparación con alternativas.
-- Licencia ambigua: el campo declara apache-2.0, pero el `license_link` apunta a los términos de Gemma 4 de Google; es imprescindible revisar las condiciones de uso comercial del modelo base antes de desplegarlo en producción.
-- Cuantización agresiva: los pesos base en 4 bits con grupo 32 pueden degradar la precisión respecto al modelo en BF16; la calidad de las probabilidades depende de la post-calibración documentada en `DISCLOSURE.md`.
-- Dependencia de vLLM 0.31.0 y de la copia del LoRA de `k_proj` en `v_proj`: cambiar de motor o fusionar el adaptador puede alterar el comportamiento respecto al entrenamiento.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe específico.
-- Riesgo de alucinación y sesgos del modelo base Gemma 4 no evaluados en esta ficha.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni reportes independientes.
-- Fechas de creación y actualización del repositorio (2026-10-31) posteriores a la fecha habitual de referencia; conviene verificar la vigencia del artefacto.
+- El modelo está especializado en JevBench; su comportamiento fuera de ese entorno no está documentado y no debería asumirse como un modelo de propósito general.
+- No se documentan sesgos conocidos ni evaluación de alucinación; al ser un adaptador de decisión, los errores pueden manifestarse como decisiones incorrectas en el benchmark.
+- La licencia declarada es Apache 2.0, pero el enlace apunta a la licencia de Gemma 4 de Google; conviene verificar la compatibilidad de ambas para uso comercial, especialmente por las condiciones de uso de la familia Gemma.
+- El modelo requiere cargar dos artefactos (base y adaptador) y no debe fusionarse; un merge alteraría el comportamiento y rompería la verificación por SHA-256 del manifiesto.
+- Dependencia estricta de vLLM 0.31.0 y del esquema de LoRA dinámico; otros runtimes no están soportados explícitamente.
+- No hay información sobre idiomas soportados, longitud de contexto efectiva ni robustez multilingüe.
+- Ausencia de benchmarks publicados impide validar su calidad frente a alternativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain
-- Repositorio de pesos referenciado: https://huggingface.co/MeTask-Rain/metask-jev-rain-31B-trained/tree/2feff076f07711fe2fefe7a6fdcedfe4132b773e
+- Repositorio del adaptador base: https://huggingface.co/MeTask-Rain/metask-jev-rain-31B-trained/tree/2feff076f07711fe2fefe7a6fdcedfe4132b773e
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
 - Checkpoint QAT W4A16: https://huggingface.co/google/gemma-4-31B-it-qat-w4a16-ct
-- Checkpoint QAT q4_0 no cuantizado: https://huggingface.co/google/gemma-4-31B-it-qat-q4_0-unquantized
-- Espejo del código del servicio en GitHub: https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain
+- Checkpoint QAT Q4_0 sin cuantizar: https://huggingface.co/google/gemma-4-31B-it-qat-q4_0-unquantized
+- Repositorio GitHub del servicio: https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Contacto del autor: chenyuwang166@gmail.com

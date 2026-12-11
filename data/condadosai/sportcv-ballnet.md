@@ -2,111 +2,117 @@
 
 ## Resumen
 
-sportcv-ballnet es una red neuronal convolucional de tamano reducido disenada para localizar una pelota de pickleball en fotogramas de 1080p procedentes de una camara fija de retransmision. No es un modelo de lenguaje: es una cabeza detectora de heatmap que forma parte del proyecto sportcv, desarrollado por Luis Condados (CondadosAI), cuyo objetivo es el analisis de video deportivo offline desde una unica camara fija. Su razon de ser es puramente de rendimiento: el baseline WASB necesitaba 58,6 ms por fotograma, un 175% de un presupuesto de 33,37 ms (30 fps), mientras que esta cabeza resuelve la misma tarea en 9,88 ms en FP16 sobre una RTX 3060 y 2,50 ms con TensorRT FP16 sobre una RTX A6000.
+sportcv-ballnet es una cabeza de detección de balón perteneciente al proyecto sportcv, desarrollado por CondadosAI. Se trata de una red neuronal convolucional de tipo heatmap, de tamano reducido (ancho 32, stride de salida 4), cuyo objetivo es localizar la pelota en fotogramas de retransmisiones deportivas a 1080p. El modelo se distribuye con licencia Apache 2.0 y se enmarca en la tarea de detección de keypoints, con pesos en formato ONNX y PyTorch.
 
-La arquitectura, denominada BallNet, tiene ancho 32 y stride de salida 4, y produce un unico heatmap junto con un desplazamiento subpixel que se decodifica a una posicion en pixeles mas una confianza. Se entreno durante 80 epocas (checkpoint en la epoca 65) en aproximadamente 30 minutos sobre una A40, con un coste declarado de 0,35 dolares. El dato mas llamativo es el tamano del conjunto de entrenamiento: solo 396 fotogramas anotados extraidos de una ventana de 60 segundos de un unico partido bajo licencia Creative Commons, es decir, en torno al 1,2% de esa ventana.
+El modelo surge de una necesidad práctica: alternativas como WASB resultaban demasiado costosas computacionalmente (58,6 ms por fotograma, un 175% de un presupuesto de 33,37 ms), mientras que esta cabeza realiza la misma tarea en 9,88 ms en FP16 sobre una RTX 3060 y en 2,50 ms con TensorRT FP16 sobre una RTX A6000. Esto permite que un pipeline completo de análisis termine antes de que el clip se reproduzca, incluso en una GPU portátil de 6 GB.
 
-El modelo es relevante ahora como ejemplo de diseno consciente del sobreajuste: en lugar de perseguir generalidad, el autor acota el dominio de forma explicita (un partido, una iluminacion, una camara, una pista) y mide con rigor el error en pixeles sobre una jugada reservada. Con 0 descargas y 0 likes en Hugging Face en el momento de la consulta, su interes es mas metodologico que de adopcion masiva.
+La relevancia del modelo es doble: por un lado, demuestra que es posible entrenar un detector especializado con muy pocos datos anotados (396 fotogramas de una única ventana de 60 segundos, con un coste de 0,35 dólares en una A40); por otro, evidencia los límites del sobreajuste deliberado a un único partido, cámara e iluminación. Existe además una variante para baloncesto, `ballnet-hoop-v2`, entrenada sobre retransmisiones con cámara PTZ.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BallNet, CNN de heatmap de un solo canal, ancho 32, stride de salida 4, mas regresion de offset subpixel |
-| Parametros totales | no disponible (el autor no publica el recuento; red de ancho 32 muy compacta) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada = fotograma completo con padding a multiplo de 32, 1920x1088 para 1080p) |
-| Tipos de cuantizacion | FP32 y FP16 (exportaciones ONNX); checkpoint PyTorch |
-| Idiomas soportados | no disponible (el modelo no procesa lenguaje) |
-| Licencia | Apache-2.0 para pesos y codigo; el metraje de entrenamiento es CC BY 3.0 y exige atribucion |
-| Formato de pesos | `.pt` (PyTorch), `.onnx` (FP32), `.fp16.onnx` (FP16) |
+| Arquitectura | BallNet, red convolucional de heatmap, ancho 32, stride de salida 4, heatmap unico mas offset subpixel |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | FP16, TensorRT FP16; no se documentan otras |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (`ballnet.pt`), ONNX (`ballnet-hoop-v2.peaks.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-BallNet es una red convolucional que predice un heatmap unico; la posicion del pico se decodifica a coordenadas en pixeles y se acompana de un offset subpixel para ganar precision por debajo del stride. La entrada es el fotograma completo con padding a multiplos de 32 (1920x1088 para 1080p), de modo que no se recorta la region de la pista. La salida incluye ademas una puntuacion de confianza, cuya distribucion es claramente bimodal (p25 0,047; p75 0,89), lo que hace obligatorio el uso de un umbral: `sp-detect` emplea 0,35. El encuadre arquitectonico se inspira en el paper WASB (Tarashima et al., BMVC 2023), que es precisamente el baseline al que este modelo sustituye.
+BallNet es una red convolucional de tipo heatmap con ancho 32 y stride de salida 4. La entrada es un fotograma completo rellenado (padding) hasta un múltiplo de 32 (1920×1088 para 1080p), y la salida es un único heatmap que se decodifica a una posición de pico en píxeles junto con una puntuación de confianza. En la variante de baloncesto, el grafo ONNX integra el preprocesado y postprocesado: recibe tres fotogramas consecutivos en BGR tal como los decodifica OpenCV, aplica padding inferior hasta 1088, apila canales, normaliza a /255, ejecuta BallNet, aplica sigmoid, supresión de picos 3x3, filtra picos de al menos 0,03 y devuelve los 5 más fuertes con sus offsets subpíxel.
 
-El entrenamiento duro 80 epocas con checkpoint en la epoca 65, unas 24 horas menos de lo habitual: aproximadamente 30 minutos sobre una unica A40 y 0,35 dolares de coste. Los datos son 396 fotogramas anotados de una ventana de 60 segundos de un unico partido (2026.07.25 WD Open, Sabrina Lam y Grace Thomas contra Lingzhe Xu y Margit Aardmaa), procedente del canal de YouTube @pickleball4you bajo licencia CC BY 3.0. No se documenta uso de RLHF, DPO ni tecnicas de alineacion, logicas en un modelo de vision. La innovacion tecnica destacable no es arquitectonica sino economica: el proyecto midio cuanto etiquetado era realmente necesario en lugar de asumir un volumen grande, y a cambio asumio un sobreajuste deliberado a un unico dominio.
+El entrenamiento de la versión de pickleball se realizó durante 80 épocas (checkpoint en la época 65), aproximadamente 30 minutos en una A40, con un coste de 0,35 dólares. Los datos consistieron en 396 fotogramas anotados de una única ventana de 60 segundos de un partido con licencia CC BY 3.0, lo que representa en torno al 1,2% de esa ventana. La variante de baloncesto se entrenó con 927 pilas de tres fotogramas a 25 fps, extraídas de dos tramos de un mismo partido, durante 60 épocas en una L4, con checkpoint en la época 25 seleccionado sobre el tramo reservado (fotogramas 22034-22283, 241 pilas nunca vistas en entrenamiento). No se documenta uso de RLHF ni DPO, al no tratarse de un modelo generativo.
 
 ## Capacidades
 
-- Deteccion de pelota de pickleball por heatmap: produce la posicion del pico en pixeles y una confianza asociada.
-- Regresion subpixel: corrige la cuantizacion del stride de salida 4 para lograr errores de mediana por debajo de 2 px.
-- Procesamiento de fotogramas 1080p completos sin recorte, lo que permite que la pelota vuele por encima de la pista sin salir del area de inferencia.
-- Discriminacion presencia/ausencia de pelota mediante la confianza bimodal, siempre que se aplique un umbral (0,35 en `sp-detect`).
-- Trazabilidad del artefacto: los hashes SHA-256 de los pesos estan fijados en `src/sportcv/core/weights.py` y se verifican en cada carga.
-- Exportacion portatil: se ofrecen pesos PyTorch y ONNX en FP32 y FP16 para su integracion en TensorRT.
-- Tool calling / function calling: no disponible (no aplica a un modelo de vision).
-- Capacidades de agente y razonamiento multi-paso: no disponible (no aplica).
-- Capacidades multilingues: no disponible (no procesa texto).
-- Vision general de escenas, audio o modo de razonamiento explicito: no disponible; el modelo solo produce el heatmap de la pelota.
+- Detección de la pelota de pickleball en fotogramas de retransmisión a 1080p, con salida de posición en píxeles y confianza.
+- Detección de balón de baloncesto en retransmisiones con cámara PTZ, mediante la variante `ballnet-hoop-v2`.
+- Salida de múltiples candidatos (hasta 5 picos) con offsets subpíxel en la variante ONNX, pensada para que el consumidor seleccione la trayectoria.
+- Preprocesado y postprocesado integrados en el grafo ONNX, sin necesidad de código sportcv alrededor.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual y especializado.
+- No dispone de modo thinking, visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- Analisis de partidos de pickleball desde una camara fija: la cabeza detecta la pelota en cada fotograma de una retransmision 1080p y alimenta un pipeline de analisis que, segun el autor, termina antes de que el clip acabe de reproducirse en una GPU de portatil de 6 GB. El modelo es adecuado porque su latencia de 9,88 ms en FP16 deja margen frente a los 33,37 ms de un flujo a 30 fps.
-- Generacion de trayectorias del balon: encadenando las posiciones decodificadas fotograma a fotograma se obtiene una trayectoria continua, con una cobertura del 76-89% de los fotogramas en juego en cada minuto de un intervalo de 25,6 minutos no visto durante el entrenamiento. Sirve para calcular velocidades y alturas del balon.
-- Segmentacion de rallies: la confianza bimodal permite separar los tramos con pelota en juego de los tiempos muertos; el umbral de 0,35 convierte la salida en una senal binaria utilizable para cortar el video.
-- Automatizacion de resumenes y highlights: al conocer cuando hay pelota en juego y donde esta, se pueden seleccionar automaticamente los tramos relevantes de una grabacion larga sin revision manual.
-- Etiquetado semi-automatico de nuevos datasets: las detecciones con alta confianza pueden proponerse como preanotaciones a un anotador humano, reduciendo el coste de etiquetado, que el propio autor identifica como la entrada cara del proyecto.
-- Revision de jugadas asistida: la posicion subpixel (1,73 px de error mediano en jugada reservada) permite reconstruir si la pelota botó dentro o fuera de los limites con una precision suficiente para generar graficos de revision, no para arbitraje oficial.
-- Despliegue en hardware de borde o portatiles: con 2,50 ms por fotograma en TensorRT FP16 sobre una RTX A6000 y 9,88 ms sobre una RTX 3060, el modelo cabe en equipos de consumo y puede ejecutarse en tiempo real sobre video grabado o en directo desde una camara fija.
+- Análisis táctico de partidos de pickleball: el modelo localiza la pelota fotograma a fotograma y permite reconstruir trayectorias y patrones de juego, con la ventaja de que el pipeline completo termina antes de que el clip se reproduzca en una GPU de 6 GB.
+- Generación de estadísticas automáticas en retransmisiones: al detectar la pelota con 1,73 px de error mediano y un 94,5% de aciertos dentro de 8 px en un rally reservado, se pueden calcular velocidades, ángulos y zonas de impacto sin anotación manual.
+- Edición y resumen de vídeo deportivo: la posición de la pelota permite recortar automáticamente planos centrados en la acción o generar clips de highlights.
+- Seguimiento de balón en baloncesto con cámara PTZ: la variante `ballnet-hoop-v2` devuelve candidatos que un módulo posterior (búsqueda de Viterbi en la vista estabilizada) convierte en trayectoria, útil para análisis de posesiones y tiros.
+- Prototipado e investigación en visión deportiva: con 0,35 dólares de coste de entrenamiento y 396 fotogramas anotados, sirve como referencia para estudiar cuánto dato mínimo hace falta para una tarea concreta.
+- Despliegue en entornos de bajos recursos: con 2,50 ms por fotograma en TensorRT FP16 sobre una A6000 y 9,88 ms en FP16 sobre una RTX 3060, es viable en estaciones de trabajo modestas o incluso en portátiles con GPU de 6 GB.
+- Integración en pipelines de análisis en tiempo real: al aceptar TensorRT un motor FP16 construido en 7 segundos y mantener una desviación de 0,19 px en el pico más fuerte respecto a la ruta PyTorch, encaja en sistemas de procesamiento en directo.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas medidas sobre una jugada reservada (no vista en entrenamiento) y sobre la totalidad de las etiquetas. No hay resultados de MMLU, HumanEval, GSM8K ni similares, ya que no es un modelo de lenguaje.
+Resultados medidos en un rally reservado (pickleball):
 
 | Metrica | Valor |
 |---|---|
-| Error mediano del pico (jugada reservada) | 1,73 px |
-| Detecciones dentro de 8 px (jugada reservada) | 94,5% |
-| Confianza mediana con pelota presente | 0,90 |
-| Confianza mediana con pelota ausente | 0,07 |
-| Error mediano sobre todas las etiquetas (incluye ventana de entrenamiento) | 1,31 px |
-| Detecciones dentro de 8 px sobre todas las etiquetas | 97% |
-| Cobertura de trayectoria en intervalo de 25,6 min no visto | 76-89% de fotogramas en juego por minuto (mediana 80%) |
-| Tasa de deteccion bruta sobre todos los fotogramas | 47% (el autor senala que no es interpretable: la pelota esta ausente la mayor parte del tiempo) |
-| Latencia FP16 en RTX 3060 | 9,88 ms por fotograma |
-| Latencia TensorRT FP16 en RTX A6000 | 2,50 ms por fotograma |
-| Latencia del baseline WASB | 58,6 ms por fotograma (175% de un presupuesto de 33,37 ms) |
-| Discrepancia de paridad tras exportacion a TensorRT | 0,0008 px (0,04% del error propio del modelo) |
+| Error mediano del pico | 1,73 px |
+| Aciertos dentro de 8 px | 94,5% |
+| Confianza con pelota presente (mediana) | 0,90 |
+| Confianza con pelota ausente (mediana) | 0,07 |
+| Error mediano contra todas las etiquetas (incluida ventana de entrenamiento) | 1,31 px |
+| Aciertos dentro de 8 px (todas las etiquetas) | 97% |
+| Cobertura de trayectoria en tramo de 25,6 minutos no entrenado | 76-89% de fotogramas en rally por minuto, mediana 80% |
+| Tasa de detección bruta sobre todos los fotogramas | 47% (la pelota suele estar ausente) |
+
+Comparativa de la variante de baloncesto sobre 241 fotogramas reservados:
+
+| Metrica | v1 | v2 |
+|---|---|---|
+| Balón dentro de 8 px | 74,5% | 82,3% |
+| Confianza en fotogramas sin balón (mediana, menor es mejor) | 0,24 | 0,18 |
+| Error mediano del pico | 1,74 px | 2,67 px |
+
+Nota del autor: 110 de las 221 posiciones etiquetadas en ese tramo provienen de una preanotación hecha con la propia ruta de v1, por lo que su error mediano está sesgado a favor de v1; la comparación válida es la proporción dentro de 8 px.
+
+Latencia medida:
+
+| Entorno | Tiempo por fotograma |
+|---|---|
+| FP16, RTX 3060 | 9,88 ms |
+| TensorRT FP16, RTX A6000 | 2,50 ms |
+| WASB (alternativa descartada) | 58,6 ms (175% de un presupuesto de 33,37 ms) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Se trata de una red convolucional de ancho 32 con salida de heatmap unico, por lo que su huella de pesos es muy reducida; el propio autor indica que el pipeline completo cabe en una GPU de portatil de 6 GB.
-- GPU recomendadas: RTX 3060 (6 GB) para FP16 a 9,88 ms por fotograma; RTX A6000 para TensorRT FP16 a 2,50 ms; A40 empleada para el entrenamiento.
-- GPU de consumo: si, cabe con holgura en GPUs de gama media con 6 GB o mas, incluidas las mencionadas por el autor.
-- Opciones de despliegue: PyTorch (carga directa del checkpoint `.pt` mediante `sportcv.core.ballnet.BallNet`), ONNX Runtime (FP32 o FP16) y TensorRT a partir de `ballnet.fp16.onnx`. El autor no publica un motor TensorRT precompilado a proposito, porque el motor queda ligado a una version de TensorRT y, sin el flag Ampere o superior, a una unica arquitectura de GPU.
-- Latencia y throughput: 9,88 ms por fotograma FP16 en RTX 3060 (aproximadamente 101 fps) y 2,50 ms por fotograma en TensorRT FP16 sobre RTX A6000 (aproximadamente 400 fps). El presupuesto objetivo del pipeline es 33,37 ms, equivalente a 30 fps.
-- Requisitos de software: libreria `sportcv`; el CLI documentado es `uv run sp-detect data/<video>.mp4`, que resuelve y verifica los pesos contra los hashes fijados.
+- VRAM estimada: no disponible de forma explícita; por el tamano del modelo (ancho 32, stride 4) y el repo de 0,0 GB, es previsible que quepa holgadamente en cualquier GPU consumer, aunque no se publica una cifra concreta.
+- GPU recomendadas según mediciones del autor: RTX 3060 (9,88 ms en FP16), RTX A6000 (2,50 ms con TensorRT FP16), A40 para entrenamiento (30 minutos), L4 para entrenamiento de la variante de baloncesto, RTX 5060 para construir el motor TensorRT FP16 (7 segundos con TensorRT 10.16).
+- Cabe en GPU consumer: sí, el autor menciona explícitamente una GPU portátil de 6 GB.
+- Opciones de despliegue: PyTorch (`ballnet.pt`), ONNX Runtime y TensorRT (motor FP16). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: 9,88 ms/fotograma en FP16 sobre RTX 3060 y 2,50 ms/fotograma en TensorRT FP16 sobre RTX A6000; el motor TensorRT se construye en 7 segundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| sportcv-ballnet | CNN de heatmap (BallNet), ancho 32, stride 4 | no disponible | Fotograma 1080p (1920x1088 tras padding) | 1,73 px de error mediano; 9,88 ms/frame FP16 en RTX 3060; 2,50 ms/frame TensorRT FP16 en A6000 | Apache-2.0 | Hugging Face y GitHub de CondadosAI |
-| WASB (Tarashima et al., BMVC 2023) | Baseline de deteccion y tracking de pelotas deportivas | no disponible | no disponible | 58,6 ms/frame segun la medicion del autor, 175% del presupuesto de 33,37 ms | no disponible | Paper publico en arXiv (2311.05237) |
-| Otros detectores de pelota genericos (por ejemplo, basados en YOLO) | Deteccion de objetos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| sportcv-ballnet | Detector de balón por heatmap | no disponible | no aplica | 1,73 px error mediano; 9,88 ms/fotograma (RTX 3060 FP16) | Apache 2.0 | Hugging Face |
+| WASB | Detector de balón (alternativa evaluada) | no disponible | no aplica | 58,6 ms/fotograma, 175% del presupuesto de 33,37 ms | no disponible | no disponible |
+| ballnet-hoop-v2 | Detector de balón de baloncesto (misma arquitectura) | no disponible | no aplica | 82,3% dentro de 8 px en 241 fotogramas reservados | Apache 2.0 | Hugging Face (mismo repo) |
 
-No se dispone de datos medidos de terceros alternativos en la informacion proporcionada; la unica comparacion cuantitativa documentada es contra WASB, el baseline que el modelo reemplaza.
+No se dispone de datos de otros modelos comparables de detección de balón en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sobreajuste deliberado a un unico partido: un balon, un conjunto de luces, una camara y una pista. El autor advierte explicitamente de que no es un detector generico de pelotas deportivas y de que cualquier otro metraje debe considerarse no medido hasta comprobarlo.
-- Exclusivo de pickleball: no se ha probado con ningun otro deporte.
-- El publico viste con colores similares a los del balon, lo que constituye un modo de fallo documentado en el DESIGN.md del proyecto.
-- El recorte de pista era incorrecto hasta que se corrigio, porque el balon vuela por encima de la pista; se documenta como modo de fallo conocido.
-- La cabeza siempre produce un pico, de modo que el umbral de confianza no es opcional; sin umbral, cualquier fotograma genera una deteccion espuria.
-- La tasa de deteccion bruta sobre todos los fotogramas es del 47%, un valor que el autor desaconseja interpretar como calidad del modelo porque los fotogramas sin pelota son mayoria.
-- No se ha publicado ningun motor TensorRT: construir uno propio obliga a asumir la dependencia de version y de arquitectura de GPU.
-- Licencia: los pesos y el codigo son Apache-2.0, pero el metraje de entrenamiento es CC BY 3.0 y exige atribucion a @pickleball4you en cualquier salida derivada, nombrando la licencia realmente concedida (YouTube concede 3.0, nunca 4.0).
-- Riesgo de alucinacion en el sentido clasico de modelos generativos: no aplica, pero si existe el riesgo equivalente de detecciones falsas con baja confianza si no se filtra por umbral.
-- Repositorio con 0 descargas y 0 likes y un tamano declarado de 0,0 GB en el momento de la consulta: disponibilidad y mantenimiento a largo plazo no contrastados.
+- Sobreajuste deliberado a un único partido, cámara, iluminación y pista: no es un detector general de balones deportivos y cualquier metraje distinto debe considerarse no medido hasta evaluarlo.
+- Solo se ha probado con pickleball; ningún otro deporte ha pasado por el modelo (la variante de baloncesto es un entrenamiento separado).
+- El público viste el color de la pelota y el recorte de pista fue incorrecto durante un tiempo porque la pelota vuela por encima de la pista; ambos son modos de fallo documentados en el DESIGN.md del proyecto.
+- La cabeza siempre produce un pico, por lo que el umbral de confianza no es opcional: `sp-detect` usa 0,35 y la distribución es claramente bimodal (p25 0,047, p75 0,89).
+- La variante de baloncesto devuelve candidatos, no el balón: el pico más fuerte de un fotograma individual falla con suficiente frecuencia como para que sea necesario un módulo posterior de selección de trayectoria.
+- La forma de la entrada está fijada a la cámara con la que se entrenó (1080p, 1920×1080 con padding a 1088).
+- La licencia Apache 2.0 permite uso comercial, pero el material de entrenamiento original tiene licencia CC BY 3.0 y requiere atribución al subidor en cualquier salida derivada.
+- Riesgo de alucinación en sentido estricto no aplica (no genera texto), pero sí existe riesgo de falsos positivos: el modelo puede marcar un pico con confianza baja en fotogramas sin balón.
+- No se documentan sesgos demográficos ni lingüísticos; el modelo no procesa lenguaje.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CondadosAI/sportcv-ballnet
-- Repositorio del proyecto sportcv: https://github.com/CondadosAI/sportcv
-- Hashes de pesos fijados: https://github.com/CondadosAI/sportcv/blob/main/src/sportcv/core/weights.py
-- Paper de referencia WASB (Tarashima et al., BMVC 2023): https://arxiv.org/abs/2311.05237
-- Metraje de entrenamiento (YouTube, CC BY 3.0): https://www.youtube.com/watch?v=T5rmWjvt8Os
-
-Nota: las busquedas web realizadas no devolvieron ningun resultado relacionado con este modelo. Los unicos resultados obtenidos tratan sobre el mecanismo H2Global y la sostenibilidad del hidrogeno, sin ninguna conexion con `sportcv-ballnet`, por lo que se omiten. Toda la informacion tecnica de esta ficha procede de la model card publicada en Hugging Face por el autor.
+- Hugging Face: https://huggingface.co/CondadosAI/sportcv-ballnet
+- Repositorio del proyecto: https://github.com/CondadosAI/sportcv
+- Vídeo de pickleball (CC BY 3.0): https://www.youtube.com/watch?v=T5rmWjvt8Os
+- Vídeo de baloncesto (CC BY 3.0): https://www.youtube.com/watch?v=D4XdbDp0vz0
+- Paper de referencia citado en los tags: arXiv:2311.05237

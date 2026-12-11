@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "rabitrabi/rabitrabi-Bilge-embedding-1B-GGUF",
+  "slug": "rabitrabi-rabitrabi-bilge-embedding-1b-gguf",
+  "author": "rabitrabi",
+  "url": "https://huggingface.co/rabitrabi/rabitrabi-Bilge-embedding-1B-GGUF",
+  "created_at": "2026-12-11T12:22:28.000Z",
+  "updated_at": "2026-12-11T12:25:33.000Z",
+  "license": "bilge-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "sentence-similarity",
+  "library": null,
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "embeddings",
+    "sentence-similarity",
+    "tr",
+    "en",
+    "base_model:BILGEM-AI/Bilge-embedding-1B",
+    "base_model:quantized:BILGEM-AI/Bilge-embedding-1B",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "feature-extraction"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1268058144,
+  "parameters_human": "1.27B",
+  "storage_bytes": 7789961472,
+  "storage_human": "7.8 GB",
+  "context_length": 131072,
+  "base_model": "BILGEM-AI/Bilge-embedding-1B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

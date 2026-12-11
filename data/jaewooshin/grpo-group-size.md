@@ -2,91 +2,88 @@
 
 ## Resumen
 
-`JaeWooShin/grpo-group-size` es una colección de checkpoints publicados como resultado de un estudio empírico sobre el tamano del grupo en GRPO (Group Relative Policy Optimization) aplicado a razonamiento matematico. El autor, JaeWooShin, parte de **Qwen3-4B-Base** y lo entrena con una variante de GRPO al estilo DAPO sobre la porcion en ingles, deduplicada y descontaminada de DAPO-Math-17k (14.410 problemas). No es un modelo pensado para uso general en produccion, sino un artefacto de investigacion reproducible: cada carpeta corresponde a una ejecucion concreta con una configuracion distinta de tamano de grupo (G) y de respuestas por actualizacion (K).
+GRPO group-size study es una colección de checkpoints publicada por JaeWooShin que documenta un estudio empírico sobre el tamaño de grupo en GRPO (Group Relative Policy Optimization), el algoritmo de aprendizaje por refuerzo con verificación (RLVR) empleado habitualmente para mejorar el razonamiento matemático en modelos de lenguaje. El modelo base sobre el que se entrena es Qwen3-4B-Base, un transformer denso de 4.000 millones de parámetros desarrollado por Alibaba Qwen, y todos los checkpoints se distribuyen bajo licencia Apache 2.0.
 
-El interes tecnico reside en la separacion explicita entre el grupo de G respuestas usado para calcular la linea base y el subconjunto de K respuestas sobre el que se computa la actualizacion. El estudio 1 fija 1.024 respuestas por actualizacion y varia K a G constante; el estudio 2 fija 64 preguntas por paso y varia G a tamano de actualizacion constante. Esto permite aislar el efecto del tamano de grupo del efecto del tamano de lote, una cuestion poco explorada en la literatura de RLVR.
+El problema que aborda no es tanto ofrecer un modelo final como aislar el efecto de dos hiperparámetros del algoritmo: el tamaño del grupo G sobre el que se calcula la línea base y el número de respuestas K sobre las que se computa la actualización. Para ello se separan explícitamente G y K, algo que las implementaciones estándar de GRPO mantienen acoplado, y se comparan configuraciones a igualdad de respuestas por actualización (estudio 1) o a igualdad de tamaño de actualización (estudio 2). El entrenamiento usa verl sobre la parte inglesa, deduplicada y descontaminada de DAPO-Math-17k (14.410 problemas).
 
-El repositorio ocupa 25 GB e incluye pesos en bf16, rollouts completos en JSONL comprimidos, metricas por paso, reevaluaciones y logs de TensorBoard. Los checkpoints FSDP completos (pesos, optimizador y estado del dataloader) se alojan en un bucket aparte para poder reanudar el entrenamiento con verl. La licencia es Apache 2.0, heredada del modelo base Qwen3-4B-Base.
+El resultado es un conjunto de pesos bf16 en formato transformers (safetensors) organizados por ejecución y paso global, con rollouts completos, métricas por paso y evaluaciones de validación sobre AIME24, AIME25, AMC23 y MATH-500. Es relevante ahora porque la comunidad de RLVR necesita evidencia reproducible sobre cómo afectan G y K al rendimiento, y este repositorio expone tanto los pesos como las trayectorias de entrenamiento para auditarlas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Base); ajuste fino con GRPO estilo DAPO |
-| Parametros totales | 4.000 millones (aproximado, segun el modelo base Qwen3-4B-Base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; entrenamiento con respuestas de hasta 8.192 tokens |
-| Tipos de cuantizacion | no disponible (los checkpoints se publican en bf16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible de forma explicita; los datos de entrenamiento son la parte en ingles de DAPO-Math-17k |
+| Arquitectura | Transformer denso (Qwen3-4B-Base), decodificador causal |
+| Parámetros totales | 4.000 millones (heredados del modelo base) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (las respuestas se generan hasta 8.192 tokens) |
+| Tipos de cuantización | no disponible (los checkpoints se publican en bf16) |
+| Idiomas soportados | no disponible (el entrenamiento usa DAPO-Math-17k en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16) en carpetas `merged/global_step_<N>/`; checkpoints FSDP completos en el bucket asociado |
+| Formato de pesos | safetensors (transformers, bf16); checkpoints FSDP completos en bucket aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Qwen3-4B-Base, un transformer decoder-only denso de 4.000 millones de parametros. El ajuste se realiza con **verl** usando una receta GRPO al estilo DAPO: perdida token-mean, clipping en 0,2 / 0,28, AdamW con learning rate 1e-6 y 10 pasos de calentamiento, 4 actualizaciones del optimizador por paso, sin termino KL, temperatura 1,0 y respuestas de hasta 8.192 tokens con la penalizacion suave de sobrelongitud de DAPO. El prompt es un unico turno de usuario en formato ChatML con la instruccion `Please reason step by step, and put your final answer within \boxed{}.`, y la generacion se detiene en `<|im_end|>`.
+Los checkpoints parten de Qwen3-4B-Base, un transformer denso de tipo decodificador causal con 4.000 millones de parámetros. Sobre esa base se aplica GRPO de estilo DAPO con verl, separando el grupo G de respuestas usado para la línea base del subconjunto K de respuestas empleado en la actualización. La receta concreta incluye pérdida token-mean, clipping 0.2/0.28, AdamW con tasa de aprendizaje 1e-6 y 10 pasos de warm-up, 4 actualizaciones de optimizador por paso, ausencia de término KL, temperatura 1.0 y respuestas de hasta 8.192 tokens con la penalización suave de sobrelongitud de DAPO.
 
-La innovacion metodologica es la separacion entre G (tamano del grupo sobre el que se calcula la linea base) y K (respuestas sobre las que se computa la actualizacion). El estudio 1 mantiene 1.024 respuestas por actualizacion y ajusta el numero de preguntas por paso como 1024 / K, comparando distintos K a G fijo. El estudio 2 mantiene 64 preguntas por paso y un tamano de actualizacion de 64 x K, comparando distintos G a tamano de actualizacion fijo. Los datos de entrenamiento son la porcion en ingles, deduplicada y descontaminada de DAPO-Math-17k, con 14.410 problemas. La validacion se hace sobre AIME24, AIME25, AMC23 y MATH-500.
+El dataset de entrenamiento es la parte inglesa, deduplicada y descontaminada de DAPO-Math-17k, con 14.410 problemas. El estudio se divide en dos experimentos: el primero fija 1.024 respuestas por actualización y compara K a G constante; el segundo fija 64 preguntas por paso y compara G a tamaño de actualización constante. La validación se realiza con 32 muestras por problema en AIME24, AIME25, AMC23 y MATH-500, y se publican los rollouts completos (prompt, respuesta, recompensa) por paso.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento paso a paso en dominios matematicos, con formato de respuesta final en `\boxed{}`.
-- Resolucion de problemas de competicion (AIME, AMC, MATH-500) como dominio principal de entrenamiento.
-- Generacion de cadenas de razonamiento largas, de hasta 8.192 tokens por respuesta.
-- Capacidades heredadas del modelo base Qwen3-4B-Base (generacion general de texto), aunque el ajuste con RLVR se centra en matematicas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso con herramientas.
-- No se documenta capacidad de vision ni audio.
-- Capacidades multilingues: no disponibles de forma explicita; el entrenamiento es solo en ingles.
+- Generación de texto y razonamiento matemático paso a paso, con formato de respuesta final dentro de `\boxed{}`.
+- Resolución de problemas de competición (AIME, AMC, MATH-500) mediante cadena de razonamiento extendida.
+- Generación de hasta 8.192 tokens por respuesta, adecuada para razonamientos largos.
+- Entrenamiento RLVR con recompensa verificable, orientado a mejorar la precisión matemática frente al modelo base.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso más allá de la cadena de pensamiento: no disponible.
+- Capacidades multilingües: no disponible; el entrenamiento es en inglés.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- **Investigacion sobre RLVR y GRPO**: reproducir el estudio variando G y K con los checkpoints y rollouts publicados, y analizar la relacion entre tamano de grupo, tamano de actualizacion y rendimiento en matematicas. Es el uso principal para el que se publica el repositorio.
-- **Analisis de curvas de aprendizaje**: los ficheros `metrics.jsonl`, `reeval/` y `tensorboard/` permiten estudiar la evolucion por paso y comparar configuraciones sin reentrenar.
-- **Auditoria de rollouts**: los `rollouts/steps_<a>-<b>.tar.gz` contienen prompt, respuesta, recompensa y un JSONL por paso, utiles para analizar modos de fallo, longitudes de respuesta y senales de recompensa.
-- **Punto de partida para ajuste posterior**: cargar un checkpoint `merged/global_step_<N>` con Transformers o vLLM y continuar el ajuste con otra receta o dominio, partiendo de un modelo ya alineado para razonamiento matematico.
-- **Evaluacion comparativa de checkpoints intermedios**: comparar el rendimiento en AIME24, AIME25, AMC23 y MATH-500 entre pasos y configuraciones para estudiar el efecto del tamano de grupo en la calidad final.
-- **Servicio de inferencia matematico a pequena escala**: desplegar un checkpoint con vLLM para resolver problemas matematicos con salida en `\boxed{}`, en un entorno controlado y con validacion humana, dado que el modelo no esta pensado para produccion general.
-- **Reproduccion de experimentos con verl**: reanudar el entrenamiento desde los checkpoints FSDP del bucket asociado, que incluyen pesos, optimizador y estado del dataloader particionado para 2 GPUs.
+- Investigación reproducible en RLVR: usar los checkpoints y rollouts para replicar el efecto de G y K en el rendimiento matemático, comparando métricas por paso con las publicadas en `results/metrics.jsonl`.
+- Ablación de hiperparámetros de GRPO: cargar distintas ejecuciones (`g8_k4_b64`, etc.) y medir cómo cambia la precisión en AIME24/AMC23 a igualdad de pasos de entrenamiento.
+- Fine-tuning continuado: los checkpoints FSDP del bucket permiten reanudar el entrenamiento con verl desde el último paso de cada ejecución.
+- Evaluación de descontaminación de datasets: los rollouts por paso permiten auditar qué problemas se resuelven y con qué recompensa, útil para detectar fugas de datos.
+- Servicio de razonamiento matemático en producción: desplegar un checkpoint concreto con vLLM para resolver problemas con formato ChatML y respuesta en `\boxed{}`.
+- Estudio de estabilidad del entrenamiento: analizar la curva de recompensa y la tasa de respuestas truncadas (penalización de sobrelongitud) a partir de los logs y métricas de TensorBoard.
+- Base para comparativas de algoritmos: usar Qwen3-4B-Base entrenado con esta receta como referencia frente a otras variantes de GRPO o DAPO.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que la validacion usa AIME24, AIME25, AMC23 y MATH-500, y que los resultados por paso estan en `results/reeval/` (32 muestras por problema) y `results/metrics.jsonl`, pero no se incluyen cifras numericas en el texto proporcionado.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que la validación usa AIME24, AIME25, AMC23 y MATH-500, y que los resultados están en `<run>/results/reeval/` y `val_generations/`, pero no se incluyen cifras numéricas en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 8 GB solo para pesos (4.000 millones de parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica, entre 10 y 16 GB segun longitud de contexto y tamano de lote.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 4-6 GB para pesos; en 4 bits, alrededor de 2,5-4 GB. No se publican variantes cuantizadas oficiales.
-- GPU recomendadas para inferencia: A100, H100 o L40S para despliegue con vLLM; RTX 4090 o RTX 3090 para uso individual en bf16 o cuantizado.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y RTX 3090 (24 GB) en bf16; en GPUs de 16 GB o menos requiere cuantizacion.
-- Opciones de despliegue: vLLM (documentado en la model card mediante `hf download` y servicio posterior), Transformers con `AutoModelForCausalLM` y `AutoTokenizer`, y cualquier runtime compatible con safetensors. No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Entrenamiento: los checkpoints FSDP estan particionados para 2 GPUs; el estudio se ejecuto con verl.
+- VRAM estimada para inferencia en bf16: aproximadamente 8 GB de pesos para un modelo de 4.000 millones de parámetros, más overhead de activaciones y caché KV para contextos de hasta 8.192 tokens; el total práctico ronda 10-14 GB según lote y longitud.
+- GPU recomendadas: A100 40/80 GB o H100 para entrenamiento y evaluación a gran escala; RTX 4090 (24 GB) o A6000 (48 GB) para inferencia y fine-tuning ligero.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) en bf16 con lotes pequeños, y en GPUs de 16 GB si se cuantiza (aunque el repositorio solo publica bf16).
+- Opciones de despliegue: transformers (carga por subcarpeta), vLLM (descarga previa del checkpoint con `hf download`), y reanudación de entrenamiento con verl usando los checkpoints FSDP del bucket.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio de entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JaeWooShin/grpo-group-size | 4.000 millones (aprox.) | no disponible (respuestas de 8.192 tokens) | Razonamiento matematico (DAPO-Math-17k, ingles) | Apache 2.0 | Hugging Face, checkpoints intermedios y rollouts |
-| Qwen/Qwen3-4B-Base | 4.000 millones (aprox.) | no disponible en la informacion proporcionada | Preentrenamiento general | Apache 2.0 | Hugging Face |
-| Modelos ajustados con GRPO/DAPO sobre Qwen3-4B | 4.000 millones (aprox.) | variable | Razonamiento matematico | variable | variable |
+| GRPO group-size study (Qwen3-4B-Base + GRPO) | 4.000 M | no disponible | RLVR matemático con estudio de G/K | Apache 2.0 | Hugging Face, 0 descargas |
+| Qwen3-4B-Base | 4.000 M | no disponible | Modelo base preentrenado | Apache 2.0 | Hugging Face |
+| Alternativas RLVR de 4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con alternativas concretas no esta disponible en la informacion proporcionada; el modelo base Qwen3-4B-Base es la referencia directa y el punto de partida del ajuste.
+No se dispone de datos de rendimiento comparables en la información proporcionada para establecer una comparativa cuantitativa con otros modelos de RLVR del mismo tamaño.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de investigacion, no un modelo de produccion: no hay garantias de calidad fuera del dominio matematico ni de estabilidad entre checkpoints.
-- Entrenado exclusivamente con la parte en ingles de DAPO-Math-17k; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente.
-- Riesgo de alucinacion en problemas fuera de distribucion o cuando la cadena de razonamiento excede los 8.192 tokens.
-- Sesgos no evaluados: la model card no documenta analisis de sesgos, toxicidad ni robustez.
-- La receta no incluye termino KL, lo que puede favorecer deriva respecto al modelo base en dominios no matematicos.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene validar cualquier despliegue en produccion.
-- Los checkpoints publicados son intermedios (cada 50 pasos, en pasos reevaluados y en el ultimo paso); no todos los pasos estan disponibles como modelo `merged`.
-- El repositorio ocupa 25 GB; los checkpoints FSDP completos estan en un bucket aparte y requieren descarga adicional.
-- No se documentan variantes cuantizadas oficiales; cualquier cuantizacion es responsabilidad del usuario.
+- Es un artefacto de investigación, no un modelo listo para producción: 0 descargas y 2 likes en el momento de la consulta.
+- El entrenamiento se limita a matemáticas en inglés sobre DAPO-Math-17k; el rendimiento fuera de ese dominio no está caracterizado.
+- No hay datos publicados de sesgos, alucinación o robustez; el modelo base Qwen3-4B-Base puede arrastrar los sesgos de su preentrenamiento.
+- El formato de prompt es rígido (un turno de usuario en ChatML con la instrucción de razonar paso a paso y responder en `\boxed{}`); usos fuera de ese formato pueden degradar la calidad.
+- El repositorio ocupa 250,8 GB, lo que implica costes de descarga y almacenamiento considerables; conviene descargar solo las subcarpetas necesarias.
+- Los checkpoints FSDP están particionados para 2 GPUs, lo que condiciona la reanudación del entrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; verificar la licencia del modelo base y del dataset DAPO-Math-17k antes de un despliegue comercial.
+- No se han publicado resultados de benchmarks en la información disponible, por lo que no es posible validar la mejora frente al modelo base sin ejecutar las evaluaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/JaeWooShin/grpo-group-size
 - Bucket de checkpoints FSDP: https://huggingface.co/buckets/JaeWooShin/grpo-group-size-checkpoints
-- Modelo base Qwen3-4B-Base: https://huggingface.co/Qwen/Qwen3-4B-Base
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
 - Repositorio de verl: https://github.com/verl-project/verl

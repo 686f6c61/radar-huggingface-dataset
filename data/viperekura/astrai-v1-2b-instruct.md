@@ -2,95 +2,93 @@
 
 ## Resumen
 
-AstrAI-V1-2B-Instruct es un modelo de lenguaje de 1.997 millones de parámetros (aproximadamente 2B) especializado en instrucciones y conversación, desarrollado por el usuario ViperEkura bajo el nombre de proyecto AstrAI. Está diseñado para tareas de generación de texto en inglés y chino, y se distribuye en formato safetensors con pesos en BF16. El modelo se presenta como cargado de forma nativa con el framework AstrAI, un repositorio propio del autor alojado en GitHub.
+AstrAI-V1-2B-Instruct es un modelo de lenguaje de 1.997 millones de parámetros (aproximadamente 2B) desarrollado por ViperEkura, diseñado para generación de texto conversacional e instrucciones en inglés y chino. Se distribuye con pesos en formato safetensors y está pensado para cargarse mediante el framework nativo AstrAI del mismo autor, disponible en su repositorio de GitHub. El modelo incorpora dos modos de operación diferenciados: un modo de razonamiento opcional activable por turno y un modo de llamada a funciones con formato propio de herramientas.
 
-La relevancia de este modelo radica en su tamaño contenido (2B), que lo sitúa en la categoría de modelos pequeños aptos para despliegue en hardware de consumo, y en unos resultados de benchmarks que, sin ser punteros, muestran un rendimiento funcional en tareas de código (HumanEval 51,22% pass@1) y matemáticas (GSM8K 53,30%). Su contexto y vocabulario (131.072 tokens de vocabulario) sugieren un tokenizador amplio orientado a cubrir inglés y chino.
+La arquitectura es un transformer decoder-only de 24 capas con atención por grupos (GQA) de 16 cabezas de consulta y 4 de clave/valor, dimensión oculta de 2048 y FFN de 8192, con un vocabulario de 131.072 tokens. Soporta una ventana de contexto nativa de 16K tokens, con RoPE extendido hasta 32K según la model card. Su relevancia radica en ofrecer capacidades de razonamiento y tool calling en un tamaño compacto, aunque sus resultados en benchmarks públicos son moderados y la información sobre entrenamiento y licencia es escasa.
 
-No obstante, la información pública es escasa: no se especifica la longitud de contexto, la licencia, ni los detalles del dataset de entrenamiento. La model card se limita a una tabla de arquitectura y una tabla de evaluación, sin documentar el proceso de alineación (RLHF/DPO) ni las capacidades de tool calling o agentes. Esta ficha refleja exclusivamente los datos disponibles y marca como "no disponible" todo aquello que el autor no ha publicado.
+El modelo se publicó en octubre de 2026 y se actualizó en diciembre del mismo año, acumulando 214 descargas y 1 like en Hugging Face. La licencia no está especificada en la información disponible, lo que supone una limitación importante para su adopción en producción comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con GQA (16 cabezas Q / 4 KV) |
-| Parametros totales | 1.996.589.056 (1.997B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16; no se documentan GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en, zh |
-| Licencia | no disponible |
+| Arquitectura | Transformer decoder-only con GQA |
+| Parametros totales | 1.996.589.056 (aproximadamente 2B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 16K nativo (RoPE hasta 32K) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | No disponible |
 | Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 24 capas, con dimensión oculta de 2048 y dimensión de feed-forward de 8192. Emplea atención con query agrupada (GQA) con 16 cabezas de query y 4 cabezas de clave/valor, lo que reduce el coste de memoria del KV cache frente a atención multi-cabeza completa. El vocabulario es de 131.072 tokens y los pesos se distribuyen en BF16. El tamaño del repositorio (4,0 GB) es coherente con un modelo de ~2B parámetros en BF16.
+El modelo sigue una arquitectura transformer decoder-only con 24 capas, dimensión oculta de 2048, FFN de 8192 y atención por grupos con 16 cabezas de consulta y 4 de clave/valor. El vocabulario es de 131.072 tokens y los pesos se distribuyen en BF16. La ventana de contexto nativa es de 16K tokens, con RoPE configurado hasta 32K.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. Tampoco se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.). El autor menciona que el modelo se carga con el framework nativo AstrAI, pero no se detalla en qué consiste dicho framework ni qué aporta sobre una carga estándar con transformers.
+La model card no especifica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. La innovación técnica destacable es la plantilla de chat, que soporta dos conmutadores ortogonales: `enable_thinking` para activar o desactivar el razonamiento por turno mediante etiquetas think, y `tools` para habilitar el formato de llamada a funciones con etiquetas tool_call y tool_response. El modelo requiere el framework AstrAI para su carga nativa.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Respuesta a instrucciones (modelo etiquetado como instruct), con resultados medidos en IFEval (53,42% strict prompt, 65,35% strict instruction).
-- Generación de código: HumanEval con 51,22% pass@1 en decodificación greedy.
-- Razonamiento matemático básico: GSM8K con 53,30% en extracción estricta a 5-shot.
-- Comprensión lectora y sentido común: HellaSwag 43,28% de accuracy (56,12% normalizada).
-- Soporte de tool calling / function calling: no disponible en la información publicada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información publicada.
-- Capacidades multimodales (visión, audio): no disponibles; el pipeline es text-generation.
+- Generación de texto conversacional e instrucciones en inglés y chino.
+- Razonamiento opcional por turno mediante etiquetas think, activable con el conmutador `enable_thinking`.
+- Llamada a funciones y tool calling mediante el conmutador `tools`, con formato de etiquetas tool_call y tool_response.
+- Razonamiento matemático básico (GSM8K con 37,23 en modo no thinking y 45,87 en modo thinking).
+- Generación de código (HumanEval con 46,95 pass@1 en modo greedy).
+- Seguimiento de instrucciones (IFEval con 50,09 estricto y 52,87 laxo en prompt).
+- Capacidad de recuperación en contexto largo (NIAH con resultados variables entre 70 y 100 según longitud).
+- Soporte multilingüe limitado a inglés y chino.
 
 ## Casos de uso
 
-- Asistente conversacional ligero en inglés o chino: el modelo puede gestionar diálogos multi-turno en entornos con recursos limitados, aunque la longitud de contexto no está documentada y conviene validar el comportamiento en conversaciones largas antes de producción.
-- Generación de código en entornos de desarrollo: con un 51,22% de pass@1 en HumanEval, es adecuado para autocompletado y sugerencias de funciones en editores, no para sustituir a modelos mayores en tareas complejas de ingeniería.
-- Resolución de problemas matemáticos de nivel escolar: el 53,30% en GSM8K lo hace útil para tutores automáticos o verificación de ejercicios de primaria y secundaria, con revisión humana de los resultados.
-- Clasificación y extracción de información en corpus bilingües inglés-chino: su vocabulario de 131.072 tokens y su entrenamiento en ambos idiomas permiten tareas de etiquetado y resumen en documentos mixtos.
-- Despliegue en edge o en hardware de consumo: con ~2B parámetros en BF16, puede ejecutarse en GPUs de gama media o incluso en CPU con cuantización, lo que lo hace apto para prototipos locales y entornos sin acceso a la nube.
-- Generación de respuestas en chatbots de bajo coste: su tamaño reducido permite servir múltiples instancias concurrentes en una sola GPU, útil para demos y pruebas de concepto.
-- Filtrado y moderación de contenido bilingüe: puede emplearse como clasificador de texto en pipelines de preprocesado, siempre que se valide su sesgo y tasa de alucinación.
+- Asistentes conversacionales bilingües inglés-chino: el modelo puede gestionar diálogos multi-turno con 16K tokens de contexto, adecuado para aplicaciones de atención al cliente en ambos idiomas.
+- Agentes con tool calling: gracias al soporte de etiquetas tool_call y tool_response, puede integrarse en pipelines de agentes que necesiten invocar APIs o funciones externas de forma estructurada.
+- Razonamiento paso a paso bajo demanda: el conmutador `enable_thinking` permite activar el modo de razonamiento solo en consultas complejas, optimizando coste computacional en consultas simples.
+- Generación de código asistida: con 46,95 pass@1 en HumanEval, puede emplearse como asistente de autocompletado o generación de fragmentos de código en entornos de desarrollo, aunque con limitaciones en tareas complejas.
+- Procesamiento de documentos largos: la ventana de 16K tokens permite resumir o extraer información de documentos de extensión media, con rendimiento decreciente a partir de 8K según NIAH.
+- Prototipado e investigación: su tamaño de 2B y formato safetensors facilitan experimentación en entornos con recursos limitados, así como estudios sobre modos de razonamiento y tool calling en modelos pequeños.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | AstrAI-V1-2B-Instruct |
-|---|---|---|
-| MMLU | 5-shot accuracy | 37,91 |
-| HellaSwag | Accuracy / Normalized accuracy | 43,28 / 56,12 |
-| IFEval | Strict prompt / instruction | 53,42 / 65,35 |
-| IFEval | Loose prompt / instruction | 55,08 / 67,63 |
-| HumanEval | Greedy pass@1 | 51,22 |
-| GSM8K | 5-shot strict / flexible answer extraction | 53,30 / 53,22 |
+| Benchmark | Métrica | Non-Thinking | Thinking |
+|---|---|---:|---:|
+| MMLU | 5-shot accuracy (raw) | 41,62 | — |
+| GSM8K | 0-shot chat (flexible extract) | 37,23 | 45,87 |
+| IFEval | Strict prompt / instruction | 50,09 / 61,51 | — |
+| IFEval | Loose prompt / instruction | 52,87 / 64,27 | — |
+| HumanEval | Greedy pass@1 (chat) | 46,95 | — |
+| NIAH | 2K / 4K / 8K / 12K / 16K | 100 / 90 / 100 / 70 / 70 | — |
 
-Los datos proceden de la model card del autor. IFEval usa el verificador oficial; HumanEval y GSM8K emplean prompts de chat con decodificación greedy; HumanEval ejecuta una completion por tarea y GSM8K usa cinco ejemplos resueltos. No se han publicado comparaciones con otros modelos en la información disponible.
+Los resultados corresponden a la model card del autor. IFEval usa el verificador oficial; HumanEval y GSM8K usan prompts de chat con decodificación greedy, y HumanEval ejecuta una completación por tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 4 GB solo para pesos, más el KV cache y activaciones; en la práctica, entre 5 y 6 GB para secuencias moderadas.
-- VRAM estimada en cuantización de 8 bits: alrededor de 2,5-3 GB; en 4 bits, alrededor de 1,5-2 GB (estimaciones teóricas, no verificadas por el autor).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más en BF16; en 4 bits podría caber en GPUs de 4 GB.
-- Opciones de despliegue: el autor menciona el framework nativo AstrAI; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI. Al ser safetensors con arquitectura transformer estándar, es probable que requiera conversión a GGUF para llama.cpp, pero esto no está confirmado.
-- Latencia y throughput: no disponibles en la información publicada.
+- VRAM estimada para inferencia en BF16: aproximadamente 4 GB solo para pesos, más overhead de activaciones y caché KV, lo que sitúa el requisito práctico en torno a 6-8 GB.
+- En cuantización de 8 bits: aproximadamente 2 GB de pesos; en 4 bits: aproximadamente 1 GB, aunque los tipos de cuantización no están documentados por el autor.
+- GPU recomendadas: cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4080 y RTX 4090. Para despliegue en servidor, A100 o H100 son sobredimensionadas para este tamaño.
+- Opciones de despliegue: el modelo requiere el framework nativo AstrAI según la model card; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Idiomas | Disponibilidad |
-|---|---|---|---|---|---|
-| AstrAI-V1-2B-Instruct | 1,997B | no disponible | no disponible | en, zh | Hugging Face (safetensors) |
-| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 | multilingüe | Hugging Face, GGUF, vLLM |
-| Gemma-2-2B-it | 2,6B | 8.192 tokens | Gemma Terms | multilingüe | Hugging Face, GGUF |
-| SmolLM2-1.7B-Instruct | 1,7B | 8.192 tokens | Apache 2.0 | en (principalmente) | Hugging Face, GGUF |
+| Modelo | Parámetros | Contexto | Licencia | Idiomas | Formato |
+|---|---:|---|---|---|---|
+| AstrAI-V1-2B-Instruct | 2B | 16K | No disponible | en, zh | safetensors |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32K | Apache 2.0 | multilingüe | safetensors, GGUF |
+| Llama-3.2-1B-Instruct | 1,2B | 128K | Llama 3.2 Community | multilingüe | safetensors, GGUF |
+| Gemma-2-2B-it | 2,6B | 8K | Gemma Terms | multilingüe | safetensors, GGUF |
 
-La comparación se limita a parámetros, contexto y licencia, ya que no se dispone de resultados de benchmarks de AstrAI en las mismas condiciones que los modelos alternativos. Los tres modelos de referencia cuentan con licencias explícitas y documentación de contexto, ausentes en AstrAI-V1-2B-Instruct.
+La comparativa se basa en datos públicos de los modelos alternativos; los resultados de benchmarks de AstrAI no son directamente comparables con los de estos modelos sin una evaluación homogénea. AstrAI destaca por su soporte nativo de tool calling y modo thinking, pero carece de licencia declarada y de ecosistema de despliegue amplio.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede determinar si el uso comercial está permitido; es un riesgo legal para producción.
-- Longitud de contexto no documentada: no se puede planificar el despliegue en tareas que requieran ventanas largas sin validación empírica.
-- Sesgos conocidos: no documentados por el autor; al entrenarse en inglés y chino, es probable que herede sesgos de los corpus utilizados, pero no hay información al respecto.
-- Riesgo de alucinación: no cuantificado; los resultados de MMLU (37,91%) sugieren un conocimiento factual limitado, lo que aumenta el riesgo en tareas de recuperación de hechos.
-- Limitaciones de idioma: solo se declaran inglés y chino; no hay soporte documentado para castellano ni otras lenguas.
-- Ausencia de documentación sobre alineación: no se especifica si se aplicó RLHF o DPO, lo que dificulta evaluar la robustez frente a prompts adversarios.
-- Framework propietario: la dependencia del framework AstrAI, sin documentación pública detallada, puede complicar la integración con herramientas estándar del ecosistema.
-- Sin datos de tool calling ni agentes: no se puede asumir soporte para function calling en pipelines de producción.
+- Licencia no especificada: no se puede garantizar el uso comercial sin contactar con el autor.
+- Idiomas limitados a inglés y chino; no hay soporte documentado para castellano.
+- Resultados moderados en benchmarks: MMLU de 41,62 y HumanEval de 46,95 indican capacidad limitada en conocimiento general y código.
+- Rendimiento en contexto largo decreciente: NIAH baja a 70 en 12K y 16K tokens, lo que limita la fiabilidad en documentos extensos.
+- Riesgo de alucinación inherente a modelos de 2B sin datos publicados sobre alineación o mitigación.
+- Dependencia del framework AstrAI: no se documenta compatibilidad con herramientas estándar de despliegue, lo que dificulta la integración en producción.
+- Sin información sobre sesgos, dataset de entrenamiento ni procesos de RLHF/DPO.
+- Fecha de creación futura (2026) en los metadatos, lo que puede indicar inconsistencias en la publicación.
 
 ## Enlaces
 

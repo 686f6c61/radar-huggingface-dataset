@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Kroma-Quantizations es un repositorio de cuantizaciones del modelo Kroma v0.2, un ajuste fino completo (*full fine-tune*) del checkpoint Krea 2 orientado a generacion de imagenes a partir de texto. Lo publica el usuario Clybius (Cole O., investigador en dinamicas de entrenamiento e inferencia) y su proposito es distribuir los pesos de Kroma v0.2 en distintos formatos cuantizados compatibles con ComfyUI, de modo que puedan ejecutarse en hardware mas modesto que el que exigiria el checkpoint completo.
+Kroma-Quantizations es un repositorio de cuantizaciones en formato ComfyUI del modelo Kroma v0.2, un fine-tune completo de Krea 2 desarrollado por Lodestone-Rock y distribuido por el usuario Clybius. Kroma v0.2 se obtiene mediante fine-tuning completo continuado del checkpoint K2 (Krea 2) que sirvió de base a Kroma v0.1, sin la compresión LoRA de rango 256 empleada en aquella primera versión, y posteriormente se le integra el delta de Krea 2 Turbo como un LoRA de rango 512. El resultado es un modelo de difusión texto-a-imagen optimizado para muestreo con pocos pasos.
 
-El modelo subyacente, Kroma, lo desarrolla Lodestone-Rock a partir de Krea 2. La version v0.2 se obtuvo continuando el entrenamiento completo sobre el checkpoint K2 que hay detras de Kroma v0.1, sin la compresion mediante delta LoRA de rango 256 que se uso en v0.1, y fusionando despues el delta del checkpoint "Turbo" de Krea 2 como un LoRA de rango 512. Esto permite muestrear con ajustes Turbo (pocos pasos, CFG bajo).
+El repositorio no contiene pesos en precisión completa, sino ficheros `.safetensors` cuantizados en distintos formatos compatibles con ComfyUI, con un tamaño total de 57,6 GB. El modelo requiere el text encoder de Krea 2 (una pila Qwen3-VL de 12 capas) y el VAE de Krea 2 como componentes separados, ambos cargados desde ComfyUI con el tipo `krea2`. No es necesario descargar un checkpoint base adicional: el modelo de difusión es el que contiene este repositorio.
 
-Este repositorio es relevante porque desacopla el modelo de difusion del resto de componentes: no requiere un checkpoint base separado, pero si el text encoder (Qwen3-VL de 12 capas) y el VAE de Krea 2. El tamano del repositorio es de 13,5 GB e incluye varios ficheros en formatos ComfyUI. La licencia de los pesos derivados es MIT, pero los pesos base de Krea 2 siguen sujetos a su propia licencia de comunidad.
+La relevancia actual del repositorio reside en que facilita el despliegue de un fine-tune de Krea 2 en entornos ComfyUI de consumo mediante cuantizaciones, con ajustes de muestreo específicos (8-12 pasos, CFG 1,0-1,5, shift 1,15) derivados de la destilación Turbo. La licencia del modelo base es la Krea 2 Community License, mientras que la model card declara MIT para el fine-tune, sin que ello otorgue derechos sobre los pesos base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion para texto-a-imagen; el autor no detalla el tipo de backbone) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se describe como MoE) |
-| Longitud de contexto | no aplica (modelo de difusion texto-a-imagen; no hay ventana de contexto de tokens de texto autoregresiva) |
-| Tipos de cuantizacion | formatos ComfyUI en .safetensors; la cobertura de la comunidad menciona cuantizaciones INT8, pero la lista completa no se detalla en la informacion disponible |
-| Idiomas soportados | no disponible; el text encoder asociado es Qwen3-VL (multilingue), pero la model card no especifica idiomas soportados para los prompts |
-| Licencia | el model card indica MIT para el fine-tune; los metadatos de Hugging Face indican `krea-2-community-license`. Los pesos base de Krea 2 se rigen por su propia licencia |
-| Formato de pesos | safetensors (.safetensors), en formatos de cuantizacion para ComfyUI |
+| Arquitectura | Modelo de difusión texto-a-imagen (fine-tune de Krea 2); detalles de arquitectura no disponibles |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Formatos ComfyUI en `.safetensors` (variantes no detalladas en la model card); se menciona `kroma-v0.2-turbo.safetensors` |
+| Idiomas soportados | no disponible |
+| Licencia | Krea 2 Community License (`krea-2-community-license`); la model card declara MIT para el fine-tune, sin derechos sobre los pesos base |
+| Formato de pesos | safetensors (cuantizados para ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del backbone de difusion (no se confirma si es un transformer de difusion, un UNet u otra topologia). Si se detalla la cadena de componentes que exige la inferencia en ComfyUI: el modelo de difusion (este repositorio), un text encoder basado en un stack Qwen3-VL de 12 capas cargado con el tipo `krea2`, y el VAE propio de Krea 2. El modelo de difusion puede cargarse directamente sin un checkpoint base adicional.
+Kroma v0.2 es un fine-tune completo de Krea 2. Según la sección de procedencia de la model card, se generó mediante fine-tuning completo continuado del checkpoint K2 detrás de Kroma v0.1, esta vez sin la compresión del delta LoRA de rango 256 que se usó en la release v0.1. Posteriormente se integró el delta de Krea 2 Turbo como un LoRA de rango 512, lo que permite muestrear con ajustes Turbo de pocos pasos.
 
-En cuanto al entrenamiento, Kroma v0.2 se produjo mediante ajuste fino completo y continuado del checkpoint K2 que hay detras de Kroma v0.1, prescindiendo de la compresion de delta LoRA de rango 256 empleada en la version v0.1. Posteriormente se fusiono el delta del checkpoint "Turbo" de Krea 2 como un LoRA de rango 512, lo que habilita el muestreo con ajustes Turbo. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El pipeline es de difusión texto-a-imagen y depende de dos componentes externos: el text encoder de Krea 2, que la model card describe como una pila Qwen3-VL de 12 capas, y el VAE de Krea 2. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La innovación técnica destacable es la fusión del delta Turbo como LoRA de rango 512, que habilita la generación en 8-12 pasos con CFG bajo (1,0-1,5) y shift 1,15.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (pipeline declarado: text-to-image).
-- Muestreo en pocos pasos gracias a la fusion del delta Turbo de Krea 2 (configuracion recomendada de 8 a 12 pasos).
-- Ejecucion integrada en ComfyUI con soporte nativo de Krea 2, mediante una cadena minima de nodos.
-- Compatibilidad con el text encoder Qwen3-VL de 12 capas (tipo `krea2`) y el VAE de Krea 2.
-- Distribucion en multiples formatos de cuantizacion, lo que permite elegir el equilibrio entre fidelidad y consumo de recursos.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo "thinking".
+- Generación de imágenes a partir de prompts de texto (text-to-image) mediante difusión.
+- Muestreo acelerado con ajustes Turbo: 8-12 pasos, CFG 1,0-1,5, shift 1,15.
+- Integración nativa con ComfyUI mediante los nodos Load Diffusion Model, Load CLIP (tipo `krea2`), Load VAE, KSampler y VAE Decode.
+- Uso del text encoder Qwen3-VL de 12 capas propio de Krea 2.
+- Distribución en múltiples cuantizaciones `.safetensors` para adaptarse a distintos presupuestos de VRAM.
+- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
+- Soporte de agentes y razonamiento multi-paso: no aplica.
+- Capacidades multilingües: no disponible.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Generacion de imagenes en ComfyUI: el modelo se carga directamente como diffusion model y se muestrea con 8-12 pasos y CFG 1,0-1,5, lo que permite obtener resultados rapidos sin el coste de un muestreo completo de muchos pasos.
-- Produccion por lotes de recursos graficos: para pipelines que generan ilustraciones, conceptos o material de marketing de forma masiva, las cuantizaciones reducen el coste por imagen y facilitan el despliegue en nodos con GPU de gama media.
-- Prototipado rapido de estilos: al ser un fine-tune completo (no un LoRA), captura mejor la distribucion del estilo objetivo de Kroma, util para explorar direcciones artisticas antes de invertir en entrenamientos propios.
-- Iteracion sobre prompts en diseno: la combinacion de pocos pasos y CFG bajo permite ciclos de prueba cortos en los que el disenador ajusta el prompt y ve el resultado en segundos.
-- Integracion en herramientas creativas basadas en ComfyUI: al distribuirse en formatos nativos de ComfyUI, encaja en flujos existentes que ya usan el text encoder y el VAE de Krea 2.
-- Demostraciones y evaluacion de cuantizaciones: el repositorio agrupa varias precisiones, lo que permite comparar fidelidad frente a consumo dentro del mismo flujo de trabajo.
-- Investigacion sobre fusion de deltas: el modelo ilustra la fusion de un delta Turbo como LoRA de rango 512, util como referencia para experimentos de merging de checkpoints.
+- Prototipado rápido de imágenes en ComfyUI: cargar `kroma-v0.2-turbo.safetensors` como diffusion model, el text encoder `krea2` y el VAE de Krea 2, y generar con 8-12 pasos para iterar conceptos visuales con baja latencia.
+- Generación de ilustraciones para blogs y documentación técnica: el fine-tune de Krea 2 permite producir imágenes coherentes con el prompt usando los ajustes Turbo, adecuado para contenido editorial que requiere muchas variaciones.
+- Creación de assets para videojuegos o interfaces: con CFG bajo y shift 1,15 se obtienen resultados estables en pocos pasos, útil para generar iconos, fondos y sprites de forma iterativa.
+- Exploración artística y estilística: al ser un fine-tune completo sobre Krea 2, permite experimentar con estilos derivados del ajuste sin necesidad de LoRAs adicionales.
+- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones en formato ComfyUI reducen el peso del modelo frente a la precisión completa, facilitando su ejecución en hardware limitado.
+- Automatización de pipelines de generación por lotes: la combinación de pocos pasos y CFG bajo reduce el coste computacional por imagen, lo que permite procesar lotes grandes en producción.
+- Evaluación comparativa de fine-tunes de Krea 2: el repositorio sirve como referencia para comparar Kroma v0.2 frente al modelo base en tareas de fidelidad al prompt y estética.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 13,5 GB, pero contiene varios ficheros en distintos formatos de cuantizacion, por lo que el peso individual de cada fichero es menor que esa cifra total.
-- La VRAM necesaria depende de la cuantizacion elegida, del text encoder (stack Qwen3-VL de 12 capas) y del VAE. No se proporciona una cifra de VRAM concreta en la informacion disponible.
-- Como estimacion orientativa basada en el tamano del repositorio, las cuantizaciones mas agresivas (por ejemplo INT8 u otras bajas precisiones) podrian caber en GPUs de consumo con 16-24 GB (serie RTX 4080/4090), siempre que el text encoder y el VAE se gestionen con cuidado; esta estimacion no esta confirmada por el autor.
-- Opciones de despliegue: ComfyUI es el entorno documentado explicitamente. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje y no a este tipo de modelo de difusion.
-- No se publican datos de latencia ni de throughput en la informacion disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 57,6 GB en total, pero cada cuantización individual tendrá un tamaño menor no detallado en la model card.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; depende del tamaño de la cuantización elegida, que la model card no especifica.
+- Opciones de despliegue: ComfyUI con soporte nativo de Krea 2 (última versión master), text encoder Qwen3-VL de 12 capas y VAE de Krea 2.
+- Latencia y throughput estimados: no disponibles; el muestreo Turbo de 8-12 pasos reduce el número de evaluaciones del modelo frente a configuraciones estándar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Relacion | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Clybius/Kroma-Quantizations | Cuantizaciones de Kroma v0.2 | no disponible | no aplica | MIT segun model card; metadatos HF: krea-2-community-license | Hugging Face (Clybius) |
-| Kroma v0.2 (lodestones/Kroma) | Modelo original, sin cuantizar | no disponible | no aplica | no disponible en la informacion proporcionada | Hugging Face (lodestones) |
-| Krea 2 (Krea/Krea-2) | Modelo base | no disponible | no aplica | krea-2-community-license | Hugging Face (Krea) |
-| lodestones/Chroma | Modelo relacionado del mismo autor de Kroma | no disponible | no aplica | no disponible | Hugging Face (lodestones) |
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Kroma v0.2 (este repo) | Fine-tune completo de Krea 2, cuantizado para ComfyUI | no disponible | Krea 2 Community License (fine-tune declarado MIT) | Hugging Face, ComfyUI |
+| Krea 2 (base) | Modelo de difusión texto-a-imagen | no disponible | Krea 2 Community License | Hugging Face |
+| Kroma v0.1 | Fine-tune de Krea 2 con delta LoRA de rango 256 | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos en la informacion disponible; los sesgos vendrian heredados del dataset de entrenamiento de Krea 2 y del propio fine-tune, que no se detalla.
-- Riesgo de alucinacion visual y de incoherencias en el resultado inherente a los modelos de difusion; no se aportan tasas ni evaluaciones.
-- La model card advierte de que si la salida no es correcta hay que confirmar que el text encoder se carga con el tipo `krea2` (stack Qwen3-VL de 12 capas) y que se usa una version reciente de ComfyUI.
-- Los ajustes de muestreo deben respetarse (8-12 pasos, CFG 1,0-1,5, shift 1,15), ya que son aquellos para los que se destilo el checkpoint Turbo; usar otros valores puede degradar el resultado.
-- Discrepancia de licencia: el model card del repositorio declara MIT, mientras que los metadatos de Hugging Face indican `krea-2-community-license`. Ademas, el propio autor aclara que el fine-tune no concede derechos sobre los pesos base de Krea 2. Es imprescindible revisar la licencia de Krea 2 antes de cualquier uso comercial.
-- El repositorio no incluye el text encoder ni el VAE, que deben descargarse por separado para poder ejecutar el modelo.
-- No se especifican idiomas soportados ni limitaciones de contexto, por lo que no puede garantizarse un comportamiento uniforme en todos los idiomas de prompt.
+- La licencia del modelo base es la Krea 2 Community License, que impone sus propias restricciones; el fine-tune no otorga derechos sobre los pesos base de Krea 2.
+- La model card declara MIT para el fine-tune, pero esa declaración no sustituye ni amplía los términos de la licencia de Krea 2.
+- Requiere una versión reciente de ComfyUI con soporte nativo de Krea 2; versiones antiguas pueden producir resultados incorrectos.
+- Es imprescindible cargar el text encoder con tipo `krea2` (pila Qwen3-VL de 12 capas); un tipo incorrecto degrada la calidad de salida.
+- Los ajustes de muestreo Turbo (8-12 pasos, CFG 1,0-1,5, shift 1,15) están destilados y deben respetarse para obtener los mejores resultados.
+- No se detallan sesgos conocidos, riesgo de alucinación visual ni limitaciones idiomáticas en la información disponible.
+- El repositorio no incluye el text encoder ni el VAE; deben descargarse por separado.
+- No se especifican los formatos de cuantización concretos ni sus tamaños individuales, lo que dificulta planificar el uso de VRAM.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/Clybius/Kroma-Quantizations
-- Modelo Kroma original (Lodestone-Rock): https://huggingface.co/lodestones/Kroma
+- Repositorio Hugging Face: https://huggingface.co/Clybius/Kroma-Quantizations
+- Modelo Kroma original: https://huggingface.co/lodestones/Kroma
 - Modelo base Krea 2: https://huggingface.co/Krea/Krea-2
-- Perfil de Clybius en Hugging Face: https://huggingface.co/Clybius/models
-- Cuantizaciones Chroma-GGUF (related, mismo autor): https://huggingface.co/Clybius/Chroma-GGUF
-- Cobertura en ComfyUI Wiki sobre Kroma v0.2: https://comfyui-wiki.com/en/news/2026-08-09-kroma-v0-2
-- Perfil de Clybius en GitHub: https://github.com/Clybius
-- Ficha de Chroma-GGUF en AIBase (referencia): https://model.aibase.com/models/details/1915687235313418241
+- ComfyUI: no disponible en la información proporcionada

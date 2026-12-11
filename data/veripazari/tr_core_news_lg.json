@@ -1,0 +1,105 @@
+{
+  "schema": 2,
+  "id": "veripazari/tr_core_news_lg",
+  "slug": "veripazari-tr_core_news_lg",
+  "author": "veripazari",
+  "url": "https://huggingface.co/veripazari/tr_core_news_lg",
+  "created_at": "2026-12-11T08:45:15.000Z",
+  "updated_at": "2026-12-11T08:45:16.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "spacy",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "spacy",
+    "token-classification",
+    "tr",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 667064973,
+  "storage_human": "667 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "NER",
+      "dataset": null,
+      "metric": "NER Precision",
+      "value": 0.8953552753
+    },
+    {
+      "task": "NER",
+      "dataset": null,
+      "metric": "NER Recall",
+      "value": 0.8828096567
+    },
+    {
+      "task": "NER",
+      "dataset": null,
+      "metric": "NER F Score",
+      "value": 0.889038209
+    },
+    {
+      "task": "TAG",
+      "dataset": null,
+      "metric": "TAG (XPOS) Accuracy",
+      "value": 0.9119084416
+    },
+    {
+      "task": "POS",
+      "dataset": null,
+      "metric": "POS (UPOS) Accuracy",
+      "value": 0.9067747055
+    },
+    {
+      "task": "MORPH",
+      "dataset": null,
+      "metric": "Morph (UFeats) Accuracy",
+      "value": 0.891348845
+    },
+    {
+      "task": "LEMMA",
+      "dataset": null,
+      "metric": "Lemma Accuracy",
+      "value": 0.8231760731
+    },
+    {
+      "task": "UNLABELED_DEPENDENCIES",
+      "dataset": null,
+      "metric": "Unlabeled Attachment Score (UAS)",
+      "value": 0.7348022033
+    },
+    {
+      "task": "LABELED_DEPENDENCIES",
+      "dataset": null,
+      "metric": "Labeled Attachment Score (LAS)",
+      "value": 0.6372603014
+    },
+    {
+      "task": "SENTS",
+      "dataset": null,
+      "metric": "Sentences F-Score",
+      "value": 0.8446550816
+    }
+  ],
+  "sources": []
+}

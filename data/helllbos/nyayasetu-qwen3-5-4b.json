@@ -56,6 +56,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Government-scheme eligibility QA (en/hi/ta)",
+      "dataset": "NyayaSetu held-out test set (309 questions)",
+      "metric": "Eligibility Accuracy",
+      "value": 50.9
+    },
+    {
+      "task": "Government-scheme eligibility QA (en/hi/ta)",
+      "dataset": "NyayaSetu held-out test set (309 questions)",
+      "metric": "Scheme Citation",
+      "value": 44.9
+    },
+    {
+      "task": "Government-scheme eligibility QA (en/hi/ta)",
+      "dataset": "NyayaSetu held-out test set (309 questions)",
+      "metric": "Safe Referral Rate",
+      "value": 76
+    },
+    {
+      "task": "Government-scheme eligibility QA (en/hi/ta)",
+      "dataset": "NyayaSetu held-out test set (309 questions)",
+      "metric": "Format Compliance",
+      "value": 83.2
+    }
+  ],
   "sources": []
 }

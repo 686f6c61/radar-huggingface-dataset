@@ -5,7 +5,7 @@
   "author": "nirokingg",
   "url": "https://huggingface.co/nirokingg/sketch-to-real-pix2pix",
   "created_at": "2026-12-10T10:20:52.000Z",
-  "updated_at": "2026-12-10T10:28:31.000Z",
+  "updated_at": "2026-12-10T17:20:11.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-to-image",
@@ -26,8 +26,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 251084205,
-  "storage_human": "251 MB",
+  "storage_bytes": 438287139,
+  "storage_human": "438 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "NasserHossam/sketch-to-real-pix2pix",
+  "renamed_at": "2026-12-11T11:40:37.162Z",
   "benchmarks": [],
   "sources": []
 }

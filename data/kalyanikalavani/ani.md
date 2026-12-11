@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Ani es un modelo publicado en Hugging Face por el usuario Kalyanikalavani bajo licencia Apache 2.0. La model card asociada no contiene ninguna descripcion tecnica, ni arquitectura declarada, ni informacion sobre datos de entrenamiento, parametros o contexto. El repositorio no registra descargas ni interacciones en el momento de la consulta, lo que sugiere una publicacion reciente o un experimento personal sin difusion.
+Ani es un modelo publicado en Hugging Face por el usuario Kalyanikalavani bajo licencia Apache 2.0. La model card asociada está prácticamente vacía: únicamente contiene la declaración de licencia, sin descripción, arquitectura, datos de entrenamiento ni instrucciones de uso. El repositorio ocupa 1,4 GB, un tamaño compatible con un modelo de pesos abiertos de escala pequeña o mediana (del orden de cientos de millones a pocos miles de millones de parámetros en precisión completa, o una versión cuantizada de un modelo mayor), pero este dato no puede confirmarse con la información disponible.
 
-Dado que el README se limita a la linea de licencia, no es posible determinar que problema resuelve el modelo ni que capacidades ofrece. Tampoco se ha especificado el pipeline de Hugging Face ni los idiomas soportados. Cualquier evaluacion de su idoneidad para produccion requiere inspeccionar directamente los archivos del repositorio (pesos, tokenizer y configuracion), que no se han incluido en la informacion disponible.
+No se dispone de información sobre la arquitectura, el número de parámetros, la longitud de contexto, los idiomas soportados ni el pipeline de la tarea. El modelo no registra descargas ni interacciones en el momento de la consulta y fue creado en noviembre de 2026, con última actualización en diciembre de 2026.
 
-Esta ficha documenta, por tanto, unicamente los metadatos verificables y marca como no disponible todo aquello que el autor no ha publicado. Se recomienda precaucion antes de integrar este modelo en cualquier flujo de trabajo.
+Dada la ausencia de documentación técnica, cualquier evaluación de sus capacidades requeriría inspeccionar directamente los archivos de pesos del repositorio y ejecutar pruebas empíricas. Esta ficha refleja exclusivamente los metadatos disponibles y marca como "no disponible" todo aquello que el autor no ha publicado.
 
 ## Especificaciones tecnicas
 
@@ -19,32 +19,35 @@ Esta ficha documenta, por tanto, unicamente los metadatos verificables y marca c
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (el repositorio ocupa 1,4 GB; el formato concreto no se especifica) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card no incluye ningun detalle sobre innovaciones tecnicas, mecanismos de atencion o estrategias de decodificacion.
+No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM o híbrida), el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card no incluye ninguna sección técnica.
 
-El unico dato verificable es la licencia Apache 2.0 declarada en el frontmatter del README. No hay informacion sobre el proceso de entrenamiento ni sobre la procedencia de los datos.
+El tamaño del repositorio (1,4 GB) es el único indicio cuantitativo disponible, pero por sí solo no permite inferir la arquitectura ni el régimen de entrenamiento. No se documenta ninguna innovación técnica destacable (decodificación especulativa, atención lineal, modos de razonamiento u otras).
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica del modelo.
-- No hay evidencia publicada de soporte de tool calling o function calling.
-- No hay evidencia publicada de capacidades de agente o razonamiento multi-paso.
-- No se ha declarado soporte multilingue ni idiomas concretos.
-- No se ha declarado modo de razonamiento (thinking), vision, audio ni ninguna modalidad adicional.
+- No se documenta ninguna capacidad en la model card.
+- No hay información sobre generación de texto, razonamiento, código o matemáticas.
+- No se indica soporte de tool calling ni function calling.
+- No se indica soporte de agentes ni razonamiento multi-paso.
+- No se especifican capacidades multilingües ni los idiomas cubiertos.
+- No se declara ningún modo especial (thinking, visión, audio u otros).
 
 ## Casos de uso
 
-- Evaluacion exploratoria: inspeccionar los archivos del repositorio (config.json, tokenizer, pesos) para determinar la arquitectura real antes de considerar cualquier uso.
-- Pruebas de inferencia local: cargar el modelo en un entorno aislado para comprobar si genera texto coherente y en que idiomas.
-- Investigacion de publicaciones de Hugging Face: usar este repositorio como ejemplo de model card minima y de los riesgos de publicar sin documentacion tecnica.
-- Benchmarking interno: si los pesos son utilizables, medir latencia y calidad frente a modelos documentados de tamano comparable.
-- Fine-tuning experimental: solo si la arquitectura y el formato de pesos resultan compatibles con frameworks estandar (Transformers, PEFT).
-- Docencia: ilustrar el proceso de publicacion de modelos y la importancia de la trazabilidad y la documentacion.
+No es posible proponer casos de uso fundamentados sin información sobre las capacidades del modelo. Cualquier aplicación práctica requeriría primero una evaluación empírica del repositorio. En términos generales, un modelo con licencia Apache 2.0 y pesos abiertos podría emplearse en escenarios como los siguientes, siempre condicionados a que las pruebas confirmen el rendimiento adecuado:
 
-No se recomienda ningun caso de uso en produccion sin una evaluacion previa completa, dado que no existe informacion sobre calidad, sesgos ni seguridad.
+- Prototipado interno: desplegar el modelo en un entorno controlado para evaluar su calidad antes de considerar su integración en un producto.
+- Experimentación académica: usar los pesos como base para investigación sobre ajuste fino o evaluación comparativa, dada la permisividad de la licencia.
+- Generación de texto en aplicaciones de bajo riesgo: solo tras verificar mediante pruebas que el modelo produce resultados aceptables en la tarea concreta.
+- Ajuste fino supervisado: partir de los pesos publicados para adaptarlos a un dominio específico, si el formato de pesos lo permite.
+- Despliegue local en entornos con requisitos de privacidad: el tamaño del repositorio sugiere que podría ejecutarse en hardware de gama consumer, aunque esto no está confirmado.
+- Evaluación comparativa de modelos: incluir el modelo en baterías de pruebas internas para contrastar su comportamiento frente a alternativas documentadas.
+
+En todos los casos, la ausencia de documentación obliga a validar previamente el comportamiento, los sesgos y la calidad del modelo.
 
 ## Benchmarks y rendimiento
 
@@ -52,26 +55,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el numero de parametros.
+- VRAM estimada para inferencia: no disponible; depende del número de parámetros y del formato de pesos, que no se especifican.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende de la arquitectura y el formato de pesos, que no se han especificado.
-- Latencia y throughput: no disponible.
+- Viabilidad en GPU consumer: no confirmada; el tamaño del repositorio (1,4 GB) es compatible con GPUs de gama consumer, pero no se puede garantizar sin conocer el formato y la arquitectura.
+- Opciones de despliegue: no documentadas por el autor; en función del formato de pesos podría utilizarse con herramientas estándar como llama.cpp, Ollama, vLLM o TGI, pero esto no está verificado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse el tamano, la arquitectura ni las capacidades del modelo, no es posible establecer una comparacion fundamentada con alternativas de la misma categoria.
+No es posible establecer una comparativa rigurosa sin conocer la arquitectura, el tamaño y las capacidades del modelo. No se dispone de modelos comparables identificados en la información proporcionada.
+
+| Modelo | Parametros | Contexto | Licencia | Documentacion |
+|---|---|---|---|---|
+| Ani (Kalyanikalavani/Ani) | no disponible | no disponible | Apache 2.0 | Prácticamente inexistente |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar arquitectura, parametros, contexto ni datos de entrenamiento.
-- Riesgo de sesgos y alucinaciones desconocido, al no existir evaluaciones publicadas.
-- Idiomas soportados sin especificar; no hay garantia de calidad en castellano ni en ningun otro idioma.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de informacion sobre el origen de los datos impide evaluar riesgos legales o de propiedad intelectual.
-- Sin descargas ni interacciones registradas: no hay evidencia de validacion por parte de la comunidad.
-- No apto para produccion sin auditoria previa de los pesos y del tokenizer.
+- La model card no contiene información técnica: no hay descripción de arquitectura, datos de entrenamiento ni evaluación.
+- No se puede verificar la calidad, la seguridad ni la adecuación del modelo para ningún uso concreto.
+- Riesgo elevado de comportamiento impredecible al no existir documentación sobre alineación o ajuste.
+- No se documentan sesgos conocidos, pero la ausencia de información no implica su inexistencia.
+- Riesgo de alucinación desconocido; no hay evaluaciones publicadas.
+- No se especifican los idiomas soportados ni las limitaciones de contexto.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo.
+- El repositorio no registra descargas ni interacciones, lo que impide inferir validación por parte de la comunidad.
+- Se recomienda inspeccionar los archivos del repositorio y ejecutar pruebas propias antes de cualquier uso en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Kalyanikalavani/Ani
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Hugging Face: https://huggingface.co/Kalyanikalavani/Ani
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

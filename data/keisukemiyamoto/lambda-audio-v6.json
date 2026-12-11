@@ -48,6 +48,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Japanese",
+      "metric": "CER (%)",
+      "value": 6.05
+    }
+  ],
   "sources": []
 }

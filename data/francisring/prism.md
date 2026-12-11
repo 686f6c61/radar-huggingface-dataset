@@ -2,97 +2,87 @@
 
 ## Resumen
 
-Prism es un modelo de difusión para la generación conjunta de vídeo y audio de forma nativa, desarrollado por Shuyuan Tu y colaboradores de la Universidad de Fudan, Tencent Hunyuan y la Universidad de Zhejiang. Su aportación principal no es solo el modelo en sí, sino el marco de entrenamiento: una atención dispersa dinámica (*dynamic sparse attention*) que permite entrenar y ejecutar generación vídeo-audio a resoluciones de 720p, 1080p y 2K sin el coste cuadrático de la atención completa.
+Prism es un modelo de generación conjunta de vídeo y audio desarrollado por investigadores de la Universidad de Fudan, Tencent Hunyuan y la Universidad de Zhejiang, publicado bajo el identificador FrancisRing/Prism en Hugging Face. Se trata de un Video Diffusion Transformer que aborda la generación nativa de vídeo-audio a resolución 2K, un escenario en el que la atención completa resulta prohibitiva por su coste cuadrático y por la dilución de señal sobre tokens redundantes.
 
-El problema que aborda es doble. Por un lado, la atención completa encarece el entrenamiento al crecer la resolución; por otro, al aumentar el número de tokens, gran parte de ellos son redundantes y diluyen la señal de aprendizaje. Prism organiza la secuencia de tokens en macrozonas espaciotemporales y estima, para cada una, la variación de las características de vídeo y la magnitud de la atención cruzada audio-vídeo, asignando a cada zona una forma de bloque adaptada a su contenido.
+La innovación central es un mecanismo de atención dispersa dinámica (dynamic sparse attention) que organiza la secuencia de tokens en macro-zonas espaciotemporales y asigna a cada una una forma de bloque adaptada al contenido local. Para ello estima la varianza de características de vídeo por canal y las normas de la atención cruzada audio-vídeo, capturando tanto la variación direccional del contenido visual como la intensidad del acoplamiento audio-visual. Según el paper, este enfoque logra una aceleración de entrenamiento de 2,5 veces frente a atención completa, superándola además en calidad de generación.
 
-Según la model card, el marco logra una aceleración de entrenamiento de 2,5 veces respecto a la atención completa y, además, supera a esta en calidad de generación. El checkpoint publicado es una versión preliminar (*preview*) orientada a image-to-video y a generación de vídeo con audio, distribuida en safetensors bajo licencia MIT con un repositorio de 208,3 GB. El autor mantiene en su hoja de ruta una versión Prism-pro aún no lanzada.
+El modelo se distribuye con licencia MIT, pipeline image-to-video y pesos en formato diffusers/safetensors, con un repositorio de 208,3 GB. Es relevante ahora porque representa uno de los primeros intentos de entrenar de forma nativa generación conjunta vídeo-audio a 2K con atención dispersa, una línea que hasta la fecha se resolvía principalmente con métodos de aceleración sin entrenamiento (training-free) o ignorando la estructura multimodal de los datos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión para vídeo (video diffusion transformer) con atención dispersa dinámica sobre macrozonas espaciotemporales |
-| Parámetros totales | no disponible (no se publica el recuento; el repositorio ocupa 208,3 GB) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; la longitud se define por resolución, número de fotogramas y pista de audio, no especificados) |
-| Tipos de cuantización | no disponible (solo se distribuyen pesos en safetensors sin cuantizaciones publicadas; no hay GGUF ni versiones de 8 o 4 bits documentadas) |
-| Idiomas soportados | no disponible (la model card no especifica idiomas para los prompts de texto) |
+| Arquitectura | Video Diffusion Transformer con atención dispersa dinámica (dynamic sparse attention) y generación conjunta vídeo-audio |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (generación de vídeo; resolución nativa 2K) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato de la librería diffusers) |
-| Tareas | image-to-video, text-to-video, generación conjunta de vídeo y audio |
-| Resoluciones nativas | 720p, 1080p y 2K (tanto en inferencia como en entrenamiento, según la model card) |
-| Librería | diffusers |
-| Tamaño del repositorio | 208,3 GB |
-| Pipeline declarado | image-to-video |
+| Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-Prism es un transformer de difusión para vídeo que introduce un mecanismo de atención dispersa dinámica diseñado específicamente para datos conjuntos de vídeo y audio. La secuencia de tokens se organiza en macrozonas espaciotemporales y, para cada zona, el modelo estima dos señales: la varianza de las características de vídeo a lo largo del canal (qué zonas varían más rápido en contenido visual) y las normas de las características procedentes de la atención cruzada audio-a-vídeo (qué regiones visuales reciben mayor influencia del audio). Con ambas señales se asigna dinámicamente una forma de bloque a cada zona, aplicando particiones más finas en los ejes de cambio visual rápido y de acoplamiento audiovisual fuerte, de modo que los tokens de cada bloque permanezcan semánticamente coherentes.
+Prism es un Video Diffusion Transformer que genera vídeo y audio de forma conjunta y nativa. Su componente distintivo es un esquema de atención dispersa dinámica que divide la secuencia de tokens en macro-zonas espaciotemporales. Para cada zona, el modelo estima la estructura de información local mediante dos señales: la varianza de las características de vídeo a lo largo de los canales y las normas de la atención cruzada de audio a vídeo. Con ambas señales, asigna a cada zona una forma de bloque específica, aplicando particiones más finas en los ejes donde el contenido visual varía rápidamente o donde el acoplamiento audio-visual es más fuerte. De este modo, los tokens dentro de cada bloque permanecen semánticamente coherentes y las características a nivel de bloque capturan tanto el contenido visual como los patrones de interacción audio-vídeo.
 
-Sobre esa partición se aplica una estrategia híbrida de selección de bloques que determina la dispersión por consulta (*per-query sparsity*). El objetivo declarado es que el entrenamiento a 2K sea viable sin sacrificar calidad: la model card afirma una aceleración de 2,5 veces en entrenamiento frente a la atención completa y una calidad de generación superior a esta. El repositorio incluye código de preprocesamiento de datos (extracción y decodificación de latentes), código de entrenamiento, de ajuste fino completo y de inferencia. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO.
+El modelo incorpora además una estrategia híbrida de selección de bloques que determina dinámicamente la dispersión por consulta (per-query sparsity). El entrenamiento se realiza de forma nativa a resolución 2K, lo que según los autores permite aprender detalles visuales más ricos y dinámicas de movimiento más nítidas. El paper reporta una aceleración de entrenamiento de 2,5 veces respecto a atención completa, con mejor calidad de generación. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de vídeo a partir de una imagen de entrada (image-to-video), la tarea declarada en el pipeline.
-- Generación de vídeo a partir de texto (text-to-video), según las categorías de tarea de la model card.
-- Generación conjunta y nativa de vídeo y audio, no como dos etapas separadas: el audio se modela junto al vídeo y condiciona la atención cruzada.
-- Inferencia a 720p, 1080p y 2K de forma nativa, sin reescalado posterior declarado.
-- Entrenamiento a esas mismas resoluciones mediante atención dispersa dinámica, con el código de entrenamiento incluido en el repositorio.
-- Dos variantes preliminares publicadas: Prism-preview-alpha (etiquetada como estable) y Prism-preview-beta (orientada a movimiento).
-- Ajuste fino completo sobre el modelo, con código disponible en el repositorio.
-- No se documentan capacidades de tool calling, function calling, uso como agente, razonamiento multi-paso ni modo de pensamiento: es un modelo generativo de medios, no un modelo de lenguaje.
+- Generación conjunta de vídeo y audio de forma nativa, con sincronización entre ambas modalidades.
+- Generación image-to-video: el pipeline principal declarado es image-to-video.
+- Generación text-to-video: la model card incluye esta tarea entre las categorías soportadas.
+- Generación a alta resolución (2K nativa) gracias al esquema de atención dispersa.
+- Atención dispersa dinámica que adapta la estructura de bloques al contenido local de cada zona espaciotemporal.
+- Estimación de acoplamiento audio-visual mediante atención cruzada audio-vídeo, concentrando el cómputo en las regiones que producen sonido.
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingüe explícito.
 
 ## Casos de uso
 
-- Publicidad y previsualización audiovisual: generar clips con audio sincronizado a partir de una imagen de producto o de un fotograma clave, útil para presentar conceptos creativos antes de rodar, ya que el modelo produce vídeo y audio en una sola pasada.
-- Post-producción y animática: convertir storyboards o ilustraciones en secuencias animadas con pista sonora, reduciendo el trabajo manual de animación en fases tempranas.
-- Vídeo de producto en comercio electrónico: a partir de una fotografía de catálogo, generar un clip con movimiento y ambiente sonoro para fichas de producto, aprovechando la entrada image-to-video del pipeline difftusers.
-- Generación de datos sintéticos para investigación: usar el modo de entrenamiento e inferencia a 2K para producir pares vídeo-audio que alimenten otros modelos (reconocimiento audiovisual, separación de fuentes, sincronización labial).
-- Investigación en atención eficiente: reutilizar el marco de atención dispersa dinámica para entrenar modelos propios de difusión de vídeo a alta resolución, con el código de entrenamiento y ajuste fino incluido en el repositorio.
-- Material educativo y divulgativo: producir clips explicativos con narración ambiental generada, partiendo de una única imagen de referencia y un prompt de texto.
-- Prototipado en industria del entretenimiento: generar planos de efecto o fondos animados con audio para pruebas de concepto, antes de recurrir a renderizado tradicional.
+- Generación de clips publicitarios con audio sincronizado: el modelo produce vídeo y audio de forma conjunta a 2K, adecuado para piezas cortas donde la sincronía entre imagen y sonido es crítica.
+- Creación de contenido para redes sociales a partir de una imagen semilla: el pipeline image-to-video permite animar una fotografía o ilustración con audio generado, útil para creadores que necesitan volumen de contenido.
+- Previsualización de escenas en producción audiovisual: generar borradores animados con sonido ambiente a partir de storyboards o frames clave, reduciendo el coste frente a rodajes de prueba.
+- Prototipado de videojuegos y experiencias interactivas: generar cinemáticas o secuencias de introducción con audio integrado sin pipeline separado de vídeo y sonido.
+- Investigación en generación multimodal: el esquema de atención dispersa dinámica es un objeto de estudio para quienes trabajan en eficiencia de diffusion transformers y en modelado de interacciones audio-visuales.
+- Generación de material didáctico o divulgativo: animar diagramas o ilustraciones con narración y sonido sincronizados para explicaciones técnicas.
+- Experimentación con atención dispersa: el código de entrenamiento e inferencia liberado permite reproducir y extender el mecanismo de bloques adaptativos en otros modelos de difusión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye la afirmación cualitativa de una aceleración de entrenamiento de 2,5 veces respecto a la atención completa, junto con la afirmación de que Prism supera a la atención completa en calidad de generación. No se aportan tablas con métricas como FVD, CLIPScore, sincronización audio-vídeo ni comparaciones numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta la aceleración de entrenamiento de 2,5 veces frente a atención completa y una mejora cualitativa en calidad de generación, sin cifras comparativas de métricas estándar (FVD, CLIP score, etc.).
 
 ## Requisitos de hardware
 
-- No se publican requisitos oficiales de hardware en la información disponible.
-- Como referencia, el repositorio ocupa 208,3 GB en safetensors e incluye varios checkpoints y código, por lo que el peso de un único checkpoint no está desglosado.
-- Estimación no confirmada por el autor: cargar un checkpoint de ese orden en bf16 o fp16 requeriría del orden de 100 GB o más de memoria, sin contar activaciones, codificador de texto ni el decodificador de vídeo y audio.
-- Con esa magnitud, el modelo no es viable en GPU de consumo en su forma nativa, incluidas tarjetas de 24 GB como la RTX 4090. El despliegue realista pasa por GPU de centro de datos (A100, H100 o superiores) o por ejecución multi-GPU.
-- Opciones de despliegue documentadas: la librería diffusers y el código de inferencia propio incluido en el repositorio. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI, herramientas orientadas a modelos de lenguaje y no a difusión de vídeo.
-- No se publican datos de latencia ni de throughput por resolución.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 208,3 GB, lo que sugiere pesos de gran tamaño; la inferencia a 2K probablemente requiera GPUs de centro de datos, pero no se especifican cifras.
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del repositorio y la resolución objetivo, se esperarían A100/H100 o superiores.
+- Compatibilidad con GPU de consumo: no disponible; el tamaño del checkpoint hace improbable su ejecución en GPUs consumer sin cuantización, y no se documentan formatos cuantizados.
+- Opciones de despliegue: librería diffusers (declarada en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión de vídeo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos comparativos verificables en la información disponible. Prism pertenece a la categoría de modelos de generación conjunta de vídeo y audio de alta resolución, donde existen otras familias, pero esta ficha no dispone de sus especificaciones para establecer una comparación numérica.
-
-| Modelo | Parámetros | Resolución | Audio nativo | Licencia | Disponibilidad |
+| Modelo | Tipo | Resolución nativa | Audio conjunto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Prism (FrancisRing) | no disponible | 720p, 1080p, 2K | Sí, generación conjunta | MIT | Checkpoint preview en Hugging Face, 208,3 GB |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Prism | Video Diffusion Transformer con atención dispersa | 2K | Sí, nativo | MIT | Pesos en Hugging Face (preview) |
+| Alternativas de generación vídeo-audio | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la información proporcionada de datos suficientes sobre modelos comparables de la misma categoría (generación conjunta vídeo-audio a alta resolución) para establecer una comparativa rigurosa de parámetros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- El checkpoint publicado es una versión preliminar. La propia hoja de ruta del proyecto lista Prism-pro como pendiente, por lo que la calidad puede no representar la versión final.
-- Riesgo de alucinación en el sentido propio de los modelos generativos: artefactos visuales, incoherencias temporales entre fotogramas, deformaciones anatómicas y desincronización entre audio y vídeo, especialmente en resoluciones altas y movimientos complejos.
-- No hay documentación sobre la composición del dataset de entrenamiento, por lo que no se pueden evaluar sesgos demográficos, culturales o de representación, ni el grado de filtrado de contenido.
-- No se especifican los idiomas soportados para los prompts de texto ni la cobertura multilingüe.
-- La licencia MIT permite uso comercial y modificación, pero el autor no ofrece garantías sobre el modelo ni sobre los resultados generados; conviene revisar las condiciones de los datos de entrenamiento, no documentadas.
-- Los 208,3 GB del repositorio y la ausencia de cuantizaciones publicadas limitan el despliegue en infraestructura modesta.
-- No se documentan límites de longitud de secuencia (número de fotogramas o duración máxima) ni el comportamiento del modelo en contextos largos.
-- Nota de desambiguación: existen otros proyectos homónimos que no guardan relación con este modelo, como PrismML (empresa de compresión de modelos de lenguaje, cubierta por TechCrunch y CNBC) y paige-ai/Prism en Hugging Face. Las búsquedas web sobre "Prism" devuelven mayoritariamente resultados de esos proyectos, no de este.
+- El checkpoint publicado es una versión preview (Prism-preview-alpha/beta); la versión Prism-pro figura como pendiente en la lista de tareas, por lo que la calidad final puede variar.
+- No se documentan sesgos conocidos, pero al ser un modelo generativo de vídeo existe riesgo de reproducir estereotipos visuales y de audio presentes en los datos de entrenamiento.
+- Riesgo de alucinación visual y de desincronización audio-vídeo en escenas complejas; no se aportan métricas que cuantifiquen este riesgo.
+- No se especifican los idiomas soportados ni si el audio generado incluye voz en algún idioma concreto.
+- La licencia MIT permite uso comercial, pero conviene verificar las licencias de los datasets y del código de terceros empleados en el entrenamiento.
+- El tamaño del repositorio (208,3 GB) y la resolución 2K implican requisitos de hardware elevados y costes de inferencia significativos para producción.
+- No se documentan tipos de cuantización ni optimizaciones de despliegue, lo que limita su adopción en entornos con recursos restringidos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FrancisRing/Prism
-- Árbol de archivos del repositorio: https://huggingface.co/FrancisRing/Prism/tree/main
 - Repositorio de código en GitHub: https://github.com/Tencent-Hunyuan/Prism
 - Página del proyecto: https://francis-rings.github.io/Prism
-- Artículo (enlace arXiv incompleto en la model card, sin identificador): https://arxiv.org/abs/
-- Vídeo de demostración en YouTube: https://www.youtube.com/watch?v=6lhvmbzvv3Y
-- Vídeo de demostración en Bilibili: https://www.bilibili.com/video/BV1hUt9z4EoQ
-- Perfil del autor en Hugging Face: https://huggingface.co/FrancisRing/models
-- Resultados de búsqueda no relacionados con este modelo (proyectos homónimos): https://techcrunch.com/2026/09/17/prismml-hopes-its-tiny-llm-could-change-how-we-all-use-ai/, https://www.cnbc.com/2026/07/14/apple-prismml-ai-compression-iphone.html, https://huggingface.co/paige-ai/Prism, https://benchlm.ai/providers/prism-ml
+- Paper en arXiv: https://arxiv.org/abs/2610.05416
+- Vídeo de demostración en YouTube: https://youtu.be/XEL2IkSOSQw
+- Vídeo de demostración en Bilibili: https://www.bilibili.com/video/BV18dHZ6iEM8

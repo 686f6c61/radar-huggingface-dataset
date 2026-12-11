@@ -2,86 +2,91 @@
 
 ## Resumen
 
-SimpleTuner/hdit-plus-512px-edit-moe-10e es un modelo de difusion para generacion y edicion de imagenes (text-to-image e image-to-image) entrenado con el framework SimpleTuner. Se trata de un ajuste fino de rango completo (full rank finetune) derivado del modelo base SimpleTuner/hdit-plus-512px-edit, con una arquitectura HDiT Plus (Hierarchical Diffusion Transformer) que incorpora un componente de Mezcla de Expertos (MoE) con dos candidatos por muestra. El modelo opera a una resolucion de 512x512 pixeles y utiliza prediction type de flow matching.
+hdit-plus-512px-edit-moe-10e es un modelo de difusion para generacion y edicion de imagenes, publicado por SimpleTuner como un fine-tune del modelo base SimpleTuner/hdit-plus-512px-edit. Se distribuye en formato diffusers y safetensors, con un total de 1.409.299.209 parametros (aproximadamente 1,4 mil millones), lo que lo situa en el rango de los modelos de difusion ligeros aptos para hardware de consumo. El modelo trabaja a una resolucion nativa de 512 px y esta etiquetado como text-to-image e image-to-image.
 
-El problema que resuelve es la generacion y edicion de imagenes con control composicional fino: el prompt de validacion principal usa descripciones estructuradas en JSON con high_level_description, style_description y compositional_deconstruction (cajas delimitadoras, paletas de colores por elemento), lo que sugiere que el modelo esta orientado a composiciones de multiples objetos con control espacial explicito. Fue entrenado durante 191.500 pasos sobre un conjunto de once datasets que incluyen fotografia estetica, edicion (scaleedit-edits), poses (OpenPose, DW-pose, Danbooru) y profundidad. Su relevancia es principalmente para la comunidad de investigacion en modelos de difusion con SimpleTuner, dada la ausencia de descargas registradas y de documentacion extendida.
+La particularidad del modelo es su condicionamiento mediante una descripcion estructurada en JSON: el prompt no es texto libre, sino un objeto con campos como high_level_description, style_description (estetica, iluminacion, medio, estilo artistico y paleta de colores) y compositional_deconstruction (fondo y lista de elementos con bounding boxes y descripcion). Esto permite un control composicional explicito sobre la posicion de los objetos en la imagen, algo que los prompts de texto plano no ofrecen.
+
+El sufijo "moe" y "10e" sugiere una variante con mezcla de expertos entrenada durante 10 epocas, aunque la model card no documenta ni confirma la arquitectura interna ni los detalles del entrenamiento. El modelo esta marcado como not-for-all-audiences y su licencia es "other", sin que se detallen los terminos. La relevancia actual reside en su enfoque de condicionamiento estructurado para edicion y generacion controlada de imagenes a baja resolucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HDiT Plus (Hierarchical Diffusion Transformer) con MoE, flow matching |
-| Parametros totales | 1.409.299.209 (~1.41 B) |
-| Parametros activos | no disponible (MoE con 2 candidatos por muestra; reparto exacto no publicado) |
-| Longitud de contexto | no disponible (modelo de difusion; resolucion nativa 512x512) |
-| Tipos de cuantizacion | no disponible (entrenado en BF16 puro; se recomienda inferencia en bfloat16) |
-| Idiomas soportados | no disponible (los prompts de validacion estan en ingles) |
-| Licencia | other (no especificada en detalle; etiqueta not-for-all-audiences) |
-| Formato de pesos | safetensors (mas un archivo .pt para continuar el ajuste fino) |
+| Arquitectura | Difusion (familia hdit_plus), variante etiquetada como "moe"; detalles internos no disponibles |
+| Parametros totales | 1.409.299.209 (aprox. 1,4 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica a difusion; resolucion nativa de 512 px) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp16/bf16) |
+| Idiomas soportados | no disponible (condicionamiento por JSON en ingles en los ejemplos) |
+| Licencia | other (terminos no detallados) |
+| Formato de pesos | safetensors (pipeline diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un HDiT Plus, una variante de transformer jerarquico para difusion, con un modulo MoE configurado en modo "XM" (candidate count: 2, selection scope: sample), es decir, dos expertos candidatos entre los que se selecciona por muestra durante el entrenamiento, con target de ruido (noise) y block size 0. La prediccion se realiza mediante flow matching y el scheduler de inferencia recomendado es FlowMatchEulerDiscreteScheduler. El ajuste fino es de rango completo: todos los pesos del backbone se actualizaron, mientras que el codificador de texto no fue entrenado y puede reutilizarse el del modelo base.
+No se dispone de informacion detallada sobre la arquitectura interna. El modelo pertenece a la familia hdit_plus y esta empaquetado como pipeline de diffusers para text-to-image e image-to-image. El nombre incluye "moe", lo que apunta a una posible mezcla de expertos, pero la model card no confirma esta estructura ni especifica el numero de expertos, el enrutador ni la distribucion de parametros entre ellos. El tamano de 1,4 mil millones de parametros es coherente con un modelo de difusion de escala media, no con un transformer de lenguaje de gran tamano.
 
-El entrenamiento consto de 191.500 pasos con learning rate 0.0002 (schedule constant_with_warmup, 100 pasos de warmup), optimizador adamw_bf16 con configuracion muP (mup=true) y epsilon 1e-8, gradient clipping a 2.0, batch size efectivo de 64 (micro-batch 8 en 8 GPUs) y gradient checkpointing activado. La precision de los parametros entrenables es BF16 puro. El caption dropout fue del 0 por ciento. Se entrenaron pesos EMA (Exponential Moving Average), disponibles como safetensors para inferencia y como .pt para continuar el entrenamiento; la model card advierte que el EMA puede parecer menos entrenado al ser un promedio decaido de los pesos. Los datos incluyen once datasets: monet-512, midjourney-v6-512, dalle3-512, scaleedit-edits, e621-2024, photo-aesthetics, photo-anatomy, multigen-depth, dw-pose, open-pose y danbooru-pose, mezclando fotografia, edicion de imagenes, arte estilizado y datos de control espacial (pose y profundidad).
+Respecto al entrenamiento, el identificador "10e" sugiere 10 epocas de fine-tuning sobre el modelo base SimpleTuner/hdit-plus-512px-edit, presumiblemente con la herramienta SimpleTuner. No se documentan el numero de tokens o imagenes de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de preferencia o refuerzo. Tampoco se detalla ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal u otras), por lo que estos puntos quedan como no disponibles.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image a 512x512 pixeles mediante flow matching.
-- Edicion de imagenes image-to-image, apoyada por el dataset scaleedit-edits.
-- Control composicional estructurado: acepta prompts en JSON con descripcion de alto nivel, estilo (estetica, iluminacion, paleta de colores) y deconstruccion compositiva con bounding boxes y paletas por elemento.
-- Seguimiento de disposiciones espaciales de objetos (ejemplo de validacion: cubo rojo a la izquierda de una esfera azul).
-- Control condicionado por poses humanas (OpenPose, DW-pose, Danbooru-pose) y mapas de profundidad (multigen-depth) segun los datos de entrenamiento.
-- Generacion en estilos fotograficos y artisticos (fotografia, estilos tipo Midjourney, DALL-E 3, Monet, e621).
-- Compatibilidad con la libreria diffusers mediante el pipeline HDiTPlusPipeline de SimpleTuner.
-- No hay soporte documentado de tool calling, agentes, razonamiento textual, vision como entrada de texto ni audio (no aplica, es un modelo generativo de imagen).
+- Generacion de imagenes a partir de descripciones estructuradas en JSON (text-to-image).
+- Edicion y transformacion de imagenes existentes (image-to-image).
+- Control composicional explicito mediante bounding boxes por elemento, lo que permite posicionar objetos en regiones concretas del lienzo.
+- Control de estilo desagregado: estetica, iluminacion, medio, estilo artistico y paleta de colores como campos independientes.
+- Especificacion de paletas de color por elemento y por escena mediante codigos hexadecimales.
+- Soporte de prompt negativo (negative_prompt) en los ejemplos de la model card.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje natural; es un modelo puramente generativo de imagen.
+- Capacidades multilingues: no disponibles; los ejemplos de condicionamiento estan en ingles.
 
 ## Casos de uso
 
-- Generacion de escenas con multiples objetos y control espacial: el formato de prompt estructurado con bounding boxes y paletas permite especificar que objeto va a la izquierda o derecha y de que color, util para datasets sinteticos de composicion o pruebas de benchmark espacial.
-- Edicion dirigida de imagenes: gracias al entrenamiento con scaleedit-edits, puede integrarse en flujos de edicion donde se proporciona una imagen base y una instruccion de cambio.
-- Creacion de assets para videojuegos y diseno: la resolucion 512x512 y el control por color/posicion son adecuados para generar props y objetos simples sobre fondos controlados.
-- Datos sinteticos para computer vision: el entrenamiento con multigen-depth y poses permite generar pares imagen-control (pose, profundidad) para entrenar o evaluar modelos de estimacion de pose o profundidad.
-- Exploracion de estilos visuales: la mezcla de datasets (Midjourney v6, DALL-E 3, Monet, fotografia estetica) permite variar la estetica mediante el campo style_description del prompt.
-- Investigacion en arquitecturas MoE para difusion: al ser un checkpoint experimental de SimpleTuner con MoE de 2 candidatos, sirve como base para estudios de mezcla de expertos en transformers de difusion.
-- Prototipado de pipelines de difusion con diffusers: el pipeline HDiTPlusPipeline puede cargarse directamente en BF16 para pruebas en CUDA, MPS (Apple Silicon) o CPU.
+- Generacion de ilustraciones conceptuales con composicion controlada: usando el campo compositional_deconstruction con bounding boxes, un estudio puede fijar la posicion de personajes y objetos antes de generar, reduciendo iteraciones de retoque manual.
+- Edicion de imagenes de producto: el ejemplo de la manzana roja sobre fondo gris mate con distintas posiciones de bounding box muestra su utilidad para variar el encuadre de un producto sin regenerar la escena desde cero.
+- Creacion de arte digital estilizado: los campos de style_description permiten fijar paleta, iluminacion y medio (por ejemplo, "Color illustration" con luz bioluminiscente azul) para mantener coherencia visual en series de imagenes.
+- Prototipado rapido de escenarios y mundos: descripciones como un mercado alienigena o un planeta con plantas luminosas permiten generar bocetos de ambiente para videojuegos o narrativa visual.
+- Pruebas de concepto en diseno grafico: la resolucion de 512 px y el tamano de 1,4 mil millones de parametros facilitan generar variantes rapidas en estaciones de trabajo con GPU de consumo antes de un render final a mayor resolucion.
+- Investigacion en condicionamiento estructurado: el formato JSON con bounding boxes lo convierte en una base util para experimentar con control composicional y comparar frente a prompts de texto libre.
+- Filtrado y curacion de datasets visuales: al poder generar variaciones controladas de un mismo objeto en posiciones distintas, sirve para aumentar datasets de deteccion o segmentacion con anotaciones implicitas en los bounding boxes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion documentada es cualitativa, mediante el prompt estructurado de un cubo rojo y una esfera azul sobre mesa de madera, con CFG 3.0, 30 pasos y sampler FlowMatchEulerDiscreteScheduler a 512x512.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; con ~1.41 B de parametros en BF16, los pesos ocupan aproximadamente 2.8 GB, a los que hay que sumar el codificador de texto del modelo base y las activaciones, por lo que una GPU con 8 GB o mas deberia ser suficiente en condiciones razonables (estimacion, no dato oficial).
-- GPU recomendadas: cualquier GPU moderna con soporte BF16 (RTX 3090/4090 para desarrollo local; A100/H100 para entrenamiento o lotes grandes). El entrenamiento original se realizo en 8 GPUs.
-- Consumer GPUs: dado el tamano moderado (~1.4 B parametros), deberia funcionar en GPUs de consumo como la RTX 3060 de 12 GB o superiores.
-- Despliegue: via diffusers con el pipeline HDiTPlusPipeline de SimpleTuner (no es un pipeline estandar de diffusers); compatible con CUDA, MPS (Apple Silicon) y CPU. No hay evidencia de soporte en vLLM, llama.cpp, Ollama o TGI (son runtimes orientados a modelos de lenguaje).
-- Latencia y throughput: no disponibles; con 30 pasos de muestreo a 512x512, la latencia dependera de la GPU, tipicamente del orden de segundos en una GPU de consumo (estimacion, no dato oficial).
+- VRAM estimada para inferencia: con 1,4 mil millones de parametros, en fp16 los pesos ocupan aproximadamente 2,8 GB; el pipeline completo con text encoder y VAE anade varios GB adicionales, por lo que se estima un rango de 6 a 10 GB de VRAM segun el text encoder empleado y el tamano de lote. Cifra orientativa, no confirmada por el autor.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090; en el segmento profesional, A100 y H100 para lotes grandes o servicio concurrente.
+- Cabe en GPU de consumo: si, previsiblemente en modelos con 8 GB o mas, dado el tamano de parametros.
+- Opciones de despliegue: al ser un pipeline diffusers, es compatible con la libreria diffusers de Python; para servicio se puede envolver en FastAPI o en soluciones de inferencia de difusion. No se documenta soporte de llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolucion | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SimpleTuner/hdit-plus-512px-edit-moe-10e | 1.41 B | 512x512 | HDiT Plus MoE, flow matching | other | safetensors en Hugging Face |
-| SimpleTuner/hdit-plus-512px-edit (base) | no disponible | 512x512 | HDiT Plus | no disponible | safetensors en Hugging Face |
-| Stable Diffusion 2.1 base | ~865 M (UNet) | 512x512 | UNet de difusion latente | CreativeML Open RAIL | amplio soporte diffusers |
-| SDXL base (refiner/UNet) | ~2.6 B (UNet) | 1024x1024 | UNet de difusion latente | CreativeML Open RAIL++ | amplio soporte diffusers |
+No se dispone de datos de rendimiento del modelo, por lo que la comparacion se limita a caracteristicas estructurales y queda parcialmente como no disponible.
 
-Nota: la comparacion es orientativa; no hay benchmarks publicos que permitan comparar rendimiento de imagen entre estos modelos.
+| Modelo | Parametros | Resolucion nativa | Condicionamiento | Licencia |
+|---|---|---|---|---|
+| hdit-plus-512px-edit-moe-10e | ~1,4 mil millones | 512 px | JSON estructurado con bounding boxes | other |
+| SimpleTuner/hdit-plus-512px-edit (base) | no disponible | 512 px | JSON estructurado con bounding boxes | other |
+| Modelos de difusion de texto libre de escala similar | variable | variable | prompt de texto plano | variable |
+
+La comparacion con alternativas consolidadas de la misma categoria (por ejemplo, modelos de difusion de codigo abierto orientados a edicion) no puede completarse con datos verificables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia "other" sin terminos detallados en la model card: debe revisarse la licencia concreta antes de cualquier uso comercial; la etiqueta not-for-all-audiences indica contenido potencialmente sensible.
-- El dataset e621-2024 y danbooru-pose incluyen contenido de comunidades con material adulto y estilos de anime, lo que puede introducir sesgos de estilo y contenido no apto para todos los publicos.
-- Riesgo de alucinacion visual tipico de modelos de difusion: anatomia incorrecta, objetos fusionados o incumplimiento de prompts complejos, especialmente fuera del dominio de los datos de entrenamiento.
-- Resolucion nativa limitada a 512x512; no hay documentacion sobre escalado o generacion a mayor resolucion.
-- Los prompts de validacion estan en ingles y en formato JSON estructurado; no hay informacion sobre rendimiento con prompts en castellano ni con prompts de texto libre simples.
-- No hay benchmarks ni evaluaciones cuantitativas publicadas; el modelo parece un checkpoint experimental (0 descargas registradas) y puede requerir validacion propia antes de uso en produccion.
-- Los pesos EMA pueden producir resultados con apariencia de subentrenamiento respecto al modelo completo, segun advierte la propia model card.
-- El codificador de texto no fue entrenado: debe reutilizarse el del modelo base, lo que hay que tener en cuenta al cargar el pipeline completo.
+- La model card esta marcada como not-for-all-audiences; el modelo puede generar contenido no apto para todos los publicos.
+- La licencia es "other" y no se detallan los terminos: antes de un uso comercial es imprescindible contactar con el autor o revisar la licencia del modelo base.
+- El condicionamiento exige un JSON con un esquema concreto; prompts de texto libre probablemente no funcionen como se espera, lo que anade complejidad de integracion.
+- Resolucion nativa de 512 px: para salidas de alta resolucion sera necesario un pipeline de upscaling posterior, con la perdida de detalle asociada.
+- No hay informacion sobre sesgos del dataset de entrenamiento ni sobre tasas de alucinacion visual (elementos mal renderizados, texto ilegible, anatomia incorrecta).
+- No se documentan los idiomas soportados en el condicionamiento; los ejemplos estan en ingles y no hay garantia de comportamiento con otros idiomas.
+- El repo ocupa 1.332,7 GB, un tamano desproporcionado para 1,4 mil millones de parametros, lo que sugiere la presencia de multiples checkpoints, estados de entrenamiento u otros artefactos; conviene revisar los archivos antes de descargar.
+- El modelo tiene muy pocas interacciones (1 like) y fue creado y actualizado en diciembre de 2026 segun los metadatos, por lo que la validacion por parte de la comunidad es practicamente inexistente.
+- No se han publicado benchmarks ni evaluaciones independientes que respalden su calidad frente a alternativas.
 
 ## Enlaces
 
-- Model card: https://huggingface.co/SimpleTuner/hdit-plus-512px-edit-moe-10e
+- Modelo en Hugging Face: https://huggingface.co/SimpleTuner/hdit-plus-512px-edit-moe-10e
 - Modelo base: https://huggingface.co/SimpleTuner/hdit-plus-512px-edit
-- Framework SimpleTuner: https://github.com/bghira/SimpleTuner
+- Organizacion SimpleTuner en Hugging Face: https://huggingface.co/SimpleTuner
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales relevantes para este modelo.

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`neurogeom-shape-fitter-main-s0` es un modelo de clasificación y ajuste geométrico de nubes de puntos 3D desarrollado por Libor "Burny" Burian (BurnyCoder) en el contexto de investigación en interpretabilidad mecanicista de modelos de lenguaje. No es un modelo generativo de texto: es un Set Transformer entrenado exclusivamente con formas sintéticas que recibe como entrada las tres coordenadas principales de un PCA aplicado a un conjunto de activaciones neuronales y devuelve una de 13 familias geométricas junto con los parámetros que describen la forma de manera única.
+El modelo `neurogeom-shape-fitter-main-s0` es un Set Transformer desarrollado por Libor "Burny" Burian (usuario BurnyCoder) en el contexto de investigación sobre interpretabilidad mecanicista de modelos de lenguaje. Su función es clasificar nubes de puntos tridimensionales (las tres coordenadas PCA principales de un conjunto de activaciones de un LLM) en una de 13 familias geométricas y estimar los parámetros que definen la forma de manera única. Las familias cubiertas son: blob, clusters, polytope, line, arc/circle, ellipse, helix, PCA-ringing curve, disc, sphere, paraboloid, cone/frustum y torus.
 
-El problema que aborda es la caracterización de la geometría de las representaciones internas de redes neuronales. En lugar de asumir una forma concreta (por ejemplo, que las activaciones forman una variedad lineal o una curva), el modelo permite seleccionar entre familias como blob, clusters, polytope, línea, arco/círculo, elipse, hélice, curva con ringing de PCA, disco, esfera, paraboloide, cono/tronco de cono y toro. Su relevancia radica en que sistematiza y automatiza una parte del análisis exploratorio que en interpretabilidad se hace habitualmente a mano o con ajustes clásicos.
+El modelo es extremadamente compacto (1.712.093 parámetros) y se ha entrenado exclusivamente con formas sintéticas, sin datos reales de activaciones. Su relevancia reside en que proporciona una herramienta automatizada para caracterizar la geometría de representaciones internas de LLMs, sustituyendo el análisis visual manual por una clasificación cuantitativa con intervalos de confianza y validación estadística preregistrada. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica un uso muy restringido a la investigación del propio autor.
 
-El modelo es extremadamente compacto (1.712.093 parámetros, 2,26 MB en disco) y está liberado bajo licencia MIT. La model card reporta una precisión del 87,9 % en el conjunto de test sintético y ventajas estadísticamente significativas frente a líneas base clásicas, aunque el resultado preregistrado sobre activaciones reales (H3) no alcanza significación estadística.
+La arquitectura es un Set Transformer que opera sobre nubes de puntos de dimensión 3 (coordenadas PCA top-3), con una cabeza de clasificación sobre 13 familias y una cabeza de regresión de parámetros geométricos. El entrenamiento se realizó en 22.643 pasos (110 minutos) con una precisión de validación del 90,19% y una distancia Chamfer de validación de 0,2107.
 
 ## Especificaciones tecnicas
 
@@ -14,96 +14,95 @@ El modelo es extremadamente compacto (1.712.093 parámetros, 2,26 MB en disco) y
 |---|---|
 | Arquitectura | Set Transformer |
 | Parametros totales | 1.712.093 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada de nube de puntos 3D) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (opera sobre nubes de puntos de tamano variable) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Idiomas soportados | no disponible (modelo no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | `final.pt` (PyTorch); repositorio de 0.0 GB |
+| Formato de pesos | PyTorch (`final.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Set Transformer, es decir, un transformer con atención sobre conjuntos permutación-invariante, adecuado para procesar nubes de puntos sin orden canónico. La entrada es una nube 3D construida a partir de las tres coordenadas principales de un PCA aplicado a un conjunto de activaciones de dimensión D; la salida es una distribución sobre 13 familias de formas más un vector de parámetros por familia. El modelo incorpora un paso de refinamiento cuyos efectos se evalúan en la hipótesis H5b.
+El modelo es un Set Transformer, una arquitectura de atención diseñada para procesar conjuntos de elementos sin orden inherente, adecuada para nubes de puntos. La entrada es una nube de puntos en 3D (coordenadas PCA top-3 de un conjunto de activaciones de un LLM) y la salida consta de dos componentes: una distribución sobre 13 familias geométricas y los parámetros que especifican la forma seleccionada. El entrenamiento se realizó exclusivamente sobre formas sintéticas generadas proceduralmente, con 39.000 nubes en el conjunto de test sintético. El resumen de entrenamiento indica 22.643 pasos completados en 110 minutos, con reanudación desde el paso 10.000, alcanzando una precisión de validación del 90,19% y una distancia Chamfer de validación (teacher) de 0,2107.
 
-El entrenamiento se realizó únicamente con formas sintéticas. El resumen de entrenamiento reportado indica 22.643 pasos completados en 110,01 minutos, con reanudación desde el paso 10.000, una precisión de validación de 0,9018 y un Chamfer distance de validación respecto al profesor de 0,2107. La calibración se ajustó con una temperatura de 0,772, que reduce el ECE de 0,044 a 0,022 y la NLL de 0,397 a 0,373. No se reporta en la información disponible el número de tokens ni la composición exacta del dataset sintético más allá de las 13 familias y del tamaño del conjunto de test (39.000 nubes).
+El modelo incorpora un paso de refinamiento de parámetros (H5b) que reduce la distancia Chamfer mediana en -0,0033 respecto a la versión sin refinamiento, con significación estadística (Holm p < 1e-16). También se aplicó calibración de temperatura (T = 0,772) ajustada sobre el flujo de validación, que reduce el ECE de 0,044 a 0,022 y la NLL de 0,397 a 0,373. El diseño experimental incluye preregistro de hipótesis (H1–H5b) y análisis de potencias estadísticas con bootstrap por conglomerados (chunks de 25 nubes).
 
 ## Capacidades
 
-- Clasificación de nubes de puntos 3D en una de 13 familias geométricas: blob, clusters, polytope, línea, arco/círculo, elipse, hélice, curva con ringing de PCA, disco, esfera, paraboloide, cono/tronco de cono y toro.
-- Regresión de parámetros que especifican de forma única la forma ajustada dentro de la familia seleccionada.
-- Refinamiento del ajuste tras la clasificación (evaluado en H5b_refinement).
-- Calibración de probabilidades mediante temperatura (T = 0,772).
-- Procesamiento de conjuntos permutación-invariantes mediante atención de conjunto.
-- Integración con el paquete `neurogeom` para cargar el modelo, ajustar nubes y describir el ajuste.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- Clasificación de nubes de puntos 3D en 13 familias geométricas: blob, clusters, polytope, line, arc/circle, ellipse, helix, PCA-ringing curve, disc, sphere, paraboloid, cone/frustum y torus.
+- Regresión de parámetros geométricos que especifican la forma de manera única dentro de cada familia.
+- Refinamiento de parámetros geométricos tras la clasificación (mejora la distancia Chamfer mediana).
+- Calibración probabilística de las predicciones (temperatura ajustada, ECE = 0,022).
+- Procesamiento de conjuntos de tamano variable (propiedad de los Set Transformers).
+- No soporta tool calling, function calling, agentes ni generación de texto: es un modelo puramente geométrico, no lingüístico.
+- No tiene capacidades multilingües ni de visión en el sentido convencional; opera sobre coordenadas numéricas.
 
 ## Casos de uso
 
-- Análisis de geometría de activaciones en interpretabilidad mecanicista: dado un conjunto de activaciones extraídas de una capa de un LLM, se proyectan a 3 componentes PCA y se pasa la nube al modelo para obtener una hipótesis sobre la familia geométrica subyacente (curva, superficie, etc.) de forma automática.
-- Detección de estructuras tipo hélice o anillo: útil para identificar representaciones cíclicas (por ejemplo, codificaciones de posiciones o de magnitudes periódicas) frente a estructuras lineales.
-- Control de calidad de experimentos de interpretabilidad: el modelo permite contrastar si una nube de activaciones se desvía de un comportamiento gaussiano, ya que los controles con gaussianas de covarianza emparejada se etiquetan como blob el 86 % de las veces.
-- Generación de informes reproducibles: la función `describe_fit` produce una descripción textual del ajuste, lo que facilita incorporar resultados geométricos a cuadernos y publicaciones.
-- Filtrado previo de candidatos: al seleccionar la familia por clasificador en lugar de por AIC geométrico se obtiene una precisión del 87,4 % frente al 64,6 % del AIC, por lo que el modelo sirve como paso de selección antes de ajustes paramétricos finos.
-- Investigación metodológica sobre ajuste de formas: el modelo y sus líneas base (B1 clásico, B2 con boosting) permiten reproducir los experimentos preregistrados del paper y extenderlos a nuevos conjuntos de activaciones.
+- Análisis de interpretabilidad mecanicista: dado un conjunto de activaciones extraídas de una capa de un LLM, el modelo clasifica la geometría de su proyección PCA top-3 y devuelve parámetros concretos (por ejemplo, radio de una esfera o paso de una hélice), lo que permite caracterizar cuantitativamente la estructura de las representaciones internas.
+- Detección de estructuras tipo helix en representaciones: el modelo permite contrastar hipótesis sobre representaciones circulares o helicoidales (por ejemplo, en tareas de conteo o días de la semana), con una regla de dos partes preregistrada que rechaza o acepta la hipótesis de hélice.
+- Auditoría de experimentos de interpretabilidad: al proporcionar intervalos de confianza bootstrap y calibración, el modelo sirve para validar afirmaciones geométricas en estudios de mecanismos internos de LLMs con rigor estadístico.
+- Comparación de familias geométricas entre capas o modelos: al ser determinista y rápido (1,7M de parámetros, inferencia en CPU), permite barrer sistemáticamente cientos de conjuntos de activaciones y comparar sus geometrías.
+- Generación de figuras y exploración interactiva: el modelo alimenta el explorador interactivo publicado por el autor, donde se pueden comparar ajustes reales y sintéticos.
+- Validación de pipelines de extracción de activaciones: al clasificar nubes de puntos de control (gaussianas de covarianza emparejada, procesos ordinales, paseos aleatorios), el modelo permite verificar que el pipeline de extracción produce geometrías esperadas antes de analizar datos reales.
+- Investigación metodológica sobre selección de modelos geométricos: el modelo sirve como referencia frente a líneas base clásicas (ajuste geométrico + AIC, boosting sobre features B2), permitiendo estudiar cuándo el aprendizaje supera a los métodos clásicos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / metrica | Resultado |
+| Benchmark | Resultado |
 |---|---|
-| Test sintetico (39.000 nubes, 13 familias), exactitud de familia | 87,9 % [87,6; 88,2] |
-| Chamfer distance mediana al ground truth (unidades RMS-radius) | 0,156 |
-| Misma muestra de 3.120 nubes: metodo propuesto | 87,4 % [86,2; 88,5] |
-| Misma muestra: B2 features + boosting | 64,5 % [62,8; 66,2] |
-| Misma muestra: B1 ajuste clasico + AIC geometrico | 52,2 % [50,6; 54,0] |
-| Misma muestra: lineas base triviales | 7,7-7,9 % |
-| H1 (macro-F1 metodo - B1) | 0,3741 [0,3579; 0,3903], Holm p < 1e-16 |
-| H2 (Chamfer mediana metodo - B1) | -0,0554 [-0,0645; -0,0462], Holm p < 1e-16 |
-| H5b_refinement (Chamfer mediana con - sin refinamiento) | -0,0033 [-0,0046; -0,0021], Holm p < 1e-16 |
-| Seleccion por AIC geometrico en lugar de clasificador | 64,6 % [64,1; 65,1] |
-| Calibracion (T = 0,772): ECE | 0,044 -> 0,022 |
-| Calibracion (T = 0,772): NLL | 0,397 -> 0,373 |
-| H3, activaciones reales (12 datasets preregistrados) | 7/12 coincidencias, IC 95 % exacto 28-85 %, p = 0,125: no soportada |
-| H4, controles: gaussianas de covarianza emparejada etiquetadas blob | 86 % |
-| H4, controles: procesos ordinales etiquetados ringing vs helix | 60 % vs 40 %: soportada |
-| Post hoc: procesos gaussianos suaves etiquetados helix | 80 % |
-| Post hoc: random walks etiquetados helix | 0 % |
-| Validacion durante entrenamiento (val_acc) | 0,9018 |
-| Chamfer de validacion respecto al profesor | 0,2107 |
+| Precisión de familia en test sintético (39.000 nubes, 13 familias) | 87,9% [86,9; 88,9] |
+| Distancia Chamfer mediana en test sintético | 0,156 (unidades RMS-radio) |
+| Precisión en subconjunto común de 3.120 nubes (método) | 87,4% [83,7; 90,9] |
+| Precisión en mismo subconjunto (B2 features + boosting) | 64,5% [59,0; 70,3] |
+| Precisión en mismo subconjunto (B1 clásico + AIC geométrico) | 52,2% [47,2; 57,5] |
+| Precisión en mismo subconjunto (B1-fixed, post hoc) | 54,0% [49,0; 58,7] |
+| Precisión de líneas base triviales | 7,7–7,9% |
+| H1 (macro-F1 método − B1) | 0,3741 [0,3410; 0,4095], Holm p < 1e-16 (soportada) |
+| H2 (Chamfer mediana método − B1) | -0,0554 [-0,0766; -0,0412], Holm p < 1e-16 (soportada) |
+| H5b (Chamfer mediana con refinamiento − sin refinamiento) | -0,0033 [-0,0055; -0,0011], Holm p < 1e-16 (soportada) |
+| Regla de selección por AIC geométrico (en lugar del clasificador) | 64,6% [63,0; 66,0] |
+| Nubes no-blob: método vs A5 (G-AIC) | 88,1% vs 70,0% |
+| H3 (activaciones reales, clase gruesa, 12 datasets) | 7/12 coincidencias, IC 95% exacto 28–85%, p = 0,125 (no soportada) |
+| H4 (controles, gaussianas emparejadas etiquetadas blob) | 86% de las veces |
+| Calibración (T = 0,772) | ECE 0,044 → 0,022; NLL 0,397 → 0,373 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el modelo tiene 1.712.093 parámetros en precisión completa (unos 6,8 MB en fp32) y el repositorio ocupa 0,0 GB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; el modelo cabe holgadamente en tarjetas de gama de entrada.
-- Cabe en cualquier GPU consumer (GTX 1050, RTX 3050, RTX 4090, etc.) e incluso es viable en CPU.
-- Opciones de despliegue: PyTorch nativo mediante `neurogeom.train.loop.load_model` y `neurogeom.infer.predict.fit_cloud`; no se reportan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que el modelo no es un LLM.
-- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento completo requirió 110 minutos para 22.643 pasos, lo que sugiere un coste de inferencia muy bajo por nube.
+- VRAM estimada para inferencia: inferior a 1 GB (1,7M de parámetros en fp32 ≈ 6,8 MB de pesos, más buffers de activación para la nube de puntos).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) o incluso CPU; no requiere GPU de datacenter.
+- Cabe en cualquier GPU consumer y en CPU sin problemas.
+- Opciones de despliegue: PyTorch nativo (el código de carga es `neurogeom.train.loop.load_model` y la inferencia `neurogeom.infer.predict.fit_cloud`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo de texto.
+- Latencia y throughput estimados: no disponibles en la información proporcionada, pero dado el tamano (1,7M de parámetros) se espera inferencia en milisegundos por nube de puntos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Tipo | Precisión (test sintético) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| neurogeom-shape-fitter-main-s0 | 1.712.093 | no aplica | 87,9 % exactitud en test sintetico | MIT | Hugging Face + GitHub |
-| B1 (ajuste clasico + AIC geometrico) | no aplica (no neuronal) | no aplica | 52,2 % en la muestra comun | no disponible | implementacion en el repo del autor |
-| B2 (features + boosting) | no disponible | no aplica | 64,5 % en la muestra comun | no disponible | implementacion en el repo del autor |
-| Lineas base triviales | no aplica | no aplica | 7,7-7,9 % | no disponible | implementacion en el repo del autor |
+| neurogeom-shape-fitter-main-s0 | 1.712.093 | Set Transformer | 87,9% | MIT | Hugging Face |
+| B1 clásico + AIC geométrico | no aplica (método analítico) | Ajuste geométrico | 52,2% | no disponible | Línea base del paper |
+| B2 features + boosting | no disponible | Boosting sobre features | 64,5% | no disponible | Línea base del paper |
+| B1-fixed (post hoc) | no aplica (método analítico) | Ajuste geométrico con reparaciones | 54,0% | no disponible | Línea base del paper |
 
-No se identifican en la información disponible otros modelos publicados de clasificación de formas sobre nubes de activaciones con los que comparar directamente.
+No se conocen otros modelos públicos de clasificación de nubes de puntos en 13 familias geométricas para interpretabilidad de LLMs con los que comparar directamente; las alternativas disponibles en la información son las líneas base del propio paper.
 
 ## Limitaciones y advertencias
 
-- El modelo describe la forma de la proyección top-3 del PCA, no la variedad intrínseca de las activaciones; los resultados no deben interpretarse como geometría del espacio latente completo.
-- La hipótesis H3 sobre activaciones reales no alcanzó significación estadística (7/12 coincidencias, p = 0,125); el autor remite al paper para el análisis de fallos en activaciones reales.
-- Entrenado solo con formas sintéticas: puede presentar degradación ante distribuciones de activaciones muy alejadas de las sintéticas.
-- Los procesos gaussianos suaves se etiquetan como hélice el 80 % de las veces, lo que indica confusión entre estructuras suaves y helicoidales.
-- Riesgo de sobreajuste a las 13 familias predefinidas: formas que no encajen en ninguna se forzarán a la más cercana.
-- No procesa lenguaje, no soporta tool calling ni agentes; no debe emplearse fuera de su dominio geométrico.
-- Licencia MIT: permite uso comercial y modificación con atribución, sin restricciones adicionales reportadas.
-- El repositorio de Hugging Face tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación externa de la comunidad.
-- No se reportan sesgos demográficos ni de otro tipo, al no tratar datos humanos.
+- El modelo se entrenó exclusivamente con formas sintéticas; su generalización a activaciones reales de LLMs no está confirmada (H3 no soportada: 7/12 datasets coinciden con la literatura, p = 0,125).
+- Los resultados describen la forma de la proyección PCA top-3, no la variedad intrínseca de las activaciones; esta es una limitación conceptual importante para interpretar los resultados.
+- El AIC geométrico no puede seleccionar la familia blob (0% de acierto en nubes blob), una propiedad estructural de la estimación de ruido; esto afecta a las líneas base, no al modelo, pero condiciona las comparaciones.
+- La regla de hélice preregistrada es necesaria pero no suficiente: acepta la hélice en formas que no lo son (`R2_grokking_WE`, `R5a_llama_weekdays`, `R5b_llama_months`, `R5b_llama_months_means`).
+- La métrica Chamfer tiene un suelo de rejilla: hasta 0,010 para curvas y 0,090–0,101 para superficies, y dos parametrizaciones equivalentes de cono, esfera o toro pueden puntuar hasta 0,081.
+- El refinamiento empeora la distancia Chamfer en blobs (+0,0331 [0,0252; 0,0434]).
+- Los intervalos de confianza publicados son conservadores (bootstrap por conglomerados); el análisis post hoc con estratificación da intervalos más estrechos.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes; cualquier uso fuera del análisis geométrico de nubes de puntos es inadecuado.
+- Sin datos de sesgo, alucinación o multilingüismo aplicables, al no ser un modelo lingüístico.
+- Licencia MIT permite uso comercial, pero el modelo depende del paquete `neurogeom` y de los datos de entrenamiento sintéticos del autor; verificar la licencia del código asociado en el repositorio de GitHub.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BurnyCoder/neurogeom-shape-fitter-main-s0
-- Repositorio de código, preregistro e informes: https://github.com/BurnyCoder/geometrical-shape-fitting-in-llm-mechanistic-interpretability
-- Paper (`paper.pdf` en el repositorio del modelo): https://huggingface.co/BurnyCoder/neurogeom-shape-fitter-main-s0
-- Explorador interactivo de ajustes reales y sintéticos: https://burnycoder.github.io/geometrical-shape-fitting-in-llm-mechanistic-interpretability/
+- Hugging Face: https://huggingface.co/BurnyCoder/neurogeom-shape-fitter-main-s0
+- Repositorio GitHub (código, preregistro, informes): https://github.com/BurnyCoder/shape-fitting-in-neural-geometry-in-llm-mechanistic-interpretability
+- Paper (`paper.pdf` en el repositorio de Hugging Face): https://huggingface.co/BurnyCoder/neurogeom-shape-fitter-main-s0/blob/main/paper.pdf
+- Explorador interactivo: https://burnycoder.github.io/shape-fitting-in-neural-geometry-in-llm-mechanistic-interpretability/
+- Licencia MIT: https://github.com/BurnyCoder/shape-fitting-in-neural-geometry-in-llm-mechanistic-interpretability/blob/main/LICENSE

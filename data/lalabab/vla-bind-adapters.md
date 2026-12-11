@@ -2,86 +2,89 @@
 
 ## Resumen
 
-VLA-Bind-adapters es una colección de adaptadores LoRA y pesos entrenados para el artículo *Lost Among Look-Alikes: A Benchmark for Attribute Binding in Vision-Language-Action Policies* (en revisión en el momento de la publicación). El repositorio lo mantiene el autor LALABAB y no contiene un modelo base propio: son políticas entrenadas sobre dos familias de modelos visión-lenguaje-acción (VLA), OpenVLA-7B y pi0.5, para estudiar el problema del *attribute binding*, es decir, la capacidad de una política robótica de asociar correctamente un atributo (color, forma, palabra) al objeto concreto al que se refiere una instrucción cuando hay objetos parecidos en la escena.
+VLA-Bind-adapters es una colección de adaptadores LoRA y pesos ajustados para políticas vision-language-action (VLA) entrenados por el equipo LALABAB como material experimental del artículo *Lost Among Look-Alikes: A Benchmark for Attribute Binding in Vision-Language-Action Policies*, actualmente en revisión. El repositorio no contiene un modelo base propio: agrupa checkpoints derivados de OpenVLA-7B (adaptadores LoRA) y de pi0.5 (pesos fusionados), orientados a estudiar cómo las políticas robóticas enlazan atributos lingüísticos (color, forma, instrucción) con objetos concretos en escenas con distractores visualmente similares.
 
-El material liberado incluye trece checkpoints de adaptadores OpenVLA-7B (LoRA) y dos de pi0.5, organizados en filas experimentales que aíslan distintas hipótesis: datos adicionales (B1-720 frente a B1), aumentación contrafactual dirigida (RECON-AUG-T), control fotométrico (AUG-CTRL), reescritura de instrucciones (LANG) y una cabeza auxiliar de puntero (PTR). Cada carpeta incluye todos los pasos de entrenamiento guardados, pero no los estados del optimizador.
+El núcleo del trabajo es el *attribute binding*: la capacidad de un VLA de asociar la palabra "rojo" al objeto correcto cuando hay varios objetos casi idénticos. Para aislarlo, el repositorio publica múltiples recetas de entrenamiento controladas sobre el mismo dataset (Train-Bind), con 4.860 demostraciones base y variantes contrafactuales, fotométricas y de instrucciones reescritas, además de una ablación con solo 720 demostraciones. Cada receta corresponde a una fila del artículo, lo que permite comparar el efecto de cada intervención de datos o de arquitectura.
 
-Es relevante ahora porque expone de forma reproducible una debilidad concreta de las políticas VLA actuales (la confusión entre objetos visualmente similares) y publica tanto el benchmark como los pesos que permiten reproducir y comparar las recetas de mitigación. No es un modelo de propósito general: es material de investigación para evaluación y ajuste fino en robótica.
+El interés para desarrolladores e investigadores es doble: por un lado, ofrece adaptadores listos para evaluar sobre OpenVLA-7B y pi0.5; por otro, documenta una metodología reproducible de evaluación de sesgos de enlace de atributos en robótica manipulativa. El repositorio ocupa 64,1 GB e incluye todos los pasos de entrenamiento guardados (sin estados del optimizador). La licencia es "other", heredada de los modelos base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA sobre OpenVLA-7B (transformer VLA) y pesos completos sobre pi0.5 |
-| Parametros totales | 7B en la familia OpenVLA; no disponible para pi0.5 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los adaptadores se publican en el formato nativo de PEFT) |
-| Idiomas soportados | no disponible (las instrucciones del dataset están en inglés, según la model card) |
-| Licencia | other: Llama 2 Community Licence para las filas OpenVLA y Gemma terms of use para las filas pi0.5 |
-| Formato de pesos | adaptadores PEFT/LoRA (con `adapter_config.json`), `pointer_head.pt` para la fila PTR y pesos fusionados (`merged_step020000`) para pi0.5 |
+| Arquitectura | Adaptadores LoRA sobre OpenVLA-7B (transformer VLA) y pesos fusionados de pi0.5 |
+| Parametros totales | No disponible (depende del modelo base: OpenVLA-7B ~7B; pi0.5 no especificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos se publican en safetensors; la cuantizacion depende del despliegue del base) |
+| Idiomas soportados | No disponible (instrucciones en inglés en el dataset, según la model card) |
+| Licencia | Other (licencias de los modelos base: Llama 2 Community Licence para OpenVLA; Gemma terms of use para pi0.5) |
+| Formato de pesos | safetensors (adaptadores PEFT y pesos fusionados) |
 
 ## Arquitectura y entrenamiento
 
-Las filas OpenVLA son adaptadores LoRA aplicados sobre `openvla/openvla-7b`, un transformer VLA de 7B parámetros que combina un codificador visual con un modelo de lenguaje para emitir acciones discretizadas. Las filas pi0.5 usan los pesos del modelo pi0.5 y publican pesos fusionados en `merged_step020000`. No se detalla en la información disponible la arquitectura interna de pi0.5 ni el número de parámetros.
+Los adaptadores OpenVLA se entrenan como LoRA sobre `openvla/openvla-7b`, un transformer VLA que combina un codificador visual con un LLM de 7B para generar acciones discretizadas. Cada checkpoint incluye un `adapter_config.json` que referencia el base y un `dataset_statistics.json` con las estadísticas de acciones necesarias para des-normalizar las salidas. La receta principal (`train_bind`) usa 4.860 demostraciones durante 20.000 pasos. Las variantes experimentales añaden copias contrafactuales dirigidas (9.720 demostraciones, mismo estado inicial y movimiento del brazo pero cambiando apariencia y palabras), copias fotométricas de control (brillo, contraste, recorte, sin cambio de tono), continuación con instrucciones reescritas, una cabeza auxiliar de puntero que marca el objeto nombrado (`pointer_head.pt`) y una ablación con solo 720 demostraciones.
 
-El entrenamiento se realizó sobre Train-Bind, un conjunto de 4.860 demostraciones. La receta B1 entrena 20.000 pasos sobre todos los datos; B1-720 aplica la misma receta a un subconjunto de 720 demostraciones, lo que permite medir el efecto del volumen de datos. RECON-AUG-T añade a Train-Bind una copia contrafactual dirigida de cada demostración (mismo estado inicial y misma trayectoria del brazo, con apariencia y palabras modificadas para cubrir un fallo concreto de B1), alcanzando 9.720 demostraciones. AUG-CTRL es el control de esta receta: añade una copia fotométrica (brillo, contraste, recorte, sin cambio de tono) para igualar el número de fotogramas sin introducir contrafactuales. B1C continúa B1 de 20.000 a 25.000 pasos con los mismos datos y sirve de control para LANG y PTR; LANG continúa con instrucciones reescritas y PTR con una cabeza auxiliar de puntero que marca el objeto nombrado. Se publican dos semillas (`_s1`, `_s2`) para la mayoría de filas y `_s8` para B1-720. No se especifica en la información disponible el uso de RLHF o DPO, el número total de tokens ni la composición detallada del dataset más allá de lo descrito.
+Para pi0.5 se replican dos recetas (`train_bind` y `counterfactual_copies`), con pesos fusionados en `merged_step_020000`. El repositorio guarda todos los pasos de entrenamiento pero no los estados del optimizador para reanudar. No se detalla en la información disponible el número total de tokens, la composición exacta del dataset ni si hubo RLHF o DPO; el entrenamiento es de imitación supervisada sobre demostraciones de manipulación.
 
 ## Capacidades
 
-- Control robótico por instrucción en lenguaje natural: genera acciones a partir de observaciones visuales e instrucciones de texto, en el marco de OpenVLA y pi0.5.
-- Asociación de atributos (*attribute binding*): objeto central del benchmark; las recetas RECON-AUG-T y PTR están diseñadas específicamente para mejorar la vinculación entre atributo y objeto.
-- Aumentación contrafactual: la receta RECON-AUG-T entrena con pares de demostraciones que comparten estado inicial y movimiento pero difieren en apariencia y palabras.
-- Cabeza auxiliar de puntero: la fila PTR incorpora una cabeza que marca el objeto nombrado en la escena.
-- Adaptación eficiente mediante LoRA: los adaptadores OpenVLA se cargan con PEFT sobre el modelo base sin reentrenar los 7B parámetros.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Generación de acciones robóticas de manipulación a partir de observaciones visuales e instrucciones en lenguaje natural.
+- Enlace de atributos lingüísticos (color, forma, referencia) a objetos concretos en escenas con distractores.
+- Evaluación controlada de sesgos de binding mediante recetas contrafactuales y fotométricas.
+- Adaptación eficiente con LoRA sobre OpenVLA-7B, cargable con PEFT.
+- Pesos fusionados para pi0.5 listos para inferencia.
+- Cabeza auxiliar de puntero (pointer head) que localiza el objeto nombrado en la variante `pointer_head`.
+- Soporte de instrucciones reescritas para estudiar robustez lingüística.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo thinking.
 
 ## Casos de uso
 
-- Evaluación de robustez de políticas VLA: usar el benchmark y los checkpoints para medir cuánto falla una política cuando hay objetos parecidos en escena, comparando B1 con B1-720 y RECON-AUG-T.
-- Reproducción de experimentos del artículo: cargar cada fila con su semilla y ejecutar las escenas de evaluación descritas en la dataset card para verificar los resultados publicados.
-- Ajuste fino de políticas OpenVLA en laboratorio: partir de los adaptadores B1 o B1C y continuar el entrenamiento con datos propios de una tarea de manipulación con objetos similares.
-- Investigación en aumentación de datos: usar RECON-AUG-T y AUG-CTRL como par controlado para estudiar si la mejora proviene del contrafactual o del simple aumento del número de fotogramas.
-- Estudio de instrucciones en políticas VLA: comparar B1C con LANG para cuantificar el efecto de reescribir las instrucciones de entrenamiento sin cambiar los datos visuales.
-- Desarrollo de mecanismos de atención a objetos: emplear la fila PTR y su `pointer_head.pt` como referencia para añadir supervisión de puntero en otras políticas VLA.
-- Transferencia a pi0.5: reutilizar las recetas B1 y RECON-AUG-T sobre pi0.5 para comprobar si las conclusiones sobre attribute binding se mantienen entre familias de modelos.
+- Investigación en enlace de atributos: usar las recetas `train_bind` y `counterfactual_copies` para medir cuánto mejora un VLA al asociar palabras a objetos cuando se aumentan los datos con contrafactuales dirigidos.
+- Evaluación de robustez visual: emplear `photometric_copies` como control para separar el efecto del aumento de datos del efecto del contenido contrafactual en experimentos de binding.
+- Benchmark reproducible de políticas VLA: cargar los adaptadores sobre OpenVLA-7B con PEFT y evaluar sobre el dataset `LALABAB/VLA-Bind` siguiendo las escenas y el scoring descritos en la dataset card.
+- Estudio de instrucciones: comparar `train_bind_continued` con `rewritten_instructions` para aislar el impacto de reformular las instrucciones de entrenamiento en la precisión de binding.
+- Localización de objetos nombrados: integrar la variante `pointer_head` en pipelines que necesiten señalar el objeto referido antes de ejecutar la acción.
+- Ablación de volumen de datos: usar `train_bind_720_demos` frente a `train_bind` para estimar cuántas demostraciones hacen falta para un binding fiable.
+- Comparación entre arquitecturas VLA: contrastar las recetas equivalentes en OpenVLA-7B y pi0.5 para estudiar diferencias de comportamiento entre ambos modelos base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El artículo asociado está en revisión y la model card no incluye tablas de métricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia de orden de magnitud, un modelo de 7B en precisión completa requiere del orden de 14 GB solo para los pesos, más el codificador visual y el estado de inferencia; los adaptadores LoRA añaden una sobrecarga pequeña sobre el modelo base.
-- GPU recomendadas: no disponible. Para OpenVLA-7B en precisión completa se necesitan GPU de centro de datos (A100, H100) o consumer de gama alta con suficiente VRAM; no se confirma en la información disponible.
-- Compatibilidad con GPU consumer: no confirmada; depende de la cuantización aplicada al modelo base, que no se documenta en este repositorio.
-- Opciones de despliegue: carga del modelo base `openvla/openvla-7b` seguida del adaptador con PEFT, según indica la model card. Para pi0.5, uso de los pesos fusionados en `merged_step020000`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: los adaptadores LoRA son ligeros, pero requieren cargar OpenVLA-7B en memoria; en fp16 se estiman del orden de 14-16 GB solo para pesos del base, más overhead de activaciones y del codificador visual.
+- GPU recomendadas: A100 40/80 GB o H100 para entrenamiento y evaluación a escala; RTX 4090 (24 GB) puede alojar el base en fp16 o cuantizado para inferencia.
+- Consumer GPU: viable en RTX 4090 y, con cuantización, en GPUs de 16-24 GB; no se documentan requisitos oficiales.
+- Despliegue: carga con PEFT sobre `openvla/openvla-7b`; para pi0.5, usar los pesos fusionados de `merged_step_020000`. No se especifican integraciones con vLLM, llama.cpp, Ollama o TGI, que además no están orientadas a políticas VLA.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VLA-Bind-adapters (OpenVLA-7B LoRA) | 7B (base) | no disponible | Adaptadores para benchmark de attribute binding | Llama 2 Community Licence | Hugging Face, 0 descargas |
-| OpenVLA-7B (base) | 7B | no disponible | Política VLA de propósito general | no disponible en esta ficha | Hugging Face (`openvla/openvla-7b`) |
-| pi0.5 (base) | no disponible | no disponible | Política VLA | Gemma terms of use | Pesos referenciados en este repositorio |
+| VLA-Bind-adapters (OpenVLA-7B LoRA) | ~7B (base) | No disponible | Manipulación VLA con foco en binding | Llama 2 Community Licence | Hugging Face |
+| OpenVLA-7B (base) | ~7B | No disponible | Manipulación VLA general | Llama 2 Community Licence | Hugging Face |
+| pi0.5 (base) | No disponible | No disponible | Manipulación VLA | Gemma terms of use | Hugging Face |
+| OpenVLA (versión original) | ~7B | No disponible | Manipulación VLA | Llama 2 Community Licence | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+La comparativa se limita a los modelos base referenciados en la model card; no se dispone de datos de rendimiento comparativo entre ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de propósito general: son adaptadores de investigación para un benchmark concreto de attribute binding en robótica.
-- El artículo está en revisión; no hay citation definitiva ni resultados revisados por pares en el momento de la publicación.
-- Solo se publican los pasos de entrenamiento guardados; no se incluyen los estados del optimizador para reanudar el entrenamiento.
-- La licencia es compuesta: Llama 2 Community Licence para las filas OpenVLA y Gemma terms of use para pi0.5. Cualquier uso comercial debe revisar ambas licencias y `LICENSE_NOTE.md`; la licencia Llama 2 impone restricciones adicionales (por ejemplo, umbral de usuarios activos mensuales y cláusulas de uso aceptable).
-- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas más allá de que las instrucciones del dataset están en inglés.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso comunitario ni validación externa.
-- No se especifican requisitos de hardware, latencia ni protocolos de seguridad para despliegue en robots reales; el uso en producción exigiría evaluación propia.
-- Los adaptadores dependen del modelo base exacto indicado en `adapter_config.json`; usar otra revisión del base puede romper la compatibilidad.
+- No es un modelo autónomo: requiere cargar el base correspondiente (OpenVLA-7B o pi0.5) y aplicar el adaptador o los pesos fusionados.
+- Licencia "other" con restricciones heredadas: Llama 2 Community Licence para las filas OpenVLA y Gemma terms of use para pi0.5; revisar `LICENSE_NOTE.md` antes de uso comercial.
+- Los checkpoints incluyen todos los pasos guardados pero no los estados del optimizador, por lo que no se puede reanudar el entrenamiento tal cual.
+- El foco es experimental y académico (artículo en revisión); no hay validación en producción ni métricas publicadas.
+- Riesgo de sobreajuste al benchmark: las recetas están diseñadas para un conjunto concreto de escenas y demostraciones, lo que puede limitar la generalización a otros entornos.
+- Idiomas: no se documenta soporte multilingüe; las instrucciones del dataset están en inglés.
+- Riesgo de alucinación y de binding erróneo en escenas con objetos visualmente similares, precisamente el fenómeno que el benchmark mide.
+- No se documentan sesgos demográficos ni de otro tipo; la evaluación se centra en sesgos de enlace de atributos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/LALABAB/VLA-Bind-adapters
+- Modelo en Hugging Face: https://huggingface.co/LALABAB/VLA-Bind-adapters
 - Dataset y benchmark: https://huggingface.co/datasets/LALABAB/VLA-Bind
 - Nota de licencia: https://huggingface.co/LALABAB/VLA-Bind-adapters/blob/main/LICENSE_NOTE.md
 - Modelo base OpenVLA-7B: https://huggingface.co/openvla/openvla-7b

@@ -2,92 +2,93 @@
 
 ## Resumen
 
-Evo-DexBench_model_access_example es un repositorio de checkpoints de inferencia publicado por MINT-SJTU (Shanghai Jiao Tong University) como parte del benchmark Evo-DexBench, orientado a la manipulación diestra robótica. No es un modelo de lenguaje ni un transformer generativo de texto: contiene seis políticas de control entrenadas mediante difusión (diffusion policies) que traducen observaciones visuales —y en un caso también táctiles— en acciones motoras de bajo nivel para brazos robóticos, tanto unimanuales como bimanuales.
+Evo-DexBench es un banco de pruebas para manipulación diestra con manos robóticas, desarrollado por MINT-SJTU, que combina simulación física a 120 Hz con políticas de difusión y modelos de visión-lenguaje-acción (VLA). Este repositorio concreto, `Evo-DexBench_model_access_example`, no contiene un modelo generativo de propósito general, sino ocho checkpoints de inferencia que sirven como ejemplo de integración para conectar un servidor de políticas al simulador del benchmark mediante WebSocket.
 
-El paquete incluye tres arquitecturas de política (DP-T, DP-C y KineDex) con dos checkpoints cada una, correspondientes a los grupos de tareas Single2 Core y Double3 Core. Cada checkpoint se entrenó conjuntamente sobre cuatro tareas de manipulación (por ejemplo, abrir el tapón de una tetera, cerrar un portátil o abrir unas tijeras), y se ejecuta contra el simulador del benchmark mediante una API de política basada en WebSocket y MessagePack, lo que desacopla el proceso de inferencia del entorno de simulación.
+Los checkpoints cubren cuatro políticas (DP-T, DP-C, KineDex y π0.5) en configuraciones de un brazo (Single2) y dos brazos (Double3 o Double2). Las tres primeras son políticas de difusión nativas del workspace de Evo-DexBench; π0.5 es un adaptador sobre OpenPI en JAX/Orbax que añade instrucciones de tarea en lenguaje natural y trozos de 50 acciones. El conjunto ocupa aproximadamente 30,68 GB, de los cuales 24,88 GB corresponden a los dos checkpoints de π0.5.
 
-Su relevancia es metodológica: sirve como ejemplo reproducible de integración de políticas en Evo-DexBench y permite comparar tres diseños de diffusion policy (transformer, U-Net convolucional y política visotáctil) bajo el mismo contrato de observación y acción. El repositorio contiene únicamente pesos de inferencia, no código de entrenamiento ni assets de simulación.
+El interés actual del repositorio reside en que proporciona un contrato de observación y acción reproducible (cámaras RGB a 224×224, estado del robot, entradas táctiles opcionales) y una separación limpia entre el entorno del modelo y el del simulador, lo que facilita evaluar políticas de manipulación diestra sin reentrenar ni reconstruir el pipeline de simulación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Políticas de difusión: DP-T (Diffusion Policy Transformer), DP-C (U-Net convolucional de Diffusion Policy) y KineDex (política de difusión visotáctil con adaptador Evo-DexBench) |
-| Parametros totales | No disponible (el repositorio solo publica tamaños en disco: DP-T 0,171 GB; DP-C 1,177-1,185 GB; KineDex 1,544-1,552 GB por checkpoint) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica como contexto de texto; cada inferencia usa dos frames de observación y ejecuta por defecto 8 acciones antes de solicitar el siguiente chunk (horizonte decreciente) |
-| Tipos de cuantizacion | No disponible; los checkpoints conservan la precisión y los valores originales de los tensores, sin cuantización documentada |
-| Idiomas soportados | Inglés (documentación y metadatos); el modelo no procesa lenguaje natural |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.ckpt` nativo del espacio de trabajo de políticas (pickle de Python), no compatible con `from_pretrained` de Transformers ni Diffusers |
+| Arquitectura | Políticas de difusión (DP-T transformer, DP-C U-Net convolucional, KineDex) y VLA π0.5 sobre OpenPI JAX |
+| Parametros totales | No disponible (no se publica recuento por checkpoint) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica como contexto de texto; π0.5 limita el prompt a 200 tokens (Single2) y 384 tokens (Double2) |
+| Tipos de cuantizacion | No disponible; pesos exportados en float32 (EMA) para π0.5 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 (el subdirectorio π0.5 incluye LICENSE_GEMMA.txt y NOTICE) |
+| Formato de pesos | `.ckpt` nativo para DP-T, DP-C y KineDex; directorios JAX/Orbax con `params/` y `assets/` para π0.5 |
 
 ## Arquitectura y entrenamiento
 
-Las tres políticas pertenecen a la familia de diffusion policies, que modelan la distribución de acciones condicionada a observaciones mediante un proceso de difusión. DP-T emplea la variante transformer oficial de Diffusion Policy; DP-C usa la variante convolucional con U-Net; KineDex añade entrada táctil (cinco arrays por dedo y mano, con padding a 29×1) y un adaptador específico de Evo-DexBench que convierte las fuerzas de dedo predichas en residuales de control articular acotados. Las entradas visuales son tres vistas RGB a 224×224 (contexto, interacción y muñeca derecha en Single2; interacción, muñeca izquierda y muñeca derecha en Double3) y no se utilizan mapas de profundidad.
+DP-T emplea un transformer de difusión; DP-C una U-Net convolucional; ambas usan el esquema DDPM original con 100 pasos de inferencia y predicen acciones de movimiento (30 dimensiones en Single2, 60 en Double3) a partir de dos fotogramas de observación. KineDex extiende la familia de difusión con entradas táctiles: cinco arrays por mano, cada uno con padding a 29×1, y salidas que combinan movimiento y fuerza (30+5 en Single2, 60+10 en Double3), convertidas por el cliente en residuos acotados de control articular. KineDex usa DDIM según la configuración de su checkpoint.
 
-Cada checkpoint se entrenó de forma conjunta sobre las cuatro tareas de su grupo Core, y el payload exportado conserva las EMA de inferencia, los normalizadores, la configuración del modelo y los metadatos de la política, eliminando pesos duplicados, estado del optimizador y estado de progreso de entrenamiento. El control opera a 30 Hz con dos frames de observación, mientras que el simulador corre a 120 Hz. DP mantiene la inferencia DDPM original de 100 pasos y KineDex conserva los ajustes DDIM de su checkpoint. No se documentan en la información disponible el número de tokens, la composición del dataset de entrenamiento ni el uso de RLHF o DPO, que además no aplican a este tipo de modelo.
+π0.5 es un adaptador VLA sobre OpenPI en JAX que recibe RGB, estado del robot e instrucción de tarea, y emite un trozo de 50 acciones del que se ejecutan diez por petición. El estado y la acción se rellenan a 32 y 64 dimensiones respectivamente para ajustarse al modelo. La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO; únicamente referencia el dataset `MINT-SJTU/Evo-DexBench-dataset` y el artículo arXiv 2610.21180. Los checkpoints son solo de inferencia: conservan pesos EMA, normalizadores, configuración y metadatos, pero omiten optimizador y estado de entrenamiento.
 
 ## Capacidades
 
-- Generación de acciones motoras de manipulación diestra a partir de observaciones RGB y estado del robot, a 30 Hz.
-- Control unimanual (grupo Single2: 31 dimensiones de estado, 30 dimensiones de acción) y bimanual (grupo Double3: 62 dimensiones de estado, 60 dimensiones de acción).
-- Percepción táctil en KineDex, con 5 dimensiones adicionales de fuerza por mano (30+5 y 60+10 dimensiones de acción respectivamente).
-- Ejecución de cuatro tareas por checkpoint: FaucetHandle (m06_v1), MouseWheel (m07_v1), CoffeeKnob (m08_v1) y KettleLidTab (m09_v1) en Single2; LaptopClosing (b11_v1), StaplerPaperMark (b12_v1), ScissorsOpening (b13_v1) y BoxLidOpening (b14_v1) en Double3.
-- Integración cliente-servidor mediante la Policy API del benchmark (WebSocket + MessagePack), con procesos de modelo y simulación independientes.
-- No soporta tool calling, function calling, razonamiento multi-paso en lenguaje natural, ni capacidades multilingües, de visión general o de audio.
+- Control de manipulación diestra a 30 Hz con simulación a 120 Hz, en configuraciones de un brazo y bimanual.
+- Políticas de difusión para generación de trayectorias de acción multimodales (DDPM en DP-T y DP-C, DDIM en KineDex).
+- Percepción visual multi-cámara: tres vistas RGB por grupo (contexto, interacción, muñeca derecha en Single2; interacción, muñeca izquierda y derecha en Double3).
+- Percepción táctil en KineDex, con predicción de fuerzas por dedo y conversión a residuos de control articular.
+- Condicionamiento por instrucción en lenguaje natural en π0.5, con límite de 200 o 384 tokens según el grupo.
+- Ejecución de trozos de acción: ocho acciones por petición en DP-T, DP-C y KineDex; diez de un trozo de 50 en π0.5.
+- Integración cliente-servidor mediante WebSocket, con protocolo propio de OpenPI para π0.5.
+- Tareas soportadas: FaucetHandle, MouseWheel, CoffeeKnob y KettleLidTab (single2-core); LaptopClosing, StaplerPaperMark, ScissorsOpening y BoxLidOpening (double3-core); PenCapping, CupSleeveFit, BottleFunnelInsertion y PlugInsertion (double2-core de π0.5).
 
 ## Casos de uso
 
-- Reproducción del benchmark Evo-DexBench: cargar los seis checkpoints y ejecutar las tareas Core contra el simulador para verificar la integración de la Policy API y comparar el comportamiento de DP-T, DP-C y KineDex bajo el mismo contrato de observación.
-- Desarrollo de servidores de política: usar el manifest y los contratos de observación como referencia para implementar un servidor compatible con WebSocket y MessagePack que sirva pesos propios.
-- Investigación en manipulación bimanual: el grupo Double3 permite estudiar coordinación de dos brazos en tareas como cerrar un portátil o abrir una caja, con 60 dimensiones de acción y tres vistas RGB.
-- Estudio de fusión visotáctil: KineDex aporta un punto de comparación directo frente a DP-T y DP-C para medir el efecto de añadir señales táctiles en tareas de precisión como girar una rueda de ratón o accionar un pomo.
-- Evaluación de arquitecturas de difusión: comparar el coste en disco y el comportamiento de un transformer (0,171 GB) frente a una U-Net convolucional (1,177 GB) en las mismas tareas y con el mismo esquema de ejecución.
-- Docencia y prototipado en robótica: servir de ejemplo mínimo funcional de conexión entre un simulador y un modelo de difusión externo, sin necesidad de entrenar desde cero.
-- Integración en pipelines de simulación a mayor escala: al ser checkpoints de inferencia ligeros (salvo KineDex), permiten desplegar varias políticas en paralelo para barridos de evaluación.
+- Reproducción de resultados del benchmark: cargar los ocho checkpoints y ejecutar las doce tareas con el simulador de Evo-DexBench para verificar cifras publicadas antes de comparar políticas propias.
+- Desarrollo de clientes de política: usar el contrato de observación y acción documentado (vistas RGB, dimensiones de estado y acción, frecuencia de control) como referencia para implementar adaptadores de nuevas políticas.
+- Evaluación de manipulación bimanual: los checkpoints Double3 de DP-T, DP-C y KineDex permiten probar tareas que requieren coordinación de dos manos, como cerrar un portátil o abrir unas tijeras, con estado de 62 dimensiones.
+- Investigación en percepción táctil: KineDex sirve como base para estudiar cómo las señales de fuerza por dedo mejoran el agarre en tareas como girar un pomo o abrir la tapa de una tetera.
+- Comparación de arquitecturas de difusión: DP-T (transformer) frente a DP-C (U-Net) sobre las mismas tareas y contrato de observación, útil para analizar el coste y el rendimiento de cada diseño.
+- Evaluación de VLA con instrucciones: π0.5 permite medir el efecto del condicionamiento por lenguaje en tareas de inserción precisa (PenCapping, PlugInsertion) con prompts de hasta 384 tokens.
+- Integración en pipelines de simulación a gran escala: la separación por WebSocket entre servidor de política y simulador facilita desplegar el modelo en una GPU y el simulador en otra máquina, escalando la evaluación por tareas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente describe tamaños de checkpoint, contratos de observación y tareas soportadas, sin métricas de éxito ni comparaciones numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Por tamaño de pesos, DP-T requiere del orden de 0,2 GB, DP-C alrededor de 1,2 GB y KineDex alrededor de 1,6 GB en precisión original, más el overhead del runtime de PyTorch y de las tres cámaras RGB a 224×224.
-- GPU recomendadas: no especificadas por el autor. Cualquier GPU con al menos 4-8 GB de VRAM debería alojar los pesos; KineDex es el más exigente por tamaño y por la entrada táctil adicional.
-- Compatibilidad con GPU de consumo: previsiblemente sí en todas las políticas, dado el reducido tamaño de los checkpoints, aunque no se documenta una lista de GPUs validadas.
-- Opciones de despliegue: el servidor de políticas propio del benchmark Evo-DexBench, lanzado desde un checkout del repositorio con los perfiles `policy-dp` y el cliente KineDex; no se contempla vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. El autor advierte explícitamente de no alterar la temporización de acciones ni los contratos de sensores para compensar una GPU más lenta; DP mantiene 100 pasos DDPM y KineDex sus ajustes DDIM.
+- VRAM estimada: no disponible de forma oficial. Como orientación por tamaño de pesos en float32, π0.5 ronda los 12,4 GB por checkpoint, DP-C y KineDex entre 1,2 y 1,6 GB, y DP-T unos 0,17 GB; el pico real depende del runtime JAX o PyTorch y del tamaño de lote.
+- GPU recomendadas: no especificadas por el autor. Por volumen de pesos, π0.5 requiere una GPU con al menos 16 GB (A100, H100, L40S o RTX 4090); DP-T, DP-C y KineDex caben en GPUs de consumo con 4-8 GB.
+- Cabe en GPU de consumo: sí para DP-T, DP-C y KineDex; π0.5 en float32 exige una RTX 4090 o superior.
+- Opciones de despliegue: servidor de políticas propio de Evo-DexBench sobre WebSocket; π0.5 mediante el protocolo WebSocket de OpenPI con runtime JAX/Orbax. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. La model card solo fija la frecuencia de control (30 Hz) y el número de acciones ejecutadas por petición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Entradas | Tamano por checkpoint | Tareas | Licencia |
+| Modelo | Tipo | Entradas | Salidas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DP-T (este repo) | Diffusion Policy Transformer | RGB + estado | 0,171 GB | 4 por checkpoint | Apache 2.0 |
-| DP-C (este repo) | Diffusion Policy U-Net | RGB + estado | 1,177-1,185 GB | 4 por checkpoint | Apache 2.0 |
-| KineDex (este repo) | Difusión visotáctil con adaptador | RGB + estado + táctil | 1,544-1,552 GB | 4 por checkpoint | Apache 2.0 |
-| Otras políticas del benchmark Evo-DexBench | No disponible | No disponible | No disponible | Hasta 30 tareas en el benchmark | No disponible |
+| Evo-DexBench (este repo) | Difusión + VLA | RGB, estado, táctil (KineDex), instrucción (π0.5) | Acciones de movimiento y fuerza | Apache 2.0 | Hugging Face, 8 checkpoints |
+| DP-T / DP-C | Difusión | RGB, estado | Movimiento | Apache 2.0 (dentro del repo) | Incluidos en este repo |
+| KineDex | Difusión con táctil | RGB, estado, táctil | Movimiento y fuerza | Apache 2.0 (dentro del repo) | Incluido en este repo |
+| π0.5 (OpenPI JAX) | VLA | RGB, estado, instrucción | Trozo de 50 acciones | Apache 2.0 con LICENSE_GEMMA | Incluido en este repo |
 
-No se dispone de datos de rendimiento comparado entre estas políticas ni frente a alternativas externas en la información proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones de parámetros de modelos externos comparables en la información proporcionada, por lo que la comparación se limita a modalidad de entrada, tipo de salida y licencia.
 
 ## Limitaciones y advertencias
 
-- Son especialistas de familia de tareas, no políticas universales: cada checkpoint cubre solo cuatro tareas y no las 30 del benchmark completo.
-- El repositorio contiene únicamente checkpoints; no incluye assets de simulación, demostraciones ni código de entrenamiento, por lo que no sirve para reentrenar.
-- Los archivos `.ckpt` usan pickle de Python y deben cargarse solo desde fuentes de confianza y a través del servidor de modelo proporcionado.
-- No son compatibles con `from_pretrained` de Transformers o Diffusers; requieren el espacio de trabajo de políticas del benchmark.
-- Los checkpoints DP necesitan una revisión del código que incluya `examples/policies/diffusion_policy/` y el perfil `policy-dp`; si no está disponible, hay que obtener una release con soporte DP.
-- Double3 usa la cámara de interacción, no la vista de contexto por defecto de doble brazo; seleccionar mal la cámara invalida la evaluación.
-- No se deben modificar la temporización de acciones ni los contratos de sensores para compensar hardware lento.
-- El acceso a los assets requiere aceptar los términos del repositorio PartNet-Mobility.
-- No hay información publicada sobre sesgos, tasas de alucinación o robustez fuera de distribución; en robótica, el equivalente es la degradación ante condiciones visuales o táctiles distintas de las de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero los assets de simulación y el dataset asociado pueden tener condiciones adicionales que hay que verificar por separado.
+- Los checkpoints son exclusivamente de inferencia: no incluyen optimizador ni estado de entrenamiento, por lo que no permiten reanudar los entrenamientos originales.
+- El ámbito es cerrado: doce tareas concretas de manipulación diestra en simulación; no se documenta transferencia a robots reales.
+- Solo se admiten instrucciones en inglés y no se declaran capacidades multilingües.
+- No se usan entradas de profundidad; la percepción depende de tres vistas RGB a 224×224, lo que puede limitar la generalización a escenas con oclusiones.
+- KineDex exige observaciones táctiles completas (cinco arrays por mano con padding a 29×1); sin ellas no puede operar.
+- El adaptador π0.5 incluye LICENSE_GEMMA.txt y NOTICE, con posibles condiciones adicionales sobre el uso comercial que deben revisarse antes de desplegarlo en producción.
+- La descarga de assets requiere aceptar los términos de PartNet-Mobility, lo que añade una dependencia externa al flujo de evaluación.
+- No se publican métricas de éxito, sesgos ni tasas de alucinación; al tratarse de un modelo de acciones y no de texto, el riesgo relevante es la ejecución de trayectorias incorrectas en el simulador.
+- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no existe validación comunitaria independiente documentada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MINT-SJTU/Evo-DexBench_model_access_example
+- Artículo arXiv: https://arxiv.org/abs/2610.21180
+- Código en GitHub: https://github.com/MINT-SJTU/Evo-DexBench
+- Página del proyecto: https://mint-sjtu.github.io/Evo-DexBench.io
 - Dataset: https://huggingface.co/datasets/MINT-SJTU/Evo-DexBench-dataset
 - Assets: https://huggingface.co/datasets/MINT-SJTU/Evo-DexBench_Assets
-- Paper (arXiv): https://arxiv.org/abs/2610.21180
-- Código: https://github.com/MINT-SJTU/Evo-DexBench
-- Página del proyecto: https://mint-sjtu.github.io/Evo-DexBench.io
-- Assets de simulación PartNet-Mobility: https://huggingface.co/datasets/sapien-sim/PartNetMobility
+- PartNet-Mobility: https://huggingface.co/datasets/sapien-sim/PartNetMobility

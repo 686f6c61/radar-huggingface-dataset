@@ -2,55 +2,58 @@
 
 ## Resumen
 
-Neptun3 Two Pro es un modelo de lenguaje compacto de 1.700 millones de parámetros desarrollado por Wolkyen, orientado específicamente a la ejecución agéntica y al uso de herramientas (function calling). Emplea una arquitectura de atención híbrida con 28 capas que intercala capas de atención de ventana deslizante (ventana de 512 tokens) con capas de atención completa, proyección QKV fusionada, 8 cabezas de consulta y 2 cabezas KV (GQA 4:1, dimensión de cabeza 256, tamaño oculto 2048). Esta combinación reduce el coste de prefill y mantiene una caché KV pequeña, lo que lo hace adecuado para despliegues locales y en dispositivos de borde.
+Neptun3 Two Pro es un modelo de lenguaje de 1.707.657.216 parámetros (aproximadamente 1,7B) desarrollado por Wolkyen, distribuido exclusivamente en formato GGUF y orientado a despliegue en CPU y dispositivos edge. Su propuesta central es combinar un tamaño reducido con una ventana de contexto declarada de 1.048.576 tokens (`max_position_embeddings`), tool calling nativo mediante una plantilla de chat propia y un rendimiento declarado como líder en su clase en tareas agénticas.
 
-El modelo declara soporte de contextos de hasta 1.048.576 posiciones mediante embeddings rotatorios parciales (25% de RoPE en las capas de atención completa) y un vocabulario de 131.072 tokens. Se distribuye en formato GGUF con un espectro completo de cuantizaciones, desde Q8_0 casi sin pérdida hasta variantes IQ3_* calibradas con una importance matrix real derivada de datos de chat y uso de herramientas.
+El modelo se presenta como el mejor de la clase 1.7B en evaluación agéntica, con una media declarada de 49,6 puntos en un conjunto amplio de benchmarks que cubre agentes, código, matemáticas, contexto largo y conocimiento general. Incorpora atención híbrida con ventana deslizante de 512 tokens combinada con atención completa periódica, lo que mantiene el KV cache pequeño incluso a longitudes extremas.
 
-Su relevancia actual radica en que combina un tamaño muy contenido (1,7B parámetros) con capacidades declaradas de agente, tool calling, contexto largo y razonamiento, compitiendo con modelos de 2 a 5 mil millones de parámetros en tareas agénticas y de código según los resultados publicados por el autor. La licencia Apache 2.0 facilita su adopción comercial.
+La relevancia actual del modelo radica en su enfoque: cuantizaciones calibradas con importance matrix real sobre datos de chat y uso de herramientas, un archivo `IQ3_XXS` de aproximadamente 778 MiB que cabe en CPU de portátil, y licencia Apache 2.0 sin restricciones de uso comercial. No obstante, la información pública disponible es limitada y proviene casi exclusivamente de la model card del autor, por lo que los datos de rendimiento deben tratarse como declaraciones del desarrollador y no como resultados verificados de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención híbrida (sliding-window + full attention), 28 capas, GQA 4:1 |
-| Parametros totales | 1.707.657.216 (1,7B) |
+| Arquitectura | Transformer con atención híbrida (sliding-window de 512 + atención completa periódica), 28 capas, GQA 4:1 |
+| Parametros totales | 1.707.657.216 (aproximadamente 1,7B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 1.048.576 posiciones (1M); ventana deslizante de 512 en capas intermedias |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, Q4_0, IQ3_M, IQ3_XS, IQ3_XXS (IQ3_* y K-quants con imatrix real) |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | 1.048.576 tokens (`max_position_embeddings`) |
+| Tipos de cuantizacion | IQ3_XXS, IQ3_*, Q4_K_M, Q6_K, Q8_0 (calibradas con imatrix real en los casos IQ3_* y K-quants) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (librería gguf) |
+| Formato de pesos | GGUF (librería `gguf`; no se distribuyen safetensors en el repo) |
+
+Detalles arquitectónicos adicionales declarados: `hidden_size` de 2048, 8 cabezas de consulta y 2 cabezas KV, `head_dim` de 256, proyección QKV fusionada. Tamaño del repositorio: 7,9 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de 28 capas con atención híbrida: capas de atención de ventana deslizante (window 512) intercaladas con capas de atención completa periódicas. Usa proyección QKV fusionada, 8 cabezas de consulta y 2 cabezas KV (GQA 4:1), con head_dim de 256 y hidden_size de 2048. El modelo emplea embeddings rotatorios parciales, aplicando RoPE al 25% de las dimensiones en las capas de atención completa, lo que permite extender la longitud de contexto hasta 1.048.576 posiciones con un coste reducido de caché KV. El vocabulario es de 131.072 tokens.
+La arquitectura es un transformer decoder-only de 28 capas con atención híbrida: una ventana deslizante de 512 tokens combinada con atención completa aplicada de forma periódica. Esta combinación busca mantener el coste del KV cache acotado y el prefill rápido incluso con contextos de hasta un millón de tokens. Emplea grouped-query attention con ratio 4:1 (8 cabezas de consulta, 2 cabezas KV) y proyección QKV fusionada, lo que reduce el footprint de memoria del cache. El `hidden_size` es de 2048 y la dimensión por cabeza de 256.
 
-La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. Sí se indica que las cuantizaciones IQ3_* y K-quants se calibraron con una importance matrix real calculada a partir de datos de chat y de uso de herramientas, no con un placeholder, con el objetivo de preservar la precisión en anchos de bit bajos. La plantilla de chat incluye soporte nativo de tool calling mediante bloques de herramientas, llamada y respuesta.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. Sí se menciona que las cuantizaciones `IQ3_*` y las K-quants se calibraron con una importance matrix real calculada a partir de datos de chat y uso de herramientas, en lugar de una matriz de relleno. El modelo parece operar en un modo de razonamiento (thinking mode), dado que las evaluaciones se realizan en ese modo con temperatura 1,0, top_p 0,95 y top_k -1, pero no se documentan detalles del proceso de entrenamiento que lo habilita.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento en modo thinking (las evaluaciones se realizan en thinking mode con temperatura 1.0, top_p 0.95).
-- Uso nativo de herramientas y function calling mediante plantilla de chat dedicada (bloques de herramientas, llamada y respuesta).
-- Ejecución agéntica y razonamiento multi-paso: browsing, tareas de múltiples pasos y entornos de operaciones empresariales.
-- Capacidades de código: resolución de issues, parches y tareas de ingeniería de software.
-- Razonamiento matemático y científico.
-- Manejo de contexto largo: recuperación y razonamiento sobre ventanas de 256k a 1M posiciones.
-- Capacidades multilingües limitadas al inglés según la model card.
+- Generación de texto conversacional multi-turno en inglés.
+- Tool calling nativo mediante plantilla de chat integrada con bloques `<tools>`, `<tool_call>` y `<tool_response>`, sin necesidad de código de pegamento externo.
+- Razonamiento agéntico multi-paso: planificación, uso de herramientas y automatización de flujos.
+- Capacidades de código: resolución de tareas de ingeniería de software y código científico según los benchmarks declarados.
+- Razonamiento matemático, incluyendo problemas de competición (AIME, HMMT, IMO-AnswerBench).
+- Manejo de contexto largo: recuperación de información en ventanas de 256k a 1M tokens y tareas de recorrido de grafos.
+- Modo de razonamiento (thinking mode) empleado en las evaluaciones.
 - Seguimiento de instrucciones (IFEval, IFBench).
+- No se declaran capacidades de visión, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Automatización de atención al cliente: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de hasta 1M posiciones y su plantilla de chat conversacional, manteniendo el hilo de la conversación en sesiones extensas.
-- Agentes con tool calling en producción: su plantilla nativa de llamada a herramientas permite integrarlo en pipelines de agentes que invocan APIs, bases de datos o servicios externos de forma estructurada.
-- Asistente de código en local: con 1,7B parámetros y cuantización Q4_K_M (~1,1 GiB), puede desplegarse en un portátil para autocompletado, generación de parches y resolución de issues sin depender de la nube.
-- Navegación web automatizada: sus resultados en BrowseComp y SWebBench sugieren idoneidad para agentes de browsing que interpretan páginas y ejecutan acciones multi-paso.
-- Procesamiento de documentos largos: la ventana de hasta 1M posiciones permite resumir, extraer información o responder preguntas sobre contratos, informes o expedientes extensos en una sola pasada.
-- Automatización de operaciones empresariales: los resultados en EnterpriseOps-Gym y τ³-bench Banking apuntan a su uso en flujos de trabajo con herramientas internas y reglas de negocio.
-- Despliegue en dispositivos de borde: las variantes IQ3_XS e IQ3_XXS (~0,8-0,9 GiB) permiten ejecución en CPU, ARM o GPUs de gama baja con presupuestos de memoria muy ajustados.
+- Agentes de automatización en dispositivos edge: el modelo puede ejecutar bucles de tool calling en CPU con cuantización `IQ3_XXS` (unos 778 MiB), lo que permite desplegar agentes locales en portátiles o hardware embebido sin GPU dedicada.
+- Asistentes de atención al cliente multi-turno: la ventana de 1M tokens permite mantener historiales de conversación extensos y documentación de producto en el mismo contexto, con un KV cache reducido gracias a GQA y atención deslizante.
+- Automatización de navegación y búsqueda web: los resultados declarados en BrowseComp, SWebBench y MCP-Atlas sugieren idoneidad para agentes que consultan herramientas externas y sintetizan información de múltiples fuentes.
+- Análisis de bases de código completas: con contexto de hasta 1M tokens puede ingerir repositorios enteros en una sola pasada para tareas de revisión, búsqueda de referencias o generación de parches, apoyándose en las puntuaciones declaradas en SWE Verified y SWE Multilingual.
+- Procesamiento de documentos largos y transcripciones: recuperación de información en ventanas de 256k-1M tokens (OpenAI-MRCR v2, AA-LCRv1.1) para resúmenes de expedientes, actas o conjuntos documentales.
+- Automatización de operaciones empresariales: con soporte de function calling puede integrarse en pipelines internos para consultar APIs, actualizar registros y encadenar acciones multi-paso (evaluado en EnterpriseOps-Gym y τ³-bench Banking).
+- Despliegue en CI/CD para asistencia de código: al caber en GPU de consumo con `Q4_K_M` o `Q8_0`, puede servir como revisor automático de pull requests o generador de tests en entornos con presupuesto de hardware limitado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (evaluación en thinking mode, temperatura 1.0, top_p 0.95). El asterisco indica resultados reportados en model cards o papers públicos de los modelos comparados; "-" indica no disponible.
+Los siguientes resultados provienen de la model card del autor. Las celdas marcadas con asterisco corresponden, según el autor, a resultados reportados en model cards o papers públicos de los modelos comparados; un guion indica resultado no disponible. Todas las evaluaciones se realizaron en modo de razonamiento con temperatura 1,0, top_p 0,95 y top_k -1.
 
 | Benchmark | Neptun3 Two Pro | Qwen3.5 2B | Gemma4 E2B | MiniCPM5 2B | LFM2.5-2.6B |
 |---|---|---|---|---|---|
@@ -76,7 +79,7 @@ Resultados publicados por el autor (evaluación en thinking mode, temperatura 1.
 | AA-LCRv1.1 | 48,0 | 21,0* | 16,3* | 59,3* | 5,7* |
 | LongBench v2 | 40,4 | 38,7* | 20,5 | 43,7* | 30,3* |
 | Graphwalks bfs 256k f1 | 85,1 | 60,2 | 42,5 | 71,1 | 27,0 |
-| Graphwalks bfs 1M f1 | 25,7 | 7,7 | - | - | - |
+| Graphwalks bfs 1m f1 | 25,7 | 7,7 | - | - | - |
 | OpenAI-MRCR v2 256k-512k | 56,1 | 16,9 | - | - | - |
 | OpenAI-MRCR v2 512k-1M | 19,9 | 6,0 | - | - | - |
 | IFEval | 89,4 | 78,6* | 34,8 | 86,7* | 93,4* |
@@ -85,40 +88,46 @@ Resultados publicados por el autor (evaluación en thinking mode, temperatura 1.
 | HLE (con herramientas) | 19,9 | 5,7 | 6,6 | 15,1 | 5,9 |
 | GPQA | 51,3 | 44,6 | 43,8 | 55,1 | 60,7 |
 | GPQA Diamond | 56,1 | 58,5 | 43,4* | 70,2* | 55,8* |
-| Promedio | 49,6 | 22,0 | 22,5 | 46,9 | 30,4 |
+| Media | 49,6 | 22,0 | 22,5 | 46,9 | 30,4 |
+
+No se han publicado resultados de benchmarks verificados de forma independiente en la información disponible; los datos anteriores son los declarados por el autor del modelo.
 
 ## Requisitos de hardware
 
-- VRAM/RAM mínima (2k de contexto): aproximadamente el tamaño del archivo más unos 200 MB de overhead de runtime y caché KV. Para Q4_K_M (~1107 MiB) supone unos 1307 MB; para IQ3_XS (~841 MiB) unos 1041 MB.
-- VRAM/RAM mínima (8k de contexto): aproximadamente el tamaño del archivo más unos 350 MB con caché KV en q8_0 o f16. Para Q4_K_M unos 1457 MB; para IQ3_XS unos 1191 MB.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cualquier GPU consumer con 2-4 GB de VRAM libre puede alojar las cuantizaciones Q4 o IQ3 con offload completo (-ngl 99); una RTX 4090 o A100 no son necesarias para el modelo base, pero permiten mayor paralelismo y contexto.
-- Cabe en GPU consumer: sí, en tarjetas con 2 GB o más de VRAM para Q4_K_M/IQ3_XS; también en CPU y ARM.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) por el formato GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia estándar.
+- VRAM/RAM mínima aproximada: tamaño del archivo del modelo más unos 200 MB de overhead de runtime y KV cache a contexto de 2k, o unos 350 MB a 8k con KV cache en `q8_0` o `f16`. Al usar solo 2 cabezas KV, el cache es reducido.
+- `IQ3_XXS`: aproximadamente 778 MiB de archivo; ejecutable en CPU de portátil y dispositivos edge.
+- `Q4_K_M`: cuantización recomendada como opción diaria; footprint intermedio apto para GPU de consumo.
+- `Q8_0`: aproximadamente 1820 MiB de archivo, unos 2020 MB a 2k de contexto y 2170 MB a 8k; calidad casi sin pérdida.
+- `Q6_K`: calibrada con imatrix; tamaño no especificado en la información disponible.
+- GPU: no se indican modelos concretos recomendados. Por tamaño, cualquier GPU de consumo con 4-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4090) puede alojar las cuantizaciones Q4-Q8 con offload completo; el modelo también funciona íntegramente en CPU.
+- Opciones de despliegue: llama.cpp es el runtime natural dado el formato GGUF; Ollama es viable si se empaqueta el GGUF. No se confirma soporte de vLLM ni TGI en la información disponible, ya que no se distribuyen pesos en safetensors.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Punto fuerte declarado |
-|---|---|---|---|---|
-| Neptun3 Two Pro | 1,7B | 1M | Apache 2.0 | Agentes y tool use con contexto muy largo |
-| Qwen3.5 2B | 2,3B | no disponible | no disponible | Referencia generalista de tamaño similar |
-| Gemma4 E2B | 5,1B (2,3B activos) | no disponible | no disponible | Modelo eficiente de Google |
-| MiniCPM5 2B | 2,5B | no disponible | no disponible | Razonamiento matemático (AIME 2026: 86,5) |
+| Modelo | Parámetros | Contexto | Media benchmarks | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Neptun3 Two Pro | 1,7B | 1.048.576 | 49,6 (declarado) | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3.5 2B | 2,3B | No disponible | 22,0 (declarado) | No disponible | No disponible |
+| Gemma4 E2B | 5,1B (2,3B activos) | No disponible | 22,5 (declarado) | No disponible | No disponible |
+| MiniCPM5 2B | 2,5B | No disponible | 46,9 (declarado) | No disponible | No disponible |
+| LFM2.5-2.6B | 2,7B | No disponible | 30,4 (declarado) | No disponible | No disponible |
 
-En el promedio de la batería publicada, Neptun3 Two Pro obtiene 49,6 frente a 46,9 de MiniCPM5 2B, 30,4 de LFM2.5-2.6B, 22,5 de Gemma4 E2B y 22,0 de Qwen3.5 2B. Destaca en tareas agénticas (τ²-bench 85,3; MCP-Atlas 41,8) y en contexto largo (Graphwalks bfs 1M f1 25,7; OpenAI-MRCR v2 512k-1M 19,9), mientras que MiniCPM5 2B le supera en matemáticas (AIME 2026, HMMT) y GPQA Diamond.
+La comparativa se limita a los datos de la model card. Neptun3 Two Pro declara la mayor ventana de contexto de la tabla y la media más alta, aunque MiniCPM5 2B le supera en varios benchmarks individuales (BFCL-V4, AIME 2026, HMMT, GPQA Diamond, AA-LCRv1.1). No se dispone de información independiente sobre licencias ni contextos de los modelos comparados.
 
 ## Limitaciones y advertencias
 
-- Idiomas: la model card declara únicamente inglés; el rendimiento en castellano no está garantizado ni evaluado.
-- Sesgos: no se documentan análisis de sesgo en la información disponible; al ser un modelo entrenado principalmente con datos en inglés, puede heredar sesgos culturales y lingüísticos de esos corpus.
-- Alucinación: como todo modelo generativo, puede producir contenido incorrecto; los resultados en HLE sin herramientas (8,7) y GPQA (51,3) indican un conocimiento factual limitado que conviene verificar en producción.
-- Contexto: aunque declara 1M posiciones, el rendimiento degrada con la longitud (Graphwalks bfs 1M f1 cae a 25,7 y OpenAI-MRCR v2 512k-1M a 19,9), por lo que el contexto efectivo útil es menor que el máximo declarado.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni documentación sobre procedencia de los datos de entrenamiento.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin métricas de adopción ni auditorías externas; los benchmarks son autoinformados por el autor.
-- Producción: no hay datos publicados de latencia, throughput ni estabilidad en cargas concurrentes; conviene validar el comportamiento en el hardware objetivo antes de desplegar.
+- Idioma: solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
+- Verificación: todos los benchmarks provienen del autor del modelo; no hay evaluación independiente publicada en la información disponible. Algunos resultados comparativos de rivales están marcados como reportados por terceros, lo que dificulta una comparación homogénea.
+- Alucinación: no se documentan tasas de alucinación ni mecanismos de mitigación. Con 1,7B de parámetros, el riesgo de fabricación de datos en tareas de conocimiento es estructuralmente alto, como refleja el 8,7 en HLE sin herramientas.
+- Contexto extremo: el rendimiento cae notablemente en el extremo superior de la ventana (25,7 en Graphwalks bfs a 1M frente a 85,1 a 256k; 19,9 en MRCR v2 512k-1M frente a 56,1 en 256k-512k). No debe asumirse recuperación fiable a un millón de tokens.
+- Licencia: Apache 2.0 permite uso comercial sin restricciones adicionales conocidas, pero conviene verificar el archivo de licencia del repositorio antes de producción.
+- Distribución: solo se publican pesos GGUF; no hay safetensors, lo que limita el fine-tuning estándar y el despliegue en frameworks que requieren ese formato (vLLM, TGI).
+- Adopción: 636 descargas y 2 likes en el momento de la consulta; ecosistema y soporte comunitario muy limitados.
+- Entrenamiento: sin documentación sobre datos, tokens, alineación ni sesgos conocidos, lo que dificulta evaluar riesgos de sesgo y seguridad en producción.
+- Fecha de creación declarada en el repositorio: 2026-12-08, dato que conviene contrastar con la fecha real de publicación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Wolkyen/Neptun3-Two-Pro
-- Sitio del autor: https://wolkyen.com
-- Paper, blog o repositorio adicional: no disponible en la información proporcionada.
+- Sitio del desarrollador: https://wolkyen.com

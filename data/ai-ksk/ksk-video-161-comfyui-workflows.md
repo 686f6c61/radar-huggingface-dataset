@@ -2,85 +2,81 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-161-comfyui-workflows` no es un modelo de IA, sino un repositorio de ficheros de workflow de ComfyUI publicados como material complementario del episodio 161 del canal AI-KSK. El contenido principal es un unico JSON (`2512 _ Flux 2 _ Z Image _ Klein对比测试.json`) que orquesta una comparativa de generacion de imagen entre los modelos 2512, Flux 2, Z-Image y Klein (4B/9B, de Black Forest Labs). El repositorio tambien incluye una imagen de portada del episodio.
+AI-KSK/ksk-video-161-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados como companion del episodio 161 del canal de YouTube y Bilibili del autor AI-KSK. El repositorio contiene un unico archivo JSON de workflow (`2512 _ Flux 2 _ Z Image _ Klein对比测试.json`) que reproduce la comparativa realizada en el video entre varios modelos de generacion de imagen: Flux 2, Z-Image y Klein en sus variantes 4B y 9B, junto con una referencia a "2512".
 
-El interes practico del repositorio es acotado: sirve como plantilla reproducible para quien quiera replicar el flujo de evaluacion comparativa mostrado en el video, pero no contiene pesos, checkpoints ni codigo de inferencia propios. Los workflows exportados referencian modelos externos que deben existir en el entorno de ComfyUI del usuario, por lo que el repositorio no es funcional de forma autonoma.
+El contenido del repositorio es, por tanto, material didactico y de demostracion: no incluye pesos de modelo, no define una arquitectura propia ni un pipeline de Hugging Face, y su tamano de repositorio es de 0.0 GB. Su relevancia es la de un recurso de referencia para quien quiera replicar en ComfyUI la comparativa de generadores de imagen del episodio, no la de un modelo desplegable.
 
-Dado que no hay pesos ni pipeline declarado, todos los campos relativos a arquitectura, parametros, contexto o licencia deben considerarse no disponibles. Cualquier uso en produccion depende de los modelos de imagen referenciados en el JSON, no de este repositorio.
+Dado que el repositorio no contiene un modelo entrenado, las secciones tecnicas siguientes reflejan esta naturaleza: la mayoria de parametros de modelo no estan disponibles porque no aplican.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows, no contiene pesos) |
+| Arquitectura | no disponible (el repositorio contiene workflows de ComfyUI, no un modelo) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene JSON de ComfyUI e imagenes) |
+| Formato de pesos | no disponible (el unico artefacto es un archivo JSON de workflow de ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado. El artefacto tecnico es un grafo de nodos exportado desde ComfyUI, en formato JSON, que define un pipeline de generacion de imagen comparando cuatro familias de modelos (2512, Flux 2, Z-Image y Klein 4B/9B). No se documentan datos de entrenamiento, tokens, composicion de dataset ni tecnicas de alineacion (RLHF/DPO) porque no hay modelo propio que describir.
+No aplica. El repositorio no contiene un modelo entrenado ni documentacion de arquitectura, dataset o proceso de entrenamiento. El unico artefacto es un workflow de ComfyUI exportado en formato JSON que referencia modelos externos (Flux 2, Z-Image, Klein 4B/9B y "2512") que deben existir previamente en el entorno de ComfyUI del usuario para poder ejecutarse.
 
-La unica innovacion relevante desde el punto de vista del usuario es la de servir como plantilla de evaluacion lado a lado: el workflow permite ejecutar las cuatro variantes con los mismos prompts y ajustes dentro de ComfyUI, facilitando comparaciones de realismo, seguimiento de instrucciones, renderizado de texto y estructuras complejas. El autor indica explicitamente que son workflows tutoriales, no productos empaquetados.
+La model card indica explicitamente que se trata de "workflow exports referencing models that must exist in the environment" y de "tutorial workflows, not packaged products". No hay innovaciones tecnicas propias del repositorio: la innovacion, si la hay, reside en los modelos de generacion de imagen comparados en el video, no en este repositorio.
 
 ## Capacidades
 
-- Ejecucion de un pipeline comparativo de generacion texto-a-imagen en ComfyUI con cuatro modelos referenciados.
-- Plantilla reproducible para evaluar realismo fotografico, adherencia a instrucciones, generacion de texto dentro de la imagen y estructuras complejas.
-- Integracion con el ecosistema ComfyUI (nodos, cargadores de checkpoint, samplers) una vez instalados los modelos externos requeridos.
-- No incluye tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues propias.
-- No incluye modo thinking ni API de inferencia.
+- Reproduccion de una comparativa de generacion de imagen en ComfyUI entre Flux 2, Z-Image y Klein (4B/9B) y "2512".
+- Evaluacion cualitativa de prompts de generacion de imagen, incluyendo un prompt de bordado (embroidery) y evaluacion separada de rotulacion de letreros (sign lettering).
+- No incluye generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni capacidades multilingues propias.
+- No incluye modo thinking, vision ni audio como capacidades del repositorio.
+- El workflow esta pensado para ejecutarse en una instalacion local de ComfyUI con los modelos referenciados ya descargados.
 
 ## Casos de uso
 
-- Evaluacion comparativa de modelos de imagen: cargar el JSON en ComfyUI y ejecutar el mismo prompt con 2512, Flux 2, Z-Image y Klein 4B/9B para contrastar calidad visual de forma controlada.
-- Replicacion de tutoriales: seguir el episodio 161 de AI-KSK con el workflow exacto empleado en el video, evitando reconstruir el grafo a mano.
-- Banco de pruebas interno para equipos de diseno grafico: usar el workflow como base para comparar modelos antes de fijar uno para produccion de imagenes.
-- Estudio de seguimiento de instrucciones: medir con prompts de control como cada modelo respeta restricciones de composicion, iluminacion o texto renderizado.
-- Analisis de renderizado de tipografia en imagen: comparar los cuatro modelos en prompts que incluyen texto, un punto historicamente debil en modelos de difusion.
-- Formacion y divulgacion: usar el JSON como material didactico para explicar estructuras de grafos ComfyUI y pipelines multi-modelo.
-- Base para personalizacion: modificar el workflow (prompts, samplers, resoluciones) y reutilizarlo como plantilla para experimentos propios con los mismos checkpoints.
+- Replicar la comparativa del episodio 161: cargar el JSON en ComfyUI y ejecutar el mismo prompt de bordado y de rotulacion para contrastar Flux 2, Z-Image y Klein 4B/9B en las mismas condiciones.
+- Evaluacion de realismo fotografico: usar el workflow como base para comparar la sensacion de tela e iluminacion entre modelos, tal como se describe en la model card.
+- Evaluacion de seguimiento de instrucciones: emplear los prompts del workflow para medir como cada modelo respeta instrucciones de composicion y estructura compleja.
+- Evaluacion de generacion de texto en imagen: aislar el prompt de rotulacion de letreros para comparar la fidelidad de letras entre modelos.
+- Aprendizaje de ComfyUI: usar el JSON como ejemplo de estructura de grafo para construir workflows propios de comparativa multi-modelo.
+- Base para pruebas internas de seleccion de modelo: adaptar el workflow para incorporar los modelos de imagen que use un equipo y estandarizar la comparacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas cuantitativas (FID, CLIP score, evaluaciones humanas) ni comparativas numericas entre los modelos referenciados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe una comparativa cualitativa en video (realismo, seguimiento de instrucciones, texto en imagen y estructuras complejas) pero no aporta metricas numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para este repositorio; dependera de los modelos referenciados en el JSON (Klein 4B/9B, Flux 2, Z-Image, 2512) y de la resolucion de salida.
-- GPU recomendadas: no disponible como dato del repositorio; en la practica dependera de los checkpoints cargados en ComfyUI.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion proporcionada; el autor no documenta requisitos minimos.
-- Opciones de despliegue: ComfyUI es el entorno previsto. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a pipelines de difusion de este tipo.
-- Latencia y throughput: no disponibles. El titulo del episodio menciona "1 segundo por imagen" como reclamo editorial, pero no se aportan mediciones ni condiciones de hardware.
+- VRAM estimada: no disponible para el repositorio; dependera de los modelos de imagen referenciados (Flux 2, Z-Image, Klein 4B/9B, "2512"), cuyos requisitos no se detallan en la informacion proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; depende de los modelos que se carguen en el workflow.
+- Opciones de despliegue: ComfyUI (entorno requerido por el workflow). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput: no disponibles. La model card menciona de pasada "1 segundo por imagen" en el titulo del video, pero no se aportan mediciones ni condiciones de hardware.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo de artefacto | Contenido | Licencia | Uso autonomo |
-|---|---|---|---|---|
-| AI-KSK/ksk-video-161-comfyui-workflows | Workflows ComfyUI | JSON de workflow + portada | no disponible | No (requiere modelos externos) |
-| Repositorios de workflows ComfyUI de otros canales tecnicos | Workflows ComfyUI | JSON de workflows | variable, habitualmente no disponible | No (requieren checkpoints externos) |
-| Repositorios de checkpoints de difusion (p. ej. Flux, SDXL) | Pesos de modelo | safetensors + model card | variable (a menudo Apache 2.0 o no comercial) | Si |
-
-No se dispone de datos de rendimiento comparables entre estos artefactos, ya que el repositorio analizado no contiene pesos ni metricas.
+No disponible. Este repositorio no es un modelo y no tiene comparables directos en terminos de parametros, contexto o licencia. Como referencia, los modelos que el workflow pone a prueba son Flux 2, Z-Image y Klein 4B/9B, pero la informacion proporcionada no incluye sus especificaciones.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, tokenizador, configuracion de inferencia ni pipeline; no puede ejecutarse por si solo.
-- Dependencia de terceros: los workflows referencian modelos (2512, Flux 2, Z-Image, Klein 4B/9B) que deben estar instalados y disponibles en el entorno ComfyUI del usuario, con sus propias licencias y restricciones.
-- Licencia no declarada: al no especificarse licencia, no hay autorizacion explicita para uso comercial del JSON ni de la portada; conviene contactar con el autor antes de reutilizarlo en produccion.
-- Ausencia de benchmarks: no hay metricas que respalden las afirmaciones comparativas del episodio; las conclusiones del video no estan documentadas en el repositorio.
-- Ambito limitado: el repositorio contiene un unico workflow y una portada; no hay versionado, changelog ni soporte.
-- Ausencia de mantenimiento observable: cero descargas y cero likes en el momento de la consulta, sin historial de actualizaciones mas alla de la creacion y actualizacion inicial.
-- Independencia declarada: el autor indica que la publicacion es independiente y no afiliada a los autores de los modelos ni a RunningHub; no debe interpretarse como material oficial de ninguno de ellos.
-- Riesgo de reproducibilidad: los grafos de ComfyUI son sensibles a versiones de nodos y custom nodes; sin fijar versiones, el workflow puede fallar al cargarse en entornos distintos.
+- No es un modelo: no contiene pesos, no se puede cargar con transformers, vLLM ni llama.cpp, y no genera nada por si mismo.
+- Dependencia de terceros: el workflow solo funciona si los modelos referenciados (Flux 2, Z-Image, Klein 4B/9B, "2512") estan instalados en el entorno de ComfyUI; los enlaces de descarga apuntan a recursos externos (Quark Pan, RunningHub).
+- Licencia no disponible: no se especifica licencia para el repositorio ni para los artefactos, lo que impide confirmar condiciones de uso comercial.
+- Contenido promocional: la model card incluye enlaces de afiliado (RunningHub, 88API) y declara que el autor puede recibir una comision; conviene tratarlos como tales.
+- Sin soporte ni mantenimiento declarado: se describe como "tutorial workflows, not packaged products" e "independent AI-KSK release; not affiliated with the model authors or RunningHub".
+- Sin datos de rendimiento ni de sesgos: no hay benchmarks, evaluaciones de sesgo ni informes de alucinacion aplicables al repositorio.
+- Fechas de creacion y actualizacion (2026) poco habituales: verificar la vigencia de los enlaces antes de usarlos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-161-comfyui-workflows
-- YouTube (episodio 161): https://youtu.be/9AAx3cGuBD8
-- Bilibili (episodio 161): https://www.bilibili.com/video/BV1htrDBhEEX/
-- RunningHub: https://www.runninghub.cn/post/2012077264858521602/?inviteCode=rh-v1111
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-161-comfyui-workflows
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-161-comfyui-workflows
+- Video en YouTube: https://youtu.be/9AAx3cGuBD8
+- Video en Bilibili: https://www.bilibili.com/video/BV1htrDBhEEX/
+- Comparativa en RunningHub: https://www.runninghub.ai/post/2072999288399241216?inviteCode=rh-v1111
+- Recursos del video (Quark Pan): https://pan.quark.cn/s/20c6f6f8d87b
+- RunningHub (post adicional): https://www.runninghub.cn/post/2012077264858521602/?inviteCode=rh-v1111
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

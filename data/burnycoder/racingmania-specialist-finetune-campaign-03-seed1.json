@@ -44,6 +44,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania test (unseen generated) tracks",
+      "metric": "SWS",
+      "value": 0.6357
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania test (unseen generated) tracks",
+      "metric": "Finish rate",
+      "value": 0.4222
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania campaign (hand-made) tracks",
+      "metric": "SWS",
+      "value": 0.9713
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania campaign (hand-made) tracks",
+      "metric": "Finish rate",
+      "value": 0.6
+    }
+  ],
   "sources": []
 }

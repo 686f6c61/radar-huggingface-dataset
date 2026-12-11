@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Franco-egyptian-arabizi es un sistema de transliteracion que convierte arabe egipcio escrito en alfabeto latino con digitos (franco-arabizi, por ejemplo `ana 3ayz aroo7 el gam3a`) a escritura arabe nativa (`أنا عايز أروح الجامعة`), preservando el dialecto egipcio. Lo desarrolla Aser01 como proyecto de curso de la asignatura de PLN de la Universidad de El Cairo (otoño de 2026), y se publica bajo el pipeline de traduccion en Hugging Face.
+Franco-egyptian-arabizi es un sistema de transliteracion que convierte arabe egipcio escrito en alfabeto latino con digitos (franco-arabizi, por ejemplo `ana 3ayz aroo7 el gam3a`) a escritura arabe (`أنا عايز أروح الجامعة`), preservando el dialecto egipcio. Lo desarrolla Aser01 como proyecto de curso de la Universidad de El Cairo (asignatura de PLN, otono de 2026), y se publica en Hugging Face con el pipeline de traduccion.
 
-El sistema no es un unico modelo, sino un ensemble de cinco modelos entrenados desde cero (sin pesos preentrenados ni datos externos) sobre el corpus del curso: tres variantes de un Transformer de caracteres de 46,7 millones de parametros (6+6 capas, anchura 512, algunas con busqueda por haz) y dos variantes de un encoder de 10 capas con salida CTC. La combinacion se realiza por voto a nivel de caracter tras alineamiento de Levenshtein, con entradas divididas en fragmentos de 224 caracteres.
+El sistema no es un unico modelo, sino un conjunto de cinco sistemas entrenados desde inicializacion aleatoria exclusivamente con el dataset del curso, sin modelos preentrenados ni datos externos. El nucleo es un Transformer de caracteres de 46,7M de parametros (6+6 capas, anchura 512), acompanado de un encoder CTC de 10 capas y variantes promediadas de checkpoints. La salida final se obtiene por votacion a nivel de caracter tras alineamiento de Levenshtein.
 
-Su relevancia es practica: el arabizi es la forma habitual de escribir arabe egipcio en redes sociales y mensajeria, y disponer de un transliterador especifico de dialecto (frente a los sistemas de traduccion hacia arabe estandar) permite normalizar texto informal para su uso en pipelines de NLP, busqueda o analisis. El repo ocupa 0,9 GB.
+Es relevante para tareas de normalizacion de texto dialectal arabe en redes sociales, mensajeria y foros, donde el franco-arabizi es la forma habitual de escritura. Su interes tecnico esta en el enfoque de votacion multi-modelo y en la evaluacion con intervalos de confianza bootstrap, aunque su alcance es limitado: un unico dialecto, un unico par de escrituras y un entrenamiento restringido a un dataset de curso no publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de 5 modelos: Transformer de caracteres (encoder-decoder, 6+6 capas, anchura 512), encoder de 10 capas con salida CTC, y variantes con media de checkpoints (avg_*) |
-| Parametros totales | 46,7 M (modelo `r3_char_big`); no disponible para el resto de componentes |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Fragmentos de 224 caracteres (entrada troceada); no se especifica ventana mayor |
-| Tipos de cuantizacion | int8 para el demo online (`r3_tctc`); no se detallan otras cuantizaciones |
-| Idiomas soportados | Arabe egipcio (arz), tanto en grafia latina (arabizi) como en escritura arabe |
+| Arquitectura | Transformer de caracteres (6+6 capas, anchura 512) y encoder CTC de 10 capas con self-attention; sistema de votacion de 5 modelos |
+| Parametros totales | 46,7M en el modelo principal (`r4_char_big`); no disponible para el resto de componentes |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; la entrada se divide en fragmentos de 224 caracteres |
+| Tipos de cuantizacion | int8 (demo online del modelo `r4_tctc`); pesos completos en PyTorch (`best.pt`) |
+| Idiomas soportados | arz (arabe egipcio) |
 | Licencia | no disponible |
-| Formato de pesos | No especificado en la informacion disponible; el bundle se descarga con `huggingface_hub` y se valida con hashes SHA-256 en `pipeline.json` |
+| Formato de pesos | PyTorch (`models/<name>/best.pt`), `config.json`, `tokenizer.json`, `pipeline.json` |
 
 ## Arquitectura y entrenamiento
 
-El sistema combina cinco componentes: `r3_char_big_beam4` (busqueda por haz de anchura 4), `r3_tctc`, `avg_r3_tctc`, `avg_r3_char_big` y `avg_r3_char_big448_beam4` (haz 4). El modelo de caracteres `r3_char_big` es un Transformer de 6 capas de encoder y 6 de decoder con anchura 512 (46,7 M de parametros); `r3_tctc` es un encoder de 10 capas de self-attention con cabeza CTC. Las variantes `avg_*` son la media de los ultimos cuatro checkpoints, una tecnica de promediado de pesos que suele estabilizar la salida y reducir el CER. La decodificacion final no usa un unico modelo: se alinean las cinco salidas por Levenshtein contra la primera y se toma la mayoria por posicion de caracter.
+El sistema combina cinco componentes: `avg_r4_char_big_beam4` (beam 4), `r4s_char_big`, `r4_char_big_beam4` (beam 4), `r4_tctc` y `avg_r4_tctc`. El modelo base `r4_char_big` es un Transformer de caracteres de 46,7M de parametros con 6 capas de encoder y 6 de decoder y anchura 512; sus pesos de la ronda 3 se entrenaron 60.000 pasos adicionales sobre los datos limpiados. `r4s_char_big` anade 9.000 pasos mas con objetivos solo en arabe. `r4_tctc` es un encoder de 10 capas con self-attention y salida CTC. Las variantes `avg_*` son la media de los ultimos checkpoints. La salida final se construye por votacion a nivel de caracter: alineamiento de Levenshtein contra la primera salida y mayoria por posicion.
 
-El entrenamiento se realizo integramente desde inicializacion aleatoria, solo con el dataset proporcionado en el curso (Universidad de El Cairo, NLP, otoño de 2026), sin modelos preentrenados ni datos externos. No se especifica el numero de tokens ni la composicion exacta del corpus. Tampoco se indica si hubo RLHF, DPO u otro ajuste posterior; dada la naturaleza del proyecto, cabe suponer entrenamiento supervisado directo sobre pares franco-arabe, pero no esta documentado. La segmentacion de entradas en bloques de 224 caracteres es la unica estrategia de manejo de longitud descrita.
+Todo el entrenamiento parte de inicializacion aleatoria y usa exclusivamente el dataset del curso, sin modelos preentrenados ni datos externos. Se aplican dos filtros: `latin-only-v1`, que elimina el texto no latino de la entrada, y `arabic-only-v1`, que restringe la salida a letras arabes, digitos y puntuacion. Las palabras inglesas de la entrada se escriben en arabe como cualquier otra palabra. No se documenta el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Transliteracion de arabe egipcio en grafia franco-arabizi a escritura arabe, manteniendo el registro dialectal (no normaliza a arabe estandar).
-- Manejo de la convencion de digitos del arabizi que representan fonemas arabes (3 = ain, 7 = ha, etc.), segun se desprende del ejemplo de la model card.
-- Procesamiento por lotes de ficheros mediante el comando `submit` sobre CSV con columnas ID y Franco.
-- Prediccion de linea de comandos con el comando `predict` para texto individual.
-- Version int8 ejecutable en navegador (demo en Spaces) del componente `r3_tctc`.
-- Verificacion de integridad de los pesos mediante SHA-256 antes de predecir.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito segun la informacion disponible.
-- No se documentan capacidades multilingues mas alla del arabe egipcio.
+- Transliteracion de franco-arabizi a escritura arabe egipcia, preservando el dialecto.
+- Procesamiento de entrada con digitos usados como letras (3, 7, 5, etc.) y palabras inglesas intercaladas, que se transliteran al arabe.
+- Eliminacion de texto no latino en la entrada antes de la transliteracion.
+- Salida restringida a letras arabes, digitos y puntuacion.
+- Procesamiento por fragmentos de 224 caracteres, lo que permite documentos largos.
+- Modo rapido con un unico modelo (`r4_tctc`), ejecutable en el navegador con cuantizacion int8.
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Normalizacion de texto en redes sociales y mensajeria: convertir mensajes en arabizi a escritura arabe para alimentar analisis de sentimiento o topic modeling sobre corpus egipcios, evitando perder el dialecto al pasar por un traductor generico.
-- Preprocesamiento para motores de busqueda en dialecto: indexar contenido en arabizi como texto arabe para que las consultas en escritura nativa encuentren publicaciones escritas en franco.
-- Moderacion de contenido: normalizar comentarios en arabizi a grafia arabe antes de aplicar clasificadores de toxicidad o filtros entrenados sobre texto arabe.
-- Construccion de corpus paralelos: generar pares franco-arabe a partir de grandes volumenes de texto informal (comandos `submit` sobre CSV) para entrenar otros modelos de dialecto.
-- Enriquecimiento de datasets de conversacion: alinear transcripciones de chat egipcio con su forma arabe para tareas de normalizacion o correccion.
-- Digitalizacion y preservacion linguistica: convertir archivos de comunicacion informal egipcia a escritura estandar para archivo o estudio linguistico del dialecto.
-- Prototipado rapido con demo int8 en navegador: validar la calidad de la transliteracion sobre muestras pequenas antes de desplegar el ensemble completo.
+- Normalizacion de redes sociales: convertir publicaciones y comentarios en franco-arabizi a escritura arabe para indexacion, busqueda o moderacion de contenido en plataformas egipcias.
+- Preprocesamiento para PLN arabe: transformar corpus de mensajeria y foros a escritura arabe antes de alimentar modelos de analisis de sentimiento o clasificacion de dialecto.
+- Atencion al cliente en dialecto egipcio: normalizar los mensajes de usuarios escritos en franco-arabizi para que un sistema posterior en escritura arabe los procese; el modo `r4_tctc` en int8 permite despliegue ligero.
+- Transcripcion de chats y mensajeria: convertir historiales de conversacion a escritura arabe para archivo, auditoria o generacion de resumenes.
+- Investigacion en transliteracion: el sistema y su evaluacion con intervalos bootstrap sirven como linea base reproducible para comparar metodos de transliteracion dialectal.
+- Enriquecimiento de datasets: generar pares franco-arabizi/arabe para aumentar corpus de entrenamiento de otros modelos, dado el bajo coste computacional del sistema.
+- Demos interactivas en navegador: el modelo `r4_tctc` en int8 permite transliteracion en el cliente sin backend, util para herramientas de escritura o validacion en tiempo real.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | CER | WER |
-|---|---|---|
-| Seleccion, 512 documentos de dev | 10,31 % | 18,23 % |
-| Test interno, 5.525 documentos (evaluado una sola vez) | 9,40 % | 17,25 % |
-| `r3_tctc` aislado sobre documentos de seleccion | 10,49 % | no disponible |
+Resultados en caracter error rate (CER, menor es mejor) y word error rate (WER), sobre documentos sin arabe en la entrada y referencia solo en arabe:
 
-El sistema completo mejora ligeramente al mejor componente individual (`r3_tctc`, 10,49 % CER) gracias al voto por caracter, a costa de ejecutar cinco modelos. No se han publicado comparaciones con otros sistemas de transliteracion en la informacion disponible.
+| Evaluacion | CER | WER | CER ronda 3 | Ganancia (puntos) |
+|---|---|---|---|---|
+| Seleccion, dev (288 documentos) | 7,82% | 14,27% | 8,41% | 0,59 (0,39 a 0,92) |
+| Auditoria, dev no usado (2.802 documentos) | 6,23% | 12,24% | 6,68% | 0,45 (0,42 a 0,48) |
+| Test interno (3.145 documentos) | 6,20% | 12,25% | 6,64% | 0,44 (0,41 a 0,48) |
+
+Sobre los 5.525 documentos del test interno con sus referencias originales (que aun contienen arabe copiado de la entrada y algo de ingles en letras latinas), el CER es del 12,89%. El modelo `r4_tctc` por si solo obtiene un 8,04% de CER en los documentos de seleccion y es mucho mas rapido. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 46,7 M de parametros en el componente mayor y varios modelos de tamano similar, el ensemble completo en fp32 deberia caber en torno a 1-2 GB de memoria, aunque esta cifra no la proporciona el autor.
-- GPU recomendadas: no especificadas; por tamano, cualquier GPU consumer reciente (RTX 3060 o superior) deberia ser suficiente para el ensemble y muy sobrada para `r3_tctc`.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano (0,9 GB de repo y decenas de millones de parametros), aunque el autor no lo confirma.
-- Opciones de despliegue: paquete Python propio (`python -m arabizi`) con dependencias de `torch`, `numpy`, `rapidfuzz`, `scikit-learn` y `huggingface_hub`; version int8 en el navegador via el Space de demostracion. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la model card solo senala que `r3_tctc` es "mucho mas rapido" que el ensemble completo.
+- VRAM estimada: muy reducida; el modelo principal tiene 46,7M de parametros (unos 187 MB en fp32 y unos 47 MB en int8). El sistema completo de cinco modelos requiere aproximadamente 1 GB en fp32.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100. Una RTX 4090 o incluso una GPU integrada pueden ejecutar el sistema.
+- Cabe en GPU consumer: si, en cualquier GPU con al menos 1-2 GB de VRAM; el modo `r4_tctc` en int8 funciona en navegador.
+- Opciones de despliegue: PyTorch nativo (pesos `best.pt`), exportacion a ONNX o TorchScript para el modo int8; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a esta arquitectura.
+- Latencia y throughput: no disponibles de forma numerica; la model card solo indica que `r4_tctc` es "mucho mas rapido" que el sistema completo.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparaciones publicadas con otros transliteradores de arabizi en la informacion proporcionada.
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia cualitativa, los sistemas de transliteracion arabe suelen basarse en modelos seq2seq preentrenados multilingues (mT5, ByT5) o en reglas y diccionarios; este sistema se distingue por entrenarse desde cero, por su tamano reducido y por la votacion multi-modelo, pero no hay cifras comparativas publicadas.
 
-| Modelo | Parametros | Contexto | CER (dev) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| franco-egyptian-arabizi (ensemble) | 46,7 M por componente principal | fragmentos de 224 caracteres | 10,31 % | no disponible | Hugging Face (repo + Space) |
-| `r3_tctc` (componente) | no disponible | fragmentos de 224 caracteres | 10,49 % | no disponible | incluido en el mismo bundle |
-| Otros transliteradores arabizi | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | CER | Licencia |
+|---|---|---|---|---|
+| franco-egyptian-arabizi | 46,7M (principal) | fragmentos de 224 caracteres | 6,20% (test interno) | no disponible |
+| Alternativas seq2seq preentrenadas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Proyecto de curso academico con entrenamiento desde cero y solo sobre el corpus del curso: la cobertura lexica y dialectal probablemente sea limitada frente a datos reales de redes sociales.
-- CER de en torno al 9-10 % implica errores de caracter en aproximadamente uno de cada diez caracteres, lo que puede degradar terminos propios, nombres y jerga no vista.
-- Restringido al dialecto egipcio (arz); no se documenta su comportamiento con otros dialectos arabes ni con arabe estandar.
-- Sin licencia declarada: no se puede asumir permiso para uso comercial sin consultar al autor.
-- Manejo de entradas largas limitado a fragmentos de 224 caracteres; no se describe estrategia de solapamiento o reconstruccion entre bloques.
-- El ensemble requiere ejecutar cinco modelos, lo que multiplica el coste de inferencia frente a usar solo `r3_tctc`.
-- Riesgo de alucinacion no evaluado; al ser un modelo caracter a caracter, los errores se manifiestan como sustituciones u omisiones mas que como contenido inventado.
-- La validacion SHA-256 hace que cualquier modificacion de los ficheros del bundle impida la prediccion, lo que puede complicar adaptaciones o reempaquetados.
-- Fechas del repo (creado en noviembre de 2026) y del curso (otoño de 2026) resultan atipicas; conviene verificar la vigencia y madurez del proyecto antes de usarlo en produccion.
+- Alcance restringido a un unico dialecto (arabe egipcio) y a un unico par de escrituras (franco-arabizi a arabe).
+- Entrenado solo con el dataset del curso, no publicado; el rendimiento fuera de esa distribucion (otros estilos de franco-arabizi, otros paises, jerga reciente) no esta validado.
+- El CER sube al 12,89% cuando las referencias conservan arabe copiado de la entrada y palabras inglesas en latino, lo que indica sensibilidad a la definicion de la tarea.
+- Riesgo de alucinacion y de transliteracion incorrecta en palabras ambiguas, nombres propios y digitos con multiples lecturas.
+- Los filtros eliminan texto no latino de la entrada y restringen la salida, lo que puede descartar informacion util en documentos mixtos.
+- La licencia no esta disponible, por lo que no se puede confirmar el uso comercial; conviene contactar con el autor antes de integrarlo en produccion.
+- El codigo de entrenamiento e inferencia y el dataset no estan publicados, lo que limita la reproducibilidad y la auditoria.
+- La fecha de creacion del repositorio (2026) y el caracter de proyecto de curso sugieren que no ha pasado por un ciclo de mantenimiento ni de evaluacion independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Aser01/franco-egyptian-arabizi
-- Demo en Spaces: https://huggingface.co/spaces/Aser01/franco-egyptian-arabizi-demo
-- Repositorio o paper: no disponible
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Aser01/franco-egyptian-arabizi-demo

@@ -2,103 +2,96 @@
 
 ## Resumen
 
-HiveOS es una colección de modelos GGUF publicada por el usuario cmod bajo el identificador `cmod/HiveOS`, pensada como el conjunto de "mentes" que ejecuta el runtime HiveOS del propio autor. No es un modelo único, sino un repositorio con varias carpetas, cada una correspondiente a un modelo cuantizado y, en la mayoría de los casos, "decensurado" (se ha eliminado el comportamiento de rechazo de los modelos base). Todas las fuentes son modelos Qwen de Alibaba Cloud, con especial protagonismo de la familia Qwen4, Qwen3.8 y Qwen3.5.
+HiveOS es una colección de modelos GGUF publicada por el usuario cmod bajo el identificador `cmod/HiveOS`, concebida como el conjunto de "mentes" que ejecuta el proyecto HiveOS (repositorio `CharlesMod/hive`). No se trata de un modelo único, sino de un repositorio que agrupa varias variantes cuantizadas y modificadas de modelos de la familia Qwen (Qwen3.5, Qwen3.8 y Qwen4), con nombres de animales (bat-A3B, molerat-27B, zebrafish-9B, minnow-4B, honeybee-1B) que aluden al número de parámetros del modelo subyacente. El objetivo declarado es ofrecer pesos listos para ejecutar en llama.cpp con recetas de cuantización propias orientadas a encajar en GPUs de consumo.
 
-El modelo de mayor tamaño de la colección es `bat-A3B`, derivado de `nokeepai/Qwen4-35B-A3B-Unbound`, un Mixture-of-Experts de 35B parámetros totales con aproximadamente 3,8B activos y una ventana de contexto de 1M tokens. Le siguen `molerat-27B` (a partir de Qwen3.8-27B), `zebrafish-9B` (Qwen3.5-9B) y `minnow-4B` (Qwen3.5-4B), además de una variante de investigación sin decensurar y un modelo pequeño propio (`honeybee-1B`).
+La mayoría de las variantes han sido "decensored" (abliterated), es decir, se ha eliminado el comportamiento de rechazo de los modelos base, de modo que generan contenido adulto y violento si se les solicita. La excepción es `molerat-27B-research`, que se presenta como un recorte de investigación del modelo original sin decensurar. El repositorio está etiquetado como `not-for-all-audiences` y no es apto para menores.
 
-La relevancia de esta ficha radica en que el repositorio empaqueta cuantizaciones optimizadas para caber en GPUs de consumo (16 GB y 24 GB), con mezclas por tensor, importance matrix y "error feedback quantization" para MoE, e incluye proyectores de visión y drafters de decodificación especulativa (MTP). El dato de parámetros totales reportado en safetensors (26.090.566.656) no coincide con los 35B anunciados para `bat-A3B`, por lo que debe tratarse con cautela y verificar la carpeta concreta antes de desplegar.
+El modelo de mayor tamaño del conjunto, `bat-A3B`, deriva de `nokeepai/Qwen4-35B-A3B-Unbound` (a su vez basado en `Qwen/Qwen4-35B-A3B`), un MoE de 35B parámetros con unos 3,8B activos y contexto de 1M tokens. El dato de parámetros totales en safetensors que acompaña a la ficha (26.090.566.656) no coincide con esa descripción y debe tratarse con cautela. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture-of-Experts (MoE) en `bat-A3B`; transformer denso en el resto de la colección (según modelos base Qwen) |
-| Parametros totales | 26.090.566.656 (dato de safetensors del repo); `bat-A3B` se anuncia como 35B; `molerat-27B` 27B; `zebrafish-9B` 9B; `minnow-4B` 4B; `honeybee-1B` 1B |
-| Parametros activos | ~3,8B en `bat-A3B` (MoE); no aplica en los densos |
-| Longitud de contexto | 1M tokens en `bat-A3B` (según model card); no disponible para el resto |
-| Tipos de cuantizacion | HQ4_K_XL, HQ3_K_XL, HQ5_K_XL, Q8_0, Q5_1 (PLE), Q4_K_XL, Q3_K_XL, mezclas por tensor, imatrix |
+| Arquitectura | Transformer con mezcla de expertos (MoE) en la variante principal `bat-A3B`; el resto de variantes son densas de la familia Qwen (no se detalla la arquitectura exacta de cada una) |
+| Parametros totales | 26.090.566.656 (dato de safetensors del repo); la model card describe `bat-A3B` como un MoE de 35B parámetros |
+| Parametros activos | ~3,8B en `bat-A3B` (MoE); no aplica al resto de variantes densas |
+| Longitud de contexto | 1M tokens en `bat-A3B`; no disponible para el resto de variantes |
+| Tipos de cuantizacion | HQ4_K_XL, HQ3_K_XL, HQ5_K_XL, Q8_0, Q5_1 (PLE), Q4_K_XL, Q3_K_XL, Q8_0; mezclas por tensor con importance matrix |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (librería `gguf`, compatible con llama.cpp) |
+| Formato de pesos | GGUF (librería `gguf`, compatible con llama.cpp); incluye proyectores de visión y drafters MTP |
 
 ## Arquitectura y entrenamiento
 
-La colección no entrena modelos desde cero: parte de pesos publicados por Alibaba Cloud (Qwen4-35B-A3B, Qwen3.8-27B, Qwen3.5-9B y Qwen3.5-4B) y, en el caso de `bat-A3B`, de la variante `nokeepai/Qwen4-35B-A3B-Unbound` derivada del anterior. Sobre esos pesos se aplican procesos de cuantización con mezclas por tensor e importance matrix (en `molerat-27B` y `baby-molerat-27B` se atribuye a Unsloth), además de una cuantización con "error feedback" propia del autor para el corte de investigación de 13.404 MiB.
+El conjunto HiveOS no entrena modelos desde cero: parte de pesos publicados por Alibaba Cloud (Qwen3.5, Qwen3.8, Qwen4) y de la variante ya modificada `nokeepai/Qwen4-35B-A3B-Unbound`, y aplica sobre ellos recetas de cuantización propias. La variante principal, `bat-A3B`, es un transformer con mezcla de expertos de 35B parámetros totales y ~3,8B activos, con contexto de 1M tokens, que se distribuye en tres recortes (HQ4_K_XL, HQ3_K_XL y HQ5_K_XL) descritos como "starvation-free MoE EFQ", acompañados de cuantizaciones Q8_0/Q5_1 para las capas PLE, proyector de visión y drafters MTP para decodificación especulativa.
 
-La innovación técnica más destacable es el tratamiento específico para MoE: `bat-A3B` emplea "starvation-free MoE EFQ" para evitar que expertos queden infrarepresentados en la cuantización, e incluye drafters MTP (multi-token prediction) para decodificación especulativa, además de proyectores de visión redistribuidos sin modificar. No se documentan en la información disponible detalles sobre el dataset de entrenamiento original, número de tokens, ni si hubo RLHF o DPO en los modelos base; tampoco se especifica el método exacto de "decensurado" (abliteration) más allá de la etiqueta `abliterated`.
+Las variantes densas (`molerat-27B`, `baby-molerat-27B`, `zebrafish-9B`, `minnow-4B`) emplean mezclas por tensor e importance matrix, con crédito explícito a Unsloth en el caso de las dos primeras. La modificación "decensored" consiste en eliminar el comportamiento de rechazo de los modelos base; no se documentan en la información disponible detalles sobre el método exacto (abliteración, fine-tuning, etc.) ni sobre datasets de entrenamiento, número de tokens o fases de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con soporte de contexto largo en `bat-A3B` (hasta 1M tokens).
-- Razonamiento y matemáticas heredados de los modelos base Qwen4, Qwen3.8 y Qwen3.5.
-- Generación de código, con pipeline declarado `image-text-to-text` y compatibilidad con endpoints.
-- Capacidades de visión en varias carpetas (`bat-A3B`, `molerat-27B`, `zebrafish-9B`, `minnow-4B`, `honeybee-1B`), mediante proyectores de visión incluidos.
-- Modo "decensurado": se ha eliminado el comportamiento de rechazo, por lo que el modelo genera contenido adulto y violento si se le solicita.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible (los modelos base Qwen suelen soportarlo, pero no se documenta aquí).
-- Capacidades de agente y razonamiento multi-paso: no documentadas explícitamente.
-- Capacidades multilingües: no disponibles (los idiomas no se listan).
+- Generación de texto conversacional multi-turno.
+- Procesamiento de imagen y texto (`image-text-to-text`) mediante proyector de visión incluido en varias variantes.
+- Razonamiento y generación de código heredados de los modelos Qwen base.
 - Decodificación especulativa mediante drafters MTP en `bat-A3B`.
+- Generación de contenido sin restricciones de rechazo (adulto y violento) en todas las variantes salvo `molerat-27B-research`.
+- Ejecución autónoma en cualquier programa basado en llama.cpp.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en GPU de consumo: `bat-A3B` en su corte HQ4_K_XL cabe en una tarjeta de 24 GB, lo que permite ejecutar un MoE de 35B con ~3,8B activos en un equipo de escritorio con RTX 4090 o similar, con latencia baja gracias a la decodificación especulativa.
-- Contexto muy largo en una sola GPU: la variante HQ3_K_XL de `bat-A3B` permite alcanzar 1M de tokens de contexto en 24 GB, útil para análisis de documentos extensos, auditoría de repositorios o resumen de conversaciones muy largas.
-- Asistente conversacional sin restricciones de contenido: para investigación sobre seguridad, red teaming o generación creativa adulta, las variantes decensuradas evitan los rechazos del modelo base (siempre que el uso cumpla la legalidad aplicable).
-- Inferencia multimodal en portátil: `zebrafish-9B` en Q4_K_XL está pensado para un MacBook Air M4 de 16 GB o una GPU de 8 GB, lo que permite tareas de imagen-texto en equipos sin GPU dedicada de gama alta.
-- Prototipado rápido y "starter mind": `minnow-4B` en Q8_0 con visión, para entornos de 8 a 16 GB, útil en demos, pruebas de pipeline y aplicaciones educativas.
-- Investigación de cuantización: `molerat-27B-research` es un corte sin decensurar de Qwen3.8-27B en 13.404 MiB, útil para comparar el efecto de la cuantización con error feedback frente al modelo stock.
-- Servicio compatible con endpoints: al ser GGUF estándar y llevar la etiqueta `endpoints_compatible`, puede servirse con llama.cpp o vLLM (si soporta el formato) en infraestructura propia.
+- Asistente local en GPU de consumo: `bat-A3B` en HQ4_K_XL está pensado para caber en una tarjeta de 24 GB, lo que permite desplegar un MoE de 35B con visión en un equipo de escritorio.
+- Contexto largo en una sola GPU: la variante HQ3_K_XL de `bat-A3B` permite alcanzar 1M de tokens de contexto en 24 GB, útil para analizar repositorios o documentos extensos.
+- Investigación sobre alineación y rechazo: `molerat-27B-research` ofrece un recorte del modelo original sin decensurar, adecuado para comparar comportamientos frente a las variantes modificadas.
+- Procesamiento de documentos con imagen: el proyector de visión de `molerat-27B` y `zebrafish-9B` permite tareas de OCR y comprensión de capturas o páginas escaneadas.
+- Despliegue en portátiles: `zebrafish-9B` en Q4_K_XL y `minnow-4B` en Q8_0 están dimensionados para MacBook Air M4 y GPUs de 8 GB, lo que facilita prototipado sin infraestructura dedicada.
+- Generación creativa sin filtros: las variantes decensuradas permiten escribir ficción adulta o violenta que los modelos base rechazarían, con las advertencias legales correspondientes.
+- Integración en pipelines llama.cpp: al ser GGUFs estándar, pueden incorporarse a servidores locales compatibles con la API de llama.cpp para automatización de tareas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- `bat-A3B` (35B MoE, ~3,8B activos):
-  - HQ4_K_XL: una tarjeta de 24 GB (RTX 4090, A5000, L4 24 GB, etc.).
-  - HQ3_K_XL: una tarjeta de 16 GB, o 1M de contexto en 24 GB.
-  - HQ5_K_XL: 32 GB o más, o Mac con 64 GB o más de memoria unificada.
-- `molerat-27B`: Q4_K_XL en una tarjeta de 24 GB; Q3_K_XL en una de 16 GB (ajuste no medido).
-- `molerat-27B-research`: corte de 13.404 MiB, pensado para una tarjeta de 16 GB (ajuste no medido).
-- `baby-molerat-27B`: Q3_K_XL con vocabulario ASCII, para una RTX 5080 de 16 GB (contexto no medido).
-- `zebrafish-9B`: Q4_K_XL para portátil de 16 GB (MacBook Air M4) o GPU de 8 GB.
-- `minnow-4B`: Q8_0 para portátiles de 8 a 16 GB.
-- `honeybee-1B`: Q8_0 para equipos muy limitados.
-- Opciones de despliegue: llama.cpp y cualquier programa basado en él (Ollama, LM Studio, llama-cpp-python). No se confirma soporte de vLLM o TGI para estos GGUF en la información disponible.
+- `bat-A3B` HQ4_K_XL: una tarjeta de 24 GB.
+- `bat-A3B` HQ3_K_XL: una tarjeta de 16 GB, o 1M de contexto en 24 GB.
+- `bat-A3B` HQ5_K_XL: 32 GB o más, o Mac con 64 GB o más.
+- `molerat-27B` Q4_K_XL: una tarjeta de 24 GB; Q3_K_XL: una tarjeta de 16 GB (ajuste no medido).
+- `molerat-27B-research`: recorte de 13.404 MiB para una tarjeta de 16 GB (ajuste no medido).
+- `baby-molerat-27B`: una tarjeta de 16 GB (RTX 5080), contexto no medido.
+- `zebrafish-9B`: portátil de 16 GB (MacBook Air M4) o tarjeta de 8 GB.
+- `minnow-4B`: portátiles de 8 a 16 GB (MacBook Air M4).
+- Despliegue: cualquier programa basado en llama.cpp (llama.cpp, Ollama y derivados); no se mencionan vLLM ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| `bat-A3B` (HiveOS) | 35B MoE, ~3,8B activos | 1M | Apache 2.0 | GGUF en HF, 13.663 descargas del repo | Decensurado, cuantización MoE con EFQ y drafters MTP |
-| `molerat-27B` (HiveOS) | 27B denso | no disponible | Apache 2.0 | GGUF en HF | Decensurado, mezclas por tensor de Unsloth |
-| `zebrafish-9B` (HiveOS) | 9B denso | no disponible | Apache 2.0 | GGUF en HF | Decensurado, visión, para 8-16 GB |
-| `minnow-4B` (HiveOS) | 4B denso | no disponible | Apache 2.0 | GGUF en HF | Decensurado, visión, Q8_0 |
-| Qwen4-35B-A3B (Alibaba) | 35B MoE, ~3,8B activos | 1M | Apache 2.0 | Pesos originales | Modelo base con rechazos; referencia de calidad |
-| Qwen3.8-27B (Alibaba) | 27B denso | no disponible | Apache 2.0 | Pesos originales | Modelo base de `molerat-27B` |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| HiveOS `bat-A3B` | 35B MoE (~3,8B activos) | 1M | Apache 2.0 | GGUF en Hugging Face |
+| Qwen/Qwen4-35B-A3B | 35B MoE (~3,8B activos) | 1M | Apache 2.0 | Pesos originales de Alibaba Cloud |
+| nokeepai/Qwen4-35B-A3B-Unbound | 35B MoE (~3,8B activos) | 1M | Apache 2.0 | GGUF decensurado de origen |
+| HiveOS `molerat-27B` | 27B denso | no disponible | Apache 2.0 | GGUF en Hugging Face |
 
-La comparativa con alternativas de otros fabricantes (Llama, Mistral, Gemma) no está disponible en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido no apto para menores: todas las variantes salvo `molerat-27B-research` están decensuradas y generan contenido adulto y violento si se les pide; no deben desplegarse en entornos con menores ni en servicios públicos sin moderación externa.
-- Riesgo de alucinación: inherente a los modelos base; no se documentan evaluaciones de fidelidad ni de tasas de alucinación.
-- Inconsistencia en el recuento de parámetros: el dato de safetensors (26.090.566.656) no cuadra con los 35B anunciados para `bat-A3B`; conviene verificar la carpeta concreta y el archivo descargado.
-- Idiomas no especificados: no hay lista oficial de idiomas soportados, lo que dificulta garantizar calidad multilingüe.
-- Licencia Apache 2.0 permite uso comercial, pero el autor advierte de que no está hecho ni respaldado por Alibaba Cloud, nokeep ni Google; los nombres se usan solo para atribuir el origen. Cada carpeta incluye el `LICENSE` de su fuente.
-- Varias variantes están marcadas como "first cut, checks pending" o con ajuste y contexto "no medidos" (`molerat-27B`, `baby-molerat-27B`, `molerat-27B-research`), por lo que su comportamiento en producción no está validado.
-- Soporte de tool calling, agentes y decodificación especulativa solo se menciona parcialmente; no hay documentación de evaluación para `bat-A3B` más allá de la presencia de drafters MTP.
-- El proyecto retiró `bullfrog-26B` (Gemma 4 26B-A4B-it) en favor de `bat-A3B`, lo que indica que la colección puede cambiar de modelos base y romper enlaces o expectativas.
+- Contenido no apto para menores: todas las variantes salvo `molerat-27B-research` han sido decensuradas y generan contenido adulto y violento.
+- Riesgo de alucinación inherente a los modelos base; no se documentan evaluaciones de fiabilidad.
+- Idiomas soportados no especificados; el rendimiento fuera de los idiomas del modelo base es incierto.
+- Varias variantes (`molerat-27B`, `baby-molerat-27B`) se marcan como "first cut, checks pending", con ajuste y contexto aún no medidos.
+- El dato de parámetros totales en safetensors (26.090.566.656) no concuerda con la descripción de 35B de la model card; conviene verificar el archivo concreto antes de desplegar.
+- El repositorio ocupa 257,5 GB, lo que exige espacio de almacenamiento considerable si se descarga completo.
+- Licencia Apache 2.0 permite uso comercial, pero la atribución a Alibaba Cloud y nokeep debe conservarse según la sección 4(d); los autores originales no respaldan estas variantes.
+- El uso de contenido decensurado puede conllevar obligaciones legales según la jurisdicción y la plataforma de despliegue.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/cmod/HiveOS
-- Runtime HiveOS (GitHub): https://github.com/CharlesMod/hive
-- Modelo base `nokeepai/Qwen4-35B-A3B-Unbound`: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Página de nokeep labs sobre Qwen4-Unbound: https://nokeep.ai/labs/models/qwen4-unbound/
-- Modelo base `Qwen/Qwen4-35B-A3B`: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo base `Qwen/Qwen3.8-27B`: https://huggingface.co/Qwen/Qwen3.8-27B
-- Modelo base `Qwen/Qwen3.5-9B`: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo base `Qwen/Qwen3.5-4B`: https://huggingface.co/Qwen/Qwen3.5-4B
+- Proyecto HiveOS: https://github.com/CharlesMod/hive
+- Modelo base nokeep: https://nokeep.ai/labs/models/qwen4-unbound/
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B

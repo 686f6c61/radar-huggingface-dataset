@@ -2,101 +2,100 @@
 
 ## Resumen
 
-Ant 15M site QA es un modelo de lenguaje decoder de 14,9 millones de parámetros desarrollado por Mihir Karbelkar, entrenado desde cero para responder preguntas de visitantes de un sitio web a partir de pasajes recuperados por un sistema RAG, y para rechazar la respuesta cuando los pasajes no la contienen. Su interés principal es que demuestra que un modelo con arquitectura híbrida (atención + Mamba2) puede ejecutarse íntegramente en el navegador mediante onnxruntime-web sobre el backend WASM, sin necesidad de WebGPU, en un único fichero int8 de 21 MB.
+Ant 15M site QA es un modelo de lenguaje decoder de aproximadamente 15 millones de parámetros, desarrollado por Mihir-Karbelkar como experimento de investigación, diseñado específicamente para responder preguntas de visitantes a partir de pasajes recuperados de un sitio web. El modelo se distribuye como un único fichero ONNX cuantizado a int8 (19,4 MB) que se ejecuta íntegramente en el navegador mediante el backend WASM de onnxruntime-web, sin necesidad de WebGPU ni de infraestructura de servidor.
 
-El modelo es el sucesor de Tiny 30M site QA: reduce a la mitad los parámetros y el tamaño de descarga, es más rápido por token y obtiene resultados iguales o mejores en las preguntas reales del sitio. La arquitectura alterna ocho capas de atención y Mamba2 en el patrón AMAMAMAM, con dimensión 320, MLP SwiGLU de 704 unidades ocultas, RMSNorm pre-norm y embeddings BPE a nivel de byte de 16K con pesos atados.
+La arquitectura es híbrida: combina capas de atención con capas Mamba2 (SSD) en una disposición concreta de 28 capas (6 de atención y 22 de Mamba2), con dimensión oculta d = 192, embeddings BPE a nivel de byte de 16.384 entradas compartidas y longitud máxima de 2.048 tokens. Surge de una búsqueda de arquitecturas de 15M de parámetros en la que se compararon variantes de solo atención, atención intercalada con GRU, Mamba2, Gated DeltaNet y RWKV-7.
 
-Se distribuye bajo licencia Apache-2.0 y está pensado como experimento reproducible de modelos pequeños en el borde (edge), no como asistente de producción. Su relevancia actual radica en el creciente interés por SLMs desplegables en cliente y por arquitecturas híbridas SSM/atención que reducen el coste de inferencia en contextos largos.
+El modelo es relevante como banco de pruebas de arquitecturas híbridas de muy bajo coste y de despliegue in-browser para RAG, pero el propio autor lo califica explícitamente como experimento de investigación y no como asistente de producción: responde correctamente alrededor de una cuarta parte de las preguntas con respuesta en el conjunto de evaluación, y el chat en producción para el que se construyó está desactivado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido decoder: 8 capas alternando atención y Mamba2 (AMAMAMAM), SwiGLU MLP (hidden 704), RMSNorm pre-norm |
-| Parametros totales | 14,9 M (14.900.000 aprox.) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible de forma explícita; entrenado con secuencias de 1024 tokens y prompt recomendado de ~2.000 caracteres de pasajes |
-| Tipos de cuantizacion | int8 dinámica con escalas por canal, precedida de SmoothQuant; se distribuye un único fichero int8 |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer híbrido decoder: 28 capas, 6 de atención + 22 Mamba2 (SSD), pre-norm RMSNorm, RoPE |
+| Parametros totales | 15.084.172 (11,94M sin embeddings) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens |
+| Tipos de cuantizacion | int8 (fichero ONNX de 19,4 MB); no se documentan otras |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (decoder.int8.onnx, un solo grafo) con metadatos de estados en meta.json; el modelo base se entrenó en PyTorch |
+| Formato de pesos | ONNX (onnxruntime / onnxruntime-web WASM); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura consta de ocho capas que alternan atención y Mamba2. Las capas de atención usan grouped-query attention con 8 cabezas de consulta y 2 de clave-valor de dimensión 64, QK-norm y RoPE. Las capas Mamba2 (SSD) tienen factor de expansión 2 (640 interno), 10 cabezas de 64, estado 64 y convolución 4. Cada capa va seguida de un MLP SwiGLU con 704 unidades ocultas. La decisión de intercalar atención con Mamba2 proviene de una búsqueda de arquitecturas a 15M de parámetros con ocho patrones de igual tamaño y datos: solo atención, atención en los extremos con GRU, Mamba2, Gated DeltaNet o RWKV-7 en el centro, y mezclas. El patrón ganador se justifica porque las capas de atención seleccionan el pasaje que contiene la respuesta y copian de él, mientras que las capas Mamba2 sostienen la decisión de si los pasajes responden o no.
+El fichero principal (`decoder.int8.onnx`) corresponde a la variante G28: 28 capas finas con atención dispersa y ancha intercalada con Mamba2. La dimensión es d = 192, con embedding BPE a nivel de byte de 16.384 entradas compartidas (tied), RoPE, longitud máxima 2.048 y pre-norm RMSNorm. Las 6 capas de atención tienen 8 cabezas de consulta de 64 dimensiones (512 en total, 2,7× d), 4 cabezas KV con GQA 2:1 y QK-norm; los huecos entre capas de atención son de 6, 6, 6, 5, 4, más densos al final. Las 22 capas Mamba2 usan expand 2 (interna 384), 6 cabezas de 64, estado 64 y convolución 4. Hay 11 MLP SwiGLU de 192 → 736 → 192, tras cada capa de atención y tras la capa Mamba2 inmediatamente anterior a cada atención. El reparto de parámetros es: embedding 3,15M, atención 1,77M, Mamba2 5,50M y MLP 4,66M.
 
-El preentrenamiento usó 2,9 mil millones de tokens de FineWeb-Edu (60%) y FineWeb (40%, sesgado hacia páginas estructuradas), con secuencias de 1024 tokens, 262K tokens por paso, AdamW con lr 3e-3 y decaimiento coseno, alcanzando una pérdida de validación de 3,39 nats/token. El ajuste fino empleó los mismos ~171K ejemplos "evidence-first" que Tiny 30M ronda 3, generados con Qwen3-8B (Apache-2.0) sobre páginas de FineWeb y verificados. La exportación aplica SmoothQuant (reescritura exacta de pesos que desplaza los valores atípicos de activación a los pesos) seguida de cuantización dinámica int8 con escalas por canal; la cuantización int8 por tensor simple perdía la mayoría de respuestas del sitio, mientras que esta versión iguala a fp32 en las preguntas del sitio.
+El preentrenamiento usó solo 0,5B tokens de FineWeb-Edu (60%) y FineWeb (40%, sesgado hacia páginas estructuradas), con secuencia 1.024, 262K tokens por paso, AdamW con lr 3e-3 y decaimiento coseno, sobre una RTX 3060 de portátil en unas 4 horas; la pérdida de validación fue 3,634. El ajuste fino empleó los mismos ~171K ejemplos "evidence-first" que la ronda 3 de Tiny 30M, generados con Qwen3-8B (Apache-2.0) sobre páginas de FineWeb y verificados. Después hubo un ajuste fino de sitio guiado por profesor (los pesos `ant-g28/`, que memorizaron su benchmark y no deben usarse) y una etapa final con "modelsmith", en la que un modelo profesor (un Qwen 3.8-Flash cuantizado) actúa solo mediante herramientas en sandbox (generar datos, entrenar, editar pesos, ejecutar Python), sin red ni acceso a datos reservados, y puede solicitar puntuaciones de examen sobre checkpoints. En la búsqueda de arquitecturas, las capas de atención se encargaban de seleccionar el pasaje que contiene la respuesta y copiar de él, mientras que las Mamba2 llevaban la decisión de si los pasajes responden o no. A igualdad de datos (0,5B tokens), la profundidad no aportó ventaja: G28 empató con el modelo de 8 capas alternante `AMAMAMAM` (mejor algo en extracción, peor en selección de fuente y rechazo; AUROC de rechazo 0,980 frente a 0,984, F1 de respuesta 0,26 frente a 0,25), entrenó a la mitad de velocidad y decodifica unas 2,4× más lento por token en CPU (≈5,4 frente a ≈2,3 ms).
 
 ## Capacidades
 
-- Generación de texto extractiva orientada a question answering sobre pasajes: produce primero una cita textual (`Source N: "span exacto"`) y después una respuesta de una o dos frases.
-- Rechazo explícito: emite `Source: none` y `Answer: The context does not say.` cuando los pasajes no contienen la respuesta; el autor recomienda puntuar la probabilidad de `Source: none` tras el prompt y rechazar si es ≥ 0,3.
-- Conversación trivial acotada: responde a small talk con el prefijo `Chat:` sin afirmar hechos.
-- Control de citación mediante decodificación restringida: se prohíbe `:` inmediatamente después del primer token `Source` para forzar la cita de un número de fuente.
-- Ejecución en navegador: inferencia en onnxruntime-web sobre WASM, sin WebGPU, con un único grafo que procesa el prompt y cada token nuevo.
-- Gestión de estado incremental: caché KV por capa de atención y estado convolucional más estado SSM de tamaño fijo por capa Mamba2, lo que permite leer el prompt en un solo paso o en fragmentos de ~256 tokens.
-- Capacidades multilingües: no disponibles; solo inglés.
-- Tool calling, function calling, agentes multi-paso, visión y audio: no disponibles.
+- Respuesta a preguntas extractiva sobre pasajes: genera la respuesta con la evidencia primero, citando la fuente y copiando un span exacto, seguida de una o dos frases llanas.
+- Rechazo explícito: emite `Source: none` y `Answer: The context does not say.` cuando los pasajes no contienen la respuesta.
+- Conversación trivial acotada: responde a small talk con la etiqueta `Chat: …` sin afirmar hechos.
+- Selección de fuente entre varios pasajes numerados (SOURCE 1, SOURCE 2, …).
+- Inferencia en navegador mediante onnxruntime-web con backend WASM, sin WebGPU.
+- Gestión de estado incremental: 50 tensores de estado (6 cachés KV, 22 ventanas de convolución y 22 estados SSM) que permiten leer el prompt por trozos de ~256 tokens.
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
+- Capacidad multilingüe: solo inglés.
 
 ## Casos de uso
 
-- Chat on-device en un sitio web personal: el modelo responde preguntas de visitantes usando pasajes recuperados por el propio sitio, con el fichero int8 de 21 MB descargado en el navegador y ejecutado sobre WASM; es el uso real en mihirkarbelkar.com.
-- Asistente de documentación técnica en el navegador: integrar el modelo en un portal de docs para responder preguntas sobre la API a partir de fragmentos de la documentación, mostrando siempre las fuentes citadas y rechazando cuando la documentación no cubre la pregunta.
-- RAG de bajo coste en el borde: desplegar el modelo en dispositivos con recursos limitados (portátiles, móviles de gama media) donde no es viable un LLM de miles de millones de parámetros, aprovechando los ~3,4 ms por token en CPU de un hilo.
-- Filtro de abstención en pipelines RAG: usar la probabilidad de `Source: none` como señal de rechazo (AUROC 0,986 en páginas retenidas) para decidir si derivar la consulta a un modelo mayor o a un humano.
-- Demostración educativa de arquitecturas híbridas: servir como referencia reproducible para estudiar el intercalado atención/Mamba2 a escala 15M, con código de trabajador web de referencia en el portfolio del autor.
-- Verificación de citas en respuestas generadas: el formato evidence-first y la comprobación de que la cita aparece realmente en la fuente citada permiten construir un verificador ligero que descarte respuestas no sustentadas antes de mostrarlas.
-- Prototipado rápido de QA extractivo sobre corpus pequeños: ajustar o evaluar el modelo sobre conjuntos de pasajes propios para medir la viabilidad de un SLM antes de invertir en modelos mayores.
+- RAG in-browser para documentación de producto: el modelo recibe los pasajes recuperados por el propio sitio y devuelve una respuesta citada sin enviar datos a un servidor, lo que encaja en despliegues con requisitos de privacidad o sin backend.
+- Widget de preguntas frecuentes en sitios estáticos: con 19,4 MB de pesos int8 y ejecución WASM, puede cargarse como un activo más de la página y responder sobre contenido ya publicado.
+- Filtro de abstención en pipelines RAG: la puntuación de probabilidad de `Source: none` (umbral recomendado de 0,3) sirve como señal barata de "el contexto no responde" antes de invocar un modelo mayor.
+- Verificación de citas: la comprobación de que la cita generada aparece realmente en la fuente citada permite descartar respuestas y mostrar los pasajes en su lugar, un patrón reutilizable en sistemas de respuesta con atribución.
+- Docencia e investigación en arquitecturas híbridas: el modelo y su búsqueda de arquitecturas de 15M permiten reproducir experimentos de atención frente a SSM en hardware de consumo (una RTX 3060 bastó para el preentrenamiento).
+- Pruebas de concepto de asistentes de sitio con presupuesto mínimo: útil para validar la experiencia de usuario de un chat sobre contenido web antes de invertir en un modelo mayor, asumiendo la baja tasa de acierto.
+- Evaluación de despliegue ONNX/WASM: sirve como caso de referencia para medir latencia y gestión de estados en el navegador con un grafo único que procesa prompt y tokens nuevos.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Ant 15M | Tiny 30M |
-|---|---|---|
-| Parámetros / descarga int8 | 14,9 M / 21 MB | 30,5 M / 44 MB |
-| Preguntas del sitio correctas / incorrectas mostradas (24 respondibles) | 9 / 9 | 8 / 10 |
-| AUROC de rechazo (páginas retenidas) | 0,986 | 0,990 |
-| F1 de respuesta (retenido) | 0,29 / 0,30 | 0,32 / 0,31 |
-| Rechazo en casi-aciertos / fuera de tema | 0,97 / 0,96 | 0,96 / 0,98 |
-| HellaSwag / ARC-Easy / PIQA (zero-shot, base) | 36,1 / 39,1 / 57,4 | 36,9 / 41,0 / 59,2 |
+Los únicos datos publicados en la información disponible son comparativas internas entre variantes del propio modelo, no frente a modelos de referencia externos:
 
-Mediciones en PyTorch con umbral 0,3. El fichero int8 sobre las preguntas del sitio obtiene 10 correctas y 8 incorrectas mostradas. Velocidad en onnxruntime CPU, 1 hilo, int8: ~0,3 s para un prompt de 512 tokens y ~3,4 ms por token.
+| Metrica | G28 (28 capas) | AMAMAMAM (8 capas) |
+|---|---|---|
+| Pérdida de validación (0,5B tokens) | 3,634 | 3,626 |
+| AUROC de rechazo | 0,980 | 0,984 |
+| F1 de respuesta | 0,26 | 0,25 |
+| Velocidad de decodificación en CPU | ≈5,4 ms/token | ≈2,3 ms/token |
+
+El autor indica que, en preguntas reservadas, acierta aproximadamente una cuarta parte de las preguntas que tienen respuesta. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo se ejecuta en CPU. El fichero int8 ocupa 21 MB y los estados por capa son pequeños (caché KV creciente por capa de atención; conv `(1, 768, 3)` y SSM `(1, 10, 64, 64)` fijos por capa Mamba2).
-- GPU recomendadas: no necesarias; el autor no reporta requisitos de GPU. La ejecución objetivo es onnxruntime-web sobre WASM en el navegador.
-- Compatibilidad con GPU de consumo: irrelevante para el caso de uso; cualquier GPU moderna podría ejecutarlo, pero no es el escenario previsto.
-- Opciones de despliegue: onnxruntime (CPU) y onnxruntime-web con backend WASM; el autor referencia una implementación en `src/workers/tiny.worker.ts` del portfolio. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~0,3 s para un prompt de 512 tokens y ~3,4 ms por token en CPU de un hilo con int8; el prompt puede procesarse en fragmentos de ~256 tokens para abaratar la forma de prompt de Mamba2 en contextos largos.
+- VRAM estimada: el fichero int8 ocupa 19,4 MB; la inferencia en navegador no requiere GPU dedicada y el estado (cachés KV, ventanas de convolución y estados SSM) es de tamaño fijo y reducido.
+- GPU recomendadas: ninguna en particular; el autor entrenó el preentrenamiento en una RTX 3060 de portátil en ~4 horas y el despliegue previsto es CPU vía WASM.
+- Cabe en cualquier GPU de consumo e incluso en CPU; no se documentan requisitos de VRAM para entrenamiento más allá de la RTX 3060 citada.
+- Opciones de despliegue: onnxruntime-web (WASM) en navegador, onnxruntime en servidor; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato ONNX con estados personalizados dificulta su uso en esos motores.
+- Latencia y throughput: ≈5,4 ms por token en CPU para G28 en el arnés del autor (≈2,3 ms para la variante de 8 capas); el prompt puede procesarse en una llamada o en trozos de ~256 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Descarga int8 | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ant 15M site QA | 14,9 M | ~1024 tokens de entrenamiento | 21 MB | Apache-2.0 | Híbrido atención + Mamba2, QA extractivo en navegador |
-| Tiny 30M site QA | 30,5 M | no disponible | 44 MB | no disponible en la información | Predecesor directo, QA extractivo en navegador |
-| Qwen3-8B | 8 B | no disponible en la información | no disponible | Apache-2.0 | LLM generativo usado para generar los datos de ajuste fino |
+| Ant 15M site QA (G28) | 15,08M | 2.048 | Híbrido atención + Mamba2, ONNX int8 in-browser | Apache-2.0 | Hugging Face (repo de 0,1 GB) |
+| Ant 15M variante 8 capas (`AMAMAMAM`) | ~15M (no detallado) | 2.048 | Híbrido atención + Mamba2 | Apache-2.0 | Revisión `a10600a` del mismo repo |
+| Ant 15M `ant-10b/` | ~15M (no detallado) | no disponible | 8 capas `AMAMAMAM` continuado a 9,9B tokens | Apache-2.0 | Carpeta del mismo repo, experimental |
 
-La comparación se limita al predecesor del mismo autor y al modelo generador de datos; no se dispone de datos de otros SLM comparables en la información proporcionada.
+No se dispone en la información proporcionada de comparaciones con modelos externos de tamaño o tarea similares.
 
 ## Limitaciones y advertencias
 
-- No es un asistente de producción: el propio autor indica que en un sitio personal real acierta bastante menos de la mitad de las preguntas factuales.
-- Puede citar una frase real pero irrelevante y responder a partir de ella; la comprobación de que la cita aparece en la fuente no detecta este fallo.
-- El F1 de respuesta en datos retenidos es bajo (0,29–0,30), lo que refleja respuestas extractivas cortas y sensibles al span exacto.
+- Es un experimento de investigación, no un asistente de producción; el chat para el que se construyó está desactivado.
+- Solo acierta aproximadamente una cuarta parte de las preguntas con respuesta en el conjunto reservado.
+- Los pesos `ant-g28/` memorizaron su benchmark y el autor pide explícitamente no usarlos.
+- El modelo principal está entrenado con solo 0,5B tokens, menos que la versión anterior de 8 capas (2,9B tokens), por lo que está menos entrenado.
 - Solo inglés; no hay soporte multilingüe.
-- Riesgo de alucinación mitigado parcialmente por el formato evidence-first, el rechazo con `Source: none` y la verificación de citas, pero no eliminado.
-- Sesgos heredados de FineWeb y FineWeb-Edu (datos de Common Crawl), no documentados por el autor.
-- La cuantización es sensible: la versión int8 por tensor simple perdía la mayoría de respuestas; solo la variante con SmoothQuant y escalas por canal iguala a fp32 en las preguntas del sitio.
-- Licencia Apache-2.0 permite uso comercial, pero los datos de preentrenamiento están bajo ODC-By 1.0 y sujetos a los términos de Common Crawl; conviene revisar la atribución.
-- El modelo requiere un pipeline externo de recuperación de pasajes y un formato de prompt concreto (`[7] + sources + [3] + question + [2]`) para funcionar correctamente.
+- Ventana de contexto de 2.048 tokens, con un tamaño óptimo de pasajes de ~2.000 caracteres.
+- Riesgo de alucinación mitigado solo parcialmente: se recomienda comprobar que la cita aparece en la fuente y mostrar los pasajes si no es así.
+- Requiere seguir un protocolo de prompt y decodificación concreto (ids especiales, umbral de rechazo 0,3, penalización de repetición 1,1, prohibición de `:` tras el primer token `Source`) para funcionar como se describe.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no recomienda su uso en producción dada la calidad medida.
+- No se documentan sesgos específicos más allá de los derivados de FineWeb y FineWeb-Edu.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Mihir-Karbelkar/ant-15m-site-qa
-- Predecesor Tiny 30M: https://huggingface.co/Mihir-Karbelkar/tiny-30m-site-qa
-- Sitio del autor con el chat on-device: https://mihirkarbelkar.com
-- Qwen3-8B (generador de datos de ajuste fino): https://huggingface.co/Qwen/Qwen3-8B
-- Licencia ODC-By 1.0: https://opendatacommons.org/licenses/by/1-0/
+- Revisión del modelo original de 8 capas: https://huggingface.co/Mihir-Karbelkar/ant-15m-site-qa/tree/a10600a32c0f5ee1e60ff7db8198b3c81d6eba76
+- Modelo profesor Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
 - Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

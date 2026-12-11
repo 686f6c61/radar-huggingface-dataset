@@ -5,7 +5,7 @@
   "author": "oguzserdar",
   "url": "https://huggingface.co/oguzserdar/nemotron-lightning-verilog-sft",
   "created_at": "2026-12-08T06:35:34.000Z",
-  "updated_at": "2026-12-08T08:47:00.000Z",
+  "updated_at": "2026-12-11T02:49:59.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 47,
   "trending_score": 0,
   "parameters": 31577940288,
   "parameters_human": "31.58B",

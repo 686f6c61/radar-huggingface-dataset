@@ -2,90 +2,105 @@
 
 ## Resumen
 
-El modelo `BertilBraun/alphazero-chess` es un motor de ajedrez basado en redes neuronales entrenado con aprendizaje por refuerzo profundo siguiendo la metodología AlphaZero. Fue desarrollado por BertilBraun como parte de un proyecto personal de implementación de técnicas avanzadas de motores de ajedrez. El modelo aprende a jugar únicamente mediante auto-juego, sin conocimiento humano previo, combinando una red neuronal convolucional residual con búsqueda Monte Carlo (MCTS). El repositorio contiene artefactos de un entrenamiento de cuatro días en 8 GPU RTX 3060, con una arquitectura de 12 capas y 112 canales ocultos. Está disponible en formato TorchScript y PyTorch, y se ha desplegado en plataformas como Lichess e inferencia web. Su relevancia radica en demostrar que es posible alcanzar un nivel de juego competitivo (Elo estimado entre 1.954 y 2.821 según presupuesto de búsqueda) con recursos modestos y una arquitectura compacta.
+AlphaZero Chess es un modelo de red neuronal entrenado mediante self-play con el algoritmo AlphaZero para jugar al ajedrez. Lo desarrolla Bertil Braun y se distribuye bajo licencia MIT. El modelo resuelve el problema de evaluar posiciones de ajedrez: recibe un tablero codificado como tensor de 52x8x8 y produce una política sobre 1.880 acciones legales (movimientos de casilla a casilla) junto con un valor escalar de victoria/empate/derrota (W/D/L). Es relevante porque demuestra que un presupuesto de entrenamiento muy reducido (2,5 días en 8x RTX 4070 SUPER, unos 43,20 USD) basta para alcanzar un nivel de juego calibrado en torno a 3.251 Elo con 100.000 búsquedas, y porque publica artefactos cuantizados INT8 listos para despliegue en producción.
 
-## Especificaciones técnicas
+La arquitectura es una red convolucional residual de 14 capas con anchura 160 y bloques post-activación escalados, con pooling global de contexto cada dos bloques y una cabeza de política con atención from-to específica del ajedrez. El modelo de producción tiene 6.315.378 parámetros entrenables y se sirve en precisión INT8 mediante cuantización QAT (quantization-aware training) a través de TensorRT. El checkpoint activo es la generación 1026.
+
+Además del modelo de producción, el repositorio incluye un modelo de atención posterior (archivado, no desplegado) de 10 capas, anchura 192, 6 cabezas y smolgen, con 11.908.643 parámetros en la red de juego, que supera al CNN pero no se usa en el sitio de juego ni en los alias `latest`. El modelo no es un LLM: no procesa lenguaje natural ni tiene ventana de contexto textual.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red convolucional residual (12 capas, hidden size 112, canales de política 4, canales de valor 2, FC de valor 48, pooling global residual cada dos bloques) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de ajedrez, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el ajedrez es independiente del idioma) |
-| Licencia | no disponible |
-| Formato de pesos | TorchScript (`latest.jit.pt`) y PyTorch (`latest.pt`) |
+| Arquitectura | CNN residual (14 capas, anchura 160, bloques post-activacion escalados, pooling global de contexto cada 2 bloques) con cabeza de politica de atencion from-to |
+| Parametros totales | 6.315.378 (modelo de produccion, generacion 1026) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada fija de tablero 52x8x8) |
+| Tipos de cuantizacion | INT8 QAT (TensorRT); export TorchScript en coma flotante; el modelo de atencion archivado usa float16 |
+| Idiomas soportados | No disponible (modelo especifico de ajedrez, sin procesamiento de lenguaje) |
+| Licencia | MIT |
+| Formato de pesos | ONNX (`model.int8.onnx`), PyTorch (`model.pt`), TorchScript (`model.jit.pt`) |
+| Entrada / salida | Entrada 52x8x8; salida 1.880 acciones de ajedrez + valor W/D/L |
+| Tamano del repo | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La red neuronal es una CNN residual con 12 capas, canales de 112, y una cabeza de política con 4 canales y una cabeza de valor con 2 canales más una capa fully connected de 48 unidades. Se emplea pooling global residual insertado cada dos bloques para capturar contexto global. El entrenamiento se realizó con el optimizador AdamW en precisión BF16, con una tasa de aprendizaje escalonada (0.004 → 0.003 en la generación 350 → 0.002 en la generación 550), gradiente máximo de 0.5, y un tamaño de lote global de 2048. El proceso de auto-juego utilizó MCTS con exploración Dirichlet (ε=0.25, α=0.3), constante de exploración 1.5, y programación de temperatura de 1.3 a 0.1. Se emplearon funciones de pérdida auxiliares para predecir la siguiente política y la longitud restante de la partida, junto con un mecanismo de resignación calibrado. El entrenamiento fue una continuación de la generación 150 de una ejecución anterior, con un total de aproximadamente 96 horas en 8 GPU RTX 3060, 64 vCPUs y 188.7 GiB de RAM.
+El modelo de producción es una red convolucional residual de 14 capas con anchura 160, usando bloques post-activación escalados y pooling global de contexto cada segundo bloque. La cabeza de política emplea atención from-to específica del ajedrez con tamaño de clave 128, sobre un espacio de 1.880 acciones legales. La entrada es un tensor de 52x8x8 y la salida combina la distribución de política con un valor escalar W/D/L.
+
+El entrenamiento se realizó mediante self-play con AlphaZero sobre 8x RTX 4070 SUPER durante una ventana reportada de 2,5 días y un coste de 43,20 USD. La receta final usó SGD con momento Nesterov 0,9, un schedule de learning rate de 0,1 con suelo en 0,01, clipping de gradiente en 1,0, ratio de replay 4, capacidad de replay de 20 millones de posiciones, peso de pérdida de política 1,0 y 800 visitas de self-play. El self-play utilizó la ruta INT8 QAT de TensorRT. La cuantización INT8 se aplicó con QAT para que el artefacto desplegado coincida exactamente con el evaluado (digest SHA-256 `d634abac...`).
+
+Existe además un modelo de atención archivado y no desplegado: 10 capas encoder post-norm, embedding 192, 6 cabezas, feed-forward 768 con squared-ReLU, sesgo de atención smolgen (32/192/192) con un banco de plantillas compartido, cabeza de política from-to con clave 192 y 11.908.643 parámetros de red de juego (12.022.145 con cabezas auxiliares). Se entrenó con AdamW en 8x RTX 4080 SUPER durante unas 56 horas (unos 89 USD) y se sirve en float16.
 
 ## Capacidades
 
-- Juego de ajedrez completo: genera movimientos legales y evalúa posiciones mediante la red neuronal combinada con MCTS.
-- Evaluación de posiciones: la cabeza de valor produce una estimación escalar de la ventaja posicional.
-- Política de movimientos: la cabeza de política distribuye probabilidades sobre movimientos legales.
-- Auto-juego y aprendizaje por refuerzo: el modelo puede seguir entrenándose mediante auto-juego (aunque el artefacto publicado es un checkpoint congelado).
-- Inferencia eficiente: disponible en formato TorchScript para despliegue ligero en CPU/GPU.
-- Integración con plataformas: se ha utilizado en Lichess y en inferencia web según la model card.
-- No soporta tool calling, agentes, visión ni lenguaje natural: es un modelo especializado exclusivamente en ajedrez.
+- Evaluación de posiciones de ajedrez: produce política sobre 1.880 movimientos legales y valor W/D/L.
+- Juego con búsqueda MCTS: el rendimiento escala con el presupuesto de búsqueda (desde política pura hasta 100.000 búsquedas).
+- Inferencia cuantizada INT8 en producción mediante TensorRT, con export ONNX y TorchScript.
+- Compatibilidad con despliegue por lotes (el modelo de atención archivado usa batch fijo 320).
+- Sin capacidades de lenguaje natural, visión general, audio ni tool calling.
+- Sin soporte multilingüe ni de agentes conversacionales; es un motor de ajedrez especializado.
 
 ## Casos de uso
 
-- Análisis de partidas de ajedrez: el modelo puede evaluar posiciones y sugerir movimientos para análisis post-mortem, integrándose en herramientas de estudio como Lichess o bases de datos de ajedrez.
-- Motor de ajedrez embebido: gracias a su tamaño reducido (0.1 GB) y formato TorchScript, puede ejecutarse en aplicaciones de escritorio o móviles para juego contra la máquina.
-- Entrenamiento de jugadores: uso como sparring con nivel ajustable mediante el presupuesto de búsqueda (64, 1000 o 10000 búsquedas) para adaptarse al nivel del usuario.
-- Investigación en aprendizaje por refuerzo: sirve como referencia de implementación de AlphaZero con recursos modestos, útil para estudiar dinámicas de auto-juego, MCTS y funciones de pérdida auxiliares.
-- Generación de datos de entrenamiento: el modelo puede emplearse para generar partidas de alta calidad que alimenten otros sistemas de entrenamiento o bases de datos.
-- Benchmarking de hardware: al ser un modelo pequeño, puede utilizarse para medir rendimiento de inferencia en diferentes GPUs o CPUs.
-- Desarrollo de variantes de ajedrez: la arquitectura puede adaptarse a otros juegos de tablero (como Tic-Tac-Toe o Shogi) con modificaciones menores, como se demuestra en el repositorio del autor.
+- Motor de ajedrez en sitio web interactivo: el autor lo despliega en chess.bertil-braun.de usando el artefacto INT8 ONNX con digest fijado y motores TensorRT específicos de hardware construidos en almacenamiento persistente de Modal.
+- Análisis de partidas y posiciones: dado un tablero, el modelo devuelve la distribución sobre movimientos legales y una evaluación W/D/L, útil para anotar partidas o detectar errores.
+- Entrenamiento de motores propios: el checkpoint PyTorch (`model.pt`) y la configuración resuelta permiten continuar el entrenamiento o hacer fine-tuning sobre datos propios.
+- Benchmarking de ajedrez: la escalera de Elo calibrada por presupuesto de búsqueda sirve para comparar implementaciones de MCTS o de cuantización contra anclas fijas de Stockfish 13.
+- Investigación en AlphaZero: el repositorio documenta la receta completa (SGD, replay, visitas, coste) y permite reproducir el pipeline de self-play con un presupuesto de cómputo muy bajo.
+- Despliegue en producción con requisitos de latencia: el artefacto INT8 QAT y la exportación ONNX permiten servir en GPUs de consumo con TensorRT, reduciendo el coste frente a precisiones flotantes.
+- Educación y divulgación: el modelo y su ladder de fuerza permiten ilustrar cómo escala la fuerza de juego con el presupuesto de búsqueda.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona estimaciones de Elo en función del presupuesto de búsqueda, obtenidas de partidas de confirmación de cuatro días. Estos valores son referencias operativas calibradas, no afirmaciones universales de fuerza.
+Resultados reportados por el autor: 100 partidas por escalón con aperturas emparejadas contra Stockfish 13, con Elo calibrado mediante la curva de fuerza por nodos de Stockfish 13 de Marco Meloni (ratings de escalera, no FIDE).
 
-| Presupuesto de búsqueda | Elo aproximado | Intervalo de puntuación 95% |
-|---|---|---|
-| 64 búsquedas | 1.954 (1.912–1.996) | 57.75% [51.75%, 63.50%] |
-| 1.000 búsquedas | 2.554 (2.519–2.591) | 57.75% [52.75%, 62.75%] |
-| 10.000 búsquedas | 2.821 (2.781–2.864) | 66.75% [61.50%, 72.00%] |
-| 1 segundo | 2.69... (dato incompleto en la model card) | no disponible |
+| Presupuesto de busqueda | Oponente | W/D/L | Elo calibrado aproximado |
+| ---: | ---: | ---: | ---: |
+| Solo politica | Stockfish 13, 1.000 nodos | 32/24/44 | 1.658 [1.608–1.710] |
+| 100 busquedas | Stockfish 13, 10.000 nodos | 39/18/43 | 2.456 [2.400–2.512] |
+| 1.000 busquedas | Stockfish 13, 50.000 nodos | 21/48/31 | 2.925 [2.875–2.977] |
+| 10.000 busquedas | Stockfish 13, 100.000 nodos | 30/44/26 | 3.114 [3.065–3.163] |
+| 100.000 busquedas | Stockfish 13, 200.000 nodos | 25/56/19 | 3.251 [3.206–3.297] |
 
-No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, ya que el modelo no es un LLM sino un motor de ajedrez.
+Modelo de atención archivado (no desplegado):
+
+| Presupuesto de busqueda | Oponente | W/D/L | Elo calibrado aproximado |
+| ---: | ---: | ---: | ---: |
+| 100.000 busquedas (8 en paralelo) | Stockfish 13, 200.000 nodos | 39/52/9 | 3.338 [3.293–3.381] |
+
+Los intervalos entre corchetes son estimaciones de partidas emparejadas al 95 % condicionadas a las anclas fijas de Stockfish; la incertidumbre de calibración y de lista de ratings es adicional. La evaluación de 100 y 1.000 búsquedas usó una búsqueda en paralelo, la de 10.000 usó cuatro y la de 100.000 usó dieciséis.
 
 ## Requisitos de hardware
 
-- El entrenamiento se realizó en 8 GPU RTX 3060, 64 vCPUs y 188.7 GiB de RAM, con un coste estimado de 44.2 USD por cuatro días.
-- Para inferencia, el modelo es muy ligero (0.1 GB), por lo que puede ejecutarse en una GPU consumer (p. ej., RTX 3060 o superior) o incluso en CPU, aunque no se especifican requisitos mínimos exactos.
-- El despliegue se ha realizado mediante TorchScript con 2 workers de inferencia, batch size 64 y 2 batches pendientes por worker.
-- Opciones de despliegue: TorchScript (recomendado), PyTorch nativo, posible integración con servidores de ajedrez como Lichess.
-- No se dispone de datos de latencia o throughput específicos.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 6,3 M de parámetros el modelo es muy pequeño y el artefacto INT8 ocupa del orden de decenas de MB, por lo que cabe holgadamente en cualquier GPU moderna.
+- GPU de entrenamiento reportadas: 8x RTX 4070 SUPER (modelo de producción) y 8x RTX 4080 SUPER (modelo de atención archivado).
+- GPU de consumo: sí, cabe en RTX 4070 SUPER, RTX 4080 SUPER y previsiblemente en gamas inferiores; el autor despliega con TensorRT sobre Modal.
+- Opciones de despliegue: TensorRT (ruta de producción, INT8 QAT), ONNX Runtime (artefacto `model.int8.onnx`), PyTorch (`model.pt`) y TorchScript (`model.jit.pt`).
+- Latencia y throughput: no disponibles en la información proporcionada; el modelo de atención archivado usa batch fijo 320 en float16.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables directamente. El modelo es una implementación personal de AlphaZero para ajedrez; alternativas en el mismo dominio incluyen:
+| Modelo | Parametros | Contexto / entrada | Fuerza reportada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AlphaZero Chess (este) | 6,3 M (CNN); 11,9 M (atencion archivada) | Tablero 52x8x8 | 3.251 Elo calibrado a 100.000 busquedas | MIT | ONNX, PyTorch, TorchScript en Hugging Face |
+| Lc0 (Leela Chess Zero) | No disponible | Tablero | No disponible | GPL (segun proyecto) | Pesos y binarios publicos |
+| Stockfish 13 (ancla de evaluacion) | No aplica (motor clasico) | Tablero | Ancla por nodos usada en la calibracion | GPLv3 | Binarios publicos |
 
-- **Leela Chess Zero (Lc0)**: red neuronal de ajedrez de código abierto basada en AlphaZero, con arquitecturas mucho más grandes (cientos de capas) y niveles de Elo superiores a 3500. Licencia GPL-3.0.
-- **Stockfish**: motor clásico basado en búsqueda alfa-beta, no neuronal, con Elo superior a 3500. Licencia GPL-3.0.
-- **AlphaZero original (DeepMind)**: no público, con 20 bloques residuales y 256 canales, Elo estimado ~3000 en ajedrez.
-
-La comparación no es directa porque este modelo es un experimento de bajo presupuesto; su Elo máximo estimado (2.821) está por debajo de los motores de élite.
+La comparación directa con Lc0 o Stockfish a plena fuerza no está disponible en la información proporcionada; los Elo del modelo son ratings de escalera calibrados contra anclas de Stockfish 13 por número de nodos, no ratings FIDE ni de plataformas online.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en ajedrez: no es un LLM y no puede procesar texto, imágenes ni lenguaje natural.
-- Fuerza limitada: el Elo estimado máximo (2.821) es inferior a motores comerciales o de código abierto de alto rendimiento; no apto para competiciones de élite.
-- Licencia no especificada: no se indica si el uso comercial está permitido; se recomienda contactar al autor antes de usarlo en productos comerciales.
-- Sesgos y alucinaciones: al ser un modelo de ajedrez, no hay riesgo de alucinación textual, pero la evaluación de posiciones puede ser incorrecta en posiciones tácticas complejas o finales teóricos.
-- Dependencia del presupuesto de búsqueda: el rendimiento varía drásticamente según el número de búsquedas MCTS; con presupuestos bajos (64 búsquedas) el nivel es modesto (~1954 Elo).
-- Datos de entrenamiento no publicados: no se detalla el dataset de auto-juego ni su composición, lo que limita la reproducibilidad.
-- El repositorio no incluye código de entrenamiento ni scripts de inferencia; solo los pesos del modelo.
+- Modelo especializado en ajedrez: no procesa lenguaje natural, no tiene ventana de contexto textual y no sirve para tareas generales.
+- Los Elo reportados son ratings de escalera calibrados contra Stockfish 13 por nodos, no ratings FIDE, de plataformas online ni de Stockfish a plena fuerza; la calibración y la incertidumbre de lista de ratings son adicionales a los intervalos publicados.
+- El artefacto TorchScript (`model.jit.pt`) es una exportación de compatibilidad en coma flotante, no el artefacto cuantizado evaluado ni desplegado; para reproducibilidad hay que fijar un commit completo y usar la ruta descriptiva.
+- El modelo de atención archivado es más fuerte pero no está desplegado ni cubierto por los alias `latest`; no debe asumirse que el sitio de juego lo usa.
+- El entrenamiento usó solo self-play: no hay datos de sesgos sociales ni de alucinación en el sentido de lenguaje, pero sí puede haber puntos ciegos estratégicos propios del régimen de self-play y de la receta concreta.
+- La licencia MIT permite uso comercial, pero conviene verificar los términos de las dependencias (TensorRT, ONNX Runtime) en producción.
+- El repositorio es de 0,4 GB y tiene 0 descargas y 0 likes en el momento de la consulta; el soporte de la comunidad es mínimo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/BertilBraun/alphazero-chess
-- Página del proyecto: https://chess.bertil-braun.de/
-- Repositorio GitHub del autor (técnicas avanzadas en motores de ajedrez): https://github.com/BertilBraun/Advanced-Techniques-in-Chess-Engines
-- Documentación de DeepWiki sobre el sistema de entrenamiento: https://deepwiki.com/BertilBraun/Advanced-Techniques-in-Chess-Engines/3-core-training-system
-- Guía de inicio (DeepWiki): https://deepwiki.com/BertilBraun/Advanced-Techniques-in-Chess-Engines/2-getting-started
+- Hugging Face: https://huggingface.co/BertilBraun/alphazero-chess
+- Demo interactiva: https://chess.bertil-braun.de/
+- Código y documentación: https://github.com/BertilBraun/alphazero-chess
+- Curva de fuerza por nodos de Stockfish 13 (calibración): https://www.melonimarco.it/en/2021/03/08/stockfish-and-lc0-test-at-different-number-of-nodes/

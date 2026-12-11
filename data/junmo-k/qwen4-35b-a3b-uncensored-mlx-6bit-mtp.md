@@ -2,96 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-UNCENSORED-MLX-6bit-MTP es un repack en formato MLX de un modelo Qwen4 MoE de la familia Qwen, publicado por el usuario junmo-k. Parte del checkpoint dealignai/Qwen4-35B-A3B-UNCENSORED-JANG_6M, que a su vez deriva del modelo oficial Qwen/Qwen4-35B-A3B de Alibaba Cloud, y aplica una cuantizacion mixta (6 bits en expertos, 8 bits en atencion y embeddings, 4 bits en la tabla PLE) para que el checkpoint cargue de forma nativa en oMLX y mlx-vlm sobre Apple Silicon, sin necesidad de un loader JANG personalizado.
+Qwen4-35B-A3B-UNCENSORED-MLX-6bit-MTP es un repack en formato MLX de 6 bits del modelo dealignai/Qwen4-35B-A3B-UNCENSORED-JANG_6M, que a su vez deriva del Qwen/Qwen4-35B-A3B del equipo Qwen de Alibaba Cloud. Lo publica el usuario junmo-k y su objetivo es ofrecer una version cargable de forma nativa en oMLX (v0.8.5 o v0.8.6rc1+) y en mlx-vlm estandar, sin necesidad de un cargador JANG personalizado. El modelo base es un MoE multimodal (vision-lenguaje) con capacidades de video, razonamiento, tool calling y contexto de hasta 1M de tokens, al que DealignAI ha aplicado un proceso de abliteration/uncensoring.
 
-El modelo es un transformer MoE multimodal (image-text-to-text) con capacidades de vision y video, razonamiento, tool calling y una ventana de contexto de hasta 1M de tokens segun las etiquetas del repositorio. Incluye ademas un modulo MTP (multi-token prediction) para decodificacion especulativa y una tabla Engram/PLE de n-gramas de 20.5B parametros que se puede descargar bajo demanda desde SSD. El checkpoint completo ocupa 43.94 GB en disco y, con el offload de PLE a SSD de oMLX, requiere unos 29 GiB de pesos en RAM.
+La relevancia de este checkpoint es doble. Por un lado, permite ejecutar en Apple Silicon un modelo de gran tamano con pesos ya cuantizados a 6 bits (aunque el repo almacena 56.823 millones de parametros reales y ocupa 45,9 GB). Por otro, la version v2 incorpora la cabeza MTP (multi-token prediction) actualizada de Qwen del 7 de diciembre de 2026, lo que segun el autor eleva la tasa de aceptacion especulativa del 70,9% al 82,6% y acelera la decodificacion de codigo un 14,3% en un M5 Ultra.
 
-La relevancia de este repack es practica: permite ejecutar un modelo MoE de gran tamano con vision y contexto largo en hardware Apple Silicon de gama alta (verificado en un M5 Ultra), manteniendo la fidelidad de pesos respecto al original (normas y torre de vision verificadas bit a bit contra mlx-community/Qwen4-35B-A3B-oQ6e-mtp). La variante "uncensored/abliterated" elimina las capas de rechazo del modelo base, lo que cambia radicalmente el perfil de uso y las consideraciones de seguridad.
+El resultado es un modelo pensado para desarrolladores que quieran desplegar localmente en Mac un MoE multimodal sin restricciones de contenido, con decodificacion especulativa acelerada por MTP y soporte de contexto muy largo. La licencia es propia (dealignai-community-v0.3), no Apache, lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe) con atencion hibrida, Gated DeltaNet, Hyper-Connections, MTP y tabla PLE/Engram |
-| Parametros totales | 56.823.261.843 (segun safetensors); 35B en la denominacion comercial |
-| Parametros activos | 3B (A3B, segun nomenclatura del modelo) |
-| Longitud de contexto | Hasta 1M de tokens (etiqueta 1m-context; no verificado en la model card) |
-| Tipos de cuantizacion | Mixta: 6 bits en expertos MoE (group_size=64), 8 bits en atencion/Gated DeltaNet/shared experts/embeddings/lm_head/MTP (group_size=64), 4 bits en tabla PLE (group_size=32), BF16 sin cuantizar en normas, Hyper-Connections y torre de vision |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe) con capa de vision (Conv3d patch embed) y cabeza MTP |
+| Parametros totales | 56.823.261.843 (segun safetensors) |
+| Parametros activos | no disponible (el nombre indica A3B, es decir, ~3B activos, pero no se confirma en la informacion) |
+| Longitud de contexto | hasta 1M de tokens (tag 1m-context; no se detalla en la model card) |
+| Tipos de cuantizacion | 6 bits MLX affine (pesos uint32 empaquetados con scales y biases); repo etiquetado tambien como 8-bit |
 | Idiomas soportados | en, zh, ja, ko, de, fr, es |
-| Licencia | dealignai-community-v0.3 (upstream Qwen4 bajo Apache 2.0, preservada en LICENSE.upstream) |
-| Formato de pesos | safetensors en formato MLX affine (uint32 empaquetado con scales y biases), 2.558 tensores en 11 shards |
+| Licencia | dealignai-community-v0.3 (upstream Qwen4 conserva Apache 2.0 en LICENSE.upstream) |
+| Formato de pesos | safetensors (MLX), libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE con 40 capas y 256 expertos enrutados por capa (switch_mlp), complementado con expertos compartidos. Incorpora mecanismos poco habituales: Gated DeltaNet (una variante de atencion lineal con estado recurrente), Hyper-Connections (mezclador de conexiones residuales), un modulo MTP para prediccion multi-token y una tabla PLE/Engram de n-gramas de 20.5B parametros que actua como memoria de n-gramas y se puede descargar dinamicamente desde SSD. La torre de vision procesa parches con Conv3d y esta verificada como bit-exacta respecto al modelo oficial Qwen4.
+El modelo es un transformer de mezcla de expertos (MoE) multimodal. Segun los cambios documentados en el repack, la arquitectura incluye un vision tower con patch embedding Conv3d de kernel (2, 16, 16) y 1152 canales de salida, un modulo PLE (con ngram_embedding, layer_multipliers y ngram_heads), capas con atencion lineal (linear_attn.norm del tipo Qwen4ExpRMSNormGated), normalizaciones Qwen4ExpRMSNorm y una cabeza MTP de prediccion multi-token. No se detalla en la informacion el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) en la informacion proporcionada. El modelo base Qwen4-35B-A3B es de Alibaba Cloud; la variante "uncensored" fue producida por DealignAI mediante tecnicas de abliteration sobre los pesos, y la cuantizacion JANG_6M la realizo OsaurusAI. El repack de junmo-k no recuantiza: solo remapea claves de pesos al layout de mlx-vlm, transpone el Conv3d de vision al orden de ejes de MLX, ajusta la convencion de RMSNorm (revierte el desplazamiento +1 de JANG), homogeneiza scales/biases a BF16 y genera un config.json estandar de MLX.
+La innovacion tecnica mas destacable es la cabeza MTP, que habilita decodificacion especulativa: en la v2 se sustituyen 76 tensores mtp.* por los de la actualizacion 1207 de Qwen, manteniendo backbone, vision y PLE identicos byte a byte. Segun el autor, esta cabeza eleva la aceptacion MTP del 70,9% al 82,6% y mejora la decodificacion de codigo un 14,3% y el contexto largo de codigo un 11,2% en un M5 Ultra, con salidas greedy identicas byte a byte a la v1. El repack no recuantiza: solo remapea claves, transpone el Conv3d de vision a orden MLX, ajusta la convencion de RMSNorm, convierte scales y biases a BF16 y normaliza el config.json.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo de razonamiento (etiquetas think) segun las etiquetas del repositorio.
-- Comprension de imagenes (image-text-to-text) y de video, gracias a la torre de vision integrada.
-- Tool calling y function calling, adecuado para agentes y flujos automatizados.
-- Capacidades multilingues en ingles, chino, japones, coreano, aleman, frances y espanol.
-- Contexto largo de hasta 1M de tokens (etiqueta del repositorio).
-- Decodificacion especulativa mediante el modulo MTP (multi-token prediction).
-- Variante sin censura (abliterated): no aplica las capas de rechazo del modelo original.
-- Requiere trust_remote_code: true por los ficheros Python de tokenizer y processor incluidos.
+- Generacion de texto conversacional en siete idiomas (en, zh, ja, ko, de, fr, es).
+- Razonamiento (tag reasoning) y resolucion de problemas multi-paso.
+- Generacion y comprension de codigo, incluyendo contexto largo de codigo.
+- Vision-lenguaje: pipeline image-text-to-text con torre de vision propia.
+- Procesamiento de video (tag video).
+- Tool calling y function calling.
+- Soporte de agentes y razonamiento multi-paso.
+- Contexto de hasta 1M de tokens para documentos y codebases extensos.
+- Decodificacion especulativa acelerada mediante cabeza MTP.
+- Variante uncensored/abliterated: sin las restricciones de rechazo del modelo original.
 
 ## Casos de uso
 
-- Analisis de documentos largos con imagenes: informes, contratos o expedientes de cientos de miles de tokens combinando texto y figuras, aprovechando la ventana de contexto extendida y la torre de vision.
-- Procesamiento de video para resumenes: extraccion de descripciones, transcripcion de eventos y respuesta a preguntas sobre clips, gracias al soporte de video del pipeline image-text-to-text.
-- Agentes autonomos con tool calling: el modelo puede encadenar llamadas a funciones y razonamiento multi-paso en un bucle de agente, con MTP para acelerar la generacion.
-- Asistencia de codigo en local sobre Apple Silicon: generacion y revision de codigo en un portatil o estacion de trabajo Mac, sin depender de la nube, con cuantizacion 6/8 bits que reduce el uso de memoria.
-- Investigacion sobre alineacion y seguridad: al ser una variante abliterated, sirve para estudiar el comportamiento de modelos sin capas de rechazo en entornos controlados de evaluacion de riesgos.
-- Despliegue multilingue en mercados europeos y asiaticos: atencion al cliente o generacion de contenido en espanol, frances, aleman, chino, japones y coreano con un unico checkpoint.
-- Prototipado de pipelines multimodales en oMLX/mlx-vlm: validacion de arquitecturas MoE con vision y contexto largo en hardware de consumo profesional (M5 Ultra), con offload de la tabla PLE a SSD.
+- Asistente de codigo local en Mac: con contexto de hasta 1M de tokens y decodificacion MTP acelerada, permite indexar repositorios completos y responder sobre ellos sin salir del equipo.
+- Analisis de documentos largos: contratos, informes o expedientes de cientos de miles de tokens se pueden procesar en una sola pasada gracias a la ventana extendida.
+- Descripcion y analisis de imagenes: al ser image-text-to-text, sirve para extraer texto, describir capturas o clasificar contenido visual en pipelines locales.
+- Procesamiento de video: el tag video y la torre de vision permiten resumir o etiquetar clips en flujos de archivado y moderacion.
+- Agentes automatizados con tool calling: el soporte de function calling y razonamiento multi-paso lo hace apto para orquestar APIs, consultas a bases de datos y tareas encadenadas.
+- Generacion de contenido sin filtros: al ser abliterated, encaja en entornos de escritura creativa o investigacion donde los rechazos del modelo base resultan un obstaculo, siempre que la licencia lo permita.
+- Traduccion y atencion multilingue: cubre siete idiomas, util para soporte y localizacion en equipos pequenos que trabajan en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta datos de verificacion de carga e inferencia en Apple Silicon M5 Ultra con oMLX v0.8.6rc1: carga en frio de 4,29 s, phys_footprint de 31 GB con offload de PLE a SSD y MTP activado, y verificacion estructural con 0 claves faltantes o inesperadas. No se proporcionan cifras de MMLU, HumanEval, GSM8K ni comparaciones de calidad.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos de rendimiento aportados por el autor son comparativas A/B de la cabeza MTP en un Apple M5 Ultra:
+
+| Metrica | v1 (MTP original) | v2 (MTP 1207) |
+|---|---|---|
+| Aceptacion MTP | 70,9% | 82,6% |
+| Decodificacion de codigo | referencia | +14,3% |
+| Contexto largo de codigo | referencia | +11,2% |
+| Prosa en coreano | referencia | +0,4% |
+| Salidas greedy | referencia | identicas byte a byte |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~29 GiB de pesos en RAM con offload de PLE a SSD en oMLX; el checkpoint completo en disco ocupa 43,94 GB (40,92 GiB).
-- Hardware verificado: Apple Silicon M5 Ultra con oMLX v0.8.6rc1; phys_footprint en vivo de 31 GB incluyendo runtime y buffers KV.
-- GPU recomendadas: no hay datos para GPU NVIDIA; el formato MLX esta disenado para Apple Silicon (series M). Para CUDA seria necesario convertir los pesos a otro formato (no disponible en este repositorio).
-- Cabe en GPU de consumo: si, en equipos Apple Silicon de gama alta con al menos 32 GB de memoria unificada; no se garantiza en configuraciones de 16 GB.
-- Opciones de despliegue: oMLX (v0.8.5 / v0.8.6rc1+) y mlx-vlm; requiere trust_remote_code: true. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
-- Latencia y throughput: no disponibles; solo se documenta el tiempo de carga en frio (4,29 s) en M5 Ultra.
+- El repo ocupa 45,9 GB, por lo que se necesita al menos esa cantidad de memoria unificada libre para cargar los pesos completos.
+- Orientado a Apple Silicon: requiere oMLX v0.8.5 o v0.8.6rc1+ o mlx-vlm estandar.
+- Cabe en Mac con memoria unificada de 64 GB o superior; en equipos de 48 GB el margen es muy ajustado y puede requerir swap.
+- No esta pensado para GPU NVIDIA: el formato es MLX y no se distribuye en GGUF ni en safetensors para PyTorch.
+- El autor reporta mediciones en un M5 Ultra; no se detallan latencias ni throughput absolutos.
+- Requiere trust_remote_code: true, ya que el tokenizer y el chat processor ejecutan ficheros Python incluidos en el repo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| junmo-k/Qwen4-35B-A3B-UNCENSORED-MLX-6bit-MTP | 56,8B totales / 3B activos | 1M (etiqueta) | dealignai-community-v0.3 | MLX safetensors, Apple Silicon |
-| mlx-community/Qwen4-35B-A3B-oQ6e-mtp | ~35B (denominacion) | no disponible | segun modelo base Qwen4 (Apache 2.0) | MLX, usado como referencia de verificacion |
-| Qwen/Qwen4-35B-A3B (oficial) | ~35B (denominacion) | no disponible | Apache 2.0 | safetensors original, sin cuantizar |
-| dealignai/Qwen4-35B-A3B-UNCENSORED-JANG_6M | ~35B (denominacion) | no disponible | dealignai-community-v0.3 | JANG, requiere loader personalizado |
+| junmo-k/Qwen4-35B-A3B-UNCENSORED-MLX-6bit-MTP | 56,8B (MoE) | 1M | dealignai-community-v0.3 | MLX, Apple Silicon |
+| dealignai/Qwen4-35B-A3B-UNCENSORED-JANG_6M | no disponible | 1M (heredado) | dealignai-community-v0.3 | JANG, requiere cargador propio |
+| Qwen/Qwen4-35B-A3B | no disponible | 1M | Apache 2.0 | safetensors, multiplataforma |
+| mlx-community/Qwen4-35B-A3B-oQ6e-mtp | no disponible | 1M | Apache 2.0 (upstream) | MLX 8-bit |
 
-La comparativa se limita a los modelos citados en la model card; no se dispone de datos de rendimiento comparativo entre ellos.
+La diferencia clave frente al modelo original de Qwen es la eliminacion de los filtros de rechazo y la licencia mas restrictiva; frente al checkpoint de DealignAI, este repack anade compatibilidad nativa con oMLX y la cabeza MTP actualizada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated/uncensored: se han eliminado las capas de rechazo, por lo que puede generar contenido danino, ilegal o inseguro sin filtros; no es apto para despliegues publicos sin moderacion adicional.
-- Riesgo de alucinacion inherente a los modelos generativos, agravado por la ausencia de alineacion de seguridad.
-- La licencia dealignai-community-v0.3 no es una licencia open source estandar; es necesario revisar sus terminos antes de cualquier uso comercial, y la licencia Apache 2.0 del upstream Qwen4 se preserva solo en LICENSE.upstream.
-- Requiere trust_remote_code: true, lo que implica ejecutar codigo Python del repositorio; auditar los ficheros encoding_qwen4.py, processing_qwen4.py, tokenization_qwen4.py y qwen4_detector.py antes de usarlo en produccion.
-- Formato MLX exclusivo para Apple Silicon; no hay pesos GGUF ni compatibilidad directa con CUDA, vLLM o llama.cpp en este repositorio.
-- El contexto de 1M de tokens es una etiqueta del repositorio no verificada en la model card; el rendimiento real con contextos muy largos no esta documentado.
-- El offload de PLE a SSD introduce dependencia de almacenamiento rapido y puede afectar la latencia en equipos con discos lentos.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado recientemente; no hay validacion independiente de la comunidad.
-- Idiomas soportados limitados a siete; no se garantiza calidad fuera de ellos.
+- Al ser un modelo abliterated, puede generar contenido que el modelo original rechazaria; requiere moderacion propia en produccion.
+- Riesgo de alucinacion inherente a los modelos generativos, agravado en contextos muy largos donde la atencion se diluye.
+- La licencia dealignai-community-v0.3 no es Apache 2.0: hay que revisar el fichero LICENSE antes de cualquier uso comercial.
+- Requiere trust_remote_code, lo que implica ejecutar codigo Python del repositorio; conviene auditar los ficheros antes de desplegar.
+- Solo funciona en el ecosistema MLX/Apple Silicon; no hay pesos GGUF ni compatibilidad con vLLM, TGI o llama.cpp.
+- El tamano de 45,9 GB limita el despliegue a equipos con memoria unificada alta.
+- No se han publicado benchmarks estandar, por lo que el rendimiento real en tareas concretas debe validarse de forma empirica.
+- La cobertura de idiomas se limita a siete lenguas; el espanol esta incluido, pero no hay datos sobre su calidad relativa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/junmo-k/Qwen4-35B-A3B-UNCENSORED-MLX-6bit-MTP
-- Modelo base (uncensored JANG): https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-JANG_6M
+- Modelo en Hugging Face: https://huggingface.co/junmo-k/Qwen4-35B-A3B-UNCENSORED-MLX-6bit-MTP
+- Modelo base (DealignAI): https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-JANG_6M
 - Base de cuantizacion (OsaurusAI): https://huggingface.co/OsaurusAI/Qwen4-35B-A3B-JANG_6M
-- Modelo oficial Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Referencia de verificacion MLX: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ6e-mtp
+- Modelo original (Qwen Team): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cabeza MTP 1207 en MLX: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ6e-mtp
 - Repositorio oMLX: https://github.com/jundot/omlx
-- Perfil del autor del repack: https://huggingface.co/junmo-k
-- Perfil de DealignAI: https://huggingface.co/dealignai
-- Perfil de OsaurusAI: https://huggingface.co/OsaurusAI
+- Perfil del autor: https://huggingface.co/junmo-k

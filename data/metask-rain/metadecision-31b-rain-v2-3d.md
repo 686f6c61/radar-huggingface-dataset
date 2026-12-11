@@ -1,98 +1,93 @@
 # MeTask-Rain/MetaDecision-31B-Rain-v2.3d
 
 ## Resumen
-MetaDecision-31B-Rain-v2.3d es un adaptador LoRA (PEFT) construido sobre el modelo base google/gemma-4-31B-it, distribuido por el usuario MeTask-Rain. No es un modelo de lenguaje generalista: es un servicio de decisión orientado a JevBench, un banco de evaluación con 231 ítems públicos que plantea preguntas de tipo sí/no, elección de opciones y puntuación por niveles. El adaptador se carga junto con los pesos del modelo base (sin fusionar) y se sirve mediante vLLM con kernels compressed-tensors.
 
-La relevancia de esta ficha es acotada: se trata de una entrada de evaluación con cero descargas y cero likes en el momento de la consulta, publicada en noviembre de 2026, cuyo propósito declarado es reportar probabilidades calibradas sobre las respuestas del modelo base. La model card es explícita en que la versión v2.3d cambia únicamente las probabilidades reportadas (temperaturas post-calibración y reglas de puntuación), manteniendo idénticos pesos, enrutamiento, prompts y límite de 9 s por consulta. No se documentan mejoras de precisión ni certificación de tiempos.
+MetaDecision-31B-Rain-v2.3d es un servicio de decisión especializado para el harness de evaluación JevBench, publicado por el usuario MeTask-Rain. No es un modelo entrenado desde cero, sino una combinación de dos piezas cargadas conjuntamente y nunca fusionadas: por un lado, el checkpoint oficial de Google `google/gemma-4-31B-it-qat-w4a16-ct` (cuantización W4A16 con `compressed-tensors`) como base, y por otro un adaptador LoRA en formato PEFT entrenado por el autor sobre la variante `qat-q4_0-unquantized` del mismo modelo base.
 
-La arquitectura subyacente es la del transformer Gemma 4 de 31B parámetros en su variante instruction-tuned, con cuantización aware-training (QAT) oficial de Google. El adaptador añade una capa de decisión sobre esa base, pero no se publican especificaciones de contexto, idiomas ni datos de entrenamiento del adaptador en la información disponible.
+Su relevancia es acotada y muy específica: se trata de un artefacto reproducible orientado a ejecutar una tarea concreta de toma de decisiones dentro de JevBench, con un manifiesto SHA-256 que fija byte a byte los pesos, el tokenizador y el adaptador. La model card no documenta el conjunto de datos de entrenamiento, el número de tokens vistos ni los hiperparámetros del LoRA más allá del rango máximo (16).
 
-## Especificaciones tecnicas
-| Parametro | Valor |
+El modelo hereda la arquitectura y el contexto de Gemma 4 31B, pero el despliegue documentado limita `max_model_len` a 6656 tokens y exige 80 GB o más de VRAM, validado únicamente con dos RTX 4090 en `tensor_parallel_size=2`. La licencia declarada es Apache 2.0, aunque el enlace de licencia apunta a los términos de Gemma 4 de Google, lo que conviene verificar antes de un uso comercial.
+
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 4) con adaptador LoRA sobre modelo base cuantizado (QAT) |
-| Parametros totales | 31B (modelo base); parametros del adaptador no disponibles |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | compressed-tensors (QAT oficial de Google); otros formatos no disponibles |
+| Arquitectura | Transformer (Gemma 4 31B) con adaptador LoRA PEFT; base cuantizada W4A16 con `compressed-tensors` |
+| Parámetros totales | 31B (heredados del modelo base; no se detalla el desglose) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 6656 tokens en el despliegue documentado (`max_model_len`); contexto nativo del modelo base no disponible |
+| Tipos de cuantización | Base W4A16 (QAT oficial de Google); adaptador LoRA en precisión de entrenamiento; inferencia en `bfloat16` |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (pesos); modelo base bajo Gemma 4 licence; codigo de servicio MIT |
-| Formato de pesos | safetensors / PEFT (LoRA sin fusionar); servicio servido con vLLM |
+| Licencia | apache-2.0 (con `license_link` a los términos de Gemma 4 de Google) |
+| Formato de pesos | safetensors (`adapter_model.safetensors` para el LoRA; checkpoint base en safetensors con `compressed-tensors`) |
 
 ## Arquitectura y entrenamiento
-El modelo base google/gemma-4-31B-it es un transformer decoder-only de 31B parámetros en variante instruction-tuned, utilizado aquí a través de las releases oficiales de quantization-aware training de Google. Sobre esa base se aplica un adaptador LoRA (PEFT) que implementa una capa de decisión: enrutamiento de consultas, prompts específicos por tipo de pregunta, drafting y límite temporal de 9 s por ítem, con relectura posterior. Los pesos del adaptador y del base se cargan juntos y no se fusionan; ambos están anclados por SHA-256 en el manifiesto del servicio.
 
-No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon RLHF o DPO para el adaptador. La innovación técnica declarada no está en el entrenamiento sino en la capa de post-procesado de probabilidades: temperatura post-calibración para preguntas sí/no, regla fixed_top con top=324/354 para preguntas de elección (confianza constante 0.9152542372881356) y regla symmetric_residual con top=352/375 para puntuaciones. La model card indica que estas constantes se infieren de estadísticas agregadas publicadas por el evaluador de JevBench (draw del 27 de octubre de 2026) y que no constituyen una mejora de calibración.
+La arquitectura subyacente es la del modelo Gemma 4 31B en su variante instruct (`gemma-4-31B-it`), servida a través del checkpoint oficial de entrenamiento consciente de cuantización de Google en formato W4A16 con `compressed-tensors`. Sobre esa base se aplica un adaptador LoRA de rango máximo 16, entrenado por el autor sobre la variante `qat-q4_0-unquantized` del mismo modelo. Las dos piezas se cargan por separado en vLLM con `enable_lora=True` y se aplican en cada petición; no se fusionan en un único checkpoint.
+
+No se documenta en la información disponible el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF o DPO, ni los hiperparámetros del LoRA (salvo el rango). La innovación técnica destacable no está en el modelo en sí, sino en el empaquetado: un manifiesto `MODEL_MANIFEST.json` que fija por SHA-256 los ficheros pequeños, el tamaño del fichero de pesos y el hash completo de los dos ficheros del adaptador, y un servicio que rechaza cualquier otro peso, tokenizador, procesador o plantilla presente en la carpeta. El contenedor se ejecuta sin red (`--network none`) y con sistema de ficheros de solo lectura.
 
 ## Capacidades
-- Generación de texto y respuesta a preguntas de decisión en tres formatos: sí/no, elección entre opciones y puntuación por niveles.
-- Enrutamiento interno de consultas con prompts diferenciados por tipo de pregunta.
-- Drafting y relectura dentro de un presupuesto temporal de 9 s por ítem.
-- Servicio compatible con vLLM (prefix caching, slow-session support, kernels compressed-tensors, tensor_parallel_size configurable).
-- Identidad de adaptador verificable y health checks con `status: ok`.
-- Soporte de tool calling, agentes multi-step, visión, audio y thinking mode: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (los idiomas del modelo base no se detallan en la información).
+
+- Generación de texto y toma de decisiones estructurada orientada al harness JevBench, que es el propósito declarado del modelo.
+- Razonamiento y respuesta a instrucciones heredados del modelo base Gemma 4 31B instruct.
+- Aplicación de un adaptador LoRA específico del dominio en cada petición mediante vLLM (`LoRARequest`).
+- Servicio compatible con la API OpenAI de vLLM (`vllm/vllm-openai`), lo que permite integrarlo con clientes estándar.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles (los idiomas no están declarados).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
 
 ## Casos de uso
-- Evaluación en JevBench: el servicio responde a los 231 ítems públicos del banco con un máximo de 6,41 s por ítem y cero timeouts en las pasadas de validación documentadas, lo que lo hace adecuado como artefacto de referencia reproducible para comparar configuraciones de decisión.
-- Reproducción de experimentos de calibración: al mantener pesos, prompts y enrutamiento idénticos entre versiones y cambiar solo las probabilidades reportadas, permite aislar el efecto de las reglas de post-procesado sobre las métricas agregadas.
-- Auditoría de integridad de artefactos: los SHA-256 del servicio, del manifiesto de modelo y del registro de medición permiten verificar que los bytes servidos coinciden con los medidos, útil en pipelines de validación de releases.
-- Despliegue en infraestructura de dos GPU consumer: la configuración validada con 2 x NVIDIA RTX 4090 y tensor_parallel_size=2 sirve como receta concreta para replicar el servicio en hardware de gama alta para consumidor.
-- Pruebas de latencia bajo SLA estricto: el límite de 9 s y la latencia máxima medida de 6,41 s permiten usar el servicio como banco de pruebas para medir el cumplimiento de plazos en entornos vLLM.
-- Integración como componente de decisión en pipelines internos: la capa de enrutamiento y las reglas de confianza por tipo de pregunta permiten consumir salidas estructuradas (opción seleccionada, nivel puntuado, confianza) en sistemas posteriores.
+
+- Evaluación reproducible en JevBench: el modelo se puede desplegar con el commit exacto del harness (`bb05a335...`) y del código de servicio (`d3131323...`) para obtener resultados auditables de la tarea de decisión, gracias al pinning por SHA-256 de pesos y adaptador.
+- Servicio de decisión interno con API compatible con OpenAI: al arrancar vLLM con `--entrypoint bash /pkg/serve.sh`, se expone un endpoint que puede consumirse desde aplicaciones existentes que ya hablen el protocolo de OpenAI.
+- Despliegue en infraestructura multi-GPU de consumo: la configuración validada con dos RTX 4090 y `tensor_parallel_size=2` permite montar el servicio en estaciones de trabajo con GPUs de 24 GB, sin necesidad de A100/H100.
+- Entornos con requisitos de aislamiento: el contenedor corre con `--network none`, `--read-only` y verificación de integridad al arranque, lo que encaja en pipelines de evaluación en los que no se quiere acceso a red ni escritura sobre el modelo.
+- Reproducción de experimentos de adaptación LoRA: al estar el adaptador separado y en formato PEFT, se puede inspeccionar, sustituir o reentrenar sobre la misma base sin tocar el checkpoint de Google.
+- Integración como componente de un pipeline mayor de decisión: el modelo puede actuar como clasificador/decisor dentro de un sistema que orqueste varios modelos, aprovechando la API de vLLM y el adaptador específico del dominio.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento documentados son los de validación del servicio sobre JevBench:
 
-| Metrica | Valor |
-|---|---|
-| Items publicos evaluados | 231 |
-| Respuestas validas (pasada A) | 231/231 |
-| Respuestas validas (pasada B) | 231/231 |
-| Errores | 0 |
-| Timeouts | 0 |
-| Latencia maxima por item (A) | 6.401864345185459 s |
-| Latencia maxima por item (B) | 6.404441796243191 s |
-| Latencia maxima en imagen objetivo vLLM | 6.41097009414807 s |
-| Cambios de respuesta entre pasadas smoke | 0 |
-| Precisión hard-choice reportada por el evaluador | 324/354 = 0.9152542372881356 |
-| Precisión yes/no reportada por el evaluador | 362/375 = 0.9653 |
-| Precisión de score reportada por el evaluador | 352/375 |
-
-Hardware de estas mediciones: 2 x NVIDIA RTX 4090 con tensor_parallel_size=2. La model card advierte que estas cifras no son certificación oficial de tiempos ni evidencia de mejora de precisión.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base es de 31B parámetros con cuantización QAT compressed-tensors, lo que reduce el requisito frente a pesos en bf16, pero no se publica una cifra de VRAM.
-- GPU validadas: 2 x NVIDIA RTX 4090 con tensor_parallel_size=2 (configuración usada en las pasadas smoke y en la ejecución sobre la imagen vllm/vllm-openai).
-- Despliegue en una sola GPU de 80 GB: declarado como no verificado por el autor.
-- Opciones de despliegue: vLLM es el runtime soportado y validado (imagen vllm/vllm-openai@sha256:a4a4c0437bf7240089da5f08aa370c4aee17ae5290f7a3b468825ee26c4c3a6b, Python 3.12.3); llama.cpp, Ollama y TGI no se mencionan en la información disponible.
-- Latencia: máxima de 6,41 s por ítem en las condiciones medidas; throughput agregado no disponible.
+
+- VRAM: 80 GB o más de memoria de GPU por servicio. El modelo ocupa 23,3 GB (base) más 495 MB (adaptador) en disco.
+- GPU recomendadas: compute capability 8.0 o superior y driver NVIDIA 580 o superior. Configuración validada: dos NVIDIA RTX 4090 con `tensor_parallel_size=2`. El despliegue en una sola GPU de 80 GB está marcado como no verificado.
+- GPU de consumo: sí, en el caso validado de dos RTX 4090 (24 GB cada una), siempre que se use paralelismo tensorial a 2.
+- Despliegue: vLLM 0.31.0 dentro de la imagen `vllm/vllm-openai@sha256:a4a4c043...` (Python 3.12.3, torch 2.13.0+cu130), con `enable_lora=True`, `max_lora_rank=16`, `gpu_memory_utilization=0.94` y `max_model_len=6656`. Requiere Docker con NVIDIA Container Toolkit.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MetaDecision-31B-Rain-v2.3d | 31B (base) + LoRA | no disponible | Servicio de decisión para JevBench sobre Gemma 4 | apache-2.0 (pesos), MIT (servicio) | Hugging Face, 0 descargas |
-| google/gemma-4-31B-it | 31B | no disponible | Modelo instruction-tuned generalista | Gemma 4 licence | Hugging Face (modelo base) |
-| MeTask-Rain/metask-jev-rain-31B-trained | 31B (base) + adaptador | no disponible | Pesos de origen del adaptador, anclados por SHA-256 | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estas entradas ni de modelos alternativos de la misma categoría (servicios de decisión sobre Gemma 4) en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MetaDecision-31B-Rain-v2.3d | 31B (base) + LoRA | 6656 tokens en despliegue | apache-2.0 (con enlace a términos de Gemma 4) | Hugging Face, 0 descargas, 0 likes |
+| google/gemma-4-31B-it | 31B | no disponible | términos de Gemma 4 | Hugging Face (modelo base) |
+| google/gemma-4-31B-it-qat-w4a16-ct | 31B | no disponible | términos de Gemma 4 | Hugging Face (checkpoint QAT oficial) |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
-- La model card declara explícitamente que la confianza constante 324/354 no es una mejora de calibración, sino la precisión hard-choice del primer row inferida de estadísticas agregadas publicadas por el evaluador.
-- Las constantes de calibración se derivan de estadísticas agregadas de la evaluación oficial (draw del 27 de octubre de 2026), no de resultados por ítem ni de preguntas no públicas; su generalización fuera de ese draw no está garantizada.
-- Las pasadas en frío pueden diferir: la ejecución sobre la imagen objetivo registró 1 respuesta argmax distinta respecto a la pasada smoke en 2 x RTX 4090.
-- El despliegue en una sola GPU de 80 GB no está verificado; solo se validó con tensor_parallel_size=2 sobre 2 x RTX 4090.
-- Las métricas de latencia no constituyen certificación oficial de tiempos.
-- No hay información sobre sesgos, riesgo de alucinación, cobertura idiomática ni limitaciones de contexto del adaptador.
-- Licencia: los pesos se declaran apache-2.0 en la model card, pero el modelo base está sujeto a la Gemma 4 licence (enlazada en license_link); es necesario revisar esa licencia para uso comercial del modelo combinado. El código de servicio es MIT.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que limita la evidencia de uso por terceros.
-- La model card contiene referencias a versiones previas (primer row) cuyos artefactos no se detallan por completo en la información disponible.
+
+- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso ni validación por parte de la comunidad.
+- No se documentan sesgos conocidos, pero al derivar de Gemma 4 hereda los del modelo base, que no se detallan aquí.
+- Riesgo de alucinación: no cuantificado en la información disponible; el modelo está orientado a una tarea de decisión concreta y no se han publicado evaluaciones de fiabilidad.
+- Contexto limitado a 6656 tokens en el despliegue documentado, muy por debajo del contexto nativo del modelo base (no disponible).
+- Idiomas soportados no declarados: no se puede asumir un rendimiento multilingüe sin evaluarlo.
+- La licencia declarada es Apache 2.0, pero el `license_link` apunta a los términos de Gemma 4 de Google; conviene verificar la compatibilidad para uso comercial antes de desplegar en producción.
+- El despliegue en una sola GPU de 80 GB no está verificado; solo está validado el de dos RTX 4090.
+- El servicio exige fijar commits y revisiones exactas (`CODE_COMMIT`, `HF_SERVICE_REVISION`, `MODEL_REVISION`, `HARNESS_COMMIT`) y rechaza cualquier fichero extra en la carpeta del modelo, lo que añade fricción operativa.
+- El adaptador y la base no se fusionan: cualquier herramienta que espere un checkpoint único deberá adaptarse al flujo de vLLM con LoRA.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain-v2.3d
+
+- Modelo en Hugging Face: https://huggingface.co/MeTask-Rain/MetaDecision-31B-Rain-v2.3d
+- Repositorio del modelo con pesos y adaptador: https://huggingface.co/MeTask-Rain/metask-jev-rain-31B-trained/tree/2feff076f07711fe2fefe7a6fdcedfe4132b773e
+- Código del servicio (espejo en GitHub): https://github.com/chenyuwang166-oss/MetaDecision-31B-Rain-v2.3d
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Pesos del adaptador de origen: https://huggingface.co/MeTask-Rain/metask-jev-rain-31B-trained/tree/2feff076f07711fe2fefe7a6fdcedfe4132b773e
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Imagen vLLM validada: vllm/vllm-openai@sha256:a4a4c0437bf7240089da5f08aa370c4aee17ae5290f7a3b468825ee26c4c3a6b
-- Commit del harness oficial de JevBench: bb05a335bc809e61b20c0f745d25499a82b326fc
-- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Checkpoint QAT W4A16: https://huggingface.co/google/gemma-4-31B-it-qat-w4a16-ct
+- Checkpoint QAT q4_0 sin cuantizar: https://huggingface.co/google/gemma-4-31B-it-qat-q4_0-unquantized
+- Harness JevBench: https://github.com/fstandhartinger/jevbench/tree/bb05a335bc809e61b20c0f745d25499a82b326fc
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

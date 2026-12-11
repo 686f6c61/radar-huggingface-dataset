@@ -2,59 +2,61 @@
 
 ## Resumen
 
-TinyBrainBot-260M-A35M-Base es un modelo de lenguaje de tipo mixture-of-experts (MoE) entrenado desde cero por el desarrollador independiente nkthebass. Con 279,3 millones de parametros totales y aproximadamente 36,4 millones activos por token fuera del embedding, emplea 36 expertos SwiGLU por capa con enrutamiento top-4, y se carga como un `MixtralForCausalLM` estandar sin codigo personalizado. Su ventana de contexto es de 2.048 tokens.
+TinyBrainBot-260M-A35M-Base es un modelo de lenguaje de tipo mixture-of-experts (MoE) entrenado desde cero por el desarrollador independiente nkthebass. Con 279 millones de parámetros totales y aproximadamente 36 millones activos por token, se posiciona como un modelo de escala reducida orientado a entornos con recursos limitados. Emplea 36 expertos por capa con 4 activos por token y se carga como un `MixtralForCausalLM` estándar de la librería transformers, sin código personalizado.
 
-El modelo se entrena sobre 22,5 mil millones de tokens: 22,3 mil millones de preentrenamiento desde cero y un ajuste posterior de 0,23 mil millones de tokens centrado en ciencia sobre la mitad de los expertos. Es el primer modelo de la familia TinyBrainBot entrenado sin ejercicios aritmeticos sinteticos: sus matematicas provienen de problemas verbales resueltos en ingles llano. Segun el autor, no se emplearon datos de entrenamiento ni de test de los benchmarks evaluados.
+El modelo se entrenó sobre 22.500 millones de tokens procedentes de una mezcla diversa de corpus (DCLM, FineWeb-Edu, Dolmino, SmolLM-corpus, Wikipedia, código de GitHub, datos matemáticos y de razonamiento). Destaca por ser el primer modelo de la familia TinyBrainBot entrenado sin ejercicios aritméticos sintéticos: sus capacidades matemáticas provienen de problemas verbales resueltos en inglés llano.
 
-Su relevancia radica en explorar una forma mas pequena que la de TinyBrainBot-360M-A75M-v6-Base (la mitad de parametros activos) manteniendo o superando sus resultados en ARC-Easy y ARC-Challenge. Es un modelo base, no un modelo de chat, distribuido bajo licencia Apache 2.0 y con pesos en safetensors y GGUF.
+Es relevante ahora por su relación entre parámetros activos y rendimiento en tareas de sentido común y razonamiento elemental, superando a su predecesor de mayor tamaño en ARC-Easy y ARC-Challenge pese a tener la mitad de parámetros activos. Su licencia Apache 2.0 y la disponibilidad de pesos en safetensors y GGUF lo hacen adecuado para experimentación, prototipado e investigación sobre arquitecturas MoE de pequeño tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con mixture-of-experts (MoE), compatible con `MixtralForCausalLM` |
-| Parametros totales | 279.286.272 (279,3 M); 262,9 M fuera del embedding |
-| Parametros activos | 36,4 M por token fuera del embedding de 16,4 M (embedding atado) |
-| Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | GGUF F16, Q8_0 y Q4_K_M (ademas de pesos safetensors en precision completa) |
+| Arquitectura | Mixture-of-experts (MoE) tipo Mixtral, transformer decoder-only, 36 expertos por capa con 4 activos por token |
+| Parametros totales | 279.286.272 (279M) |
+| Parametros activos | Aproximadamente 36M por token fuera del embedding (la nomenclatura del autor indica A35M) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (el repositorio incluye ficheros GGUF); niveles concretos no disponibles |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF |
+| Formato de pesos | Safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con atencion de grupo (GQA) de 8 cabezas de consulta de 64 dimensiones y 2 cabezas KV, normalizacion RMSNorm y embeddings rotatorios (RoPE). La dimension oculta es 512 y consta de 12 capas. Cada capa incorpora 36 expertos SwiGLU de anchura 384 con enrutamiento top-4 mediante un router lineal por capa. El vocabulario es de 32.000 tokens SentencePiece, con un token propio para el salto de linea y un token de indentacion por cada secuencia de cuatro espacios. El embedding esta atado y suma 16,4 M de parametros.
+El modelo sigue una arquitectura transformer decoder-only con capas de mezcla de expertos al estilo Mixtral: 36 expertos por capa de los cuales se activan 4 por token. Esto da un total de 279M de parámetros almacenados pero solo unos 36M activos por token fuera del embedding, lo que reduce el coste computacional de inferencia manteniendo una capacidad de representación mayor que la de un modelo denso del mismo tamaño activo. Al cargarse como `MixtralForCausalLM` estándar, es compatible con el ecosistema transformers sin modificaciones.
 
-El entrenamiento comprende 22,3 mil millones de tokens de preentrenamiento desde cero con una tasa de aprendizaje de 1e-3 tras 2.000 pasos de calentamiento, mantenida durante el grueso del entrenamiento y una fase corta con abundancia de transcripciones de lengua hablada, para decaer despues hasta cero. Le sigue un ajuste de 0,23 mil millones de tokens centrado en ciencia aplicado a la mitad de los expertos. El corpus combina fuentes como DCLM-Ultra, climbmix-400b-shuffle, fineweb-edu, dolmino-mix-1124, smollm-corpus, cosmopedia, Wikipedia, GitHub Code Clean, Gooaq, ELI5, FinePhrase, OpenMathInstruct-2, UltraData-Math, finemath y orca-math-word-problems-200k, entre otras.
+El entrenamiento se realizó desde cero sobre 22.500 millones de tokens. La mezcla de datos incluye corpus web de alta calidad (ArrowLabs/DCLM-Ultra y DCLM-Ultra-1.1, HuggingFaceFW/fineweb-edu, karpathy/climbmix-400b-shuffle), colecciones de razonamiento y matemáticas (allenai/dolmino-mix-1124, allenai/dolma3_dolmino_pool, nvidia/OpenMathInstruct-2, openbmb/UltraData-Math, HuggingFaceTB/finemath, microsoft/orca-math-word-problems-200k), datos de código (codeparrot/github-code-clean), corpus instructivos y de preguntas y respuestas (sentence-transformers/gooaq, sentence-transformers/eli5, HuggingFaceTB/cosmopedia), Wikipedia, subtítulos de YouTube filtrados y conjuntos factuales (AxiomicLabs/FactBase-DCLM, HuggingFaceFW/finephrase). El autor declara que no se usaron datos de entrenamiento ni de test de los benchmarks evaluados de forma intencionada, y documenta un solapamiento posterior detectado entre un conjunto público de problemas verbales de la mezcla y tres conjuntos de test de problemas verbales. No se menciona en la información disponible el uso de RLHF o DPO; se trata de un modelo base.
 
 ## Capacidades
 
-- Generacion de texto en ingles mediante continuacion de prompt (modelo base, sin formato de chat).
-- Razonamiento de sentido comun y respuesta a preguntas de opcion multiple (ARC, HellaSwag, PIQA, OpenBookQA, SciQ).
-- Aritmetica basica y problemas verbales de matematicas, entrenada sin ejercicios sinteticos.
-- Generacion y continuacion de codigo, dado el corpus de GitHub Code Clean incluido en el entrenamiento.
-- Cobertura de conocimiento general y cientifico por la mezcla de datos de ciencia y enciclopedicos.
-- No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de soporte documentado de agentes ni razonamiento multi-paso.
-- Multilingue: no disponible; solo ingles declarado.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de texto en inglés con arquitectura MoE de bajo coste computacional por token.
+- Razonamiento de sentido común elemental: resultados medibles en HellaSwag, PIQA, OpenBookQA y Social IQa.
+- Razonamiento científico básico: SciQ con 79,40 de acc_norm.
+- Aritmética y problemas verbales: capacidad entrenada exclusivamente con problemas verbales en inglés, sin drills sintéticos; 53,8 sobre 1.380 problemas aritméticos retenidos.
+- Comprensión lectora y completado de texto: LAMBADA (OpenAI) con 32,82.
+- Conocimiento general limitado: MMLU con 24,65.
+- No se documenta soporte de tool calling ni function calling en la información disponible.
+- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
+- No se documenta capacidad multilingüe más allá del inglés.
+- No se documenta visión, audio ni modo de razonamiento extendido (etiquetas think).
+- Es un modelo base, no ajustado para instrucciones ni para diálogo.
 
 ## Casos de uso
 
-- Prototipado e investigacion de arquitecturas MoE: su forma compacta (36 expertos, top-4, 512 de oculto) permite experimentar con enrutamiento y eficiencia de parametros activos en hardware modesto.
-- Completado de texto y autocompletado en ingles: al ser un modelo base, encaja en tareas de continuacion de frases, parrafos o documentacion tecnica con prompts de una sola pasada.
-- Educacion y tutoria basica de ciencia: su ajuste centrado en ciencia y sus resultados en SciQ y ARC lo hacen util para generar explicaciones y preguntas de nivel escolar.
-- Generacion de problemas verbales de matematicas: el entrenamiento con word problems en ingles llano permite producir enunciados aritmeticos sencillos para material didactico.
-- Experimentos de bajo coste en entornos con recursos limitados: sus versiones GGUF Q4_K_M (190 MB) y Q8_0 (298 MB) caben en CPU y en GPU de gama baja para pruebas de inferencia local.
-- Evaluacion comparativa de modelos pequenos: sirve como referencia en pipelines de evaluacion tipo Open SLM Leaderboard para medir el efecto del tamano y del enrutamiento MoE.
-- Filtrado y clasificacion ligera de texto en ingles: la continuacion condicionada permite construir clasificadores de pocos ejemplos en tareas de texto corto.
+- Investigación sobre arquitecturas MoE de pequeño tamaño: permite estudiar el comportamiento de enrutamiento de expertos y la relación entre parámetros totales y activos en un modelo de 279M, con la ventaja de cargarse como `MixtralForCausalLM` estándar y ejecutarse en hardware modesto.
+- Evaluación comparativa de modelos pequeños: sirve como referencia en suites como Open SLM Leaderboard para contrastar modelos de 100M a 400M de parámetros en tareas de sentido común y razonamiento elemental.
+- Prototipado de pipelines de generación de texto en local: al disponer de GGUF y solo 36M de parámetros activos, se puede integrar en prototipos con llama.cpp u Ollama en equipos sin GPU dedicada, antes de escalar a modelos mayores.
+- Experimentos de destilación y ajuste fino: su licencia Apache 2.0 y su tamaño permiten usarlo como alumno en procesos de destilación o como base para ajustes supervisados en tareas concretas en inglés.
+- Generación de preguntas y respuestas de conocimiento elemental: adecuado para tareas de completado y respuesta a preguntas sencillas de ciencia y sentido común (SciQ 79,40), útil en entornos educativos experimentales.
+- Investigación sobre sesgos y alucinación en modelos pequeños: su comportamiento en MMLU (24,65) y CommonsenseQA (22,03) lo convierte en un caso de estudio útil para analizar los límites de los modelos de baja escala.
+- Clasificación y puntuación de secuencias: al ser un modelo base, puede adaptarse mediante ajuste fino a tareas de clasificación de texto o scoring de candidatos en inglés.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor, zero-shot sobre conjuntos de test completos, metrica acc_norm (accuracy bruta entre parentesis cuando se dispone de ella):
+Resultados declarados por el autor, zero-shot, conjuntos de test completos, acc_norm (raw acc entre paréntesis cuando se dispone de él):
 
-| Benchmark | acc_norm | acc bruta |
-|---|---:|---:|
+| Benchmark | acc_norm | raw acc |
+|---|--:|--:|
 | HellaSwag | 39,19 | 33,57 |
 | ARC-Easy | 63,22 | 69,11 |
 | ARC-Challenge | 38,74 | 35,24 |
@@ -69,51 +71,61 @@ Resultados declarados por el autor, zero-shot sobre conjuntos de test completos,
 | Social IQa | 40,12 | no disponible |
 | ArithMark-3 | 45,20 | 45,60 |
 
-En 1.380 problemas aritmeticos reservados, con habilidades y enunciados no vistos, el autor reporta una puntuacion de 53,8. Comparativa con modelos de tamano similar segun la model card (cifras de otros modelos tomadas del Open SLM Leaderboard):
+Comparativa con modelos similares en la suite principal (zero-shot, acc_norm):
 
-| Modelo | Parametros | HellaSwag | ARC-E | ARC-C | PIQA |
-|---|---:|---:|---:|---:|---:|
-| TinyBrainBot-260M-A35M-Base | 279 M (36 M activos) | 39,19 | 63,22 | 38,74 | 69,64 |
-| TinyBrainBot-360M-A75M-v6-Base | 383 M (75 M activos) | 43,29 | 62,67 | 37,97 | 72,03 |
-| SmolLM2-360M | 362 M | 56,30 | 68,48 | 38,31 | 71,60 |
-| LFM-2.5-350M-Base | 355 M | 45,16 | 68,86 | 41,13 | 67,63 |
-| MobileLLM-R1-360M-base | 359 M | 44,20 | 61,32 | 34,56 | 68,44 |
-| SmolLM2-135M | 135 M | 43,22 | 58,63 | 29,69 | 68,44 |
+| Modelo | Params | HellaSwag | ARC-E | ARC-C | PIQA |
+|---|--:|--:|--:|--:|--:|
+| TinyBrainBot-260M-A35M-Base | 279M (36M activos) | 39,19 | 63,22 | 38,74 | 69,64 |
+| TinyBrainBot-360M-A75M-v6-Base | 383M (75M activos) | 43,29 | 62,67 | 37,97 | 72,03 |
+| SmolLM2-360M | 362M | 56,30 | 68,48 | 38,31 | 71,60 |
+| LFM-2.5-350M-Base | 355M | 45,16 | 68,86 | 41,13 | 67,63 |
+| MobileLLM-R1-360M-base | 359M | 44,20 | 61,32 | 34,56 | 68,44 |
+| Rambley-V3-350M | 343M | 49,11 | 58,96 | 31,66 | 71,65 |
+
+Problemas verbales (sondas de cuatro opciones, azar = 25; versiones "near" con distractores cercanos y "trap" con números copiados de la pregunta y resultados de un paso):
+
+| Modelo | Versión | GSM8K | SVAMP | ASDiv | MultiArith |
+|---|---|--:|--:|--:|--:|
+| TinyBrainBot-260M-A35M-Base | near | 46,4 | 33,4 | 46,5 | 37,2 |
+| TinyBrainBot-260M-A35M-Base | trap | 19,4 | 18,4 | 24,8 | 20,0 |
+| TinyBrainBot-360M-A75M-v6-Base | near | 47,0 | 32,4 | 37,8 | 35,6 |
+| TinyBrainBot-360M-A75M-v6-Base | trap | 12,4 | 9,2 | 14,8 | 13,3 |
+
+El autor señala que un resultado "trap" por debajo de 25 indica que el modelo tiende a elegir el número copiado de la pregunta. Además, documenta un solapamiento entre los conjuntos SVAMP, ASDiv y MultiArith y el corpus `microsoft/orca-math-word-problems-200k` presente en el entrenamiento (67%, 69% y 76% de coincidencia literal, respectivamente).
 
 ## Requisitos de hardware
 
-- VRAM estimada: en F16 los pesos ocupan aproximadamente 560 MB; en Q8_0 unos 298 MB; en Q4_K_M unos 190 MB. Con la cache KV de contexto 2.048 y overhead de runtime, la inferencia cabe holgadamente en menos de 1 GB en cuantizacion baja.
-- GPU recomendadas: cualquier GPU consumer con al menos 1-2 GB de VRAM libre (por ejemplo, GTX 1650, RTX 3050, RTX 4060) es suficiente; en A100 o H100 el modelo queda limitado por latencia, no por memoria.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en CPU.
-- Opciones de despliegue: transformers (con `AutoModelForCausalLM`), llama.cpp, LM Studio, Ollama y Jan mediante los ficheros GGUF; tambien es compatible con text-generation-inference y endpoints segun los tags del repositorio.
-- Latencia y throughput: no disponible.
-- Nota de uso en GGUF: para que la salida greedy coincida con transformers, el prompt debe empezar con un espacio (`-p " The water cycle ..."`).
+- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 1,1 GB solo para pesos; en fp16/bf16, unos 0,56 GB. Con cuantización GGUF de 4 bits, por debajo de 0,3 GB para pesos, más overhead de contexto y activaciones.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es más que suficiente; también funciona en CPU. GPU de datacenter (A100, H100) no son necesarias y estarían infrautilizadas.
+- Cabe holgadamente en GPU consumer, incluidas las de gama baja con 4-8 GB de VRAM, e incluso en sistemas integrados con suficiente RAM.
+- Opciones de despliegue: transformers (carga como `MixtralForCausalLM`), llama.cpp y Ollama mediante los ficheros GGUF incluidos, y text-generation-inference (el repositorio está etiquetado como compatible con endpoints). vLLM no está confirmado en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; con solo 36M de parámetros activos se espera una latencia muy baja, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HellaSwag | ARC-C | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| TinyBrainBot-260M-A35M-Base | 279 M (36 M activos) | 2.048 | 39,19 | 38,74 | Apache 2.0 | Hugging Face, GGUF |
-| TinyBrainBot-360M-A75M-v6-Base | 383 M (75 M activos) | no disponible | 43,29 | 37,97 | no disponible | Hugging Face |
-| SmolLM2-360M | 362 M | no disponible | 56,30 | 38,31 | no disponible | Hugging Face |
-| LFM-2.5-350M-Base | 355 M | no disponible | 45,16 | 41,13 | no disponible | Hugging Face |
+| Modelo | Params totales / activos | Contexto | HellaSwag | ARC-E | ARC-C | PIQA | Licencia | Disponibilidad |
+|---|---|--:|--:|--:|--:|--:|---|---|
+| TinyBrainBot-260M-A35M-Base | 279M / ~36M | no disponible | 39,19 | 63,22 | 38,74 | 69,64 | Apache 2.0 | HF, safetensors y GGUF |
+| SmolLM2-360M | 362M / denso | no disponible | 56,30 | 68,48 | 38,31 | 71,60 | no disponible | HF |
+| LFM-2.5-350M-Base | 355M / denso | no disponible | 45,16 | 68,86 | 41,13 | 67,63 | no disponible | HF |
+| TinyBrainBot-360M-A75M-v6-Base | 383M / 75M | no disponible | 43,29 | 62,67 | 37,97 | 72,03 | no disponible | HF |
 
-El modelo destaca por su bajo numero de parametros activos (36 M frente a los 75 M de la version anterior o los 362 M densos de SmolLM2-360M), lo que reduce el coste computacional por token a cambio de peores resultados en HellaSwag y PIQA. En ARC-Easy y ARC-Challenge supera a su predecesor directo.
+Frente a modelos densos de tamaño similar, TinyBrainBot-260M-A35M-Base ofrece un coste por token mucho menor gracias a sus 36M de parámetros activos, a cambio de un rendimiento inferior en HellaSwag y ligeramente inferior en PIQA. En ARC-Easy y ARC-Challenge supera a su predecesor de 383M, lo que sugiere una mejora en la mezcla de datos y en la eficiencia del entrenamiento más que en la escala.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: continua texto y no mantiene conversaciones ni sigue instrucciones de chat.
-- Ventana de contexto muy corta (2.048 tokens), insuficiente para documentos largos o dialogos extensos.
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- Rendimiento bajo en conocimiento general y razonamiento (MMLU 24,65, CommonsenseQA 22,03), muy por debajo de modelos densos del mismo tamano en varias tareas.
-- Riesgo elevado de alucinacion y de continuaciones incoherentes por su reducido tamano y su naturaleza de modelo base.
-- Sesgos conocidos: no disponible; al entrenarse sobre corpus web (DCLM, fineweb-edu, GitHub, Wikipedia) es probable que herede sesgos de esas fuentes, aunque el autor no los documenta.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados (campo `verified: false` en el model-index).
-- Licencia Apache 2.0: permite uso comercial, pero al ser un modelo base sin ajuste de instrucciones no es adecuado para produccion directa sin un post-entrenamiento adicional.
-- El repositorio registra 0 descargas y 0 likes, por lo que no existe validacion independiente de la comunidad.
+- Modelo base sin ajuste por instrucciones: no está diseñado para seguir instrucciones ni para mantener conversaciones; requiere ajuste fino para tareas de diálogo o instrucción.
+- Solo inglés: no hay soporte documentado de otros idiomas.
+- Riesgo elevado de alucinación y conocimiento factual limitado: MMLU de 24,65 y CommonsenseQA de 22,03 indican una cobertura de conocimiento general muy baja.
+- Debilidad en problemas verbales con distractores plausibles: en la versión "trap" cae por debajo del azar en GSM8K (19,4) y MultiArith (20,0), lo que indica que tiende a copiar números del enunciado.
+- Solapamiento de datos documentado: entre el 67% y el 76% de las preguntas de SVAMP, ASDiv y MultiArith aparecen literalmente en un corpus de entrenamiento, por lo que los resultados en esos conjuntos no deben interpretarse como generalización limpia.
+- Longitud de contexto no documentada: se desconoce la ventana máxima soportada, lo que limita su uso en tareas que requieran contexto largo.
+- Sin datos de sesgos: no se han publicado evaluaciones de sesgo, toxicidad o seguridad.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un modelo base sin garantías de calidad, cualquier despliegue en producción requeriría evaluación y ajuste propios.
+- Autor individual sin historial de soporte a largo plazo: conviene verificar la continuidad del repositorio antes de depender de él en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nkthebass/tinybrainbot-260m-a35m-base
 - Modelo predecesor TinyBrainBot-360M-A75M-v6-Base: https://huggingface.co/nkthebass/tinybrainbot-360m-a75m-v6-base
-- Open SLM Leaderboard: https://huggingface.co/spaces/AxiomicLabs/Open_SLM_Leaderboard
+- Open SLM Leaderboard (fuente de las cifras comparativas): https://huggingface.co/spaces/AxiomicLabs/Open_SLM_Leaderboard

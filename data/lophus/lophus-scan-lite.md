@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Lophus Scan Lite es un identificador de especies para dispositivos (on-device) desarrollado por Lophus para su aplicación móvil. No se trata de un modelo de lenguaje generativo, sino de un clasificador multimodal de imagen a texto construido a partir del codificador visual de BioCLIP (imageomics/bioclip), exportado a formato ONNX con cuantización int8 y acompañado de embeddings de texto del Árbol de la Vida para 9725 especies.
+Lophus Scan Lite es un identificador de especies para dispositivos, desarrollado por Lophus para su aplicación móvil. No es un modelo de lenguaje: se trata del codificador de imágenes de BioCLIP (MIT) exportado a ONNX con cuantización int8, combinado con un conjunto de embeddings de texto del árbol de la vida que cubre 9844 especies, de las cuales 344 son especies prioritarias de Malasia.
 
-El modelo resuelve el problema de identificar especies a partir de fotografías sin requerir conexión a un servidor: al estar cuantizado a int8 y empaquetado en ONNX, está pensado para ejecutarse localmente en dispositivos con recursos limitados. El repositorio ocupa aproximadamente 0,1 GB y se distribuye bajo licencia MIT, lo que facilita su integración en aplicaciones comerciales.
+El modelo resuelve un problema concreto de clasificación zero-shot: dada una fotografía, calcula su embedding visual y lo compara por similitud coseno contra los embeddings textuales de los nombres de especie, devolviendo la coincidencia más probable. Al estar cuantizado a int8 y en formato ONNX, está pensado para ejecutarse localmente en un teléfono, sin conexión y sin enviar imágenes a un servidor.
 
-La relevancia actual del modelo radica en su enfoque de despliegue en el borde (edge computing) para tareas de biodiversidad, con especial atención a 225 especies prioritarias de Malasia. La información pública disponible es muy limitada: no se detallan parámetros, contexto, idiomas ni resultados de benchmarks, por lo que esta ficha se limita a lo que el autor declara en la model card.
+Es relevante por su enfoque de despliegue: demuestra cómo adaptar un modelo científico de visión-lenguaje (BioCLIP) a un producto de consumo con restricciones de tamaño (0,1 GB de repositorio) y latencia, sacrificando parte de la precisión del modelo original a cambio de inferencia en el dispositivo. La información publicada es escasa: no hay datos de benchmarks ni de rendimiento en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador visual de BioCLIP exportado a ONNX (modelo base: imageomics/bioclip) |
+| Arquitectura | Codificador de imágenes de BioCLIP (vision transformer) exportado a ONNX; clasificación zero-shot mediante similitud con embeddings de texto |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen a texto, no generativo) |
-| Tipos de cuantizacion | int8 |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | int8 (cuantización del export ONNX) |
+| Idiomas soportados | no disponible (los nombres de especie proceden del árbol de la vida; el idioma de las etiquetas no se especifica) |
 | Licencia | MIT |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en BioCLIP (imageomics/bioclip), un modelo de visión-lenguaje entrenado sobre datos biológicos que alinea imágenes con nombres taxonómicos. Lophus Scan Lite reutiliza el codificador de imagen de BioCLIP y lo exporta a ONNX con cuantización int8 para reducir el tamaño y permitir la inferencia en dispositivos. El componente de texto consiste en embeddings del Árbol de la Vida para 9725 especies, de las cuales 225 son especies prioritarias de Malasia.
+La arquitectura subyacente es la de BioCLIP, un modelo de visión-lenguaje de tipo CLIP entrenado por Imageomics sobre el árbol de la vida para alinear imágenes de organismos con sus nombres taxonómicos. Lophus Scan Lite reutiliza únicamente el codificador de imágenes, lo exporta a ONNX y lo cuantiza a int8 para reducir tamaño y coste computacional en dispositivos móviles.
 
-No se dispone de información sobre el proceso de entrenamiento adicional, el número de tokens, la composición del dataset ni si hubo ajuste fino, RLHF o DPO. Tampoco se detallan innovaciones técnicas más allá de la exportación a ONNX y la cuantización int8 para despliegue en el borde.
+La parte específica del producto es el conjunto de embeddings de texto: 9844 especies, con 344 marcadas como prioritarias para Malasia. La clasificación se realiza comparando el embedding de la imagen con estos vectores de texto, de modo que el modelo no tiene una cabeza de clasificación entrenada con clases fijas, sino que depende de la calidad de esos embeddings. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo ajuste fino adicional sobre BioCLIP; tampoco se documenta el procedimiento exacto de cuantización ni la pérdida de precisión asociada.
 
 ## Capacidades
 
-- Identificación de especies a partir de imágenes mediante comparación con embeddings de texto de 9725 especies.
-- Cobertura específica de 225 especies prioritarias de Malasia.
-- Inferencia en dispositivo (on-device) gracias al formato ONNX int8.
-- Clasificación imagen-texto (no generación de texto libre).
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües ni modos especiales (thinking, visión adicional, audio).
+- Identificación de especies a partir de imágenes mediante clasificación zero-shot contra un vocabulario de 9844 especies.
+- Cobertura específica de 344 especies prioritarias de Malasia.
+- Inferencia local en el dispositivo gracias al formato ONNX int8, sin necesidad de conexión.
+- Extracción de embeddings visuales reutilizables para búsqueda por similitud.
+- No soporta generación de texto, razonamiento, código ni matemáticas.
+- No dispone de tool calling ni de capacidades de agente.
+- No se documentan capacidades multilingües ni modos especiales (visión general, audio, thinking).
 
 ## Casos de uso
 
-- Identificación de especies en campo: la aplicación Lophus puede clasificar fotografías de organismos tomadas por el usuario sin conexión, usando el modelo ONNX int8 embebido en el dispositivo.
-- Aplicaciones de ciencia ciudadana: integración en apps de observación de biodiversidad para que los usuarios obtengan una sugerencia de especie y la validen, reduciendo la dependencia de expertos.
-- Educación ambiental: herramientas móviles que permitan a estudiantes identificar especies locales de Malasia a partir de fotos.
-- Conservación y monitorización: despliegue en dispositivos de campo con recursos limitados para preclasificar imágenes de trampas cámara o muestras.
-- Filtrado previo en pipelines de datos: uso del modelo como primer clasificador para descartar o etiquetar imágenes antes de un análisis más profundo en servidor.
-- Aplicaciones de turismo y naturaleza: guías interactivas que identifiquen flora y fauna local en tiempo real sin conexión.
-- Integración en flujos de investigación: apoyo a la anotación preliminar de conjuntos de imágenes biológicas con las 9725 clases disponibles.
+- Identificación de fauna y flora en campo: el usuario fotografía un organismo y la aplicación compara el embedding con las 9844 especies del vocabulario, devolviendo la candidata más probable sin conexión.
+- Aplicaciones de ciencia ciudadana: integración en apps de observación para preetiquetar avistamientos antes de la validación humana, reduciendo el esfuerzo de clasificación manual.
+- Conservación en zonas remotas: al ejecutarse en el dispositivo, funciona en áreas sin cobertura, útil para inventarios en selva o Reservas.
+- Educación ambiental: identificación inmediata de especies en actividades escolares o guiadas, con la ventaja de no requerir infraestructura de servidor.
+- Filtrado previo en pipelines de imágenes: uso del codificador para generar embeddings y hacer búsqueda por similitud en bases de datos de cámaras trampa.
+- Aplicaciones de biodiversidad regional: el conjunto de 344 especies prioritarias de Malasia permite ajustar la experiencia a la taxonomía local sin reentrenar el modelo.
+- Prototipado rápido: el formato ONNX int8 facilita desplegar el modelo en Android, iOS o navegador con runtimes estándar.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX int8 de aproximadamente 0,1 GB, se espera que quepa en memoria de dispositivos móviles y GPUs de gama baja, pero no se aportan cifras.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probablemente sí, dado el tamaño reducido del repositorio, aunque no se confirma en la información disponible.
-- Opciones de despliegue: ONNX Runtime (formato nativo del modelo); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Tamaño del repositorio: 0,1 GB, lo que sugiere un modelo compacto y apto para almacenamiento en móvil.
+- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio, cabe holgadamente en GPUs de consumo e incluso en memoria unificada de dispositivos móviles.
+- GPU recomendadas: no se especifican; el formato ONNX int8 está pensado para CPU y aceleradores móviles (NNAPI, Core ML) más que para GPU de servidor.
+- Cabe en GPU de consumo: sí, con margen amplio, aunque no se publican requisitos concretos.
+- Opciones de despliegue: ONNX Runtime (incluidas variantes móviles), integración en apps Android/iOS; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Cobertura | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lophus Scan Lite | no disponible | no aplica | no disponible | MIT | Hugging Face (ONNX int8) |
-| BioCLIP (imageomics/bioclip) | no disponible | no aplica | no disponible en esta ficha | MIT (según model card) | Hugging Face |
-| Otros clasificadores de especies | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Lophus Scan Lite | Codificador de imágenes BioCLIP + embeddings de texto | 9844 especies (344 prioritarias de Malasia) | ONNX int8 | MIT | Hugging Face |
+| imageomics/bioclip | Modelo completo visión-lenguaje | Árbol de la vida (amplio) | Pesos originales | MIT | Hugging Face |
+| CLIP (OpenAI) | Visión-lenguaje generalista | Dominio general | Diversos | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre Lophus Scan Lite y BioCLIP u otros modelos de identificación de especies en la información proporcionada.
+La comparación cuantitativa de rendimiento no está disponible: la model card no publica métricas de precisión ni comparaciones con BioCLIP original, por lo que no es posible determinar la pérdida de exactitud introducida por la cuantización int8 ni por la restricción del vocabulario a 9844 especies.
 
 ## Limitaciones y advertencias
 
-- La información pública es muy escasa: no se detallan parámetros, datos de entrenamiento ni evaluación, lo que dificulta valorar su calidad real.
-- Cobertura limitada a 9725 especies, con especial énfasis en 225 especies de Malasia; fuera de ese ámbito la precisión puede degradarse.
-- Al derivar de BioCLIP, puede heredar sesgos del dataset original de imágenes biológicas (desequilibrio taxonómico, sesgos geográficos).
-- Riesgo de clasificación errónea en imágenes de baja calidad, especies visualmente similares o fuera de la distribución de entrenamiento.
-- No es un modelo generativo: no produce explicaciones ni texto libre, solo asociaciones imagen-texto.
-- Licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base BioCLIP y de los embeddings del Árbol de la Vida.
-- No se documentan idiomas soportados ni requisitos de hardware, lo que limita la planificación de despliegues en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por la comunidad.
+- El vocabulario está limitado a 9844 especies; cualquier organismo fuera de esa lista no podrá identificarse correctamente y el modelo devolverá igualmente una candidata.
+- La cobertura prioriza Malasia, por lo que su utilidad fuera de esa región geográfica es limitada.
+- La cuantización int8 puede degradar la precisión respecto a BioCLIP original; no se documenta el impacto.
+- Riesgo de confusión entre especies visualmente similares, especialmente en grupos taxonómicos con gran solapamiento morfológico.
+- No se publican métricas de evaluación, sesgos ni limitaciones conocidas en la model card.
+- No hay información sobre el rendimiento en condiciones de baja calidad de imagen, oclusión o iluminación adversa.
+- Licencia MIT: permite uso comercial y modificación, pero conviene conservar el aviso de copyright y verificar las condiciones del modelo base BioCLIP.
+- El repositorio tiene 0 descargas y 0 likes, y la información técnica publicada es mínima; debe tratarse como un artefacto poco validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lophus/lophus-scan-lite
+- Modelo en Hugging Face: https://huggingface.co/Lophus/lophus-scan-lite
 - Modelo base BioCLIP: https://huggingface.co/imageomics/bioclip
-- Wikispecies (género Lophus): https://species.wikimedia.org/wiki/Lophus
-- Wikispecies (Lophus lewisi): https://species.wikimedia.org/wiki/Lophus_lewisi
-- Wikipedia (Augustynolophus): https://fr.wikipedia.org/wiki/Augustynolophus
-- Wikipedia (Chrysoblephus lophus): https://en.wikipedia.org/wiki/Chrysoblephus_lophus

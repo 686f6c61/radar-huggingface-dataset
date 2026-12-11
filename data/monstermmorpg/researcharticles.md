@@ -2,75 +2,84 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, identificado como `MonsterMMORPG/ResearchArticles`, no contiene un modelo de inteligencia artificial, sino una colección curada de artículos de investigación y tesis académicas del autor Furkan Gözükara y colaboradores, con un rango temporal de 2012 a 2026. El repositorio incluye 11 trabajos que abarcan artículos de revista, una tesis de máster y una tesis doctoral, centrados en áreas como búsqueda de productos, vinculación de registros, rastreo web enfocado, análisis de sentimientos, ciberforense e interacción persona-ordenador.
+`MonsterMMORPG/ResearchArticles` no es un modelo de inteligencia artificial, sino un repositorio de Hugging Face que actúa como archivo curado de publicaciones académicas del investigador Furkan Gözükara y colaboradores, abarcando el periodo 2012-2026. El repositorio contiene 16 entradas de publicación: 11 artículos de revista, 1 capítulo de libro, 2 contribuciones a congresos, una tesis de máster y una tesis doctoral, junto con el libro editado completo de 2026 y el capítulo de 34 páginas descargable por separado. El tamaño del repositorio es de 0,4 GB, compuesto fundamentalmente por ficheros PDF.
 
-Aunque no se trata de un modelo de IA, el repositorio es relevante para investigadores y desarrolladores que trabajan en sistemas de recuperación de información, comercio electrónico, procesamiento de lenguaje natural y sistemas de extracción de datos a gran escala, ya que los artículos documentan metodologías y sistemas completos que pueden servir como referencia técnica. El tamaño del repositorio es de 0,3 GB, y fue creado en marzo de 2026 y actualizado en agosto de 2026. No se dispone de información sobre licencia, pipeline o idiomas soportados.
+Los temas de investigación cubiertos incluyen búsqueda de productos y comercio electrónico, record linkage y normalización de datos ruidosos, crawling web enfocado, análisis de sentimiento para turco e inglés, visión por computador (detección de objetos con YOLOv8, agricultura de precisión), forense digital, reconocimiento de escritura en el aire e interacción persona-ordenador, y personalización de modelos visuales generativos con énfasis en reproducibilidad y evaluación. El repositorio indexa 13 registros DOI distintos: 10 de artículos de revista, 1 de libro de actas y 2 de tesis en ResearchGate.
+
+Es relevante para desarrolladores e investigadores porque funciona como punto de acceso centralizado a la producción científica del autor, con enlaces directos a PDFs, DOIs y carpetas de eventos con material complementario (certificados, programas, pósteres). No debe confundirse con un modelo entrenado: no contiene pesos, tokenizador ni configuración de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA) |
+| Arquitectura | no disponible (no es un modelo de IA; es un repositorio documental) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los artículos están en inglés, según los títulos) |
+| Idiomas soportados | no disponible (contenido en turco e inglés según los títulos) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene archivos PDF) |
+| Formato de pesos | no aplica; el contenido son ficheros PDF |
 
 ## Arquitectura y entrenamiento
 
-No aplica. Este repositorio no contiene un modelo entrenado ni una arquitectura de red neuronal. Se trata de una colección de documentos PDF con artículos académicos y tesis. Los trabajos describen sistemas y métodos de investigación, pero no se incluyen pesos, configuraciones de entrenamiento ni datasets de entrenamiento. La información disponible se limita a los títulos, años, tipos de publicación y enfoques temáticos de cada artículo.
+No aplica. El repositorio no contiene un modelo entrenado, sino una colección de documentos académicos en formato PDF organizados por año, tipo de publicación y evento. La estructura incluye un índice rápido con tabla de año, título, ficheros, tipo, venue y DOI, además de carpetas específicas para congresos y eventos (por ejemplo, `conferences/2026-Istanbul-Congress/`) que agrupan papers, actas, certificados, programas, registros de participantes, pósteres y fotografías de pósteres.
+
+No hay información sobre datos de entrenamiento, procesos de RLHF/DPO ni innovaciones técnicas de modelado, porque el artefacto no es un modelo. La única "innovación" documental es la organización de material científico con enlaces persistentes (DOI) y ficheros descargables directamente desde el hub.
 
 ## Capacidades
 
-El repositorio no ofrece capacidades de inferencia, generación de texto, razonamiento, código, visión ni tool calling, ya que no es un modelo de IA. Sin embargo, como recurso documental, cubre las siguientes áreas de conocimiento:
-
-- Búsqueda de productos y comparación de compras en comercio electrónico.
-- Vinculación de registros y agrupación de identidades de productos con datos ruidosos.
-- Rastreo web enfocado y extracción de datos a gran escala.
-- Análisis de sentimientos en textos en turco e inglés.
-- Ciberforense y análisis de riesgos de evidencia digital.
-- Reconocimiento de escritura en el aire y sistemas de interacción persona-ordenador.
-- Optimización multiobjetivo de flujo de potencia con incertidumbres renovables.
+- Almacenamiento y distribución de artículos científicos en PDF con enlaces directos de descarga.
+- Indexación de publicaciones por año, tipo (artículo, capítulo, congreso, tesis) y temática.
+- Provisión de DOIs verificables para citación académica.
+- Agrupación de material de eventos científicos (programas, certificados, pósteres).
+- Acceso al libro completo de 2026 y a su capítulo separado de 34 páginas.
+- No soporta generación de texto, razonamiento, código, tool calling, agentes ni capacidades multimodales, al no ser un modelo.
 
 ## Casos de uso
 
-- Investigación académica en recuperación de información: los artículos sobre rastreo web enfocado y vinculación de registros pueden servir como base para diseñar pipelines de extracción y normalización de datos en entornos de investigación.
-- Desarrollo de motores de búsqueda de productos: el trabajo sobre búsqueda de productos y consultas de "mejor producto" ofrece metodologías para implementar sistemas de ranking y comparación en plataformas de comercio electrónico.
-- Implementación de sistemas de análisis de sentimientos: los artículos sobre análisis de sentimientos en turco e inglés proporcionan técnicas de vectorización de documentos y evaluación de métodos que pueden adaptarse a nuevos datasets.
-- Diseño de sistemas de ciberforense: el artículo sobre identificación de usuarios a partir de logs CGNAT y sus consecuencias legales es útil para profesionales de seguridad que necesitan entender los desafíos de atribución en entornos con NAT.
-- Desarrollo de interfaces de interacción persona-ordenador: el trabajo sobre reconocimiento de escritura en el aire puede inspirar aplicaciones de control gestual sin contacto.
-- Optimización de sistemas de energía: el artículo de 2026 sobre optimización de flujo de potencia con energías renovables puede ser referencia para ingenieros que trabajan en planificación de redes eléctricas.
+- Revisión bibliográfica: un investigador en visión por computador puede descargar directamente los artículos sobre YOLOv8 y detección de setas ostra para citarlos con su DOI correspondiente.
+- Estudio de técnicas de record linkage: los artículos sobre normalización de datos ruidosos y clustering de identidad de producto sirven como referencia para proyectos de deduplicación de catálogos.
+- Reproducibilidad en modelos generativos visuales: el capítulo de 2026 sobre personalización y evaluación de modelos visuales generativos proporciona un marco para auditar pipelines de difusión.
+- Consulta de tesis completas: las tesis de máster y doctorado permiten seguir la metodología completa que conecta crawling, normalización, matching, ranking y evaluación.
+- Docencia y formación: el material de congresos (programas, pósteres, certificados) puede usarse como ejemplo de comunicación científica y organización de eventos.
+- Investigación en agricultura de precisión: los artículos sobre pérdida de alineación direccional y reconstrucción de canales RGB para YOLOv8 ofrecen técnicas concretas de localización de objetos aplicables a cultivos.
+- Análisis de sentimiento multilingüe: los trabajos sobre turco e inglés sirven de base para comparar enfoques en lenguas de recursos medios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Este repositorio no contiene un modelo evaluable, por lo que no existen métricas de rendimiento como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No aplica. Al no ser un modelo de IA, no se requieren GPUs, VRAM ni infraestructura de inferencia. El repositorio solo contiene archivos PDF que pueden abrirse con cualquier lector de documentos. Para procesar los artículos de forma programática (por ejemplo, extraer texto), se necesitaría una biblioteca de análisis de PDF, pero no hardware especializado.
+- No requiere GPU ni VRAM: el repositorio solo contiene ficheros PDF de 0,4 GB.
+- Cualquier equipo con espacio en disco suficiente y un lector de PDF puede consumir el contenido.
+- No aplica despliegue con vLLM, llama.cpp, Ollama ni TGI, al no existir pesos de modelo.
+- No aplica latencia ni throughput de inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoría de modelos comparable, ya que este repositorio no es un modelo de IA. Si se interpreta como un recurso documental, podría compararse con otras colecciones de artículos académicos, pero no se dispone de información sobre repositorios equivalentes en Hugging Face.
+No disponible. No existen modelos comparables porque el artefacto no es un modelo de IA, sino un archivo de publicaciones académicas. Podría compararse con otros repositorios de Hugging Face que alojan datasets o documentación, pero no se dispone de información sobre alternativas equivalentes en la búsqueda realizada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no se puede utilizar para inferencia, generación de texto ni ninguna tarea de aprendizaje automático.
-- Los artículos están en inglés (según los títulos), aunque no se especifica oficialmente el idioma.
-- No se indica la licencia de los artículos; algunos pueden tener restricciones de copyright de las editoriales (por ejemplo, IEEE, The Computer Journal, Biomimetics).
-- El repositorio contiene versiones de artículos que pueden ser preprints o versiones avanzadas (como se indica en el artículo de 2021 de The Computer Journal), por lo que pueden diferir de las versiones finales publicadas.
-- No hay garantía de que los enlaces externos (Google Drive) sigan activos.
-- El tamaño del repositorio es de 0,3 GB, pero no se especifica si incluye solo PDFs o también otros archivos.
+- No es un modelo: no puede usarse para inferencia, generación ni ninguna tarea de IA.
+- La licencia no está declarada, por lo que el uso comercial o la redistribución del contenido requieren contactar con el autor.
+- El contenido está mayoritariamente en turco e inglés; no hay traducciones ni versiones en castellano.
+- Algunos DOIs aparecen como "not confirmed" (por ejemplo, el capítulo de 2026), lo que puede afectar a la citación formal.
+- El repositorio depende de enlaces externos (Google Drive, ResearchGate, DOI) que pueden dejar de estar disponibles.
+- No hay garantía de actualización ni de integridad de los ficheros PDF más allá de la fecha de última modificación indicada (2026-12-11).
+- El tamaño de 0,4 GB limita la descarga en entornos con poco ancho de banda, aunque es manejable para uso individual.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/MonsterMMORPG/ResearchArticles
 - Perfil del autor en X: https://x.com/FurkanGozukara
-- Perfil del autor en Google Scholar: https://scholar.google.com/citations?view_op=list_works&hl=en&hl=en&user=_2_KAUsAAAAJ
-- Perfil del autor en LinkedIn: https://www.linkedin.com/in/furkangozukara/
-- Canal de YouTube del autor: https://www.youtube.com/SECourses
-- Perfil del autor en Medium: https://medium.com/@furkangozukara
-- Enlaces directos a los PDFs de cada artículo están disponibles en la tabla de la model card del repositorio.
+- Google Scholar: https://scholar.google.com/citations?view_op=list_works&hl=en&hl=en&user=_2_KAUsAAAAJ
+- ORCID: https://orcid.org/0000-0001-9379-2163
+- LinkedIn: https://www.linkedin.com/in/furkangozukara/
+- YouTube: https://www.youtube.com/SECourses
+- Medium: https://medium.com/@furkangozukara
+- DOI artículo Agriculture (setas ostra): https://doi.org/10.3390/agriculture16181985
+- DOI artículo Applied Sciences (YOLOv8): https://doi.org/10.3390/app16168286
+- DOI actas congreso Estambul 2026: https://doi.org/10.30546/19023.978-9952-610-87-1.2026.100.1144

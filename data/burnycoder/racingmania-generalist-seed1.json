@@ -44,6 +44,91 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania test (unseen generated) tracks",
+      "metric": "SWS",
+      "value": 1.214
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania test (unseen generated) tracks",
+      "metric": "Finish rate",
+      "value": 0.8146
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania validation tracks",
+      "metric": "SWS",
+      "value": 1.2362
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania validation tracks",
+      "metric": "Finish rate",
+      "value": 0.8274
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania training sample tracks",
+      "metric": "SWS",
+      "value": 1.2496
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania training sample tracks",
+      "metric": "Finish rate",
+      "value": 0.839
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania own training tracks",
+      "metric": "SWS",
+      "value": 1.2496
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania own training tracks",
+      "metric": "Finish rate",
+      "value": 0.839
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania out-of-range test tracks",
+      "metric": "SWS",
+      "value": 0.8749
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania out-of-range test tracks",
+      "metric": "Finish rate",
+      "value": 0.5775
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania campaign (hand-made) tracks",
+      "metric": "SWS",
+      "value": 1.5896
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania campaign (hand-made) tracks",
+      "metric": "Finish rate",
+      "value": 1
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania unfiltered test tracks",
+      "metric": "SWS",
+      "value": 1.2314
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania unfiltered test tracks",
+      "metric": "Finish rate",
+      "value": 0.82
+    }
+  ],
   "sources": []
 }

@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "zils-ai/z3-lite-mac-candidates · Hugging Face",
-      "url": "https://huggingface.co/zils-ai/z3-lite-mac-candidates",
-      "snippet": "zils-ai / z3-lite-mac-candidates Like 0 Follow Zils 1 Safetensors qwen3_5 custom_code Model card FilesFiles and versions xet Community Copy to bucket new No model card Downloads last month 20 Safetensors Model size 0.9B params Tensor type BF16 · Chat template Files info Inference Providers NEW This model isn't deployed by any Inference ..."
-    },
-    {
-      "title": "zils-ai (Zils) - Hugging Face",
-      "url": "https://huggingface.co/zils-ai/models",
-      "snippet": "Org profile for Zils on Hugging Face, the AI community building the future."
-    }
-  ]
+  "sources": []
 }

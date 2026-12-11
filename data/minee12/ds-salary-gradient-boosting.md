@@ -2,99 +2,120 @@
 
 ## Resumen
 
-`Minee12/ds-salary-gradient-boosting` es un modelo de regresión tabular basado en `GradientBoostingRegressor` de scikit-learn, publicado por el usuario Minee12 en Hugging Face. Su objetivo es predecir el salario anual en dólares estadounidenses de profesionales del sector de datos a partir de variables como el nivel de experiencia, el puesto, la ubicación geográfica, el tamaño de la empresa y el grado de trabajo remoto. No se trata de un modelo de lenguaje ni de una red neuronal: es un artefacto clásico de machine learning serializado con joblib.
+`ds-salary-gradient-boosting` es un modelo de regresión tabular publicado por el usuario Minee12 en Hugging Face. No es un modelo de lenguaje ni una red neuronal: es un `GradientBoostingRegressor` de scikit-learn serializado con joblib que predice el salario anual en dólares estadounidenses de un profesional del sector de datos a partir de variables categóricas y numéricas como el nivel de experiencia, el puesto, el país de residencia, el país de la empresa, el tamaño de la empresa, el tipo de empleo y el porcentaje de trabajo remoto.
 
-El modelo se desarrolló como proyecto académico para la asignatura MN1135 Business Data Science (autoría de Jasmine Liu, NIM 2025121076) y se plantea como herramienta de apoyo para que departamentos de recursos humanos estimen rangos de oferta salarial. Se entrenó sobre el conjunto público «Data Science Salaries 2023» de Kaggle, tras eliminar 1.171 duplicados, quedando 2.584 filas divididas en 2.067 de entrenamiento y 517 de prueba.
+El modelo se desarrolló como trabajo de evaluación final de la asignatura MN1135 Business Data Science (autora: Jasmine Liu, NIM 2025121076) y se entrenó sobre el conjunto de datos público Data Science Salaries 2023 de Kaggle, tras eliminar 1.171 filas duplicadas, quedando 2.584 registros divididos en 2.067 de entrenamiento y 517 de prueba. El artefacto incluye el pipeline completo (imputación, codificación one-hot y estimador), de modo que acepta datos crudos sin preprocesamiento manual.
 
-Es relevante como ejemplo de pipeline tabular reproducible y ligero (repo de 0,0 GB), pero sus métricas son modestas: R² de 0,3812 y RMSE de 52.027 USD en test, lo que limita su uso a estimaciones orientativas y no a decisiones salariales individuales.
+Su relevancia es acotada y de carácter didáctico: sirve como ejemplo reproducible de un flujo completo de machine learning tabular (tuning de hiperparámetros, evaluación con RMSE, MAE y R², empaquetado con joblib y demo en Gradio), no como componente listo para producción. El rendimiento es moderado (R² ≈ 0,3985 en test), lo que refleja tanto la simplicidad del modelo como la limitación intrínseca del conjunto de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gradient Boosting Regressor (scikit-learn), árboles de decisión potenciados secuencialmente |
-| Parametros totales | no disponible (modelo de árboles; 287 estimadores, profundidad máxima 4) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular; entrada de 8 features) |
-| Tipos de cuantizacion | no disponible (serialización joblib; no se documentan cuantizaciones) |
-| Idiomas soportados | id (indonesio; etiquetas de categorías y documentación) |
+| Arquitectura | Gradient boosting de árboles de decisión (`GradientBoostingRegressor` de scikit-learn, loss `squared_error`) |
+| Parametros totales | No aplica (modelo de árboles; 324 estimadores, profundidad máxima 4). No se reporta el número de nodos |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada tabular de 8 características) |
+| Tipos de cuantizacion | No disponible (no aplica; artefacto joblib) |
+| Idiomas soportados | Indonesio (`id`) según metadatos; las categorías internas del dataset están en inglés |
 | Licencia | MIT |
-| Formato de pesos | joblib (`model_gb_tuned.joblib`, `scaler.joblib`) más JSON auxiliares |
+| Formato de pesos | `.joblib` (scikit-learn 1.6.1), más `preprocessing_config.json`, `model_columns.json` y `feature_names.joblib` |
+
+Hiperparámetros del estimador reportados en la model card:
+
+| Hiperparámetro | Valor |
+|---|---|
+| `n_estimators` | 324 |
+| `learning_rate` | 0,02335 |
+| `max_depth` | 4 |
+| `max_features` | 0,7 |
+| `min_samples_leaf` | 4 |
+| `min_samples_split` | 14 |
+| `subsample` | 0,799432733244268 |
+| `loss` | `squared_error` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un `GradientBoostingRegressor` de scikit-learn con función de pérdida Huber, 287 estimadores, profundidad máxima 4, `learning_rate` 0,1062, `max_features` 0,2, `min_samples_leaf` 13, `min_samples_split` 7 y `subsample` 0,9018. Los hiperparámetros se obtuvieron mediante búsqueda aleatoria y en rejilla con validación cruzada de 5 pliegues y métrica RMSE. El preprocesamiento incluye one-hot encoding de las variables categóricas, generando 250 columnas finales; el orden de columnas se guarda en `model_columns.json` y la configuración de categorías válidas en `preprocessing_config.json`.
+El modelo es un ensamblado de boosting por gradiente sobre árboles de regresión CART, implementado en scikit-learn. Cada uno de los 324 árboles se ajusta secuencialmente sobre el residuo del anterior, con una tasa de aprendizaje de 0,02335 y submuestreo estocástico del 79,9 % de las filas por iteración (`subsample`). La profundidad máxima de 4 y el mínimo de 4 muestras por hoja actúan como regularización para evitar sobreajuste en un conjunto de datos pequeño. El preprocesamiento es un `Pipeline` que encadena un imputador y un `OneHotEncoder` sobre las variables categóricas (`experience_level`, `employment_type`, `job_title`, `employee_residence`, `company_location`, `company_size`); no se aplica `StandardScaler` porque los modelos basados en árboles son invariantes a la escala.
 
-Los datos provienen del dataset «Data Science Salaries 2023» de Kaggle (licencia DbCL-1.0), con 2.584 filas tras deduplicación. La variable objetivo es `salary_in_usd`. Las features de entrada son `work_year` (2020-2023), `experience_level` (EN, MI, SE, EX), `employment_type` (FT, PT, CT, FL), `job_title` (93 valores), `employee_residence` (78 valores ISO), `remote_ratio` (0, 50, 100), `company_location` (72 valores ISO) y `company_size` (S, M, L). No se documenta uso de RLHF, DPO ni técnicas de regularización más allá de los hiperparámetros del bosque potenciado. El modelo se entrenó con scikit-learn 1.6.1.
+El entrenamiento se realizó sobre 2.067 filas del dataset Data Science Salaries 2023 (Kaggle, autor Arnab Chaki), con partición 80:20 y `random_state=42`. No se documenta búsqueda de hiperparámetros más allá de indicar que el modelo es «hasil tuning» (resultado de un ajuste), sin especificar el método (grid, random o bayesiano) ni el espacio explorado. No hay fases de RLHF, DPO ni ajuste por preferencias, al no tratarse de un modelo generativo. No se reporta el número de tokens ni composición de corpus, por la misma razón.
 
 ## Capacidades
 
-- Predicción de regresión sobre datos tabulares: estima un salario anual continuo en USD.
-- Procesamiento de 8 features mixtas (numéricas y categóricas) con one-hot encoding interno.
-- Inferencia por lotes o fila a fila mediante el helper `inference.py` incluido en el repositorio.
-- Validación de categorías de entrada contra `preprocessing_config.json`, con error explícito ante valores desconocidos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades multimodales (sin visión, audio ni vídeo).
-- Capacidad multilingüe limitada a etiquetas en indonesio y códigos ISO estándar; no procesa lenguaje natural libre.
+- Regresión tabular: predice un valor continuo (`salary_in_usd`) a partir de 8 características de entrada.
+- Acepta datos crudos: el pipeline interno gestiona imputación y codificación one-hot, por lo que el usuario no necesita preprocesar manualmente.
+- Validación de categorías: el archivo `preprocessing_config.json` define `kategori_valid`; los valores fuera de ese conjunto generan un error explícito.
+- Inferencia por lotes: la función `prediksi_gaji` acepta una lista de diccionarios y devuelve una predicción por fila.
+- Demo interactiva: incluye `app.py`, una interfaz Gradio con `launch(share=True)` que genera un enlace público.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking: es un regresor tabular, no un modelo generativo.
+- Capacidad multilingüe: no aplica; las categorías del dataset están en inglés y la documentación en indonesio.
 
 ## Casos de uso
 
-- Estimación orientativa de bandas salariales en RR. HH.: dado un perfil (nivel, puesto, país, tamaño de empresa), el modelo devuelve un salario base que puede usarse como punto de partida para construir rangos, siempre ampliándolo con el MAE de ±39.213 USD.
-- Análisis exploratorio de compensación por país: permite comparar predicciones entre códigos ISO de residencia y de localización de empresa para detectar brechas geográficas en los datos de 2020-2023.
-- Simulación de escenarios de trabajo remoto: al variar `remote_ratio` (0, 50, 100) se puede observar el efecto estimado sobre el salario, útil para políticas internas de trabajo híbrido.
-- Docencia y reproducción de pipelines tabulares: sirve como ejemplo completo de entrenamiento, tuning con CV, serialización y despliegue ligero en scikit-learn para cursos de ciencia de datos.
-- Prototipado rápido de APIs de predicción: el artefacto joblib y el helper `inference.py` permiten montar un endpoint interno en minutos sin infraestructura GPU.
-- Benchmark interno de modelos tabulares: al ser un baseline pequeño y reproducible, puede usarse para comparar con XGBoost, LightGBM o CatBoost en la misma tarea de predicción salarial.
-- Filtro previo en procesos de selección: descartar ofertas anómalamente alejadas de la predicción para revisión manual, nunca como decisión automática.
+- Estimación orientativa de bandas salariales en procesos de selección: dado un perfil candidato (nivel, puesto, país, tamaño de empresa), el modelo devuelve una cifra de referencia que puede usarse como punto de partida en una negociación, siempre presentada como rango (± MAE ≈ 38.620 USD) y no como cifra definitiva.
+- Herramienta educativa en cursos de ciencia de datos: sirve como ejemplo completo de pipeline de regresión con scikit-learn, desde el EDA hasta el despliegue en Gradio, para ilustrar buenas prácticas de empaquetado con joblib y separación de artefactos.
+- Análisis exploratorio de brechas salariales por país: al predecir el mismo perfil con distintos valores de `company_location` y `employee_residence`, permite visualizar la disparidad geográfica que el modelo ha aprendido del dataset.
+- Prototipado rápido de una API de estimación salarial: la función `prediksi_gaji` y el archivo `inference.py` permiten envolver el modelo en un endpoint REST en pocas líneas para demos internas o pruebas de concepto.
+- Benchmark de referencia para modelos tabulares más complejos: al ser un baseline sencillo y reproducible (R² ≈ 0,3985, RMSE ≈ 51.293 USD), sirve para comparar si técnicas como XGBoost, LightGBM o CatBoost aportan mejora significativa sobre este conjunto de datos.
+- Simulación de escenarios de política retributiva: variando `remote_ratio` o `company_size` con el resto de variables fijas, se pueden explorar tendencias cualitativas (no causales) sobre cómo el modelo asocia esas variables con el salario.
+- Docencia sobre limitaciones de modelos: el propio modelo y su model card son un buen caso de estudio sobre interpretación de R², MAE, riesgo de reproducir sesgos y necesidad de reentrenamiento periódico.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto de prueba (517 filas):
+Resultados reportados por el autor sobre el conjunto de prueba (517 filas):
 
 | Metrica | Valor |
 |---|---|
-| RMSE | 52.027 USD |
-| MAE | 39.213 USD |
-| MSE | 2.706.840.864 |
-| R² | 0,3812 |
-| Baseline (media de salario) RMSE | 66.142 USD |
-| Baseline (media de salario) R² | ≈ 0 |
+| RMSE (metrica principal) | 51.293 USD |
+| MAE | 38.620 USD |
+| MSE | 2.630.940.303 |
+| R² | 0,3985 |
 
-No se han publicado comparaciones con otros modelos (XGBoost, LightGBM, CatBoost, regresión lineal) en la información disponible.
+Línea base de comparación (predecir la media de salario):
+
+| Metrica | Valor |
+|---|---|
+| RMSE | 66.142 USD |
+| R² | ≈ 0 |
+
+No se han publicado comparaciones con otros modelos (XGBoost, LightGBM, Random Forest, regresión lineal) sobre el mismo conjunto de datos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB; el modelo es de árboles y se ejecuta íntegramente en CPU.
-- GPU recomendadas: no aplica; no requiere GPU.
-- Cabe en cualquier equipo consumer: el repositorio ocupa 0,0 GB y el artefacto joblib es de tamaño reducido (no se especifica cifra exacta).
-- Opciones de despliegue: script Python con scikit-learn 1.6.1 y joblib; puede servirse mediante FastAPI, Flask, BentoML o como función serverless. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada; por la naturaleza del modelo (287 árboles de profundidad 4) se espera inferencia en milisegundos por fila en CPU, pero no hay cifras publicadas.
+- VRAM: no aplica; el modelo se ejecuta en CPU. El artefacto `.joblib` ocupa menos de 1 MB (tamaño del repositorio reportado: 0,0 GB).
+- GPU: no requiere GPU. Cualquier CPU moderna basta para inferencia en milisegundos por fila.
+- Memoria RAM: unos pocos cientos de MB son suficientes para cargar scikit-learn, pandas y joblib junto con el modelo.
+- Cabe en cualquier portátil, Raspberry Pi o contenedor ligero; no hay requisitos de aceleración.
+- Opciones de despliegue: ejecución directa con Python y scikit-learn 1.6.1 (versión con la que se entrenó, según `requirements.txt`), o bien mediante la app Gradio incluida (`python app.py`). No es compatible con vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
+- Latencia y throughput: no se reportan cifras oficiales; por la naturaleza del estimador (324 árboles de profundidad 4) se espera una latencia del orden de milisegundos por fila en CPU, pero este dato no está confirmado en la información disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables publicados con la misma tarea y dataset en la información proporcionada. Como referencia cualitativa, los modelos de gradient boosting más habituales para regresión tabular (XGBoost, LightGBM, CatBoost) suelen superar a `GradientBoostingRegressor` de scikit-learn en velocidad y, a menudo, en precisión, pero no se han publicado métricas comparativas en esta ficha.
+No se dispone de información sobre modelos comparables publicados por el mismo autor ni sobre benchmarks cruzados con alternativas como XGBoost, LightGBM o CatBoost aplicadas al mismo dataset. La model card solo incluye la línea base de predicción por media. Por tanto:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ds-salary-gradient-boosting | 287 estimadores, profundidad 4 | no aplica | MIT | Hugging Face |
-| XGBoost / LightGBM / CatBoost | no disponible | no aplica | licencias propias | no disponible en esta ficha |
+| Modelo | Parametros | Contexto | Rendimiento en test | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Minee12/ds-salary-gradient-boosting` | 324 árboles, profundidad 4 | No aplica (tabular) | RMSE 51.293 USD; R² 0,3985 | MIT | Hugging Face |
+| Alternativas comparables (XGBoost, LightGBM, CatBoost sobre el mismo dataset) | No disponible | No aplica | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Capacidad explicativa moderada: R² de 0,3812 implica que la mayor parte de la varianza salarial no queda explicada por las features disponibles.
-- Error elevado: MAE de 39.213 USD y RMSE de 52.027 USD; debe usarse como rango (predicción ± MAE) y no como cifra final.
-- Peor precisión en niveles Executive y Entry por escasez de datos en esas categorías.
-- Datos de 2020-2023 y solo 2.584 filas; los patrones salariales cambian con el tiempo y el modelo requiere reentrenamiento periódico.
-- Categorías raras o ausentes en entrenamiento no se predicen de forma fiable; el helper lanza error ante valores desconocidos.
-- No captura variables relevantes como bonus, equity, industria, habilidades específicas o años reales de experiencia.
-- Riesgo de reproducir sesgos y brechas salariales entre países presentes en el dataset original.
-- No establece relaciones causales; no debe usarse como única base para decisiones sobre personas.
-- Dependencia estricta de scikit-learn 1.6.1; versiones distintas pueden romper la compatibilidad de la serialización joblib.
-- Licencia MIT permite uso comercial, pero la licencia del dataset original (DbCL-1.0) debe respetarse por separado.
+- Poder explicativo moderado: R² ≈ 0,3985 implica que cerca del 60 % de la varianza del salario no queda explicada; variables como bonus, equity, industria, habilidades específicas o antigüedad no están en el dataset.
+- Error medio elevado: MAE ≈ 38.620 USD; el autor recomienda usar la predicción como rango (± MAE) y no como cifra final.
+- Menor fiabilidad en niveles Executive y Entry, por escasez de muestras en esas categorías.
+- Datos de 2020–2023 y solo 2.584 filas: los patrones salariales cambian con el tiempo; el modelo requiere reentrenamiento periódico para mantener validez.
+- Categorías raras o ausentes en entrenamiento no se predicen de forma fiable; el modelo lanza error ante valores fuera de `kategori_valid`.
+- Riesgo de reproducir sesgos: puede reflejar y amplificar brechas salariales geográficas presentes en los datos; no debe usarse como única base para decisiones sobre personas concretas.
+- No establece relaciones causales: las asociaciones aprendidas no implican que cambiar una variable provoque un cambio en el salario.
+- Dependencia de versión: entrenado con scikit-learn 1.6.1; usar otra versión puede provocar incompatibilidades al deserializar el `.joblib`. La model card recomienda fijar la versión de `requirements.txt`.
+- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías sobre el rendimiento ni sobre la idoneidad para producción.
+- El metadato de idioma (`id`) refleja el idioma de la documentación, no una capacidad multilingüe del modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Minee12/ds-salary-gradient-boosting
-- Dataset original en Kaggle: https://www.kaggle.com/datasets/arnabchaki/data-science-salaries-2023
-- Documentación de scikit-learn GradientBoostingRegressor: https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.GradientBoostingRegressor.html
-- Repositorio de scikit-learn: https://github.com/scikit-learn/scikit-learn
+- Dataset original (Kaggle, Arnab Chaki): https://www.kaggle.com/datasets/arnabchaki/data-science-salaries-2023
+- Documentación de scikit-learn (`GradientBoostingRegressor`): https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.GradientBoostingRegressor.html
+- Documentación de joblib: https://joblib.readthedocs.io/
+- Documentación de Gradio: https://www.gradio.app/docs
+- Repositorio de Hugging Face Hub (cliente Python): https://huggingface.co/docs/huggingface_hub

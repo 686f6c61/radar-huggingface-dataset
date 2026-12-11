@@ -5,7 +5,7 @@
   "author": "SimpleTuner",
   "url": "https://huggingface.co/SimpleTuner/hdit-plus-512px-edit-moe-10e",
   "created_at": "2026-12-08T08:09:30.000Z",
-  "updated_at": "2026-12-10T05:17:14.000Z",
+  "updated_at": "2026-12-11T04:57:28.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -31,8 +31,8 @@
   "trending_score": 0,
   "parameters": 1409299209,
   "parameters_human": "1.41B",
-  "storage_bytes": 858321576268,
-  "storage_human": "858.3 GB",
+  "storage_bytes": 1287507492564,
+  "storage_human": "1287.5 GB",
   "context_length": null,
   "base_model": "SimpleTuner/hdit-plus-512px-edit",
   "formats": [
@@ -48,5 +48,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Designer Wallets - Mens Luxury Wallets On Sale | The RealReal",
+      "url": "https://www.therealreal.com/shop/men/accessories/wallets?msockid=1b9cbc94aadb627e01bfa4b8ab216397",
+      "snippet": "Shop The RealReal’s authenticated edit of designer wallets for men. Top of the line selections from Luis Vuitton, Gucci, Hermes and …"
+    }
+  ]
 }

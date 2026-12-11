@@ -2,51 +2,49 @@
 
 ## Resumen
 
-grpo-posterior-pool-run-qwen3-vl-4b-thinking es un ajuste fino del modelo multimodal Qwen/Qwen3-VL-4B-Thinking, publicado por richmondsin (Richmond Sin Jing Xuan) en colaboración con investigadores de DeCLaRe Lab (Soujanya Poria y otros). Se trata de un modelo de imagen-a-texto orientado a conversación que incorpora un adaptador LoRA fusionado sobre los pesos base, entrenado mediante GRPO (Group Relative Policy Optimization) dentro de un esquema de aprendizaje por refuerzo con creencias verificables (RLVB).
+`richmondsin/grpo-posterior-pool-run-qwen3-vl-4b-thinking` es un ajuste fino del modelo multimodal Qwen3-VL-4B-Thinking, publicado por el usuario richmondsin en Hugging Face. Se distribuye como modelo completo (no como adaptador separado): el autor ha fusionado un adaptador LoRA sobre los pesos base y ha subido el resultado como un checkpoint de 4.437.815.808 parámetros en formato safetensors, listo para cargarse con `transformers` como un modelo `qwen3_vl` de tipo image-text-to-text.
 
-El modelo resuelve un problema concreto identificado en agentes de razonamiento: los agentes "perezosos" tienden a responder en contra de sus propias creencias internas cuando se les somete a bucles de reflexión. El entrenamiento con RLVB busca que el modelo actúe sobre lo que cree, alineando la respuesta final con el estado de creencia derivado del razonamiento intermedio. Es relevante porque acompaña a un paper (arXiv:2611.32884) y demuestra un pipeline de RL verificable aplicado a un modelo visual pequeño (4B) con capacidad de razonamiento explícito.
+El interés técnico del artefacto está en el proceso de entrenamiento: el nombre indica un ajuste con GRPO (Group Relative Policy Optimization), una técnica de aprendizaje por refuerzo, y el sufijo "RLVB" de la model card sugiere un experimento de RL sobre el modelo base. Al estar fusionado, el modelo puede desplegarse directamente sin necesidad de gestionar adaptadores PEFT, lo que simplifica la inferencia pero impide separar el comportamiento original del ajuste.
 
-El modelo tiene 4.437.815.808 parámetros totales (unos 4,4B), hereda la arquitectura Qwen3-VL del modelo base y conserva intactos todos los ficheros de configuración, tokenizer, plantilla de chat y processor del original. El repositorio ocupa 8,9 GB y los pesos se distribuyen en safetensors en bf16.
+La información publicada por el autor es mínima: no hay model card descriptiva, ni datos de entrenamiento, ni evaluación, ni licencia declarada. Cualquier uso en producción debería tratarse con cautela y validarse empíricamente antes de adoptarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Qwen3-VL (base Qwen/Qwen3-VL-4B-Thinking) con LoRA fusionado |
-| Parametros totales | 4.437.815.808 (4,4B) |
+| Arquitectura | Transformer multimodal (vision-lenguaje), familia Qwen3-VL (`qwen3_vl`) |
+| Parametros totales | 4.437.815.808 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-VL-4B-Thinking) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; el modelo base admite cuantizaciones habituales, pero el autor no las documenta) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (bf16) |
+| Formato de pesos | safetensors (repo de 8,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-VL-4B-Thinking, un transformer multimodal que procesa entradas de imagen y texto y genera respuestas de texto con modo de razonamiento (thinking). Sobre esa base se aplicó un adaptador LoRA con rango r=16 y lora_alpha=32, es decir, un factor de escala de 2,0. La fusión se realizó con la regla W <- W + (lora_alpha / r) * B @ A, calculada en fp32 y almacenada en bf16, afectando a 252 módulos LoRA; el resto de tensores son idénticos byte a byte al modelo base (verificado en MERGE-REPORT.json: 461 tensores idénticos y 3 módulos aleatorios comprobados dentro del redondeo bf16).
+El modelo es un ajuste fino del Qwen3-VL-4B-Thinking, un transformer multimodal que procesa imagen y texto y genera respuestas con modo de razonamiento (etiquetas think). El autor ha fusionado un adaptador LoRA con r=16, lora_alpha=32 y 252 módulos LoRA sobre los pesos base, aplicando la regla `W <- W + (lora_alpha / r) * B @ A` con escala 2, calculada en fp32 y almacenada en bf16. El resultado es un checkpoint completo equivalente al modelo base más la actualización del adaptador.
 
-El entrenamiento se realizó con GRPO (RLVB, Reinforcement Learning with Verifiable Beliefs) en una configuración de "pool run" sin belief score, con phase_set 1200 / set_keep 800 y update 50. El objetivo es que el agente actúe conforme a sus creencias verificables en lugar de contradecirlas en la respuesta final. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
+El nombre del repositorio indica un entrenamiento con GRPO, un algoritmo de RL sin modelo crítico que optimiza la política comparando recompensas relativas dentro de grupos de muestras. No se documentan el dataset, el número de pasos, la función de recompensa ni la composición de los datos de entrenamiento. Tampoco hay información sobre si se congelaron capas del encoder visual o si se entrenó el modelo completo durante la fase de RL.
 
 ## Capacidades
 
-- Generación de texto e imagen-a-texto (pipeline image-text-to-text): acepta imágenes y texto y produce respuestas en lenguaje natural.
-- Razonamiento explícito en modo thinking, heredado de Qwen3-VL-4B-Thinking (el modelo base emplea etiquetas think para delimitar el razonamiento).
-- Razonamiento visual: descripción de imágenes, respuesta a preguntas sobre contenido visual y tareas que combinan percepción y razonamiento.
-- Alineación de creencias: el ajuste RLVB está diseñado para que la respuesta final sea coherente con el razonamiento interno del agente.
-- Conversación multi-turno (tag conversational en el repo).
-- Compatibilidad con endpoints (tag endpoints_compatible) para despliegue como servicio.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada (no se documenta explícitamente).
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento multimodal: hereda del Qwen3-VL-4B-Thinking la capacidad de procesar imágenes junto con instrucciones textuales y producir respuestas razonadas.
+- Modo de razonamiento: el modelo base emplea etiquetas think para cadenas de pensamiento antes de la respuesta final.
+- Comprensión de imágenes: descripción, respuesta a preguntas visuales y tareas image-text-to-text en general.
+- Generación de código y matemáticas: capacidades heredadas del modelo base, no verificadas en este ajuste.
+- Soporte de tool calling y function calling: presumiblemente heredado del modelo base, no documentado por el autor.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para este ajuste.
+- Capacidades multilingües: no documentadas; dependen del modelo base y del posible olvido catastrófico tras el ajuste.
 
 ## Casos de uso
 
-- Asistentes visuales conversacionales: el modelo puede mantener diálogos multi-turno sobre imágenes, por ejemplo en atención al cliente donde el usuario envía capturas de producto o errores y el modelo razona sobre ellas antes de responder.
-- Verificación de coherencia en agentes: al estar entrenado con RLVB, es adecuado para prototipos de agentes donde se mide si la respuesta final contradice el razonamiento previo, útil en investigación sobre fiabilidad de agentes.
-- Extracción de información de documentos escaneados: con entrada imagen-texto puede responder preguntas sobre facturas, formularios o tickets, combinando OCR implícito y razonamiento.
-- Evaluación de pipelines de RL: sirve como checkpoint de referencia para reproducir experimentos de GRPO con creencias verificables sobre un modelo visual pequeño.
-- Moderación asistida por imagen: puede analizar capturas y describir o clasificar contenido visual con justificación razonada.
-- Docencia e investigación en alineación: modelo ligero (4,4B) para experimentar con RLHF/GRPO en entornos con recursos limitados, comparando contra el base sin fusionar.
-- Prototipos de accesibilidad: descripción razonada de imágenes para usuarios con discapacidad visual, con explicación del proceso de razonamiento.
+- Análisis de documentos escaneados con razonamiento: el modelo puede recibir una imagen de un documento y una pregunta, y producir una respuesta razonada paso a paso, aprovechando el modo thinking del modelo base.
+- Asistencia en tareas de visión por computador con explicación: descripción de escenas, lectura de gráficos o interpretación de capturas de pantalla con justificación del razonamiento.
+- Prototipado de pipelines image-text-to-text: al ser un checkpoint fusionado, se puede cargar directamente con `transformers` sin gestionar adaptadores, lo que acelera experimentos.
+- Evaluación de ajustes por RL: útil como referencia para comparar el efecto de GRPO sobre el modelo base en tareas de razonamiento visual.
+- Generación de respuestas a preguntas sobre imágenes en entornos de investigación: con validación manual, dado que no hay benchmarks publicados.
+- Base para nuevos ajustes: al ser un modelo completo, puede servir como punto de partida para fine-tuning adicional con PEFT o RL, aunque sin garantías de calidad.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 8,9 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda 12-16 GB para contexto moderado.
-- En cuantización de 8 bits: en torno a 5 GB de pesos; en 4 bits, en torno a 2,5-3 GB (estimación, no confirmada por el autor).
-- GPU recomendadas: A100 40/80 GB, H100 para despliegue de producción; RTX 4090 (24 GB) y RTX 3090 (24 GB) para inferencia en bf16 con holgura.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 en bf16; en RTX 4070 Ti (12 GB) o RTX 3060 (12 GB) probablemente requiera cuantización.
-- Opciones de despliegue: transformers (librería declarada), vLLM y TGI para serving; llama.cpp/Ollama solo si se generan GGUF (no publicados en el repo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bf16: aproximadamente 9 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 12 y 16 GB para contexto moderado.
+- VRAM estimada en cuantización de 8 bits: alrededor de 5-6 GB de pesos; en 4 bits, alrededor de 3 GB.
+- GPU recomendadas: A100 40 GB o H100 para despliegue en bf16 con contexto largo; RTX 4090 (24 GB) para bf16 con contexto moderado; RTX 3090/4080 (16-24 GB) para cuantización de 8 bits.
+- Cabe en GPU de consumo: sí, en GPUs de 16 GB o más con cuantización de 8 bits, y en GPUs de 8-12 GB con cuantización de 4 bits, siempre que se gestione el encoder visual.
+- Opciones de despliegue: `transformers` (formato nativo), vLLM si soporta la arquitectura `qwen3_vl`, llama.cpp/Ollama solo si existe conversión GGUF del modelo base compatible (no documentada para este ajuste), TGI con soporte multimodal.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
-|---|---|---|---|---|---|
-| grpo-posterior-pool-run-qwen3-vl-4b-thinking | 4,4B | no disponible | imagen-texto | no disponible | Ajuste RLVB/GRPO sobre Qwen3-VL-4B-Thinking |
-| Qwen/Qwen3-VL-4B-Thinking (base) | ~4B | no disponible | imagen-texto | no disponible | Modelo original sin ajuste; referencia directa |
-| Qwen2.5-VL-3B / 7B | 3B / 7B | no disponible | imagen-texto | Apache 2.0 (versiones previas) | Alternativas de la familia Qwen VL de tamaño similar |
-| SmolVLM2 | 2,2B | no disponible | imagen-texto | Apache 2.0 | Alternativa ligera para despliegue en consumo |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| richmondsin/grpo-posterior-pool-run-qwen3-vl-4b-thinking | 4.437.815.808 | no disponible | no disponible | Hugging Face, 102 descargas |
+| Qwen/Qwen3-VL-4B-Thinking (base) | ~4B | no disponible en esta ficha | licencia del modelo base (no verificada aquí) | Hugging Face, oficial |
+| Qwen2.5-VL-3B / 7B | 3B / 7B | 32k en algunas variantes | Apache 2.0 en variantes abiertas | Hugging Face, oficial |
+| InternVL2.5-4B | ~4B | 32k en algunas variantes | MIT en variantes abiertas | Hugging Face, oficial |
 
-La comparación cuantitativa de rendimiento no está disponible porque el autor no publica benchmarks en la información proporcionada.
+La comparación directa con el modelo base es la más relevante: este ajuste no documenta mejoras medibles, por lo que no puede afirmarse que supere al Qwen3-VL-4B-Thinking original en ninguna tarea.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar el uso comercial; hay que consultar la licencia del modelo base Qwen3-VL-4B-Thinking y del adaptador antes de desplegar.
-- Al ser un merge en bf16, las salidas pueden diferir ligeramente de las del base más el adaptador en tiempo de ejecución (advertencia del propio autor).
-- Riesgo de alucinación inherente a los modelos de razonamiento visual; el ajuste RLVB reduce la incoherencia creencia-respuesta, pero no la elimina.
-- Idiomas soportados no documentados; el comportamiento multilingüe depende del base y no está verificado.
-- Contexto máximo no documentado en el repo; conviene consultar la configuración del modelo base.
-- Modelo de investigación con 83 descargas y 2 likes: poca validación comunitaria; no recomendado como dependencia crítica de producción sin evaluación propia.
-- No se documentan sesgos específicos; al heredar el base, arrastra los sesgos de sus datos de entrenamiento.
-- El tag "posterior-learning" y el pipeline RLVB son específicos del paper; su reproducibilidad fuera del entorno del autor no está garantizada.
+- Ausencia total de model card descriptiva: no hay información sobre datos de entrenamiento, objetivos de RL ni evaluación.
+- Licencia no declarada: no puede asumirse uso comercial permitido; hay que contactar con el autor o consultar la licencia del modelo base.
+- Riesgo de olvido catastrófico: el ajuste con GRPO sobre un modelo de 4B puede degradar capacidades del base no incluidas en la función de recompensa.
+- Riesgo de alucinación: inherente a los modelos generativos y no evaluado en este ajuste.
+- Idiomas soportados no documentados: el ajuste puede haber reducido el multilingüismo del base.
+- Sesgos: no evaluados; se heredan los del modelo base y los de los datos de RL no documentados.
+- Reproducibilidad limitada: el autor publica el hash del adaptador y la regla de fusión, pero no el adaptador en sí ni los datos de entrenamiento.
+- Para producción: requiere validación empírica propia, incluyendo pruebas de regresión frente al modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/richmondsin/grpo-posterior-pool-run-qwen3-vl-4b-thinking
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Thinking
-- Paper (arXiv:2611.32884): https://arxiv.org/abs/2611.32884
-- Página del proyecto RLVB: https://declare-lab.github.io/RLVB/

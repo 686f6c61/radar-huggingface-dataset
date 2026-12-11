@@ -2,98 +2,86 @@
 
 ## Resumen
 
-`Ali-Mhrez/Qwen3-4B-Instruct-2507-SD-UnifiedFC-2048-43-v2` es un ajuste fino supervisado (SFT) del modelo `unsloth/Qwen3-4B-Instruct-2507`, publicado por el usuario Ali-Mhrez en Hugging Face. El entrenamiento se ha realizado con TRL 0.24.0 sobre la infraestructura de Unsloth, y el repositorio se distribuye en formato safetensors con la librería `transformers`. Se trata, por tanto, de un derivado de un modelo denso de unos 4.000 millones de parámetros, no de un modelo nuevo entrenado desde cero.
+Qwen3-4B-Instruct-2507-SD-UnifiedFC-2048-43-v2 es un ajuste fino supervisado (SFT) del modelo Qwen3-4B-Instruct-2507, publicado por el usuario Ali-Mhrez en Hugging Face. El modelo base es la variante instruct de la familia Qwen3, desarrollada por Alibaba Qwen, con 4 mil millones de parametros y una ventana de contexto nativa de 262 144 tokens en su version original. Este ajuste concreto se ha entrenado con TRL 0.24.0 y la libreria Unsloth, segun los metadatos del repositorio y el nombre del checkpoint, que sugiere un entrenamiento orientado a function calling unificado con ventana de 2048 tokens.
 
-La relevancia de esta ficha es limitada y conviene ser explícito: el repositorio no incluye model card sustantiva (la sección de procedimiento de entrenamiento está vacía), no declara licencia efectiva, no documenta idiomas, dataset, hiperparámetros ni resultados de evaluación, y acumula 0 descargas y 0 likes en el momento de la consulta. El nombre del modelo sugiere una especialización en *function calling* unificado y una ventana de 2.048 tokens (`UnifiedFC-2048`), pero esa interpretación no está confirmada en ninguna parte de la documentación publicada.
+El interes del modelo radica en su tamano reducido (2 GB en safetensors, compatible con GPU de consumo) y en su especializacion declarada en el nombre del checkpoint: "UnifiedFC" apunta a un entrenamiento de function calling unificado, y "2048" a la longitud de contexto usada durante el ajuste. Esto lo hace candidato para pipelines de agentes ligeros y automatizacion de llamadas a herramientas en entornos con recursos limitados.
 
-En la práctica, debe tratarse como un experimento de ajuste fino reproducible más que como un modelo listo para producción: su interés está en el pipeline (Unsloth + TRL + SFT sobre Qwen3-4B-Instruct-2507) y en la posibilidad de inspeccionar los pesos, no en un rendimiento diferencial demostrado frente al modelo base.
+No obstante, la model card es extremadamente escasa: no documenta el dataset de entrenamiento, no incluye resultados de evaluacion, no especifica la licencia (el campo `licence: license` es un placeholder sin contenido) y no detalla la composicion del SFT. Cualquier evaluacion en produccion debe partir de una validacion propia, ya que no hay evidencia publicada del rendimiento del ajuste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso decoder-only, heredada del modelo base Qwen3-4B-Instruct-2507; la model card de este repositorio no detalla la arquitectura |
-| Parametros totales | ~4.000 millones (heredado del modelo base; no documentado en este repositorio) |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | 262.144 tokens en el modelo base; no se documenta la ventana efectiva tras el ajuste (el sufijo "2048" del nombre no está explicado) |
-| Tipos de cuantizacion | no disponible; solo se publican pesos en safetensors, sin GGUF, AWQ ni GPTQ |
-| Idiomas soportados | no disponible en la model card; el modelo base declara soporte multilingue amplio (119 idiomas) |
-| Licencia | no disponible; el README incluye `licence: license` como marcador sin contenido. El modelo base es Apache 2.0 |
-| Formato de pesos | safetensors (libreria `transformers`, tag `endpoints_compatible`) |
-
-Notas de metadatos: el repositorio ocupa 0,2 GB, un tamano muy inferior a los ~8 GB que requerirían los pesos completos de un modelo de 4B en bfloat16. Esto es compatible con un adaptador LoRA, con pesos parciales o con un empaquetado comprimido, pero la model card no lo aclara, por lo que debe verificarse antes de cualquier despliegue.
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507) |
+| Parametros totales | 4 000 millones (aprox., segun modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 tokens en entrenamiento (ventana del ajuste); contexto nativo del base no confirmado en esta ficha |
+| Tipos de cuantizacion | no disponible en el repo (solo safetensors en BF16/FP16); cuantizaciones GGUF/AWQ no publicadas |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (campo `licence` sin contenido en la model card) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base: un transformer denso decoder-only de la familia Qwen3, en su variante "Instruct-2507" (modo no thinking). Este repositorio no aporta cambios arquitectónicos: es un ajuste fino mediante SFT con TRL 0.24.0, gestionado con Unsloth, tal y como indican los tags `sft`, `trl` y `unsloth` y el campo `generated_from_trainer`.
+El modelo hereda la arquitectura del Qwen3-4B-Instruct-2507, un transformer decoder-only denso de 4 mil millones de parametros. El ajuste se ha realizado mediante SFT (supervised fine-tuning) con TRL 0.24.0, Transformers 5.16.1, PyTorch 2.11.0+cu128, Datasets 4.3.0 y Tokenizers 0.23.1. El nombre del checkpoint ("SD-UnifiedFC-2048-43-v2") sugiere un entrenamiento de function calling unificado sobre un dataset propio, con ventana de 2048 tokens y posiblemente 43 tareas o iteraciones (el numero no esta documentado). El tag `unsloth` indica que se uso esa libreria para el entrenamiento eficiente en memoria.
 
-No se documenta nada más sobre el entrenamiento: la sección "Training procedure" de la model card está vacía, de modo que se desconocen el número de tokens, la composición del dataset, la longitud máxima de secuencia, la tasa de aprendizaje, el número de épocas, si se aplicó RLHF/DPO adicional o si el ajuste se hizo sobre todos los parámetros o sobre adaptadores. Las versiones de framework declaradas son TRL 0.24.0, Transformers 5.16.1, PyTorch 2.11.0+cu128, Datasets 4.3.0 y Tokenizers 0.23.1. Las fechas del repositorio (creado y actualizado el 2026-10-28) resultan anómalas respecto al resto de metadatos y conviene no tomarlas como referencia temporal fiable.
+No se especifica el numero de tokens de entrenamiento, la composicion del dataset, si hubo RLHF/DPO posterior, ni si se aplicaron tecnicas como decodificacion especulativa o atencion lineal. La model card solo declara el procedimiento SFT y las versiones del framework, sin hiperparametros ni curvas de perdida publicadas.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del modelo base Qwen3-4B-Instruct-2507.
-- Razonamiento y conocimiento general en el rango propio de un modelo de 4B parámetros (sin evaluación publicada en este repositorio).
-- Generación de código y matemáticas: capacidad presumible por herencia del modelo base, no verificada en este ajuste.
-- Posible soporte de *function calling* / *tool calling*: el sufijo `UnifiedFC` del nombre lo sugiere, pero no hay documentación, ejemplos ni evaluación que lo confirme.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingües: no documentadas para este ajuste; el modelo base declara 119 idiomas.
-- Modo thinking explícito: no disponible (el modelo base es la variante Instruct no thinking).
-- Visión y audio: no disponibles (modelo puramente textual).
+- Generacion de texto conversacional multi-turno, heredada del modelo base instruct.
+- Razonamiento y respuesta a instrucciones en formato chat (el ejemplo de la model card usa `pipeline("text-generation")` con mensajes de rol `user`).
+- Function calling / tool calling: el nombre del checkpoint ("UnifiedFC") indica especializacion en llamadas a funciones, aunque no se documenta el esquema exacto ni el formato esperado.
+- Razonamiento multi-paso y uso como agente: plausible por herencia del base, pero no validado en la model card.
+- Capacidades multilingues: no documentadas; el modelo base Qwen3 soporta multiples idiomas, pero el ajuste no declara idiomas.
+- Modo thinking: el modelo base Qwen3-Instruct-2507 no usa etiquetas think de forma nativa (la variante 2507 elimino el modo thinking hibrido), pero no se confirma en esta ficha.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en local: al partir de un modelo de 4B, se puede ejecutar en una única GPU de consumo y permite iterar sobre prompts y plantillas de chat sin coste de API.
-- Experimentación con *function calling*: si el ajuste `UnifiedFC` confirma su orientación a llamadas a herramientas, serviría como banco de pruebas para pipelines de agentes; requiere validación previa contra el modelo base para comprobar que no hay regresión.
-- Base para un segundo ajuste fino de dominio: al ser un derivado de Qwen3-4B-Instruct-2507 con licencia base Apache 2.0, es un punto de partida razonable para SFT sobre datos propios (soporte, legal, salud administrativa) con Unsloth y TRL.
-- Extracción de información y clasificación de textos: tareas de resumen, etiquetado y parsing de documentos donde un modelo de 4B ofrece latencia baja y coste contenido.
-- Generación de código asistida en entornos con requisitos de privacidad: despliegue on-premise para autocompletado o explicación de fragmentos, siempre que se valide la calidad frente al modelo original.
-- RAG de documentación interna: combinado con un índice vectorial, para responder preguntas sobre manuales o bases de conocimiento, con la ventana de contexto del modelo base como límite superior.
-- Educación e investigación sobre ajuste fino: el repositorio documenta versiones de framework y método (SFT con TRL), lo que lo hace útil como caso de estudio de pipelines de entrenamiento reproducibles.
+- Agentes de function calling en produccion: el checkpoint esta entrenado especificamente para llamadas a herramientas ("UnifiedFC"), por lo que encaja en pipelines donde el modelo debe decidir que funcion invocar y con que argumentos, con un coste de inferencia bajo (4B parametros).
+- Automatizacion de soporte tecnico: conversaciones multi-turno con contexto de hasta 2048 tokens, suficiente para historiales de ticket y documentacion de referencia corta.
+- Extraccion estructurada de datos: generar JSON con campos definidos a partir de texto libre, aprovechando el ajuste en tool calling para forzar esquemas.
+- Enrutamiento de consultas en sistemas RAG: clasificar la intencion del usuario y decidir que retriever o API invocar, con latencia baja en GPU de consumo.
+- Prototipado rapido de asistentes: al ocupar 2 GB en safetensors, se puede desplegar en una RTX 3060/4060 Ti o incluso en CPU con cuantizacion (aunque no se publican GGUF), lo que facilita entornos de desarrollo.
+- Evaluacion de pipelines de agentes: servir como modelo "pequeno" de referencia para comparar coste/calidad frente a modelos mayores en tareas de tool calling.
+- Generacion de codigo asistida: el base Qwen3-4B tiene capacidad de codigo decente; el ajuste podria usarse para autocompletar llamadas a APIs internas, aunque no hay benchmarks que lo confirmen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye ninguna tabla de evaluación (MMLU, HumanEval, GSM8K, IFEval ni similares), y tampoco se han encontrado referencias externas al modelo en la búsqueda web realizada. Cualquier cifra atribuida a este ajuste sería una invención; para estimar su calidad habría que evaluarlo contra `unsloth/Qwen3-4B-Instruct-2507` con un harness propio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de 4B denso, cálculos aproximados): ~8-9 GB en bfloat16 (solo pesos) más KV cache; ~4-5 GB en int8; ~2,5-3 GB en cuantización de 4 bits.
-- GPU recomendadas: A100 40 GB, H100, L40S o A10G para servicio concurrente con contexto largo; RTX 4090 / 3090 (24 GB) para inferencia en bf16 con margen.
-- GPU de consumo: sí, cabe en RTX 4060 Ti 16 GB, RTX 4070 12 GB y RTX 3060 12 GB en cuantización de 8 o 4 bits; en 6-8 GB solo con cuantización agresiva y contextos cortos.
-- Opciones de despliegue: vLLM o TGI para servir en bf16 con batching continuo; llama.cpp/Ollama si se genera un GGUF a partir de los pesos (no publicado); `transformers` + `pipeline` para pruebas, tal y como muestra la model card; compatible con Hugging Face Inference Endpoints según el tag `endpoints_compatible`.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas y el tamano real del artefacto (0,2 GB) impide estimarlas con fiabilidad hasta confirmar si son pesos completos o adaptadores.
-- Advertencia: antes de planificar hardware hay que verificar el contenido del repositorio; si se trata de un adaptador LoRA, será necesario cargar también el modelo base y la VRAM total será la suma de ambos.
+- VRAM estimada: ~8 GB en BF16/FP16 (4B parametros x 2 bytes + overhead de KV cache y activaciones); ~4-5 GB en cuantizacion 8-bit; ~2.5-3 GB en 4-bit (si se generan cuantizaciones, no publicadas).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 40 GB, H100 para despliegues concurrentes.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB o superiores en BF16; en 8 GB con cuantizacion.
+- Opciones de despliegue: transformers (pipeline nativo), vLLM, TGI, llama.cpp/Ollama solo si se generan GGUF (no publicados), Unsloth para fine-tuning adicional.
+- Latencia y throughput: no disponibles; estimables en decenas de tokens/s en RTX 4090 en BF16, pero sin datos publicados.
 
 ## Comparativa con modelos similares
 
-Los datos de las alternativas provienen de sus fichas públicas y deben verificarse en el momento de la evaluación; los de este repositorio son, en varios campos, no disponibles.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Ali-Mhrez/Qwen3-4B-Instruct-2507-SD-UnifiedFC-2048-43-v2 | ~4B (heredado) | no disponible (base: 262.144) | no disponible | Hugging Face, 0 descargas | Ajuste SFT sin evaluación publicada |
-| unsloth/Qwen3-4B-Instruct-2507 | ~4B | 262.144 | Apache 2.0 | Hugging Face, muy difundido | Modelo base; incluye cuantizaciones dinámicas 4-bit |
-| Qwen/Qwen3-4B-Instruct-2507 | ~4B | 262.144 | Apache 2.0 | Hugging Face y ModelScope | Referencia oficial de la familia |
-| Llama-3.2-3B-Instruct | ~3B | 128.000 | Licencia de comunidad Llama 3.2 | Hugging Face | Alternativa de tamano similar con licencia con cláusulas de uso aceptable |
-| Gemma-3-4B-IT | ~4B | 128.000 | Licencia Gemma | Hugging Face | Alternativa multimodal de Google con términos de uso propios |
-
-Frente a cualquiera de ellas, este ajuste no aporta métricas que justifiquen preferirlo; su elección solo tiene sentido si se valida empíricamente la especialización que sugiere el nombre.
+| Qwen3-4B-Instruct-2507-SD-UnifiedFC-2048-43-v2 | 4B | 2048 (entrenamiento) | no disponible | Hugging Face | Ajuste SFT de autor individual, sin benchmarks |
+| Qwen3-4B-Instruct-2507 (base) | 4B | 262 144 nativo | Apache 2.0 (segun Qwen) | Hugging Face, Ollama, vLLM | Modelo oficial con evaluaciones publicadas |
+| Llama 3.2 3B Instruct | 3B | 131 072 | Llama 3.2 Community License | Hugging Face, Ollama | Alternativa de Meta con tool calling nativo |
+| Phi-4-mini-instruct | 3.8B | 131 072 | MIT | Hugging Face | Buen rendimiento en razonamiento y codigo para su tamano |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluación: no hay benchmarks, ni comparación con el modelo base, ni pruebas de regresión que descarten degradación por sobreajuste al dataset de SFT.
-- Licencia no resuelta: el campo `licence: license` no es una licencia válida. Aunque el modelo base es Apache 2.0, la ausencia de términos explícitos en este repositorio genera incertidumbre para uso comercial; conviene contactar con el autor o asumir la licencia del base con cautela.
-- Documentación insuficiente: sin dataset, hiperparámetros ni descripción del objetivo, es imposible auditar qué comportamiento se ha reforzado ni qué sesgos se han podido introducir.
-- Riesgo de alucinación: inherente a un modelo de 4B, y potencialmente mayor si el SFT se hizo sobre un dataset reducido y poco diverso.
-- Ambigüedad del artefacto: 0,2 GB es inconsistente con pesos completos en bf16; si son adaptadores, el despliegue directo con `transformers` puede fallar o requerir el modelo base.
-- Cobertura idiomática incierta: no se declara ningún idioma; el ajuste puede haber reducido el multilingüismo del base si el dataset era monolingüe.
-- Ventana de contexto efectiva desconocida: el modelo base soporta 262.144 tokens, pero el ajuste podría haberse hecho con secuencias mucho más cortas y degradar en contextos largos.
-- Repositorio sin tracción: 0 descargas y 0 likes implican ausencia de validación por terceros y de informes de errores.
-- Fechas de creación anómalas en los metadatos, lo que dificulta trazar la procedencia y la vigencia del ajuste.
+- La model card no documenta dataset, hiperparametros ni evaluacion: no hay evidencia publicada de que el ajuste mejore al base en tool calling.
+- Licencia no especificada de forma efectiva: el campo `licence: license` es un placeholder; el uso comercial es incierto y requiere contactar con el autor o asumir la licencia del base (Apache 2.0) con cautela.
+- Riesgo de alucinacion: inherente a modelos de 4B; mayor en tareas de razonamiento complejo y en llamadas a funciones con esquemas estrictos.
+- Ventana de contexto de 2048 tokens en entrenamiento: puede degradar el rendimiento en conversaciones o documentos mas largos aunque el base soporte mas.
+- Idiomas no declarados: el ajuste podria haber reducido el multilingueismo del base si el dataset era monolingue.
+- Sin cuantizaciones publicadas (GGUF, AWQ, GPTQ): el despliegue en CPU o GPU de baja VRAM requiere conversion manual.
+- Repositorio con 0 descargas y 0 likes: sin validacion de la comunidad; tratar como experimento, no como modelo listo para produccion.
+- Fecha de creacion en 2026 y actualizacion en 2026: verificar integridad y reproducibilidad del checkpoint antes de usarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ali-Mhrez/Qwen3-4B-Instruct-2507-SD-UnifiedFC-2048-43-v2
-- Modelo base (Unsloth): https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507
-- Repositorio de TRL: https://github.com/huggingface/trl
-- Repositorio de Unsloth: no disponible en la información proporcionada
-- Paper, blog o demo del ajuste: no disponible
-- Búsqueda web: no se han encontrado referencias a este modelo; los resultados devueltos (AliExpress, Alibaba, artículo de Wikipedia sobre Ali ibn Abi Talib) no guardan relación con el modelo y se descartan.
+- Modelo base: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507
+- TRL (framework de entrenamiento): https://github.com/huggingface/trl
+- Unsloth: https://github.com/unslothai/unsloth

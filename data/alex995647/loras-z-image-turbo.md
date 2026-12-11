@@ -2,46 +2,51 @@
 
 ## Resumen
 
-El repositorio `Alex995647/loras-z-image-turbo` es un espejo de archivo que recopila 150 LoRAs (Low-Rank Adaptation) entrenados por terceros para el modelo de generación de imágenes Tongyi-MAI/Z-Image-Turbo. El autor, Alex995647, ha reunido estos adaptadores desde CivitAI y el Hugging Face Hub, organizándolos en carpetas individuales que incluyen los pesos, un archivo `info.txt` con palabras de activación, ajustes, pros y contras y notas de encadenamiento, un `metadata.json` y una carpeta con imágenes de ejemplo. El repositorio ocupa 30.2 GB y está etiquetado como librería `diffusers`.
+`Alex995647/loras-z-image-turbo` no es un modelo generativo en sentido estricto, sino un repositorio espejo (mirror) de 198 adaptadores LoRA para el modelo de difusion de imagenes Z-Image-Turbo, desarrollado por Tongyi-MAI (Alibaba). El autor del repositorio, Alex995647, recopila pesos entrenados por terceros (85 autores distintos) a partir de CivitAI y del Hugging Face Hub, y los archiva junto con metadatos, palabras de activacion e imagenes de ejemplo. El objetivo es preservar y facilitar el acceso a una coleccion amplia de estilos y correctores que de otro modo quedarian dispersos entre plataformas.
 
-La relevancia de este repositorio radica en que centraliza un gran número de LoRAs preentrenados para Z-Image-Turbo, un modelo base de difusión que destaca por su calidad fotorrealista y su capacidad de renderizar texto bilingüe en chino e inglés. Al ser un mirror, no aporta un modelo nuevo, pero facilita el acceso a un ecosistema de adaptadores que amplían las capacidades del modelo base en áreas como fotorrealismo, estilos artísticos, corrección de anatomía y diseño de personajes.
+El repositorio ocupa 58,7 GB y contiene adaptadores de muy distinto tamano (desde 20 MB hasta 1452 MB), orientados a estilos visuales, fotorrealismo, correccion de anatomia, diseno de personajes y reduccion de pasos de muestreo. La relevancia actual radica en que Z-Image-Turbo es un modelo de difusion reciente con soporte en la libreria `diffusers`, y esta coleccion ofrece un punto de partida curado para experimentar con personalizacion sin tener que rastrear cada LoRA por separado.
+
+Es importante subrayar que el autor no ha entrenado ninguno de los adaptadores: se trata de un trabajo de archivo. La licencia del repositorio no esta declarada y las condiciones de cada LoRA dependen de su publicacion original, por lo que el uso comercial requiere verificacion individual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (Low-Rank Adaptation) sobre Z-Image-Turbo, modelo de difusion de imagenes |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
+| Arquitectura | no disponible (adaptadores LoRA sobre el modelo base de difusion Z-Image-Turbo) |
+| Parametros totales | no disponible (depende de cada LoRA; tamanos de archivo entre 20 MB y 1452 MB) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de generacion de imagenes) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo base Z-Image-Turbo soporta chino e ingles) |
-| Licencia | no disponible (las licencias de cada LoRA varian; consultar info.txt) |
-| Formato de pesos | no disponible (repositorio diffusers) |
+| Idiomas soportados | no disponible (los prompts del modelo base no estan documentados en esta ficha) |
+| Licencia | no disponible (cada LoRA conserva la licencia de su publicacion original) |
+| Formato de pesos | safetensors (formato habitual en `diffusers` para LoRA; no confirmado explicitamente en la model card) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenado desde cero, sino un conjunto de adaptadores LoRA. Los LoRAs fueron entrenados por 64 autores distintos, cada uno con sus propias metodologías y conjuntos de datos. El modelo base sobre el que se aplican es Z-Image-Turbo, desarrollado por Tongyi-MAI, que utiliza una arquitectura de difusión con un mecanismo de "Prompt Enhancer" para mejorar la comprensión de las instrucciones y generar imágenes con razonamiento. No se proporciona información sobre los datos de entrenamiento específicos de cada LoRA ni sobre el proceso de entrenamiento del modelo base.
+El repositorio no entrena ningun modelo: agrega 198 adaptadores LoRA compatibles con Z-Image-Turbo, un modelo base de difusion de Tongyi-MAI. Cada carpeta contiene los pesos del adaptador, un archivo `info.txt` con palabras de activacion, ajustes recomendados, ventajas e inconvenientes y notas de encadenamiento, un `metadata.json` y una carpeta `example_images/`. Ademas, el repositorio incluye `CATALOG.md` como indice y `REFERENCE.txt` que describe como se relacionan los modos y checkpoints del modelo base.
 
-La innovación técnica del repositorio es su organización: cada LoRA incluye un archivo `info.txt` con metadatos detallados (palabras de activación, configuración recomendada, ventajas e inconvenientes, y notas sobre cómo encadenar varios LoRAs), además de un `CATALOG.md` que indexa todos los adaptadores y un `REFERENCE.txt` que documenta la relación entre los modos y checkpoints del modelo base.
+Los LoRA provienen de 85 autores distintos y cubren categorias como estilo visual, fotorrealismo, correccion de detalle y anatomia, personajes y sujetos, y reduccion de pasos. Los tamanos varian entre 20 MB (adaptadores ligeros como el slider de muslos o el estilo de tinta de zyd232) y 1452 MB (el LoRA de realismo Famegrid). No se documentan en la informacion disponible los datos de entrenamiento, el numero de pasos ni las tecnicas de ajuste empleadas por cada autor.
 
 ## Capacidades
 
-- Los LoRAs cubren categorías como fotorrealismo, estilos visuales, corrección de anatomía (manos, pies, rostro) y personajes específicos.
-- Incluyen adaptadores para estilos concretos, como Disney, anime cyberpunk, cine de fantasía de los años 80, fotografía amateur y cinematografía.
-- El modelo base Z-Image-Turbo ofrece generación de imágenes fotorrealistas, renderizado preciso de texto en chino e inglés, y un "Prompt Enhancer" con capacidades de razonamiento.
-- Algunos LoRAs están diseñados para tareas específicas, como hojas de diseño de personajes con paleta de colores y tres perspectivas, o generación de logotipos.
-- La documentación de cada LoRA incluye notas sobre cómo combinar adaptadores entre sí para lograr efectos compuestos.
+- Personalizacion de la generacion de imagenes del modelo base Z-Image-Turbo mediante adaptadores de bajo rango.
+- Aplicacion de estilos visuales concretos: anime, comic, ilustracion, tinta, ciencia ficcion retro, cyberpunk.
+- Fotorrealismo y mejora de piel y rostros (por ejemplo, Lenovo UltraReal, Realistic Skin & Face, Portrait Engine).
+- Correccion de detalle y anatomia (Velvet's Mythic Fantasy Styles, Hyperdetailed Colored Pencil).
+- Diseno de personajes con hojas de tres perspectivas y paleta de colores.
+- Reduccion de pasos de muestreo (Eye detail LoRA, categorizado como speed/step-reduction).
+- Encadenamiento de varios LoRA, con notas especificas en cada `info.txt`.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, al no tratarse de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Generación de retratos fotorrealistas: usar LoRAs como `Lenovo UltraReal` o `NiceGirls UltraReal` para producir imágenes con texturas de piel realistas y calidad fotográfica.
-- Corrección de anatomía en generaciones: aplicar `Detailed Perfection style` o `Hands XL + SD 1.5 + F1D + Pony + Illustrious + zit + ZIB` para mejorar manos, pies y rostros en imágenes generadas con Z-Image-Turbo.
-- Creación de ilustraciones con estilos artísticos definidos: cargar `Definitive Disney Studios` o `Cyberpunk Anime Style` para obtener resultados coherentes con una estética concreta en proyectos de diseño o concept art.
-- Diseño de personajes para videojuegos o animación: utilizar `Character Design Sheet (HELPER)` para generar hojas de referencia con tres perspectivas y paleta de colores, acelerando el trabajo de preproducción.
-- Simulación de fotografía amateur: emplear `Amateur Photography` para crear imágenes que parezcan tomadas con cámaras domésticas, útil en campañas publicitarias o redes sociales.
-- Producción de escenas cinematográficas: combinar `Cinematic Shot` y `80s Fantasy Movie` para generar fotogramas con iluminación y atmósfera de película, aplicables en storyboards o moodboards.
-- Generación de logotipos: usar `Logo.Redmond - Logo Lora` para producir propuestas de logotipos con un estilo determinado, aprovechando la capacidad del modelo base para renderizar texto.
+- Exploracion de estilos artisticos: cargar un LoRA de estilo (anime, comic, tinta) sobre Z-Image-Turbo para generar lotes de imagenes con una estetica coherente, usando las palabras de activacion documentadas en `info.txt`.
+- Generacion de retratos fotorrealistas: combinar adaptadores de piel y rostro (Realistic Skin & Face, Portrait Engine) para producir imagenes de alta fidelidad en flujos de trabajo de estudio o marketing.
+- Creacion de hojas de personaje: emplear el LoRA de diseno de personajes con tres perspectivas y paleta para preproduccion de videojuegos o animacion.
+- Correccion de anatomia en pipelines existentes: aplicar adaptadores de detalle para reducir artefactos en manos y rostros antes de la entrega final.
+- Prototipado rapido con menos pasos: usar los LoRA de reduccion de pasos para acelerar iteraciones en entornos con recursos limitados.
+- Archivo y preservacion: el repositorio sirve como referencia para recuperar adaptadores que podrian desaparecer de CivitAI, con metadatos y ejemplos incluidos.
+- Investigacion sobre personalizacion: comparar el efecto de distintos LoRA sobre el mismo modelo base para estudiar transferencia de estilo y sesgos.
 
 ## Benchmarks y rendimiento
 
@@ -49,28 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del modelo base Z-Image-Turbo y del tamaño del LoRA).
-- GPU recomendadas: no disponible.
-- No se especifica si los LoRAs caben en GPUs de consumo; algunos adaptadores superan 1 GB (por ejemplo, `Famegrid` con 1452 MB), lo que puede requerir VRAM adicional.
-- Opciones de despliegue: el repositorio está etiquetado como librería `diffusers`, por lo que se puede integrar en pipelines de Diffusers. No se mencionan soportes para vLLM, llama.cpp u otros frameworks de despliegue.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma especifica; depende del modelo base Z-Image-Turbo y del numero de LoRA cargados simultaneamente.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el modelo base y los adaptadores de mayor tamano (hasta 1452 MB por LoRA) condicionan los requisitos.
+- Opciones de despliegue: la libreria declarada es `diffusers`; no se documentan otras opciones como ComfyUI, Automatic1111 o vLLM.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre otros repositorios de espejo de LoRAs para Z-Image-Turbo ni de datos comparativos con alternativas de la misma categoría.
+| Aspecto | Este repositorio | Colecciones LoRA para Flux | Colecciones LoRA para SDXL |
+|---|---|---|---|
+| Tipo | Mirror de 198 LoRA para Z-Image-Turbo | Adaptadores para Flux | Adaptadores para SDXL |
+| Modelo base | Tongyi-MAI/Z-Image-Turbo | Black Forest Labs Flux | Stability AI SDXL |
+| Licencia | No declarada; varia por LoRA | Varia por autor | Varia por autor |
+| Disponibilidad | Hugging Face, 0 descargas, 11 likes | Amplia en HF y CivitAI | Amplia en HF y CivitAI |
+| Datos de rendimiento | No disponibles | No disponibles en esta ficha | No disponibles en esta ficha |
+
+La comparacion cuantitativa con colecciones equivalentes no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este repositorio es un espejo de archivo; todos los LoRAs fueron entrenados por terceros y no representan trabajo original del autor del repo.
-- Las licencias de cada LoRA varían y algunas pueden restringir el uso comercial. Es obligatorio revisar el `info.txt` de cada adaptador y la licencia del modelo base antes de utilizarlos en producción.
-- El repositorio incluye contenido potencialmente NSFW, como el LoRA `NSFW MASTER`, lo que puede ser inapropiado para ciertos entornos.
-- No se ha realizado ninguna evaluación de sesgos, calidad o seguridad sobre los LoRAs; el riesgo de alucinación o de resultados no deseados depende de cada adaptador.
-- El repositorio no incluye el modelo base Z-Image-Turbo; hay que descargarlo por separado desde Hugging Face.
-- El tamaño del repositorio es de 30.2 GB, lo que puede suponer un consumo significativo de almacenamiento y ancho de banda al clonarlo.
-- No hay garantía de compatibilidad completa entre los LoRAs y versiones futuras o modificadas del modelo base.
+- El repositorio es un archivo, no trabajo original; la calidad y coherencia dependen de cada autor.
+- Las licencias varian por LoRA: algunas permiten redistribucion y otras restringen el uso comercial. Es obligatorio revisar el enlace de origen en cada `info.txt`.
+- La licencia del propio repositorio no esta declarada, lo que genera incertidumbre legal para su redistribucion.
+- El modelo base Z-Image-Turbo tiene su propia licencia, que debe consultarse por separado.
+- No se documentan sesgos especificos, pero los LoRA de retratos y personajes pueden heredar sesgos de sus datasets de entrenamiento.
+- Riesgo de artefactos y sobreajuste al encadenar varios LoRA; las notas de cada `info.txt` advierten sobre compatibilidades.
+- El repositorio tiene 0 descargas y 11 likes, por lo que no hay evidencia de validacion comunitaria a gran escala.
+- No se dispone de informacion sobre idiomas de prompt soportados ni sobre requisitos de hardware verificados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Alex995647/loras-z-image-turbo
-- Modelo base Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Articulo sobre entrenamiento de LoRAs para Z-Image-Turbo: https://civitai.com/articles/23863/z-image-turbo-lora-training-setup-full-precision-adapter-v2-massive-quality-jump
+- Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+- CivitAI (plataforma de origen de la mayoria de LoRA): https://civitai.com
+- Ejemplos de publicaciones originales citadas: https://civitai.com/models/599757, https://civitai.com/models/667086, https://civitai.com/models/1662740, https://civitai.com/models/100435, https://civitai.com/models/124609, https://civitai.com/models/128568, https://civitai.com/models/2088956, https://civitai.com/models/1155749, https://civitai.com/models/938811, https://civitai.com/models/73305, https://civitai.com/models/832858, https://civitai.com/models/830230, https://civitai.com/models/858800, https://civitai.com/models/1426727, https://civitai.com/models/2067704, https://civitai.com/models/912942, https://civitai.com/models/2554616, https://civitai.com/models/1300857, https://civitai.com/models/2168120

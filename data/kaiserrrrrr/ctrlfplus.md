@@ -2,82 +2,89 @@
 
 ## Resumen
 
-ctrlfplus es un modelo publicado en Hugging Face por el usuario Kaiserrrrrr bajo licencia Apache 2.0. La informacion disponible es extremadamente limitada: la model card unicamente declara la licencia y no incluye descripcion, datos de entrenamiento, arquitectura detallada ni casos de uso previstos. Los metadatos de Hugging Face lo etiquetan como `onnx` y `bert`, lo que sugiere que se distribuye en formato ONNX Runtime y que su arquitectura de base es de tipo BERT, probablemente un encoder transformer orientado a tareas de comprension del lenguaje o clasificacion.
+ctrlfplus es un modelo de embeddings de frases derivado de Snowflake/snowflake-arctic-embed-s, publicado por el usuario Kaiserrrrrr en Hugging Face. Se trata de un encoder BERT de 33 millones de parámetros con una dimensión de salida de 384, afinado con MultipleNegativesRankingLoss sobre pares consulta-pasaje y tripletes de NLI, y posteriormente exportado a ONNX con cuantización dinámica de 8 bits. Su propósito declarado es alimentar una función de "Ctrl+F semántico" que se ejecuta íntegramente en el navegador mediante Transformers.js, sin backend.
 
-El repositorio tiene un tamano de 0.0 GB en el momento de la consulta, lo que indica que o bien los pesos no se han subido, o bien el contenido es minimo (por ejemplo, solo archivos de configuracion o un README). El modelo registra 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (2026-12-08), lo que apunta a una publicacion reciente y sin validacion por parte de la comunidad.
+La relevancia del modelo reside en su huella: el archivo ONNX cuantizado ocupa aproximadamente 33 MB, lo que permite descargarlo y ejecutarlo en un cliente web con WebAssembly o WebGPU. Mapea consultas cortas y párrafos de páginas web a un mismo espacio vectorial de 384 dimensiones, de modo que la coincidencia se produce por similitud semántica y no por coincidencia literal de cadenas.
 
-Por tanto, esta ficha debe interpretarse como una evaluacion de los metadatos disponibles y no como una validacion tecnica del modelo. No se recomienda su uso en produccion sin una inspeccion directa del repositorio y una evaluacion empirica previa.
+El modelo está pensado exclusivamente para inglés, trunca entradas por encima de 512 tokens y se distribuye bajo licencia Apache 2.0. No es un modelo generativo: su pipeline es feature-extraction y su única salida son vectores normalizados con pooling CLS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (segun tag de Hugging Face); detalles no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer encoder tipo BERT (hidden_size 384, max_position_embeddings 512) |
+| Parametros totales | 33 millones (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (truncado por la cola) |
+| Tipos de cuantizacion | ONNX con cuantizacion dinamica a 8 bits sin signo (QUInt8) |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (segun tag `onnx`) |
+| Formato de pesos | ONNX (opset 14+), archivo model_quantized.onnx de ~33 MB |
 
 ## Arquitectura y entrenamiento
 
-El unico indicio sobre la arquitectura es el tag `bert` de Hugging Face, que situa al modelo en la familia de encoders transformer bidireccionales derivados de BERT. Este tipo de arquitectura se emplea habitualmente en tareas de comprension del lenguaje: clasificacion de texto, reconocimiento de entidades, respuesta a preguntas extractiva, similitud semantica o reranking. El tag `onnx` sugiere que los pesos, si existen, estan exportados para inferencia con ONNX Runtime, lo que facilitaria su despliegue en entornos de produccion con CPU o GPU sin depender de PyTorch.
+La arquitectura es un encoder BERT con dimensión oculta de 384 y longitud máxima de posición de 512, heredada de Snowflake/snowflake-arctic-embed-s. El pooling es CLS seguido de normalización L2, de modo que los embeddings resultantes son vectores unitarios de 384 dimensiones comparables mediante producto escalar o distancia coseno. La exportación a ONNX con cuantización dinámica de 8 bits reduce el peso a unos 33 MB, lo que hace viable la inferencia en el navegador.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, etc.). Tampoco se documenta si el modelo es un fine-tuning de un checkpoint BERT publico (como `bert-base-multilingual-cased` o `distilbert-base-uncased`) o un entrenamiento desde cero. Todo ello queda como no disponible.
+El ajuste fino empleó MultipleNegativesRankingLoss, una función de pérdida contrastiva que aprovecha los negativos del propio lote, con el objetivo de afinar el emparejamiento asimétrico consulta-pasaje. Se usaron dos conjuntos de datos: sentence-transformers/natural-questions (15.000 pares reales de consulta y pasaje de respuesta, CC BY-SA 3.0) y el subconjunto triplet de sentence-transformers/all-nli (15.000 tripletes ancla-positivo-negativo, con licencia permisiva). No se documentan fases de RLHF ni de DPO, algo esperable en un modelo de embeddings.
 
 ## Capacidades
 
-- Procesamiento de lenguaje natural de tipo encoder: se espera que pueda realizar tareas de clasificacion, extraccion de caracteristicas y similitud semantica, aunque no hay documentacion que lo confirme.
-- Generacion de texto: no confirmada; los modelos BERT estandar no estan disenados para generacion autoregresiva.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el tag de idioma no consta en los metadatos.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Inferencia via ONNX Runtime: probable, dado el tag `onnx`, lo que permitiria despliegue optimizado en CPU.
+- Generación de embeddings de frases y pasajes en un espacio compartido de 384 dimensiones.
+- Búsqueda semántica y recuperación de información (retrieval) consulta-a-pasaje.
+- Distinción de sinónimos, relaciones de implicación (entailment) y negativos difíciles, gracias al entrenamiento con tripletes de NLI.
+- Ejecución en cliente mediante Transformers.js, con ONNX Runtime Web (WASM o WebGPU).
+- Compatible con text-embeddings-inference y con endpoints de Hugging Face, según las etiquetas del repositorio.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio: es un modelo puramente de extracción de características.
+- Capacidad multilingüe: no disponible; solo inglés.
 
 ## Casos de uso
 
-Debido a la ausencia de documentacion, los casos de uso que se enumeran a continuacion son hipoteticos y estan condicionados a que el modelo contenga pesos funcionales y a una evaluacion previa:
-
-- Clasificacion de texto en produccion: si el modelo es un BERT afinado, podria emplearse para categorizar tickets de soporte o correos, siempre que se valide su calidad con un conjunto de test propio.
-- Extraccion de caracteristicas para busqueda semantica: un encoder BERT en formato ONNX puede generar embeddings para un motor de recuperacion, aunque se desconoce la dimension y calidad de los mismos.
-- Reranking en pipelines RAG: si el modelo esta afinado para similitud, podria reordenar candidatos recuperados por un retriever, pero no hay evidencia de que sea ese su proposito.
-- Analisis de sentimiento en resenas: tarea tipica de encoders BERT, sujeta a validacion empirica.
-- Deteccion de entidades nombradas: posible si el checkpoint fue afinado para NER, aunque no se documenta.
-- Despliegue en entornos con recursos limitados: el formato ONNX permitiria ejecucion en CPU o en dispositivos edge, siempre que el tamano del modelo sea el adecuado (dato no disponible).
-
-En todos los casos, la recomendacion es inspeccionar el repositorio, verificar la presencia de pesos y ejecutar una evaluacion propia antes de considerar cualquier uso.
+- Ctrl+F semántico en el navegador: un bookmarklet carga el modelo ONNX de 33 MB y vectoriza los párrafos de la página, permitiendo buscar por significado en lugar de por cadena literal; el tamaño reducido hace viable la descarga y la inferencia en cliente.
+- Búsqueda semántica en documentación técnica: indexar secciones de manuales y recuperar los fragmentos relevantes para una consulta en lenguaje natural, aprovechando el ajuste sobre natural-questions.
+- Deduplicación y agrupación de textos cortos: calcular embeddings de titulares o descripciones y agrupar por similitud coseno para detectar contenido redundante.
+- Clasificación y filtrado por similitud: usar los vectores como características de entrada para un clasificador ligero (por ejemplo, detección de temas o moderación aproximada) sin necesidad de GPU.
+- Recuperación aumentada en aplicaciones edge: construir un índice vectorial local en una extensión de navegador o una app de escritorio con Transformers.js, sin depender de un servicio de embeddings remoto.
+- Enrutamiento de consultas en asistentes: comparar la consulta del usuario con un conjunto de intenciones predefinidas y derivar al flujo adecuado, con latencia baja al ejecutarse en el propio cliente.
+- Búsqueda dentro de aplicaciones de notas o correo: indexar el contenido del usuario localmente y ofrecer búsqueda semántica sin enviar datos a un servidor, lo que ayuda a cumplir requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de recuperación (Recall@k, nDCG, MTEB) ni comparaciones cuantitativas con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del numero de parametros, que no consta.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; si el modelo es un BERT base (~110M parametros), cabria en GPUs de consumo con 4-8 GB de VRAM, pero es una suposicion no verificada.
-- Opciones de despliegue: ONNX Runtime es la opcion mas probable dado el tag `onnx`; vLLM, llama.cpp, Ollama o TGI no estan confirmados y, en el caso de llama.cpp/Ollama, no aplicarian a un encoder BERT estandar.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB; el archivo ONNX cuantizado ocupa unos 33 MB y el modelo base tiene 33 millones de parámetros.
+- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. En servidor, cualquier GPU (T4, A10, A100, H100) sobra para este tamaño.
+- Cabe en cualquier GPU de consumo e incluso en CPU y en el navegador mediante WebAssembly o WebGPU.
+- Opciones de despliegue: Transformers.js (navegador), ONNX Runtime, text-embeddings-inference, y servidores de embeddings compatibles con los endpoints de Hugging Face.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables porque se desconoce el tamano, la tarea y el rendimiento de ctrlfplus. Como referencia generica, un BERT base afinado se compararia con `bert-base-uncased`, `distilbert-base-uncased` o `roberta-base`, pero sin datos de parametros ni benchmarks no es posible establecer una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Dimension de embedding | Licencia | Notas |
+|---|---|---|---|---|---|
+| ctrlfplus | 33 M | 512 | 384 | Apache 2.0 | ONNX QUInt8, orientado a navegador |
+| Snowflake/snowflake-arctic-embed-s (base) | 33 M | 512 | 384 | Apache 2.0 | Modelo original sin cuantizar; referencia de partida |
+| all-MiniLM-L6-v2 | ~22 M | 256 | 384 | Apache 2.0 | Alternativa ligera muy extendida para embeddings en cliente |
+| bge-small-en-v1.5 | ~33 M | 512 | 384 | MIT | Alternativa de tamano similar con buen rendimiento en retrieval en inglés |
+
+Los datos de rendimiento comparado no están disponibles en la información proporcionada; la comparación se limita a parámetros, contexto, dimensión y licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo declara la licencia, sin informacion sobre entrenamiento, datos, sesgos o evaluacion.
-- Repositorio de 0.0 GB: es posible que los pesos no esten subidos o que el contenido sea incompleto; verificar antes de cualquier uso.
-- Sin validacion de la comunidad: 0 descargas y 0 likes en el momento de la consulta.
-- Riesgo de alucinacion y sesgos: no evaluable sin datos de entrenamiento ni pruebas empiricas.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero la licencia no garantiza la calidad ni la legalidad de los datos de entrenamiento subyacentes.
-- Fecha de creacion futura (2026-12-08): los metadatos indican una fecha posterior a la actual, lo que puede reflejar un error de reloj o una publicacion programada; conviene tratarlo con cautela.
-- No recomendado para produccion sin auditoria previa del repositorio y evaluacion empirica.
+- Solo inglés: el entrenamiento y la evaluación se hicieron primarily sobre texto en inglés, por lo que el rendimiento en castellano u otros idiomas no está garantizado.
+- Truncado a 512 tokens: las entradas más largas se cortan por la cola; para artículos largos hay que dividir en párrafos o ventanas deslizantes antes de vectorizar.
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos en la recuperación: la similitud semántica puede devolver pasajes relacionados temáticamente pero no pertinentes.
+- Sesgos: no se documentan análisis de sesgo; al derivar del modelo base y entrenarse con natural-questions y all-nli, puede heredar sesgos de esos corpus.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las licencias de los datasets de entrenamiento (natural-questions es CC BY-SA 3.0, lo que puede imponer obligaciones de atribución o compartir igual sobre datos derivados).
+- El repositorio tiene un tamaño declarado de 0.0 GB y solo 52 descargas, con fecha de creación en 2026; la adopción y el mantenimiento son mínimos, por lo que no hay garantías de soporte.
+- La cuantización a 8 bits puede introducir una pérdida de precisión en los embeddings frente al modelo base; no se documenta la magnitud de esa degradación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Kaiserrrrrr/ctrlfplus
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Kaiserrrrrr/ctrlfplus
+- Modelo base: https://huggingface.co/Snowflake/snowflake-arctic-embed-s
+- Dataset natural-questions: https://huggingface.co/datasets/sentence-transformers/natural-questions
+- Dataset all-nli: https://huggingface.co/datasets/sentence-transformers/all-nli
+- Transformers.js: https://github.com/huggingface/transformers.js
+- Paper de Sentence-BERT (referencia de MultipleNegativesRankingLoss): https://arxiv.org/abs/1908.10084

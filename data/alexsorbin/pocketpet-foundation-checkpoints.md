@@ -2,98 +2,81 @@
 
 ## Resumen
 
-El repositorio `AlexSorbin/pocketpet-foundation-checkpoints` es un conjunto de pesos publicado en Hugging Face por el usuario AlexSorbin. La model card asociada no contiene ninguna descripcion tecnica: se limita a una linea de metadatos con `license: unknown`, sin seccion de uso, sin arquitectura declarada, sin tabla de resultados y sin ejemplos de inferencia. La unica informacion verificable procede de los metadatos del repositorio: 32,4 GB de tamano, pipeline no declarado, idiomas no declarados y licencia desconocida.
+`pocketpet-foundation-checkpoints` es un repositorio de checkpoints publicado por el usuario AlexSorbin en Hugging Face. Por el nombre y el contenido disponible, se trata de un conjunto de pesos de un modelo fundacional (posiblemente orientado a un dominio concreto, "pocketpet"), distribuido como checkpoints intermedios o finales más que como un modelo empaquetado y documentado para uso general. El repositorio ocupa 36,2 GB, lo que sugiere pesos en precisión completa o media para un modelo de varios miles de millones de parámetros, aunque no se especifica la arquitectura ni el número exacto.
 
-El nombre del repositorio sugiere dos cosas sin confirmarlas: por un lado, que podria tratarse de un modelo "foundation" (es decir, una base preentrenada destinada a ajuste posterior); por otro, el termino "pocketpet" apunta a un dominio de aplicacion concreto, probablemente relacionado con mascotas virtuales o agentes de compania. "Checkpoints" en plural indica que el repositorio almacena varios estados de entrenamiento, no un unico artefacto final. Ninguna de estas lecturas esta respaldada por documentacion del autor.
+La información pública es mínima: la model card únicamente declara `license: unknown`, sin descripción, sin idiomas, sin pipeline declarado y sin datos de entrenamiento. No hay descargas ni interacciones registradas, y el autor no ha publicado documentación técnica asociada. El repositorio se creó el 25 de agosto de 2026 y se actualizó por última vez el 20 de septiembre de 2026.
 
-La relevancia actual del repositorio es limitada desde el punto de vista practico: registra 0 descargas y 0 "likes" desde su creacion el 25 de agosto de 2026, con ultima actualizacion el 18 de septiembre de 2026. No hay publicacion, paper, demo ni hilo tecnico asociado localizado en la busqueda web. Sin especificaciones publicadas, no es posible evaluar el modelo ni recomendar su uso en produccion.
+Por tanto, esta ficha se limita a describir lo que puede verificarse y marca explícitamente como "no disponible" todo aquello que la información proporcionada no cubre. No debe interpretarse como una evaluación de calidad del modelo: simplemente no hay datos públicos suficientes para realizarla.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Parametros totales | no disponible (el tamaño del repo, 36,2 GB, es el único indicio) |
 | Parametros activos | no disponible (no se indica si es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | desconocida (`license: unknown` en la model card) |
-| Formato de pesos | no disponible |
-| Tamano del repositorio | 32,4 GB |
-| Pipeline declarado | no disponible |
-| Etiquetas del repositorio | `license:unknown`, `region:us` |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-08-25 |
-| Ultima actualizacion | 2026-09-18 |
-| Autor | AlexSorbin |
+| Licencia | unknown (sin especificar) |
+| Formato de pesos | no disponible (no se confirma safetensors, GGUF ni otros) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura. La model card no especifica si se trata de un transformer decoder-only, un transformer encoder-decoder, una arquitectura de mezcla de expertos (MoE), un modelo de espacio de estados (SSM) o una arquitectura hibrida. Tampoco se documenta el numero de parametros, la dimension del embedding, el numero de capas, el mecanismo de atencion ni la estrategia de tokenizacion.
+No se ha publicado información sobre la arquitectura del modelo: no se indica si es un transformer denso, un modelo de mezcla de expertos, una arquitectura híbrida con atención lineal o un modelo de espacio de estados. Tampoco hay datos sobre el número de parámetros, la longitud de contexto nativa ni las innovaciones técnicas empleadas.
 
-Respecto al entrenamiento, se desconoce por completo el volumen de tokens, la composicion del dataset, el uso de datos sinteticos, la posible aplicacion de RLHF, DPO o cualquier otra tecnica de alineacion, asi como si hubo ajuste por instrucciones o fases de razonamiento extendido. El unico dato estructural disponible es el tamano del repositorio (32,4 GB) y la presencia del termino "checkpoints" en el nombre, lo que indica que contiene varios estados de entrenamiento guardados simultaneamente. A modo de estimacion orientativa, y siempre que los pesos estuvieran almacenados en precision fp16/bf16, 32,4 GB corresponderian aproximadamente a 16 000 millones de parametros; el mismo espacio albergaria unos 8000 millones en fp32 o alrededor de 32 000 millones en una cuantizacion de 8 bits. Estas cifras son deducciones aritmeticas a partir del tamano del repositorio, no datos confirmados por el autor.
+Respecto al entrenamiento, la model card no documenta el volumen de tokens, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni si el modelo ha pasado por fases de instrucción. El único dato objetivo es el tamaño del repositorio (36,2 GB), que es coherente con pesos en fp16/bf16 de un modelo de aproximadamente 18 000 millones de parámetros, o con un modelo menor acompañado de múltiples checkpoints y estados del optimizador. Esta estimación es especulativa y no debe tomarse como un dato confirmado.
 
 ## Capacidades
 
-No se ha publicado ninguna descripcion de capacidades. Las siguientes afirmaciones son incognitas y deben verificarse antes de cualquier uso:
-
-- Generacion de texto: no disponible.
-- Razonamiento y cadenas de pensamiento: no disponible.
-- Generacion de codigo: no disponible.
-- Matematicas: no disponible.
-- Capacidades de vision o audio: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Comportamiento agentico y razonamiento multi-paso: no disponible.
-- Cobertura multilingue: no disponible.
-- Modo "thinking" o razonamiento explicito: no disponible.
-- Ajuste por instrucciones o formato de chat: no disponible.
+- No se documentan capacidades específicas en la información disponible.
+- No se confirma soporte de generación de texto, razonamiento, código o matemáticas.
+- No se confirma soporte de tool calling ni function calling.
+- No se confirma capacidad de agentes o razonamiento multi-paso.
+- No se confirma soporte multilingüe.
+- No se confirma ningún modo especial (thinking mode, visión, audio).
 
 ## Casos de uso
 
-No es posible recomendar aplicaciones concretas sin especificaciones publicadas. Los escenarios siguientes son hipotesis condicionadas a la verificacion previa de arquitectura, licencia y calidad de salida; en ningun caso deben tomarse como casos validados.
+Dado que no se documentan capacidades ni arquitectura, no es posible recomendar casos de uso concretos con garantías. Los siguientes escenarios son únicamente plausibles si el modelo resulta ser un modelo de lenguaje estándar, y requerirían validación previa:
 
-- Ajuste fino sobre dominio propio: si el repositorio contiene pesos base preentrenados, podria servir como punto de partida para un ajuste supervisado en un dominio vertical. Requiere confirmar primero el numero de parametros para dimensionar el coste de GPU.
-- Generacion de dialogue para agentes de compania: el nombre "pocketpet" apunta a este tipo de aplicacion, pero se desconoce si el modelo fue entrenado con datos conversacionales y si mantiene coherencia en dialogos multi-turno.
-- Prototipado interno en investigacion: dado el estado del repositorio, su uso mas realista hoy es la experimentacion controlada en un entorno aislado, con evaluacion manual de salidas.
-- Extraccion de caracteristicas o embeddings: solo viable si el modelo expone estados ocultos accesibles; no hay documentacion al respecto.
-- Despliegue en produccion: descartado en el estado actual, al no existir licencia definida ni garantias de calidad, seguridad o estabilidad.
-- Publicacion de derivados: bloqueada en la practica por la licencia desconocida, que impide determinar si se permite redistribuir pesos o resultados.
+- Evaluación e investigación: cargar los checkpoints en un entorno aislado para inspeccionar la arquitectura real, el tokenizador y el comportamiento del modelo antes de cualquier uso.
+- Fine-tuning experimental: usar los pesos como punto de partida para ajuste supervisado en un dominio específico, siempre que la licencia se aclare antes de cualquier uso comercial.
+- Reproducción de experimentos: si el autor publica posteriormente la configuración de entrenamiento, los checkpoints podrían servir para replicar resultados.
+- Benchmarking interno: medir el rendimiento del modelo en tareas propias para compararlo con alternativas ya validadas en producción.
+- Destilación: emplear el modelo como profesor para generar datos sintéticos hacia modelos más pequeños, sujeto a la licencia.
+- Pruebas de integración de infraestructura: validar pipelines de despliegue (vLLM, TGI) con un modelo de tamaño medio antes de adoptar uno definitivo.
+
+En ningún caso se recomienda su uso en producción sin antes resolver la ambigüedad de la licencia y verificar el comportamiento del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K, MATH, MT-Bench ni ninguna otra evaluacion, y la busqueda web no ha localizado ningun informe tecnico asociado al autor o al repositorio.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. No se conoce el numero de parametros, la precision de los pesos almacenados ni la longitud de contexto, factores que determinan el consumo de memoria.
-- Estimacion a partir del tamano del repositorio: 32,4 GB de pesos implican un minimo de 32,4 GB de VRAM solo para cargar el modelo, sin contar cache KV ni overhead del runtime, si los pesos estan en fp16/bf16. Con cuantizacion de 8 bits el requisito seria aproximadamente la mitad; con 4 bits, en torno a una cuarta parte. Estas cifras son deducciones, no datos confirmados.
-- GPU recomendadas: no disponible. Con la estimacion anterior, una carga en fp16 exigiria GPU de clase A100 40 GB, A100 80 GB, H100 o similares. No hay confirmacion del fabricante ni del autor.
-- Viabilidad en GPU de consumo: incierta. Una RTX 4090 (24 GB) o una RTX 5090 no podrian cargar los pesos completos en fp16 segun la estimacion de tamano; si existieran cuantizaciones de 4 bits, el modelo podria caber en 24 GB, pero el repositorio no documenta formatos GGUF ni cuantizaciones.
-- Opciones de despliegue: no disponible. No se confirma compatibilidad con vLLM, llama.cpp, Ollama, TGI, SGLang ni transformers. La ausencia de formato declarado impide saber si existe un artefacto GGUF o solo safetensors.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible con precisión. Como referencia orientativa, un modelo de ~18 000 millones de parámetros en fp16 requiere del orden de 36 GB de VRAM solo para los pesos; en cuantización de 8 bits bajaría a ~18 GB y en 4 bits a ~9-10 GB, más overhead de contexto y caché KV.
+- GPU recomendadas: no disponibles. Para el escenario anterior, una A100 80 GB o H100 permitirían fp16 sin problemas; una RTX 4090 (24 GB) solo cabría con cuantización de 8 bits o inferior.
+- Compatibilidad con GPU de consumo: no confirmada; dependería del tamaño real y del formato de pesos, que no se especifican.
+- Opciones de despliegue: no disponibles. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ni el formato de pesos necesario para cada uno.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible seleccionar modelos comparables al desconocerse la categoria del modelo (tamano, arquitectura, tarea objetivo y licencia). Sin esos datos, cualquier comparacion con alternativas de la misma franja de parametros o del mismo dominio de aplicacion seria especulativa.
+No disponible. Al no conocerse la arquitectura, el tamaño ni la tarea del modelo, no es posible establecer una comparación fundamentada con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Licencia desconocida: `license: unknown` implica que no se conceden derechos de uso, modificacion ni redistribucion de forma explicita. El uso comercial no esta autorizado de forma clara y representa un riesgo legal directo.
-- Ausencia total de documentacion: sin model card, no hay guia de uso, formato de prompt, plantilla de chat ni advertencias de seguridad.
-- Riesgo de alucinacion: no evaluado. No existen datos sobre tasas de veracidad, calibracion o tendencia a inventar informacion.
-- Sesgos: no evaluados. Se desconoce la composicion del dataset de entrenamiento y, por tanto, los sesgos demograficos, culturales o linguisticos que pueda arrastrar.
-- Limitaciones de contexto e idioma: no disponibles. No se declara ventana de contexto ni idiomas soportados.
-- Procedencia y trazabilidad: el repositorio no esta vinculado a ninguna institucion, paper o demo verificable, y registra 0 descargas. No hay forma de auditar el origen de los datos de entrenamiento ni de confirmar que los pesos correspondan a lo que sugiere el nombre.
-- Riesgo de contenido inapropiado: sin filtros documentados ni evaluaciones de seguridad, no se recomienda exponer el modelo directamente a usuarios finales.
-- Recomendacion operativa: tratar el repositorio como material no evaluado; cualquier uso en produccion exige auditoria previa de licencia, evaluacion de calidad y analisis de seguridad.
+- Licencia `unknown`: no está claro si se permite uso comercial, modificación o redistribución. Esto bloquea de facto cualquier uso en producción.
+- Ausencia total de documentación: no hay model card descriptiva, ni ficha técnica, ni paper asociado.
+- Sin datos de entrenamiento: se desconoce la composición del dataset y, por tanto, los sesgos potenciales y el riesgo de alucinación.
+- Idiomas no declarados: no puede asumirse soporte de castellano ni de ningún otro idioma.
+- Contexto desconocido: no puede planificarse su uso en tareas que requieran ventanas largas.
+- Cero descargas y cero interacciones: no hay evidencia de validación por parte de la comunidad.
+- Riesgo de seguridad: cargar pesos de origen no verificado implica riesgos de código malicioso si se usan con `trust_remote_code`; conviene inspeccionar los ficheros antes de ejecutarlos.
+- El nombre "checkpoints" sugiere que puede tratarse de estados intermedios de entrenamiento, no de un modelo final listo para inferencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AlexSorbin/pocketpet-foundation-checkpoints
-- Paper o informe tecnico: no disponible.
-- Repositorio de codigo: no disponible.
-- Demo o espacio interactivo: no disponible.
-- Blog del autor: no disponible.
-- Nota sobre la busqueda web: las consultas realizadas no devolvieron ningun resultado relacionado con el modelo ni con su autor; los unicos resultados obtenidos fueron paginas generales de redes sociales sin vinculacion con el repositorio.
+- Repositorio en Hugging Face: https://huggingface.co/AlexSorbin/pocketpet-foundation-checkpoints
+- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.

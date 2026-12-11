@@ -2,91 +2,94 @@
 
 ## Resumen
 
-YOLO11-RKNN2 es un repositorio de pesos de la familia YOLO11 exportados y optimizados para su despliegue en aceleradores de inferencia neuronal (NPU) de Rockchip, concretamente en las plataformas RK3576 y RK3588. Lo publica el usuario HanzoHuang en Hugging Face y no es un modelo entrenado desde cero, sino una coleccion de artefactos `.rknn` derivados de los checkpoints originales de YOLO11 y convertidos con RKNN Toolkit2 en su version 2.3.2. El objetivo es permitir que desarrolladores que trabajan con placas Rockchip puedan ejecutar deteccion, segmentacion, pose, OBB y clasificacion sin tener que reproducir el pipeline de conversion por su cuenta.
+YOLO11-RKNN2 es una colección de exportaciones en formato RKNN2 del detector YOLO11 de Ultralytics, compiladas específicamente para los SoC Rockchip RK3576 y RK3588 mediante RKNN Toolkit2 2.3.2. El autor, HanzoHuang, publica los binarios ya convertidos junto con los grafos ONNX intermedios, los scripts de conversión y los metadatos de procedencia, de modo que un desarrollador de sistemas embebidos pueda desplegar detección de objetos en hardware Rockchip sin tener que reproducir el pipeline de conversión.
 
-El repositorio cubre cinco tareas (classify, obb, pose, segment y deteccion, esta ultima implicita en la estructura `models/<task>/...`) y organiza los artefactos por tarea, variante, chip y precision, de modo que un mismo modelo puede desplegarse en distintas combinaciones de hardware y cuantizacion. Cada carpeta incluye el binario `model.rknn` junto con un `metadata.yaml` que describe el modelo y un manifiesto de sumas de verificacion para validar la integridad de los ficheros.
+El repositorio no contiene pesos en formato PyTorch ni un modelo entrenado desde cero: es un artefacto de despliegue que traduce los checkpoints oficiales de YOLO11 (variantes n, s y m para detección, con cabecera RKOPT de Rockchip) a un formato ejecutable en la NPU integrada de los chips mencionados. Cubre cinco tareas: detección, clasificación, cajas orientadas (OBB), pose y segmentación de instancias, y ofrece precisión FP16 e INT8 para ambas plataformas.
 
-Su relevancia es practica: el ecosistema de NPU Rockchip es muy activo en vision embebida (camaras inteligentes, robots, drones, pasarelas de video), pero la conversion desde PyTorch a RKNN es un proceso delicado que depende de la version del toolkit, del soporte de operadores y de los parametros de cuantizacion. Este repositorio empaqueta ese trabajo y lo publica con trazabilidad de los checkpoints originales en `source/`, lo que reduce el tiempo de puesta en marcha en produccion.
+Su relevancia es práctica: el ecosistema RKNN2 tiene requisitos de versión de toolkit y de cabecera de detección que no siempre coinciden con los exports estándar de Ultralytics, y disponer de binarios verificados con checksums y manifiesto reduce el trabajo de integración en dispositivos de borde con recursos limitados. El tamaño del repositorio (1,6 GB) refleja la acumulación de múltiples variantes por tarea, chip y precisión.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | YOLO11 (red neuronal convolucional de deteccion/segmentacion/pose/clasificacion), exportada a formato RKNN |
-| Parametros totales | no disponible (depende de la variante n/s/m/l/x de YOLO11, no especificada en la model card) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible en detalle; la estructura incluye un nivel `precision` por chip, pero la model card no enumera los tipos concretos (posiblemente int8/fp16) |
-| Idiomas soportados | no disponible (modelo de vision) |
+| Arquitectura | YOLO11 (CNN de detección de una etapa) exportada a RKNN2; cabecera RKOPT en las variantes de detección |
+| Parámetros totales | no disponible (depende de la variante: n, s o m; no se publican recuentos) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no generativo) |
+| Tipos de cuantización | FP16 e INT8 |
+| Idiomas soportados | no disponible (no aplica; tareas de visión) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | RKNN (`.rknn`), con metadatos en `metadata.yaml` y checkpoints originales en `source/` |
+| Formato de pesos | RKNN2 (`model.rknn`) con `metadata.yaml`; grafos ONNX de origen en `source/` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es YOLO11, la familia de detectores de una etapa de Ultralytics, que combina un backbone convolucional con un cuello de agregacion de caracteristicas y cabezas especificas por tarea (deteccion de cajas, mascaras de segmentacion, keypoints de pose, cajas orientadas OBB y logits de clasificacion). Sobre esa base, este repositorio no aporta entrenamiento propio: los pesos proceden de checkpoints originales de YOLO11 y han sido convertidos mediante RKNN Toolkit2 2.3.2 para su ejecucion en las NPU de RK3576 y RK3588. La model card indica que la conversion es "guiada por Rockchip" y "personalizada", lo que sugiere ajustes especificos para que los operadores del grafo sean compatibles con el compilador RKNN.
+La arquitectura subyacente es YOLO11, una red convolucional de detección de una sola etapa de Ultralytics que emplea un backbone con bloques C3k2 y un cuello de agregación de características multi-escala, con cabeceras específicas por tarea (detección, segmentación, pose, OBB, clasificación). En este repositorio no se reentrena el modelo: se parte de los checkpoints oficiales y se aplica el pipeline de conversión de Rockchip, que en las variantes de detección sustituye la cabecera por el detector RKOPT y compila el grafo con el conversor del Model Zoo.
 
-No se detalla en la informacion disponible el numero de tokens ni la composicion del dataset de entrenamiento original, ni si hubo fases de ajuste fino adicionales. La trazabilidad se limita a `source/weights.json`, que registra la procedencia de los checkpoints, y a las sumas de verificacion del manifiesto, que permiten comprobar que los binarios publicados corresponden a los artefactos declarados. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal, ya que no aplican a este tipo de modelo.
+Los detalles de entrenamiento (número de tokens o imágenes, composición del dataset, uso de RLHF o DPO) no son aplicables ni están documentados en la información disponible: el autor solo publica URLs de checkpoints, commits del exportador, scripts y grafos ONNX en el directorio `source`, junto con `weights.json` para la trazabilidad de los pesos originales. La innovación técnica relevante no está en la arquitectura sino en la cadena de conversión: exportación guiada por Rockchip, cuantización INT8 calibrada y compilación con RKNN Toolkit2 2.3.2 para dos generaciones de NPU distintas.
 
 ## Capacidades
 
-- Deteccion de objetos: localizacion y clasificacion de objetos en imagenes mediante las cabezas de YOLO11.
-- Segmentacion de instancias: generacion de mascaras por objeto para tareas de segmentacion.
-- Estimacion de pose: prediccion de keypoints sobre personas u objetos, segun la variante.
-- Deteccion con cajas orientadas (OBB): adecuada para objetos rotados en imagenes aereas o de satelite.
-- Clasificacion de imagenes: categorizacion de imagen completa mediante la tarea `classify`.
-- Despliegue en NPU Rockchip: ejecucion acelerada en RK3576 y RK3588 a traves del runtime RKNN.
-- Multiples precisiones por chip: la estructura por `precision` permite elegir variantes de compromiso entre velocidad y exactitud.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
+- Detección de objetos en imágenes, con variantes n, s y m en FP16 e INT8 para RK3576 y RK3588.
+- Clasificación de imágenes.
+- Detección con cajas orientadas (OBB), útil para objetos rotados en imágenes aéreas o de satélite.
+- Estimación de pose (puntos clave sobre personas u objetos).
+- Segmentación de instancias.
+- Ejecución en NPU integrada de Rockchip mediante el runtime RKNN2, sin necesidad de GPU dedicada.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo puramente perceptivo.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Vision embebida en camaras IP: desplegar la variante de deteccion en un RK3588 dentro de una camara para contar personas o vehiculos en tiempo real, aprovechando la NPU y evitando enviar video a la nube.
-- Robotica movil: usar la variante de segmentacion o pose en un robot con RK3576 para percibir obstaculos y estimar la postura de operarios en entornos industriales.
-- Inspeccion industrial: emplear OBB para detectar defectos en piezas orientadas arbitrariamente sobre una cinta transportadora, con el modelo ejecutandose en la propia linea de produccion.
-- Drones y fotogrametria: aplicar la variante OBB a imagenes aereas para localizar edificios, vehiculos o cultivos con orientacion arbitraria, ejecutando la inferencia a bordo.
-- Pasarelas de video (NVR): integrar el modelo en un NVR basado en RK3588 para analitica de video multi-canal con bajo consumo energetico.
-- Prototipado rapido en placas de bajo coste: descargar `model.rknn` y `metadata.yaml` de la carpeta correspondiente y validar el pipeline completo en una placa Rockchip sin reentrenar ni convertir desde PyTorch.
-- Clasificacion en el borde: usar la tarea `classify` para filtrado previo de imagenes en dispositivos con recursos limitados antes de invocar modelos mas pesados.
+- Visión artificial en dispositivos de borde: desplegar detección de objetos en una placa con RK3588 dentro de una cámara IP o un dron, usando la variante INT8 para maximizar la eficiencia energética de la NPU.
+- Inspección industrial en línea de producción: la variante de segmentación de instancias permite separar piezas solapadas en la cinta transportadora y clasificar defectos con latencia de milisegundos en hardware embebido.
+- Análisis de imágenes aéreas: la tarea OBB detecta vehículos, barcos o edificios con orientación arbitraria en ortomosaicos, un caso donde las cajas alineadas a los ejes pierden precisión.
+- Control de aforo y seguridad: la variante de pose estima esqueletos para analizar posturas o caídas en entornos de vigilancia, ejecutándose localmente sin enviar vídeo a la nube.
+- Robótica móvil y AGV: la detección en tiempo real sobre RK3576 permite a un robot identificar obstáculos y personas con un consumo reducido, integrándose en el bucle de navegación.
+- Prototipado rápido en placas Rockchip: al incluir los ONNX de origen y los scripts, el equipo puede validar el modelo en placa antes de decidir si necesita una variante mayor (s o m) o un reentrenamiento propio.
+- Clasificación de imágenes en kioscos o electrodomésticos inteligentes: la tarea de clasificación en FP16 ofrece un equilibrio entre precisión y uso de memoria para dispositivos con NPU de gama media.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de mAP, latencia, throughput ni comparaciones con otras exportaciones RKNN.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de mAP, latencia ni throughput para ninguna de las variantes.
 
 ## Requisitos de hardware
 
-- NPU objetivo: Rockchip RK3576 y RK3588, segun la estructura de carpetas `models/<task>/<variant>/<chip>/<precision>/`.
-- VRAM: no aplica; estos modelos se ejecutan en NPU con memoria compartida del SoC, no en GPU dedicada.
-- GPU recomendadas: no aplica para inferencia; la conversion y validacion previa puede hacerse en un equipo con CUDA, pero no se especifica en la model card.
-- Compatibilidad con GPU de consumo: no aplica; el artefacto `.rknn` esta pensado para el runtime RKNN en SoC Rockchip.
-- Opciones de despliegue: runtime RKNN de Rockchip (libreria `librknnrt`), integrable en aplicaciones C/C++ o Python mediante la API de RKNN Toolkit2.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Hardware objetivo: SoC Rockchip RK3576 y RK3588 con NPU integrada; el modelo no está pensado para GPU de escritorio ni para CPU convencional.
+- VRAM: no aplica; el consumo es de memoria del sistema compartida con la NPU. No se publican cifras de memoria por variante.
+- GPU recomendadas: no aplica. Para ejecutar los ONNX de origen fuera de Rockchip haría falta una GPU convencional, pero el repositorio no documenta ese flujo.
+- ¿Cabe en GPU de consumo? No es el caso de uso; el artefacto desplegable es el binario RKNN2.
+- Opciones de despliegue: runtime RKNN2 de Rockchip (librería `librknnrt`), con los ejemplos del Model Zoo de Rockchip; no es compatible con vLLM, llama.cpp, Ollama ni TGI, que son para modelos de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Formato | Hardware objetivo | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLO11-RKNN2 (este) | RKNN | RK3576, RK3588 | classify, obb, pose, segment, deteccion | AGPL-3.0 | Hugging Face (HanzoHuang) |
-| YOLO11 original (Ultralytics) | PyTorch (.pt) | GPU/CPU genericos | deteccion, segmentacion, pose, OBB, clasificacion | AGPL-3.0 | GitHub / PyPI de Ultralytics |
-| YOLOv8-RKNN (exportaciones de la comunidad) | RKNN | RK3588, RK3566/3568 | deteccion, segmentacion, pose | AGPL-3.0 | Repositorios de la comunidad y zoo de RKNN Model Zoo |
-| YOLOv5 en RKNN Toolkit | RKNN | RK3399, RK3588 | deteccion | GPL-3.0 / AGPL-3.0 segun variante | Zoo oficial de RKNN Model Zoo |
+| YOLO11-RKNN2 (este) | RKNN2 | RK3576, RK3588 | Detección, clasificación, OBB, pose, segmentación | AGPL-3.0 | Hugging Face |
+| YOLO11-RKNN2-Ultralytics | RKNN2 | Rockchip | Exportaciones estándar de Ultralytics | AGPL-3.0 | Hugging Face (mismo autor) |
+| YOLO11 oficial (Ultralytics) | PyTorch, ONNX, TensorRT | GPU/CPU genéricas | Las mismas cinco tareas | AGPL-3.0 | GitHub y Hugging Face |
+| YOLOv8 RKNN (exportaciones de la comunidad) | RKNN2 | Rockchip | Detección principalmente | AGPL-3.0 | Repositorios de la comunidad |
 
-La comparativa se limita a caracteristicas estructurales, ya que no hay datos de rendimiento publicados para este repositorio que permitan una comparacion cuantitativa con las alternativas.
+La diferencia principal frente a las exportaciones estándar de Ultralytics es la cabecera RKOPT y la compilación con RKNN Toolkit2 2.3.2, que el autor separa deliberadamente en un repositorio distinto. Frente a YOLOv8, YOLO11 incorpora bloques C3k2 y una cabecera más ligera, pero no se dispone de métricas comparativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos especificos, pero al derivar de YOLO11 hereda los sesgos del dataset de entrenamiento original (COCO u otros), no detallados aqui.
-- Riesgo de alucinacion en el sentido de falsos positivos y detecciones espurias, especialmente con cuantizacion agresiva a int8; no se aportan metricas de degradacion por precision.
-- La model card no especifica las variantes (n/s/m/l/x) incluidas, por lo que el usuario debe inspeccionar la estructura de carpetas para conocer el tamano real de cada artefacto.
-- No se detalla que tipos de cuantizacion estan disponibles en el nivel `precision`; conviene verificar `metadata.yaml` antes de asumir int8 o fp16.
-- Licencia AGPL-3.0: el uso comercial en servicios en red puede obligar a liberar el codigo fuente del servicio que utilice el modelo; revisar con atencion antes de integrarlo en productos propietarios.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de validacion por parte de la comunidad.
-- La fecha de creacion indicada (2026-11-10) es futura respecto a la fecha habitual de publicacion de YOLO11, lo que puede indicar un error en los metadatos del repositorio; conviene verificar la integridad de los artefactos con el manifiesto de sumas de verificacion.
-- Dependencia estricta de la version de RKNN Toolkit2 2.3.2 y del firmware de la NPU; versiones distintas del runtime pueden no cargar los binarios.
+- No se publican métricas de precisión (mAP, exactitud) ni de latencia; no es posible evaluar la pérdida por cuantización INT8 sin medirla en placa.
+- Dependencia estricta de la versión de RKNN Toolkit2 (2.3.2) y del runtime de Rockchip; una versión distinta puede requerir recompilación.
+- Solo cubre dos chips concretos (RK3576 y RK3588); no es portable a otras NPU sin reconversión.
+- La licencia AGPL-3.0 es copyleft fuerte: el uso comercial en un producto distribuido o en un servicio de red puede obligar a liberar el código que lo integra. Conviene revisarlo con asesoría legal antes de producción.
+- Riesgo de sesgo y alucinación inherente a los checkpoints originales de YOLO11: el modelo hereda los sesgos de su dataset de entrenamiento (COCO u otros), con posible peor rendimiento en dominios no representados.
+- No hay información sobre el proceso de calibración INT8 ni sobre el conjunto de calibración usado, lo que dificulta anticipar la degradación en clases poco frecuentes.
+- El repositorio tiene cero descargas y cero likes en el momento de la consulta; no hay evidencia de validación por parte de la comunidad.
+- No se documentan limitaciones de idioma porque no aplican, pero tampoco se documenta el rendimiento en condiciones de poca luz, oclusión o imágenes de alta resolución.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/HanzoHuang/YOLO11-RKNN2
-- Documentacion de YOLO11 (Ultralytics): https://docs.ultralytics.com/models/yolo11/
-- RKNN Toolkit2 (Rockchip): https://github.com/airockchip/rknn-toolkit2
-- RKNN Model Zoo: https://github.com/airockchip/rknn_model_zoo
-- Licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html
+- Modelo en Hugging Face: https://huggingface.co/HanzoHuang/YOLO11-RKNN2
+- Variante con exportaciones estándar de Ultralytics: https://huggingface.co/HanzoHuang/YOLO11-RKNN2-Ultralytics
+- Manifiesto de modelos y checksums: https://huggingface.co/HanzoHuang/YOLO11-RKNN2/blob/main/manifest.json
+- Directorio de origen (scripts, ONNX, procedencia): https://huggingface.co/HanzoHuang/YOLO11-RKNN2/tree/main/source
+- Detalles de checkpoints: https://huggingface.co/HanzoHuang/YOLO11-RKNN2/blob/main/source/weights.json
+- Licencia: https://huggingface.co/HanzoHuang/YOLO11-RKNN2/blob/main/LICENSE
+- YOLO11 de Ultralytics (modelo base): https://github.com/ultralytics/ultralytics
+- RKNN Toolkit2 y Model Zoo de Rockchip: https://github.com/airockchip/rknn-toolkit2

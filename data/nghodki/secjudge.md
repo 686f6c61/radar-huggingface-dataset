@@ -2,125 +2,105 @@
 
 ## Resumen
 
-SecJudge es un modelo de clasificación de texto desarrollado por el usuario nghodki (nghodki/SecJudge) y afinado a partir de answerdotai/ModernBERT-large, un encoder bidireccional de 395.836.421 parámetros. Su objetivo es puntuar el riesgo de seguridad de entradas de texto en el contexto de agentes y asistentes basados en LLM: inyección de prompts (directa e indirecta), llamadas a herramientas potencialmente peligrosas, fuga de datos personales y otras amenazas del ecosistema "agent-security".
+SecJudge es un modelo de clasificación de texto especializado en seguridad, desarrollado por el usuario nghodki y publicado en Hugging Face bajo licencia Apache 2.0. Se construye mediante un ajuste fino de ModernBERT-large (answerdotai), una arquitectura encoder-only moderna de 395.836.421 parámetros que sustituye a los transformers clásicos de tipo BERT con mejoras en eficiencia de atención y longitud de contexto.
 
-El modelo se distribuye bajo licencia apache-2.0, con pesos en safetensors (repositorio de 1,6 GB), pipeline text-classification y soporte declarado únicamente para inglés. El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargarlo. En el momento de redactar esta ficha el repositorio acumula 0 descargas y 0 "likes", por lo que se trata de una publicación muy reciente y sin validación comunitaria.
+El modelo aborda un problema concreto: la evaluación de riesgo en entornos de agentes y herramientas (tool calls), incluyendo detección de prompt injection, clasificación de riesgo y detección de PII. Su propuesta técnica se apoya en aprendizaje contrastivo y calibración isotónica para producir decisiones calibradas, con un enfoque de control de falsos positivos mediante el criterio de Neyman-Pearson (operar a un FPR objetivo del 0,5 % o 1 %). Esto lo hace relevante para despliegues de seguridad donde el coste de un falso positivo es alto.
 
-Su relevancia actual está en el hueco que ocupa: los guardrails de seguridad para agentes suelen implementarse con LLM generativos de 2B-8B parámetros, con latencias y costes elevados. Un encoder de ~396M parámetros permite clasificar cada mensaje o resultado de herramienta en milisegundos y a bajo coste, integrándose como capa de defensa previa o posterior al LLM principal. Las etiquetas del modelo apuntan a decisiones calibradas y aprendizaje contrastivo (rlcd, contrastive-learning, isotonic-calibration), aunque la model card no detalla el procedimiento de entrenamiento.
+El acceso está restringido (gated): requiere aceptar condiciones en Hugging Face. El modelo solo declara soporte para inglés y su corpus de evaluación principal es el DefenseClaw Security Suite, un conjunto de datos propio del autor. Los resultados declarados en dominios cruzados son notablemente inferiores, lo que conviene tener presente antes de evaluar su adopción.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer bidireccional (ModernBERT), afinado desde answerdotai/ModernBERT-large |
-| Parametros totales | 395.836.421 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base ModernBERT-large soporta hasta 8.192 tokens) |
-| Tipos de cuantizacion | No se distribuyen pesos cuantizados en el repositorio; los pesos estan en safetensors (precision no declarada). Cuantizacion a INT8/INT4 factible con herramientas externas |
-| Idiomas soportados | Ingles (en) |
-| Licencia | apache-2.0 |
+| Arquitectura | ModernBERT-large (encoder-only, transformer) |
+| Parámetros totales | 395.836.421 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (ModernBERT soporta contextos largos, pero no se confirma el valor exacto) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 | Pipeline | text-classification |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Tamano del repositorio | 1,6 GB |
 | Modelo base | answerdotai/ModernBERT-large |
-| Fecha de creacion | 2026-09-22 |
-| Ultima actualizacion | 2026-09-22 |
-| Descargas / likes | 0 / 0 |
+| Tamaño del repositorio | 1,6 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es ModernBERT en su variante large: un encoder transformer bidireccional (encoder-only) que sustituye la atención completa por un patrón alterno de atención local y global, incorpora embeddings rotatorios (RoPE) para generalizar a longitudes mayores que las vistas en entrenamiento, usa GeGLU como función de activación y elimina los términos de sesgo en las capas lineales. ModernBERT-large tiene 395M parámetros y fue diseñado para contextos largos (hasta 8.192 tokens) con inferencia más rápida y eficiente en memoria que BERT o DeBERTa de tamaño comparable. Sobre esa base, SecJudge añade una cabeza de clasificación de seguridad; el número de etiquetas y su taxonomía no se detallan en la información disponible.
+SecJudge es un ajuste fino (finetune) de answerdotai/ModernBERT-large, un encoder transformer de tipo BERT modernizado. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, por lo que esos datos deben considerarse no disponibles. Sí se declaran en las etiquetas del repositorio varias técnicas de entrenamiento: aprendizaje contrastivo (contrastive learning), calibración isotónica (isotonic calibration) y un criterio de decisión basado en Neyman-Pearson para fijar umbrales a un FPR objetivo. El acrónimo RLCD aparece también entre las etiquetas, aunque no se desarrolla su significado en la información disponible.
 
-Respecto al entrenamiento, la model card no publica el número de tokens, la composición del dataset ni si se usaron etapas de RLHF/DPO. Las etiquetas del repositorio (rlcd, contrastive-learning, isotonic-calibration, calibrated-decisions) sugieren el uso de aprendizaje contrastivo y de calibración isotónica para producir probabilidades calibradas, pero conviene tratarlo como indicio y no como dato confirmado. Tampoco se documentan hiperparámetros, semillas ni proceso de selección de umbral. El autor tampoco publica información sobre la decodificación ni sobre innovaciones propias más allá del ajuste fino.
+La innovación destacable no está en la arquitectura base, sino en el post-procesado de las probabilidades: la calibración isotónica permite que la puntuación de salida se interprete como una probabilidad de riesgo, y el marco de Neyman-Pearson permite seleccionar umbrales que garanticen una tasa de falsos positivos acotada. Esto es relevante en pipelines de seguridad donde se prefiere un clasificador conservador a uno con alta exhaustividad pero ruidoso. No se mencionan datos sobre RLHF, DPO ni decodificación especulativa, que no aplican a un modelo encoder de clasificación.
 
 ## Capacidades
 
-- Clasificación de riesgo de seguridad en texto, con salida orientada a decisión (score/etiqueta) en lugar de generación.
-- Detección de inyección de prompts, incluyendo el caso agéntico de inyección indirecta a través de contenido recuperado o resultados de herramientas.
-- Clasificación de riesgo en el contexto de llamadas a herramientas (tool-call-security), relevante para agentes que ejecutan acciones.
-- Detección de PII (pii-detection) según las etiquetas del repositorio; no se dispone de métricas de este apartado en la información proporcionada.
-- Decisiones calibradas: las etiquetas apuntan a calibración isotónica, lo que en principio permite fijar umbrales de decisión de forma más estable.
-- Modelo monolingüe: solo inglés declarado.
-- No es un modelo generativo: no produce explicaciones, resúmenes ni texto libre.
-- No se declara soporte de tool calling, agentes ni razonamiento multi-paso por parte del modelo en sí; su función es actuar como clasificador dentro de esas arquitecturas.
+- Clasificación de texto orientada a seguridad: etiquetado de riesgo sobre entradas de texto.
+- Detección de prompt injection en prompts y mensajes de usuario.
+- Clasificación de riesgo en tool calls (llamadas a herramientas de agentes).
+- Detección de PII (información personal identificable).
+- Decisiones calibradas con umbrales ajustables a un FPR objetivo (0,5 % y 1 % declarados).
+- Soporte de un único idioma: inglés.
+- No se declaran capacidades de generación de texto, razonamiento generativo, código, matemáticas, visión, audio ni tool calling como funcionalidad del modelo (es un clasificador, no un generador).
+- No se declara soporte de agentes multi-paso más allá del uso como componente de filtrado dentro de un pipeline.
 
 ## Casos de uso
 
-- Firewall de prompts en asistentes conversacionales: clasificar cada turno del usuario antes de enviarlo al LLM principal y bloquear intentos de jailbreak o inyección directa. El modelo es adecuado por latencia de encoder (396M parámetros) y por el F1 de 0,9645 declarado en el corpus DefenseClaw.
-- Protección de agentes con tool calling: inspeccionar la salida de APIs, ficheros, correo o resultados de búsqueda antes de que el agente los consuma, cubriendo el escenario de inyección indirecta donde el modelo declara F1 0,998.
-- Prevención de fuga de datos (DLP): etiquetar fragmentos con PII antes de enviarlos a un proveedor externo o de escribirlos en logs, usando la capacidad de pii-detection del modelo.
-- Triaje en un SOC: clasificar alertas, tickets o informes como riesgo alto/bajo para priorizar la revisión humana, reduciendo el volumen que llega a analistas.
-- Guardrail en pipelines RAG: puntuar los documentos recuperados antes de insertarlos en el contexto del LLM, evitando que contenido envenenado llegue al prompt del sistema.
-- Defensa de agentes de código: escanear diffs, comandos de shell y salidas de dependencias en busca de instrucciones maliciosas, apoyándose en el benchmark de agentes de codificación citado por el autor.
-- Red-teaming y evaluación continua: usar el clasificador como juez automático para medir la tasa de éxito de nuevos ataques y regresiones en el sistema de defensa.
-- Enrutado de bajo coste: desplegar el modelo como primera etapa (filtro rápido) y reservar un LLM mayor solo para los casos marcados como dudosos, reduciendo coste por petición.
+- Filtrado de prompt injection en pasarelas de LLM: el modelo se sitúa delante de un modelo generativo para clasificar cada mensaje entrante y bloquear o marcar los intentos de inyección antes de que lleguen al modelo principal, aprovechando su recall declarado del 92 % a 0,5 % de FPR en el corpus DefenseClaw.
+- Moderación de tool calls en agentes: en un agente que ejecuta funciones externas, SecJudge clasifica cada llamada propuesta y permite aplicar una política de denegación por defecto cuando la puntuación de riesgo supera el umbral calibrado.
+- Detección de PII en flujos de datos: como etapa de preprocesado en pipelines de registro o analítica, marcando textos que contienen datos personales antes de almacenarlos o enviarlos a terceros.
+- Enrutado de riesgo en atención al cliente: clasificar tickets o mensajes para derivar los de mayor riesgo a revisión humana, usando el umbral de FPR como parámetro de capacidad del equipo de revisión.
+- Auditoría de registros de conversación: procesar por lotes logs de interacciones con LLM para identificar episodios de manipulación o fuga de datos y alimentar informes de cumplimiento.
+- Componente de defensa en plataformas de agentes (DefenseClaw): integrarse como clasificador de segunda opinión junto a otras capas de defensa, dado que su rendimiento declarado es específico de ese ecosistema.
+- Evaluación de riesgo en pipelines de CI/CD de prompts: ejecutar el clasificador sobre un conjunto de prompts de prueba para detectar regresiones de seguridad antes de desplegar cambios en un sistema de agentes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index de la model card. Ninguno está verificado por terceros (`verified: false`).
+Resultados declarados por el autor (no verificados, `verified: false`):
 
-| Tarea | Dataset | Metrica | Valor | Verificado |
-|---|---|---|---|---|
-| Security Risk Classification | DefenseClaw Security Suite | F1 | 0,9645 | No |
-| Security Risk Classification | DefenseClaw Security Suite | Recall | 0,995 | No |
-| Security Risk Classification | DefenseClaw Security Suite | Precision | 0,936 | No |
-| Cross-Domain Recall at Low FPR | rogue-security/coding-agent-security-benchmark | Recall @ 0,5% FPR | 0,4 | No |
-| Cross-Domain Recall at Low FPR | rogue-security/coding-agent-security-benchmark | F1 | 0,654 | No |
-| Agentic Indirect Prompt Injection | nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1 | F1 | 0,998 | No |
-| Agentic Indirect Prompt Injection | nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1 | Recall | 0,996 | No |
-| Real Human Attacks (DEF CON) | Lakera/b3-agent-security-benchmark-weak | F1 | 0,958 | No |
-| Real Human Attacks (DEF CON) | Lakera/b3-agent-security-benchmark-weak | Recall | 0,919 | No |
-| PII Detection | No disponible | No disponible | No disponible | No |
+| Tarea | Dataset | Métrica | Valor |
+|---|---|---|---|
+| Clasificación de texto | DefenseClaw Security Suite | Recall @ 0,5 % FPR | 0,92 |
+| Clasificación de texto | DefenseClaw Security Suite | Recall @ 1 % FPR | 0,92 |
+| Clasificación de texto | rogue-security/coding-agent-security-benchmark | Recall @ 0,5 % FPR | 0,40 |
+| Clasificación de texto | gravitee-io/pii-detection-dataset | Recall @ 0,5 % FPR | 0,46 |
 
-El model-index incluye una quinta entrada correspondiente a detección de PII, pero en la información proporcionada no se incluyen sus métricas. No se dispone de resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks generalistas, que además no aplican a un clasificador de seguridad.
+No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, que además no son aplicables a un clasificador encoder-only.
 
 ## Requisitos de hardware
 
-- VRAM en FP32: aproximadamente 1,6 GB para los pesos (coincide con el tamaño del repositorio de safetensors), más activaciones.
-- VRAM en FP16/BF16: aproximadamente 0,8 GB de pesos.
-- VRAM en INT8: aproximadamente 0,4 GB; en INT4, aproximadamente 0,2 GB, antes de overhead de runtime.
-- Cabe holgadamente en cualquier GPU de consumo con 2 GB o más de VRAM (por ejemplo GTX 1650, RTX 3050, RTX 4060, RTX 4090) e incluso en CPU para lotes pequeños.
-- GPU recomendadas para servicio de alta concurrencia: NVIDIA L4, A10G, T4 o superiores; A100/H100 solo tendrían sentido si se agrupan en batching muy alto o se despliegan junto a otros modelos.
-- Opciones de despliegue: `transformers` con el pipeline de `text-classification`, Hugging Face Inference Endpoints, Text Generation Inference (TGI, tarea de clasificación), ONNX Runtime y exportación a otros runtimes de encoder. Existen soportes de ModernBERT en llama.cpp y en otros runners, pero el autor no distribuye pesos GGUF en el repositorio.
-- Latencia y throughput: no disponible. No hay mediciones publicadas; por el tamaño y la arquitectura (encoder de 396M) se espera latencia de pocos milisegundos por muestra en GPU, pero es una estimación no verificada.
-- Advertencia de despliegue: al ser un modelo gated, cualquier pipeline automatizado necesita un token con permisos aceptados; conviene cachear los pesos en la infraestructura propia.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,6 GB solo de pesos (395,8 M de parámetros × 4 bytes), más overhead de activaciones y del runtime; en la práctica, entre 2 y 3 GB.
+- En fp16/bf16: alrededor de 0,8 GB de pesos; entre 1,5 y 2 GB con overhead.
+- En cuantización de 8 bits: aproximadamente 0,4 GB de pesos; no se confirman formatos de cuantización soportados en la información disponible.
+- Cabe holgadamente en cualquier GPU de consumo actual (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU para inferencia por lotes con latencia aceptable.
+- GPU recomendadas para alto throughput: A100, H100 o L40S para servir muchos lotes concurrentes; para desarrollo y pruebas, cualquier GPU consumer con 4 GB o más.
+- Opciones de despliegue: al ser un modelo de clasificación basado en transformers, es compatible con Hugging Face Transformers, Text Embeddings Inference (TEI) y ONNX Runtime. No se confirma soporte de vLLM, llama.cpp u Ollama, que están orientados a modelos generativos.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de métricas de los modelos alternativos dentro de la información proporcionada; la comparación es cualitativa y las cifras de terceros deben verificarse en sus respectivas fichas.
-
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Datos comparables |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Acceso |
 |---|---|---|---|---|---|
-| nghodki/SecJudge | 395.836.421 | No disponible (base ModernBERT-large: 8.192) | apache-2.0 | Clasificador de seguridad de agentes (prompt injection, tool calls, PII) | F1 0,9645 en DefenseClaw; F1 0,998 en inyeccion indirecta agentica |
-| answerdotai/ModernBERT-large | ~395M | 8.192 tokens | apache-2.0 | Encoder generalista (no es un clasificador de seguridad) | No disponible en esta busqueda |
-| ProtectAI deberta-v3-base-prompt-injection-v2 | ~184M (referencia general) | 512 tokens tipicamente | No disponible en esta busqueda | Clasificador binario de prompt injection | No disponible en esta busqueda |
-| Meta Llama Prompt Guard 2 | Variantes de ~22M y ~86M (referencia general) | No disponible en esta busqueda | Licencia de la familia Llama | Clasificador de jailbreak e inyeccion | No disponible en esta busqueda |
-| IBM Granite Guardian | Variantes de 2B y 8B (referencia general) | Contexto largo (modelo generativo) | No disponible en esta busqueda | Guardrail generativo con taxonomia de riesgos | No disponible en esta busqueda |
+| SecJudge | 395,8 M | no disponible | Clasificación de seguridad (prompt injection, PII, tool calls) | Apache 2.0 | Restringido (gated) |
+| answerdotai/ModernBERT-large | 395,8 M (aprox.) | contexto largo (valor no confirmado) | Encoder base, sin ajuste de seguridad | Apache 2.0 | Abierto |
+| Modelos de detección de PII genéricos (p. ej. basados en BERT) | variable | variable | Detección de PII | variable | Abierto |
+| Clasificadores de prompt injection basados en LLM juez | miles de millones | variable | Detección de inyección | variable | variable |
 
-La ventaja diferencial de SecJudge frente a los guardrails generativos es el coste por inferencia; su desventaja es que solo cubre inglés y que su rendimiento fuera de dominio cae notablemente (recall 0,4 a 0,5% de FPR en el benchmark cross-domain).
+La comparación cuantitativa con alternativas concretas no está disponible en la información proporcionada. La diferencia principal frente a ModernBERT-large es el ajuste específico de seguridad y la capa de calibración; frente a clasificadores genéricos de PII, SecJudge declara un recall del 46 % a 0,5 % de FPR en el dataset de Gravitee, lo que sugiere que no es competitivo en ese dominio fuera de su corpus de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo inglés declarado. Su uso en castellano u otros idiomas no está soportado ni evaluado.
-- Datos de entrenamiento no publicados: se desconoce la composición del corpus, por lo que no es posible auditar sesgos ni estimar el sobreajuste al corpus DefenseClaw.
-- Métricas no verificadas: todos los resultados del model-index están marcados como `verified: false`; proceden del propio autor.
-- Sin adopción comunitaria: 0 descargas y 0 likes, sin incidencias ni validaciones externas conocidas.
-- Degradación fuera de dominio: el recall a 0,5% de FPR en el benchmark de agentes de codificación cae a 0,4 (F1 0,654), muy por debajo de los valores en dominio. Calibrar umbrales solo con los datos de DefenseClaw puede dar una falsa sensación de cobertura.
-- Calibración dependiente del dominio: aunque las etiquetas sugieren calibración isotónica, no hay garantía de que las probabilidades estén calibradas en distribuciones distintas a la de entrenamiento.
-- Falsos positivos con coste operativo: una precisión de 0,936 implica que una parte de las alertas bloqueadas no son ataques reales; en flujos de usuario conviene diseñar degradación elegante y no bloqueos duros sin revisión.
-- No es un modelo generativo: no explica por qué clasifica algo como riesgoso, lo que complica la trazabilidad y la respuesta ante incidentes.
-- Cobertura incompleta: un clasificador entrenado sobre una taxonomía concreta no protege frente a clases de ataque no representadas; debe combinarse con otras capas de defensa.
-- Acceso restringido: el modelo es gated, lo que añade fricción a la integración, a la reproducibilidad y al uso en entornos automatizados.
-- Licencia: apache-2.0 permite uso comercial, pero conviene verificar las condiciones heredadas del modelo base y de los datasets de evaluación citados antes de un despliegue en producción.
-- Fecha de publicación muy reciente (2026-09-22) y repositorio no actualizado desde entonces, según los metadatos disponibles.
+- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede bloquear automatizaciones y despliegues desatendidos.
+- Solo soporta inglés; su uso con textos en castellano u otros idiomas no está validado.
+- Los benchmarks declarados no están verificados (`verified: false`) y proceden del propio autor.
+- El rendimiento cae de forma acusada fuera del dominio de entrenamiento: recall del 40 % en tool calls de dominio cruzado y del 46 % en PII de dominio cruzado, frente al 92 % en DefenseClaw. No debe asumirse generalización.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de clasificación errónea (falsos negativos) en entradas fuera de distribución.
+- No se documentan sesgos demográficos ni lingüísticos en la información disponible; al ser un clasificador de seguridad, un sesgo en los datos de entrenamiento puede traducirse en tasas de bloqueo desiguales.
+- La licencia Apache 2.0 permite uso comercial, pero el acceso gated puede imponer condiciones adicionales que conviene revisar antes de integrarlo en producción.
+- Al ser un clasificador de una sola etiqueta de riesgo, no sustituye a una revisión humana en decisiones de alto impacto; debe usarse como capa de filtrado con umbral calibrado.
+- El repositorio tiene muy poca tracción (1 descarga, 0 likes) y fue creado en septiembre de 2026; no hay evidencia de validación independiente.
 
 ## Enlaces
 
-- Ficha del modelo en Hugging Face: https://huggingface.co/nghodki/SecJudge
+- Modelo en Hugging Face: https://huggingface.co/nghodki/SecJudge
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-large
-- Dataset citado (cross-domain): https://huggingface.co/datasets/rogue-security/coding-agent-security-benchmark
-- Dataset citado (inyeccion indirecta agentica): https://huggingface.co/datasets/nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1
-- Dataset citado (ataques humanos, DEF CON): https://huggingface.co/datasets/Lakera/b3-agent-security-benchmark-weak
-- Paper de la arquitectura base ModernBERT: https://arxiv.org/abs/2412.13663
-- Resultados de la busqueda web: no se ha encontrado ningun resultado relevante sobre el modelo; los enlaces devueltos corresponden a foros de navegadores, soporte de Windows y consultas sin relacion con este modelo.
+- Dataset de evaluación de tool calls: https://huggingface.co/datasets/rogue-security/coding-agent-security-benchmark
+- Dataset de evaluación de PII: https://huggingface.co/datasets/gravitee-io/pii-detection-dataset

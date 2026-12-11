@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/L3-BubbleTea8B-RP-V1-GGUF",
+  "slug": "mradermacher-l3-bubbletea8b-rp-v1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/L3-BubbleTea8B-RP-V1-GGUF",
+  "created_at": "2024-12-21T10:43:27.000Z",
+  "updated_at": "2026-12-11T06:06:59.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:KatyTheCutie/L3-BubbleTea8B-RP-V1",
+    "base_model:quantized:KatyTheCutie/L3-BubbleTea8B-RP-V1",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 278,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820293376,
+  "storage_human": "71.8 GB",
+  "context_length": 8192,
+  "base_model": "KatyTheCutie/L3-BubbleTea8B-RP-V1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

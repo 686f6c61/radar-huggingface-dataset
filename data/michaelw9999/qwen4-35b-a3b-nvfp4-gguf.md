@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-GGUF es una cuantización en formato GGUF de un modelo de la familia Qwen4, publicada por el usuario michaelw9999 en Hugging Face. El nombre indica una arquitectura de mezcla de expertos (MoE) con aproximadamente 35.000 millones de parámetros totales y 3.000 millones de parámetros activos por token, aunque los datos reales del repositorio de safetensors asociado registran 56.376.731.520 parámetros totales, una discrepancia que conviene tener en cuenta. La etiqueta "NVFP4" sugiere una cuantización de 4 bits en formato de coma flotante NVFP4, orientada a GPUs Blackwell de NVIDIA, y el sufijo GGUF indica que los pesos están empaquetados para motores de inferencia como llama.cpp u Ollama.
+Qwen4-35B-A3B-NVFP4-GGUF es una cuantizacion comunitaria del modelo Qwen4-35B-A3B, publicado por el usuario michaelw9999 en Hugging Face. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un transformer de tipo mezcla de expertos (MoE) con 35 mil millones de parametros nominales y aproximadamente 3 mil millones de parametros activos por token, disenado para ofrecer un equilibrio entre calidad de razonamiento y coste de inferencia. Esta version concreta no es un modelo nuevo, sino una conversion de los pesos originales a formatos de cuantizacion de baja precision (NVFP4 y MXFP8) empaquetados en GGUF para su uso con llama.cpp.
 
-El repositorio se encuentra en estado preliminar: la model card indica explícitamente que se está actualizando y que la versión final llegará próximamente, por lo que no hay información publicada sobre licencia, idiomas, composición del dataset de entrenamiento ni resultados de benchmarks. El modelo acumula un número muy reducido de descargas y ningún "like", lo que sugiere que se trata de una publicación reciente y poco validada por la comunidad.
+La relevancia de esta ficha radica en que el autor la marca explicitamente como experimental y no finalizada, con tres variantes de fichero que difieren en el compromiso entre tamano y calidad. La cuantizacion NVFP4 (formato de 4 bits con escalas de bloque) permite reducir el peso del modelo a unos 31-35 GiB, lo que lo hace desplegable en GPUs de consumo de gama alta con suficiente VRAM, algo inviable con los pesos originales en BF16.
 
-Su relevancia potencial radica en ofrecer una variante cuantizada de bajo peso de un modelo MoE de gran tamaño, pensada para despliegue en hardware con memoria limitada. No obstante, al carecer de model card completa, de licencia declarada y de evaluaciones, debe tratarse como un artefacto experimental que requiere verificación propia antes de cualquier uso en producción.
+Conviene subrayar que la informacion disponible es escasa: el autor no publica licencia, idiomas soportados, pipeline ni datos de entrenamiento, y la model card se limita a listar los ficheros y advertir de su caracter preliminar. Esta ficha refleja unicamente lo que consta en la informacion proporcionada, indicando "no disponible" donde no hay datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) segun el nombre del modelo; detalles no disponibles |
-| Parametros totales | 56.376.731.520 (dato real de safetensors); el nombre indica 35B, discrepancia no aclarada |
-| Parametros activos | 3B segun el nombre (A3B); no confirmado en documentacion |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con cuantizacion NVFP4 (4 bits en coma flotante); otras variantes no disponibles |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repo de 137,4 GB); safetensors referenciados en los metadatos |
+| Arquitectura | Mezcla de expertos (MoE) tipo transformer (segun el nombre del modelo base; detalles no disponibles) |
+| Parametros totales | 56.376.731.520 (dato real de safetensors del modelo base); nominal 35B en la denominacion |
+| Parametros activos | Aproximadamente 3B por token (indicado por el sufijo A3B); cifra exacta no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 estandar, NVFP4 de alta calidad (HQ) con capas sensibles en Q8_0/Q6_K, y mixta NVFP4+MXFP8 |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (tres ficheros: 31,32 GiB, 35,36 GiB y 31,40 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no permite confirmar la arquitectura interna. El nombre del modelo apunta a un transformer con mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones activos por token, pero los metadatos de safetensors registran 56.376.731.520 parametros, cifra que no encaja con esa denominacion. Esta discrepancia puede deberse a que el repositorio cuantizado se base en un checkpoint distinto del que sugiere el nombre, a un error de etiquetado o a que los parametros incluyan componentes adicionales. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas como atencion lineal o decodificacion especulativa.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con 35 mil millones de parametros nominales y aproximadamente 3 mil millones activos por token, segun se deduce de su denominacion. Los detalles concretos de la arquitectura (numero de expertos, capas, atencion, etc.) no estan disponibles en la informacion proporcionada. Tampoco se especifican los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Respecto al proceso de cuantizacion, la etiqueta "imatrix" indica que se ha empleado una matriz de importancia para calibrar la cuantizacion, una tecnica habitual en llama.cpp que mejora la calidad de los pesos cuantizados a baja precision. El formato NVFP4 es un esquema de 4 bits en coma flotante propuesto por NVIDIA para sus GPUs Blackwell, lo que condiciona el hardware objetivo del artefacto.
+En cuanto a esta version cuantizada, el autor aplica cuantizacion NVFP4 (formato de 4 bits con escalas de bloque, orientado a hardware Blackwell de NVIDIA) y una variante mixta con MXFP8. La version HQ promueve capas consideradas sensibles a Q8_0 y Q6_K para preservar calidad. El autor menciona el uso de imatrix (matriz de importancia) en las etiquetas, lo que sugiere calibracion basada en importancia para mejorar la cuantizacion. No se detallan mas innovaciones tecnicas.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" sugiere que el checkpoint esta ajustado para dialogos multi-turno, aunque no hay documentacion que lo confirme.
-- Razonamiento y codigo: no confirmado; no hay informacion publicada sobre capacidades especificas.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Generacion de texto conversacional: la etiqueta "conversational" indica uso previsto para dialogos multi-turno.
+- Razonamiento y conocimiento general: heredado del modelo base Qwen4-35B-A3B, aunque no se detallan capacidades especificas.
+- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere integracion con servicios de inferencia tipo API.
+- Despliegue en llama.cpp: los ficheros GGUF estan pensados para este runtime.
 - Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion experimental de cuantizaciones NVFP4: el artefacto permite medir la perdida de calidad de un modelo MoE al cuantizarlo a 4 bits en coma flotante frente a los pesos originales, util para equipos que investigan tecnicas de compresion.
-- Despliegue en GPUs Blackwell con memoria limitada: el formato NVFP4 esta pensado para este hardware, de modo que el modelo podria ejecutarse en tarjetas de la generacion RTX 50 o en aceleradores Blackwell de centro de datos con un consumo de VRAM reducido.
-- Pruebas de inferencia local con llama.cpp u Ollama: al estar en GGUF, puede cargarse en estos motores para experimentar con un MoE de gran tamano en entornos de escritorio, siempre que la memoria lo permita.
-- Prototipado de asistentes conversacionales: la etiqueta "conversational" permite usar el modelo como base para probar flujos de dialogo, aunque sin garantias de calidad al no haber benchmarks.
-- Comparacion de motores de inferencia: sirve para contrastar el rendimiento de llama.cpp frente a otros motores compatibles con GGUF en un modelo MoE cuantizado.
-- Investigacion sobre calibracion con imatrix: permite analizar como afecta la matriz de importancia a la perplejidad y a la coherencia en un modelo de este tamano.
+- Inferencia local en GPU de consumo: con ficheros de 31-35 GiB, el modelo puede ejecutarse en GPUs con 48 GB de VRAM o en configuraciones con offload parcial, permitiendo pruebas de un MoE de 35B en estaciones de trabajo.
+- Prototipado de asistentes conversacionales: la etiqueta "conversational" y el formato GGUF facilitan experimentar con dialogos multi-turno en llama.cpp antes de pasar a produccion.
+- Evaluacion de cuantizacion NVFP4: util para investigadores que quieran medir la perdida de calidad de NVFP4 frente a BF16 en un MoE, comparando las variantes estandar, HQ y MXFP8.
+- Despliegue en entornos con llama.cpp: integracion en pipelines que ya usan este runtime para servir modelos cuantizados con requisitos de memoria moderados.
+- Pruebas de integracion con endpoints compatibles: la etiqueta "endpoints_compatible" permite validar su uso tras una API de inferencia.
+- Experimentacion academica con MoE eficientes: el bajo numero de parametros activos (~3B) reduce el coste por token, adecuado para laboratorios con recursos limitados que quieran estudiar modelos MoE.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. Un repo GGUF de 137,4 GB sugiere que la cuantizacion no es de 4 bits efectivos en todos los tensores o que incluye multiples variantes; conviene inspeccionar los archivos antes de planificar el despliegue.
-- GPU recomendadas: el formato NVFP4 apunta a GPUs NVIDIA Blackwell (serie RTX 50 y aceleradores de centro de datos Blackwell); en arquitecturas anteriores el soporte puede ser limitado o requerir conversion.
-- Cabe en GPU de consumo: no confirmado; depende del tamano real de los archivos GGUF y de la variante elegida.
-- Opciones de despliegue: llama.cpp y Ollama para GGUF; otros motores compatibles con GGUF no confirmados.
+- VRAM estimada: aproximadamente 31-35 GiB para cargar los ficheros completos en memoria; se necesita margen adicional para el contexto KV.
+- GPU recomendadas: A100 80GB, H100, o GPUs de consumo con 48 GB (RTX 6000 Ada, RTX 5090 si dispone de suficiente VRAM). En GPUs de 24 GB seria necesario offload parcial a CPU, con penalizacion de latencia.
+- Cabe en GPU de consumo: solo en modelos con 48 GB o mas de VRAM; en 24 GB requiere offload.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF); otros runtimes no confirmados.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables con datos verificables en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-NVFP4-GGUF (este) | ~56,4B totales, ~3B activos | no disponible | no disponible | GGUF NVFP4/MXFP8 | Version experimental |
+| Qwen4-35B-A3B (base) | ~56,4B totales, ~3B activos | no disponible | no disponible | safetensors | Pesos originales |
+| Otras cuantizaciones GGUF del mismo base | ~56,4B totales | no disponible | no disponible | GGUF (Q4, Q8, etc.) | No disponibles en la informacion |
+
+No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas.
 
 ## Limitaciones y advertencias
 
-- Model card preliminar: el autor indica que la version final esta por llegar, por lo que el artefacto puede cambiar o contener errores.
-- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribucion; es imprescindible contactar con el autor o esperar la version final antes de usarlo en produccion.
-- Discrepancia de parametros: el nombre indica 35B y los metadatos registran 56,4B; conviene verificar el checkpoint real antes de confiar en las cifras.
-- Sin benchmarks ni evaluaciones: no hay evidencia publicada sobre calidad, sesgos o alucinacion.
-- Idiomas no documentados: se desconoce el soporte multilingue real.
-- Cuantizacion agresiva: NVFP4 a 4 bits puede degradar la coherencia y el razonamiento frente a los pesos originales, especialmente en tareas de codigo y matematicas.
-- Hardware restringido: el formato NVFP4 puede no ser compatible con GPUs anteriores a Blackwell, lo que limita su portabilidad.
-- Escasa validacion comunitaria: 2 descargas y 0 likes indican que el artefacto no ha sido probado de forma amplia.
+- Version experimental: el autor advierte explicitamente de que el modelo "sigue siendo experimental y no esta finalizado", y que los ficheros cambiaran.
+- Licencia no disponible: no se puede confirmar el uso comercial; debe verificarse en el modelo base Qwen4-35B-A3B antes de cualquier despliegue en produccion.
+- Idiomas no especificados: se desconoce el soporte multilingue real.
+- Perdida de calidad por cuantizacion: NVFP4 de 4 bits puede degradar el rendimiento frente a BF16, especialmente en tareas de razonamiento; la variante HQ mitiga parcialmente este efecto.
+- Requisitos de hardware especificos: NVFP4 esta optimizado para GPUs Blackwell de NVIDIA; en otro hardware puede no aprovecharse el formato.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero inherentes a los modelos de lenguaje.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/michaelw9999/Qwen4-35B-A3B-NVFP4-GGUF
+- Repositorio Hugging Face: https://huggingface.co/michaelw9999/Qwen4-35B-A3B-NVFP4-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

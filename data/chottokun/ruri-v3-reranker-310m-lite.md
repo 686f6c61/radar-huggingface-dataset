@@ -2,68 +2,56 @@
 
 ## Resumen
 
-ruri-v3-reranker-310m-lite es un paquete de despliegue optimizado del cross-encoder japonés cl-nagoya/ruri-v3-reranker-310m, un reranker de alta precisión construido sobre la arquitectura ModernBERT-Ja con 315 millones de parámetros. Lo publica el usuario Chottokun y su aportación no es un reentrenamiento, sino una conversión a ONNX (fp32, fp16, int8 e int8_full) acompañada de un runtime "zero-torch": elimina por completo la dependencia de PyTorch y Transformers y reduce el entorno Python de más de 2,5 GB a unos 70 MB.
+ruri-v3-reranker-310m-lite es un paquete de despliegue optimizado del cross-encoder japonés cl-nagoya/ruri-v3-reranker-310m, publicado por el usuario Chottokun. El modelo subyacente es un reranker de alta precisión para japonés basado en la arquitectura ModernBERT-Ja con 315 millones de parámetros, disenado para reordenar documentos candidatos en pipelines de recuperación de información (RAG, búsqueda semántica).
 
-El problema que resuelve es de coste de despliegue. Un reranker cross-encoder evalúa cada par consulta-documento de forma independiente, por lo que el coste crece en O(N) con el número de candidatos; en un pipeline RAG en japonés eso se traduce en latencias de segundos por consulta. Esta versión mantiene la equivalencia matemática con el modelo original (diferencia máxima absoluta de logits inferior a 6,32 × 10⁻⁶ y coincidencia del 100 % en el orden top-k) mientras acelera la tokenización entre 3,8 y 4,5 veces mediante SentencePiece Lite y reduce el tamaño del modelo hasta un 75 % en la variante int8_full (301 MB).
+La aportación de esta variante "lite" no es un reentrenamiento, sino una reingeniería del runtime: elimina por completo la dependencia de PyTorch y Transformers, sustituyéndolos por ONNX Runtime, sentencepiece_lite y NumPy. El resultado es un entorno de ejecución que pasa de más de 2,5 GB a aproximadamente 70 MB, con ruedas precompiladas que evitan cualquier compilación de C++ en el despliegue.
 
-Es relevante ahora porque permite ejecutar reranking de calidad en CPU o en GPUs de gama baja dentro de arquitecturas RAG de dos etapas, sin arrastrar el stack de deep learning completo. Está pensado exclusivamente para japonés y se distribuye con licencia Apache 2.0, igual que el modelo base.
+El paquete ofrece cinco niveles de cuantización y poda (fp32, fp16, int8, int8_full y pruned_16l int8), con el objetivo declarado de mantener equivalencia matemática con la implementación oficial de PyTorch (diferencia máxima de logits inferior a 6,32e-6 y coincidencia del 100% en el ordenamiento top-k). Es relevante para equipos que necesitan servir un reranker japonés en entornos con recursos limitados, contenedores mínimos o infraestructura sin soporte de GPU.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder (pipeline text-classification) basado en ModernBERT-Ja, exportado a ONNX |
-| Parámetros totales | ~315 M (el modelo base declara 315 M; la conversión ONNX no altera el número de parámetros) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | ModernBERT-Ja (cross-encoder, text-classification) |
+| Parametros totales | 315 M (modelo base); variante pruned_16l con 16 capas |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | fp32 (model.onnx), fp16 (model_fp16.onnx), int8 dinámica (model_int8.onnx), int8_full (model_int8_full.onnx) |
+| Tipos de cuantizacion | fp32, fp16, int8 (dinámica), int8_full, pruned_16l int8 |
 | Idiomas soportados | Japonés (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (.onnx); el modelo base se distribuye en safetensors |
-| Modelo base | cl-nagoya/ruri-v3-reranker-310m (Universidad de Nagoya, laboratorio cl-nagoya) |
-| Tarea | Reranking / puntuación de relevancia de pares (consulta, documento) |
-| Runtime | ONNX Runtime (CPU o GPU); sin torch, sin transformers |
-| Dependencias de ejecución | sentencepiece_lite, onnxruntime / onnxruntime-gpu, numpy, huggingface_hub |
-| Tamaño del modelo por variante | 1.202 MB (fp32), 601 MB (fp16), 526 MB (int8), 301 MB (int8_full) |
-| Tamaño del repositorio | 4,0 GB |
-| Wheel precompilada | sentencepiece_lite 0.1.0, cp311-cp311, linux_x86_64 |
-| Fecha de publicación en Hugging Face | 2026-09-19 (según metadatos del repositorio) |
+| Formato de pesos | ONNX (model.onnx, model_fp16.onnx, model_int8.onnx, model_int8_full.onnx, model_pruned_16l_int8.onnx); tokenizador SentencePiece Lite con diccionario FlatBuffers (.spm.fb) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es ModernBERT-Ja en configuración de cross-encoder: la consulta y el documento se concatenan en una única secuencia que pasa por el encoder, y la cabeza de clasificación produce una puntuación de relevancia. Al ser un cross-encoder, no genera representaciones reutilizables por documento, sino que evalúa cada par por separado, lo que le otorga mayor precisión que un bi-encoder a cambio de un coste lineal con el número de candidatos. Esta variante "lite" no modifica ni reentrena el modelo: convierte los pesos oficiales en safetensors a ONNX, sanea atributos del grafo y aplica cuantización dinámica int8 (y una variante int8_full más agresiva) para generar cuatro niveles de precisión.
+El modelo base es un cross-encoder basado en ModernBERT-Ja: recibe un par (consulta, documento) y produce una puntuación de relevancia mediante clasificación de texto. La variante lite no modifica los pesos originales en los niveles fp32, fp16, int8 e int8_full; solo los exporta a ONNX y los cuantiza. La variante pruned_16l reduce la profundidad a 16 capas y aplica cuantización int8, conservando el top-1 según la model card.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni si hubo etapas de ajuste con RLHF o DPO en la documentación proporcionada; esos detalles corresponden al modelo base. La innovación técnica destacable de este repositorio es el empaquetado: tokenización C++ zero-copy con diccionario FlatBuffers (.spm.fb), ruedas binarias precompiladas para evitar compilación de C++, carga automática de FP16 en GPUs con Compute Capability ≥ 7.0 (Turing/Ampere o superior) y de FP32 en GPUs Pascal o CPU. El autor documenta una equivalencia numérica con la implementación PyTorch del modelo original con diferencia máxima absoluta de logits inferior a 6,32 × 10⁻⁶ y una consistencia del 100 % en el orden del top-k.
+La innovación técnica está en el pipeline de despliegue: tokenización C++ de copia cero mediante SentencePiece Lite (3,8x–4,5x más rápida que AutoTokenizer de Hugging Face), descompresión Gzip en streaming de forma transparente, selección automática de FP16 en GPUs con Compute Capability >= 7.0 (Turing/Ampere o superior) y FP32 en Pascal o CPU. No se documentan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO).
 
 ## Capacidades
 
-- Puntuación de relevancia de pares (consulta, documento) mediante cross-encoding, con API `score(pairs, normalize=True)` que devuelve probabilidades.
-- Reranking con ordenación descendente de resultados mediante `rerank(query, documents, top_k, normalize)`.
-- Recuperación de la ventana top-k con preservación del orden de ranking respecto al modelo PyTorch original (100 % de coincidencia en top-k; 100 % de coincidencia de top-1 a top-5 en la variante int8_full).
-- Procesamiento de lotes de hasta 100 documentos por consulta, con latencia medida en CPU de 4 hilos.
-- Tokenización rápida específica para japonés mediante SentencePiece Lite (entre 3,79 y 4,55 veces más rápida que AutoTokenizer de Hugging Face según el tamaño del lote).
-- Ejecución sin PyTorch ni Transformers, con huella de entorno de aproximadamente 70 MB frente a más de 2,5 GB del stack convencional.
-- Selección automática de precisión según hardware: FP16 en GPU moderna, FP32 en Pascal o CPU.
-- No dispone de generación de texto, tool calling, capacidades de agente, visión, audio ni modo de razonamiento explícito: es un modelo discriminativo de clasificación.
+- Reordenamiento (reranking) de pares consulta-documento en japonés con puntuaciones de relevancia normalizables.
+- Clasificación de texto mediante cross-encoding, con API de puntuación directa (`score`) y de ordenamiento (`rerank` con top_k).
+- Recuperación de precisión en pipelines RAG de dos etapas: recuperación gruesa con bi-encoder y refinamiento con este cross-encoder.
+- Ejecución sin PyTorch ni Transformers, con dependencias mínimas (onnxruntime, sentencepiece_lite, numpy, huggingface_hub).
+- Aceleración por GPU opcional mediante onnxruntime-gpu, con carga automática de FP16.
+- Tokenización rápida de copia cero y diccionario FlatBuffers empaquetado.
+- No soporta generación de texto, tool calling, agentes ni visión: es exclusivamente un clasificador de relevancia.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG en japonés: se usa como segunda etapa tras una recuperación aproximada con un bi-encoder ligero (el propio autor recomienda Chottokun/ruri-v3-30m-lite para obtener 20-30 candidatos en menos de 10 ms) y devuelve los 3-5 pasajes más relevantes con una latencia de aproximadamente 1,2 s por consulta en CPU.
-- Búsqueda semántica en documentación técnica interna: indexación de manuales, wikis y notas de ingeniería en japonés, donde el reranker corrige los falsos positivos que produce la búsqueda vectorial por similitud de embeddings.
-- Soporte al cliente automatizado: selección de los artículos de FAQ o de la base de conocimiento más pertinentes antes de que un LLM redacte la respuesta, reduciendo el contexto irrelevante enviado al modelo generativo.
-- Moderación y curación de datasets: puntuación de pares pregunta-respuesta para filtrar ejemplos poco alineados o detectar duplicados con redacción distinta en corpus japoneses.
-- Motores de búsqueda vertical (legal, médico, inmobiliario): reordenación de resultados de una primera fase de recuperación cuando la precisión del orden final es crítica y el volumen de consultas permite asumir el coste O(N) por consulta.
-- Sistemas de recomendación textual: emparejamiento entre una descripción de necesidad y candidatos (ofertas de empleo, cursos, productos) puntuando la afinidad con una probabilidad calibrada.
-- Verificación de grounding en aplicaciones generativas: comprobar si los pasajes recuperados respaldan realmente la consulta antes de invocar al LLM, usando la puntuación normalizada como umbral de confianza.
-- Despliegue en entornos con restricciones de recursos: funciones serverless, contenedores mínimos o máquinas sin GPU que solo pueden alojar una imagen ligera, gracias a los 301 MB de la variante int8_full y a la ausencia de PyTorch.
+- RAG sobre documentación corporativa en japonés: recuperar 20–30 candidatos con un bi-encoder ligero (por ejemplo, ruri-v3-30m-lite) y reordenarlos con este cross-encoder para entregar los 3–5 pasajes más relevantes al generador.
+- Búsqueda semántica en sitios de comercio electrónico japoneses: reordenar resultados de búsqueda por relevancia real respecto a la consulta del usuario, con latencia de aproximadamente 1,2 s para Top-10 en CPU de 4 hilos.
+- Atención al cliente y bases de conocimiento: seleccionar el artículo correcto de una FAQ japonesa antes de que un LLM genere la respuesta, reduciendo alucinaciones por contexto irrelevante.
+- Despliegue en contenedores mínimos o entornos edge: el runtime de ~70 MB y el modelo int8_full de 301 MB (202 MB comprimido) permiten ejecutarlo en imágenes Docker reducidas sin GPU.
+- Servicios sin PyTorch en producción: equipos que han estandarizado su stack en ONNX Runtime pueden integrar el reranker sin arrastrar dependencias de deep learning pesadas.
+- Evaluación y filtrado de datasets japoneses: puntuar pares consulta-documento a gran escala para deduplicar, filtrar o etiquetar corpus de entrenamiento.
+- Sistemas con GPU modesta (Turing/Ampere en adelante): cargar automáticamente FP16 (601 MB) para acelerar el reordenamiento en Tensor Cores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, JMTEB, NDCG, MRR u otros) en la información disponible. Los únicos datos publicados son de latencia, tamaño y equivalencia numérica. Se reproducen a continuación tal como aparecen en la model card.
+Datos publicados en la model card (Linux x86_64, CPU, 4 hilos, documentos de ~150 caracteres):
 
-Rendimiento de inferencia en CPU (Linux x86_64, 4 hilos, documentos de ~150 caracteres):
-
-| Documentos top-N | PyTorch (Transformers) | Zero-Torch Lite | Aceleración de tokenización | Throughput Lite |
+| Top-N documentos | PyTorch (Transformers) | Zero-Torch Lite | Aceleración tokenización | Throughput Lite |
 |---|---|---|---|---|
 | Top-5 | 567,3 ms | 540,4 ms | 4,24x | 9,3 docs/s |
 | Top-10 | 1.104,7 ms | 1.277,4 ms | 4,51x | 7,8 docs/s |
@@ -71,55 +59,50 @@ Rendimiento de inferencia en CPU (Linux x86_64, 4 hilos, documentos de ~150 cara
 | Top-50 | 5.828,6 ms | 6.215,3 ms | 3,79x | 8,0 docs/s |
 | Top-100 | 11.214,4 ms | 12.452,8 ms | 4,55x | 8,0 docs/s |
 
-Comparativa de niveles de precisión (latencia en CPU para Top-10):
+| Precisión | Tamano en disco | Descarga (Gzip) | Latencia CPU (Top-10) | Aceleración | Coincidencia Top-1 |
+|---|---|---|---|---|---|
+| fp32 | 1.202,6 MB | — | 2.589 ms | 1,00x | 100% (base) |
+| fp16 | 601,4 MB | — | (GPU Tensor Core) | — | 100% |
+| int8 | 526,0 MB | — | 2.072 ms | 1,25x | 100% |
+| int8_full | 301,0 MB | 202,7 MB | 2.116 ms | 1,22x | 100% |
+| pruned_16l | 220,6 MB | 178,1 MB | 1.382 ms | 1,87x | 100% (top-1 preservado) |
 
-| Precisión | Fichero | Tamaño | Reducción | Latencia CPU (Top-10) | Aceleración | Consistencia de ranking (Top-1) |
-|---|---|---|---|---|---|---|
-| fp32 | model.onnx | 1.202 MB | Línea base | 2.662 ms | 1,00x | 100 % (línea base) |
-| fp16 | model_fp16.onnx | 601 MB | -50,0 % | No disponible (Tensor Core de GPU) | No disponible | 100 % |
-| int8 | model_int8.onnx | 526 MB | -56,3 % | 2.075 ms | 1,28x | 100 % |
-| int8_full | model_int8_full.onnx | 301 MB | -75,0 % | 2.003 ms | 1,33x | 100 % (puestos 1 a 5) |
-
-Fidelidad numérica declarada: diferencia máxima absoluta de logits frente a la implementación oficial en PyTorch inferior a 6,32 × 10⁻⁶ y coincidencia del 100 % en el orden top-k.
+No se han publicado resultados de benchmarks de calidad de recuperación (NDCG, MRR, MMLU u otros) en la información disponible; los datos anteriores miden latencia y equivalencia numérica frente a PyTorch.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se requieren aceleradores para las variantes fp32, int8 e int8_full; la variante fp16 ocupa 601 MB de VRAM. No se publican cifras de consumo de memoria en GPU para lotes grandes.
-- CPU: cualquiera compatible con ONNX Runtime; con 4 hilos se obtienen 2.003 ms para Top-10 con int8_full y 2.662 ms con fp32.
-- GPU recomendadas: FP16 se carga automáticamente en GPUs con Compute Capability ≥ 7.0 (Turing o superior, por ejemplo T4, RTX 2060/3060/4090, A100, H100). En GPUs Pascal o anteriores se carga FP32.
-- GPU de consumo: sí, cabe con holgura en cualquier GPU consumer reciente; los 301-601 MB del modelo son muy inferiores a la VRAM típica de una RTX 3060 o superior. También funciona enteramente en CPU.
-- Opciones de despliegue: ONNX Runtime (CPU) u ONNX Runtime GPU, más el paquete Python ruri_v3_reranker_lite. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput: aproximadamente 1,2 s por consulta con 10 candidatos en CPU de 4 hilos y un throughput estable en torno a 8 documentos por segundo entre 20 y 100 candidatos.
-- Requisito de instalación: la rueda de sentencepiece_lite incluida es cp311-cp311 para linux_x86_64; en otras plataformas o versiones de Python habría que compilar desde fuente.
+- VRAM estimada: no disponible de forma explícita; por tamano de pesos, fp16 requiere aproximadamente 0,6 GB y fp32 alrededor de 1,2 GB, más overhead de activaciones y tokenización.
+- GPU recomendadas: cualquier GPU con Compute Capability >= 7.0 (Turing/Ampere o superior) para FP16; Pascal o inferior usan FP32.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna con al menos 2 GB de VRAM; también funciona íntegramente en CPU.
+- Despliegue: ONNX Runtime (CPU) u onnxruntime-gpu; rueda precompilada cp311-abi3 para Python 3.11–3.14 en manylinux_2_28 x86_64; no requiere compilación de C++.
+- Latencia y throughput: aproximadamente 7,8–9,3 docs/s en CPU de 4 hilos con documentos de ~150 caracteres; 1,2–1,3 s para Top-10 y 12,5 s para Top-100.
+- Almacenamiento: entre 178 MB (pruned_16l comprimido) y 1,2 GB (fp32).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Runtime | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| Chottokun/ruri-v3-reranker-310m-lite | ~315 M | No disponible | ONNX (fp32/fp16/int8/int8_full) | ONNX Runtime, sin torch | Apache 2.0 | 301-1.202 MB, tokenización 3,8-4,5x más rápida |
-| cl-nagoya/ruri-v3-reranker-310m | 315 M | No disponible | safetensors (PyTorch) | torch + transformers | Apache 2.0 | Modelo original de la Universidad de Nagoya; precisa un entorno de más de 2,5 GB |
-| Chottokun/ruri-v3-30m-lite | No disponible | No disponible | ONNX | ONNX Runtime | No disponible | Bi-encoder ligero citado por el autor como primera etapa de recuperación en menos de 10 ms |
+| Modelo | Parametros | Contexto | Runtime | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ruri-v3-reranker-310m-lite | 315 M (16 capas en pruned) | No disponible | ONNX, sin PyTorch | Apache 2.0 | Hugging Face |
+| cl-nagoya/ruri-v3-reranker-310m (base) | 315 M | No disponible | PyTorch/Transformers | Apache 2.0 | Hugging Face |
+| Chottokun/ruri-v3-30m-lite | No disponible | No disponible | ONNX, sin PyTorch | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento de calidad que permitan comparar estos modelos frente a alternativas de reranking multilingües o de otros tamaños; la comparación se limita a formato, runtime, tamaño y licencia.
+El modelo base es la referencia directa de calidad: la variante lite busca equivalencia numérica con él, no superarlo. El modelo de 30 M es un bi-encoder ligero pensado para la etapa de recuperación gruesa, no como alternativa de reranking. No se dispone de datos de benchmarks de calidad para establecer una comparación de rendimiento con otros rerankers japoneses.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo japonés (ja). No debe esperarse un rendimiento fiable en otros idiomas, incluido el castellano.
-- Es un modelo discriminativo: no genera texto, no soporta tool calling ni razonamiento multi-paso, y no puede emplearse como LLM.
-- Coste lineal O(N): la inferencia cross-encoder escala con el número de documentos, con aproximadamente 1,2 s por cada 10 candidatos en CPU. Sin una primera etapa de recuperación eficiente, el sistema no es viable a gran escala.
-- Riesgo de falsos positivos en la puntuación de relevancia: una puntuación alta indica afinidad aprendida, no veracidad del documento, por lo que no elimina el riesgo de fundamentar respuestas en pasajes erróneos.
-- La consistencia del 100 % se documenta explícitamente para el top-1 y, en int8_full, para los puestos 1 a 5; no se garantiza que el orden se preserve en posiciones más profundas de la clasificación.
-- La cuantización int8_full reduce el tamaño un 75 %; conviene validar el comportamiento en el dominio concreto antes de adoptarla en producción.
-- La rueda precompilada solo cubre Python 3.11 sobre Linux x86_64, lo que limita el despliegue directo en otros sistemas sin compilación manual.
-- Repositorio con 0 descargas y 0 "likes" en el momento de la consulta, publicado por un autor individual y no por el laboratorio original: se trata de una conversión de terceros, sin validación comunitaria independiente más allá de las comprobaciones numéricas del propio autor.
-- La model card está truncada en la sección de modificaciones, por lo que la lista completa de cambios aplicados sobre el modelo original no está disponible.
-- Licencia Apache 2.0, que permite uso comercial; se recomienda mantener la atribución al modelo base y a sus autores (Hayato Tsukagoshi y Ryohei Sasano, cl-nagoya) según lo indicado en la propia model card.
+- Solo soporta japonés; no es adecuado para consultas o documentos en otros idiomas.
+- Es exclusivamente un clasificador de relevancia: no genera texto, no soporta tool calling ni razonamiento multi-paso.
+- El coste de inferencia es O(N) por consulta; con Top-100 en CPU supera los 12 s, por lo que se recomienda encadenarlo tras una recuperación gruesa.
+- La variante pruned_16l preserva el top-1 según el autor, pero no se documenta el impacto en el resto del ordenamiento ni en métricas de recuperación estándar.
+- Los benchmarks publicados miden latencia y equivalencia numérica, no calidad de reordenamiento (NDCG, MRR); no hay evidencia independiente de calidad.
+- Riesgo de alucinación no aplica directamente (no genera texto), pero un reranking deficiente puede degradar la calidad del RAG aguas abajo.
+- La rueda precompilada solo cubre Linux x86_64 (manylinux_2_28) y Python 3.11+; otros sistemas requieren compilación propia.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria conocida.
+- Licencia Apache 2.0 permite uso comercial, pero se debe mantener la atribución al modelo base cl-nagoya/ruri-v3-reranker-310m.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Chottokun/ruri-v3-reranker-310m-lite
+- Hugging Face: https://huggingface.co/Chottokun/ruri-v3-reranker-310m-lite
 - Modelo base: https://huggingface.co/cl-nagoya/ruri-v3-reranker-310m
-- Bi-encoder ligero citado para la primera etapa de recuperación: https://huggingface.co/Chottokun/ruri-v3-30m-lite
-- Referencia arXiv incluida en las etiquetas del repositorio: https://arxiv.org/abs/2409.07737
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Rueda precompilada de SentencePiece Lite: https://huggingface.co/Chottokun/ruri-v3-reranker-310m-lite/resolve/main/wheels/sentencepiece_lite-0.1.0-cp311-cp311-linux_x86_64.whl
+- Bi-encoder ligero recomendado para la etapa 1: https://huggingface.co/Chottokun/ruri-v3-30m-lite
+- Paper de referencia (arXiv:2409.07737): https://arxiv.org/abs/2409.07737

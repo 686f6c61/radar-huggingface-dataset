@@ -5,7 +5,7 @@
   "author": "oldcai",
   "url": "https://huggingface.co/oldcai/Qwen4-35B-A3B-Uncensored-oQ4e-mtp",
   "created_at": "2026-12-04T09:05:24.000Z",
-  "updated_at": "2026-12-05T06:40:48.000Z",
+  "updated_at": "2026-12-11T08:03:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 645,
+  "downloads_30d": 730,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

@@ -2,101 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Dflash2 es un modelo borrador (draft model) de decodificacion especulativa desarrollado por emee-ai para acelerar la inferencia del modelo objetivo Qwen4-35B-A3B. No es un modelo generativo autonomo: se trata de un checkpoint auxiliar que propone tokens en paralelo para que el modelo objetivo los verifique en SGLang, reduciendo el numero de pasos de decodificacion necesarios. Su relevancia radica en que permite aumentar la longitud de aceptacion (acceptance length, AL) durante el servicio, lo que se traduce en menor latencia sin alterar la calidad de las respuestas del modelo objetivo.
+Qwen4-35B-A3B-Dflash2 es un modelo borrador (draft model) de decodificacion especulativa desarrollado por Inco AI y publicado en Hugging Face bajo el identificador `emee-ai/Qwen4-35B-A3B-Dflash2`. No es un modelo de lenguaje autonomo: se ejecuta dentro de un servidor de decodificacion especulativa y propone tokens que el modelo objetivo `Qwen/Qwen4-35B-A3B` verifica. Su funcion es acelerar la inferencia del modelo grande sin alterar la distribucion de salida.
 
-Tecnicamente implementa la arquitectura `DFlash2DraftModel` con 5 capas causales GQA, un tamano oculto de 2.048, 16 cabezas de consulta y 2 cabezas KV, con atencion de ventana deslizante de 2.048 tokens. El checkpoint contiene 395.158.784 parametros en BF16 distribuidos en 81 tensores, y se sirve junto al modelo objetivo (en la evaluacion del autor, la build NVFP4 `RadixArk/Qwen4-35B-A3B-NVFP4`). Su ventana de verificacion es de 8 tokens: un ancla mas 7 propuestas.
+Tecnicamente implementa DFlash 2, un enfoque de block diffusion que predice un bloque completo de tokens en una sola pasada y conserva los mejores candidatos en cada posicion, tras lo cual un selector ligero traza una ruta coherente entre ellos. La columna vertebral incorpora convoluciones dinamicas de dos tomas (two-tap dynamic convolutions) que evitan la degradacion de la propuesta hacia el final del bloque.
 
-El modelo se publico el 4 de diciembre de 2026 y esta pensado exclusivamente para despliegues con SGLang que soporten los taps DFlash de Qwen4. No dispone de model card con informacion sobre licencia, idiomas ni uso comercial, y no cuenta con descargas ni interacciones en Hugging Face en el momento de redactar esta ficha.
+El modelo es un finetune de `RadixArk/Qwen4-35B-A3B-Dflash2` sobre datos de contexto largo. A pesar de la nomenclatura "35B-A3B" heredada del modelo objetivo, los pesos reales de este repositorio suman 395.158.784 parametros (aproximadamente 0,4 mil millones) y ocupan 0,8 GB, lo que refleja su naturaleza de borrador compacto. Su relevancia actual radica en que permite reducir la latencia de un modelo MoE grande manteniendo decodificacion sin perdida (lossless).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash2DraftModel (5 capas causales GQA, ventana deslizante de 2.048 tokens) |
+| Arquitectura | Block diffusion drafter con selector de ruta candidata y convoluciones dinamicas de dos tomas |
 | Parametros totales | 395.158.784 |
-| Parametros activos | no disponible (no es un modelo MoE; es un draft para un objetivo MoE) |
-| Longitud de contexto | 1.048.576 posiciones configuradas (evaluado a 40.960 tokens de contexto de servicio) |
-| Tipos de cuantizacion | BF16 (checkpoint publicado); el objetivo se sirve en NVFP4 |
+| Parametros activos | no disponible (el modelo no es MoE; la etiqueta A3B procede del modelo objetivo) |
+| Longitud de contexto | no disponible (entrenado sobre datos de contexto largo, sin cifra publicada) |
+| Tipos de cuantizacion | no disponible; el ejemplo de servicio usa KV cache del borrador en bf16 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (un unico archivo BF16) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
+| Modelo base | RadixArk/Qwen4-35B-A3B-Dflash2 (finetune) |
+| Modelo objetivo | Qwen/Qwen4-35B-A3B |
+| Tamano del repositorio | 0,8 GB |
+| Inferencia standalone | no (requiere servidor de decodificacion especulativa) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificacion especulativa de tipo DFlash2, compuesto por 5 capas causales con atencion GQA (16 cabezas de consulta, 2 cabezas KV) y un tamano oculto de 2.048. Emplea atencion de ventana deslizante de 2.048 tokens y un selector de rango 256 con top-k 16. La anchura de verificacion es de 8 tokens (un ancla y 7 propuestas), y utiliza capas auxiliares del objetivo en los indices [19, 23, 27, 31, 35]. La cache KV del borrador consume 5.120 bytes por token en BF16.
+DFlash 2 es un borrador de difusion por bloques para decodificacion especulativa. En lugar de generar tokens de uno en uno, predice un bloque entero en una unica pasada y mantiene los mejores candidatos en cada posicion del bloque. Un selector ligero posterior traza una trayectoria coherente a traves de esos candidatos, de modo que el resultado es una secuencia de propuestas que el modelo objetivo puede verificar en paralelo. La columna vertebral emplea convoluciones dinamicas de dos tomas para que la calidad de la propuesta no decaiga hacia el final del bloque, un problema habitual en los borradores de difusion por bloques.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados ni si se aplicaron tecnicas de RLHF o DPO. El checkpoint se distribuye en BF16 y requiere, para su servicio, el modelo objetivo Qwen4-35B-A3B, que aporta el embedding, la cabeza de salida, el tokenizador y la plantilla de chat. La innovacion principal es la propuesta paralela de tokens con verificacion por bloques en SGLang, que reduce el numero de pasos de decodificacion del modelo objetivo.
+El modelo se ha afinado a partir de `RadixArk/Qwen4-35B-A3B-Dflash2` sobre datos de contexto largo, segun la model card. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO; esa informacion no esta disponible. La innovacion clave es que la decodificacion es sin perdida: la salida greedy coincide exactamente con la del modelo objetivo y el muestreo preserva su distribucion, de forma que la aceleracion no introduce degradacion de calidad. El tamano de bloque empleado en el ejemplo de servicio es de 8 tokens.
 
 ## Capacidades
 
-- Aceleracion de decodificacion especulativa: propone hasta 7 tokens por paso para verificacion por el modelo objetivo.
-- Verificacion por bloques (`--speculative-use-block-verification`) en SGLang.
-- Integracion con el modelo objetivo Qwen4-35B-A3B para heredar tokenizador, plantilla de chat y cabeza de salida.
-- No genera respuestas de forma autonoma: su funcion es exclusivamente proponer tokens candidatos.
-- No dispone de tool calling, agentes, vision ni audio propios; esas capacidades pertenecen al modelo objetivo.
-- Soporte multilingue: no disponible (depende del objetivo y no se documenta).
+- Generacion de tokens borrador para decodificacion especulativa sobre `Qwen/Qwen4-35B-A3B`.
+- Prediccion paralela de bloques de tokens con retencion de multiples candidatos por posicion.
+- Seleccion de ruta coherente mediante un selector ligero entrenado junto al borrador.
+- Decodificacion sin perdida: la salida greedy es identica a la del modelo objetivo y el muestreo conserva la distribucion.
+- Verificacion por bloques (`--speculative-use-block-verification`) en el servidor SGLang.
+- Soporte de contexto largo gracias al finetune sobre datos de esa naturaleza.
+- Integracion con SGLang mediante el algoritmo especulativo `DFLASH`.
+- No soporta por si mismo tool calling, agentes, vision, audio ni modo de razonamiento: esas capacidades residen en el modelo objetivo que verifica las propuestas.
 
 ## Casos de uso
 
-- Servicio de inferencia de baja latencia: desplegar Qwen4-35B-A3B con este borrador en SGLang para reducir el numero de pasos de decodificacion por respuesta, manteniendo la calidad del objetivo.
-- Chat interactivo de alto throughput: con concurrencia 64 y contexto de 40.960 tokens, el borrador eleva la longitud de aceptacion a 4,354 en modo sampling (T=1.0), lo que se traduce en menos pasos de verificacion por turno.
-- Generacion de codigo en produccion: en HumanEval y MBPP alcanza AL de 4,519 y 4,521 respectivamente (T=1.0), adecuado para pipelines que sirven generacion de codigo con el objetivo Qwen4.
-- Razonamiento matematico: en GSM8K y MATH-500 logra AL de 5,535 y 5,017 (T=1.0), util en servicios de resolucion de problemas donde el modo thinking esta activo.
-- Despliegue en una sola GPU: el checkpoint BF16 ocupa 0,8 GB y la evaluacion se realizo con TP1 en GB300, lo que permite integrarlo en nodos con una sola GPU junto al objetivo NVFP4.
-- Evaluacion y benchmarking de decodificacion especulativa: sirve como referencia para medir AL con el harness de SpecForge en distintos datasets.
+- Aceleracion de inferencia en produccion: desplegar `Qwen/Qwen4-35B-A3B` con SGLang y este borrador reduce la latencia por token al verificar varios tokens propuestos en cada paso del modelo objetivo.
+- Servicio de chat interactivo de baja latencia: al mantener la distribucion del modelo objetivo, se puede usar en atencion al cliente o asistentes conversacionales sin cambiar la calidad de las respuestas.
+- Procesamiento de documentos largos: el finetune sobre contexto largo hace que el borrador sea adecuado para cargas con prompts extensos, donde la decodificacion especulativa aporta mas beneficio.
+- Generacion de codigo en pipelines: integrado en un servidor SGLang detras de una API compatible con OpenAI, acelera tareas de autocompletado y generacion de codigo sin alterar la salida del modelo base.
+- Evaluacion comparativa de tecnicas de decodificacion especulativa: sirve como referencia reproducible para medir tasas de aceptacion y speedup frente a otros borradores.
+- Despliegue con cuantizacion FP4 del objetivo: el ejemplo oficial combina el objetivo `RadixArk/Qwen4-35B-A3B-NVFP4` con este borrador, lo que permite servir el modelo grande en FP4 manteniendo el borrador en bf16.
+- Investigacion sobre difusion por bloques: util como implementacion de referencia de DFlash 2 para estudiar selectores de ruta y convoluciones dinamicas en borradores.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados miden longitud de aceptacion (AL), no calidad de respuesta. Se obtuvieron con thinking activo, plantilla de chat por defecto, TP1 en GB300, objetivo NVFP4 `RadixArk/Qwen4-35B-A3B-NVFP4` (revision `7d83fac3`), contexto de servicio de 40.960 tokens, concurrencia 64 y verificacion por bloques.
-
-| Dataset | Llamadas | AL, T=1.0 | AL, greedy |
-|---|---:|---:|---:|
-| GSM8K | 1.319 | 5,535 | 5,800 |
-| MATH-500 | 500 | 5,017 | 5,385 |
-| AIME 2026 | 30 | 3,982 | 4,329 |
-| HumanEval | 164 | 4,519 | 4,933 |
-| MBPP | 257 | 4,521 | 4,817 |
-| MT-Bench | 160 turnos (80 conversaciones) | 2,785 | 3,008 |
-| Conjunto agregado (6) | 2.430 | 4,354 | 4,664 |
-
-Adicionalmente, en 80 prompts de codigo de SPEED-Bench (temperature=1.0, top_p=0.95, limite de salida de 4.096 tokens, concurrencia 64) la AL media fue de 3,91 en 5 ejecuciones, con rango de 3,88 a 3,94. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval pass@1, GSM8K accuracy) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de aceptacion, speedup ni comparaciones numericas con otros borradores.
 
 ## Requisitos de hardware
 
-- VRAM del borrador: aproximadamente 0,8 GB para el checkpoint BF16; la cache KV del borrador consume 5.120 bytes por token en BF16.
-- VRAM total: debe sumarse la del modelo objetivo Qwen4-35B-A3B (en la evaluacion, build NVFP4).
-- GPU recomendadas: la evaluacion se realizo en GB300 con TP1; no se documentan otras GPU.
-- GPU de consumo: no se especifica compatibilidad con RTX 4090 u otras GPU consumer; el requisito depende del objetivo y del soporte de SGLang para los taps DFlash de Qwen4.
-- Despliegue: exclusivamente SGLang, con `--speculative-algorithm DFLASH`, `--speculative-dflash-block-size 8`, `--speculative-draft-kv-cache-dtype bf16` y `--speculative-use-block-verification`. La build de SGLang debe capturar los taps DFlash de Qwen4 (`radixark/sglang-day0-qwen4` en `e5465283`).
-- Latencia y throughput: no se publican cifras de latencia o throughput; solo se reporta la longitud de aceptacion.
+- VRAM estimada para el borrador: aproximadamente 0,8 GB en bf16 segun el tamano del repositorio; el espacio adicional depende del modelo objetivo.
+- El requisito dominante es el del modelo objetivo `Qwen/Qwen4-35B-A3B`, no el del borrador, que es comparativamente minusculo.
+- GPU recomendadas: no disponibles de forma especifica; el ejemplo oficial usa el build de SGLang para Qwen4 y el objetivo en NVFP4, lo que sugiere GPUs con soporte de FP4 (familia Blackwell o superior) para esa configuracion concreta.
+- Cabe en GPU de consumo en lo que respecta al borrador; el modelo objetivo determina si el conjunto completo es viable en una GPU consumer.
+- Opciones de despliegue: SGLang con `--speculative-algorithm DFLASH`, `--speculative-dflash-block-size 8`, `--speculative-draft-kv-cache-dtype bf16` y `--speculative-use-block-verification`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Advertencia de despliegue: mantener la KV cache del borrador en bf16; con la KV cache FP4 por defecto del objetivo, el borrador falla durante la captura de CUDA graphs.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos borradores comparables (otros drafts DFlash2, EAGLE o Medusa para Qwen4) en la documentacion proporcionada. La comparativa se limita al propio modelo objetivo y sus builds:
-
 | Modelo | Rol | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| Qwen4-35B-A3B-Dflash2 (este) | Borrador especulativo | 395.158.784 | 1.048.576 configurado / 40.960 evaluado | no disponible | Hugging Face (emee-ai) |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | Objetivo en NVFP4 | no disponible | no disponible | no disponible | Hugging Face (RadixArk) |
-| Qwen/Qwen4-35B-A3B | Objetivo base | no disponible | no disponible | no disponible | Hugging Face (Qwen) |
+|---|---|---|---|---|---|
+| emee-ai/Qwen4-35B-A3B-Dflash2 | Borrador DFlash 2 para Qwen4-35B-A3B | 395 M | no disponible | Apache 2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Borrador DFlash 2 original del que deriva | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen/Qwen4-35B-A3B | Modelo objetivo MoE | 35B totales, 3B activos (segun nomenclatura) | no disponible | no disponible | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el objetivo Qwen4-35B-A3B no puede generar respuestas.
-- La licencia no esta declarada, lo que impide confirmar el uso comercial.
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion propios; dependen del modelo objetivo.
-- Las evaluaciones se realizaron a 40.960 tokens de contexto, aunque el modelo configura 1.048.576 posiciones; la calidad de aceptacion a la longitud maxima no esta establecida.
-- La metrica AL mide comportamiento de decodificacion, no calidad de respuesta ni throughput.
-- Requiere una build especifica de SGLang (`radixark/sglang-day0-qwen4` en `e5465283`) que capture los taps DFlash de Qwen4.
-- Es obligatorio usar `--speculative-draft-kv-cache-dtype bf16`; con la cache KV FP4 por defecto del objetivo, el borrador falla durante la captura de CUDA graph.
-- El modelo se publico con 0 descargas y 0 likes, sin validacion externa de la comunidad.
+- No es un modelo de lenguaje autonomo: la model card marca `inference: false` y requiere un servidor de decodificacion especulativa con el modelo objetivo.
+- Solo es compatible con `Qwen/Qwen4-35B-A3B` y variantes derivadas; no funciona como borrador de otros modelos.
+- Requiere un build especifico de SGLang para Qwen4; otras versiones o frameworks no estan soportados segun la documentacion.
+- La KV cache del borrador debe mantenerse en bf16; usar FP4 provoca fallos en la captura de CUDA graphs.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones idiomaticas propias; al preservar la distribucion del objetivo, hereda las caracteristicas de este.
+- No hay informacion publicada sobre el dataset de entrenamiento ni sobre procesos de alineacion, lo que limita la evaluacion de riesgos.
+- Licencia Apache 2.0, permisiva para uso comercial, pero conviene verificar las condiciones del modelo objetivo y del repositorio del que deriva.
+- El numero de descargas (83) y de likes (0) es bajo, lo que sugiere poca validacion comunitaria hasta la fecha.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/emee-ai/Qwen4-35B-A3B-Dflash2
-- Modelo objetivo NVFP4: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- SGLang: https://github.com/sgl-project/sglang
-- SpecForge: https://github.com/sgl-project/SpecForge
-- Build de SGLang con taps DFlash de Qwen4: https://github.com/radixark/sglang-day0-qwen4
-- Dataset AIME 2026: https://huggingface.co/datasets/math-ai/aime26
+- Modelo en Hugging Face: https://huggingface.co/emee-ai/Qwen4-35B-A3B-Dflash2
+- Modelo base: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Modelo objetivo: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Objetivo en NVFP4 usado en el ejemplo: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Blog de DFlash 2: https://inco.ai/blog/dflash2/
+- Repositorio GitHub: https://github.com/z-lab/dflash
+- Notas de servicio de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2#serving-with-sglang

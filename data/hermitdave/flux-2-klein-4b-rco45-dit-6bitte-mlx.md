@@ -2,103 +2,99 @@
 
 ## Resumen
 
-FLUX.2-klein-4B-RCO45-DiT-6bitTE-MLX es una cuantizacion mixta en formato MLX del modelo de generacion de imagenes black-forest-labs/FLUX.2-klein-4B, un checkpoint destilado de 4B parametros de la familia FLUX.2 de Black Forest Labs. La publica el usuario hermitdave mediante su pipeline rco-mlx, un asignador de precision mixta basado en programacion dinamica (DP) sobre un banco de errores RTN por tensor. El paquete reduce el modelo de 14,87 GiB en BF16 a 5,07 GiB, lo que permite ejecutar generacion de imagenes en Apple Silicon con memoria unificada moderada.
+FLUX.2-klein-4B-RCO45-DiT-6bitTE-MLX es una cuantizacion mixta en formato MLX del modelo de generacion de imagenes black-forest-labs/FLUX.2-klein-4B (version destilada, Apache-2.0). La publica el usuario hermitdave mediante su pipeline rco-mlx, un asignador de precision por componente basado en programacion dinamica sobre una base de datos de error RTN por tensor. El objetivo es reducir el peso del modelo de 14,87 GiB en BF16 a 5,07 GiB manteniendo la mayor fidelidad posible frente a la pipeline original.
 
-La innovacion principal no es la cuantizacion por tensor (que segun el autor apenas aporta frente a la uniforme), sino la decision estructural de que componentes permanecen en BF16 y el recorte de capas muertas del text encoder. El DiT se cuantiza a 4 bits con globales y normas en BF16, el text encoder a 6 bits en embeddings y capas 0-26, y a 2 bits en las capas 27-35, que solo afectan a estados ocultos que el condicionamiento de Flux2 no lee. El VAE se mantiene integro en BF16.
+El modelo no es un modelo nuevo: es un artefacto de compresion listo para inferencia con mflux y MLX-Serve en Apple Silicon. La innovacion principal es la asignacion heterogenea de bits: el transformer DiT se cuantiza a 4 bits con globals en BF16, el text encoder a 6 bits salvo las capas 27-35, que se llevan a 2 bits porque Flux2 solo lee los hidden states 9, 18 y 27 y esas capas tienen efecto nulo aguas abajo. El VAE se mantiene en BF16.
 
-Es relevante para desarrolladores que quieran desplegar FLUX.2-klein-4B en Macs con 32-64 GB de memoria unificada, con latencias medidas de aproximadamente 4,4 s por imagen a 512x512 y 22 s a 1024x1024 en un equipo Apple Silicon de 64 GB.
+Es relevante para desarrolladores que quieran ejecutar generacion texto-a-imagen de la familia FLUX.2 en hardware Apple con memoria unificada limitada, a costa de una perdida de fidelidad medible (18,33 dB PSNR frente a BF16). El repo ocupa 5,5 GB y acumula 171 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) destilado + text encoder + VAE, cuantizacion mixta MLX |
-| Parametros totales | 4B (checkpoint base FLUX.2-klein-4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | DiT 4-bit affine grupo 64 (4,50 bpw efectivos); text encoder 6-bit affine grupo 64 en embeddings y capas 0-26, 2-bit affine grupo 64 en capas 27-35; globales, normas y VAE en BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | DiT (diffusion transformer) destilado con text encoder y VAE; empaquetado MLX |
+| Parametros totales | no disponible (checkpoint base de 4B, segun el nombre del modelo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo texto-a-imagen; sin ventana de contexto de texto) |
+| Tipos de cuantizacion | DiT 4-bit affine grupo 64 (4,50 bpw efectivos); text encoder 6-bit affine grupo 64 en embeddings y capas 0-26, 2-bit en capas 27-35; globals del DiT, normas y VAE en BF16 |
+| Idiomas soportados | no disponible (prompts en lenguaje natural; el autor no declara lista de idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en layout mflux (MLX) |
+| Formato de pesos | safetensors en layout de paquete mflux (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Diffusion Transformer destilado de 4B parametros de la familia FLUX.2, disenado para generar imagenes en 4 pasos de muestreo. Esta publicacion no entrena ni afina el modelo: es exclusivamente una reempaquetacion cuantizada para el runtime mflux sobre MLX. La cuantizacion se realizo con el asignador RCO (rco-mlx), que resuelve una asignacion de bits por tensor mediante programacion dinamica sobre un banco de errores RTN medido a 2, 3, 4, 6 y 8 bits con grupo 64. Curiosamente, para este modelo el resultado de la DP a 4,5 bpw objetivo fue una asignacion uniforme de 4 bits en el DiT, que el autor conservo en lugar de forzar una asignacion no uniforme.
+El modelo base FLUX.2-klein-4B es un transformer de difusion (DiT) destilado para generacion texto-a-imagen con un text encoder tipo Qwen3 y un VAE. Esta ficha describe una cuantizacion, no un reentrenamiento: no hay datos de entrenamiento nuevos ni proceso de RLHF/DPO asociado al artefacto. La model card solo documenta el esquema de compresion.
 
-La decision tecnica mas relevante es el tratamiento de las capas 27-35 del text encoder: el condicionamiento de Flux2 solo lee los estados ocultos 9, 18 y 27 (salidas de las capas 8, 17 y 26), de modo que las 63 matrices lineales de las capas 27-35 pueden cuantizarse a 2 bits sin efecto medible downstream, tanto en mflux como en diffusers. El autor documenta que las tecnicas de asignacion por tensor (RTN, ponderacion por Hessiano, ranking por ablacion) apenas mejoraron sobre la cuantizacion uniforme; lo que realmente importo fue mantener en BF16 los globales del DiT y elegir bien el ancho de bits del text encoder.
+El pipeline rco-mlx construye una base de datos de error RTN por tensor (relMSE a 2, 3, 4, 6 y 8 bits, grupo 64) y resuelve una asignacion de presupuesto mediante programacion dinamica. En el objetivo de 4,5 bpw la asignacion del DiT resulta uniforme a 4 bits; el autor reconoce que la asignacion por tensor apenas aporto frente a la cuantizacion uniforme. Lo que si resulto determinante fue que componentes se mantienen en BF16 (globals del DiT y bitwidth del text encoder) y el recorte estructural de capas muertas: las 63 matrices lineales de las capas 27-35 del text encoder se cuantizan a 2 bits porque Flux2 solo consume los hidden states 9, 18 y 27, y la ablacion de esas capas mide efecto aguas abajo nulo tanto en mflux como en diffusers.
+
+El pack incluye metadatos de shard con niveles nominales (transformer 4, text encoder 6) como solucion provisional hasta que se fusione mflux-community/mflux#1033; la precision real por capa se infiere de las formas almacenadas al cargar.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen con el pipeline text-to-image de FLUX.2-klein-4B.
-- Muestreo destilado en 4 pasos, apto para generacion rapida.
+- Generacion texto-a-imagen con el schedule destilado de 4 pasos.
 - Resoluciones de 512x512 y 1024x1024 (el backend FLUX de MLX-Serve esta fijado a 1024x1024).
-- Control de semilla para reproducibilidad.
-- Integracion con mflux mediante el comando mflux-generate-flux2.
-- Integracion con MLX-Serve mediante los endpoints /v1/load-model y /v1/images/generations.
-- No soporta tool calling, agentes, vision de entrada ni audio: es un modelo puramente generativo de imagenes.
+- Soporte de semilla fija para reproducibilidad (los ejemplos usan seed 42).
+- Inferencia en Apple Silicon mediante mflux y MLX-Serve.
+- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o video.
+- Capacidad multilingue de prompts no documentada por el autor.
 
 ## Casos de uso
 
-- Prototipado rapido en Mac: generar imagenes de prueba a 512x512 en unos 4,4 s permite iterar prompts y semillas en local sin GPU dedicada, usando memoria unificada de un Apple Silicon de 64 GB.
-- Generacion de ilustraciones para documentacion tecnica: el paquete ocupa 5,07 GiB, por lo que puede convivir con otras aplicaciones en un portatil Apple Silicon sin agotar la memoria.
-- Servicio de generacion de imagenes en local con MLX-Serve: exponer un endpoint HTTP compatible con el formato de MLX-Serve para que una aplicacion web solicite imagenes a 1024x1024 con latencias de unos 22 s.
-- Creacion de assets para videojuegos o prototipos: generar variaciones de conceptos visuales con semilla fija para mantener consistencia entre iteraciones.
-- Evaluacion comparativa de cuantizaciones: usar el paquete como referencia de 4-6 bits frente a los packs de mlx-community (4, 6 y 8 bits) para medir el equilibrio entre calidad y tamano en un pipeline propio.
-- Generacion por lotes en CI o scripts: el modelo cabe en un repo de 5,5 GB y se carga con mflux, lo que facilita automatizar la produccion de imagenes de prueba en pipelines de integracion.
-- Investigacion sobre cuantizacion: el paquete y sus artefactos de calibracion y validacion publicados aparte sirven para reproducir los experimentos de ablacion de capas muertas del text encoder.
+- Prototipado rapido de imagenes en un Mac: con ~4,4 s por imagen a 512x512 en Apple Silicon de 64 GB, sirve para iterar sobre prompts y composiciones sin depender de GPU dedicada.
+- Generacion de ilustraciones a 1024x1024 en local: ~22 s por imagen con 4 pasos, adecuado para lotes pequenos de material grafico donde la privacidad del prompt importa.
+- Integracion en herramientas de escritorio para macOS: al cargarse en MLX-Serve mediante `POST /v1/load-model` y `POST /v1/images/generations`, se puede exponer como servicio local para plugins de diseno.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repo publica datos por muestra en `validation/`, util para investigadores que estudien el compromiso fidelidad/tamano en modelos de difusion.
+- Generacion de variaciones controladas por semilla en pipelines de contenido: la reproducibilidad con seed fija permite regenerar exactamente una imagen aprobada.
+- Despliegue en entornos con memoria unificada limitada: 5,07 GiB frente a 14,87 GiB en BF16 permite ejecutar el modelo en equipos donde la version completa no cabria junto al resto del sistema.
 
 ## Benchmarks y rendimiento
 
-Fidelidad medida por el autor frente al pipeline BF16 puro, con 100 prompts de DiffusionDB disjuntos de la calibracion, semilla 42 y 4 pasos, a 512x512 (n=100) y 1024x1024 (n=20):
+Evaluacion del autor: 100 prompts de DiffusionDB disjuntos del conjunto de calibracion, seed 42, 4 pasos, frente a la pipeline BF16 con el mismo prompt y semilla. 512x512 como medida principal y 1024x1024 sobre un subconjunto de 20 prompts.
 
-| Pack @512² | PSNR vs BF16 | LPIPS | Tamano |
+| Pack a 512² (n=100) | PSNR vs BF16 | LPIPS | Tamano |
 |---|---|---|---|
 | Este pack (RCO45 DiT + TE 6-bit) | 18,33 ± 5,78 dB | 0,253 ± 0,084 | 5,07 GiB |
 | mlx-community 4-bit | 16,38 ± 5,41 dB | 0,331 ± 0,099 | 4,30 GiB |
 | mlx-community 6-bit | 20,16 ± 6,14 dB | 0,190 ± 0,080 | 6,14 GiB |
-| mlx-community 8-bit | 22,32 ± 6,14 dB | 0,130 ± 0,062 | 7,98 GiB |
 | Mismo DiT + text encoder BF16 | 19,40 ± 5,87 dB | 0,217 ± 0,083 | ~9,9 GiB |
 
-Comparaciones pareadas: +1,95 ± 0,39 dB frente a mlx-community 4-bit (90 de 100 victorias) y -1,84 dB frente a mlx-community 6-bit. A 1024x1024 (n=20) el pack mide 16,16 dB y LPIPS 0,320, manteniendo el mismo orden. Los embeddings del text encoder frente a BF16 dan un relRMSE de 0,050, frente a 0,122 del text encoder de mlx-community 4-bit.
-
-Rendimiento de generacion medido en Apple Silicon con 64 GB: aproximadamente 4,4 s por imagen a 512x512 y 22 s por imagen a 1024x1024.
+Comparacion pareada: +1,95 ± 0,39 dB frente a mlx-community 4-bit (90 de 100 victorias) y -1,84 dB frente a mlx-community 6-bit. A 1024² (n=20) el pack mide 16,16 dB y LPIPS 0,320, con el mismo orden. Los embeddings de prompt del text encoder frente a BF16 dan un relRMSE de 0,050 (frente a 0,122 del TE de 4 bits de mlx-community).
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el pack ocupa 5,07 GiB de pesos; con activaciones y buffers de inferencia conviene disponer de al menos 8-12 GB de memoria unificada.
-- Hardware objetivo: Apple Silicon con MLX (el autor midio en un equipo de 64 GB). No esta pensado para CUDA ni para GPUs NVIDIA.
-- GPUs recomendadas: no aplica; el formato MLX no se ejecuta en A100, H100 ni RTX 4090. En Mac, se recomienda un chip de la familia M-series con 16 GB o mas de memoria unificada.
-- Cabe en consumer: si, en Macs consumer con memoria unificada suficiente.
-- Despliegue: mflux (comando mflux-generate-flux2) y MLX-Serve. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~4,4 s/imagen a 512x512 y ~22 s/imagen a 1024x1024 en Apple Silicon de 64 GB, segun el autor.
+- VRAM o memoria unificada: 5,07 GiB de pesos; el autor reporta ejecucion en Apple Silicon con 64 GB de memoria unificada.
+- GPU: el formato MLX esta pensado para chips Apple (series M); no es compatible con CUDA de forma nativa.
+- GPU consumer: cabe en equipos Apple Silicon con memoria unificada suficiente; no hay datos publicados para GPUs NVIDIA de consumo.
+- Despliegue: mflux (`mflux-generate-flux2`) y MLX-Serve; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos por el autor: ~4,4 s por imagen a 512x512 y ~22 s por imagen a 1024x1024 en Apple Silicon de 64 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (PSNR @512²) | Tamano | Licencia | Runtime |
-|---|---|---|---|---|---|---|
-| Este pack (RCO45 DiT + TE 6-bit) | 4B | no disponible | 18,33 dB | 5,07 GiB | Apache-2.0 | MLX (mflux, MLX-Serve) |
-| mlx-community flux2-klein-4b-4bit | 4B | no disponible | 16,38 dB | 4,30 GiB | Apache-2.0 (base) | MLX |
-| mlx-community FLUX.2-Klein-4B-6bit | 4B | no disponible | 20,16 dB | 6,14 GiB | Apache-2.0 (base) | MLX |
-| mlx-community flux2-klein-4b-8bit | 4B | no disponible | 22,32 dB | 7,98 GiB | Apache-2.0 (base) | MLX |
+| Modelo | Parametros | Contexto | Fidelidad (PSNR a 512²) | Licencia | Formato |
+|---|---|---|---|---|---|
+| Este pack (RCO45) | base 4B | no aplica | 18,33 dB | Apache-2.0 | MLX safetensors, 5,07 GiB |
+| mlx-community flux2-klein-4b-4bit | base 4B | no aplica | 16,38 dB | Apache-2.0 (heredada) | MLX, 4,30 GiB |
+| mlx-community FLUX.2-Klein-4B-6bit | base 4B | no aplica | 20,16 dB | Apache-2.0 (heredada) | MLX, 6,14 GiB |
+| FLUX.2-klein-4B BF16 (base) | base 4B | no aplica | referencia | Apache-2.0 | safetensors, 14,87 GiB |
 
 ## Limitaciones y advertencias
 
-- Compresion con perdida: la fidelidad frente a BF16 es de 18,33 dB de PSNR y LPIPS 0,253, inferior a los packs de 6 y 8 bits de mlx-community.
-- Solo texto-a-imagen: no admite entradas de imagen, audio ni texto conversacional.
-- Los metadatos de los shards llevan niveles nominales (transformer 4, text encoder 6) como solucion provisional hasta que se fusione mflux-community/mflux#1033; la precision por capa se infiere de las formas almacenadas al cargar. El archivo RESTAMP_NOTE.md del repo lo explica.
-- El tratamiento a 2 bits de las capas 27-35 asume que el consumidor lee los estados ocultos 9, 18 y 27. No debe reutilizarse el text encoder como encoder Qwen3 de proposito general que lea el estado oculto final.
-- Los numeros de fidelidad son de una sola semilla (42) y del calendario destilado de 4 pasos; no cubren otras semillas ni mas pasos.
-- Licencia Apache-2.0 heredada del modelo base, sin restricciones adicionales conocidas para uso comercial.
-- No se han publicado datos sobre sesgos, alucinacion o cobertura idiomatica en la informacion disponible.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta: es una publicacion reciente y poco validada por la comunidad.
+- Compresion con perdida: la fidelidad frente a BF16 es de 18,33 dB PSNR, con diferencias visibles en detalles finos.
+- Solo texto-a-imagen; no admite otras tareas ni modalidades.
+- Los metadatos de shard llevan niveles nominales (4 en transformer, 6 en text encoder) como solucion provisional; la precision real se infiere de las formas al cargar y depende de la version de mflux.
+- El tratamiento a 2 bits de las capas 27-35 asume que el consumidor lee los hidden states 9, 18 y 27. No debe reutilizarse el text encoder como encoder Qwen3 de proposito general leyendo el hidden state final.
+- Las cifras de fidelidad son de una sola semilla (42) y del schedule destilado de 4 pasos.
+- El autor no documenta sesgos, riesgos de alucinacion visual ni lista de idiomas soportados.
+- Licencia Apache-2.0 heredada del modelo base; verificar los terminos del checkpoint original antes de uso comercial.
+- Sin resultados publicados de benchmarks estandar de generacion (FID, CLIP score); las unicas metricas son PSNR y LPIPS frente a BF16.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hermitdave/FLUX.2-klein-4B-RCO45-DiT-6bitTE-MLX
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
 - Pipeline de cuantizacion rco-mlx: https://github.com/hermitdave/rco-mlx
-- Pull request con detalles y mediciones: https://github.com/hermitdave/rco-mlx/pull/3
-- Artefactos de calibracion y ablacion: https://huggingface.co/datasets/hermitdave/flux2-klein-4b-rco-calibration
+- Pull request con metodo y mediciones: https://github.com/hermitdave/rco-mlx/pull/3
+- Dataset de calibracion y ablacion: https://huggingface.co/datasets/hermitdave/flux2-klein-4b-rco-calibration
 - Runtime mflux: https://github.com/mflux-community/mflux
-- Issue de mflux sobre metadatos de shards: https://github.com/mflux-community/mflux/issues/1033
+- Issue de mflux sobre metadatos de shard: https://github.com/mflux-community/mflux/issues/1033
 - Packs de comparacion: https://huggingface.co/mlx-community

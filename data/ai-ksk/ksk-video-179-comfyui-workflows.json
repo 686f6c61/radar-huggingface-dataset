@@ -42,21 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI-KSK｜AI Models & ComfyUI Workflow Lab",
-      "url": "https://aiksk.cc/en/",
-      "snippet": "AI-KSK tests AI image and video models, then organizes ComfyUI workflows, tutorials, online apps, and creator tools."
-    },
-    {
-      "title": "CI/CD and automations · Agentic Workflows - GitHub",
-      "url": "https://github.com/features/actions",
-      "snippet": "GitHub ActionsGitHub Actions GitHub Actions GitHub Actions makes it easy to automate all your software workflows, now with world …"
-    },
-    {
-      "title": "Videos | AI-KSK",
-      "url": "https://aiksk.cc/en/videos/",
-      "snippet": "Browse ComfyUI, RunningHub, AI video, avatar, 3D generation, and model tutorials in AI-KSK Workflow Library."
-    }
-  ]
+  "sources": []
 }

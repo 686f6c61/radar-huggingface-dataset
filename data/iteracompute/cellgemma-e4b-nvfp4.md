@@ -2,99 +2,100 @@
 
 ## Resumen
 
-CellGemma-E4B es un modelo de lenguaje especializado en biología computacional, desarrollado originalmente por Google DeepMind, que predice genes diferencialmente expresados (DEG, *differentially expressed genes*) ante perturbaciones experimentales como CRISPR, fármacos de molécula pequeña, citoquinas o intervenciones clínicas. El modelo devuelve genes ordenados por relevancia con signo (`+GENE` para sobreexpresión, `-GENE` para represión), lo que lo convierte en una herramienta para cribados de perturbación de alto rendimiento en transcriptómica de célula única.
+CellGemma-E4B en su variante NVFP4 es una cuantizacion de precision mixta del modelo `google/cellgemma-e4b` de Google DeepMind, publicada por IteraCompute. El modelo base es un Gemma 4 E4B especializado en biologia de celula unica y transcriptomica, disenado para predecir genes diferencialmente expresados (sobreexpresados `+GENE` o reprimidos `-GENE`) ante perturbaciones CRISPR, farmacos de molecula pequena, citocinas y perturbaciones clinicas. Esta version reduce el checkpoint de 14,40 GiB (BF16) a 9,19 GiB mediante cuantizacion NVFP4 W4A16 sobre las 258 matrices lineales activas del transformer, manteniendo intactos en BF16 los embeddings de genes y los decodificadores de expresion.
 
-La ficha que nos ocupa, `IteraCompute/cellgemma-e4b-NVFP4`, es una cuantización mixta NVFP4 (formato de 4 bits con escalas FP8-E4M3 y group size de 16) del checkpoint original, publicada por IteraCompute bajo licencia Apache 2.0. Emplea el formato `compressed-tensors` en modo W4A16 (pesos en 4 bits, activaciones en 16 bits) y está pensada para servir el modelo con vLLM sobre GPUs NVIDIA Blackwell (RTX 50-series, B200). La cuantización reduce el checkpoint de 14,40 GiB a 9,19 GiB (-36,2 %) y los pesos lineales activos de 7,11 GiB a 2,04 GiB, manteniendo en BF16 nativo las partes críticas para la biología: la tabla de embeddings de genes, la tabla PLE por capa y los 13 submodelos decodificadores de expresión.
+La relevancia de esta build radica en que hace viable el despliegue del modelo en GPUs de consumo de 12-16 GB con arquitectura NVIDIA Blackwell (RTX 50-series) y en servidores de laboratorio, ampliando la concurrencia de batch en la cache KV. La cuantizacion preserva el vocabulario de 282.240 simbolos de genes y la tabla de embeddings por capa, lo que mantiene la calibracion exacta de logits para simbolos de genes de token unico.
 
-El interés actual de esta variante radica en que hace viable el despliegue del modelo en GPUs de consumo de 12-16 GB con vLLM, manteniendo una fidelidad de reconstrucción medida de 20,465 dB de SQNR medio (RMSE aproximado del 9,48 %). El modelo base tiene 7.730.531.370 parámetros totales según los safetensors, con 3,81B de parámetros activos en matmuls lineales según la model card, y una arquitectura Gemma 4 E4B de 42 capas con 18 capas con KV compartida.
+El modelo tiene 7.730.531.370 parametros totales, arquitectura Gemma 4 con atencion por capas compartida en KV (18 capas), y esta pensado exclusivamente para generacion de texto en ingles. La licencia es Apache 2.0 y los pesos se distribuyen en formato safetensors compatible con vLLM a traves de `compressed-tensors`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Gemma 4 E4B (42 capas, 18 capas con KV compartida), con Per-Layer Embedding (PLE) y decodificadores de expresión en etapa 2 |
-| Parametros totales | 7.730.531.370 (safetensors); 3,81B activos en matmuls lineales según model card |
-| Parametros activos | No es MoE; 3,81B en matmuls lineales del transformer (258 matrices) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de servicio usa `--max-model-len 16384`) |
-| Tipos de cuantizacion | NVFP4 W4A16 con `compressed-tensors`, group_size=16, escalas FP8-E4M3 por bloque y `weight_global_scale` compartido; embeddings, PLE y decodificadores en BF16 |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer Gemma 4 E4B (42 capas, atencion KV compartida en 18 capas) |
+| Parametros totales | 7.730.531.370 |
+| Parametros activos | no disponible (no es MoE; 3,81B parametros en matmuls lineales activos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 W4A16 (E2M1 4-bit, group_size=16, escalas FP8-E4M3, escalas globales FP32 compartidas); embeddings y decodificadores en BF16 |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato `compressed-tensors`), servible con vLLM |
+| Formato de pesos | safetensors (compressed-tensors), libreria vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer Gemma 4 E4B de 42 capas con 18 capas que comparten claves y valores (KV compartida), lo que reduce el coste de memoria del KV-cache. Incorpora una innovación específica para el dominio biológico: una tabla de Per-Layer Embedding (PLE) de dimensiones 282.240 × 10.752 que inyecta información por capa, y una segunda etapa compuesta por 13 submodelos `ExpressionDecoder` preentrenados que convierten las predicciones discretas de genes en valores continuos de log-fold change (LFC). El vocabulario de 282.240 tokens incluye 20.000 símbolos de genes humanos codificantes de proteínas como tokens únicos, lo que permite que cada gen se represente con un solo token y conserve una calibración de logits exacta.
+El modelo base es un Gemma 4 E4B de 42 capas con atencion KV compartida en 18 capas, disenado especificamente para tareas de transcriptomica. Incorpora una tabla de embeddings por capa (`embed_tokens_per_layer`) de 282.240 x 10.752 entradas que codifica el vocabulario de simbolos de genes, junto con gates `per_layer_*`. La cabeza de salida (`lm_head`) esta atada a `model.embed_tokens` (282.240 x 2.560), lo que permite que cada simbolo de gen humano codificante de proteina se represente como un token unico con calibracion exacta de logits.
 
-La cuantización de IteraCompute aplica NVFP4 a las 258 matrices lineales activas del transformer (3,81B parámetros de matmul), usando group_size=16, escalas FP8-E4M3 por bloque y una escala global compartida entre proyecciones co-fusionadas: `(gate_proj, up_proj)` y `(q_proj, k_proj, v_proj)`, lo que soporta de forma nativa las 18 capas con KV compartida de Gemma 4. Los tensores críticos para la biología se mantienen en BF16 byte a byte: `model.embed_tokens` (282.240 × 2.560, atado con `lm_head`), `model.embed_tokens_per_layer` (282.240 × 10.752) y las compuertas `per_layer_*`, en total 7,15 GiB de tensores BF16 protegidos. También se incluyen intactos los 13 submodelos `decoders/*`, `controls_sample.json` y `kg_sentences.json`. No se detalla en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La cuantizacion NVFP4 de IteraCompute aplica precision mixta: las 258 matrices lineales del transformer (3,81B parametros activos, 7,11 GiB en BF16) se comprimen a 2,04 GiB en NVFP4, una reduccion del 71,3%. Se usa `group_size=16` con escalas de bloque FP8-E4M3 y escalas globales FP32 compartidas entre proyecciones co-fusionadas `(gate_proj, up_proj)` y `(q_proj, k_proj, v_proj)`, alineadas con el esquema de fusion de vLLM. Los tensores criticos para la fidelidad biologica (embeddings de genes, tabla PLE, gates y los 13 submodelos `ExpressionDecoder` de la etapa 2) se mantienen byte a byte en BF16, sumando 7,15 GiB protegidos. El SQNR medio de las lineales cuantizadas es de 20,465 dB (RMSE aproximado del 9,48%). No se dispone de informacion sobre el volumen de tokens de entrenamiento ni sobre el proceso de RLHF/DPO del modelo base en la informacion proporcionada.
 
 ## Capacidades
 
-- Predicción de genes diferencialmente expresados con signo (`+GENE` / `-GENE`) ordenados por relevancia ante perturbaciones CRISPR, fármacos de molécula pequeña, citoquinas y perturbaciones clínicas.
-- Predicción de expresión génica continua mediante los 13 decodificadores de etapa 2, que producen log-fold change (LFC) a partir de las predicciones discretas.
-- Representación de 20.000 símbolos de genes humanos codificantes de proteínas como tokens únicos del vocabulario.
-- Generación de texto en inglés (`text-generation`) con el pipeline estándar de vLLM.
-- Compatibilidad con `Gemma4ForCausalLM` de vLLM, incluyendo soporte de prefix caching y servicio OpenAI-compatible.
-- Capacidad de servir en modo W4A16 con vLLM sobre GPUs Blackwell, incluyendo RTX 50-series y B200.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito con etiquetas think.
+- Prediccion de genes diferencialmente expresados con salida rankeada en formato `+GENE` / `-GENE` ante perturbaciones CRISPR, farmacos de molecula pequena, citocinas y clinicas.
+- Generacion de texto en ingles orientada a dominio biologico y transcriptomico.
+- Razonamiento sobre expresion genica y log-fold change (LFC) continuo mediante los 13 submodelos `ExpressionDecoder` incluidos.
+- Codificacion de vocabulario completo de 282.240 simbolos de genes humanos codificantes de proteina como tokens unicos.
+- Integracion con vLLM mediante `Gemma4ForCausalLM` para inferencia de alto rendimiento.
+- Compatibilidad drop-in con pipelines downstream de `google/cellgemma-e4b` (incluye `controls_sample.json` y `kg_sentences.json`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Cribado de perturbaciones CRISPR a gran escala: el modelo permite predecir, para cada guía o gen diana, la lista ordenada de genes con cambio de expresión significativo, lo que sirve para priorizar experimentos húmedos antes de ejecutar el cribado completo. La reducción del checkpoint a 9,19 GiB permite ejecutar varias instancias en un solo servidor Blackwell.
-- Priorización de fármacos de molécula pequeña: dado un compuesto y una línea celular, el modelo genera el perfil transcriptómico esperado (`+GENE`/`-GENE`) y los decodificadores de etapa 2 estiman el LFC continuo, lo que facilita comparar compuestos por similitud de firma génica.
-- Análisis de perturbaciones por citoquinas en inmunología: el modelo permite simular respuestas transcripcionales a estímulos con citoquinas y contrastarlas con datos de scRNA-seq reales, útil para generar hipótesis en estudios de inflamación.
-- Reposicionamiento de fármacos y estudios de mecanismo de acción: al predecir firmas de expresión para compuestos conocidos y compararlas con las de una enfermedad, se pueden identificar candidatos con firmas inversas, un enfoque clásico de *drug repurposing* acelerado por el modelo.
-- Servicio de inferencia de alto rendimiento en laboratorio: con vLLM, `--enable-prefix-caching` y `--gpu-memory-utilization 0.90`, el modelo puede atender lotes concurrentes de perturbaciones en una RTX 5090 o en un servidor B200, integrable en pipelines bioinformáticos existentes.
-- Sustitución directa del checkpoint original en pipelines existentes: al conservar intactos los 13 decodificadores, `controls_sample.json` y `kg_sentences.json`, el modelo puede reemplazar a `google/cellgemma-e4b` en flujos de LFC continuo sin cambios de código, reduciendo los requisitos de VRAM de 24 GB+ a 12-16 GB.
-- Validación de integridad en producción: el repositorio incluye `SHA256SUMS` y un script `validate_artifact.py` de preflight estructural, lo que permite verificar la integridad del artefacto antes de desplegarlo en un clúster de inferencia.
+- Cribado de perturbaciones CRISPR a gran escala: el modelo predice que genes se sobreexpresan o reprimen ante un knockdown, y la reduccion del 71,3% en pesos lineales activos permite aumentar el tamano de batch en la cache KV para procesar cientos de perturbaciones por pasada en una sola GPU Blackwell.
+- Descubrimiento de farmacos y reposicionamiento: dado un compuesto de molecula pequena, el modelo genera el perfil de genes diferencialmente expresados, util para priorizar candidatos antes de validacion experimental en laboratorio.
+- Analisis de respuestas a citocinas en inmunologia: permite simular el efecto transcripcional de citocinas sobre poblaciones celulares y generar hipotesis de mecanismo de accion.
+- Despliegue en laboratorio con hardware de consumo: al caber en 12-16 GB de VRAM en RTX 50-series, un grupo de investigacion puede ejecutar el modelo localmente sin acceso a clusters, usando vLLM como servidor de inferencia.
+- Integracion en pipelines de analisis de celula unica: los 13 `ExpressionDecoder` incluidos permiten sustituir directamente el modelo BF16 en flujos existentes que calculan log-fold change continuo.
+- Generacion de hipotesis en estudios clinicos: el modelo puede predecir firmas de expresion asociadas a perturbaciones clinicas y servir como generador de hipotesis previo a experimentos de validacion.
+- Servicio de inferencia de alto throughput: con vLLM y NVFP4, el modelo puede atender multiples peticiones concurrentes en un servidor B200 o RTX 5090 para equipos que necesiten screening masivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card sí reporta métricas de fidelidad de la cuantización:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento publicados son metricas de fidelidad de cuantizacion:
 
-| Metrica | Valor |
-|---|---|
-| Tamano del checkpoint BF16 (base) | 14,40 GiB (15,46 GB) |
-| Tamano del checkpoint NVFP4 (este repo) | 9,19 GiB (9,87 GB) |
-| Reduccion total vs BF16 | -36,2 % |
-| Pesos lineales activos BF16 | 7,11 GiB |
-| Pesos lineales activos NVFP4 | 2,04 GiB |
-| SQNR medio lineal | 20,465 dB (RMSE aproximado 9,48 %) |
-| Tensores BF16 protegidos | 7,15 GiB (embeddings, PLE, gates, decodificadores) |
+| Metrica | BF16 (base) | NVFP4 (esta build) | MXFP4 (alternativa) |
+|---|---|---|---|
+| Tamano total del checkpoint | 14,40 GiB | 9,19 GiB (-36,2%) | 9,08 GiB (-37,0%) |
+| Pesos lineales activos | 7,11 GiB | 2,04 GiB (-71,3%) | 1,93 GiB |
+| SQNR medio de lineales | referencia | 20,465 dB (RMSE ~9,48%) | 18,931 dB (RMSE ~11,31%) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 12-16 GB es el objetivo declarado de la cuantización; el checkpoint completo ocupa 9,19 GiB, por lo que con overhead de KV-cache y activaciones cabe en GPUs de 12 GB y holgadamente en 16 GB.
-- GPU recomendadas: NVIDIA Blackwell, es decir, RTX 50-series (RTX 5090 mencionada explícitamente) y B200. El formato NVFP4 requiere soporte de hardware Blackwell para máximo rendimiento.
-- Cabe en GPU de consumo: sí, en RTX 5090 y otras Blackwell de 16 GB o más. Para GPUs RTX 30/40 y Hopper (Marlin) o AMD ROCm, la model card remite a la variante hermana `IteraCompute/cellgemma-e4b-MXFP4` (W4A4).
-- Opciones de despliegue: vLLM (librería declarada, con `vllm serve`), soporte de prefix caching y servicio OpenAI-compatible. No se mencionan llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles en la información proporcionada. La model card solo indica que la reducción de pesos activos de 7,11 GiB a 2,04 GiB amplía la concurrencia de lotes en KV-cache en GPUs de 12-16 GB.
+- VRAM estimada para inferencia: 12-16 GB para el checkpoint completo en NVFP4, segun el autor; el checkpoint pesa 9,19 GiB y los tensores BF16 protegidos suman 7,15 GiB.
+- GPU recomendadas: NVIDIA Blackwell (RTX 50-series, B200) por el soporte nativo de NVFP4; el autor indica RTX 5090 como objetivo explicito.
+- Cabe en GPU de consumo: si, en RTX 50-series con 12-16 GB o mas de VRAM.
+- Opciones de despliegue: vLLM (libreria declarada, con `Gemma4ForCausalLM` y `compressed-tensors`); otras opciones como llama.cpp, Ollama o TGI no estan confirmadas en la informacion disponible.
+- Latencia y throughput estimados: no disponibles; el autor solo indica que la reduccion de pesos activos amplia la concurrencia de batch en la cache KV.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| `google/cellgemma-e4b` (BF16) | 7,73B totales; 3,81B activos | No disponible | safetensors BF16 | Apache 2.0 | GPU de 24 GB+ |
-| `IteraCompute/cellgemma-e4b-NVFP4` (este) | 7,73B totales; 3,81B activos | No disponible | safetensors NVFP4 W4A16 | Apache 2.0 | Blackwell 12-16 GB+ |
-| `IteraCompute/cellgemma-e4b-MXFP4` | 7,73B totales; 3,81B activos | No disponible | MXFP4 W4A4 (~8,9 GiB) | Apache 2.0 | Blackwell W4A4, RTX 30/40 y Hopper con Marlin, AMD ROCm |
+| `IteraCompute/cellgemma-e4b-NVFP4` (este) | 7,73B | no disponible | NVFP4 W4A16, 9,19 GiB | Apache 2.0 | Blackwell (RTX 50-series, B200) |
+| `IteraCompute/cellgemma-e4b-MXFP4` | 7,73B | no disponible | MXFP4, 9,08 GiB, SQNR 18,931 dB | Apache 2.0 | RTX 30/40, Hopper Marlin, Blackwell, AMD ROCm |
+| `google/cellgemma-e4b` (BF16) | 7,73B | no disponible | BF16, 14,40 GiB | Apache 2.0 | GPU de 24 GB o mas |
 
-No se dispone en la información proporcionada de otros modelos comparables de predicción de perturbaciones de célula única con los que contrastar parámetros, contexto o rendimiento.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria (prediccion de perturbaciones transcriptomicas) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de inglés (`en`); no se documenta cobertura multilingüe.
-- La cuantización NVFP4 introduce un error de reconstrucción medido de 20,465 dB de SQNR (RMSE aproximado del 9,48 %) en los pesos lineales; aunque los módulos biológicos críticos se conservan en BF16, las predicciones pueden diferir ligeramente de las del checkpoint original en tareas sensibles.
-- El formato NVFP4 está atado al hardware Blackwell; en GPUs RTX 30/40, Hopper o AMD ROCm debe usarse la variante MXFP4, no este repositorio.
-- No se documentan en la información disponible sesgos conocidos, tasas de alucinación ni evaluaciones de robustez del modelo base.
-- El modelo está especializado en predicción de expresión génica y no es un modelo de propósito general; su uso fuera del dominio de transcriptómica de célula única no está validado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base es de Google DeepMind y conviene revisar los términos del repositorio original `google/cellgemma-e4b` antes de un despliegue en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-12-08, por lo que no hay evidencia de uso en producción ni validación independiente de la cuantización.
-- La longitud de contexto no se especifica en la información disponible; el ejemplo de servicio de la model card usa `--max-model-len 16384`, que no debe interpretarse necesariamente como el máximo del modelo.
+- El modelo esta entrenado y evaluado unicamente en ingles; no se garantiza comportamiento en otros idiomas.
+- La cuantizacion NVFP4 introduce un error medio de reconstruccion de aproximadamente 9,48% (RMSE) en las lineales activas; aunque los embeddings y decodificadores se preservan en BF16, la fidelidad de las predicciones puede diferir del modelo BF16 original.
+- Requiere hardware NVIDIA Blackwell para aprovechar NVFP4; en GPUs sin soporte nativo el rendimiento puede degradarse o no ser compatible. Para RTX 30/40, Hopper o AMD ROCm, el autor recomienda la variante MXFP4.
+- Riesgo de alucinacion en la generacion de simbolos de genes no presentes en el vocabulario o en contextos fuera de la distribucion de entrenamiento; no se han publicado evaluaciones de calibracion en la informacion disponible.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Limitaciones de contexto: la longitud de contexto no esta documentada en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base `google/cellgemma-e4b` y citar adecuadamente.
+- El modelo es una herramienta de generacion de hipotesis; las predicciones de expresion genica no deben usarse como sustituto de validacion experimental.
+- Solo 62 descargas y 0 likes en el momento de la consulta; ecosistema de validacion externa limitado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/IteraCompute/cellgemma-e4b-NVFP4
+- Hugging Face (este modelo): https://huggingface.co/IteraCompute/cellgemma-e4b-NVFP4
 - Modelo base: https://huggingface.co/google/cellgemma-e4b
-- Variante MXFP4 hermana: https://huggingface.co/IteraCompute/cellgemma-e4b-MXFP4
-- Toolkit de cuantización de IteraCompute: https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Sitio de IteraCompute: https://iteracompute.com/
-- Commit del modelo base referenciado: `google/cellgemma-e4b@6212145e0131d3744171739ea5232afc6aaa7c76`
+- Variante MXFP4: https://huggingface.co/IteraCompute/cellgemma-e4b-MXFP4
+- Repositorio de la toolkit de cuantizacion: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Coleccion de modelos FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Sitio del autor: https://iteracompute.com/
+- Commit upstream fijado: `google/cellgemma-e4b@6212145e0131d3744171739ea5232afc6aaa7c76`

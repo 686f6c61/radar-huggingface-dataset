@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "veripazari/modernbert-tr-base-1k",
+  "slug": "veripazari-modernbert-tr-base-1k",
+  "author": "veripazari",
+  "url": "https://huggingface.co/veripazari/modernbert-tr-base-1k",
+  "created_at": "2026-12-11T08:40:46.000Z",
+  "updated_at": "2026-12-11T08:40:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "fill-mask",
+  "library": "transformers",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "modernbert",
+    "fill-mask",
+    "turkish",
+    "encoder",
+    "masked-language-modeling",
+    "nlp",
+    "tr",
+    "dataset:HuggingFaceFW/fineweb-2",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 149378392,
+  "parameters_human": "149.4M",
+  "storage_bytes": 598027369,
+  "storage_human": "598 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Classification",
+      "dataset": "Turkish NLP Benchmark (11 tasks)",
+      "metric": "Avg Score (Frozen Linear Probe)",
+      "value": 60.2
+    },
+    {
+      "task": "TabiBench (28 tasks)",
+      "dataset": "TabiBench",
+      "metric": "Avg Score (Full Fine-Tuning)",
+      "value": 77.28
+    }
+  ],
+  "sources": []
+}

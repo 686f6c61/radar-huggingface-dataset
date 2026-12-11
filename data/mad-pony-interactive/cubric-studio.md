@@ -2,46 +2,47 @@
 
 ## Resumen
 
-Cubric Studio es un repositorio de pesos publicado por Mad-Pony-Interactive en Hugging Face que aloja los checkpoints de Cubric Vision v1.0.1, junto con copias sin modificar de los pesos de LTX-2.5 de Lightricks. No se trata de un modelo de lenguaje en el sentido habitual, sino de un contenedor de artefactos para un sistema de vision generativa, presumiblemente orientado a video o imagen, dado el origen de los pesos de LTX-2.x.
+Cubric Studio es un repositorio de pesos publicado por Mad-Pony-Interactive bajo el identificador `Mad-Pony-Interactive/cubric-studio`. Segun la model card, el repositorio aloja los checkpoints de "Cubric Vision v1.0.1" y tambien redistribuye pesos y LoRAs de la familia LTX de Lightricks (LTX-2.5 y LTX-2.3) bajo sus respectivas licencias comunitarias. No se trata, por tanto, de un modelo de lenguaje con parametros y contexto declarados, sino de un contenedor de artefactos de modelos de vision y generacion de video.
 
-La informacion publica es extremadamente limitada: la model card solo describe el contenido del repositorio y las obligaciones de licencia asociadas a los pesos redistribuidos de Lightricks. No se especifican parametros, arquitectura, contexto ni idiomas del componente propio (Cubric Vision v1.0.1), y el repositorio no registra descargas ni interacciones en el momento de la consulta.
+El repositorio tiene un tamano de 203,9 GB, lo que es coherente con el almacenamiento de multiples checkpoints de modelos de difusion y LoRAs de video. La model card no proporciona informacion sobre arquitectura, numero de parametros, longitud de contexto, idiomas, licencia propia ni pipeline de inferencia. Los unicos datos tecnicos explicitos son la existencia de los pesos LTX-2.5 y LTX-2.3 y sus rutas dentro de `vision/models/`.
 
-Su relevancia actual es marginal para evaluaciones de modelos de lenguaje, pero resulta de interes para quien siga el ecosistema de generacion de video open weights, ya que redistribuye LTX-2.5 bajo la LTX-2.x Community License Agreement, lo que impone restricciones de uso concretas que conviene revisar antes de cualquier despliegue.
+La relevancia de este repositorio es fundamentalmente practica: agrupa en un solo lugar los pesos necesarios para ejecutar "Cubric Vision v1.0.1" junto con los modelos base LTX de Lightricks que probablemente consume. Para un desarrollador, esto simplifica la descarga y la trazabilidad de licencias, pero exige revisar con cuidado las licencias comunitarias de LTX antes de cualquier uso comercial. No hay informacion publica sobre benchmarks, rendimiento ni requisitos de hardware especificos de Cubric Vision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (Cubric Vision v1.0.1); los pesos LTX-2.5 redistribuidos corresponden a la familia LTX-2.x de Lightricks |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible para Cubric Vision v1.0.1; los pesos LTX-2.5 se rigen por la LTX-2.x Community License Agreement |
-| Formato de pesos | no disponible (el repositorio ocupa 176,7 GB y contiene directorios `vision/models/` con checkpoints) |
+| Arquitectura | No disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible para Cubric Vision; los pesos LTX se rigen por LTX-2.x Community License y LTX-2 Community License |
+| Formato de pesos | No disponible (el repositorio contiene checkpoints y LoRAs; no se detalla el formato) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura de Cubric Vision v1.0.1 en la model card. El unico dato tecnico verificable es que el repositorio incluye copias sin modificar de los pesos de LTX-2.5 de Lightricks en `vision/models/`, lo que sugiere que Cubric Vision se apoya en o incorpora dicha familia de modelos generativos de video.
+No se ha publicado informacion sobre la arquitectura de Cubric Vision v1.0.1 en la model card. El repositorio contiene pesos de modelos de la familia LTX de Lightricks, que son modelos de generacion de video, pero la model card no describe la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Tampoco hay datos sobre volumen de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas especificas. Cualquier afirmacion al respecto seria especulativa y no se incluye en esta ficha.
+La unica innovacion tecnica documentada es la redistribucion organizada de pesos: cada carpeta de LTX incluye su licencia, su Acceptable Use Policy y una nota de atribucion con la lista de ficheros. Esto facilita el cumplimiento legal, pero no aporta detalles sobre el entrenamiento o el diseno del modelo.
 
 ## Capacidades
 
-- Alojamiento y distribucion de checkpoints de Cubric Vision v1.0.1, sin documentacion publica de capacidades funcionales.
-- Redistribucion de pesos de LTX-2.5 de Lightricks, orientados a generacion de video segun la denominacion de la familia.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni soporte multilingue.
-- No se documenta soporte de vision, audio ni modos de razonamiento explicito para el componente propio.
+- Almacenamiento y redistribucion de checkpoints de Cubric Vision v1.0.1.
+- Inclusión de pesos base LTX-2.5 y LTX-2.3 para generacion de video.
+- Inclusión de LoRAs asociados a los modelos LTX.
+- No se documentan capacidades de texto, razonamiento, codigo, matematicas, tool calling, agentes ni multilingüismo.
+- No se documentan modos especiales como thinking mode, vision o audio para Cubric Vision.
 
 ## Casos de uso
 
-- Evaluacion interna de pesos de video generativo: descargar el repositorio y probar los checkpoints de LTX-2.5 en un pipeline de sintesis de video, verificando primero el cumplimiento de la LTX-2.x Community License Agreement.
-- Investigacion sobre redistribucion de modelos: estudiar como un tercero empaqueta pesos de Lightricks junto con artefactos propios y que estructura de licencias utiliza en `vision/models/LICENSES/LTX-2.x/`.
-- Auditoria de licencias: usar el repositorio como caso practico para revisar como se aplican la Acceptable Use Policy y la attribution notice en un despliegue derivado.
-- Integracion en prototipos de generacion audiovisual: emplear los pesos LTX-2.5 como base para experimentos de generacion de video condicionada, siempre dentro de los limites permitidos por la licencia.
-- Benchmarking comparativo de modelos de video: medir calidad y latencia de los checkpoints redistribuidos frente a otras alternativas de la misma categoria, si el usuario dispone de infraestructura suficiente para 176,7 GB de pesos.
-- Archivo y preservacion: mantener una copia local de los pesos para garantizar disponibilidad ante posibles retiradas del repositorio, respetando las condiciones de redistribucion.
+- Despliegue de Cubric Vision v1.0.1: descargar el repositorio completo y cargar los checkpoints en el pipeline de inferencia correspondiente, siempre que se conozca el framework compatible (no documentado).
+- Generacion de video con LTX-2.5: usar los pesos y LoRAs incluidos en `vision/models/` para tareas de sintesis de video, respetando la LTX-2.x Community License.
+- Generacion de video con LTX-2.3: emplear los pesos de la version anterior para comparar resultados o mantener compatibilidad con pipelines existentes, bajo la LTX-2 Community License.
+- Ajuste fino con LoRAs: aplicar los LoRAs redistribuidos sobre los modelos base LTX para especializar el estilo o el dominio, verificando que la licencia lo permita.
+- Archivado y trazabilidad de licencias: usar la estructura de carpetas `vision/models/LICENSES/` para auditar que ficheros estan cubiertos por cada licencia en un entorno corporativo.
+- Reproduccion de experimentos: descargar un unico repositorio para replicar configuraciones de Cubric Vision y LTX sin depender de multiples fuentes.
 
 ## Benchmarks y rendimiento
 
@@ -49,34 +50,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio (176,7 GB) da una cota inferior del almacenamiento necesario, pero no permite inferir la VRAM sin conocer el numero de parametros y el formato de los pesos.
+- VRAM estimada: no disponible. El tamano del repositorio (203,9 GB) incluye multiples checkpoints y LoRAs, por lo que no equivale a la VRAM necesaria para una sola inferencia.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; 176,7 GB de pesos exceden la VRAM de cualquier GPU de consumo actual en precision completa, por lo que probablemente requiera cuantizacion o descarga por etapas, pero no hay datos que lo confirmen.
-- Opciones de despliegue: no disponible (no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni frameworks de difusion).
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible (no se documenta vLLM, llama.cpp, Ollama, TGI ni frameworks de difusion).
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Cubric Studio (Cubric Vision v1.0.1 + LTX-2.5) | no disponible | no disponible | no disponible para el componente propio; LTX-2.x Community License para los pesos de Lightricks | Hugging Face, repositorio de 176,7 GB |
-| LTX-2.5 (Lightricks, original) | no disponible en la informacion proporcionada | no disponible | LTX-2.x Community License Agreement | Distribucion original de Lightricks |
-| Alternativas de generacion de video open weights | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con modelos de la misma categoria.
+No disponible. La model card no identifica modelos comparables ni proporciona datos que permitan una comparacion fiable con otros repositorios de pesos de video.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica sobre Cubric Vision v1.0.1: sin parametros, arquitectura, contexto ni idiomas, no es posible evaluar su idoneidad para produccion.
-- Licencia del componente propio no declarada, lo que impide determinar si el uso comercial esta permitido.
-- Los pesos LTX-2.5 redistribuidos estan sujetos a la LTX-2.x Community License Agreement y su Acceptable Use Policy; descargarlos o usarlos vincula al usuario a dicho acuerdo y a sus restricciones.
-- El repositorio no registra descargas ni likes, lo que sugiere ausencia de validacion por parte de la comunidad.
-- Riesgo de confusion entre los artefactos propios y los pesos de terceros: conviene separar claramente que partes del repositorio son originales de Mad-Pony-Interactive y cuales son copias de Lightricks.
-- No hay informacion sobre sesgos, tasas de alucinacion ni limitaciones de contexto o idioma.
-- El volumen del repositorio (176,7 GB) impone requisitos de almacenamiento y ancho de banda considerables antes de cualquier prueba.
+- La model card no declara licencia para Cubric Vision v1.0.1; el uso comercial queda sin definir hasta que el autor lo aclare.
+- Los pesos LTX-2.5 y LTX-2.3 estan sujetos a licencias comunitarias con restricciones de uso; es obligatorio revisar la Acceptable Use Policy de cada carpeta antes de desplegarlos.
+- No hay informacion sobre sesgos, riesgo de alucinacion o limitaciones de idioma.
+- El repositorio es muy grande (203,9 GB), lo que implica requisitos de almacenamiento y ancho de banda considerables.
+- No se documenta el pipeline de inferencia ni el formato exacto de los pesos, lo que puede dificultar la integracion en produccion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia publica de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Mad-Pony-Interactive/cubric-studio
-- Licencias de LTX-2.x incluidas en el repositorio: `vision/models/LICENSES/LTX-2.x/` (ruta interna del repositorio)
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Licencia LTX-2.x (dentro del repo): vision/models/LICENSES/LTX-2.x/
+- Licencia LTX-2 (dentro del repo): vision/models/LICENSES/LTX-2/
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

@@ -1,88 +1,89 @@
 # empero-ai/Quark-150M-1M-RL-GGUF
 
 ## Resumen
+Quark-150M-1M-RL-GGUF es la distribucion cuantizada en formato GGUF del modelo Quark-150M-1M-RL, desarrollado por empero-ai. Se trata de un modelo de lenguaje de 165 millones de parametros (165.254.560 exactos) disenado para investigacion sobre contexto largo: su ventana de entrenamiento alcanza 1.048.576 tokens, una cifra excepcional para su tamano. La arquitectura combina 16 capas, de las cuales 12 son de ventana deslizante local con convolucion corta y 4 son de atencion global, lo que permite mantener un coste de KV cache contenido pese al contexto millonario.
 
-Quark-150M-1M-RL es un modelo de lenguaje de 165 millones de parámetros desarrollado por empero-ai, diseñado específicamente para trabajar con contextos extremadamente largos: hasta 1.048.576 tokens. Se trata de un modelo de investigación que combina un tronco de 16 capas con una arquitectura híbrida poco convencional: 12 capas de atención local con ventana deslizante y convolución corta, más 4 capas de atención global. Esta distribución permite manejar contextos de un millón de tokens con un coste de memoria de caché KV muy contenido, ya que solo las 4 capas globales almacenan el contexto completo.
+El modelo resuelve el problema de ejecutar inferencia de contexto ultralargo en hardware modesto: con cuantizacion Q8_0 el archivo pesa 244 MiB y la cache KV F16 para las 4 capas globales ocupa unos 4 GiB, de modo que cabe en GPUs de consumo. Incorpora un modo de razonamiento interno delimitado por etiquetas de tipo monologo, que puede desactivarse para obtener respuestas directas.
 
-La versión publicada en este repositorio es la cuantización GGUF del checkpoint RL original, pensada para su uso con llama.cpp. Incluye cuatro archivos con distintos niveles de precisión (F32, BF16, Q8_0 y Q4_K_M) y una matriz de importancia para la cuantización Q4_K_M. El modelo está entrenado principalmente en inglés y su licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+Es relevante ahora porque es un snapshot de un entrenamiento por refuerzo en curso y porque su arquitectura `quark` aun no forma parte de llama.cpp upstream: requiere compilar una rama especifica del fork del autor. Esta ficha documenta tanto las capacidades del modelo como las particularidades de su despliegue.
 
-Su relevancia radica en que explora el régimen de contexto ultralargo con un presupuesto de parámetros mínimo (165M), lo que lo convierte en una pieza interesante para investigación sobre atención eficiente, recuperación de información en contextos masivos y evaluación de arquitecturas híbridas local/global. No obstante, su arquitectura `quark` aún no está integrada en las versiones oficiales de llama.cpp, lo que limita su adopción inmediata.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido `quark`: 12 capas de atención local (ventana deslizante de 256 tokens + convolución corta de 3 tokens) y 4 capas de atención global |
-| Parámetros totales | 165.254.560 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.048.576 tokens (entrenamiento) |
-| Tipos de cuantización | F32, BF16, Q8_0, Q4_K_M |
-| Idiomas soportados | inglés |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer hibrido `quark`: 16 capas (12 locales de ventana deslizante + convolucion corta, 4 de atencion global), con attention sinks y YaRN en rope_freqs |
+| Parametros totales | 165.254.560 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.048.576 tokens (entrenamiento); ventana local de 256 tokens en las 12 capas locales |
+| Tipos de cuantizacion | F32, BF16, Q8_0, Q4_K_M (con importance matrix) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp); pesos originales en Transformers en el repo base |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura transformer hibrida denominada `quark`. De sus 16 capas, 12 son locales: usan ventana deslizante de 256 tokens y un estado de convolucion de 3 tokens, por lo que su coste no crece con la longitud de contexto. Las 4 capas restantes son de atencion global y concentran el coste de la KV cache (4 GiB en F16 para el contexto completo de 1.048.576 tokens). Incluye mecanismos adicionales como attention sinks, normalizacion q_norm/k_norm, mezclas pre/post para atencion y MLP, y un residuo de valor (`w_z`, `lam`) forzado a F32 en la conversion.
 
-El modelo emplea una arquitectura denominada `quark`, que combina atención local con ventana deslizante y convolución corta en 12 de sus 16 capas, reservando 4 capas para atención global completa. Las capas locales solo mantienen una ventana de 256 tokens y un estado de convolución de 3 tokens, independientemente de la longitud del contexto, lo que reduce drásticamente el coste de la caché KV. Las 4 capas globales son las únicas que almacenan el contexto completo; según la model card, con 1M de tokens la caché KV en F16 para esas capas ocupa 4 GiB, más aproximadamente 1 GiB de buffers de cómputo en GPU y 1 GiB en host.
-
-El modelo incorpora varios elementos técnicos destacables: atención con sinks, normalización QK, RoPE con frecuencias YaRN (almacenadas en F32), y tensores de "value residual" (`w_z` / `lam`) que se mantienen en F32 en todas las cuantizaciones. El embedding está atado al lm_head y se conserva en F32 (o BF16 en el archivo BF16). Los detalles sobre el número exacto de tokens de entrenamiento, la composición del dataset y el proceso de RL (tipo de recompensa, algoritmo concreto) no están disponibles en la información proporcionada; la model card solo indica que se trata de una instantánea de un entrenamiento por refuerzo en curso, por lo que pueden aparecer checkpoints posteriores.
+El modelo base es el resultado de un run de aprendizaje por refuerzo (RL) en curso, segun indica el autor, por lo que pueden aparecer checkpoints nuevos. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO mas alla de la mencion generica al RL. La model card no aporta innovaciones adicionales como decodificacion especulativa.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés, con plantilla de chat incluida en el GGUF.
-- Modo de razonamiento interno: el modelo puede "pensar" en un bloque privado `[MONOLOGUE]` antes de responder; los pensamientos se devuelven en `reasoning_content`. Se puede desactivar con `--reasoning off` o con `chat_template_kwargs: {"enable_thinking": false}`.
-- Respuestas directas sin monólogo cuando se desactiva el razonamiento.
-- Continuación de texto plano (modo completion).
-- Manejo de contextos ultralargos de hasta 1M de tokens, adecuado para tareas de recuperación y resumen sobre documentos masivos.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Generacion de texto conversacional en ingles, con plantilla de chat incluida en el GGUF.
+- Modo de razonamiento interno (thinking) delimitado por etiquetas de tipo monologo, que devuelve el contenido en `reasoning_content`; desactivable con `--reasoning off` o `enable_thinking: false`.
+- Procesamiento de contexto ultralargo de hasta 1.048.576 tokens, adecuado para documentos extensos o conversaciones muy largas.
+- Continuacion de texto plano mediante `llama-completion`.
+- Servidor compatible con la API de OpenAI a traves de `llama-server` con `--jinja`.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponible.
+- Capacidades multilingues: limitadas al ingles.
 
 ## Casos de uso
-
-- Investigación sobre atención eficiente: el modelo sirve como banco de pruebas para estudiar cómo se comportan las arquitecturas híbridas local/global con contextos de un millón de tokens, comparando la calidad de recuperación frente a modelos de atención completa.
-- Análisis de documentos muy largos: con 1M de tokens de contexto, puede procesar libros completos, expedientes o bases de código extensas en una sola pasada, aunque su tamaño de 165M limita la profundidad del razonamiento.
-- Experimentos de recuperación de información (needle-in-a-haystack): útil para evaluar la degradación de la atención a medida que crece el contexto en un modelo pequeño.
-- Generación de texto creativo y continuaciones: el modo completion permite generar texto a partir de un prompt sin formato conversacional, adecuado para poesía, relatos cortos o generación de código simple.
-- Prototipado de asistentes conversacionales ligeros: su reducido tamaño (182 MiB en Q4_K_M, 244 MiB en Q8_0) permite desplegarlo en entornos con recursos muy limitados, como Raspberry Pi o contenedores pequeños, para pruebas de concepto.
-- Evaluación de cuantizaciones: los cuatro archivos permiten medir el impacto de la cuantización en perplejidad y en la divergencia de salidas greedy, con datos concretos en la model card (Q8_0 dentro del 0,2% de F32; Q4_K_M con +3,9% de perplejidad).
-- Docencia y experimentación con llama.cpp: sirve para ilustrar el flujo de conversión a GGUF, generación de matriz de importancia y cuantización con una arquitectura no estándar.
+- Analisis de documentos muy extensos: el modelo puede ingerir hasta 1.048.576 tokens en una sola pasada, lo que permite resumir o extraer informacion de libros completos o expedientes largos sin fragmentacion.
+- Investigacion sobre atencion de contexto largo: su combinacion de capas locales y globales lo convierte en un banco de pruebas economico para estudiar el comportamiento de modelos pequenos con ventanas millonarias.
+- Despliegue en entornos con recursos limitados: con Q8_0 (244 MiB) y una KV cache de unos 4 GiB, puede ejecutarse en GPUs de consumo para tareas de generacion de texto.
+- Prototipado de asistentes conversacionales en ingles: la plantilla de chat y el modo de razonamiento permiten alternar entre respuestas directas y razonadas segun la tarea.
+- Experimentacion con cuantizacion: el repo incluye cuatro variantes (F32, BF16, Q8_0, Q4_K_M) y la matriz de importancia, utiles para medir el impacto de la cuantizacion en perplexity y divergencia de salidas.
+- Evaluacion de pipelines llama.cpp con arquitecturas no upstream: sirve para validar el soporte de la rama `quark` antes de su merge en llama.cpp.
+- Generacion de texto creativo o continuaciones: mediante `llama-completion` se puede usar como modelo de continuacion de prompts literarios o tecnicos.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card unicamente aporta datos de calidad de cuantizacion relativos al modelo F32:
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente proporciona datos de perplejidad relativos a la cuantización: Q8_0 queda dentro del 0,2% de perplejidad respecto a F32 y es 2,6 veces más pequeño; Q4_K_M pierde un 3,9% de perplejidad y sus salidas greedy divergen tempranamente de F32. No hay cifras de MMLU, HumanEval, GSM8K ni de evaluaciones de contexto largo.
+| Variante | Tamano | Perplexity relativa a F32 | Notas |
+|---|---|---|---|
+| F32 | 632 MiB | referencia | identico al modelo PyTorch |
+| BF16 | 319 MiB | igual que F32 | matrices y embedding BF16, resto F32 |
+| Q8_0 | 244 MiB | +0,2% | mejor relacion calidad/tamano |
+| Q4_K_M | 182 MiB | +3,9% | divergencia temprana en salidas greedy; no mas rapido que Q8_0 |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el archivo Q8_0 ocupa 244 MiB en disco; con `-ngl 99` cabe holgadamente en cualquier GPU consumer. Para contexto completo de 1M de tokens, la caché KV en F16 de las 4 capas globales requiere 4 GiB, más aproximadamente 1 GiB de buffers de GPU y 1 GiB de host.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM para contexto corto; para contexto de 1M se necesitan al menos 5-6 GB de VRAM. Funciona en CPU, y la model card menciona compilación con CUDA, HIP (AMD), Vulkan y Metal (macOS).
-- Cabe en GPU consumer: sí, en cualquier RTX 3060 o superior, e incluso en iGPU y CPU para contextos moderados.
-- Opciones de despliegue: llama.cpp (rama `quark` del fork de empero-org, ya que la arquitectura no está en upstream), con `llama-cli`, `llama-server` (compatible con OpenAI) y `llama-completion`. No se documenta soporte en vLLM, TGI, Ollama ni otros motores.
-- Latencia y throughput: no disponibles. La model card advierte que en máquinas con muchos núcleos conviene limitar los hilos (`-t 8` a `-t 16`), ya que con 144 vCPU el procesamiento de prompt se ralentizaba unas 40 veces por la parte de CPU del embedding.
+- VRAM estimada: con Q8_0 y contexto completo, unos 4 GiB de KV cache F16 para las capas globales, mas aproximadamente 1 GiB de buffers de GPU y 1 GiB de host. Con contextos menores la KV cache se reduce proporcionalmente.
+- GPU recomendadas: cualquier GPU con soporte CUDA, HIP (AMD) o Vulkan; en macOS se usa Metal por defecto. Para contexto completo conviene disponer de al menos 6-8 GiB de VRAM.
+- Cabe en GPU de consumo: si, gracias a los 244 MiB de pesos en Q8_0 y la KV cache moderada; con `-c 32768` el uso es mucho menor.
+- Opciones de despliegue: llama.cpp compilado desde la rama `quark` del fork `empero-org/llama.cpp-quark` (el PR upstream #34041 no esta mergeado). Binarios `llama-cli`, `llama-server`, `llama-completion`, `llama-quantize`, `llama-perplexity`.
+- Latencia y throughput: no disponibles. La model card advierte que en maquinas con muchisimos nucleos conviene limitar hilos (`-t 8` a `-t 16`), ya que con 144 vCPU el lookup de embedding en CPU ralentizo el prompt processing unas 40 veces.
 
 ## Comparativa con modelos similares
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa fiable con alternativas. A modo orientativo estructural:
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato |
 |---|---|---|---|---|
-| Quark-150M-1M-RL | 165M | 1.048.576 | Apache 2.0 | GGUF en HF; requiere fork de llama.cpp |
-| Modelos pequeños tipo GPT-2 small | ~124M | 1.024 | MIT (GPT-2) | Amplia, en todos los frameworks |
-| Modelos tipo Llama 3.2 1B | 1.240M | 131.072 | Llama 3.2 Community License | Amplia, con soporte nativo en llama.cpp |
+| Quark-150M-1M-RL | 165M | 1.048.576 | apache-2.0 | GGUF, Transformers |
+| Alternativas de ~150M | ~100-200M | tipicamente 2K-32K | variable | GGUF, safetensors |
+| Modelos de contexto largo de mayor tamano | varios miles de millones | 128K-1M | variable | variable |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de Quark-150M-1M-RL con alternativas. La comparación se limita a parámetros, contexto y licencia. La principal ventaja diferencial es el contexto de 1M de tokens con solo 165M de parámetros; la principal desventaja es la falta de soporte en llama.cpp upstream y la ausencia de evaluaciones publicadas.
+La principal diferencia de Quark frente a modelos de su tamano es la ventana de 1M tokens, aunque su soporte en llama.cpp requiere una rama no upstream. No se dispone de comparaciones de rendimiento publicadas.
 
 ## Limitaciones y advertencias
-
-- El modelo solo está entrenado en inglés; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Al ser un modelo de 165M de parámetros, su capacidad de razonamiento, conocimiento factual y coherencia en tareas complejas es limitada; es propenso a alucinaciones, especialmente en contextos largos donde la información relevante puede quedar diluida.
-- La arquitectura `quark` no está integrada en llama.cpp upstream: es necesario compilar desde el fork `empero-org/llama.cpp-quark` (rama `quark`) o esperar a que se fusione el PR #34041. Esto supone una barrera importante para producción.
-- Es una instantánea de un entrenamiento RL en curso; los checkpoints pueden cambiar y no hay garantía de estabilidad de comportamiento entre versiones.
-- La cuantización Q4_K_M degrada la perplejidad un 3,9% y hace divergir las salidas greedy respecto a F32; para resultados fieles al modelo original se recomienda Q8_0 o superior.
-- Para reproducir exactamente los resultados de PyTorch en F32 hay que usar `-ctk f32 -ctv f32 -fa off` y `NVIDIA_TF32_OVERRIDE=0`, o ejecutar en CPU.
-- Aunque la licencia Apache 2.0 permite uso comercial, la falta de benchmarks y de soporte upstream hace desaconsejable su uso en producción sin una evaluación previa exhaustiva.
-- El modo de razonamiento (`[MONOLOGUE]`) consume tokens adicionales y puede aumentar la latencia; conviene desactivarlo cuando no sea necesario.
+- Solo soporta ingles; no se han documentado capacidades multilingues.
+- Riesgo de alucinacion propio de un modelo de 165M parametros, especialmente en tareas de conocimiento factual.
+- Requiere compilar llama.cpp desde una rama especifica: los binarios de release no cargan la arquitectura `quark` hasta que se mergee el PR #34041.
+- Es un snapshot de un entrenamiento RL en curso; el comportamiento puede cambiar entre checkpoints.
+- Q4_K_M pierde calidad de forma apreciable (perplexity +3,9%) y diverge de F32 en salidas greedy; el autor recomienda Q8_0.
+- Para reproducir exactamente el F32 de PyTorch hay que usar `-ctk f32 -ctv f32 -fa off` y `NVIDIA_TF32_OVERRIDE=0` o ejecutar en CPU.
+- No hay informacion sobre tool calling, agentes o capacidades multimodales; no deben asumirse.
+- Licencia apache-2.0 permite uso comercial, pero la falta de benchmarks y el estado experimental del soporte en llama.cpp desaconsejan produccion sin evaluacion previa.
 
 ## Enlaces
-
-- Repositorio GGUF en Hugging Face: https://huggingface.co/empero-ai/Quark-150M-1M-RL-GGUF
-- Modelo base (pesos Transformers y model card completa): https://huggingface.co/empero-ai/Quark-150M-1M-RL
-- Fork de llama.cpp con soporte `quark`: https://github.com/empero-org/llama.cpp-quark/tree/quark
-- Pull request de la arquitectura `quark` en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/34041
+- Hugging Face (GGUF): https://huggingface.co/empero-ai/Quark-150M-1M-RL-GGUF
+- Modelo base (Transformers): https://huggingface.co/empero-ai/Quark-150M-1M-RL
+- Fork de llama.cpp con la rama `quark`: https://github.com/empero-org/llama.cpp-quark/tree/quark
+- Pull request upstream de la arquitectura `quark`: https://github.com/ggml-org/llama.cpp/pull/34041

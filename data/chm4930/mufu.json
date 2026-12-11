@@ -49,37 +49,43 @@
       "task": "BACE1 pIC50",
       "dataset": "BACE1 (CHM4930 test split)",
       "metric": "Test RMSE",
-      "value": 0.7948
+      "value": 0.7915
     },
     {
       "task": "BACE1 pIC50",
       "dataset": "BACE1 (CHM4930 test split)",
       "metric": "Test R²",
-      "value": 0.6103
+      "value": 0.6135
     },
     {
       "task": "EGFR pIC50",
       "dataset": "EGFR (CHM4930 test split)",
       "metric": "Test RMSE",
-      "value": 0.8698
+      "value": 0.8861
     },
     {
       "task": "EGFR pIC50",
       "dataset": "EGFR (CHM4930 test split)",
       "metric": "Test R²",
-      "value": 0.5102
+      "value": 0.4917
     },
     {
       "task": "Tox21 (macro)",
       "dataset": "Tox21 (CHM4930 test split)",
       "metric": "Test ROC AUC",
-      "value": 0.7512
+      "value": 0.7585
     },
     {
-      "task": "ClinTox (macro)",
+      "task": "ClinTox CT_TOX",
       "dataset": "ClinTox (CHM4930 test split)",
       "metric": "Test ROC AUC",
-      "value": 0.8613
+      "value": 0.8461
+    },
+    {
+      "task": "ClinTox FDA_APPROVED",
+      "dataset": "ClinTox (CHM4930 test split)",
+      "metric": "Test ROC AUC",
+      "value": 0.8599
     }
   ],
   "sources": []

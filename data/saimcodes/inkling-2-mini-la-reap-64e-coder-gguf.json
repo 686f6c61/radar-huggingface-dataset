@@ -5,7 +5,7 @@
   "author": "saimcodes",
   "url": "https://huggingface.co/saimcodes/Inkling-2-Mini-LA-REAP-64E-Coder-GGUF",
   "created_at": "2026-12-01T08:00:10.000Z",
-  "updated_at": "2026-12-01T17:42:52.000Z",
+  "updated_at": "2026-12-10T17:33:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 1599,
+  "downloads_30d": 2446,
   "trending_score": 0,
   "parameters": 13836254208,
   "parameters_human": "13.84B",

@@ -2,60 +2,58 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-BaseQuant-V1 es una cuantizacion GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario basecompute. El modelo base es un transformer de tipo Mixture of Experts (MoE) de Qwen, con 35B parametros nominales y 3B parametros activos por token (de ahi el sufijo A3B), segun la convencion de nombrado del autor original. Esta version concreta no es un modelo nuevo entrenado desde cero, sino un artefacto de inferencia optimizado para llama.cpp que reproduce el comportamiento del modelo BF16 con la mayor fidelidad posible dado un presupuesto de VRAM.
+Qwen4-35B-A3B-BaseQuant-V1 es una cuantizacion GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario basecompute bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero, sino de un build de cuantizacion orientado a llama.cpp que busca preservar con mayor fidelidad la distribucion de probabilidad del modelo original en BF16 respecto a otras cuantizaciones populares del mismo tamano en disco.
 
-La relevancia de esta publicacion reside en su metodologia de cuantizacion: el autor afirma que, sobre texto de validacion retenido, su build esta un 11% mas cerca del modelo BF16 que la cuantizacion equivalente de unsloth con la misma huella de GPU. El repositorio incluye una tabla de divergencia KL por categoria (agentic coding, chat, codigo, contexto largo, matematicas, multilingue, prosa, investigacion, ciencia y uso de herramientas) que permite evaluar el impacto de la cuantizacion de forma granular.
+El autor reporta que, sobre texto de validacion, esta cuantizacion queda un 12% mas cerca del modelo BF16 que la cuantizacion de unsloth con la misma huella de GPU. El artefacto principal, `Qwen4-35B-A3B-BaseQuant-V1-Medium.gguf`, ocupa 48,98 GB en disco y requiere 24,48 GB de VRAM, lo que lo situa en el rango de GPUs de 24 GB. El repositorio declara 56.376.690.560 parametros totales en safetensors y un tamano total de 147,7 GB.
 
-El artefacto principal, `Qwen4-35B-A3B-BaseQuant-V1-Medium.gguf`, ocupa 48,98 GB en disco y requiere 24,48 GB de VRAM en GPU, un tamano comparable a la cuantizacion UD-Q4_K_XL de unsloth (24,72 GB). El modelo es solo texto, conserva la capa MTP (multi-token prediction) del modelo base para decodificacion especulativa y se distribuye bajo licencia Apache 2.0.
+El modelo es solo texto y esta pensado para despliegue local con llama.cpp (build b12969 o posterior) o con el runtime SuperFluid. Conserva la capa MTP (multi-token prediction) del modelo base para permitir decodificacion especulativa mediante `--spec-type draft-mtp`. La model card no detalla la arquitectura interna, los datos de entrenamiento ni los idiomas soportados del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), segun el modelo base Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (56,4B, dato de safetensors del modelo base); el nombre comercial indica 35B |
-| Parametros activos | 3B (indicado en el nombre A3B del modelo base) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de uso emplea `-c 32768` |
-| Tipos de cuantizacion | GGUF Medium (48,98 GB en disco, 24,48 GB en GPU); bundle `.base` para baseRT |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (modelo base Qwen4-35B-A3B; la model card no la describe) |
+| Parametros totales | 56.376.690.560 (segun safetensors del repo) |
+| Parametros activos | no disponible (el nombre sugiere un esquema MoE con 35B totales y 3B activos, pero no se confirma en la informacion) |
+| Longitud de contexto | 32.768 tokens en el ejemplo de uso de llama.cpp (`-c 32768`); maximo del modelo base no disponible |
+| Tipos de cuantizacion | GGUF Medium (48,98 GB en disco, 24,48 GB en GPU); bundle `.base` para baseRT; no se listan otros niveles |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) y bundle `.base` (baseRT) |
+| Formato de pesos | GGUF (llama.cpp), bundle `.base` (baseRT); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen4-35B-A3B, un transformer con arquitectura Mixture of Experts en el que solo una fraccion de los parametros (3B) se activa por token, lo que reduce el coste computacional de inferencia frente a un modelo denso de tamano equivalente. Segun el nombre y los metadatos, el modelo base tiene 35B parametros nominales, aunque el recuento real de safetensors del repositorio cuantizado asciende a 56,4B, discrepancia habitual entre el naming comercial y el conteo efectivo de tensores.
+La model card no aporta informacion sobre la arquitectura del modelo base Qwen/Qwen4-35B-A3B: no se especifica si es un transformer denso, un mixture of experts, un modelo hibrido ni detalles de atencion. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
 
-Esta publicacion no ha sido entrenada: es una cuantizacion del modelo base Qwen/Qwen4-35B-A3B. El autor no detalla el algoritmo de cuantizacion empleado, mas alla de indicar que el resultado se evalua mediante divergencia KL frente al modelo BF16 en llama.cpp y baseRT. La innovacion tecnica destacable es la preservacion de la capa MTP del modelo original, que permite usar decodificacion especulativa con `--spec-type draft-mtp` en llama.cpp (version b13005 o posterior), acelerando la generacion sin sacrificar fidelidad. El autor reporta que su build Medium queda un 11% mas cerca del BF16 que la cuantizacion UD-Q4_K_XL de unsloth con huella de GPU equivalente.
+Lo que si se documenta es el proceso de cuantizacion. BaseQuant V1 es un pipeline propio del autor que produce pesos GGUF y bundles `.base` optimizados para minimizar la divergencia KL respecto al modelo en BF16. El GGUF conserva la capa MTP del modelo original, lo que habilita decodificacion especulativa con `--spec-type draft-mtp` en llama.cpp b13005 o posterior. El autor reporta que el bundle `.base` se mide en baseRT, mientras que el resto de comparativas se miden en llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y matematicas, con divergencia KL especialmente baja en la categoria Math (0,01285).
-- Generacion de codigo, incluida la categoria agentic coding evaluada por el autor.
-- Uso de herramientas (tool use), con KL de 0,00917, el mejor de las tres cuantizaciones GGUF comparadas en esa categoria.
-- Capacidades multilingues, con KL de 0,01293, tambien el mejor de las tres GGUFs comparadas.
-- Manejo de contexto largo (categoria long context evaluada con 2.048 tokens).
+- Generacion de texto conversacional (tag `conversational` en el repo).
+- Generacion de codigo: la evaluacion interna incluye una categoria Code con 2.877 tokens y una divergencia KL baja (0,01916).
+- Razonamiento matematico: categoria Math evaluada con 4.608 tokens.
+- Uso de herramientas: categoria Tool use evaluada con 2.685 tokens, con la KL mas baja entre las tres cuantizaciones comparadas (0,00917).
+- Contexto largo: categoria Long context evaluada con 2.048 tokens; el ejemplo de despliegue usa 32.768 tokens de ventana.
+- Capacidad multilingue: se evalua una categoria Multilingual, aunque no se listan los idiomas concretos.
 - Decodificacion especulativa mediante la capa MTP conservada en el GGUF.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Modelo solo texto: no se anuncia soporte de vision ni audio.
+- Solo texto: la model card indica explicitamente "Text only", sin soporte de vision ni audio.
 
 ## Casos de uso
 
-- Despliegue en servidores con una sola GPU de 24 GB: el artefacto Medium requiere 24,48 GB de VRAM, por lo que encaja en GPUs como la RTX 4090 (24 GB) o la A10G (24 GB) para servir el modelo con llama.cpp en entornos de desarrollo y prototipado.
-- Asistencia de codigo en produccion: la baja divergencia en la categoria Code (0,01916) y agentic coding (0,00912) permite integrar el modelo en pipelines de generacion y revision de codigo donde se necesita fidelidad al modelo BF16 con menor coste de memoria.
-- Agentes con uso de herramientas: el KL de 0,00917 en tool use, el mejor de las GGUFs comparadas, lo hace adecuado para flujos de function calling y agentes multi-paso ejecutados en llama.cpp.
-- Atencion al cliente automatizada: el modelo conserva la capacidad conversacional del base y puede gestionar dialogos multi-turno con contexto de hasta 32.768 tokens segun el ejemplo de lanzamiento del autor.
-- Razonamiento matematico y cientifico: las categorias Math (0,01285) y Science (0,01408) muestran divergencias bajas, lo que respalda su uso en tutoria o resolucion de problemas tecnicos donde la precision es critica.
-- Procesamiento de documentos multilingues: la mejor KL en multilingue entre las GGUFs comparadas (0,01293) permite tareas de traduccion, resumen y extraccion sobre corpus en varios idiomas.
-- Inferencia de bajo coste con decodificacion especulativa: el uso de `--spec-type draft-mtp` con la capa MTP conservada reduce la latencia en despliegues llama.cpp con GPUs de gama alta.
+- Despliegue local en estaciones de trabajo con GPU de 24 GB: el GGUF Medium ocupa 24,48 GB en GPU, por lo que encaja en tarjetas como la RTX 4090 o la RTX 3090 con llama.cpp y `-ngl 99`, sin necesidad de infraestructura multi-GPU.
+- Asistentes conversacionales multi-turno: la categoria Chat muestra una KL de 0,03718, la mas baja de las tres cuantizaciones, lo que indica que el comportamiento conversacional se preserva bien respecto a BF16.
+- Generacion de codigo en pipelines locales: la baja divergencia en la categoria Code (0,01916) y el soporte de llama-server permiten integrarlo como backend de autocompletado o revision en entornos de desarrollo sin conexion.
+- Automatizacion con tool calling: la categoria Tool use obtiene la KL mas baja del conjunto (0,00917), adecuada para agentes que invocan funciones y APIs en local.
+- Procesamiento de documentos largos: con 32.768 tokens de contexto configurados, sirve para resumir o extraer informacion de contratos, informes o articulos tecnicos.
+- Razonamiento matematico y cientifico asistido: las categorias Math (0,01285) y Science (0,01408) mantienen divergencias bajas, utiles para tutoria o verificacion de calculos.
+- Sustitucion de BF16 en produccion con restricciones de VRAM: al reducir la huella a 24,48 GB con una fidelidad cercana al original, permite servir el modelo en hardware que no admitiria los pesos completos.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). En su lugar, reporta divergencia KL de la distribucion del siguiente token frente al modelo BF16 sobre 58 prompts y 31.235 tokens en diez categorias, medida en llama.cpp (excepto el bundle `.base`, medido en baseRT). Menor valor indica mayor fidelidad al BF16.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor unicamente publica divergencia KL de la distribucion del siguiente token respecto al modelo en BF16, medida en llama.cpp sobre 29.154 tokens de texto de validacion en nueve categorias.
 
-| Categoria | Tokens | BaseQuant `.gguf` | unsloth UD-Q4_K_XL | unsloth UD-Q4_K_M | BaseQuant `.base` |
+| Categoria | Tokens | BaseQuant `.gguf` | unsloth `UD-Q4_K_XL` | unsloth `UD-Q4_K_M` | BaseQuant `.base` |
 |---|---:|---:|---:|---:|---:|
-| Agentic coding | 2.081 | 0,00912 | **0,00740** | 0,00775 | 0,00582 |
 | Chat | 2.819 | **0,03718** | 0,04434 | 0,04201 | 0,03856 |
 | Code | 2.877 | **0,01916** | 0,02267 | 0,02200 | 0,01723 |
 | Long context | 2.048 | 0,01990 | 0,02033 | **0,01820** | 0,02134 |
@@ -65,44 +63,45 @@ El autor no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). 
 | Research | 1.844 | **0,00967** | 0,01125 | 0,01292 | 0,00952 |
 | Science | 4.025 | **0,01408** | 0,01751 | 0,01683 | 0,01287 |
 | Tool use | 2.685 | **0,00917** | 0,01115 | 0,01411 | 0,01419 |
-| **Total** | 31.235 | **0,02296** | 0,02584 | 0,02519 | 0,02197 |
+| **Total** | 29.154 | **0,02395** | 0,02716 | 0,02643 | 0,02312 |
 
-La negrita marca el menor KL entre las tres GGUFs. El bundle `.base` obtiene el mejor KL global (0,02197), pero se mide en un runtime distinto (baseRT), por lo que no es directamente comparable con las cifras de llama.cpp.
+La negrita marca la KL mas baja entre las tres cuantizaciones GGUF comparadas. BaseQuant `.gguf` gana en siete de las nueve categorias; pierde en Long context frente a `UD-Q4_K_M` y en Math frente a `UD-Q4_K_XL`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 24,48 GB para el artefacto Medium en GPU.
-- Tamano en disco: 48,98 GB para el GGUF Medium; el repositorio completo ocupa 97,5 GB.
-- GPU recomendadas: tarjetas con al menos 24 GB de VRAM, como RTX 4090, A10G, L4 (24 GB) o superiores como A100 y H100 para mayor margen y throughput.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con el artefacto Medium, aunque el margen es ajustado y puede requerir offload parcial segun el contexto configurado.
-- Opciones de despliegue: llama.cpp (version b12969 o posterior; probado con b13023), llama-server, SuperFluid 0.2.7 con runtime llamacpp, y baseRT para el bundle `.base`.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El uso de `--spec-type draft-mtp` con la capa MTP conservada esta orientado a reducir la latencia mediante decodificacion especulativa.
+- VRAM estimada: 24,48 GB para el GGUF Medium segun la model card.
+- GPU recomendadas: tarjetas con al menos 24 GB de VRAM, como RTX 4090, RTX 3090, A5000 o L4; no se documentan requisitos para A100 o H100.
+- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 con 24 GB, siempre que se reserve margen para el contexto y el runtime.
+- Opciones de despliegue: llama.cpp (b12969 o posterior; probado con b13023) mediante `llama-server`, y SuperFluid 0.2.7 con runtime llamacpp. No se mencionan vLLM, TGI ni Ollama.
+- Decodificacion especulativa: disponible con `--spec-type draft-mtp` en llama.cpp b13005 o posterior, gracias a la capa MTP conservada en el GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| BaseQuant Qwen4-35B-A3B-BaseQuant-V1 (Medium) | 35B nominales / 3B activos | No disponible | GGUF (48,98 GB), 24,48 GB en GPU | Apache 2.0 | Mejor KL global entre las GGUFs comparadas (0,02296) |
-| unsloth Qwen4-35B-A3B-GGUF UD-Q4_K_XL | 35B nominales / 3B activos | No disponible | GGUF (24,72 GB en GPU) | Apache 2.0 | Mejor en agentic coding y math; peor KL global (0,02584) |
-| unsloth Qwen4-35B-A3B-GGUF UD-Q4_K_M | 35B nominales / 3B activos | No disponible | GGUF | Apache 2.0 | Mejor en long context; KL global 0,02519 |
-| Qwen4-35B-A3B (BF16) | 35B nominales / 3B activos | No disponible | safetensors | Apache 2.0 | Referencia de fidelidad; mayor huella de memoria |
+| Modelo | Parametros | Contexto | Huella en GPU | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| BaseQuant V1 Medium | 56.376.690.560 (repo) | 32.768 (ejemplo) | 24,48 GB | Apache 2.0 | GGUF, `.base` | KL total 0,02395 |
+| unsloth `UD-Q4_K_XL` | no disponible | no disponible | 24,72 GB | no disponible | GGUF | KL total 0,02716 |
+| unsloth `UD-Q4_K_M` | no disponible | no disponible | no disponible | no disponible | GGUF | KL total 0,02643 |
+
+La comparativa se limita a las cuantizaciones del mismo modelo base incluidas en la model card; no se aportan datos de modelos alternativos de otros autores.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion, no un modelo entrenado: hereda los sesgos y limitaciones del modelo base Qwen4-35B-A3B, que no se detallan en la informacion disponible.
-- Riesgo de alucinacion inherente al modelo base; la cuantizacion anade una divergencia adicional respecto al BF16, con KL global de 0,02296 y picos en prosa (0,07123) y chat (0,03718).
-- El rendimiento en agentic coding (0,00912) y math (0,01285) es ligeramente peor que el de la cuantizacion UD-Q4_K_XL de unsloth, por lo que en esas tareas conviene evaluar ambas opciones.
-- Solo texto: no soporta vision ni audio.
-- Idiomas soportados no declarados en la model card; la evaluacion multilingue existe pero no se especifica la lista de idiomas.
-- Requiere llama.cpp b12969 o posterior; la decodificacion especulativa con MTP exige b13005 o posterior. Versiones anteriores pueden no cargar el modelo correctamente.
-- El bundle `.base` se mide en baseRT, un runtime distinto de llama.cpp, por lo que sus cifras de KL no son directamente comparables con las de las GGUFs.
-- Licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base Qwen4-35B-A3B.
-- Modelo con muy pocas descargas (8) y sin likes en el momento de la consulta: no hay validacion independiente de la comunidad sobre las cifras reportadas por el autor.
+- Solo texto: no hay soporte de vision, audio ni modalidades adicionales.
+- Idiomas soportados no documentados: aunque se evalua una categoria Multilingual, no se enumeran los idiomas cubiertos.
+- Requiere llama.cpp b12969 o posterior; versiones anteriores pueden no cargar el GGUF correctamente.
+- La decodificacion especulativa por MTP exige llama.cpp b13005 o posterior.
+- La model card no documenta sesgos, tasa de alucinacion ni comportamiento en dominios fuera de las nueve categorias evaluadas.
+- La evaluacion se basa exclusivamente en divergencia KL respecto a BF16; no hay benchmarks de calidad de tarea que permitan estimar el rendimiento absoluto.
+- El bundle `.base` se mide en baseRT y no es directamente comparable con las mediciones en llama.cpp del resto de columnas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B, ya que la model card no las detalla.
+- El repositorio ocupa 147,7 GB, por lo que la descarga y el almacenamiento requieren planificacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/basecompute/Qwen4-35B-A3B-BaseQuant-V1
+- Modelo en Hugging Face: https://huggingface.co/basecompute/Qwen4-35B-A3B-BaseQuant-V1
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion de referencia unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Cuantizacion de referencia de unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - Release de llama.cpp b13023: https://github.com/ggml-org/llama.cpp/releases/tag/b13023
 - Instalador de SuperFluid: https://superfluid.sh/install.sh

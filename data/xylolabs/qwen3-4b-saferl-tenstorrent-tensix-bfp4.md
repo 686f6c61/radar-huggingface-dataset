@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Qwen3-4B-SafeRL-Tenstorrent-Tensix-BFP4 es una versión cuantizada del modelo Qwen3-4B-SafeRL de Alibaba Qwen, adaptada específicamente para su ejecución sobre las NPU Tensix de Tenstorrent. La desarrolla Xylolabs, un estudio independiente que publica herramientas de cuantización en bloque para aceleradores de Tenstorrent (tensix-bfp-gptq). El modelo resuelve el problema de desplegar un LLM de 4.400 millones de parámetros en hardware Tensix, donde los formatos de coma flotante por bloques (BFP4 y BFP8) son nativos y permiten reducir el peso de los pesos de precisión completa.
+Qwen3-4B-SafeRL-Tenstorrent-Tensix-BFP4 es una version cuantizada del modelo Qwen3-4B-SafeRL, publicada por Xylolabs, especificamente empaquetada para su ejecucion en aceleradores NPU de Tenstorrent con arquitectura Tensix. El modelo base, desarrollado por el equipo de Qwen (Alibaba), es una variante alineada en seguridad del conocido Qwen3-4B, entrenada mediante aprendizaje por refuerzo (RL) con una senal de recompensa proporcionada por Qwen3Guard-Gen para mejorar su robustez frente a peticiones daninas. Esta version concreta aplica cuantizacion en bloque de coma flotante (block floating point, BFP4 y BFP8) sobre las capas del decodificador, manteniendo el resto de pesos en bf16.
 
-El modelo base, Qwen3-4B-SafeRL, es una variante de Qwen3-4B alineada mediante aprendizaje por refuerzo con una señal de recompensa híbrida procedente de Qwen3Guard-Gen, que penaliza contenido inseguro a la vez que preserva la utilidad y evita rechazos excesivos. Esta versión mantiene la arquitectura transformer densa del original, pero sustituye las capas del decodificador por tensores empaquetados en bfloat4_b (BFP4) o bfloat8_b (BFP8), dejando el resto de pesos en bf16.
+La relevancia de esta ficha radica en que no se trata de un modelo nuevo en cuanto a capacidades, sino de un artefacto de despliegue optimizado para hardware de inferencia especializado. Con 4.411.424.256 parametros totales (aproximadamente 4,4 mil millones), el modelo conserva la arquitectura transformer densa de Qwen3-4B, pero redistribuye el coste computacional y de memoria para que pueda ejecutarse en las tarjetas Tensix de Tenstorrent, una alternativa a las GPU tradicionales en entornos de inferencia de bajo consumo.
 
-La relevancia actual reside en que es una de las pocas publicaciones que empaqueta un modelo Qwen3 directamente para el formato de bloque de Tenstorrent con herramientas reproducibles y métricas de divergencia (KL) frente a la referencia en BF16. El repositorio incluye dos carpetas separadas, una por formato, con scripts de empaquetado y verificación, lo que facilita la validación del proceso en hardware real.
+El repositorio incluye cuatro carpetas: BFP4, BFP4 empaquetado en tiles Tensix, BFP8 y BFP8 empaquetado. La cuantizacion BFP4 reduce el peso empaquetado a 2,822 GB (3,612 GB en formato tile), mientras que BFP8 ocupa 4,639 GB (5,428 GB empaquetado). La divergencia respecto al modelo BF16 se mide mediante KL divergence sobre 16.240 posiciones puntuadas en textos en ingles y coreano, con valores de 0,0672 para BFP4 y 0,00115 para BFP8, lo que permite calibrar el compromiso entre compresion y fidelidad de salida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), capas del decodificador cuantizadas en bloque BFP4/BFP8 |
+| Arquitectura | Transformer denso (Qwen3-4B), decodificador con cuantizacion block floating point en Tensix |
 | Parametros totales | 4.411.424.256 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-4B) |
-| Tipos de cuantizacion | BFP4 (bfloat4_b) y BFP8 (bfloat8_b) por bloques; resto de pesos en bf16 |
-| Idiomas soportados | en, ko |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BFP4 (bfloat4_b) en decodificador, resto bf16; BFP8 (bfloat8_b) en decodificador, resto bf16; versiones empaquetadas en tiles Tensix |
+| Idiomas soportados | Ingles (en), coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con tensores empaquetados para ttnn; indice model.safetensors.index.json; metadatos quant4.json |
+| Formato de pesos | safetensors (carpetas bfp4/, bfp4-packed/, bfp8/, bfp8-packed/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-4B es un transformer denso de 4.400 millones de parámetros con atención causal estándar, entrenado originalmente por el equipo Qwen. La variante SafeRL se obtiene mediante aprendizaje por refuerzo con una función de recompensa híbrida que combina tres objetivos: maximización de seguridad (penalización de contenido inseguro según Qwen3Guard-Gen-4B), maximización de utilidad (evitar rechazos indiscriminados) y una tercera componente de equilibrio entre ambas. Este proceso busca garantizar robustez frente a prompts adversarios sin degradar la experiencia de usuario con rechazos sistemáticos.
+El modelo subyacente, Qwen3-4B-SafeRL, es un transformer denso de aproximadamente 4,4 mil millones de parametros. La innovacion principal de esta publicacion no reside en la arquitectura del modelo base, sino en el proceso de cuantizacion para hardware Tensix. Xylolabs aplica block floating point (BFP) sobre las matrices del decodificador: cada bloque de valores comparte un exponente comun, lo que reduce el numero de bits necesarios para representar los pesos manteniendo un rango dinamico razonable. El resto de componentes (embeddings, capas de normalizacion, cabezas de atencion no cuantizadas) permanecen en bf16.
 
-La contribución de Xylolabs es puramente de cuantización: no reentrena el modelo, sino que empaqueta las matrices del decodificador en formatos de coma flotante por bloques compatibles con las NPU Tensix. El formato BFP4 empaqueta el decodificador en bfloat4_b y deja el resto en bf16, con un tamaño empaquetado de 2,822 GB y una divergencia KL media de 0,0672 frente a BF16 sobre 16.240 posiciones evaluadas en textos en inglés y coreano. El formato BFP8 usa bfloat8_b en el decodificador, ocupa 4,639 GB y reduce la KL a 0,00115. El repositorio incluye scripts pack_tensix.py y verify_grid.py para empaquetar y verificar la conversión, incluyendo una comprobación de ida y vuelta con ttnn.to_torch.
+El entrenamiento del modelo base Qwen3-4B-SafeRL se realizo mediante aprendizaje por refuerzo con una senal de recompensa derivada de Qwen3Guard-Gen, un modelo guardrail de la propia familia Qwen. Este proceso busca mejorar la robustez frente a intentos de jailbreak y peticiones daninas, sin sacrificar excesivamente las capacidades generales del modelo original. No se dispone en la informacion proporcionada del numero exacto de tokens de entrenamiento, la composicion del dataset ni los detalles del algoritmo de RL (PPO, DPO u otro). La model card del autor de la cuantizacion no detalla innovaciones adicionales como decodificacion especulativa o atencion lineal; se limita a describir el proceso de empaquetado y verificacion de pesos.
 
 ## Capacidades
 
-- Generación de texto conversacional y completado de instrucciones en inglés y coreano.
-- Razonamiento de un solo turno y multi-turno, con modo de pensamiento configurable mediante el parámetro enable_thinking del chat template.
-- Alineación de seguridad reforzada frente a prompts dañinos o adversariales, manteniendo respuestas útiles en lugar de rechazos genéricos.
-- Soporte de chat template nativo de Qwen3 (roles user/assistant, generación con add_generation_prompt).
-- Inferencia determinista con decodificación greedy (do_sample=False) verificada en los ejemplos de la model card.
-- Ejecución tanto en PyTorch/Transformers como en el runtime ttnn de Tenstorrent.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni matemáticas avanzadas en la información proporcionada.
+- Generacion de texto conversacional y completado de texto en ingles y coreano, con soporte de plantilla de chat (`apply_chat_template`).
+- Razonamiento de un solo turno y multi-turno, con la posibilidad de desactivar el modo de pensamiento mediante `enable_thinking=False` en la plantilla de chat.
+- Alineacion de seguridad reforzada mediante RL con Qwen3Guard-Gen, orientada a reducir respuestas daninas o no seguras.
+- Ejecucion en hardware Tenstorrent Tensix mediante ttnn, con conversion directa de tensores a formatos bfloat4_b y bfloat8_b.
+- Verificacion de integridad de pesos empaquetados mediante scripts incluidos (`pack_tensix.py`, `verify_grid.py`).
+- Compatibilidad con Transformers 5.23.0 y PyTorch para inferencia en CPU/GPU antes del despliegue en NPU.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling ni function calling para esta variante cuantizada.
 
 ## Casos de uso
 
-- Despliegue en aceleradores Tenstorrent: el modelo está empaquetado para ejecutarse sobre NPU Tensix con ttnn, lo que permite servir generación de texto en hardware de Tenstorrent sin conversión adicional por parte del usuario.
-- Evaluación de cuantización BFP en producción: los scripts de verificación y las métricas KL permiten comparar la fidelidad del formato BFP4 frente a BFP8 antes de fijar un despliegue, usando los 16.240 puntos de evaluación ya publicados.
-- Asistentes conversacionales con filtro de seguridad: al estar alineado con SafeRL, es adecuado para aplicaciones de atención al cliente o moderación donde se quiere reducir la probabilidad de respuestas dañinas sin caer en rechazos sistemáticos.
-- Investigación en alineación de seguridad: sirve como referencia para estudiar el efecto del RL con recompensa híbrida sobre el comportamiento de rechazo en modelos de 4B, comparándolo con Qwen3-4B sin alinear.
-- Prototipado en inglés y coreano: los dos idiomas declarados permiten usarlo en demos bilingües de generación de texto y chat en esos mercados.
-- Benchmarking de hardware: al publicar tamaños empaquetados exactos (2,822 GB en BFP4 y 4,639 GB en BFP8), resulta útil para medir throughput y latencia en distintas configuraciones de NPU Tensix.
-- Base para fine-tuning ligero: la licencia Apache 2.0 y el formato safetensors estándar permiten partir de estos pesos para adaptaciones posteriores, siempre que se respete la documentación de cambios en NOTICE.
+- Despliegue de inferencia en NPU Tenstorrent: el modelo esta disenado para ejecutarse en tarjetas Tensix mediante ttnn, lo que permite aprovechar aceleradores de bajo consumo en lugar de GPU convencionales. Se usaria cargando la carpeta bfp4-packed/ o bfp8-packed/ con tensix-runner y sirviendo peticiones de generacion de texto.
+- Moderacion y generacion segura de contenido: al estar alineado con Qwen3Guard-Gen, el modelo es adecuado para entornos donde se requiere filtrar respuestas potencialmente daninas, como asistentes virtuales en aplicaciones infantiles o plataformas educativas, con la ventaja de que la cuantizacion BFP4 reduce el espacio en memoria del acelerador.
+- Prototipado en hardware especializado: equipos que evaluan la viabilidad de Tenstorrent frente a GPU pueden usar este modelo como banco de pruebas para medir latencia y throughput en tareas de generacion de texto en ingles y coreano, comparando BFP4 y BFP8 con la referencia BF16.
+- Asistentes conversacionales en coreano: dado que el modelo declara soporte para coreano, se puede integrar en chatbots de atencion al cliente para ese idioma, ejecutandose en infraestructura Tensix on-premise donde la privacidad de datos es critica.
+- Investigacion en cuantizacion de modelos: el repositorio incluye metricas de KL divergence y scripts de verificacion, lo que lo convierte en un recurso util para estudiar el impacto de BFP4/BFP8 en la fidelidad de salida de un transformer de 4B, comparando las cuatro carpetas disponibles.
+- Generacion de texto en entornos con restricciones de memoria: la version BFP4 empaquetada ocupa 3,612 GB, lo que permite cargar el modelo en aceleradores con DRAM limitada, habilitando casos de uso embebidos o de borde donde un modelo de 4B en bf16 no cabria.
+- Evaluacion de seguridad de modelos: investigadores que estudian la robustez de modelos alineados pueden usar esta variante cuantizada para comprobar si la cuantizacion BFP4 degrada o preserva las propiedades de seguridad adquiridas mediante RL, comparando respuestas con el modelo base.
 
 ## Benchmarks y rendimiento
 
+La informacion proporcionada incluye unicamente metricas de divergencia respecto al modelo BF16, no resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
+
 | Metrica | BFP4 | BFP8 |
 |---|---|---|
-| Tamano empaquetado (GB) | 2,822 | 4,639 |
-| KL media frente a BF16 | 0,067215654 | 0,001148298 |
+| Mean KL to BF16 | 0,067215654 | 0,001148298 |
 | Posiciones evaluadas | 16.240 | 16.240 |
-| Idiomas de evaluacion | en, ko | en, ko |
+| Corpus de evaluacion | Textos en ingles y coreano (raw y chat, cuatro chunks de cada) | Textos en ingles y coreano (raw y chat, cuatro chunks de cada) |
+| Tamano empaquetado (GB) | 2,822 (grid) / 3,612 (tile) | 4,639 (grid) / 5,428 (tile) |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. Las unicas metricas publicadas son las de divergencia KL frente a la referencia en BF16.
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio completo ocupa 16,1 GB, pero cada carpeta de formato es mucho menor (2,822 GB en BFP4 y 4,639 GB en BFP8 empaquetados). En inferencia con PyTorch y dtype bfloat16 se carga el modelo completo, por lo que se recomienda al menos 8-10 GB de memoria para BFP4 y 10-12 GB para BFP8, sin contar overhead de activaciones.
-- GPU recomendadas: no se especifican en la informacion proporcionada. El ejemplo de la model card usa device_map="auto" con PyTorch, lo que permite repartir el modelo entre varias GPU.
-- Hardware objetivo: NPU Tensix de Tenstorrent mediante el runtime ttnn y tt-metal, que es el destino principal de esta cuantización.
-- Consumer GPU: por tamaño, el formato BFP4 (2,822 GB de pesos) podría caber en GPUs de consumo con 8 GB o más, aunque no se confirma compatibilidad ni rendimiento en la información disponible.
-- Opciones de despliegue: Transformers 5.23.0 con PyTorch (ejemplo oficial), y ttnn sobre dispositivo Tensix (ejemplo oficial con ttnn.open_device y ttnn.as_tensor). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/DRAM estimada para inferencia: la version BFP4 empaquetada ocupa 3,612 GB en disco y debe caber en la DRAM del acelerador Tensix; la version BFP8 empaquetada ocupa 5,428 GB. Para inferencia en GPU con Transformers, se necesita ademas memoria para activaciones y cache KV, por lo que se recomienda al menos 8-10 GB de VRAM en bf16 para la carpeta bfp4/ sin empaquetar.
+- GPU recomendadas para pruebas previas: cualquier GPU con soporte de bfloat16 y al menos 10 GB de VRAM, como RTX 4080/4090, A100 o H100, para cargar la carpeta bfp4/ o bfp8/ con Transformers antes de empaquetar para Tensix.
+- Hardware objetivo: NPU Tenstorrent Tensix con soporte de ttnn y formatos bfloat4_b/bfloat8_b; se requiere tensix-runner 1cd8d64 o posterior para las carpetas empaquetadas.
+- Cabe en GPU consumer: si, la version BFP4 sin empaquetar (2,822 GB de pesos) cabe en GPUs consumer con 8 GB o mas de VRAM, aunque el rendimiento dependera del ancho de banda de memoria.
+- Opciones de despliegue: Transformers 5.23.0 con PyTorch para carga y verificacion; ttnn para ejecucion en Tensix; tensix-runner para las carpetas empaquetadas; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3-4B-SafeRL-Tenstorrent-Tensix-BFP4 | 4.411.424.256 | no disponible | safetensors BFP4/BFP8 para ttnn | Apache 2.0 | Cuantizado para NPU Tensix, KL 0,0672 (BFP4) |
-| Qwen/Qwen3-4B-SafeRL | 4.411.424.256 | no disponible | safetensors BF16 | Apache 2.0 | Modelo base sin cuantizar, referencia de fidelidad |
-| Qwen/Qwen3-4B | 4.411.424.256 | no disponible | safetensors BF16 | Apache 2.0 | Versión sin alineación SafeRL |
+| Qwen3-4B-SafeRL-Tenstorrent-Tensix-BFP4 (este) | 4,41B | No disponible | BFP4/BFP8 en decodificador | Apache 2.0 | Tenstorrent Tensix |
+| Qwen/Qwen3-4B-SafeRL (base) | 4,41B | No disponible | bf16 | Apache 2.0 | GPU/CPU genericos |
+| Qwen/Qwen3-4B | 4,41B | No disponible | bf16 | Apache 2.0 | GPU/CPU genericos |
 
-No se dispone de datos de benchmarks de tareas para comparar el rendimiento funcional entre estas variantes en la información proporcionada.
+La comparativa se limita a las variantes de la misma familia porque la informacion proporcionada no incluye datos de rendimiento de modelos alternativos de otros fabricantes. La diferencia clave frente al modelo base es el formato de pesos y el hardware objetivo: este artefacto no pretende superar al original en capacidad, sino hacerlo desplegable en NPU Tensix con un coste de memoria reducido.
 
 ## Limitaciones y advertencias
 
-- El modelo está empaquetado específicamente para NPU Tensix; su uso en GPU convencional requiere cargarlo con Transformers y aceptar el overhead de los tensores empaquetados, sin garantía de rendimiento óptimo.
-- La cuantización BFP4 introduce una divergencia KL media de 0,0672 frente a BF16, sustancialmente mayor que la de BFP8 (0,00115); para tareas sensibles a la fidelidad se recomienda BFP8.
-- Solo se declaran los idiomas inglés y coreano; el rendimiento en castellano u otros idiomas no está documentado y puede degradarse.
-- El modelo base es una alineación de seguridad, no un filtro perfecto: persiste riesgo de alucinación y de respuestas dañinas en prompts adversariales no cubiertos por el entrenamiento RL.
-- La licencia Apache 2.0 permite uso comercial, pero los cambios respecto al modelo original deben documentarse en NOTICE según indica la model card.
-- No se documentan capacidades de tool calling ni de agentes, por lo que no debe asumirse su disponibilidad en producción.
-- El repositorio ha cambiado de estructura (anteriormente dos repos separados para BFP4 y BFP8), lo que puede afectar a scripts que apunten a las rutas antiguas.
-- No se publican benchmarks de tareas estándar, por lo que la evaluación funcional del modelo cuantizado queda a cargo del usuario.
+- La cuantizacion BFP4 introduce una divergencia medible (KL de 0,0672) respecto a BF16, lo que puede degradar la calidad de generacion en tareas sensibles; BFP8 es mucho mas fiel (KL de 0,00115) pero ocupa mas memoria.
+- El modelo solo declara soporte para ingles y coreano; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Al ser una variante alineada en seguridad, puede rechazar peticiones legitimas por un exceso de conservadurismo, un riesgo conocido en modelos entrenados con RL de seguridad.
+- No se documentan capacidades de tool calling, agentes ni vision; no debe asumirse que las hereda del Qwen3-4B original sin verificacion.
+- El uso esta limitado al hardware Tenstorrent Tensix para el que fue empaquetado; las carpetas empaquetadas requieren tensix-runner 1cd8d64 o posterior y no cargan en GPU convencionales sin desempaquetar.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar el archivo NOTICE y la licencia del modelo base Qwen3-4B-SafeRL para cumplir con las atribuciones.
+- Riesgo de alucinacion inherente a los modelos de 4B parametros, especialmente en tareas de razonamiento complejo o conocimiento factual especializado.
+- No se dispone de informacion sobre sesgos especificos del modelo base ni sobre evaluaciones de robustez mas alla de la alineacion declarada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-SafeRL-Tenstorrent-Tensix-BFP4
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-SafeRL-Tenstorrent-Tensix-BFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-SafeRL
-- Modelo Qwen3-4B original: https://huggingface.co/Qwen/Qwen3-4B
-- Qwen3Guard-Gen-4B: https://huggingface.co/Qwen/Qwen3Guard-Gen-4B
-- Informe técnico Qwen3Guard: https://github.com/QwenLM/Qwen3Guard/blob/main/Qwen3Guard_Technical_Report.pdf
-- Repositorio de código tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
-- Documentación de Tenstorrent: https://docs.tenstorrent.com
-- README upstream de Qwen3-4B-SafeRL: https://huggingface.co/Qwen/Qwen3-4B-SafeRL/blob/1b95ccb88cabaf284ffb6968719c40ae6cd4085b/README.md
-- Referencia arXiv: arxiv:2510.14276
+- Modelo original Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Repositorio de codigo tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/v0.1.0
+- Tensix runner: https://github.com/XylolabsInc/tensix-runner/tree/1cd8d64fb829993e939e63bf24aa222678e4f3c6
+- Documentacion de Tenstorrent: https://docs.tenstorrent.com
+- Benchmarks completos: https://huggingface.co/Xylolabs/Qwen3-4B-SafeRL-Tenstorrent-Tensix-BFP4/blob/main/BENCHMARKS.md
+- Paper de referencia (arxiv:2510.14276): https://arxiv.org/abs/2510.14276

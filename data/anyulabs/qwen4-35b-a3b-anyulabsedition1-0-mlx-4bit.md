@@ -2,114 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-4bit es una cuantizacion en 4 bits del modelo Qwen4-35B-A3B-AnyuLabsEdition1.0, un ajuste fino bilingue (ingles y chino) realizado por AnyuLabs sobre el modelo base Qwen/Qwen4-35B-A3B. Esta variante esta empaquetada especificamente para el stack MLX de Apple, de modo que puede ejecutarse sobre GPU integradas de Apple (familias Metal 9 y 10) con memoria unificada. El modelo conserva la arquitectura MoE del original, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que permite un rendimiento de decodificacion alto en hardware de consumo.
+Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado originalmente por el equipo Qwen. La version que nos ocupa ha sido post-entrenada por AnyuLabs para soporte bilingue ingles-chino y cuantizada mediante una tecnica propia denominada MLX-KLC con asignacion de bits por niveles de sensibilidad. El resultado es un paquete de 32,83 GiB en disco (5,07 bits por peso efectivos) que cabe en equipos Apple con memoria unificada a partir de 48 GB.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un ajuste fino propio sobre un modelo Qwen de cuarta generacion, una cuantizacion selectiva por sensibilidad (MLX-KLC) que preserva en 8 bits las capas criticas y rebaja a 4 bits los expertos enrutados, y un objetivo declarado de funcionar en Macs con 48 GB o mas de memoria unificada. El autor reporta que la version cuantizada iguala a la version Q8_0 en su suite de evaluacion determinista de 30 items y supera al BF16 oficial, aunque estos datos provienen unicamente de la model card y no han sido verificados de forma independiente.
+El modelo resuelve el problema de ejecutar localmente un MoE de gran tamano en hardware de consumo Apple, manteniendo un rendimiento cercano al de las versiones de mayor precision. Segun la model card, la suite determinista de 30 items arroja 27/30 aciertos, igualando la version Q8_0 y superando a los pesos BF16 oficiales (25/30). Con 55.518.000.128 parametros totales y una arquitectura `qwen4_moe`, esta pensado para generacion de texto, codigo, matematicas, uso de herramientas y conversacion multi-turno en ingles y chino.
 
-El contexto maximo no se especifica en la informacion disponible. El modelo se distribuye bajo licencia Apache 2.0 sin restricciones adicionales para uso comercial, y esta pensado exclusivamente para generacion de texto en MLX; la entrada multimodal (vision) requiere acudir al modelo BF16 o a la version GGUF con mmproj.
+Es relevante ahora porque demuestra que las tecnicas de cuantizacion selectiva permiten desplegar modelos MoE de decenas de miles de millones de parametros en portatiles y estaciones de trabajo Mac, sin GPU dedicada, con velocidades de decodificacion de 58,28 tok/s y prefill de 460,87 tok/s en el hardware de referencia del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), con capas de atencion, enrutamiento y capas de frontera preservadas en 8 bits; expertos MoE y PLE en 4 bits |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) aproximadamente, segun denominacion A3B |
-| Longitud de contexto | no disponible (la model card menciona pruebas a 18K de contexto, sin declarar el maximo) |
-| Tipos de cuantizacion | MLX 4 bits con esquema KLC por niveles de sensibilidad (5,07 bpw efectivos); existen variantes MLX-3bit, MLX-2bit-24GB, GGUF y NVFP4 en la misma familia |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Arquitectura | Transformer MoE (`qwen4_moe`), con atencion, capas de control y routing preservados en 8 bits |
+| Parametros totales | 55.518.000.128 |
+| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, dato no confirmado en la informacion) |
+| Longitud de contexto | contexto evaluado a 18K tokens; longitud maxima no especificada |
+| Tipos de cuantizacion | MLX 4-bit (5,07 bpw efectivos, KLC por niveles); familia completa: BF16, GGUF, NVFP4, MLX-4bit, MLX-3bit, MLX-2bit-24GB |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (para mlx-lm); el modelo base ofrece BF16 y GGUF |
-| Tamano en disco | 32,83 GiB |
-| Memoria unificada pico | 35,17 GiB a 18,3K de contexto; 35,43 GiB a 256 tokens |
-| Hardware objetivo | Apple GPU Family 9 / 10 (Metal / MLX), 48 GB+ de memoria unificada recomendada |
-| Libreria | mlx-lm (requiere version con soporte de arquitectura qwen4_moe) |
+| Formato de pesos | safetensors en formato MLX (libreria `mlx-lm`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) con 35B de parametros totales y unos 3B activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. La cuantizacion aplicada por AnyuLabs, denominada MLX-KLC (sensitivity-tiered), no es uniforme: mantiene en 8 bits las capas de control del nucleo, atencion, enrutamiento y frontera, mientras que los expertos enrutados y las capas PLE se rebajan a 4 bits. El resultado son 5,07 bits por peso efectivos y un peso en disco de 32,83 GiB. Esta estrategia busca preservar la precision en las partes mas sensibles del modelo y ahorrar memoria en las partes mas redundantes.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con atencion transformer convencional y capas de routing que seleccionan expertos por token. La nomenclatura "A3B" indica aproximadamente 3 mil millones de parametros activos por token sobre un total de 55,5 mil millones, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. La model card menciona ademas capas PLE (probablemente capas de embedding posicional o de expansion) que, junto con los expertos enrutados, son las que se cuantizan a 4 bits, mientras que las capas de control, atencion, routing y frontera se mantienen en 8 bits para preservar la calidad.
 
-El ajuste fino posterior (post-training) lo realizo AnyuLabs sobre el modelo base Qwen/Qwen4-35B-A3B, con un enfoque bilingue ingles-chino. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esa informacion no esta disponible. Tampoco se documentan innovaciones de decodificacion especulativa ni mecanismos de atencion alternativos. El modelo soporta un modo de razonamiento (thinking) y un modo no-thinking, con parametros de muestreo recomendados distintos para cada uno.
+El post-entrenamiento corre a cargo de AnyuLabs, con enfoque bilingue ingles-chino y ajuste para conversacion, codigo y uso de herramientas. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La cuantizacion MLX-KLC aplica una asignacion de bits por niveles de sensibilidad, una innovacion tecnica que explica que un modelo de 55,5 mil millones de parametros quepa en 32,83 GiB conservando calidad cercana a Q8_0. La model card recomienda plantillas de muestreo distintas para modo thinking y no-thinking, y menciona etiquetas think para el modo de razonamiento extendido.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino, con enfasis declarado en codigo, matematicas, recuperacion de informacion en contexto largo y salida estructurada JSON.
-- Modo de razonamiento (thinking) activable mediante el argumento de plantilla de chat `enable_thinking`, con parametros de muestreo propios (temp=1.0, top_p=0.95, top_k=20).
-- Generacion de codigo: la suite determinista del autor incluye 10 items de codigo, de los que supera 9.
-- Razonamiento matematico: 7 de 8 items en la suite del autor.
-- Recuperacion en contexto largo: 6 de 6 en pruebas de retrieval a 18K de contexto.
-- Salida JSON estructurada: 5 de 6 items en la suite del autor.
-- Capacidades multilingues limitadas a ingles y chino; no se declaran otros idiomas.
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Razonamiento con modo thinking activable mediante argumentos de plantilla de chat.
+- Generacion de codigo: la suite de evaluacion reporta 9/10 en tareas de codigo.
+- Razonamiento matematico: 7/8 en la suite determinista del autor.
+- Recuperacion en contexto largo: 6/6 en pruebas de retrieval a 18K tokens.
+- Generacion de JSON estructurado: 5/6 en la suite del autor.
+- Soporte de tool calling y function calling (segun tags del modelo).
+- Capacidades de agente y razonamiento multi-paso (segun tags del modelo).
 - Servidor compatible con la API de OpenAI mediante `mlx_lm.server`.
-- No incluye vision en esta variante MLX; para entrada multimodal hay que usar el BF16 o el GGUF con mmproj.
-- No se documenta soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
+- Nota: esta version MLX-4bit es solo de texto; la entrada multimodal de vision requiere los pesos BF16 o GGUF con `mmproj`.
 
 ## Casos de uso
 
-- Asistencia de codigo en local sobre Mac: el modelo puede generar y explicar codigo en un portatil o sobremesa Apple con 48 GB de memoria unificada, sin depender de la nube, gracias a su cuantizacion de 4 bits y a su tamano de 32,83 GiB en disco.
-- Prototipado de aplicaciones con la API de OpenAI: `mlx_lm.server` expone un endpoint compatible, lo que permite sustituir un backend remoto por este modelo local durante el desarrollo sin cambiar el codigo del cliente.
-- Procesamiento de documentos largos en chino e ingles: con pruebas de retrieval a 18K de contexto y buen rendimiento en esa ventana, es adecuado para resumir o extraer informacion de informes bilingues.
-- Generacion de JSON estructurado para pipelines de datos: su rendimiento en salida JSON (5/6 en la suite del autor) lo hace util para tareas de extraccion y formateo donde se requiere una estructura predecible.
-- Razonamiento matematico asistido: el modo thinking, con sus parametros de muestreo recomendados, permite abordar problemas de varios pasos en entornos educativos o de analisis.
-- Evaluacion e investigacion de cuantizacion: al existir variantes MLX-3bit, MLX-2bit-24GB, GGUF y NVFP4 del mismo modelo, sirve para comparar el impacto de distintas estrategias de cuantizacion sobre la calidad en tareas deterministas.
-- Despliegue en estaciones de trabajo Apple para equipos pequenos: con 35,17 GiB de memoria pico a 18,3K de contexto, cabe en Macs de 48 GB o mas y evita costes de GPU dedicada.
+- Desarrollo asistido en portatiles Mac: un desarrollador puede ejecutar el modelo localmente con `mlx_lm.server` y conectarlo a su editor o IDE mediante la API compatible con OpenAI, aprovechando los 58,28 tok/s de decodificacion para autocompletado y generacion de funciones sin enviar codigo a la nube.
+- Atencion al cliente bilingue: el modelo gestiona conversaciones multi-turno en ingles y chino con contexto de hasta 18K tokens verificados, adecuado para historiales de soporte largos y clientes de ambas comunidades linguisticas.
+- Procesamiento de documentos largos: la capacidad de retrieval a 18K tokens permite resumir, extraer y responder preguntas sobre contratos, informes o documentacion tecnica sin fragmentar en exceso.
+- Generacion de JSON estructurado para integracion: con 5/6 en la suite de JSON, sirve para pipelines que necesitan salidas parseables, como extraccion de entidades o rellenado de formularios en backends ligeros.
+- Agentes locales con tool calling: al soportar function calling y razonamiento multi-paso, puede orquestar herramientas (busqueda, calculo, APIs) en un flujo agentico ejecutado integramente en el Mac del usuario, con privacidad de datos.
+- Prototipado e investigacion en Apple Silicon: investigadores que necesitan un MoE de 55B para experimentos de evaluacion o fine-tuning ligero pueden usar esta version sin acceso a clusters de GPU, con la familia completa de cuantizaciones (2, 3 y 4 bits) para ajustar el equilibrio memoria/calidad.
+- Educacion y demostraciones offline: al caber en 48 GB de memoria unificada, permite desplegar un asistente de codigo y matematicas en aulas o entornos sin conectividad.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los de la suite determinista de 30 items publicada por el autor en la model card. No se han verificado de forma independiente y no se ofrecen resultados de MMLU, HumanEval o GSM8K.
+La model card reporta una suite determinista de 30 items del propio autor, no benchmarks estandar de la comunidad:
 
-| Metrica | Resultado |
-|---|---|
-| Suite determinista (30 items) | 27/30 (90,0 %) |
-| Codigo | 9/10 |
-| Matematicas | 7/8 |
-| Retrieval a 18K | 6/6 |
-| JSON | 5/6 |
-| Decodificacion | 58,28 tok/s |
-| Prefill | 460,87 tok/s |
-| Comparacion con Q8_0 | Igual (27/30) |
-| Comparacion con BF16 oficial | Superior (25/30) |
+| Prueba | Resultado | Notas |
+|---|---|---|
+| Suite determinista total | 27/30 (90,0%) | Iguala Q8_0 (27/30), supera BF16 oficial (25/30) |
+| Codigo | 9/10 | |
+| Matematicas | 7/8 | |
+| Retrieval a 18K | 6/6 | |
+| JSON | 5/6 | |
+| Decodificacion | 58,28 tok/s | Hardware de referencia del autor |
+| Prefill | 460,87 tok/s | Hardware de referencia del autor |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada: 35,17 GiB pico a 18,3K de contexto y 35,43 GiB a 256 tokens; se recomienda un equipo con 48 GB o mas.
-- GPU: Apple GPU Family 9 / 10 (Metal / MLX). No esta pensado para GPU NVIDIA o AMD.
-- No cabe en GPU de consumo tipo RTX 4090 (24 GB de VRAM) en esta variante MLX; para ese hardware habria que usar la variante GGUF o NVFP4 de la familia, cuyo encaje exacto no esta documentado.
-- Despliegue: `mlx-lm` (CLI `mlx_lm.generate` y servidor `mlx_lm.server`), requiriendo una version con soporte de la arquitectura `qwen4_moe`.
-- Rendimiento declarado por el autor: 58,28 tok/s de decodificacion y 460,87 tok/s de prefill en su entorno de prueba (hardware no especificado).
-- Alternativas de menor huella en la misma familia: MLX-3bit y MLX-2bit-24GB, esta ultima orientada a equipos de 24 GB de memoria unificada.
+- Memoria unificada recomendada: 48 GB o mas (Apple GPU Family 9/10, Metal/MLX).
+- Huella en disco: 32,83 GiB (5,07 bpw).
+- Memoria pico: 35,17 GiB a 18,3K de contexto; 35,43 GiB a 256 tokens.
+- GPU: exclusivamente Apple Silicon con soporte Metal/MLX; no compatible con CUDA ni ROCm en este formato.
+- Cabe en Mac con 48 GB o mas de memoria unificada (Mac Studio, MacBook Pro de gama alta); las variantes MLX-2bit-24GB estan pensadas para equipos de 24 GB.
+- Despliegue: `mlx-lm` (CLI `mlx_lm.generate` y servidor `mlx_lm.server` compatible con OpenAI). Requiere una version de `mlx-lm` con soporte para la arquitectura `qwen4_moe`.
+- Throughput medido por el autor: 58,28 tok/s de decodificacion y 460,87 tok/s de prefill en su hardware de referencia (modelo de Mac no especificado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / plataforma |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-4bit | 35B totales, 3B activos | no disponible | Apache 2.0 | MLX 4 bits, Apple |
-| Qwen4-35B-A3B-AnyuLabsEdition1.0 (BF16) | 35B totales, 3B activos | no disponible | Apache 2.0 | BF16, multimodal con vision |
-| Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF | 35B totales, 3B activos | no disponible | Apache 2.0 | GGUF, CPU/GPU variadas |
-| Qwen4-35B-A3B-AnyuLabsEdition1.0-NVFP4 | 35B totales, 3B activos | no disponible | Apache 2.0 | NVFP4, GPU NVIDIA |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-4bit | 55,5B totales (MoE) | 18K evaluados | MLX 4-bit (5,07 bpw) | Apache 2.0 | Hugging Face, solo Apple Silicon |
+| Qwen4-35B-A3B-AnyuLabsEdition1.0 (BF16) | 55,5B totales (MoE) | no disponible | BF16 | Apache 2.0 | Hugging Face, GPU/CPU |
+| Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF | 55,5B totales (MoE) | no disponible | GGUF (multiples) | Apache 2.0 | Hugging Face, llama.cpp |
+| Qwen4-35B-A3B-AnyuLabsEdition1.0-NVFP4 | 55,5B totales (MoE) | no disponible | NVFP4 | Apache 2.0 | Hugging Face, GPU NVIDIA |
 
-La comparacion con modelos de otros autores no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks estandar ni de modelos de terceros comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y chino; no se declaran capacidades en castellano ni en otros idiomas.
-- La longitud maxima de contexto no esta documentada; las pruebas a 18K no garantizan un maximo mayor.
-- Esta variante no incluye vision; para entrada multimodal hay que usar el BF16 o el GGUF con mmproj.
-- Los benchmarks son una suite propia de 30 items del autor, no verificada de forma independiente, y no sustituyen a evaluaciones estandar como MMLU o HumanEval.
-- Riesgo de alucinacion inherente a los modelos generativos; no se documentan medidas especificas de mitigacion.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
-- No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines agenticos sin trabajo adicional.
-- Depende de una version de `mlx-lm` con soporte de `qwen4_moe`; versiones anteriores no cargaran el modelo.
-- Requiere hardware Apple con 48 GB o mas de memoria unificada para el contexto probado; en equipos menores habria que recurrir a las variantes de 3 o 2 bits.
-- La licencia Apache 2.0 no impone restricciones comerciales adicionales, pero el uso en produccion debe validar por separado la calidad y la seguridad del ajuste fino de AnyuLabs.
+- Solo texto: esta version MLX-4bit no acepta entrada de vision; para multimodal hay que usar BF16 o GGUF con `mmproj`.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- Exclusiva de Apple Silicon: no se puede ejecutar en GPU NVIDIA o AMD en este formato.
+- Requiere `mlx-lm` con soporte `qwen4_moe`; versiones antiguas de la libreria fallaran.
+- La suite de benchmarks es propia del autor (30 items deterministas), no una evaluacion estandar de la comunidad; los resultados no son directamente comparables con MMLU, HumanEval o GSM8K.
+- Riesgo de alucinacion inherente a los modelos generativos; no se documentan tasas de error.
+- No se detallan sesgos conocidos ni la composicion del dataset de post-entrenamiento, lo que dificulta evaluar sesgos sistematicos.
+- El autor no especifica el hardware exacto de las mediciones de rendimiento, por lo que las cifras de tok/s pueden no reproducirse en otros equipos.
+- Aunque la licencia es Apache 2.0 sin restricciones adicionales, conviene verificar la licencia del modelo base Qwen4-35B-A3B antes de uso comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-4bit
-- Modelo base BF16: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0
-- Variante GGUF: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF
-- Variante NVFP4: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-NVFP4
-- Variante MLX-3bit: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-3bit
-- Variante MLX-2bit-24GB: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-2bit-24GB
-- Modelo Qwen original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Libreria MLX-LM: https://github.com/ml-explore/mlx-lm
+- Modelo base BF16 (master): https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0
+- Version GGUF: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF
+- Version NVFP4: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-NVFP4
+- Version MLX-3bit: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-3bit
+- Version MLX-2bit-24GB: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-2bit-24GB
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B

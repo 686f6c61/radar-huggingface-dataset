@@ -2,49 +2,49 @@
 
 ## Resumen
 
-PRINT es un modelo de aprendizaje profundo orientado a imagen médica por ultrasonidos, publicado en Hugging Face por el usuario Jimmyzhe. Se trata de un fine-tuning del modelo base QingboKang/URFM (Ultrasound Representation Foundation Model), lo que lo sitúa en la categoría de modelos fundacionales adaptados a un dominio clínico concreto mediante ajuste fino supervisado o auto-supervisado.
+PRINT es un modelo de imagen médica especializado en ecografía (ultrasonido), publicado por el usuario Jimmyzhe en Hugging Face. Se trata de un fine-tuning del modelo base QingboKang/URFM, un modelo fundacional orientado a imágenes médicas, adaptado específicamente al dominio de la ecografía. El repositorio tiene un tamaño de 4,1 GB y está etiquetado con las categorías `medical-imaging` y `ultrasound`, lo que sitúa su ámbito de aplicación en el análisis y procesamiento de imágenes ecográficas.
 
-El modelo está etiquetado con los descriptores `medical-imaging` y `ultrasound`, y su repositorio tiene un tamaño de 4,1 GB, lo que sugiere pesos en precisión completa o media (probablemente FP32 o FP16) de un modelo de tamaño moderado, típico de los foundation models de imagen médica basados en arquitecturas Vision Transformer o CNN profundas. No se especifica el pipeline de Hugging Face, lo que indica que no está empaquetado como un pipeline estándar (por ejemplo, `image-classification` o `image-segmentation`) y requiere carga manual de los pesos.
+La relevancia del modelo radica en la creciente tendencia hacia modelos fundacionales especializados en dominios médicos, que permiten reutilizar representaciones aprendidas en grandes corpus de imagen médica y adaptarlas a tareas concretas mediante fine-tuning. PRINT se presenta como una adaptación de URFM al subdominio de la ecografía, una modalidad de imagen con características propias (ruido de speckle, dependencia del operador, variabilidad entre equipos) que dificulta la transferencia directa desde otros tipos de imagen médica.
 
-La relevancia de PRINT radica en su carácter de modelo especializado en un dominio con escasez de datos anotados como la ecografía, donde los modelos fundacionales preentrenados en grandes volúmenes de imágenes no etiquetadas permiten reducir la dependencia de anotaciones expertas. Sin embargo, la información pública disponible es extremadamente limitada: cero descargas, cero likes, acceso restringido y ausencia de documentación técnica en la ficha de Hugging Face.
+No obstante, la información pública disponible es muy limitada: no se han publicado detalles sobre arquitectura, número de parámetros, datos de entrenamiento ni resultados de benchmarks. El acceso al modelo está restringido (gated) y requiere aceptar condiciones en Hugging Face. La licencia declarada es MIT, lo que en principio permite uso comercial, aunque la naturaleza de modelo derivado de URFM obliga a verificar las condiciones del modelo base.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (fine-tuning de QingboKang/URFM, presumiblemente Vision Transformer o híbrida CNN-Transformer) |
+| Arquitectura | no disponible (fine-tuning de QingboKang/URFM) |
 | Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
 | Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 4,1 GB, presumiblemente safetensors o binarios PyTorch) |
+| Formato de pesos | no disponible (tamaño del repo: 4,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna de PRINT en la información proporcionada. El modelo es un fine-tuning de QingboKang/URFM, un modelo fundacional de representación para ultrasonidos, lo que implica que hereda la arquitectura del modelo base (probablemente un Vision Transformer preentrenado con objetivos auto-supervisados sobre grandes colecciones de imágenes ecográficas) y ha sido ajustado posteriormente para una tarea o conjunto de datos específico no documentado.
+No se dispone de información pública sobre la arquitectura interna de PRINT. El modelo se presenta como un fine-tuning del modelo base QingboKang/URFM, del cual hereda presumiblemente la arquitectura y los pesos preentrenados. URFM es un modelo fundacional orientado a imagen médica, pero la información proporcionada no detalla su arquitectura (transformer visual, ViT, modelo multimodal u otra), el número de parámetros ni el volumen de datos de preentrenamiento.
 
-Tampoco se especifican el número de tokens o imágenes de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO (poco habituales en visión). La única información técnica disponible es el tamaño del repositorio (4,1 GB), compatible con pesos de un modelo de tamaño medio en FP16, y la etiqueta `base_model:finetune:QingboKang/URFM`, que confirma la relación de ajuste fino.
+Tampoco se especifican los datos de entrenamiento empleados en el fine-tuning hacia ecografía: número de imágenes, procedencia (hospitales, datasets públicos), composición por órganos o tipos de exploración, ni si se aplicaron técnicas de ajuste fino supervisado, instrucción o preferencias. La única información técnica disponible es el tamaño del repositorio (4,1 GB), compatible con pesos en precisión completa o media para un modelo de tamaño moderado, pero insuficiente para inferir la arquitectura.
 
 ## Capacidades
 
-- Procesamiento de imágenes de ultrasonidos: el modelo está especializado en representaciones de ecografía, probablemente para tareas de clasificación, segmentación o detección de estructuras anatómicas o patologías.
-- Extracción de características: al derivar de un foundation model (URFM), puede emplearse como extractor de embeddings para imágenes ecográficas en tareas downstream.
-- Ajuste fino adicional: al ser un modelo de representación, es plausible su uso como punto de partida para nuevas tareas de imagen médica.
-- Soporte de tool calling: no disponible (no es un modelo de lenguaje).
+- Procesamiento de imágenes médicas de ecografía (ultrasonido), según las etiquetas del repositorio.
+- Fine-tuning especializado sobre el modelo fundacional URFM, orientado a tareas de imagen médica.
+- Capacidades concretas de clasificación, segmentación, detección o generación de texto asociado a imagen: no disponibles en la información pública.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no aplica (modelo de visión).
-- Capacidades especiales (thinking mode, visión, audio): visión médica por ultrasonidos; no se documentan otras.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento explícito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Clasificación de imágenes ecográficas: uso del modelo como clasificador o extractor de características para distinguir tejidos, órganos o hallazgos patológicos en ecografías, aprovechando el preentrenamiento en dominio de URFM.
-- Segmentación de estructuras anatómicas: integración del modelo como backbone en pipelines de segmentación (por ejemplo, con cabezas tipo U-Net o Mask2Former) para delimitar órganos o lesiones en imágenes de ultrasonidos.
-- Apoyo al diagnóstico asistido por ordenador (CAD): uso como componente de representación en sistemas que asisten al radiólogo en la detección de anomalías, reduciendo la carga de anotación manual.
-- Investigación en imagen médica: empleo como baseline o punto de partida en estudios académicos sobre aprendizaje auto-supervisado en ecografía, dado su origen en un foundation model.
-- Preentrenamiento para dominios específicos: ajuste fino adicional sobre datasets propios de un hospital o fabricante de ecógrafos para adaptar las representaciones a una modalidad concreta (ecografía abdominal, cardiaca, obstétrica, etc.).
-- Docencia y prototipado: experimentación con modelos fundacionales de imagen médica en entornos de investigación con recursos limitados, gracias a su licencia MIT y tamaño moderado (4,1 GB).
+- Análisis asistido de ecografías: el modelo podría emplearse para tareas de clasificación o segmentación de estructuras en imágenes ecográficas, aprovechando su especialización en esta modalidad. La viabilidad concreta depende de las capacidades reales del modelo, no documentadas.
+- Investigación en imagen médica: como punto de partida para experimentos de transferencia en dominios ecográficos, dado que parte de un modelo fundacional (URFM) adaptado a ultrasonido.
+- Preprocesado y filtrado de datasets ecográficos: uso potencial para etiquetado asistido o cribado de imágenes en la construcción de corpus médicos.
+- Desarrollo de herramientas de apoyo al diagnóstico: integración en prototipos de investigación que requieran un componente de visión especializado en ecografía, siempre con validación clínica independiente.
+- Comparación de estrategias de fine-tuning: PRINT puede servir como referencia en estudios sobre adaptación de modelos fundacionales médicos a subdominios específicos.
+- Docencia y experimentación académica: al tener licencia MIT y tamaño moderado (4,1 GB), es manejable en entornos de investigación con recursos limitados, sujeto a la aceptación de las condiciones de acceso.
 
 ## Benchmarks y rendimiento
 
@@ -52,32 +52,33 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; dado el tamaño del repositorio (4,1 GB), se estima que los pesos en FP16 ocupan aproximadamente 4 GB, por lo que se necesitarían al menos 6-8 GB de VRAM para inferencia con overhead.
-- GPU recomendadas: no disponibles de forma específica; por tamaño, una GPU consumer como RTX 3060 (12 GB) o RTX 4070 (12 GB) podría ser suficiente para inferencia en FP16; para entrenamiento o fine-tuning se recomendarían A100, H100 o RTX 4090.
-- ¿Cabe en GPU consumer?: probablemente sí, en GPUs con 8 GB o más de VRAM, aunque no se confirma oficialmente.
-- Opciones de despliegue: no documentadas; al no estar empaquetado como pipeline estándar, requeriría carga manual con PyTorch o Transformers, y posible conversión a ONNX o TensorRT para optimización.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible con precisión. El tamaño del repositorio (4,1 GB) sugiere que los pesos podrían cargarse en GPUs consumer con 8-16 GB de VRAM en precisiones reducidas, pero este dato es una estimación indirecta y no una especificación confirmada.
+- GPU recomendadas: no disponible. Para investigación, una RTX 3090, RTX 4090 o A100 serían opciones razonables según el tamaño real del modelo, que se desconoce.
+- ¿Cabe en GPU consumer? Probablemente sí en GPUs con 8 GB o más si los pesos son de tamaño moderado, pero no confirmado.
+- Opciones de despliegue: no disponible (no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni frameworks de visión como PyTorch, transformers o MONAI).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PRINT (Jimmyzhe) | no disponible | no aplica | MIT | Gated en HF | Fine-tuning de URFM para ecografía |
-| QingboKang/URFM | no disponible | no aplica | no disponible | HF | Modelo base fundacional de ultrasonidos |
-| Otros foundation models de imagen médica (p. ej., BiomedCLIP, MedSAM) | variable | no aplica | variable | HF | Modelos generalistas de imagen médica, no específicos de ecografía |
+| PRINT | no disponible | no disponible | Ecografía (fine-tuning de URFM) | MIT | Gated en Hugging Face |
+| QingboKang/URFM | no disponible | no disponible | Imagen médica general (modelo base) | no disponible | Hugging Face |
+| Otros modelos fundacionales de imagen médica | no disponible | no disponible | Imagen médica | variable | variable |
 
-No se dispone de datos comparativos de rendimiento entre PRINT y alternativas, dado que no se han publicado benchmarks.
+La comparación cuantitativa con alternativas no es posible con la información disponible. Se recomienda consultar la model card de URFM para contextualizar el modelo base.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser un modelo de imagen médica, podría heredar sesgos de los datos de entrenamiento de URFM (demografía, equipos, protocolos de adquisición).
-- Riesgo de alucinación: en modelos de visión, el equivalente sería la generación de segmentaciones o clasificaciones erróneas con alta confianza; no se ha evaluado.
-- Limitaciones de contexto o idioma: no aplica idioma; el dominio se restringe a imágenes de ultrasonidos, y su rendimiento fuera de ese dominio es incierto.
-- Restricciones de licencia: licencia MIT, que permite uso comercial y modificación, pero el modelo base URFM puede tener condiciones adicionales no especificadas; el acceso está restringido (gated) en Hugging Face, requiriendo aceptar condiciones.
-- Caveats para producción: ausencia total de documentación técnica, benchmarks y validación clínica; no debe usarse en entornos clínicos sin evaluación regulatoria y validación externa. Cero descargas y likes sugieren un modelo no probado por la comunidad.
+- Ausencia total de documentación técnica: no se especifican arquitectura, parámetros, datos de entrenamiento ni evaluación, lo que impide valorar su calidad de forma rigurosa.
+- Riesgo de alucinación y errores clínicos: cualquier uso en contexto médico requiere validación externa; no debe emplearse como herramienta diagnóstica sin evidencia publicada.
+- Sesgos desconocidos: al no documentarse la composición del dataset de entrenamiento, no es posible evaluar sesgos por población, equipo de ecografía u órgano estudiado.
+- Limitaciones de idioma y contexto: no disponibles.
+- Licencia: se declara MIT, pero al ser un modelo derivado de URFM conviene verificar que las condiciones del modelo base permiten la relicencia y el uso comercial.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones, lo que puede limitar la reproducibilidad y el despliegue automatizado.
+- Madurez: con 0 descargas y 1 like, el modelo carece de validación por parte de la comunidad; debe tratarse como un artefacto de investigación preliminar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Jimmyzhe/PRINT
-- Modelo base: https://huggingface.co/QingboKang/URFM
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Jimmyzhe/PRINT
+- Modelo base URFM: https://huggingface.co/QingboKang/URFM

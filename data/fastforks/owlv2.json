@@ -5,7 +5,7 @@
   "author": "fastforks",
   "url": "https://huggingface.co/fastforks/owlv2",
   "created_at": "2026-11-15T21:16:17.000Z",
-  "updated_at": "2026-12-02T14:09:44.000Z",
+  "updated_at": "2026-12-07T13:27:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "fastforks",
+    "owlv2",
     "detection",
     "object-detection",
     "instance-segmentation",
@@ -26,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

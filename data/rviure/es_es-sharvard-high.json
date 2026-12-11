@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "Rviure/es_ES-sharvard-high",
+  "slug": "rviure-es_es-sharvard-high",
+  "author": "Rviure",
+  "url": "https://huggingface.co/Rviure/es_ES-sharvard-high",
+  "created_at": "2026-12-11T08:39:37.000Z",
+  "updated_at": "2026-12-11T08:39:48.000Z",
+  "license": "cc-by-sa-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "piper",
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "piper",
+    "onnx",
+    "tts",
+    "spanish",
+    "text-to-speech",
+    "es",
+    "license:cc-by-sa-3.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 114199011,
+  "storage_human": "114 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

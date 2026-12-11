@@ -5,7 +5,7 @@
   "author": "halfbit",
   "url": "https://huggingface.co/halfbit/Qwen4-35B-A3B-abliterated-omp-GSQ-RCO-GGUF",
   "created_at": "2026-12-10T00:02:42.000Z",
-  "updated_at": "2026-12-10T03:49:47.000Z",
+  "updated_at": "2026-12-10T18:39:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

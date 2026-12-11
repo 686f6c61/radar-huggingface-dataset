@@ -2,87 +2,100 @@
 
 ## Resumen
 
-CaIR_Math_Qwen3-8B es un ajuste fino del modelo Qwen3-8B de Alibaba Qwen, especializado en razonamiento matematico. Lo publica el usuario shi-rq en Hugging Face y emplea una tecnica denominada CaIR (no documentada en la model card) sobre el dataset DAPO-Math-17k, un conjunto de aproximadamente 17.000 problemas matematicos con soluciones verificables desarrollado por BytedTsinghua-SIA y asociado al algoritmo DAPO de aprendizaje por refuerzo. El modelo hereda la arquitectura transformer densa de Qwen3-8B, con 8.190.735.360 parametros totales.
+CaIR_Math_Qwen3-8B es un ajuste fino del modelo Qwen3-8B de Alibaba Qwen, especializado en razonamiento matemático. Lo desarrolla el usuario shi-rq y se entrena sobre el conjunto de datos DAPO-Math-17k mediante una técnica denominada CaIR, que el autor presenta como una alternativa mejorada a métodos de aprendizaje por refuerzo como GRPO, DAPO o i-MENTOR para la resolución de problemas matemáticos.
 
-La relevancia de esta ficha es acotada: se trata de un ajuste fino de nicho, sin descargas ni interacciones en el momento de la consulta, y con una model card minima que no detalla hiperparametros, composicion exacta del dataset ni metodologia de entrenamiento. Su interes practico reside en que parte de una base solida (Qwen3-8B, licencia Apache 2.0) y apunta a un dominio, las matematicas, donde los ajustes con RL sobre datos verificables suelen producir mejoras medibles en tareas de razonamiento paso a paso.
+El modelo parte de la arquitectura transformer densa de Qwen3-8B, con 8.190.735.360 parámetros totales, y hereda de la base la ventana de contexto nativa de Qwen3 (hasta 32.768 tokens en su configuración estándar, ampliable según la variante). El ajuste se centra exclusivamente en matemáticas, con mejoras notables en AIME2025 respecto a la base y a los métodos de referencia.
 
-Al estar construido sobre Qwen3-8B, conserva el modo de pensamiento (thinking mode) nativo de la familia Qwen3 y su ventana de contexto larga, aunque el autor no confirma explicitamente que estas capacidades se mantengan intactas tras el ajuste. Para produccion conviene tratarlo como un modelo experimental y validar su comportamiento antes de desplegarlo.
+Es relevante porque demuestra que un ajuste fino guiado por un modelo juez auxiliar (Qwen3.5-0.8B-AUX) puede superar a técnicas de RL establecidas en benchmarks de matemáticas competitivas, manteniendo la licencia Apache 2.0 y la compatibilidad con el ecosistema transformers y text-generation-inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3) |
+| Arquitectura | Transformer denso (Qwen3) |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la model card (heredada de Qwen3-8B, no confirmada) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
-| Idiomas soportados | no disponible (la model card no declara idiomas) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-8B) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones GGUF/AWQ no listadas) |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado o por refuerzo (la model card no especifica cual) de Qwen3-8B, un transformer denso de 8.190 millones de parametros con attention por cabezas agrupadas (GQA) y modo de razonamiento explicito mediante etiquetas think, propio de la familia Qwen3. No se trata de una arquitectura MoE ni hibrida: todos los parametros se activan en cada token.
+El modelo es un transformer denso de 8.190 millones de parámetros que parte de Qwen3-8B. No se especifica en la información disponible la composición exacta de la arquitectura interna (número de capas, dimensiones de atención, uso de atención lineal o híbrida), por lo que se asume la de Qwen3-8B sin modificaciones estructurales.
 
-El entrenamiento se realizo sobre DAPO-Math-17k, un dataset de problemas matematicos con respuestas verificables disenado originalmente para el algoritmo DAPO (Decoupled Clip and Dynamic sAmpling Policy Optimization), una variante de RL para modelos de razonamiento. La model card no indica el numero de tokens vistos, la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO adicionales. La tecnica "CaIR" que da nombre al modelo no aparece descrita en la informacion disponible, por lo que no es posible detallar su funcionamiento ni sus hiperparametros.
+El entrenamiento consiste en un ajuste fino sobre el dataset BytedTsinghua-SIA/DAPO-Math-17k, un conjunto de 17.000 problemas matemáticos diseñado originalmente para el método DAPO. La innovación principal es el método CaIR, que emplea un modelo juez auxiliar (Qwen3.5-0.8B-AUX) para guiar el ajuste, lo que según el autor produce mejores resultados que los reportados en el paper original de CaIR. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento matematico: el ajuste esta orientado a resolver problemas de matematicas, presumiblemente con cadenas de razonamiento paso a paso.
-- Modo de pensamiento: al derivar de Qwen3-8B, es esperable que soporte etiquetas think para razonamiento explicito, aunque el autor no lo confirma tras el ajuste.
-- Generacion de codigo y tareas generales de texto: capacidades heredadas de la base Qwen3-8B, no garantizadas ni evaluadas por el autor.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado especificamente para este ajuste.
-- Capacidades multilingues: no declaradas en la model card.
-- Vision o audio: no soportados (modelo exclusivamente de texto).
+- Generación de texto y razonamiento matemático especializado: resolución de problemas de competición (MATH, AIME) con cadenas de razonamiento.
+- Razonamiento multi-paso: el modelo está optimizado para descomponer problemas matemáticos en pasos intermedios.
+- Generación de código y matemáticas aplicadas: hereda capacidades de Qwen3-8B, aunque el ajuste está centrado en matemáticas.
+- Soporte de tool calling / function calling: heredado de Qwen3-8B (no verificado específicamente tras el ajuste).
+- Capacidades multilingües: heredadas de Qwen3-8B; no se documentan idiomas específicos para este ajuste.
+- Etiquetas think: Qwen3 soporta modo de razonamiento explícito; no se confirma si el ajuste preserva este comportamiento.
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Resolucion de problemas matematicos en entornos educativos: el modelo puede generar soluciones paso a paso a ejercicios de algebra, calculo o aritmetica, aprovechando el ajuste sobre DAPO-Math-17k para producir razonamientos estructurados.
-- Generacion de datasets sinteticos de matematicas: util para crear pares problema-solucion que alimenten otros pipelines de entrenamiento o evaluacion, dado su enfoque en dominios verificables.
-- Asistente de estudio con verificacion posterior: integrarlo en una aplicacion donde un verificador simbolico (por ejemplo, SymPy) compruebe las respuestas generadas antes de mostrarlas al usuario.
-- Evaluacion comparativa de tecnicas de ajuste: sirve como referencia para medir el impacto de la tecnica CaIR frente a Qwen3-8B base en benchmarks de matematicas.
-- Prototipado de tutores automaticos de matematicas: desplegable con transformers o TGI (el repo incluye la etiqueta text-generation-inference) para experimentar con interfaces conversacionales de refuerzo escolar.
-- Investigacion en RL para razonamiento: base para reproducir o extender experimentos con DAPO-Math-17k y comparar curvas de aprendizaje en tareas de razonamiento.
+- Resolución de problemas matemáticos de competición: el modelo alcanza un 47,9% de Pass@1 en AIME2025, lo que lo hace adecuado para tutores automáticos de olimpiadas matemáticas y generación de soluciones paso a paso.
+- Generación de datasets matemáticos sintéticos: con un Pass@256 del 86,1% en AIME2025, puede usarse para producir soluciones candidatas y filtrar por verificación, alimentando pipelines de datos para otros modelos.
+- Asistencia en investigación matemática: para explorar demostraciones y cálculos simbólicos donde se requiere razonamiento multi-paso verificable.
+- Evaluación automática de soluciones: integrado como juez o generador de soluciones de referencia en plataformas de corrección de problemas matemáticos.
+- Educación personalizada: generación de explicaciones detalladas de problemas de álgebra, cálculo y teoría de números, con contexto suficiente para problemas extensos.
+- Benchmarking de métodos de RL: sirve como referencia para comparar técnicas de ajuste (GRPO, DAPO, i-MENTOR) en tareas matemáticas, dado que el autor publica resultados comparativos.
+- Integración en pipelines de CI/CD para verificación de código matemático: aunque no es su especialidad, hereda capacidades de Qwen3-8B para tareas de código relacionadas con cómputo numérico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metodo | MATH Pass@1 | MATH Pass@16 | AIME2025 Pass@1 | AIME2025 Pass@256 |
+|---|---|---|---|---|
+| Base Model | 74,3% | 85,8% | 14,6% | 28,9% |
+| GRPO | 88,6% | 93,2% | 36,5% | 67,8% |
+| DAPO | 89,5% | 93,1% | 41,3% | 77,4% |
+| i-MENTOR | 88,4% | 93,2% | 35,5% | 68,6% |
+| CaIR (este modelo) | 89,6% | 93,4% | 47,9% | 86,1% |
+
+Los datos provienen de la model card del autor. CaIR supera a todos los métodos de referencia en las cuatro métricas, con la mayor ventaja en AIME2025 Pass@256 (86,1% frente al 77,4% de DAPO).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (BF16/FP16): aproximadamente 16,4 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 24 GB o mas.
-- Cuantizacion a 8 bits: alrededor de 8-9 GB de VRAM, viable en GPUs consumer de gama alta.
-- Cuantizacion a 4 bits: aproximadamente 5-6 GB, cabe en GPUs consumer como RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o RTX 4070 en adelante (siempre que se generen los pesos GGUF, no publicados por el autor).
-- GPUs recomendadas: A100 40/80 GB, H100 o L40S para despliegue en BF16 con contexto largo; RTX 4090 (24 GB) para BF16 en contextos moderados o cuantizado.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (etiqueta presente en el repo), y previsiblemente vLLM y llama.cpp/Ollama tras convertir los pesos a los formatos correspondientes.
-- Latencia y throughput: no disponibles; no hay mediciones publicadas por el autor.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16,4 GB solo para pesos, más overhead de activaciones y KV cache (estimación típica de 18-22 GB para contexto moderado).
+- VRAM estimada en cuantización de 8 bits: en torno a 9-10 GB.
+- VRAM estimada en cuantización de 4 bits: en torno a 5-6 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S para producción en precisión completa; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090/4080 para cuantizaciones de 8 o 4 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090 en FP16 y en GPUs de 8-12 GB con cuantización de 4 bits (si se generan pesos GGUF, no publicados en el repo).
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp/Ollama (requiere conversión a GGUF, no incluida en el repo).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MATH Pass@1 | AIME2025 Pass@1 | Licencia |
 |---|---|---|---|---|---|
-| CaIR_Math_Qwen3-8B | 8,19 B | no disponible | Matematicas (ajuste sobre DAPO-Math-17k) | Apache 2.0 | Hugging Face, sin descargas |
-| Qwen/Qwen3-8B (base) | 8,19 B | contexto largo de la familia Qwen3 (consultar model card oficial) | Proposito general con modo thinking | Apache 2.0 | Ampliamente disponible |
-| DeepSeek-R1-Distill-Qwen-7B | ~7,6 B | 128K (segun model card oficial) | Razonamiento matematico destilado | MIT (segun model card oficial) | Ampliamente disponible |
-| Qwen2.5-Math-7B | ~7,6 B | 4K (segun model card oficial) | Matematicas | Apache 2.0 | Ampliamente disponible |
+| CaIR_Math_Qwen3-8B | 8,19B | No disponible | 89,6% | 47,9% | Apache 2.0 |
+| DAPO (sobre Qwen3-8B) | 8,19B | No disponible | 89,5% | 41,3% | Apache 2.0 |
+| GRPO (sobre Qwen3-8B) | 8,19B | No disponible | 88,6% | 36,5% | Apache 2.0 |
+| i-MENTOR (sobre Qwen3-8B) | 8,19B | No disponible | 88,4% | 35,5% | Apache 2.0 |
 
-La comparativa se apoya en datos publicos de las model cards oficiales de los modelos citados; para CaIR_Math_Qwen3-8B no hay benchmarks publicados que permitan una comparacion cuantitativa de rendimiento.
+La comparativa se limita a los métodos reportados en la propia model card, todos derivados de Qwen3-8B. No se dispone de datos frente a otros modelos matemáticos de tamaño similar (por ejemplo, Qwen2.5-Math-7B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card minima: no se documentan hiperparametros, composicion del dataset, metodologia CaIR ni evaluaciones, lo que impide reproducir el entrenamiento.
-- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede generar razonamientos plausibles pero incorrectos; en matematicas conviene verificar con herramientas simbolicas.
-- Sesgos desconocidos: no hay informacion sobre sesgos, filtrado de datos ni evaluaciones de seguridad.
-- Idiomas: no declarados; el ajuste sobre un dataset presumiblemente en ingles y chino podria degradar el rendimiento en castellano.
-- Riesgo de olvido catastrofico: al ser un ajuste de nicho, las capacidades generales de Qwen3-8B (codigo, conversacion, tool calling) podrian haberse deteriorado, y el autor no lo evalua.
-- Contexto no confirmado: no se garantiza que la ventana de contexto larga de Qwen3-8B se mantenga tras el ajuste.
-- Licencia: Apache 2.0 permite uso comercial, pero al derivar de Qwen3-8B conviene revisar los terminos de la licencia original del modelo base.
-- Madurez: cero descargas y cero interacciones en el momento de la consulta; tratarlo como modelo experimental sin validacion comunitaria.
+- Especialización estrecha: el ajuste se centra en matemáticas; el rendimiento en tareas generales de texto puede degradarse respecto a Qwen3-8B.
+- Riesgo de alucinación en demostraciones: como todo modelo generativo, puede producir pasos matemáticos plausibles pero incorrectos, especialmente en problemas fuera de la distribución de DAPO-Math-17k.
+- Sesgos: no se documentan análisis de sesgos; al heredar de Qwen3-8B, arrastra los sesgos de su corpus de entrenamiento.
+- Idiomas: no se especifican los idiomas soportados tras el ajuste; el dataset de entrenamiento es predominantemente en inglés.
+- Contexto: no se confirma la longitud de contexto efectiva tras el ajuste; problemas matemáticos muy largos pueden exceder la ventana.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar las obligaciones de atribución y las condiciones del dataset DAPO-Math-17k.
+- Modelo con pocas descargas (110) y sin likes: comunidad reducida, sin validación independiente de los resultados reportados.
+- No se publican pesos cuantizados (GGUF, AWQ, GPTQ), lo que obliga a convertirlos manualmente para despliegue en hardware limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shi-rq/CaIR_Math_Qwen3-8B
 - Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
 - Dataset DAPO-Math-17k: https://huggingface.co/datasets/BytedTsinghua-SIA/DAPO-Math-17k
+- Modelo juez auxiliar Qwen3.5-0.8B-AUX: https://huggingface.co/shi-rq/Qwen3.5-0.8B-AUX
+- Paper de CaIR: no disponible en la información proporcionada
+- Repositorio de código: no disponible en la información proporcionada

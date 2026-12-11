@@ -2,95 +2,94 @@
 
 ## Resumen
 
-Valen-2B-ANE es un paquete de código portable que permite ejecutar localmente el modelo Valen-Decision-1.5-2B sobre la Apple Neural Engine (ANE). Lo publica el desarrollador junmo-k como conversión del checkpoint original de Valen-Team, fijado en el commit 1b89060, y está pensado para su uso con ANERun 0.3.6 o superior, la herramienta de inferencia del mismo autor. El modelo base es un modelo de decisión multimodal de 2B parámetros construido sobre Qwen3.5-2B, con licencia Apache-2.0.
+Valen-2B-ANE es un paquete de codigo fuente portable que permite ejecutar el modelo Valen-Decision-1.5-2B (2B parametros, licencia Apache-2.0) directamente sobre la Apple Neural Engine (ANE) en Macs con Apple Silicon. Lo publica el desarrollador junmo-k dentro del proyecto ANERun, y su proposito no es ofrecer un modelo nuevo, sino una conversion optimizada del checkpoint original para inferencia local acelerada por hardware neuronal de Apple. El modelo subyacente es un modelo de decision multimodal (texto e imagen) construido sobre una base Qwen3.5-2B.
 
-La relevancia de este paquete no está en el modelo en sí, sino en el mecanismo de despliegue: compila los grafos fuente para el dispositivo y verifica la colocación en la ANE, de modo que la inferencia se ejecuta íntegramente en el motor neuronal de Apple en lugar de en CPU o GPU. Según la model card, el paquete está cualificado únicamente para dos destinos: el Mac mini M4 (identificador `h16g`) y el Mac Studio M5 Ultra (`h17d`), probados con macOS 27.0.1, Xcode 27 y el Metal Toolchain.
+La relevancia del paquete es practica: demuestra que un modelo de 2B parametros con capacidad multimodal puede desplegarse en hardware de consumo Apple con latencias de milisegundos. Segun la model card, el instalador descarga unos 5,09 GB, compila los grafos para el dispositivo y verifica la colocacion en la ANE. Las latencias en caliente reportadas son de 109 ms (Mac Studio M5 Ultra) y 164 ms (Mac mini M4) para entradas cortas, y de 1,29 s y 1,90 s respectivamente para entradas largas de hasta 3.105 tokens.
 
-El repositorio ocupa 5,1 GB y la instalación descarga aproximadamente 4,7 GB. No se publican datos sobre el pipeline, los idiomas soportados ni la arquitectura interna del modelo base más allá de su origen Qwen3.5-2B; la model card remite a la ficha del modelo original para detalles de entrenamiento y calidad de tarea.
+La ficha se centra en lo que la informacion disponible permite afirmar: el paquete de conversion, sus requisitos de instalacion, su fidelidad numerica frente al modelo original en FP32 y sus objetivos de hardware cualificados. Los datos sobre entrenamiento, dataset, benchmarks academicos y capacidades detalladas del modelo base no estan disponibles en la informacion proporcionada y se indican como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base derivado de Qwen3.5-2B; el paquete compila grafos para Apple Neural Engine) |
-| Parametros totales | 2B (según denominación del modelo base) |
+| Arquitectura | no disponible (modelo base construido sobre Qwen3.5-2B; paquete de conversion para Apple Neural Engine) |
+| Parametros totales | 2B (segun nombre del modelo y modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la comparación de referencia se hizo contra el original en FP32 sobre CPU) |
-| Idiomas soportados | no disponible (el conjunto de prueba incluye 22 entradas en inglés y 22 en coreano) |
+| Longitud de contexto | no disponible (la model card menciona entradas de hasta 3.105 tokens en el conjunto de prueba) |
+| Tipos de cuantizacion | no disponible (el paquete compila grafos para ANE; la comparacion de referencia se hace contra el original en FP32) |
+| Idiomas soportados | no disponible (el conjunto de prueba incluye 22 entradas en ingles y 22 en coreano) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | paquete fuente portable para ANERun (grafos compilados para ANE); no se indica safetensors ni GGUF |
+| Formato de pesos | paquete de codigo fuente portable para ANERun (grafos compilados para ANE); no se especifica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base en la documentación proporcionada. La model card indica que Valen-Decision-1.5-2B se construye sobre Qwen3.5-2B y que su ficha original describe el entrenamiento y la calidad de tarea; este paquete no replica esos detalles. El modelo se presenta como un modelo de decisión multimodal, capaz de procesar entradas de texto e imagen y de elegir entre candidatos o responder a preguntas de sí/no.
+La informacion proporcionada no detalla la arquitectura interna del modelo base Valen-Decision-1.5-2B ni su proceso de entrenamiento. Lo unico documentado es que se trata de un modelo de decision multimodal (texto e imagen) y que su base es Qwen3.5-2B, con licencia Apache-2.0. No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas del modelo original.
 
-La innovación técnica del paquete es el proceso de conversión: ANERun compila los grafos fuente para el dispositivo destino, verifica la colocación en la Neural Engine y prepara los activos derivados y la caché nativa. La validación se realizó comparando el paquete con el checkpoint original ejecutado en FP32 sobre CPU mediante el código del publicador, sobre un conjunto de 44 entradas cortas, 8 entradas largas de 622 a 3.105 tokens y una imagen de 256 × 256.
+Lo que si esta documentado con detalle es la conversion: el paquete se genero a partir del commit 1b89060 del repositorio Valen-Team/Valen-Decision-1.5-2B, se compila para la Apple Neural Engine mediante ANERun 0.3.6 o superior, y el instalador verifica la colocacion en la ANE y valida las respuestas contra el modelo original en FP32 sobre CPU antes de activar el paquete. La validacion cubre 44 entradas cortas (22 en ingles, 22 en coreano, preguntas de eleccion y si/no), 8 entradas largas de 622 a 3.105 tokens y una imagen de 256x256.
 
 ## Capacidades
 
-- Decisiones de texto: selección entre candidatos y respuestas a preguntas de elección múltiple y de sí/no.
-- Procesamiento de imagen: la model card reporta una prueba con una imagen de 256 × 256 píxeles.
-- Entradas de contexto largo: el conjunto de validación incluye entradas de hasta 3.105 tokens.
-- Multilingüe parcial: el conjunto de prueba cubre inglés y coreano.
-- Ejecución local en Apple Neural Engine, sin depender de GPU discreta ni de servicios en la nube.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, visión o audio adicionales: no disponible.
+- Decision multimodal: el modelo base procesa texto e imagen; la model card lo describe como "decision-model" con decisiones de texto e imagen.
+- Preguntas de eleccion y si/no: el conjunto de validacion incluye preguntas de eleccion multiple y de si/no, lo que sugiere capacidad de clasificacion y decision estructurada.
+- Procesamiento de contexto medio: se han validado entradas de hasta 3.105 tokens.
+- Multilingue limitado documentado: ingles y coreano en el conjunto de prueba; no se especifica cobertura adicional.
+- Inferencia local en Apple Silicon: ejecucion sobre la Neural Engine con el runtime ANERun.
+- Tool calling, function calling, agentes, modo thinking, vision avanzada o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Clasificación y enrutamiento de decisiones en aplicaciones macOS: el modelo elige entre candidatos predefinidos, lo que encaja en flujos de triaje o selección de acciones sobre entradas de texto cortas.
-- Procesamiento local de documentos largos: con entradas de hasta 3.105 tokens validadas, puede resumir o clasificar fragmentos extensos sin salir del dispositivo.
-- Verificación de imágenes en el dispositivo: la capacidad multimodal permite tareas de comprobación o etiquetado sobre imágenes pequeñas (256 × 256) ejecutadas en la ANE.
-- Asistentes de escritorio con privacidad estricta: al correr íntegramente en la Neural Engine, los datos no abandonan el Mac, lo que resulta adecuado para entornos con requisitos de confidencialidad.
-- Prototipado de pipelines de decisión en Mac mini M4: el hardware de gama de entrada cualificado permite desplegar el modelo en equipos de bajo consumo.
-- Evaluación comparativa de conversiones a ANE: el paquete sirve como referencia para medir la fidelidad numérica de conversiones de modelos Qwen a la Neural Engine frente a la ejecución FP32 en CPU.
+- Clasificacion y decision local en macOS: el modelo puede integrarse en aplicaciones nativas de Apple Silicon para responder preguntas de eleccion multiple o si/no con latencias de 109 a 164 ms en entradas cortas, sin depender de la nube.
+- Procesamiento de imagenes en el dispositivo: con una imagen de 256x256 validada a 235 ms en Mac Studio y 330 ms en M4, es adecuado para tareas de decision sobre capturas, documentos escaneados o miniaturas en flujos locales.
+- Asistentes de escritorio con privacidad estricta: al ejecutarse en la ANE sin salida a red, encaja en escenarios donde los datos no pueden salir del equipo (sanidad, legal, finanzas personales).
+- Enrutamiento y triaje de documentos: entradas de hasta 3.105 tokens procesadas en 1,29 s (Mac Studio) permiten clasificar correos, tickets o fragmentos de texto en pipelines locales.
+- Prototipado rapido de modelos multimodales en Mac: el paquete permite a desarrolladores evaluar un modelo de decision de 2B en hardware Apple sin montar infraestructura GPU.
+- Aplicaciones offline en portatiles y equipos de sobremesa Apple: la instalacion via `anerun models install --model valen-2b` y el servidor local con `anerun serve` facilitan desplegar el modelo en herramientas internas.
+- Validacion de fidelidad numerica en pipelines de conversion: util como referencia para equipos que conviertan otros modelos a ANE, dado el protocolo de comparacion contra FP32 documentado.
 
 ## Benchmarks y rendimiento
 
-La model card publica una comparación de fidelidad frente al checkpoint original en FP32 sobre CPU, no benchmarks de calidad de tarea:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si incluye una comparacion de fidelidad frente al checkpoint original en FP32 sobre CPU:
 
-| Entradas | Respuestas coincidentes | Mediana (dif. abs. prob.) | Percentil 90 | Máximo | Latencia en caliente (Mac Studio / M4) |
+| Entradas | Respuestas coincidentes | Mediana (dif. abs. prob.) | Percentil 90 | Maximo | Latencia en caliente (Mac Studio / M4) |
 |---|---:|---:|---:|---:|---:|
 | 44 cortas | 43/44 | 0,00044 | 0,0017 | 0,0046 | 109 / 164 ms |
 | 8 largas | 8/8 | 0,00097 | 0,0030 | 0,0030 | 1,29 / 1,90 s |
-| 1 imagen (256 × 256) | 1/1 | — | — | 0,00027 | 235 / 330 ms |
+| 1 imagen (256x256) | 1/1 | no disponible | no disponible | 0,00027 | 235 / 330 ms |
 
-La única respuesta discrepante corresponde a un empate técnico en el modelo original (0,4614 frente a 0,4607 para los dos candidatos principales). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+La unica respuesta discrepante corresponde a un empate tecnico en el modelo original (0,4614 frente a 0,4607 entre las dos mejores candidatas). La tabla mide la mayor diferencia absoluta en probabilidad de candidato por entrada; ambos Macs dieron diferencias identicas.
 
 ## Requisitos de hardware
 
-- Hardware soportado: exclusivamente Mac mini M4 (`h16g`) y Mac Studio M5 Ultra (`h17d`). Otros chips, incluidos M4 Pro, M4 Max, M5, M5 Pro, M5 Max y toda la gama M1 a M3, no están soportados.
-- Sistema: macOS 27.0.1, Xcode 27 y Metal Toolchain.
-- Espacio en disco: descarga de aproximadamente 4,7 GB sobre un repositorio de 5,1 GB, más espacio adicional para activos derivados y caché nativa.
-- Tiempo de instalación: 1.134 segundos en el Mac Studio y unos 25 minutos en el M4.
-- Software: ANERun 0.3.6 o superior, con el perfil `valen-2b` incluido, instalando un commit completo del repositorio.
-- VRAM: no aplica; la inferencia se ejecuta en la Neural Engine, no en GPU discreta.
-- Opciones de despliegue: `anerun models install --model valen-2b` y `anerun serve --model valen-2b`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: medianas de 0,44 ms (entradas cortas), 0,97 ms (entradas largas) y 0,27 ms (imagen) en el Mac Studio; en el M4, latencias en caliente de 164 ms, 1,90 s y 330 ms respectivamente. No se publica throughput.
+- Objetivos cualificados: Mac mini M4 (identificador `h16g`) y Mac Studio M5 Ultra (identificador `h17d`), probados con macOS 27.0.1, Xcode 27 y el Metal Toolchain.
+- Instalacion: descarga de aproximadamente 5,09 GB; se necesita espacio adicional en disco para los activos derivados y la cache nativa. Tiempo de instalacion de 1.134 segundos en el Mac Studio y de 25 minutos en el M4.
+- Compatibilidad ampliada: ANERun 0.3.7 o superior instala el paquete en cualquier Mac con Apple Silicon y macOS 27; en chips no verificados (M4 Pro, M4 Max, M5, M5 Pro, M5 Max, M1 a M3) el instalador imprime un enlace a un informe de chip preconfigurado.
+- Runtime: ANERun 0.3.6 o superior (con el perfil `valen-2b`); instalacion con `anerun models install --model valen-2b` y servidor con `anerun serve --model valen-2b`.
+- VRAM: no aplica en el sentido tradicional; el modelo se ejecuta en la Neural Engine con memoria unificada del SoC. No se especifica el consumo de memoria.
+- GPU dedicadas (A100, H100, RTX 4090): no soportadas por este paquete, que esta disenado exclusivamente para Apple Silicon y ANE.
+- Opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI): no disponibles para este paquete; el unico runtime documentado es ANERun.
+- Latencia y throughput: latencias en caliente de 109 ms (cortas), 1,29 s (largas) y 235 ms (imagen) en Mac Studio M5 Ultra; 164 ms, 1,90 s y 330 ms en Mac mini M4. No se documenta throughput agregado.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El paquete se compara únicamente con su propio checkpoint original ejecutado en FP32 sobre CPU, no con otros modelos de la misma categoría.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (modelos de decision multimodales de 2B convertidos a Apple Neural Engine) ni datos de rendimiento de alternativas que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad de hardware muy restringida: solo Mac mini M4 y Mac Studio M5 Ultra; el resto de chips Apple quedan fuera.
-- Dependencia de una herramienta concreta: requiere ANERun 0.3.6 o superior y un build que incluya el perfil `valen-2b`.
-- Instalación lenta y con requisitos de disco adicionales para activos derivados y caché nativa.
-- Idiomas: solo se validan inglés y coreano; el resto de idiomas no está documentado.
-- Contexto: no se especifica la longitud máxima de contexto del modelo; la entrada más larga probada es de 3.105 tokens.
-- Fidelidad numérica: aunque las diferencias de probabilidad son pequeñas, existe al menos una discrepancia documentada en un caso de empate técnico.
-- Sesgos y riesgo de alucinación: no documentados en la información disponible.
-- Licencia Apache-2.0, que permite uso comercial; el paquete conserva la licencia y el aviso del modelo original.
-- La model card remite al modelo base para cualquier evaluación de calidad de tarea; este paquete no aporta métricas propias de rendimiento en tareas.
+- Cobertura de validacion reducida: el conjunto de prueba tiene 44 entradas cortas, 8 largas y una sola imagen; no constituye una evaluacion exhaustiva de calidad.
+- Idiomas documentados limitados a ingles y coreano en las pruebas; el soporte real de otros idiomas no esta verificado.
+- Hardware restringido: solo dos chips estan cualificados (M4 base y M5 Ultra); en el resto de Apple Silicon la instalacion funciona pero no esta verificada, y en hardware no Apple no es compatible.
+- Dependencia de versiones concretas: requiere macOS 27, Xcode 27, Metal Toolchain y ANERun 0.3.6 o superior; cambios de version pueden romper la instalacion.
+- Tiempo y espacio de instalacion considerables: 25 minutos en M4 y 5,09 GB de descarga, mas activos derivados y cache.
+- Una respuesta discrepante frente al original en el conjunto corto, aunque se trata de un empate tecnico en el modelo de referencia.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; deben evaluarse de forma independiente antes de uso en produccion.
+- Licencia Apache-2.0 permisiva para uso comercial, pero el paquete conserva la licencia y el aviso del modelo upstream; conviene revisar el NOTICE de la conversion.
+- No se documentan capacidades de tool calling, agentes ni modo thinking; no deben asumirse en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/junmo-k/valen-2b-ane
+- Modelo en Hugging Face: https://huggingface.co/junmo-k/valen-2b-ane
 - Modelo base: https://huggingface.co/Valen-Team/Valen-Decision-1.5-2B
-- Commit del modelo base: https://huggingface.co/Valen-Team/Valen-Decision-1.5-2B/tree/1b890606578ba0f40bb70ed46891ab65f778e76d
+- Commit del modelo base usado en la conversion: https://huggingface.co/Valen-Team/Valen-Decision-1.5-2B/tree/1b890606578ba0f40bb70ed46891ab65f778e76d
 - Proyecto ANERun: https://github.com/junmo-kim/ANERun
-- Licencia: https://huggingface.co/junmo-k/valen-2b-ane/blob/main/LICENSE
-- Aviso de conversión: https://huggingface.co/junmo-k/valen-2b-ane/blob/main/NOTICE
+- Licencia del paquete: https://huggingface.co/junmo-k/valen-2b-ane/blob/main/LICENSE
+- Aviso de conversion: https://huggingface.co/junmo-k/valen-2b-ane/blob/main/NOTICE

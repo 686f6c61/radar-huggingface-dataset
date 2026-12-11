@@ -2,17 +2,17 @@
 
 ## Resumen
 
-zils-lite-hs1 es un modelo de decisión publicado por Charlie320 en Hugging Face, construido como un fine-tune de Qwen/Qwen3.5-0.8B siguiendo el formato "chassis" del ecosistema Zils. El modelo forma parte del pool de "soup" denominado d3-lite, orientado a la subred 127 de Bittensor, y se distribuye con licencia Apache-2.0. El repositorio contiene únicamente pesos en formato safetensors, con un total de 852.985.920 parámetros y un tamaño aproximado de 1,7 GB.
+zils-lite-hs1 es un fine-tune de Qwen/Qwen3.5-0.8B publicado por el usuario Charlie320 (organización Zils) como "cuerpo" (body) del pool de modelos tipo soup denominado d3-lite, asociado a la subred 127 de Bittensor. El modelo parte del cuerpo base vllm-sr/d3-lite y se obtiene mediante un promedio uniforme de pesos de cuatro fine-tunes: dos fine-tunes completos (con cross-entropy suave más término Brier, filas de anclaje KL hacia el modelo de partida y learning rate de 4e-6, aproximadamente 1,3 horas cada uno) y dos fine-tunes LoRA de rango 32 (una época, learning rate de 1e-4). El resultado se distribuye en BF16 con los pesos de lenguaje entrenados y la torre de visión heredada del modelo padre.
 
-El modelo se ha obtenido mediante un promedio uniforme de pesos (model soup) de cuatro fine-tunes distintos sobre el modelo base vllm-sr/d3-lite: dos fine-tunes completos (entropía cruzada suave y Brier score, con filas de anclaje KL hacia el modelo de partida, tasa de aprendizaje 4e-6 y aproximadamente 1,3 horas de entrenamiento cada uno) y dos fine-tunes LoRA con rango 32 (una época, tasa de aprendizaje 1e-4 y anclaje KL de 0,1). Los datos de entrenamiento son ítems de decisión en formato de examen, generados con la receta pública de autoría de Zils (scripts/author_exam.py) por Claude Opus y por un modelo abierto local, a partir únicamente de particiones públicas de entrenamiento y de las respuestas del profesor de relevo público de Zils.
+El modelo está etiquetado como "decision-model" y "soup-body", lo que indica que su propósito es servir como componente evaluable dentro de un mecanismo de decisión tipo examen, no como un asistente conversacional de propósito general. El entrenamiento se realizó sobre ítems de decisión en formato de examen generados con la receta pública de autoría de Zils (scripts/author_exam.py) a partir de filas de datasets públicos, incluyendo tareas de BIG-bench y respuestas de un profesor de relay público. No se utilizaron ítems de validadores ni ítems semilla públicos.
 
-Su relevancia radica en que ejemplifica un patrón de entrenamiento especializado para tareas de decisión dentro de un pipeline de evaluación tipo examen, con una ventana de contexto heredada del modelo base Qwen3.5-0.8B. No obstante, la información pública disponible es muy limitada: no se detallan idiomas soportados, pipeline de inferencia ni resultados de benchmarks, y el modelo registra cero descargas y cero likes en el momento de la consulta.
+Con 852.985.920 parámetros y un repositorio de 1,7 GB, es un modelo pequeño orientado a inferencia económica. Su relevancia actual es acotada: se trata de un artefacto de investigación dentro de un ecosistema de subred descentralizada, con cero descargas y cero "likes" en el momento de la consulta, y sin model card que documente benchmarks, idiomas o pipeline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3.5-0.8B); layout "chassis" de Zils |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-0.8B, con torre de visión del padre) |
 | Parametros totales | 852.985.920 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
@@ -23,67 +23,64 @@ Su relevancia radica en que ejemplifica un patrón de entrenamiento especializad
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base Qwen/Qwen3.5-0.8B, un transformer decoder-only de aproximadamente 0,85 mil millones de parámetros, sobre el que se aplica el layout "chassis" del ecosistema Zils. El modelo parte del "house body" vllm-sr/d3-lite (Apache-2.0) e incorpora la torre de visión del modelo padre, además de pesos de lenguaje entrenados. El resultado se obtiene por promedio uniforme de pesos de cuatro fine-tunes: dos fine-tunes completos entrenados con entropía cruzada suave y Brier score, con filas de anclaje KL hacia el modelo de partida, tasa de aprendizaje 4e-6 y alrededor de 1,3 horas cada uno; y dos fine-tunes LoRA de rango 32, una época, tasa de aprendizaje 1e-4 y anclaje KL de 0,1.
+La arquitectura subyacente es la de Qwen/Qwen3.5-0.8B, un transformer de aproximadamente 0,85 mil millones de parámetros, al que se añade una torre de visión heredada del modelo padre. El modelo se construye como un "soup": promedio uniforme de los pesos de cuatro fine-tunes independientes del cuerpo base vllm-sr/d3-lite. Dos de ellos son fine-tunes completos entrenados con una combinación de cross-entropy suave y pérdida Brier, con filas de anclaje KL hacia el modelo de partida para limitar la deriva, learning rate de 4e-6 y una duración de aproximadamente 1,3 horas cada uno. Los otros dos son adaptadores LoRA de rango 32 entrenados durante una época con learning rate de 1e-4.
 
-Los datos de entrenamiento consisten en ítems de decisión en formato de examen, redactados con la receta pública de autoría de Zils (scripts/author_exam.py) por Claude Opus y por un modelo abierto local, usando exclusivamente particiones públicas de entrenamiento, más las respuestas del profesor de relevo público de Zils. Según la model card, no se emplearon ítems de examen de validadores ni ítems semilla públicos. No se documenta el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO más allá del anclaje KL mencionado.
+Los datos de entrenamiento consisten en ítems de decisión en formato de examen generados por Claude Opus y por un modelo abierto local, siguiendo la receta pública scripts/author_exam.py de Zils. Las filas de origen provienen de splits de entrenamiento de familias de tareas conocidas y, para las tareas de dominio nuevo, de pools públicos de tareas de dominio nuevo listados en dicha receta (archivos de tareas de BIG-bench y splits de otros datasets públicos, en su mayoría de validación y test reservados), excluyendo las tareas de BIG-bench ya usadas en los exámenes semilla públicos. Se añadieron además respuestas del profesor de relay público de Zils. No se emplearon ítems de exámenes de validadores ni ítems semilla públicos. No se documenta el número total de tokens de entrenamiento ni la composición porcentual del dataset.
 
 ## Capacidades
 
-- Generación de texto y respuesta a ítems en formato de examen o decisión, que es el objetivo declarado del fine-tune.
-- Razonamiento estructurado orientado a tareas de elección y decisión, derivado del entrenamiento con entropía cruzada suave y Brier score.
-- Capacidades de visión heredadas de la torre del modelo padre (Qwen3.5-0.8B), según indica la model card.
+- Generación de texto y razonamiento de base heredados de Qwen3.5-0.8B, sin documentación específica de rendimiento tras el fine-tune.
+- Clasificación y decisión en formato de examen: el modelo está entrenado explícitamente sobre ítems de decisión, por lo que su salida esperada es una elección entre opciones, no texto libre.
+- Procesamiento de visión: incorpora la torre de visión del modelo padre, aunque no se documenta si los pesos de visión fueron reentrenados (la model card indica que solo se entrenaron los pesos de lenguaje).
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; los idiomas no están declarados.
-- Modo "thinking" u otras capacidades especiales: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles; la model card no declara idiomas.
+- Modo de pensamiento (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluación automática de ítems tipo examen: el modelo puede puntuar o resolver preguntas de opción múltiple en el formato con el que fue entrenado, lo que lo hace adecuado para pipelines de validación de decisiones dentro del ecosistema Zils.
-- Clasificación de decisiones con incertidumbre calibrada: el entrenamiento con Brier score sugiere que las probabilidades de salida pueden usarse para umbrales de confianza en sistemas de enrutamiento o triaje.
-- Componente de un pool de modelos (model soup): puede combinarse con otros cuerpos del pool d3-lite para promediar pesos y obtener variantes más robustas en tareas de decisión.
-- Prototipado rápido en entornos con recursos limitados: con menos de mil millones de parámetros y pesos BF16 de 1,7 GB, cabe en GPUs de consumo para pruebas de concepto.
-- Investigación sobre fine-tuning eficiente: sirve como referencia para estudiar la combinación de fine-tunes completos y LoRA r32 con anclaje KL en modelos pequeños.
-- Generación de datos sintéticos de examen: puede utilizarse junto con la receta pública de autoría para producir ítems de decisión adicionales en dominios concretos.
-- Experimentación en subredes de Bittensor: encaja como cuerpo candidato en flujos de la subred 127, donde los modelos se evalúan mediante exámenes de validadores.
+- Evaluación de mecanismos de consenso en subredes descentralizadas: el modelo sirve como cuerpo candidato del pool d3-lite de la subred 127 de Bittensor, donde se compara su tasa de acierto en exámenes de decisión frente a otros cuerpos del pool; su tamaño de 0,85 mil millones permite ejecutar muchos candidatos en paralelo con coste reducido.
+- Clasificación de ítems de opción múltiple en pipelines de evaluación automatizada: al estar entrenado con cross-entropy suave y Brier, produce distribuciones de probabilidad calibradas sobre las opciones, útiles para agregar votos ponderados por confianza.
+- Investigación sobre calibración de modelos pequeños: la inclusión de la pérdida Brier y del anclaje KL lo convierte en un sujeto adecuado para estudiar cómo afecta la calibración a la precisión en tareas de decisión con opciones cerradas.
+- Destilación y comparación de profesores: al haberse entrenado con respuestas de un profesor de relay público y de Claude Opus, puede usarse para medir la transferencia de comportamiento de distintos profesores a un modelo de 0,85 mil millones.
+- Prototipado de bajo coste en entornos con GPU de consumo: con 852 millones de parámetros en BF16 (aproximadamente 1,7 GB de pesos), cabe en GPUs consumer de 8 GB o más, lo que permite iterar sobre la receta de autoría de exámenes sin infraestructura dedicada.
+- Estudio de técnicas de model soup: el repositorio documenta explícitamente la composición del promedio (dos fine-tunes completos y dos LoRA), por lo que sirve como caso reproducible para analizar el efecto del promediado de pesos sobre el rendimiento en tareas de decisión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 1,7 GB solo para pesos, más memoria para el contexto y activaciones; en la práctica, entre 2 y 4 GB según la longitud de secuencia.
-- Cuantización: no se documentan tipos de cuantización publicados; sería necesario convertir los pesos a GGUF o AWQ para reducir la huella.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para BF16 en secuencias cortas; para mayor throughput, A100 o H100 con vLLM.
-- GPU de consumo: sí, cabe en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 4090 (24 GB), con margen amplio.
-- Opciones de despliegue: vLLM (el modelo base pertenece a la familia Qwen y el repositorio de origen es vllm-sr/d3-lite), llama.cpp/Ollama tras conversión a GGUF, y TGI si se genera una configuración compatible. No se confirma soporte nativo en ninguno de ellos en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 1,7 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 3 y 4 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: alrededor de 0,9 GB para pesos; en 4 bits, alrededor de 0,5 GB. No se documentan cuantizaciones oficiales publicadas.
+- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM es suficiente en BF16; para despliegue en servidor, A100 o H100 resultan sobredimensionadas para un modelo de este tamaño y solo se justifican por agregación de muchas instancias.
+- Cabe en GPU consumer: sí, en RTX 3060, RTX 4060, RTX 4070, RTX 4090 y equivalentes con 8 GB o más.
+- Opciones de despliegue: vLLM (el modelo base se distribuye desde el espacio vllm-sr, lo que sugiere compatibilidad con vLLM), llama.cpp y Ollama previa conversión a GGUF, y TGI. No se documenta compatibilidad explícita con ninguno de ellos para este checkpoint concreto.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| zils-lite-hs1 | 852.985.920 | no disponible | Apache-2.0 | Hugging Face (0 descargas) | Fine-tune de decisión sobre Qwen3.5-0.8B; pesos safetensors BF16 |
-| Qwen/Qwen3.5-0.8B | ~0,8 mil millones | no disponible | no disponible en la información | Hugging Face | Modelo base del que hereda arquitectura y torre de visión |
-| vllm-sr/d3-lite | no disponible | no disponible | Apache-2.0 | Hugging Face | "House body" de partida del pool Zils d3-lite |
+| zils-lite-hs1 | 852.985.920 | no disponible | Apache-2.0 | Hugging Face (0 descargas) | Fine-tune de decisión sobre Qwen3.5-0.8B |
+| Qwen/Qwen3.5-0.8B | aproximadamente 0,8 mil millones | no disponible | no disponible en la informacion | Hugging Face | Modelo base; capacidades generales de texto y visión |
+| vllm-sr/d3-lite | no disponible | no disponible | Apache-2.0 | Hugging Face | Cuerpo base del pool; punto de partida del fine-tune |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información pública muy escasa: no se declaran idiomas, contexto, pipeline ni benchmarks, lo que dificulta evaluar su idoneidad en producción.
-- Sesgos conocidos: no documentados; al entrenarse con ítems generados por Claude Opus y un modelo abierto local, puede heredar sesgos de esos generadores y de las particiones públicas empleadas.
-- Riesgo de alucinación: no cuantificado; al ser un fine-tune de un modelo de 0,8 mil millones, la fiabilidad en razonamiento abierto es limitada.
-- Limitaciones de contexto o idioma: no disponibles; la ventana de contexto no se especifica y los idiomas soportados no están declarados.
-- Restricciones de licencia: los pesos se publican bajo Apache-2.0, pero la model card advierte que los términos de los datasets de origen deben verificarse antes de reutilizar el modelo.
-- Caveat para producción: el repositorio contiene únicamente pesos; no se incluyen tokenizador, configuración de generación ni plantillas de prompt documentadas, por lo que la integración requiere trabajo adicional.
-- El modelo está especializado en ítems de decisión en formato de examen; su uso como modelo generalista de chat o código no está validado.
-- Registra cero descargas y cero likes, sin evidencia de uso comunitario ni validación externa.
+- Sesgos conocidos: no documentados. Al entrenarse sobre ítems generados por Claude Opus y un modelo abierto local a partir de datasets públicos, puede heredar sesgos de esos generadores y de las filas de origen.
+- Riesgo de alucinación: el modelo está especializado en tareas de decisión con opciones cerradas; fuera de ese formato, su comportamiento no está validado y la generación libre puede ser poco fiable.
+- Limitaciones de contexto e idioma: la model card no declara longitud de contexto ni idiomas soportados; no debe asumirse un rendimiento multilingüe.
+- Restricciones de licencia: los pesos se distribuyen bajo Apache-2.0, pero la model card advierte explícitamente de que el repositorio contiene solo pesos y de que deben comprobarse los términos de los datasets de origen antes de reutilizarlos. Los ítems de examen generados con la receta de Zils pueden estar sujetos a condiciones adicionales.
+- Caveat para producción: con cero descargas y cero "likes", sin benchmarks publicados y sin pipeline declarado, el modelo no tiene validación externa. No se recomienda su uso en producción sin una evaluación propia sobre el dominio objetivo.
+- Trazabilidad: la model card está redactada en inglés y no documenta el número de tokens de entrenamiento, la composición del dataset ni los hiperparámetros completos de los cuatro fine-tunes promediados.
+- Uso previsto acotado: está diseñado como cuerpo de un pool de modelos para una subred de Bittensor, no como asistente general; emplearlo fuera de ese contexto requiere verificación adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Charlie320/zils-lite-hs1
-- Perfil del autor: https://huggingface.co/Charlie320/models
-- Modelo base Qwen/Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Modelo de partida vllm-sr/d3-lite: https://huggingface.co/vllm-sr/d3-lite
+- Hugging Face: https://huggingface.co/Charlie320/zils-lite-hs1
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Cuerpo base del pool: https://huggingface.co/vllm-sr/d3-lite

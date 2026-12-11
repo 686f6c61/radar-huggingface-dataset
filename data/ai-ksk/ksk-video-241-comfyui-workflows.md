@@ -2,52 +2,51 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-241-comfyui-workflows` no es un modelo de lenguaje, sino un repositorio de flujos de trabajo (workflows) para ComfyUI construidos sobre el modelo de difusion Anima Base 1.0, orientado a generacion de imagenes de estilo anime. El paquete incluye cuatro grafos en formato JSON: text-to-image con control LLLite y reparacion de caras y manos, image-to-image con la misma cola de postprocesado, un upscale por mosaicos (tiled upscale) y un repintado enmascarado (masked repaint).
+Este repositorio, publicado por AI-KSK bajo el identificador `AI-KSK/ksk-video-241-comfyui-workflows`, no contiene un modelo de lenguaje ni un modelo generativo entrenado por el autor, sino un paquete de cuatro grafos de ComfyUI para ejecutar el modelo de difusion Anima Base 1.0 orientado a generacion de imagenes de estilo anime. Los flujos cubren text-to-image con control LLLite y reparacion de caras y manos, image-to-image con el mismo postprocesado, upscale por teselas (tiled upscale) y repintado con mascara (masked repaint). El repositorio incluye referencias a los pesos necesarios, pero el tamano del repo es de 0.0 GB, lo que indica que los ficheros de modelo no estan alojados aqui.
 
-El repositorio lo publica el usuario AI-KSK y esta pensado para desplegarse en la plataforma RunningHub o importarse directamente en la carpeta `ComfyUI/user/default/workflows`. Los grafos referencian tres ficheros de pesos concretos: el modelo base `anima_baseV10.safetensors`, el codificador de texto `qwen_3_06b_base.safetensors` y el VAE `qwen_image_vae.safetensors`, ademas de una ruta opcional acelerada mediante el LoRA `anima-turbo-lora-v0.1`.
+La relevancia de este paquete es practica: actua como recetario reproducible para desplegar un pipeline de generacion de anime en ComfyUI, con nodos concretos y nombres de fichero exactos (`anima_baseV10.safetensors`, `qwen_3_06b_base.safetensors`, `qwen_image_vae.safetensors`). Incluye ademas una ruta opcional con el LoRA `anima-turbo-lora-v0.1` que reduce el coste de muestreo a 8-12 pasos con CFG 1.
 
-Su relevancia es practica: empaqueta una cadena completa de generacion y retoque de ilustracion anime en ComfyUI, con control estructural y pasos de correccion de detalle. No obstante, el repositorio en si no contiene pesos (tamano de 0.0 GB) y la licencia figura como `other` sin texto asociado, lo que limita su evaluacion como artefacto listo para produccion.
+No se dispone de informacion sobre la arquitectura interna de Anima Base 1.0, su numero de parametros, su contexto ni sus datos de entrenamiento; la model card solo describe los flujos de trabajo y los ficheros auxiliares. Cualquier dato de ese tipo se marca como no disponible en esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion subyacente Anima Base 1.0; los grafos usan codificador de texto Qwen 3 0.6B y VAE Qwen Image) |
+| Arquitectura | no disponible (modelo de difusion para text-to-image; detalles internos no publicados en la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no aplica (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los grafos referencian pesos `.safetensors` sin cuantizar) |
-| Idiomas soportados | en (prompts en ingles) |
-| Licencia | other (sin texto de licencia publicado en la informacion disponible) |
-| Formato de pesos | safetensors (referenciados, no incluidos en el repo); workflows en JSON de ComfyUI |
+| Tipos de cuantizacion | no disponible (los grafos referencian safetensors sin cuantizar) |
+| Idiomas soportados | en |
+| Licencia | other |
+| Formato de pesos | safetensors (referencias: `anima_baseV10.safetensors`, `qwen_3_06b_base.safetensors`, `qwen_image_vae.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna de Anima Base 1.0 ni sus datos de entrenamiento, numero de tokens, composicion del dataset o procesos de alineacion (RLHF/DPO). Lo que si se detalla es la composicion del pipeline de inferencia: un modelo base de difusion (`anima_baseV10.safetensors`), un codificador de texto basado en Qwen 3 de 0.6B (`qwen_3_06b_base.safetensors`) y un VAE de la familia Qwen Image (`qwen_image_vae.safetensors`).
+La model card no describe la arquitectura de Anima Base 1.0 ni su proceso de entrenamiento. Los unicos indicios tecnicos son los ficheros que los grafos esperan cargar: un UNet principal (`anima_baseV10.safetensors`), un text encoder basado en Qwen 3 de 0.6B (`qwen_3_06b_base.safetensors`) y un VAE asociado a Qwen Image (`qwen_image_vae.safetensors`). Esto sugiere un pipeline de difusion latent con encoder de texto tipo Qwen y VAE heredado del ecosistema Qwen Image, pero no se confirma en la informacion disponible.
 
-El elemento tecnico diferencial es el uso de LLLite como mecanismo de control en los grafos de text-to-image e image-to-image, junto con una cola de postprocesado para reparacion de caras y manos que depende de detectores Ultralytics y modelos SAM. Existe ademas una ruta acelerada mediante el LoRA `anima-turbo-lora-v0.1`, que opera con 8-12 pasos y CFG 1, sacrificando fidelidad de estilo a cambio de velocidad. El grafo de upscale trabaja por mosaicos (cuatro tiles) y el de repintado aplica generacion enmascarada sobre regiones concretas.
+El repositorio en si no entrena nada: empaqueta cuatro grafos de ComfyUI. El control LLLite se usa como mecanismo de condicionamiento estructural en text-to-image e image-to-image, y el postprocesado de caras y manos depende de un detector Ultralytics y de modelos SAM instalados aparte. La ruta turbo emplea el LoRA `anima-turbo-lora-v0.1` para muestrear en 8-12 pasos con CFG 1, a costa de fidelidad de estilo.
 
 ## Capacidades
 
-- Generacion text-to-image de ilustracion de estilo anime mediante grafos de ComfyUI.
-- Control estructural con LLLite en los flujos de text-to-image e image-to-image.
-- Image-to-image con la misma cola de postprocesado que el flujo text-to-image.
-- Reparacion automatica de caras y manos mediante deteccion Ultralytics y segmentacion SAM.
-- Upscale por mosaicos en cuatro tiles para ampliar resolucion sin reventar memoria.
-- Repintado enmascarado (inpainting) de regiones seleccionadas.
-- Ruta acelerada opcional con LoRA turbo a 8-12 pasos y CFG 1.
+- Generacion text-to-image de imagenes de estilo anime con condicionamiento LLLite.
+- Image-to-image con el mismo postprocesado de reparacion de caras y manos.
+- Upscale por teselas (cuatro teselas) con refinado de detalle.
+- Repintado con mascara (masked repaint) sobre regiones seleccionadas.
+- Reparacion automatica de caras y manos mediante detector Ultralytics + SAM.
+- Muestreo acelerado opcional con LoRA turbo (8-12 pasos, CFG 1).
 - Nodo de prompt basado en API (`RH_LLMAPI_Pro_Node`), sustituible o eliminable para uso offline.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, audio ni vision mas alla del propio pipeline de imagen.
+- Soporte de ejecucion local en ComfyUI o en la plataforma RunningHub.
 
 ## Casos de uso
 
-- Generacion de ilustraciones anime por lotes: el grafo text-to-image con LLLite permite fijar la composicion mediante control estructural y producir variaciones consistentes de personaje para un mismo encargo.
-- Retoque de ilustraciones existentes: el flujo image-to-image reutiliza la cola de reparacion de caras y manos, util para corregir piezas generadas previamente sin regenerar la imagen completa.
-- Preparacion de arte para impresion o fondos de alta resolucion: el upscale por cuatro tiles permite escalar una imagen base manteniendo el detalle en cada region.
-- Edicion selectiva de elementos: el grafo de masked repaint sirve para cambiar ropa, expresiones o accesorios sobre una mascara, aunque el autor lo senala como el grafo mas debil del paquete.
-- Prototipado rapido en estudio: la ruta con `anima-turbo-lora-v0.1` a 8-12 pasos y CFG 1 reduce el tiempo por iteracion durante la exploracion de conceptos.
-- Despliegue en la nube sin infraestructura propia: los cuatro grafos estan publicados como posts de RunningHub, lo que permite ejecutarlos desde navegador sin montar GPU local.
-- Integracion en un pipeline de ComfyUI existente: basta con copiar los JSON a `ComfyUI/user/default/workflows` y colocar los pesos en `models/unet`, `models/clip` y `models/vae`.
+- Produccion de ilustracion anime en local: cargar el grafo text-to-image con LLLite en `ComfyUI/user/default/workflows` y generar imagenes con control estructural, usando la reparacion de caras y manos para reducir artefactos en primer plano.
+- Iteracion sobre una imagen existente: emplear el grafo image-to-image para reestilizar o corregir una ilustracion manteniendo la composicion, con el mismo tail de reparacion de caras y manos.
+- Reescalado de ilustraciones para impresion o publicacion: usar el grafo de tiled upscale de cuatro teselas para aumentar resolucion sin reentrenar ni cambiar de modelo.
+- Edicion localizada: aplicar el grafo de masked repaint para retocar zonas concretas (ropa, fondos, detalles) sin regenerar la imagen completa, asumiendo que es el grafo mas debil segun el autor.
+- Prototipado rapido en la nube: ejecutar los cuatro grafos en RunningHub sin montar infraestructura local, util para validar flujos antes de desplegarlos en una maquina propia.
+- Evaluacion de pipelines de anime para un equipo: usar los JSON como plantilla reproducible y sustituir el nodo de prompt API por un nodo local para estandarizar el flujo en un entorno controlado.
+- Reproduccion de tutoriales: seguir los videos de YouTube y Bilibili con los grafos exactos del autor para aprender el cableado de LLLite, tiled upscale y masked repaint en ComfyUI.
 
 ## Benchmarks y rendimiento
 
@@ -55,35 +54,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El paquete no publica requisitos de memoria; el uso de upscale por tiles sugiere que el flujo se disena precisamente para contener el consumo de VRAM en resoluciones altas.
+- VRAM estimada para inferencia: no disponible; depende del modelo Anima Base 1.0, cuyos parametros no se publican en la model card.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: ComfyUI local (copiando los JSON a `ComfyUI/user/default/workflows`) o ejecucion en la nube mediante los cuatro posts de RunningHub enlazados por el autor.
-- Dependencias adicionales: detectores Ultralytics y modelos SAM para el paso de reparacion de caras y manos.
-- Latencia y throughput: no disponible. Solo se indica que la ruta turbo opera con 8-12 pasos y CFG 1, frente a la ruta base sin numero de pasos especificado.
+- Compatibilidad con GPU de consumo: no confirmada; el autor no indica requisitos minimos.
+- Opciones de despliegue: ComfyUI local (copiando los JSON a `ComfyUI/user/default/workflows`) o la plataforma RunningHub en la nube.
+- Dependencias adicionales: detector Ultralytics y modelos SAM para la reparacion de caras y manos; ficheros de modelo en `models/unet`, `models/clip` y `models/vae`.
+- Latencia y throughput: no disponibles; la ruta turbo con 8-12 pasos y CFG 1 reduce el coste frente al muestreo estandar, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion con alternativas de la misma categoria.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AI-KSK/ksk-video-241-comfyui-workflows (Anima Base 1.0) | Paquete de grafos ComfyUI para difusion text-to-image anime | no disponible | no disponible | other | Hugging Face, ModelScope, Civitai, RunningHub |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para comparar con modelos alternativos concretos sin inventar cifras.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: solo incluye el README y los grafos JSON, por lo que no es autosuficiente para ejecutarse.
-- El grafo de repintado enmascarado es, segun el propio autor, el mas debil del conjunto.
-- El LoRA turbo reduce la fidelidad de estilo a cambio de velocidad.
-- La reparacion de caras y manos requiere instalar detectores Ultralytics y modelos SAM; sin ellos ese paso falla.
-- El nodo de prompt es un nodo de API (`RH_LLMAPI_Pro_Node`) que debe sustituirse o eliminarse para uso offline.
-- La licencia figura como `other` sin texto publicado, lo que impide determinar condiciones de uso comercial; conviene verificar los terminos de Anima Base 1.0, del VAE Qwen Image y del codificador Qwen 3 antes de cualquier despliegue productivo.
-- Los prompts estan planteados en ingles (`language: en`); no se documenta soporte multilingue.
-- No hay informacion sobre sesgos, tasa de alucinacion visual ni calidad medida en benchmarks.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin historial de validacion por parte de la comunidad.
+- El repositorio no contiene los pesos del modelo (tamano 0.0 GB); hay que obtenerlos por separado y colocarlos con los nombres exactos que referencian los JSON.
+- El grafo de masked repaint es, segun el propio autor, el mas debil del paquete.
+- El LoRA turbo sacrifica fidelidad de estilo a cambio de velocidad.
+- La reparacion de caras y manos requiere instalar el detector Ultralytics y los modelos SAM; sin ellos el flujo falla o se degrada.
+- El nodo de prompt es una llamada a API (`RH_LLMAPI_Pro_Node`); para uso offline hay que reemplazarlo o eliminarlo.
+- La licencia es "other": no se especifican terminos de uso comercial, por lo que hay que consultar al autor antes de usarlo en produccion.
+- Idioma soportado declarado: solo ingles.
+- La model card incluye enlaces de afiliado (RunningHub, 88API) que pueden beneficiar al autor; no afectan al contenido tecnico pero conviene tenerlos en cuenta.
+- No hay informacion sobre sesgos, tasas de alucinacion visual ni calidad medida con metricas objetivas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-241-comfyui-workflows
-- RunningHub - Anima Base text-to-image + CN + face/hand fix: https://www.runninghub.ai/post/2055109924421685249/?inviteCode=rh-v1111
-- RunningHub - Anima Base image-to-image + CN + face/hand fix: https://www.runninghub.ai/post/2055116648939565057/?inviteCode=rh-v1111
-- RunningHub - Anima Base tiled upscale: https://www.runninghub.ai/post/2055118475793838082/?inviteCode=rh-v1111
-- RunningHub - Anima Base masked repaint: https://www.runninghub.ai/post/2055109942587215873/?inviteCode=rh-v1111
-- Video tutorial en YouTube: https://www.youtube.com/watch?v=FM5dGuTnz8o
-- Video tutorial en Bilibili: https://www.bilibili.com/video/BV1ci5q65EGQ
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-241-comfyui-workflows
+- ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-241-comfyui-workflows
+- Civitai (image-to-image + ControlNet face & hand repair): https://civitai.com/models/2629463
+- Civitai (masked inpainting): https://civitai.com/models/3067880
+- Civitai (tiled upscaling): https://civitai.com/models/3067926
+- RunningHub text-to-image: https://www.runninghub.ai/post/2055109924421685249/?inviteCode=rh-v1111
+- RunningHub image-to-image: https://www.runninghub.ai/post/2055116648939565057/?inviteCode=rh-v1111
+- RunningHub tiled upscale: https://www.runninghub.ai/post/2055118475793838082/?inviteCode=rh-v1111
+- RunningHub masked repaint: https://www.runninghub.ai/post/2055109942587215873/?inviteCode=rh-v1111
+- RunningHub (version China continental): https://www.runninghub.cn/post/2055109924421685249/?inviteCode=rh-v1111
+- YouTube: https://www.youtube.com/watch?v=FM5dGuTnz8o
+- Bilibili: https://www.bilibili.com/video/BV1ci5q65EGQ
+- Coleccion Quark del autor: https://pan.quark.cn/s/f2b25509534c
+- 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

@@ -5,7 +5,7 @@
   "author": "mariobx",
   "url": "https://huggingface.co/mariobx/Qwen3-14B-CPSA-SFT-GGUF",
   "created_at": "2026-12-03T17:35:16.000Z",
-  "updated_at": "2026-12-07T07:22:23.000Z",
+  "updated_at": "2026-12-10T23:47:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

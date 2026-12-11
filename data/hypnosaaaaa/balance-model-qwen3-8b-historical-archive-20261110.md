@@ -2,50 +2,50 @@
 
 ## Resumen
 
-El repositorio `HYpNoSaaaaa/balance-model-qwen3-8b-historical-archive-20261110` no es un modelo entrenado al uso, sino un archivo histórico de artefactos de investigación generados durante los experimentos de model merging (fusión de modelos) sobre la base Qwen3-8B de Alibaba. Contiene actualizaciones fusionadas a nivel de módulo, representaciones en coordenadas comunes, manifiestos de experimentos y comparaciones de mecanismos intermedios, preparados el 10 de noviembre de 2026.
+El repositorio `HYpNoSaaaaa/balance-model-qwen3-8b-historical-archive-20261110` no es un modelo entrenado al uso, sino un archivo histórico de artefactos de investigación procedentes de los experimentos de model merging "Balance model" sobre el modelo base Qwen/Qwen3-8B. Publicado por el usuario HYpNoSaaaaa, conserva actualizaciones fusionadas a nivel de módulo, representaciones en coordenadas comunes, manifiestos de experimentos y comparaciones de mecanismos intermedios, generados en torno al 10 de noviembre de 2026.
 
-El archivo ocupa aproximadamente 174 GB distribuidos en unos 29.000 ficheros. Los pesos base de Qwen3-8B, los datasets de tareas originales y los adaptadores LoRA expertos de origen no se duplican aquí: solo se referencian mediante hashes en los manifiestos históricos. Por tanto, no es un checkpoint autónomo de Transformers ni una carpeta PEFT convencional, sino un conjunto de deltas en formato safetensors personalizado que deben adjuntarse a un Qwen3-8B compatible.
+El contenido son actualizaciones fusionadas en un formato safetensors propio, no un checkpoint estándar de Transformers ni una carpeta de adaptadores PEFT convencional. Cada artefacto incluye un `manifest.json` que mapea los nombres de módulos de Qwen3 a sus ficheros de pesos, junto con la forma esperada, la representación y el checksum. Los pesos base de Qwen3-8B, los datasets originales y los adaptadores expertos de origen no se duplican en el repositorio: solo se referencian mediante los manifiestos históricos.
 
-Su relevancia es puramente de reproducibilidad científica: preserva de forma verificable (con checksums SHA-256 y un manifiesto de integridad) los resultados de una línea de experimentos de merging con LoRA, permitiendo reconstruir artefactos concretos mediante la herramienta `tools/restore.py` fijando una revisión inmutable del Hub. No está pensado para inferencia directa ni para uso en producción.
+Su relevancia es fundamentalmente de trazabilidad y reproducibilidad científica: preserva el linaje completo de una familia de experimentos de merging (parámetros de algoritmo, hashes de expertos y del modelo base, ajustes numéricos y metadatos de build) con verificación de integridad SHA-256 y herramientas de restauración. No está pensado para inferencia directa sin trabajo previo de reconstrucción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3-8B); el archivo contiene deltas de merging, no pesos completos |
-| Parametros totales | no disponible (los pesos base de Qwen3-8B no se incluyen; referencia al modelo base Qwen/Qwen3-8B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (depende del modelo base Qwen3-8B) |
-| Tipos de cuantizacion | no disponible; los artefactos son deltas en safetensors (factorizados `B`/`A` o densos `delta`) |
-| Idiomas soportados | en (segun la model card y los tags) |
-| Licencia | no disponible; la model card indica que la operacion de archivo no introduce una nueva licencia y que se aplican los terminos originales del modelo base y dependencias |
-| Formato de pesos | safetensors en formato personalizado (deltas `B @ A` o `delta`, mas ficheros de coordenadas `U`, `s`, `C0`-`C19`) |
+| Arquitectura | Transformer (Qwen3-8B como base); el repositorio contiene actualizaciones fusionadas a nivel de módulo, no un checkpoint completo |
+| Parametros totales | 8 000 millones (heredados del base Qwen/Qwen3-8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible; los artefactos son safetensors en precision original, sin variantes GGUF/AWQ/GPTQ publicadas |
+| Idiomas soportados | Ingles (segun la model card); el multilingueismo depende del base Qwen3-8B |
+| Licencia | No disponible; la model card indica que el archivado no introduce una nueva licencia y remite a los terminos originales del modelo base y dependencias |
+| Formato de pesos | safetensors en formato propio: ficheros factorizados con `B` y `A` (delta = `B @ A`), baselines densos con tensor `delta`, y ficheros de coordenadas con `U`, `s` y coordenadas de tarea `C0`–`C19` |
 
 ## Arquitectura y entrenamiento
 
-Los artefactos archivados son actualizaciones fusionadas a nivel de modulo sobre Qwen3-8B, en un formato safetensors propio. Cada artefacto incluye un `manifest.json` que mapea los nombres de modulo de Qwen3 a ficheros de pesos y registra forma esperada, representacion y checksum. Los ficheros factorizados contienen `B` y `A`, con delta igual a `B @ A`; las lineas base densas contienen un tensor `delta`. Los ficheros de coordenadas preservan `U`, `s` y coordenadas de tarea (`C0` a `C19` cuando aplica). El escalado LoRA de los expertos ya esta incorporado en la construccion de la actualizacion fusionada; la escala de merge en tiempo de evaluacion es un argumento separado.
+La arquitectura subyacente es la del modelo Qwen3-8B (transformer denso de 8 000 millones de parametros). Sobre esa base, el repositorio almacena el resultado de experimentos de model merging y de adaptadores LoRA expertos: actualizaciones fusionadas por módulo, con el escalado de los LoRA expertos ya incorporado en la construccion de la actualizacion fusionada (el factor de escala en tiempo de evaluacion es un argumento separado). Los artefactos factorizados guardan matrices `B` y `A`; los baselines densos guardan directamente un tensor `delta`; y los ficheros de coordenadas preservan la descomposicion `U`, `s` y las coordenadas de tarea.
 
-No se detalla el volumen de tokens de entrenamiento ni la composicion del dataset en la informacion disponible. Los manifiestos originales preservan parametros del algoritmo, hashes del modelo base y de los expertos, hashes de fuentes, ajustes numericos y metadatos de construccion. El conjunto incluye directorios heterogeneos: experimentos principales y comparaciones de rango (`balanced-knots-main-v1`), lineas base de merging de alto rango (`main-table-20-highrank-v1`), seguimientos de mecanismo y controles (`knots-mechanism-followups-v1`), transferencia heterogenea, ablaciones, rejillas de rango y metadatos de build o probe. Algunos directorios son sondas o registros solo de metadatos, no modelos finales.
+No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, ya que el repositorio es un archivo de artefactos y no una model card de entrenamiento. La innovacion tecnica destacable es la preservacion reproducible del proceso: manifiestos con hashes de expertos, base y fuentes, parametros de algoritmo y ajustes numericos, junto con una implementacion congelada (`frozen_implementation/`) del lector y constructor historicos, y herramientas `restore.py` y `archive_reader.py` para restaurar y adjuntar artefactos verificando tamanos y checksums SHA-256.
 
 ## Capacidades
 
-- No es un modelo ejecutable de forma autonoma: no genera texto, codigo ni realiza razonamiento por si mismo sin adjuntarse a un Qwen3-8B compatible.
-- Permite reconstruir artefactos de merging concretos y adjuntarlos al modelo base mediante `archive_reader.attach(model, ruta, scale=...)`.
-- Preserva actualizaciones factorizadas (`B @ A`) y densas (`delta`) por modulo, con coordenadas de tarea para reproducir configuraciones de 20 tareas.
-- Incluye herramientas de restauracion (`tools/restore.py`) con verificacion de tamano y checksum SHA-256 frente al manifiesto.
-- Incluye un lector portable (`tools/archive_reader.py`) que replica el lector de evaluacion original.
-- Soporte de tool calling, agentes, vision o audio: no disponible (depende del modelo base, no del archivo).
-- Capacidades multilingues: no disponibles mas alla del tag `en` del propio archivo.
+- Las capacidades finales dependen del modelo base Qwen3-8B una vez adjuntado el artefacto; el repositorio en si no es un modelo ejecutable de forma directa.
+- Generacion de texto, razonamiento, codigo y matematicas heredados del base Qwen3-8B (no verificadas en este archivo).
+- Adjuntado de actualizaciones fusionadas a un modelo Qwen3-8B compatible mediante `archive_reader.attach(model, ruta, scale=...)`, antes de mover el modelo a acelerador.
+- Restauracion selectiva de artefactos individuales desde una revision inmutable del Hub con `restore.py`, con verificacion de integridad.
+- Preservacion de coordenadas de tarea (`C0`–`C19`) para reproducir configuraciones experimentales de 20 tareas.
+- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada (depende del base y no se documenta aqui).
+- Capacidades multilingues: la model card declara solo ingles; el resto depende del base Qwen3-8B.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de model merging: restaurar un artefacto concreto (por ejemplo `balanced-knots-main-v1/s20-balanced-r16`) fijando una revision SHA del Hub y verificar su integridad contra el manifiesto, para replicar resultados publicados.
-- Auditoria de integridad cientifica: usar `archive_manifest.json` y `ARCHIVE_COMPLETE.json` para comprobar que cada fichero remoto coincide en tamano y checksum, garantizando que un archivo esta completo y no a medio subir.
-- Comparacion de mecanismos de merging: emplear los directorios de seguimiento de mecanismo y controles (`knots-mechanism-followups-v1`) para contrastar hipotesis sobre el comportamiento del merging a distintos rangos.
-- Estudio de lineas base de alto rango: usar `main-table-20-highrank-v1` para reproducir las lineas base densas y compararlas con las actualizaciones factorizadas.
-- Investigacion sobre representaciones en coordenadas comunes: analizar los ficheros `U`, `s` y `C0`-`C19` para estudiar como se preservan las coordenadas de tarea a traves de la fusion.
-- Transferencia heterogenea y ablaciones: reutilizar los directorios de ablaciones y rejillas de rango para disenar nuevos experimentos partiendo de configuraciones ya validadas y con hashes de procedencia.
-- Docencia y formacion en merging: usar el archivo como material didactico reproducible, ya que incluye implementacion congelada (`frozen_implementation/`) y herramientas de recuperacion.
+- Reproducibilidad de investigacion en model merging: restaurar un artefacto concreto (por ejemplo `balanced-knots-main-v1/s20-balanced-r16`) desde una revision fijada y verificar checksums para replicar los experimentos originales.
+- Auditoria de linaje de modelos: consultar `archive_manifest.json` y los manifiestos originales para trazar hashes de expertos, base y fuentes, parametros de algoritmo y ajustes numericos de cada experimento.
+- Comparacion de mecanismos de fusion: usar los directorios de `artifacts/` (rank grids, ablations, controles) para analizar como varian los resultados segun rango y configuracion.
+- Adjuntar actualizaciones a un Qwen3-8B para evaluacion controlada: cargar el base compatible, aplicar `attach` con la escala del protocolo correspondiente y medir el efecto del merge en tareas concretas.
+- Docencia y formacion: emplear la implementacion congelada y las herramientas de restauracion como ejemplo practico de preservacion de artefactos cientificos con verificacion criptografica.
+- Recuperacion ante desastres de experimentos: reconstruir un artefacto perdido a partir del archivo distribuido en dos volumenes (rama principal y `archive-volume-2`) siguiendo las rutas del manifiesto.
+- Base para nuevos experimentos de merging: partir de las representaciones en coordenadas comunes (`U`, `s`, `C0`–`C19`) para disenar variantes y comparar contra los baselines densos archivados.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: aproximadamente 174 GB para el archivo completo; el espacio necesario para restaurar un artefacto concreto depende de su tamano, no disponible en la informacion proporcionada.
-- VRAM para inferencia: no disponible; depende del modelo base Qwen3-8B y de la cuantizacion aplicada al mismo, no del archivo de deltas.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; condicionada por el modelo base Qwen3-8B.
-- Despliegue: el archivo no se despliega con vLLM, llama.cpp, Ollama ni TGI de forma directa; requiere cargar Qwen3-8B por separado y adjuntar el artefacto con `archive_reader.attach` antes de mover el modelo a acelerador.
-- Dependencias de software: `huggingface_hub`, `safetensors` y PyTorch.
-- Latencia y throughput: no disponibles (dependen del modelo base y del hardware).
+- El repositorio no es un modelo listo para inferencia; requiere reconstruir el checkpoint adjuntando los artefactos a un Qwen3-8B compatible.
+- VRAM estimada para inferencia del base Qwen3-8B: aproximadamente 16 GB en FP16/BF16 y en torno a 6–8 GB en cuantizacion de 4 bits (estimacion estandar para un modelo denso de 8 000 millones de parametros; no confirmada en la informacion proporcionada).
+- GPU recomendadas para el base: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para FP16; GPUs consumer de 8–12 GB solo con cuantizacion.
+- Almacenamiento: el repositorio ocupa 156,8 GB (la model card menciona aproximadamente 174 GB en unos 29 000 ficheros), repartido entre la rama principal y el volumen 2; hay que prever espacio adicional para los artefactos restaurados.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el flujo previsto es restaurar el artefacto, cargar el base en PyTorch/Transformers y adjuntar la actualizacion con `archive_reader.attach` antes de mover el modelo al acelerador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| balance-model-qwen3-8b-historical-archive-20261110 | Archivo de deltas de merging (no autonomo) | no disponible (base Qwen3-8B) | no disponible | no disponible | Hugging Face, 0 descargas, 0 likes |
-| Qwen/Qwen3-8B | Modelo base Transformer | 8B (segun denominacion) | no disponible | no disponible | Hugging Face (referenciado como base) |
-| Adaptador PEFT convencional | Carpeta PEFT estandar | no aplica | no aplica | segun autor | Formato estandar soportado por Transformers |
+No disponible. El repositorio es un archivo de artefactos de investigacion, no un modelo comparable directamente con alternativas de la misma categoria. Como referencia del base subyacente:
 
-No se dispone de datos de rendimiento para comparar; la comparativa se limita a tipo de artefacto, formato y disponibilidad.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este archivo (base Qwen3-8B) | 8 000 M | No disponible | No disponible (remite al base) | Hub, requiere reconstruccion |
+| Qwen/Qwen3-8B | 8 000 M | No disponible en esta ficha | No disponible en esta ficha | Hub, checkpoint estandar |
+| Alternativas de 8B (p. ej. Llama 3.1 8B) | 8 000 M | No disponible en esta ficha | No disponible en esta ficha | Hub |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: no puede usarse para inferencia sin un Qwen3-8B compatible cargado por separado.
-- No es un checkpoint de Transformers ni una carpeta PEFT convencional; el formato safetensors es personalizado y requiere las herramientas del propio archivo.
-- La escala de merge (por ejemplo `1.5`) ilustra una configuracion concreta y no es universal para todos los experimentos archivados; debe elegirse segun el protocolo del experimento correspondiente.
+- No es un checkpoint de Transformers ni una carpeta PEFT convencional: no puede cargarse directamente con `AutoModelForCausalLM.from_pretrained`.
+- Requiere el modelo base Qwen3-8B exacto y compatible; los manifiestos referencian hashes concretos y una version distinta puede invalidar la reconstruccion.
+- El factor de escala (`scale`) no es universal: debe elegirse segun el protocolo del experimento correspondiente; `1.5` solo ilustra la configuracion principal de 20 tareas.
 - Algunos directorios son sondas o registros solo de metadatos; su inclusion no implica que sean modelos finales.
-- Riesgo de alucinacion y sesgos: no evaluables en el archivo; dependen del modelo base y de los datos originales.
-- Licencia no disponible: la operacion de archivo no concede nueva licencia; se aplican los terminos originales del modelo base y dependencias, lo que debe verificarse antes de cualquier uso comercial.
-- Idiomas: el archivo declara solo `en`; el soporte multilingue real depende del modelo base.
-- Procedencia: las rutas absolutas originales son procedencia historica y no rutas requeridas por el lector portable.
-- Repositorio con 0 descargas y 0 likes: sin validacion comunitaria aparente.
+- El modelo base, los datasets y los adaptadores expertos originales no estan incluidos; su disponibilidad y terminos dependen de sus fuentes.
+- Licencia no disponible: el archivado no otorga una nueva licencia sobre el codigo de investigacion ni los artefactos; hay que respetar los terminos del base y dependencias.
+- Idiomas: la model card declara solo ingles; el comportamiento multilingue depende del base y no se documenta.
+- Riesgo de alucinacion y sesgos: no evaluados en este archivo; heredados del base Qwen3-8B y no verificados aqui.
+- El repositorio es muy pesado (156,8 GB, ~29 000 ficheros) y esta dividido en dos volumenes; la restauracion completa exige seguir el manifiesto y usar revisiones inmutables.
+- No hay resultados de benchmarks publicados para estos artefactos, por lo que no puede afirmarse una mejora de rendimiento frente al base sin evaluacion propia.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/HYpNoSaaaaa/balance-model-qwen3-8b-historical-archive-20261110
-- Modelo base referenciado: https://huggingface.co/Qwen/Qwen3-8B
-- Papers, blogs, repos o demos adicionales: no disponible en la informacion proporcionada.
+- Volumen 2 del archivo: https://huggingface.co/HYpNoSaaaaa/balance-model-qwen3-8b-historical-archive-20261110/tree/archive-volume-2
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B

@@ -5,7 +5,7 @@
   "author": "partum",
   "url": "https://huggingface.co/partum/hw4-gemma3-4b-ukr-math-sft5",
   "created_at": "2026-12-09T15:02:43.000Z",
-  "updated_at": "2026-12-10T01:04:00.000Z",
+  "updated_at": "2026-12-10T16:02:24.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 67,
+  "downloads_30d": 124,
   "trending_score": 0,
   "parameters": 4300079472,
   "parameters_human": "4.30B",

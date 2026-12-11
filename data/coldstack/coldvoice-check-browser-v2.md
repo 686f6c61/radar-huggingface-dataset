@@ -1,104 +1,98 @@
 # Coldstack/coldvoice-check-browser-v2
 
 ## Resumen
+ColdVoice Check Browser v2 es un detector de texto generado por IA desarrollado por ColdStack, publicado bajo licencia Apache 2.0. Se trata de un modelo BERT base (12 capas, 768 dimensiones ocultas) afinado a partir de BAAI/bge-small-en-v1.5 y destilado del modelo profesor Coldstack/coldvoice-check-large-v1.1 (395M parametros). Su objetivo es clasificar documentos o parrafos en ingles como escritos por humanos o por IA, con una cabecera de clasificacion rediseñada respecto a la version anterior.
 
-ColdVoice Check Browser v2 es un detector de texto generado por IA publicado por Coldstack bajo licencia Apache 2.0. Se trata de un clasificador de texto derivado de BAAI/bge-small-en-v1.5 (un encoder BERT de 12 capas y 384 dimensiones ocultas) al que se le ha sustituido la cabeza de clasificación original por una cabeza dual de pooling `[CLS]` más media enmascarada, seguida de LayerNorm, una capa lineal de 768 a 256, GELU y una capa final de 256 a 1. El modelo se distribuye como ONNX cuantizado a INT8 con un tamano de 32,71 MB.
+La caracteristica diferencial es su empaquetado: se distribuye como un ONNX cuantizado en INT8 de 32,71 MB, pensado para ejecutarse integramente en el navegador mediante Transformers.js y ONNX Runtime Web, o en CPU con onnxruntime. Esto permite inferencia local sin llamadas a servidor ni subida de datos, un requisito habitual en entornos con restricciones de privacidad.
 
-Su proposito es detectar si un texto en ingles ha sido escrito por un modelo de lenguaje o por un humano, con un enfoque de despliegue local: funciona integramente en el navegador mediante Transformers.js y ONNX Runtime Web, o en CPU con `onnxruntime`, sin llamadas a servidor ni envio de datos. Esto lo hace relevante para casos donde la privacidad del texto es critica y no se puede externalizar el contenido.
-
-La version v2 se destila del modelo mayor Coldstack/coldvoice-check-large-v1.1 (395M parametros) y se entrena sobre documentos completos sin fuga de datos y parrafos cortos limpios. El autor reporta mejoras sobre la v1.1 en metricas de holdout no visto, incluyendo un AUROC de 0,99834 en 4.261 documentos bloqueados y una reduccion de falsos positivos sobre texto humano.
+La version v2 sustituye el pooler clasico de BERT (BertPooler con tanh) por un pooling dual que combina el token [CLS] con la media enmascarada de tokens, seguido de LayerNorm, una proyeccion a 256 dimensiones, GELU y una capa lineal final. El encoder se cuantiza dinamicamente por canal a QUInt8 mientras la cabecera se mantiene en FP32, con una desviacion media de probabilidad de 0,00068 frente al modelo en FP32.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (base BAAI/bge-small-en-v1.5) con cabeza de clasificacion dual `[CLS]` + masked-mean pooling |
-| Parametros totales | No disponible (el modelo base bge-small-en-v1.5 tiene 33M; el autor indica que se destila de un modelo de 395M, pero no especifica los parametros finales) |
+| Arquitectura | Transformer BERT base (12 capas, 768 dimensiones ocultas) con pooling dual [CLS] + masked-mean y cabecera de clasificacion de 2 capas |
+| Parametros totales | No disponible (modelo base BAAI/bge-small-en-v1.5; el profesor declarado tiene 395M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 (QUInt8 dinamico por canal en el encoder; cabeza de clasificacion en FP32) |
+| Longitud de contexto | 512 tokens (truncacion configurada en tokenizer) |
+| Tipos de cuantizacion | INT8 dinamica por canal (QUInt8) en el encoder; cabecera de clasificacion en FP32 |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (compatible con Transformers.js y ONNX Runtime Web) |
+| Formato de pesos | ONNX (onnx/model_quantized.onnx), tokenizer.json, calibration.json; compatible con Transformers.js |
 
 ## Arquitectura y entrenamiento
+El modelo parte de BAAI/bge-small-en-v1.5, un encoder BERT afinado para embeddings, y se especializa como clasificador binario de autoría mediante una cabecera propia. La innovacion arquitectonica respecto a v1.1 es la eliminacion del techo de saturacion del tanh en el pooler: en lugar de un unico vector [CLS] transformado por tanh, se concatenan el [CLS] y la media enmascarada de los tokens, se normaliza con LayerNorm, se proyecta a 256 dimensiones, se aplica GELU y una capa lineal que produce un unico logit. La salida se calibra con una temperatura de 4,721402: `p_ai = sigmoid(logit / temperature)`.
 
-El modelo parte del encoder BERT de BAAI/bge-small-en-v1.5 (12 capas, 384 dimensiones ocultas). La innovacion principal respecto a la v1.1 es la eliminacion del `BertPooler(tanh)` original, que introducia un techo de saturacion, y su sustitucion por un pooling dual que combina el token `[CLS]` con la media enmascarada de los tokens, seguido de LayerNorm, Linear(768, 256), GELU y Linear(256, 1). La cabeza de clasificacion se mantiene en FP32 mientras que el encoder se cuantiza a INT8 con cuantizacion dinamica por canal QUInt8, con una diferencia media de probabilidad de 0,00068 respecto a FP32 segun el autor.
-
-El entrenamiento se realiza por destilacion desde Coldstack/coldvoice-check-large-v1.1 (395M) sobre documentos completos sin fuga de datos y parrafos cortos limpios, con cero solapamiento respecto a los 5.124 documentos de holdout no vistos y 100 documentos de parrafos mixtos. El autor no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, ni menciona el uso de RLHF o DPO (no aplica a un clasificador). Se incluye un fichero `calibration.json` con temperatura 4,721402 y umbrales de veredicto: `p_ai < 0,25` humano, `0,25 <= p_ai < 0,962532` mixto/incierto, `p_ai >= 0,962532` probable IA, y un umbral de parrafo `tau_para_high = 0,90`.
+El entrenamiento se realizo por destilacion desde Coldstack/coldvoice-check-large-v1.1 (395M) sobre documentos completos libres de fugas y parrafos cortos limpios, con solapamiento estrictamente nulo respecto a los conjuntos de evaluacion: 5.124 documentos de holdout no vistos y 100 documentos de parrafos mixtos. La cuantizacion INT8 del encoder mantiene la cabecera en FP32, lo que limita la perdida de calibracion. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
-
-- Clasificacion binaria de texto como generado por IA o escrito por humano en ingles.
-- Deteccion a nivel de documento completo y a nivel de parrafo dentro de documentos mixtos (pinpoint de parrafos generados por IA).
-- Funcionamiento 100% local en navegador via Transformers.js / ONNX Runtime Web, sin llamadas a servidor.
-- Ejecucion en CPU mediante `onnxruntime` con pesos INT8 de 32,71 MB.
-- Salida calibrada con bandas de veredicto (humano, mixto/incierto, probable IA) y umbral de parrafo.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo thinking.
-- Capacidad multilingue: no disponible (solo ingles).
+- Clasificacion binaria de texto en ingles como escrito por humano o por IA, con salida de probabilidad calibrada.
+- Deteccion a nivel de documento completo y a nivel de parrafo individual dentro de documentos mixtos.
+- Umbrales operativos predefinidos: `p_ai < 0,25` (humano), `0,25 <= p_ai < 0,962532` (mixto o incierto), `p_ai >= 0,962532` (probablemente IA); umbral de parrafo `tau_para_high = 0,90`.
+- Robustez declarada frente a humanizadores comerciales: tasa de deteccion del 71,8% en 330 documentos procesados por 10 humanizadores comerciales con el umbral estricto.
+- Inferencia 100% local en navegador (Transformers.js, ONNX Runtime Web con backend wasm) o en CPU (onnxruntime).
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido; es exclusivamente un clasificador de texto.
 
 ## Casos de uso
-
-- Moderacion de contenido en plataformas web: el modelo puede ejecutarse en el propio navegador del moderador o integrarse en el frontend para marcar textos sospechosos de ser generados por IA sin enviar el contenido a un servidor, preservando la privacidad de los usuarios.
-- Verificacion de originalidad en entornos educativos: permite comprobar localmente si un ensayo o parrafo ha sido generado por IA, con umbrales calibrados que reducen falsos positivos sobre estudiantes no nativos de ingles (0,20% de FPR reportado en 500 documentos ESL).
-- Deteccion de parrafos generados por IA dentro de documentos mixtos: gracias al umbral `tau_para_high = 0,90`, puede senalar que parrafos concretos de un documento han sido generados por IA y cuales son humanos, util en auditoria de contenidos.
-- Filtrado de resenas y opiniones en comercio electronico: clasificacion local de resenas para detectar texto sintetico antes de publicarlas, con despliegue en el cliente sin coste de servidor.
-- Analisis forense de documentos en entornos con requisitos de privacidad: el modelo puede ejecutarse en un portatil sin conexion para analizar textos sensibles (contratos, comunicaciones internas) sin que salgan del dispositivo.
-- Integracion en extensiones de navegador: al ser un ONNX de 32,71 MB compatible con Transformers.js, puede empaquetarse en una extension que marque en tiempo real el texto generado por IA en formularios, correos o redes sociales.
-- Deteccion de texto "humanizado" por herramientas comerciales: el autor reporta una tasa de deteccion del 98,5% (a umbral >= 0,50) sobre 330 muestras procesadas por 10 humanizadores comerciales, lo que permite usarlo como filtro en pipelines de control de calidad editorial.
+- Moderacion de contenido en plataformas: integrado como paso de clasificacion en el pipeline de publicaciones para marcar textos sospechosos de generacion automatica, con la ventaja de ejecutarse en el cliente sin enviar el contenido a un servidor.
+- Revision editorial academica asistida: el detector puede señalar parrafos concretos con probabilidad alta dentro de un documento mixto (umbral 0,90), ayudando al revisor a priorizar la inspeccion manual sin sustituir su criterio.
+- Extension de navegador o widget web: al pesar 32,71 MB en INT8 y ejecutarse via Transformers.js, puede distribuirse como componente de una extension que analice textos seleccionados por el usuario sin salir del navegador.
+- Analisis forense de autoría en entornos con requisitos de privacidad: al no requerir subida de datos, encaja en flujos donde el texto no puede salir de la maquina del analista, como auditorias internas o periodismo de investigacion.
+- Filtrado en pipelines de datos de entrenamiento: clasificar grandes corpus en ingles para descartar o separar contenido generado por IA antes de usarlo en el entrenamiento de otros modelos, ejecutando el ONNX en CPU en lote.
+- Deteccion en foros y comunidades: marcar respuestas de baja calidad generadas automaticamente en foros tecnicos o de soporte, con umbrales ajustables segun la tolerancia a falsos positivos del operador.
+- Verificacion de originalidad en entornos educativos: como señal complementaria en la revision de trabajos en ingles, siempre acompanada de evidencia adicional y nunca como prueba unica.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor sobre 5.124 documentos de holdout no vistos y 100 documentos de parrafos mixtos, comparando v1.1 y v2:
 
-Resultados reportados por el autor en holdout no visto (5.124 documentos y 100 documentos de parrafos mixtos), comparando Browser v1.1 y Browser v2:
-
-| Metrica | v1.1 (32,50 MB) | v2 (32,71 MB) | Delta |
+| Metrica | Browser v1.1 (32,50 MB) | Browser v2 (32,71 MB) | Delta |
 |---|---:|---:|---:|
-| AUROC holdout bloqueado (4.261 docs) | 0,99735 | 0,99834 | +0,00099 |
-| FPR humano (`tau_high`) | 0,31% (7/2236) | 0,27% (6/2236) | -0,04 pts |
-| FPR humano hablado pre-2022 (`tau_high`) | 0,00% (0/336) | 0,00% (0/336) | 0,00% |
-| FPR estudiante ESL pre-2022 (500 docs, `tau_high`) | 0,20% (1/500) | 0,20% (1/500) | 0,20% |
-| IA frontier diciembre 2026 sin procesar (33, `tau_high`) | 84,8% | 90,9% | +6,1 pts |
-| 10 humanizadores comerciales (330, >= 0,50) | 95,5% | 98,5% | +3,0 pts |
-| 10 humanizadores comerciales (330, `tau_high`) | 56,4% | 71,8% | +15,4 pts |
-| Pinpoint exacto parrafo IA sin procesar en doc mixto (0,90) | 60,0% (15/25, 12% FPR Hu) | 80,0% (20/25, 4% FPR Hu) | +20,0 pts |
-| Pinpoint exacto parrafo StealthGPT en doc mixto (0,90) | 52,0% (13/25) | 72,0% (18/25) | +20,0 pts |
-| Control humano puro 5 parrafos exacto limpio (0,92 / `tau_high`) | 44,0% / 100,0% | 80,0% / 100,0% | +36,0 pts |
+| AUROC en holdout bloqueado (4.261 docs) | 0,99735 | 0,99834 | +0,00099 |
+| Falsos positivos en humanos, umbral estricto (2.236 docs) | 0,31% (7/2236) | 0,27% (6/2236) | -0,04 pts |
+| Falsos positivos en habla humana pre-2022 (336 docs) | 0,00% (0/336) | 0,00% (0/336) | 0,00 |
+| Falsos positivos en estudiantes ESL pre-2022 (500 docs) | 0,20% (1/500) | 0,20% (1/500) | 0,00 pts |
+| TPR en holdout bloqueado, umbral estricto | 93,04% | 93,19% | +0,15 pts |
+| Deteccion de IA de frontera dic. 2026 (33 docs) | 84,8% | 90,9% | +6,1 pts |
+| Deteccion tras 10 humanizadores comerciales (330 docs) | 56,4% | 71,8% | +15,4 pts |
+| Falsos positivos en humanos, umbral 0,50 (2.236 docs) | 7,20% | 10,55% (236/2236) | +3,35 pts |
+| Falsos positivos ESL, umbral 0,50 (500 docs) | 4,00% | 5,20% (26/500) | +1,20 pts |
+| Deteccion tras humanizadores, umbral 0,50 (330 docs) | 95,5% | 98,5% | +3,0 pts |
+| Pinpoint exacto de parrafo IA en doc mixto (0,90) | 60,0% (15/25) | 80,0% (20/25) | +20,0 pts |
+| Pinpoint exacto con StealthGPT (0,90) | 52,0% (13/25) | 72,0% (18/25) | +20,0 pts |
+| Control humano puro limpio exacto (0,92 / umbral estricto) | 44,0% / 100,0% | 80,0% / 100,0% | +36,0 pts |
 
-No se han publicado resultados en benchmarks estandar de clasificacion (MMLU, GLUE, etc.) en la informacion disponible; las metricas anteriores son internas del autor.
+No se han publicado resultados de benchmarks estandar (MMLU, GLUE, etc.) en la informacion disponible; las cifras anteriores son evaluaciones propias del autor sobre su conjunto de holdout.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no aplica en el sentido tradicional; el modelo es de 32,71 MB en INT8 y esta pensado para ejecucion en CPU o en el navegador.
-- GPU recomendadas: no requiere GPU. Puede ejecutarse en CPU, en WebGPU via Transformers.js o en cualquier GPU consumer sin problema.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, integradas) y en cualquier dispositivo con navegador moderno con soporte de WebAssembly o WebGPU.
-- Opciones de despliegue: Transformers.js, ONNX Runtime Web, `onnxruntime` (CPU), integracion en extensiones de navegador.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en cualquier configuracion; el modelo ONNX INT8 ocupa 32,71 MB en disco y la memoria en tiempo de ejecucion es muy reducida.
+- GPU: no requiere GPU; funciona en CPU y en el navegador via WebAssembly. Cualquier GPU moderna (RTX 4090, A100, H100) ejecutaria la inferencia con latencia despreciable, pero no es necesaria.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos moviles con soporte de WebAssembly.
+- Opciones de despliegue: onnxruntime (CPU), ONNX Runtime Web (backend wasm) con Transformers.js, y cualquier entorno que cargue el ONNX cuantizado. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato y tarea.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al tratarse de un BERT base con contexto de 512 tokens, la latencia esperada en CPU es del orden de decenas de milisegundos por documento, pero no se aportan cifras verificadas.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Ejecucion local |
 |---|---|---|---|---|---|
-| ColdVoice Check Browser v2 | No disponible (base 33M) | No disponible | Deteccion IA en navegador, ONNX INT8 32,71 MB | Apache 2.0 | Hugging Face |
-| ColdVoice Check Large v1.1 | 395M | No disponible | Deteccion IA, modelo mayor del que se destila v2 | No disponible | Hugging Face (referenciado) |
-| BAAI/bge-small-en-v1.5 | 33M | No disponible | Embeddings / retrieval (modelo base) | MIT (segun modelo original) | Hugging Face |
+| ColdVoice Check Browser v2 | No disponible (BERT base, 32,71 MB INT8) | 512 tokens | Deteccion de IA en ingles, destilado de profesor 395M | Apache 2.0 | Si, navegador y CPU |
+| Coldstack/coldvoice-check-large-v1.1 | 395M | No disponible | Deteccion de IA en ingles, modelo profesor | No disponible en la informacion | Si, pero mas pesado |
+| Detectores comerciales de IA (p. ej. GPTZero, Originality.ai) | No disponible | No disponible | Deteccion de IA via API | Propietaria | No, requieren servidor |
 
-No se dispone de datos de benchmarks comparables con detectores de IA de terceros en la informacion proporcionada.
+No se dispone de datos de benchmarks de terceros comparables en la informacion proporcionada para establecer una comparacion cuantitativa con otros detectores open source.
 
 ## Limitaciones y advertencias
-
-- Solo soporta ingles; el rendimiento en otros idiomas no esta documentado.
-- Es un clasificador, no un generador: no puede explicar por que un texto se clasifica como IA, solo devuelve una probabilidad calibrada.
-- Riesgo de falsos positivos sobre texto humano, especialmente en dominios no representados en el entrenamiento; el autor reporta 0,27% de FPR en su holdout, pero no hay garantia fuera de esa distribucion.
-- Riesgo de falsos negativos frente a modelos de lenguaje muy recientes o frente a texto humanizado de forma agresiva; la deteccion a umbral alto (`tau_high`) de humanizadores comerciales es del 71,8%, no del 100%.
-- El modelo se destila de un modelo mayor (395M) y se cuantiza a INT8; aunque el autor reporta una diferencia media de probabilidad de 0,00068 frente a FP32, pueden existir casos limite no documentados.
-- La licencia Apache 2.0 permite uso comercial, pero el fichero NOTICE incluye terminos de atribucion y marca de ColdStack que deben respetarse.
-- No se documenta la longitud de contexto soportada, lo que limita el uso sobre documentos muy largos sin truncado previo.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta; no hay validacion independiente de las metricas reportadas por el autor.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta documentado y probablemente sea deficiente.
+- Los falsos positivos en el umbral laxo (0,50) son elevados: 10,55% en humanos y 5,20% en estudiantes ESL, lo que desaconseja ese umbral para decisiones automatizadas.
+- La deteccion de textos procesados por humanizadores comerciales baja al 71,8% con umbral estricto; un 28,2% de esos textos escapa a la deteccion.
+- La deteccion de IA de frontera (diciembre de 2026) es del 90,9% sobre solo 33 documentos, una muestra pequena que limita la confianza en esa cifra.
+- Riesgo de alucinacion no aplica en sentido generativo, pero la salida es una senal probabilistica y nunca prueba de autoria; el propio autor advierte de no usarla como evidencia unica en decisiones academicas, legales o laborales.
+- Posible sesgo contra escritura no nativa o estilos muy formulares, aunque el autor reporta solo un 0,20% de falsos positivos en estudiantes ESL con el umbral estricto.
+- La ventana de 512 tokens obliga a truncar documentos largos; el analisis de documentos completos requiere troceado previo, y el rendimiento en ese modo no esta documentado.
+- Licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de atribucion indicado en el fichero NOTICE.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Coldstack/coldvoice-check-browser-v2
+- Modelo profesor (395M): https://huggingface.co/Coldstack/coldvoice-check-large-v1.1
+- Demo de deteccion en navegador: https://coldstack.dev/check/
+- Pagina de ColdVoice: https://coldstack.dev/voice
+- Sitio de ColdStack: https://coldstack.dev
 - Modelo base: https://huggingface.co/BAAI/bge-small-en-v1.5
-- Modelo del que se destila (referenciado): https://huggingface.co/Coldstack/coldvoice-check-large-v1.1
-- Transformers.js: https://github.com/huggingface/transformers.js
-- ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/

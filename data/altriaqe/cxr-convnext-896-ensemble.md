@@ -2,91 +2,91 @@
 
 ## Resumen
 
-El modelo `cxr-convnext-896-ensemble`, publicado por el usuario Altriaqe en Hugging Face, es un conjunto de pesos para clasificación multi-etiqueta de radiografías de tórax en 10 clases (9 hallazgos patológicos más la clase "No Finding"). No se trata de un modelo de lenguaje, sino de un ensemble de dos clasificadores de imagen de la familia ConvNeXt (una ConvNeXt-Small y una ConvNeXt-Tiny, ambas con resolución de entrada de 896×896 píxeles), inicializados desde pesos ImageNet-12k de `timm` y afinados sobre un conjunto de datos médico de 30.344 imágenes correspondientes a 18.513 estudios.
+El modelo `cxr-convnext-896-ensemble`, publicado por el usuario Altriaqe en Hugging Face, es un conjunto de pesos para clasificación multi-etiqueta de radiografías de tórax en 10 clases (9 hallazgos patológicos más la clase "No Finding"). No se trata de un modelo de lenguaje, sino de un clasificador de imagen médica construido sobre dos variantes de la familia ConvNeXt (Small y Tiny) inicializadas con pesos de ImageNet-12k de `timm` y ajustadas sobre un conjunto de datos privado de 30.344 imágenes y 18.513 estudios.
 
-El modelo resuelve una tarea clásica en imagen médica: la detección multi-etiqueta de hallazgos en radiografía de tórax (cardiomegalia, derrame pleural, neumotórax, consolidación, etc.). Su relevancia radica en que combina una resolución de entrada alta (896 px, frente a los 224 o 384 habituales) con un presupuesto de latencia declarado de aproximadamente 62 ms por estudio en hardware tipo T4, lo que lo hace apto para escenarios de triaje o pre-lectura en pipelines clínicos.
+El sistema combina las salidas de ambos miembros mediante el promedio de logits a nivel de estudio, con una etapa opcional de suavizado por paciente (λ=0.15). El resultado reportado es una AUC macro de 0.8139 para el ensemble y 0.8167 con el suavizado, sobre un presupuesto de latencia de aproximadamente 62 ms por estudio en hardware T4 con precisión FP16.
 
-La ficha se basa exclusivamente en la model card pública del autor. Los datos de benchmarks son los reportados por el propio autor sobre su conjunto de validación, no sobre un test set público independiente, por lo que deben interpretarse con cautela.
+Su relevancia radica en que ofrece un pipeline completo y reproducible (pesos, script de inferencia y repositorio de código) para una tarea clínica concreta, con decisiones de diseño explícitas: resolución alta de 896×896, agregación a nivel de estudio y post-procesado por paciente. Es un recurso útil para investigadores que necesiten una línea base sólida en clasificación de tórax, aunque con limitaciones claras de generalización y de licencia de los datos subyacentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de dos CNN ConvNeXt (ConvNeXt-Small + ConvNeXt-Tiny), variante de vision transformer convolucional |
-| Parametros totales | No disponible de forma explícita (los pesos suman 295 MB en FP16; ConvNeXt-Small ≈ 50 M y ConvNeXt-Tiny ≈ 28 M según arquitectura estándar) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión; entrada fija de 896×896 píxeles) |
-| Tipos de cuantizacion | No disponible (los pesos se distribuyen en PyTorch checkpoint; la card menciona inferencia en FP16) |
-| Idiomas soportados | No aplica (modelo de imagen) |
-| Licencia | MIT (código); pesos preentrenados Apache-2.0; se advierte de verificar la licencia del dataset original |
-| Formato de pesos | PyTorch checkpoint (`.pth`) con claves `arch` y `model_state_dict`; no se distribuye en safetensors ni GGUF |
+| Arquitectura | ConvNeXt (CNN pura con bloques ConvNeXt), ensemble de ConvNeXt-Small y ConvNeXt-Tiny |
+| Parametros totales | no disponible (el tamaño del repo es de 0,3 GB; los checkpoints pesan 188,8 MB y 106,2 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión; entrada de 896×896 píxeles en escala de grises replicada a 3 canales) |
+| Tipos de cuantizacion | no disponible (inferencia en FP16 según la model card) |
+| Idiomas soportados | no disponible (modelo de imagen, no procesa texto) |
+| Licencia | MIT (código); pesos preentrenados subyacentes Apache-2.0; datos de ajuste con licencia a confirmar por el usuario |
+| Formato de pesos | PyTorch checkpoint (`.pth`) con claves `arch` y `model_state_dict`; no se ofrecen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un ensemble de dos redes ConvNeXt, un diseño convolucional moderno que adopta elementos de los vision transformers (bloques con normalización LayerNorm, convoluciones depthwise de 7×7 y diseño jerárquico). El miembro A es una ConvNeXt-Small inicializada desde `timm/convnext_small.in12k_ft_in1k` y afinada durante 24 épocas; el miembro B es una ConvNeXt-Tiny inicializada desde `timm/convnext_tiny.in12k_ft_in1k` y afinada durante 12 épocas. Ambos operan sobre entradas de 896×896 en escala de grises replicadas a 3 canales con normalización ImageNet.
+La arquitectura es un ensemble de dos redes convolucionales ConvNeXt. El miembro A es un ConvNeXt-Small inicializado desde `timm/convnext_small.in12k_ft_in1k` y ajustado durante 24 épocas; el miembro B es un ConvNeXt-Tiny inicializado desde `timm/convnext_tiny.in12k_ft_in1k` y ajustado durante 12 épocas. Ambos operan sobre imágenes de 896×896 en escala de grises replicadas a tres canales con normalización ImageNet. La agregación se realiza en tres pasos: promedio de logits entre las imágenes de un mismo estudio, promedio equitativo entre los dos miembros y aplicación de sigmoid. Opcionalmente se aplica un suavizado por paciente que mezcla la predicción con la media de los demás estudios del mismo paciente (λ=0.15).
 
-El entrenamiento se realizó exclusivamente sobre el conjunto de entrenamiento oficial del reto (30.344 imágenes / 18.513 estudios), sin usar datasets médicos externos ni pesos preentrenados en dominio médico. La agregación en inferencia promedia los logits de las múltiples imágenes de un mismo estudio, luego promedia equitativamente los logits de ambos miembros y aplica sigmoide. Opcionalmente se aplica un suavizado por paciente (`p' = (1-λ)p + λ·mean(otros estudios del paciente)`, λ=0.15). No se documenta el uso de RLHF, DPO ni técnicas de destilación; tampoco se detalla la composición exacta del dataset ni el esquema de aumentos.
+El entrenamiento se realizó exclusivamente sobre el conjunto de entrenamiento oficial del reto (30.344 imágenes, 18.513 estudios), sin usar datasets médicos externos, sin pesos preentrenados médicos y sin etiquetas de test. No se mencionan en la información disponible técnicas de aumento de datos, funciones de pérdida específicas, calibración, RLHF ni estrategias de regularización más allá de las épocas indicadas. La innovación principal es de ingeniería: la resolución alta (896 frente a los 224 o 384 habituales) y la agregación a nivel de estudio con suavizado por paciente.
 
 ## Capacidades
 
 - Clasificación multi-etiqueta de radiografías de tórax en 10 clases: Enlarged Cardiomediastinum, Pneumothorax, Consolidation, Pneumonia, Edema, Cardiomegaly, Atelectasis, Lung Opacity, Pleural Effusion y No Finding.
-- Agregación a nivel de estudio: combina predicciones de varias imágenes del mismo estudio promediando logits.
-- Suavizado opcional por paciente para explotar consistencia intra-paciente.
-- Inferencia en FP16 con soporte de tensor cores en GPU tipo T4.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades multilingües ni de visión general más allá de la clasificación de radiografía de tórax.
-- No dispone de modo "thinking", visión general, audio ni otras modalidades.
+- Agregación a nivel de estudio: promedia los logits de todas las imágenes de un mismo estudio antes de decidir.
+- Suavizado opcional por paciente para explotar la coherencia entre estudios del mismo individuo.
+- Inferencia en FP16 con soporte de tensor cores en GPU T4.
+- Integración con `timm` mediante `timm.create_model(arch, pretrained=False, num_classes=10)`.
+- Script de inferencia por lotes (`tools/make_submission.py`) que genera un CSV de predicciones a partir de un directorio de imágenes.
+- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni visión general; es un clasificador de imagen médica específico.
 
 ## Casos de uso
 
-- Triaje automatizado en servicios de radiología: el modelo puede priorizar estudios con alta probabilidad de hallazgos críticos (neumotórax, derrame pleural) antes de la lectura del radiólogo, aprovechando su latencia de ~62 ms por estudio en T4.
-- Pre-lectura en pipelines de PACS: integrado como paso previo a la revisión humana, genera etiquetas multi-clase que pueden ordenar la worklist por sospecha clínica.
-- Segunda opinión asistida: al ser un ensemble de dos arquitecturas, ofrece una señal complementaria al radiólogo en la detección de hallazgos sutiles como consolidación o atelectasia.
-- Investigación en imagen médica: sirve como baseline reproducible para experimentos de clasificación multi-etiqueta en radiografía de tórax, con pesos públicos y licencia permisiva.
-- Auditoría de calidad de informes: comparar las predicciones del modelo con los informes radiológicos para detectar discrepancias y revisar casos.
-- Docencia y formación: uso en entornos educativos para ilustrar cómo un modelo de visión detecta patrones radiológicos, con la advertencia de que no sustituye el juicio clínico.
-- Despliegue en hardware modesto: su tamaño (295 MB) y la inferencia FP16 permiten ejecutarlo en GPUs de gama media para prototipos y validaciones locales.
+- Triaje asistido en radiología: el modelo puede priorizar estudios con alta probabilidad de hallazgos críticos (Pneumothorax, Consolidation, Pleural Effusion) para revisión temprana, dado su coste de unos 62 ms por estudio en T4.
+- Segunda lectura automatizada: generar una lista de hallazgos candidatos que el radiólogo confirme o descarte, aprovechando la salida multi-etiqueta y la AUC macro reportada de 0.8167 con suavizado.
+- Etiquetado preliminar de grandes archivos de radiografías: el script `make_submission.py` permite procesar lotes de imágenes y producir un CSV con probabilidades por clase, útil para preanotar datasets internos.
+- Investigación en clasificación multi-etiqueta: sirve como línea base reproducible con pesos públicos, código y métricas declaradas para comparar nuevas propuestas sobre el mismo conjunto de datos.
+- Control de calidad y auditoría de modelos: al ser un ensemble de dos arquitecturas con historiales de entrenamiento distintos, permite estudiar la variabilidad entre miembros y el efecto del suavizado por paciente.
+- Docencia y formación: permite ilustrar el impacto de la resolución de entrada (896 frente a resoluciones menores) y de la agregación a nivel de estudio en una tarea clínica real.
+- Integración en pipelines de investigación clínica: el formato de checkpoint PyTorch y la compatibilidad con `timm` facilitan su incorporación en flujos existentes basados en PyTorch.
 
 ## Benchmarks y rendimiento
 
-Los resultados reportados por el autor sobre su conjunto de validación (9 clases, macro AUC):
+Los únicos datos publicados en la información disponible son las AUC macro de validación sobre 9 clases (excluyendo No Finding):
 
-| Configuracion | Macro AUC (9 clases) |
+| Configuracion | AUC macro (9 clases) |
 |---|---:|
 | Miembro A (ConvNeXt-Small, 24 epocas) | 0.8130 |
 | Miembro B (ConvNeXt-Tiny, 12 epocas) | 0.8111 |
 | Ensemble de dos miembros | 0.8139 |
 | Ensemble + suavizado por paciente (λ=0.15) | 0.8167 |
 
-No se han publicado resultados sobre test sets públicos independientes (por ejemplo, NIH ChestX-ray14, CheXpert o MIMIC-CXR) en la información disponible, por lo que la comparabilidad con otros modelos es limitada.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a este tipo de modelo. Tampoco se ofrecen métricas por clase, matrices de confusión ni comparación con otros sistemas en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con pesos de 295 MB en FP16 y entradas de 896×896, se estima un consumo moderado (del orden de 2-4 GB en FP16, dependiendo del batch), aunque el autor no lo cuantifica.
-- GPU recomendadas: el autor cita hardware tipo NVIDIA T4 como referencia (62 ms/estudio); GPUs como A100, H100 o RTX 4090 ofrecerían mayor throughput, aunque no se publican cifras.
-- Compatibilidad con GPU de consumo: probable en GPUs consumer con al menos 4-6 GB de VRAM, aunque no confirmado por el autor.
-- Opciones de despliegue: el autor proporciona scripts en PyTorch/TIMM (`code/predict.py`, `tools/make_submission.py`); no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: ~62 ms por estudio en T4 según la card; no se publican cifras de throughput agregado.
+- VRAM estimada para inferencia en FP16: no disponible de forma explícita; por el tamaño de los checkpoints (188,8 MB y 106,2 MB) y la resolución de 896×896, se requiere una GPU con al menos varios GB de memoria, aunque la cifra exacta no se publica.
+- GPU recomendadas: el autor reporta latencia de aproximadamente 62 ms por estudio en una T4 con FP16 y tensor cores; GPUs de gama alta como A100, H100 o RTX 4090 deberían reducir esa latencia, aunque no se aportan mediciones.
+- Cabe en GPU de consumo: no confirmado en la información disponible; el tamaño de los pesos es reducido, pero la resolución de 896 y el procesamiento por lotes pueden condicionar la memoria.
+- Opciones de despliegue: PyTorch nativo con `timm`, más el script `tools/make_submission.py` del repositorio. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de imagen.
+- Latencia y throughput: aproximadamente 62 ms por estudio en T4 con FP16 según el autor; no se publica throughput agregado ni latencia en otras GPUs.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de clasificación de radiografía de tórax (por ejemplo, variantes de CheXNet, DenseNet-121 o modelos basados en vision transformers), ni datos de benchmarks sobre conjuntos públicos que permitan una comparación rigurosa.
+No se dispone de datos de comparación con otros modelos en la información proporcionada. La model card no incluye referencias a alternativas como TorchXRayVision, CheXNet, MedViT ni otros clasificadores de tórax, ni ofrece métricas comparables sobre el mismo conjunto de validación. Por tanto, la comparativa se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- Los resultados de AUC (0.8139-0.8167) corresponden al conjunto de validación del propio reto, no a un test set público independiente; la generalización a otras poblaciones o equipos de rayos X no está validada.
-- Riesgo de sesgo demográfico y de adquisición: al entrenarse solo con el dataset oficial del reto, puede no representar bien la distribución de otras instituciones, equipos o poblaciones.
-- Riesgo de alucinación en el sentido de falsos positivos y falsos negativos en la clasificación; no debe usarse como diagnóstico autónomo sin supervisión médica.
-- Limitación de idioma y modalidad: no procesa texto ni otras modalidades; solo radiografía de tórax en las 10 clases definidas.
-- Restricciones de licencia: el código es MIT y los pesos preentrenados Apache-2.0, pero el autor advierte explícitamente de que los pesos se afinaron sobre un dataset del que no se especifica la licencia; es responsabilidad del usuario verificar los términos para uso comercial o redistribución.
-- El repositorio indica "0 descargas" y "1 like" en el momento de la consulta, lo que sugiere escasa validación por parte de la comunidad.
-- La model card contiene un marcador de posición (`<你的 GitHub 仓库地址>`) en lugar de la URL real del repositorio de código, lo que dificulta la reproducibilidad.
-- No se documentan detalles del esquema de aumentos, la composición exacta del dataset ni el procedimiento de validación, lo que limita la reproducibilidad completa.
+- Modelo especializado en radiografías de tórax; no es un modelo de propósito general ni procesa texto, audio u otras modalidades.
+- Los pesos se ajustaron sobre un conjunto de datos del que no se detalla la procedencia ni la licencia; el propio autor advierte que, para uso comercial o redistribución, debe verificarse la licencia del dataset original.
+- El rendimiento reportado (AUC macro de 0.8167) corresponde a un conjunto de validación del mismo reto; no hay evidencia de generalización a otras poblaciones, equipos o protocolos de adquisición.
+- No se publican métricas por clase, calibración ni análisis de sesgos demográficos; el riesgo de falsos positivos y falsos negativos en clases poco prevalentes es desconocido.
+- La clase "No Finding" se incluye en el entrenamiento pero queda excluida de la métrica principal, lo que puede enmascarar un mal comportamiento en estudios sanos.
+- El suavizado por paciente asume que los estudios de un mismo individuo están correlacionados; en flujos donde no se dispone de identificador de paciente, esta etapa no puede aplicarse.
+- No debe usarse como dispositivo médico ni para decisiones clínicas sin validación regulatoria y supervisión profesional.
+- No se ofrecen pesos en safetensors ni GGUF, lo que limita su uso en ecosistemas distintos de PyTorch/timm.
+- La fecha de creación del repositorio (2026) y el escaso número de descargas (0) y likes (1) indican que no existe validación comunitaria independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Altriaqe/cxr-convnext-896-ensemble
-- Repositorio de código: no disponible (la model card contiene un marcador de posición sin URL real)
-- Paper: no disponible
-- Blog o demo: no disponible
-- Arquitectura ConvNeXt (referencia citada por el autor): https://github.com/facebookresearch/ConvNeXt
+- Modelo en Hugging Face: https://huggingface.co/Altriaqe/cxr-convnext-896-ensemble
+- Repositorio de código y reporte técnico: https://github.com/Altriaqe/cxr-multilabel
+- Arquitectura ConvNeXt original: https://github.com/facebookresearch/ConvNeXt
+- Pesos preentrenados de referencia en timm: `timm/convnext_small.in12k_ft_in1k` y `timm/convnext_tiny.in12k_ft_in1k` (disponibles a través de la librería `timm`)

@@ -2,79 +2,85 @@
 
 ## Resumen
 
-El modelo `Kijai/MiniMax-H3-experimental` es una versión cuantizada experimental del modelo MiniMax H3, publicada por Kijai, un desarrollador conocido en la comunidad de ComfyUI por sus adaptaciones de modelos de generación de vídeo. Esta variante emplea cuantización w4a8 (pesos de 4 bits y activaciones de 8 bits) y un VAE con convolución rotatoria en int8, lo que reduce el peso del modelo a aproximadamente 12,5 GB. El soporte para ComfyUI se integró en el PR #15308 del repositorio principal.
+MiniMax-H3-experimental es un repositorio de pesos cuantizados y adaptadores LoRA para el modelo MiniMax-H3, publicado por el usuario Kijai en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una colección de artefactos derivados (cuantizaciones w4a8 y w6a8, VAE cuantizados en int8-convrot, LoRAs de destilación de pocos pasos como PDMD y DMAD, y extracciones LoRA de finetunes comunitarios) orientados a su ejecución en ComfyUI. El repositorio acumula 722 likes pese a no tener descargas registradas en el momento de la consulta, lo que sugiere un uso intensivo en circuitos de generación multimedia más que un consumo de pesos en crudo.
 
-MiniMax H3, el modelo base desarrollado por MiniMax-AI, es un modelo multimodal nativo capaz de generar vídeo de alta resolución (2K) con audio estéreo 3D sincronizado en una única pasada de inferencia. Su arquitectura emplea un proceso de difusión conjunta, diferenciándose de los modelos de vídeo tradicionales. Esta versión experimental de Kijai busca facilitar la ejecución del modelo en hardware de consumo mediante cuantización agresiva, aunque al ser experimental puede presentar limitaciones de calidad o estabilidad.
+La relevancia del artefacto reside en la ingeniería de despliegue: reduce el coste de inferencia mediante cuantización de pesos a 4 y 6 bits con activaciones int8-convrot, y acelera el decodificado del VAE aproximadamente 2x con la variante int8_convrot. El tamaño del repositorio, 129,7 GB, refleja que contiene múltiples variantes de pesos y no un único checkpoint.
+
+La información pública disponible es escasa en cuanto a arquitectura, parámetros y contexto: la model card se limita a describir formatos de cuantización, dependencias de versión de ComfyUI y el origen de cada LoRA. Cualquier dato no cubierto por esa card se marca como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión conjunta multimodal (vídeo + audio), basada en MiniMax H3 |
+| Arquitectura | no disponible (el repo contiene cuantizaciones y LoRAs de MiniMax-H3; la card no describe la arquitectura del modelo base) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | w4a8 (pesos 4 bits, activaciones 8 bits), VAE int8 convrot |
+| Tipos de cuantizacion | w4a8 (pesos 4 bits, activaciones int8-convrot), w6a8 (pesos 6 bits, activaciones int8-convrot, en desarrollo), VAE int8-convrot, bf16 en LoRAs |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (probablemente safetensors, sin confirmar) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-MiniMax H3 emplea una arquitectura de difusión conjunta que procesa simultáneamente vídeo y audio en lugar de generarlos por separado. Esto permite una sincronización temporal y espacial entre ambas modalidades, produciendo vídeo 2K con audio estéreo 3D en una sola pasada. La versión experimental de Kijai aplica cuantización w4a8 sobre los pesos del modelo original, reduciendo el tamaño a 12,5 GB, e incorpora un VAE con convolución rotatoria en int8 para optimizar la decodificación. No se dispone de información sobre el dataset de entrenamiento, el número de tokens procesados ni si se aplicaron técnicas como RLHF o DPO.
+La model card no documenta la arquitectura del modelo base MiniMax-H3 ni sus datos de entrenamiento. Lo que sí describe es la naturaleza de los artefactos alojados: cuantizaciones de pesos en formato w4a8 (4 bits con activaciones int8-convrot) y w6a8 (6 bits, marcado como work in progress), junto con VAE cuantizados. El esquema int8-convrot aplica rotación de canales sobre activaciones int8, lo que según la card duplica la velocidad de decodificado del VAE y, en la variante light VAE podada, la mejora en torno a 1,3x.
+
+El repositorio incluye además LoRAs de destilación para reducir el número de pasos de inferencia (PDMD 2NFE y 4NFE, convertidas y con rango reducido; DMAD), una extracción LoRA del finetune comunitario Singularity v2 con rango 351 en bf16, y una LoRA "ref" definida como la diferencia entre los modos fl2va y ref2va, descrita por el autor como completamente experimental y de utilidad incierta. También se incluye un refinador open_regenerate_2k (solo la parte refiner, sin LMS ni lightx2v turbo) y un VAE alternativo denominado MT, procedente de lovartai/H3-VAE-MT, que el autor describe como potencialmente de mayor calidad aunque algo más borroso. No hay información sobre tokens de entrenamiento, composición del dataset ni fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de vídeo de alta resolución (2K) con audio estéreo 3D sincronizado en una única pasada de inferencia.
-- Procesamiento multimodal nativo: el modelo integra vídeo y audio en un mismo espacio latente, evitando pipelines separados.
-- Soporte para ComfyUI: integración oficial en el PR #15308, lo que permite su uso en flujos de trabajo de generación de vídeo.
-- Cuantización w4a8: optimización para reducir requisitos de memoria y acelerar la inferencia en GPUs de consumo.
-- VAE int8 convrot: decodificador optimizado para la reconstrucción de vídeo con menor coste computacional.
+- Ejecución de MiniMax-H3 en ComfyUI mediante pesos cuantizados w4a8, con requisito de ComfyUI 0.31.0 o superior.
+- Decodificado de VAE acelerado con la variante int8_convrot, que requiere ComfyUI 0.36.0 para aprovechar al máximo la mejora de velocidad (~2x).
+- Generación con pocos pasos de muestreo gracias a las LoRAs de destilación PDMD (2NFE y 4NFE) y DMAD.
+- Variante de VAE light podado en int8-convrot, con ~1,3x de aceleración en decodificado.
+- Extracción LoRA de finetunes comunitarios (Singularity v2, rango 351 en bf16), que según el autor captura aproximadamente el 40-50% de un finetune completo.
+- Flujos experimentales fl2va y ref2va, con una LoRA "ref" que codifica la diferencia entre ambos.
+- Refinador open_regenerate_2k para etapas de post-procesado de imagen.
+- No se documentan en la card capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni soporte multilingüe del modelo base.
 
 ## Casos de uso
 
-- Generación de vídeo creativo en ComfyUI: los usuarios pueden integrar el modelo en flujos de trabajo de generación de vídeo a partir de texto o imágenes, aprovechando la cuantización para ejecutarlo en GPUs de gama media como RTX 3090 o RTX 4090.
-- Prototipado rápido de contenidos audiovisuales: al generar vídeo y audio sincronizados en una sola pasada, es adecuado para crear demos o maquetas de anuncios, clips promocionales o contenido para redes sociales sin necesidad de postproducción compleja.
-- Investigación en modelos de difusión multimodal: sirve como referencia para estudiar el comportamiento de cuantización agresiva (w4a8) en modelos de vídeo-audio, permitiendo comparar calidad frente a versiones de mayor precisión.
-- Desarrollo de herramientas de edición de vídeo asistida por IA: la integración en ComfyUI facilita la creación de nodos personalizados para tareas como interpolación de fotogramas, generación de B-roll o sincronización labial.
-- Evaluación de hardware: al requerir solo 12,5 GB de VRAM, permite probar el rendimiento de GPUs de consumo en tareas de generación de vídeo, algo que normalmente exige hardware de datacenter.
-- Educación y divulgación: útil para demostrar el estado del arte en generación de vídeo con audio en entornos académicos o talleres, gracias a su disponibilidad en Hugging Face y su integración con herramientas open source.
+- Despliegue de MiniMax-H3 en ComfyUI con VRAM reducida: los pesos w4a8 permiten cargar el modelo en GPUs donde un checkpoint en bf16 no cabría, manteniendo activaciones int8-convrot para limitar la pérdida de calidad.
+- Aceleración de pipelines de vídeo o imagen: el VAE int8_convrot reduce a la mitad el tiempo de decodificado, lo que se traduce directamente en menor latencia por frame en flujos de generación por lotes.
+- Generación rápida con destilación: las LoRAs PDMD 2NFE y 4NFE permiten muestrear en dos o cuatro pasos, adecuadas para previsualizaciones interactivas o entornos de baja latencia.
+- Ajuste fino ligero sobre el modelo base: la extracción LoRA Singularity v2 en bf16 rango 351 puede aplicarse como adaptador para aproximar el comportamiento de un finetune comunitario sin cargar el checkpoint completo.
+- Experimentación con VAE alternativos: el VAE MT de lovartai permite comparar calidad y nitidez frente al VAE estándar en el mismo pipeline, útil para calibrar compromisos entre suavidad y detalle.
+- Refinado de salidas a 2K: el refinador open_regenerate_2k se integra como etapa posterior para mejorar resolución en flujos de imagen.
+- Investigación sobre cuantización: el par w4a8/w6a8 sirve como banco de pruebas para medir el impacto de pesos de 4 y 6 bits con activaciones int8 en modelos multimedia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de métricas objetivas como FVD, CLIP score o calidad de audio para comparar con otros modelos de generación de vídeo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta métricas relativas de velocidad: ~2x en decodificado VAE con int8_convrot (ComfyUI 0.36.0) y ~1,3x con el light VAE podado en int8-convrot.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 12,5 GB para los pesos cuantizados, más overhead de activaciones y VAE. Se recomienda al menos 16 GB de VRAM para inferencia cómoda.
-- GPU recomendadas: RTX 3090, RTX 4090, A5000 o superiores. En GPUs con menos de 12 GB puede ser necesario usar offloading o reducir la resolución de salida.
-- Compatibilidad con consumer GPU: sí, gracias a la cuantización w4a8, aunque el rendimiento dependerá de la memoria disponible y del ancho de banda.
-- Opciones de despliegue: ComfyUI (soporte integrado), y potencialmente otros frameworks que soporten pesos cuantizados, aunque no se especifican en la información disponible.
-- Latencia y throughput: no disponibles. Al ser un modelo experimental, no se han publicado mediciones fiables.
+- VRAM estimada: no disponible de forma explícita. El repositorio ocupa 129,7 GB, pero ese tamaño agrega todas las variantes; cada archivo individual debe consultarse en el repo.
+- GPU recomendadas: no disponibles. La card no especifica modelos de GPU compatibles.
+- Compatibilidad con GPU de consumo: no confirmada. La cuantización w4a8 está pensada para reducir huella, pero sin datos de parámetros totales no puede afirmarse que quepa en una RTX 4090 u otras GPU de consumo.
+- Despliegue: ComfyUI 0.31.0 o superior para w4a8; ComfyUI 0.36.0 o superior para aprovechar la aceleración completa del VAE int8_convrot. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: solo se documentan aceleraciones relativas (2x en VAE, 1,3x en light VAE); no hay valores absolutos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniMax H3 (original) | Difusión multimodal vídeo+audio | no disponible | no disponible | no disponible | GitHub oficial |
-| Kijai/MiniMax-H3-experimental | Cuantización w4a8 del anterior | no disponible | no disponible | no disponible | Hugging Face |
-| Sora (OpenAI) | Difusión de vídeo | no disponible | no disponible | propietaria | API cerrada |
-
-No se dispone de datos suficientes para una comparativa técnica rigurosa con otros modelos de generación de vídeo de código abierto. La información sobre parámetros y rendimiento de MiniMax H3 original no está disponible en las fuentes consultadas.
+No disponible. La información proporcionada no identifica modelos comparables de la misma categoría ni ofrece parámetros, contexto o benchmarks del modelo base que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: la cuantización w4a8 puede degradar la calidad del vídeo y del audio en comparación con la versión original de precisión completa. No se han publicado evaluaciones de calidad.
-- Licencia no especificada: no se indica si el uso comercial está permitido. Antes de usar el modelo en producción, es necesario verificar la licencia del modelo base MiniMax H3 en su repositorio oficial.
-- Requisitos de VRAM: aunque la cuantización reduce el tamaño, la generación de vídeo 2K con audio puede requerir más memoria de la indicada, especialmente en secuencias largas.
-- Soporte limitado: al ser una versión experimental de un tercero, no hay garantía de mantenimiento, corrección de errores o compatibilidad futura con ComfyUI.
-- Riesgo de alucinaciones visuales o de audio: como cualquier modelo generativo, puede producir contenido incoherente o no deseado, especialmente con prompts ambiguos.
-- Sin información sobre sesgos o idiomas: no se han documentado sesgos conocidos ni los idiomas soportados, lo que limita su uso en aplicaciones multilingües.
+- Repositorio experimental: el propio autor califica la LoRA "ref" como completamente experimental y de caso de uso desconocido; w6a8 está marcado como work in progress.
+- Licencia no disponible: no puede confirmarse el uso comercial de los pesos ni de los LoRAs derivados; es imprescindible verificar la licencia del modelo base MiniMax-H3 antes de producción.
+- Dependencia estricta de versiones de ComfyUI: usar versiones anteriores a 0.31.0 o 0.36.0 puede provocar fallos o perder las mejoras de velocidad anunciadas.
+- Fidelidad limitada de las extracciones LoRA: según el autor, la extracción de Singularity v2 captura solo aproximadamente el 40-50% del finetune completo.
+- Sin datos de sesgos, alucinación ni cobertura idiomática: la card no documenta evaluación de sesgos, tasas de alucinación ni idiomas soportados.
+- Trazabilidad de terceros: varios artefactos derivan de repositorios externos (pdmd2026, ZhengmingYu, WarmBloodAban, lovartai, stdstu123), por lo que las condiciones de uso pueden variar entre archivos.
+- Ausencia de benchmarks: no hay evidencia publicada de calidad comparada frente al modelo sin cuantizar, por lo que la pérdida por cuantización w4a8 no está cuantificada.
 
 ## Enlaces
 
-- [Hugging Face - Kijai/MiniMax-H3-experimental](https://huggingface.co/Kijai/MiniMax-H3-experimental)
-- [Repositorio del modelo en Hugging Face (tree/main)](https://huggingface.co/Kijai/MiniMax-H3-experimental/tree/main)
-- [GitHub - MiniMax-AI/MiniMax-H3](https://github.com/MiniMax-AI/MiniMax-H3)
-- [Noticia sobre la cuantización w4a8 en ComfyUI](https://comfyui-wiki.com/en/news/2026-08-05-kijai-minimax-h3-w4a8)
-- [Referencia del modelo MiniMax H3 en DeepWiki](https://deepwiki.com/ai-models-lab/minimax-h3/4-minimax-h3-model-reference)
+- Repositorio en Hugging Face: https://huggingface.co/Kijai/MiniMax-H3-experimental
+- Pull request de comfy-kitchen: https://github.com/Comfy-Org/comfy-kitchen/pull/191
+- VAE light de origen: https://huggingface.co/stdstu123/LynnReal-Onmi-light-vae
+- LoRA PDMD 2NFE: https://huggingface.co/pdmd2026/pdmd_2NFE_lora
+- LoRA PDMD 4NFE: https://huggingface.co/pdmd2026/pdmd_4NFE_lora
+- LoRA DMAD: https://huggingface.co/ZhengmingYu/DMAD
+- Finetune Singularity: https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity/blob/main/Minimax-h3_Singularity_ref2va_v2_int8.safetensors
+- VAE MT: https://huggingface.co/lovartai/H3-VAE-MT

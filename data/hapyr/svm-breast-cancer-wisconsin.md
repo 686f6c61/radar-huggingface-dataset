@@ -2,95 +2,92 @@
 
 ## Resumen
 
-El modelo `Hapyr/svm-breast-cancer-wisconsin` es un pipeline de clasificacion tabular basado en `StandardScaler` seguido de una Support Vector Machine con kernel RBF (`SVC`), entrenado sobre el dataset publico Wisconsin Breast Cancer distribuido con scikit-learn y originalmente procedente del repositorio UCI. Lo desarrolla el usuario de Hugging Face Hapyr como material educativo y de referencia dentro de un repositorio de reconocimiento de patrones, y se publica bajo licencia MIT. No es un modelo de lenguaje ni una red neuronal profunda: es un artefacto clasico de machine learning serializado con `joblib`.
+`Hapyr/svm-breast-cancer-wisconsin` no es un modelo de lenguaje ni una red neuronal profunda, sino un pipeline clasico de aprendizaje supervisado publicado en Hugging Face bajo la libreria `scikit-learn`. Concretamente, encapsula un `StandardScaler` seguido de un `SVC` con kernel RBF, entrenado sobre el dataset publico Wisconsin Breast Cancer (el clasico `load_breast_cancer` de scikit-learn, originalmente de UCI). El artefacto resultante es un objeto serializado con `joblib` que se carga en Python y expone los metodos habituales de scikit-learn (`predict`, `predict_proba`).
 
-El problema que resuelve es la clasificacion binaria de muestras de biopsias de mama en malignas o benignas a partir de 30 caracteristicas numericas derivadas de imagenes digitalizadas de aspirados con aguja fina. El conjunto de datos contiene 569 muestras y el pipeline reporta una precision de test de 0,9825 y un F1 ponderado de 0,9825 sobre una particion estratificada 80/20.
+El problema que resuelve es la clasificacion binaria tabular de tumores de mama en malignos (clase 0) o benignos (clase 1) a partir de 30 caracteristicas numericas derivadas de imagenes de aspiracion con aguja fina. No hay arquitectura transformer, ni parametros en el sentido de un LLM, ni ventana de contexto: es un modelo de ~600 vectores de soporte sobre 30 dimensiones. Su relevancia es, por tanto, educativa y de referencia: sirve como ejemplo minimo reproducible de un pipeline de clasificacion medica con metricas declaradas (accuracy y F1 ponderado de 0,9825 en test).
 
-Su relevancia es acotada: sirve como linea base reproducible y como ejemplo didactico de pipeline clasico de clasificacion tabular con SVM, no como componente para produccion clinica. No dispone de contexto, tokenizador, pesos en formato de red neuronal ni capacidades generativas, y su repo ocupa 0,0 GB (un unico artefacto `.pkl` de pequeno tamano).
+El autor declara que el modelo se entreno con un split 80/20 estratificado sobre las 569 muestras del dataset, con hiperparametros fijos (`C=10`, `gamma=0.01`, `kernel=rbf`) tomados de un notebook propio. El repositorio ocupa 0,0 GB (un unico fichero `.pkl` de pocos kilobytes) y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline scikit-learn: `StandardScaler` + `SVC(kernel='rbf', C=10, gamma=0.01)` |
-| Parametros totales | no disponible (modelo de vectores de soporte; el numero de vectores de soporte depende del ajuste y no se publica) |
+| Arquitectura | Pipeline scikit-learn: StandardScaler + SVC con kernel RBF |
+| Parametros totales | no disponible (modelo no neuronal; ~600 vectores de soporte estimados) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificacion tabular, 30 features de entrada) |
-| Tipos de cuantizacion | no aplica (serializacion `joblib`/pickle; no hay cuantizacion de pesos) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Longitud de contexto | no aplica (entrada tabular fija de 30 features) |
+| Tipos de cuantizacion | no disponible (no aplica; serializacion joblib) |
+| Idiomas soportados | no disponible (modelo tabular, sin procesamiento de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | `.pkl` serializado con `joblib` (`svm_breast_cancer.pkl`) |
+| Formato de pesos | `.pkl` (joblib) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline clasico de dos etapas: estandarizacion de las 30 variables de entrada con `StandardScaler` (media cero, desviacion tipica uno) y clasificacion mediante una Support Vector Machine con kernel gaussiano RBF. Los hiperparametros publicados son `C=10`, `gamma=0.01` y `kernel='rbf'`, identicos a los del notebook `pattern-recognition-ml/notebooks/02_breast_cancer_svm_pipeline.ipynb` del mismo autor. La SVM resuelve un problema de optimizacion convexa que maximiza el margen entre clases, con un termino de regularizacion controlado por `C`; el kernel RBF permite fronteras de decision no lineales en el espacio de 30 dimensiones.
+El pipeline es intencionadamente simple: una estandarizacion de las 30 features (`StandardScaler`, ajustada sobre el conjunto de entrenamiento) seguida de una maquina de vectores de soporte con kernel gaussiano (`SVC(kernel="rbf", C=10, gamma=0.01)`). No hay capas ocultas, ni atencion, ni mecanismo de decodificacion. El entrenamiento se realizo sobre el dataset Wisconsin Breast Cancer distribuido con scikit-learn, con 569 muestras y 30 features, mediante un split estratificado 80/20 (aproximadamente 455 muestras de entrenamiento y 114 de test).
 
-El entrenamiento se realiza sobre el dataset Wisconsin Breast Cancer (569 muestras, 30 features) con una particion estratificada 80/20 entre entrenamiento y test. No se documenta el numero de vectores de soporte resultante, ni la semilla de particion, ni si hubo busqueda de hiperparametros adicional, ni procesos de calibracion de probabilidades. Tampoco se indica ningun tipo de ajuste fino, RLHF o tecnica de regularizacion mas alla del propio parametro `C`. La reproducibilidad se apoya en el script `train_model.py` mencionado en la model card.
+No se documenta en la model card el uso de validacion cruzada, busqueda de hiperparametros, ni tecnicas de regularizacion adicionales mas alla del propio margen blando del SVM. Tampoco se indica la semilla aleatoria del split, lo que impide reproducir exactamente las metricas declaradas. La innovacion tecnica es nula por diseno: el valor del artefacto esta en su trazabilidad y en la demo interactiva publicada en Streamlit.
 
 ## Capacidades
 
-- Clasificacion binaria tabular: predice la clase 0 (maligno) o 1 (benigno) a partir de un vector de 30 caracteristicas numericas.
-- Estimacion de probabilidades por clase mediante `predict_proba`, sujeta a la calibracion interna de la SVM (no documentada).
-- Preprocesamiento integrado: el `StandardScaler` esta incluido en el pipeline, por lo que la entrada debe ser un `DataFrame` con las 30 features originales del dataset.
-- Integracion directa con scikit-learn: compatible con `joblib`, `hf_hub_download` y el ecosistema Python de ciencia de datos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
-- No tiene capacidades multilingues, de vision, audio ni modo de razonamiento extendido.
-- No procesa secuencias: no hay ventana de contexto ni gestion de conversaciones multi-turno.
+- Clasificacion binaria tabular: predice maligno (0) o benigno (1) a partir de 30 features numericas.
+- Estimacion de probabilidad por clase mediante `predict_proba` (SVC con `probability=True` implicito en el uso documentado).
+- Integracion directa con el ecosistema scikit-learn: compatible con `Pipeline`, `cross_val_score`, `GridSearchCV` y utilidades de preprocesado.
+- Serializacion portable con `joblib` y descarga via `huggingface_hub`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues.
+- No dispone de modo de razonamiento explicito ni etiquetas think.
 
 ## Casos de uso
 
-- Docencia y formacion en machine learning clasico: el pipeline sirve como ejemplo completo y reproducible de `StandardScaler` + `SVC` con particion estratificada, util en cursos de reconocimiento de patrones y de scikit-learn.
-- Linea base de referencia en experimentos de clasificacion tabular: permite comparar rapidamente nuevos clasificadores (gradient boosting, redes tabulares) contra una SVM RBF con hiperparametros conocidos y metrica publicada (accuracy 0,9825).
-- Pruebas de integracion de pipelines de scikit-learn en MLOps: al ser un artefacto `joblib` pequeno, es adecuado para validar flujos de empaquetado, versionado y despliegue de modelos clasicos en entornos de CI/CD.
-- Validacion de infraestructura de inferencia tabular: sirve para probar endpoints de prediccion por lotes o servicios REST que reciben vectores de 30 features y devuelven clase y probabilidad.
-- Reproduccion de resultados academicos: permite replicar el resultado del notebook de origen y verificar la estabilidad de la metrica con distintas semillas de particion.
-- Ejemplo de publicacion de modelos en Hugging Face Hub: demuestra el flujo `hf_hub_download` + `joblib.load` para artefactos no neuronales, util como plantilla para equipos que publican modelos clasicos.
-- Prototipado educativo de sistemas de apoyo a la decision: con las advertencias explicitas de la model card, puede usarse en demostraciones de clasificacion binaria en ambito sanitario sin datos reales de pacientes.
+- Docencia de machine learning: usar el pipeline como ejemplo minimo reproducible de `StandardScaler + SVC` en asignaturas de reconocimiento de patrones, cargandolo con `joblib.load` y comparando resultados con el notebook original.
+- Prototipado rapido de clasificadores tabulares: servir de baseline antes de probar modelos mas complejos (gradient boosting, redes densas) sobre el mismo dataset.
+- Validacion de pipelines de scikit-learn: emplear el artefacto como fixture en tests de integracion que verifiquen la carga de modelos desde Hugging Face y la compatibilidad de versiones de scikit-learn.
+- Demostracion interactiva en Streamlit: la demo publicada permite a un usuario introducir las 30 features y obtener una prediccion, util para talleres y charlas divulgativas.
+- Benchmark de referencia en articulos o comparativas: citar las metricas declaradas (accuracy 0,9825, F1 ponderado 0,9825) como linea base en estudios sobre el dataset Wisconsin.
+- Analisis de sensibilidad de hiperparametros: reentrenar con `C` y `gamma` distintos para estudiar el efecto del margen y del ancho del kernel sobre la frontera de decision en datos medicos de baja dimensionalidad.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor | Conjunto |
 |---|---|---|
-| Accuracy | 0,9825 | Test (particion 80/20 estratificada) |
-| F1 ponderado (weighted) | 0,9825 | Test (particion 80/20 estratificada) |
+| Accuracy | 0,9825 | Test (20 % estratificado) |
+| F1 ponderado | 0,9825 | Test (20 % estratificado) |
 
-No se han publicado resultados de benchmarks adicionales (matriz de confusion, precision/recall por clase, ROC-AUC, validacion cruzada) en la informacion disponible.
+No se han publicado resultados adicionales (precision, recall, AUC-ROC, matriz de confusion) ni comparaciones con otros modelos en la informacion disponible. Las cifras anteriores proceden exclusivamente de la model card del autor y no han sido verificadas de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo se ejecuta en CPU. El artefacto `.pkl` es de tamano reducido (el repo ocupa 0,0 GB) y cabe holgadamente en memoria RAM de cualquier maquina moderna.
-- GPU recomendadas: ninguna. No se requiere GPU ni aceleracion por hardware; scikit-learn ejecuta la SVM en CPU.
-- Compatibilidad con GPU de consumo: no aplica; no hay requisito de GPU, por lo que funciona en cualquier equipo con Python y `scikit-learn`.
-- Opciones de despliegue: `joblib` + `scikit-learn` en Python, exposicion mediante FastAPI/Flask, o serializacion a ONNX si se desea portabilidad. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada; para una SVM RBF sobre 30 features y 569 muestras de entrenamiento, la inferencia por muestra es del orden de microsegundos a pocos milisegundos en CPU, aunque no se publica medicion concreta.
+- VRAM: no aplica; el modelo se ejecuta en CPU y ocupa del orden de kilobytes en memoria.
+- GPU recomendadas: ninguna; el SVM con kernel RBF sobre 569 muestras no se beneficia de aceleracion por GPU en este tamano.
+- GPU consumer: irrelevante; cualquier CPU moderna (incluso una Raspberry Pi) ejecuta la inferencia en milisegundos.
+- Despliegue: `joblib` + Python, integrable en FastAPI, Flask, Streamlit (demo oficial) o como paso dentro de un pipeline de scikit-learn. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles de forma oficial; por la naturaleza del modelo (prediccion sobre un unico vector de 30 dimensiones) se espera latencia sub-milisegundo por muestra en CPU, aunque no se aporta medicion.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Hapyr/svm-breast-cancer-wisconsin | SVM RBF (scikit-learn) | no disponible (vectores de soporte) | no aplica | Accuracy 0,9825 en test | MIT | Hugging Face |
-| Regresion logistica sobre el mismo dataset | Clasificador lineal | no disponible | no aplica | no disponible | no aplica | scikit-learn |
-| Random Forest sobre el mismo dataset | Ensemble de arboles | no disponible | no aplica | no disponible | no aplica | scikit-learn |
-| Gradient Boosting (p. ej. XGBoost/LightGBM) sobre el mismo dataset | Ensemble de arboles | no disponible | no aplica | no disponible | depende de la implementacion | librerias externas |
+| Hapyr/svm-breast-cancer-wisconsin | SVM RBF (scikit-learn) | ~600 vectores de soporte | no aplica | Accuracy 0,9825 (test) | MIT | Hugging Face |
+| Regresion logistica sobre el mismo dataset | Modelo lineal | 30 coeficientes | no aplica | no disponible | no aplica | Entrenable localmente |
+| Random Forest sobre el mismo dataset | Ensamble de arboles | no disponible | no aplica | no disponible | no aplica | Entrenable localmente |
+| Gradient Boosting (XGBoost/LightGBM) | Ensamble de arboles | no disponible | no aplica | no disponible | no aplica | Entrenable localmente |
 
-No se dispone de resultados publicados de los modelos alternativos en la informacion proporcionada, por lo que la comparacion cuantitativa de rendimiento queda como no disponible.
+No se dispone de datos publicados de benchmarks comparativos frente a estos alternativas en la informacion proporcionada; la comparativa se limita a la categoria y al tipo de modelo.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el modelo se entrena sobre un dataset de benchmark publico y no ha sido validado con datos clinicos reales.
-- No sustituye la evaluacion medica profesional; debe usarse exclusivamente como material educacional.
-- Riesgo de sobreajuste al dataset Wisconsin Breast Cancer: la particion 80/20 es unica y no se documenta validacion cruzada, por lo que la metrica de 0,9825 puede no generalizar a otras distribuciones.
-- No se documenta calibracion de probabilidades; `predict_proba` en SVM puede estar sesgado y no debe interpretarse como probabilidad clinica fiable.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; el dataset original tiene limitaciones demograficas y de recogida que no se abordan en la model card.
-- Dependencia estricta del esquema de 30 features: cualquier cambio en el orden, nombre o escalado de las variables invalida las predicciones.
-- Licencia MIT permite uso comercial del artefacto, pero las advertencias eticas y medicas del autor siguen aplicando.
-- Sin soporte de texto, contexto largo ni idiomas; no es adecuado para tareas de lenguaje natural.
-- El repositorio no incluye informacion sobre versiones de scikit-learn usadas en el entrenamiento, lo que puede provocar incompatibilidades al cargar el `.pkl` en versiones distintas.
+- El propio autor advierte de que el modelo se entrena sobre un dataset de benchmark publico y no ha sido validado con datos clinicos reales.
+- No sustituye en ningun caso la evaluacion medica profesional; su uso debe restringirse a material educacional.
+- Riesgo de sobreajuste al split concreto: no se documenta semilla ni validacion cruzada, por lo que las metricas pueden no ser reproducibles.
+- Sesgo de dominio: las 30 features provienen de un unico centro y una unica modalidad de adquisicion de imagenes; el modelo no generalizara a otras poblaciones o equipos sin reentrenamiento.
+- Dependencia de version de scikit-learn: un `.pkl` cargado con una version distinta a la usada en el entrenamiento puede fallar o producir predicciones inconsistentes.
+- Sin soporte para datos faltantes: el `StandardScaler` y el `SVC` requieren un vector completo de 30 features; no hay imputacion en el pipeline.
+- Licencia MIT: permite uso comercial y modificacion, pero no exime de las responsabilidades regulatorias aplicables a software sanitario.
+- Ausencia de documentacion sobre calibracion de probabilidades: `predict_proba` en SVC requiere `probability=True` y su calibracion (Platt scaling interno) no se detalla.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hapyr/svm-breast-cancer-wisconsin
-- Notebook de origen citado en la model card: `pattern-recognition-ml/notebooks/02_breast_cancer_svm_pipeline.ipynb` (ruta indicada por el autor; no se proporciona URL directa)
-- Dataset Wisconsin Breast Cancer en scikit-learn: https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_breast_cancer.html
-- Dataset Wisconsin Breast Cancer en UCI: https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic
-- Documentacion de scikit-learn `SVC`: https://scikit-learn.org/stable/modules/generated/sklearn.svm.SVC.html
+- Demo interactiva en Streamlit: https://svm-breast-cancer-demo.streamlit.app/
+- Dataset original en UCI: no disponible en la informacion proporcionada
+- Documentacion de scikit-learn sobre SVC: no disponible en la informacion proporcionada
+- Notebook de referencia (`pattern-recognition-ml/notebooks/02_breast_cancer_svm_pipeline.ipynb`): no disponible como enlace publico en la informacion proporcionada

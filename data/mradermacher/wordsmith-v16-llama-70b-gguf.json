@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Wordsmith-V16-LLaMa-70B-GGUF",
+  "slug": "mradermacher-wordsmith-v16-llama-70b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Wordsmith-V16-LLaMa-70B-GGUF",
+  "created_at": "2025-04-12T09:20:42.000Z",
+  "updated_at": "2026-12-11T04:55:16.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:TareksGraveyard/Wordsmith-V16-LLaMa-70B",
+    "base_model:quantized:TareksGraveyard/Wordsmith-V16-LLaMa-70B",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": 70554230848,
+  "parameters_human": "70.55B",
+  "storage_bytes": 481307141728,
+  "storage_human": "481.3 GB",
+  "context_length": 131072,
+  "base_model": "TareksGraveyard/Wordsmith-V16-LLaMa-70B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

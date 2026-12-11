@@ -2,97 +2,92 @@
 
 ## Resumen
 
-LingSante-3.1-flash es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por inclusionAI, orientado especificamente a razonamiento medico complejo, comunicacion sanitaria profesional, investigacion basada en evidencia y tareas medicas de horizonte largo. Se construye sobre Ling-3.1-flash y cuenta con 560 mil millones de parametros totales, de los que activa 25 mil millones por token, con una ventana de contexto de 1 millon de tokens. La arquitectura es un MoE hibrido con atencion linear (KDA) y Gated MLA, lo que permite sostener contextos muy extensos con un coste computacional de activacion contenido.
+LingSante-3.1-flash es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con pesos abiertos desarrollado por inclusionAI, orientado específicamente al razonamiento médico complejo, la comunicación sanitaria profesional, la investigación basada en evidencia y la ejecución de tareas médicas de largo horizonte. Se construye sobre el modelo base Ling-3.1-flash y combina 560 mil millones de parámetros totales con 25 mil millones de parámetros activos por token, además de una ventana de contexto de 1 millón de tokens.
 
-El modelo aborda un problema concreto: las tareas medicas reales no se resuelven solo con inteligencia general, ya que implican informacion de salud incompleta, heterogeneidad de pacientes y requisitos estrictos de cumplimiento operativo. Para ello, LingSante-3.1-flash se entrena con datos medicos y generales de forma nativa, con ajuste supervisado y aprendizaje por refuerzo especifico para razonamiento medico, uso de herramientas, busqueda y comportamiento profesional, ademas de destilacion on-policy multi-profesor para consolidar capacidades complementarias en un unico modelo.
+El modelo aborda un problema concreto: las tareas médicas reales exigen ir más allá de la inteligencia general, ya que implican información sanitaria incompleta, heterogeneidad sustancial entre pacientes y estrictos requisitos operativos y de cumplimiento normativo. Para ello, LingSante-3.1-flash unifica razonamiento médico y ejecución de flujos de trabajo mediante preentrenamiento mixto nativo de datos médicos y generales, mid-training, ajuste supervisado, aprendizaje por refuerzo específico de tarea y destilación on-policy con múltiples profesores.
 
-Es relevante ahora porque combina un contexto de 1M tokens con capacidades de ejecucion de flujos de trabajo multietapa y verificacion de evidencia, algo poco habitual en modelos abiertos de dominio medico. Se publica con licencia MIT y pesos en safetensors, lo que facilita su evaluacion y despliegue por parte de equipos de investigacion y desarrollo.
+Su relevancia actual radica en que ofrece, con licencia MIT y pesos abiertos, un rendimiento destacado entre los modelos de código abierto en tareas de razonamiento médico complejo, comportamiento profesional sanitario y ejecución de flujos de trabajo médicos con uso de herramientas, un nicho hasta ahora dominado por modelos propietarios. El autor advierte explícitamente de que el modelo está pensado para investigación y evaluación, y no constituye un dispositivo médico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Hybrid-linear MoE (63 capas KDA + 9 Gated MLA, proporcion 7:1; 4 capas densas) |
-| Parametros totales | 560B (572.120.680.768 segun safetensors) |
-| Parametros activos | 25B por token |
+| Arquitectura | MoE híbrida con atención linear (Hybrid-linear MoE) |
+| Parámetros totales | 560B (572.120.680.768 según safetensors) |
+| Parámetros activos | 25B por token |
 | Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantizacion | fp8 (indicado en los tags del repositorio); no se detallan otras variantes en la informacion disponible |
+| Tipos de cuantización | FP8 (formato publicado); no se detallan otras variantes |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (con custom_code) |
-
-Otros datos de arquitectura: 512 expertos enrutados mas 1 experto compartido, 8 expertos enrutados activados por token, 64 cabezas de atencion, hidden size 4096, tamano intermedio de experto 1280, tamano intermedio denso 10240 y vocabulario de 157184 tokens.
+| Formato de pesos | safetensors (custom_code, requiere código propio) |
 
 ## Arquitectura y entrenamiento
 
-LingSante-3.1-flash conserva la arquitectura de Ling-3.1-flash: un transformer MoE hibrido que alterna capas de atencion linear KDA con capas Gated MLA en una proporcion 7:1 (63 capas KDA y 9 Gated MLA), mas 4 capas densas. El modelo emplea 512 expertos enrutados y 1 experto compartido, activando 8 expertos enrutados por token, lo que resulta en 25B parametros activos sobre un total de 560B. Esta configuracion busca equilibrar la capacidad de un modelo de gran escala con un coste de inferencia acotado, y la atencion linear es clave para sostener la ventana de 1M tokens.
+LingSante-3.1-flash conserva la arquitectura de Ling-3.1-flash: un transformer MoE híbrido con 63 capas KDA (atención linear) y 9 capas Gated MLA en proporción 7:1, más 4 capas densas. El modelo emplea 512 expertos enrutados y 1 experto compartido, activando 8 expertos enrutados por token. La dimensión oculta es de 4096, con tamaño intermedio de experto de 1280 y tamaño intermedio denso de 10240, 64 cabezas de atención y un vocabulario de 157184 tokens. La combinación de atención linear KDA con Gated MLA es lo que permite sostener la ventana de 1 millón de tokens con un coste de atención reducido.
 
-El entrenamiento combina datos generales y medicos a lo largo de todas las fases: preentrenamiento, mid-training y ajuste supervisado (SFT). Los datos medicos aportan conocimiento de dominio y ejemplos clinicamente fundamentados, mientras que los generales preservan capacidades amplias como razonamiento, codigo, busqueda y uso de herramientas. En la fase de post-entrenamiento se aplica aprendizaje por refuerzo especifico para razonamiento medico, uso de herramientas, busqueda y comportamiento profesional, y finalmente se utiliza destilacion on-policy multi-profesor para transferir fortalezas complementarias a un unico modelo sin degradar el rendimiento en tareas generales. La model card menciona marcos propios de alineacion evidencia-razonamiento, de tareas medicas de horizonte largo y de alineacion de comportamiento profesional.
+El entrenamiento combina datos generales y médicos a lo largo de todo el pipeline: preentrenamiento, mid-training y ajuste supervisado. Los datos médicos aportan conocimiento de dominio y ejemplos clínicamente fundamentados, mientras que los generales preservan capacidades como razonamiento, código, búsqueda y uso de herramientas. En la fase de post-entrenamiento se aplica aprendizaje por refuerzo para razonamiento médico, uso de herramientas, búsqueda y comportamiento profesional, y finalmente se integran todas las capacidades mediante destilación on-policy con múltiples profesores, que transfiere fortalezas complementarias a un único modelo. El autor menciona marcos específicos de alineación evidencia-razonamiento, de tareas médicas de largo horizonte (entornos interactivos realistas y verificación estructurada) y de alineación de comportamiento profesional.
 
 ## Capacidades
 
-- Razonamiento medico complejo: identificacion de factores clave en decisiones clinicas, validacion de evidencia de soporte y resolucion de conflictos entre fuentes.
-- Comunicacion sanitaria profesional: respuestas contextualizadas y accionables alineadas con estandares clinicos.
-- Investigacion basada en evidencia (deep research) con verificacion a traves de escenarios.
-- Tareas medicas de horizonte largo: ejecucion de flujos de trabajo multietapa con coordinacion de herramientas e informacion.
-- Uso de herramientas (tool calling / function calling) y busqueda integrada en el razonamiento.
-- Capacidades generales preservadas: razonamiento, generacion de codigo y busqueda.
-- Ventana de contexto de 1M tokens para manejar historiales clinicos extensos y documentacion multiple.
-- Capacidades multilingues: no especificadas en la informacion disponible.
+- Razonamiento médico complejo: identificación de factores clave en decisiones clínicas, validación de evidencia de soporte y resolución de conflictos entre fuentes.
+- Investigación profunda basada en evidencia (deep research) con verificación entre escenarios.
+- Ejecución de tareas médicas de largo horizonte: coordinación de subescenarios interconectados y adaptación del plan ante información nueva.
+- Uso de herramientas (tool calling / function calling) en entornos interactivos y configuraciones diversas.
+- Razonamiento multi-paso y comportamiento de agente autónomo en flujos de trabajo por etapas.
+- Comportamiento profesional sanitario alineado: respuestas contextualizadas, profesionales y accionables ante información incompleta.
+- Capacidades generales preservadas: razonamiento, código, búsqueda y uso de herramientas.
+- Generación de texto conversacional (pipeline text-generation).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Revision de historiales clinicos extensos: el modelo puede procesar documentos de hasta 1M tokens en una sola pasada, lo que permite analizar historiales completos de pacientes con multiples episodios y pruebas sin fragmentacion.
-- Apoyo a la investigacion medica basada en evidencia: dado su entrenamiento en verificacion de evidencia y busqueda, puede sintetizar literatura y contrastar hallazgos entre fuentes, senalando conflictos.
-- Ejecucion de flujos de trabajo clinicos multietapa: con capacidades de horizonte largo y tool calling, puede coordinar sub-tareas encadenadas (recogida de datos, comprobaciones, generacion de resumen) en un unico proceso.
-- Generacion de documentacion sanitaria profesional: redaccion de informes y resumenes con tono y estructura alineados con estandares profesionales, gracias al entrenamiento en comportamiento profesional.
-- Asistencia en triaje y clasificacion de informacion incompleta: su entrenamiento con informacion de salud incompleta le permite operar en escenarios donde faltan datos y proponer pasos siguientes.
-- Evaluacion y benchmarking de sistemas medicos: al ser un modelo abierto con licencia MIT, sirve como referencia para comparar pipelines de razonamiento medico en entornos de investigacion.
-- Integracion en herramientas de soporte a la decision para investigacion: mediante API (Computrix) o despliegue propio, para prototipos de asistencia clinica siempre bajo supervision humana.
+- Triaje y apoyo a la decisión clínica en investigación: el modelo puede integrar historiales incompletos y heterogéneos dentro de su ventana de 1M tokens y producir juicios profesionales con evidencia citada, útil en entornos de evaluación académica.
+- Revisión sistemática de literatura médica: con contexto de 1 millón de tokens puede procesar conjuntos amplios de artículos y guías clínicas, verificar evidencia cruzada y detectar conflictos entre fuentes.
+- Asistentes de documentación clínica: generación y estructuración de notas, resúmenes de episodios y comunicación profesional con pacientes, aprovechando su alineación de comportamiento sanitario.
+- Agentes de flujos de trabajo médicos: automatización de procesos multi-etapa (recogida de información, verificación, escalado) mediante tool calling y razonamiento multi-paso en entornos simulados.
+- Investigación farmacológica y de evidencia: consultas de largo horizonte que requieren búsqueda, verificación y síntesis de información regulatoria o científica.
+- Evaluación y benchmarking de IA sanitaria: como modelo de referencia abierto para comparar razonamiento médico y comportamiento profesional frente a sistemas propietarios.
+- Formación y simulación clínica: generación de casos, preguntas y escenarios interactivos para investigación educativa, dado su entrenamiento en entornos interactivos realistas.
 
 ## Benchmarks y rendimiento
 
-La model card indica un rendimiento lider entre modelos abiertos en tareas de razonamiento medico complejo y un segundo puesto global en benchmarks de comportamiento profesional medico, solo por detras de GPT-6 Astra. Sin embargo, los valores numericos concretos de los benchmarks aparecen unicamente en una imagen incrustada en la model card y no como texto en la informacion disponible.
+La model card incluye una imagen con una visión general de benchmarks y afirma que el modelo logra un rendimiento líder entre los modelos de código abierto en razonamiento médico complejo, y que ocupa el segundo puesto global en benchmarks de comportamiento profesional médico, solo por detrás de GPT-6 Astra. Sin embargo, en la información proporcionada no se incluyen los valores numéricos de dichos benchmarks.
 
-| Benchmark | Resultado |
-|---|---|
-| Razonamiento medico complejo | lider entre modelos abiertos (sin cifras en texto) |
-| Comportamiento profesional medico | segundo global, tras GPT-6 Astra (sin cifras en texto) |
-| MMLU / HumanEval / GSM8K | no disponible |
-
-No se han publicado resultados numericos de benchmarks en texto en la informacion disponible.
+No se han publicado resultados de benchmarks numéricos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 572.120.680.768 parametros (unos 572 GB en fp8), la inferencia requiere multiples GPU de alta capacidad; no cabe en una sola GPU convencional.
-- GPU recomendadas: para fp8 se necesitan varios nodos con GPU de centro de datos (por ejemplo, H100 o A100 de 80 GB en configuracion multi-GPU). El dato concreto de numero minimo de GPU no esta disponible.
-- Consumer GPU: no es viable en GPU de consumo; el tamano del repositorio (573,8 GB) y los parametros totales lo impiden.
-- Opciones de despliegue: pesos en safetensors con custom_code; se requiere cargar la implementacion personalizada de la arquitectura. El soporte explicito en vLLM, llama.cpp, Ollama o TGI no esta confirmado en la informacion disponible. Existe acceso via API en Computrix.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 560B parámetros totales, los pesos en FP8 requieren aproximadamente 560 GB de memoria, más overhead de activaciones y KV cache; el repositorio ocupa 573,8 GB.
+- GPU recomendadas: para FP8 se necesitan múltiples aceleradores de centro de datos, como clústeres de H100 (80 GB) o H200; no es viable en una sola GPU.
+- GPU de consumo: no cabe en GPUs consumer (RTX 4090, 24 GB) en su formato publicado; requeriría cuantizaciones agresivas no publicadas por el autor.
+- Opciones de despliegue: el modelo usa custom_code, por lo que requiere el código propio del autor; no se confirma soporte en vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| LingSante-3.1-flash | 560B | 25B | 1M | MIT | Especializado en dominio medico |
-| Ling-3.1-flash | no disponible | no disponible | no disponible | no disponible | Modelo base sobre el que se construye |
-| GPT-6 Astra | no disponible | no disponible | no disponible | propietaria | Referencia en comportamiento profesional medico (supera a LingSante en ese benchmark) |
+| LingSante-3.1-flash | 560B | 25B | 1M | MIT | Médico (razonamiento y flujos) |
+| Ling-3.1-flash (base) | no disponible | no disponible | no disponible | no disponible | General |
+| GPT-6 Astra | no disponible | no disponible | no disponible | Propietaria | General (referencia en comportamiento profesional médico según el autor) |
 
-No se dispone de datos suficientes sobre otros modelos abiertos comparables de dominio medico en la informacion proporcionada.
+No se dispone de datos suficientes sobre modelos comparables de tamaño y enfoque médico con pesos abiertos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta destinado a investigacion y evaluacion; no es un dispositivo medico y no debe usarse como base independiente para diagnostico, prescripcion o tratamiento.
-- Riesgo de alucinacion inherente a los modelos generativos, especialmente critico en contexto clinico.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Idiomas soportados: no especificados, lo que limita la evaluacion de cobertura multilingue.
-- Aunque la licencia es MIT, el uso en produccion sanitaria exige supervision profesional y cumplimiento normativo adicional.
-- Requiere infraestructura de multiples GPU de centro de datos; no apto para hardware de consumo.
-- El soporte en frameworks de inferencia habituales no esta confirmado y puede requerir implementacion personalizada por el custom_code.
+- No es un dispositivo médico: el autor indica explícitamente que está destinado a investigación y evaluación y que no debe usarse como base independiente para diagnóstico, prescripción o tratamiento.
+- Riesgo de alucinación: como todo modelo generativo, puede producir información clínica incorrecta o evidencia inexistente; la verificación humana es imprescindible.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible; el rendimiento fuera del inglés (o de los idiomas de entrenamiento) no está documentado.
+- Licencia MIT: permite uso comercial, pero la responsabilidad regulatoria en contextos sanitarios recae en el integrador.
+- Requiere código propio (custom_code) para cargar los pesos, lo que complica el despliegue en stacks estándar.
+- Coste de hardware muy elevado: 560B parámetros en FP8 exigen infraestructura multi-GPU de centro de datos.
+- Los datos de benchmarks no están publicados numéricamente en la información disponible, lo que dificulta la validación independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/inclusionAI/LingSante-3.1-flash
 - ModelScope: https://www.modelscope.cn/models/inclusionAI/LingSante-3.1-flash
-- API (Computrix): https://computrix.ai/sg/models/modelservice-1795159585527001414
+- API en Computrix: https://computrix.ai/sg/models/modelservice-1795159585527001414
+- Informe técnico (arXiv): https://huggingface.co/papers/2612.16318
 - Modelo base Ling-3.1-flash: https://huggingface.co/inclusionAI/Ling-3.1-flash

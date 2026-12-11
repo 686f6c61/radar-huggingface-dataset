@@ -2,93 +2,94 @@
 
 ## Resumen
 
-`Lakes0001/ai-photo-models` no es un modelo de lenguaje, sino un repositorio de pesos ONNX cuantizados para una aplicación Android de retoque fotográfico llamada AI Photo. Concretamente, agrupa los cinco artefactos que la app descarga en el primer arranque para ejecutar su función de "cambio de cara en alta definición" (高清换脸) en local. Los modelos originales provienen de FaceFusion 3.0.0 e InsightFace, y el autor del repositorio se limita a convertirlos a ONNX Runtime con cuantización int8 o fp16 para reducir el consumo de memoria en dispositivos móviles.
+`Lakes0001/ai-photo-models` no es un modelo de lenguaje, sino una coleccion de cinco artefactos ONNX orientados a tareas de vision por computador: reconocimiento facial (ArcFace), intercambio de caras (inswapper, HyperSwap) y restauracion de rostros (GFPGAN 1.4). El repositorio lo publica el usuario Lakes0001 como dependencia remota de AI Photo, una aplicacion Android de retoque fotografico que descarga estos ficheros en el primer arranque. No hay, por tanto, pesos de un transformer generativo ni una model card con arquitectura o datos de entrenamiento propios: el autor solo documenta el proceso de cuantizacion aplicado a modelos de terceros.
 
-El contenido cubre dos tareas diferenciadas: el intercambio de caras (`inswapper_128_int8.onnx` y `hyperswap_1c_256_w8.onnx`) y la restauración de rostros (`gfpgan_1.4_w8.onnx` y `gfpgan_1.4_fp16.onnx`), además del extractor de embeddings faciales `arcface_w600k_r50_int8.onnx`, necesario para alinear e identificar rostros antes del swap. Todo el material está en formato ONNX, con un tamaño de repositorio de 0,7 GB y sin pipeline de Hugging Face declarado.
+La relevancia tecnica esta en el empaquetado: los modelos originales (procedentes de `facefusion/models-3.0.0`) se han reconvertido a ONNX Runtime con cuantizacion estatica QDQ int8 o cuantizacion solo de pesos, con el objetivo de reducir huella de memoria y hacer viable la inferencia en dispositivos moviles. El repo ocupa 0,7 GB y esta etiquetado con `onnx`, `face-swap`, `face-restoration` e `int8`.
 
-Su relevancia es acotada y práctica: sirve como referencia de cómo cuantizar modelos de visión de forma agresiva (int8 por canal en pesos, uint8 en activaciones, QDQ) manteniendo una fidelidad de salida de 51 a 53 dB respecto al original, y como ejemplo de empaquetado de modelos para inferencia en Android. No es un modelo entrenado por el autor ni un modelo generativo de propósito general.
+Conviene subrayar que la licencia es mixta y restrictiva: ArcFace e inswapper heredan la licencia de InsightFace, limitada a investigacion no comercial, mientras que GFPGAN mantiene Apache 2.0 y HyperSwap no declara licencia de modelo. El repositorio no incluye informacion sobre idiomas, pipeline ni parametros de un modelo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes convolucionales (CNN) para reconocimiento facial (ArcFace), swap facial (inswapper, HyperSwap) y restauración generativa (GFPGAN). Detalle por bloque no disponible |
-| Parametros totales | No disponible (el autor solo publica tamaños de fichero: 174 MB, 277 MB, 403 MB y 340 MB según el modelo original) |
+| Arquitectura | No disponible (conjunto de redes ONNX: ArcFace R50, inswapper, HyperSwap 1c 256, GFPGAN 1.4) |
+| Parametros totales | No disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelos de visión, no de lenguaje) |
-| Tipos de cuantizacion | int8 (pesos por canal, activaciones uint8, esquema QDQ con calibración por percentil en ArcFace); int8 solo en pesos con DequantizeLinear previo en HyperSwap y GFPGAN; fp16 en GFPGAN |
-| Idiomas soportados | No disponible (no procesa texto) |
-| Licencia | Mixta: InsightFace non-commercial (ArcFace, inswapper), Apache 2.0 (GFPGAN), HyperSwap sin licencia declarada en origen; licencia agregada `insightface-non-commercial-and-apache-2.0` |
+| Longitud de contexto | No aplica (modelos de vision, no de texto) |
+| Tipos de cuantizacion | int8 estatica QDQ (ArcFace), int8 solo pesos (inswapper, HyperSwap, GFPGAN w8), fp16 (GFPGAN fp16) |
+| Idiomas soportados | No disponible |
+| Licencia | Mixta: InsightFace non-commercial + Apache 2.0; HyperSwap sin licencia declarada |
 | Formato de pesos | ONNX (`.onnx`) |
+| Tamano del repositorio | 0,7 GB |
+| Pipeline declarado | No disponible |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo: redistribuye artefactos derivados de FaceFusion 3.0.0. `arcface_w600k_r50_int8.onnx` es una ArcFace con backbone ResNet-50 (la nomenclatura `r50` lo indica) entrenada originalmente sobre el dataset Glint360K (600k identidades, de ahí `w600k`), usada aquí como extractor de embeddings para alinear y verificar rostros. `inswapper_128_int8.onnx` es el modelo de swap de InsightFace, que opera a resolución 128; la conversión parte de la variante fp16, se revierte a fp32 y se cuantizan únicamente las convoluciones, dejando la matriz `emap` como último initializer. `hyperswap_1c_256_w8.onnx` es un modelo de swap de FaceFusion Labs a 256 píxeles, cuantizado solo en pesos (convoluciones, deconvoluciones y capas fully connected) con DequantizeLinear antepuesto y activaciones sin cuantizar, con una desviación declarada superior a 51 dB respecto al original.
+El repositorio agrupa cinco ficheros con funciones distintas. `arcface_w600k_r50_int8.onnx` es una red ResNet-50 de extraccion de embeddings faciales, cuantizada estaticamente con ONNX Runtime 1.31.1 en modo QDQ: pesos int8 por canal y activaciones uint8, con calibracion por percentil. `inswapper_128_int8.onnx` deriva del modelo de intercambio facial de InsightFace en fp16; el autor lo revierte a fp32 y cuantiza solo las convoluciones, dejando la matriz emap como initializer final. `hyperswap_1c_256_w8.onnx` es un modelo de intercambio de 256 px entrenado por FaceFusion Labs, cuantizado solo en pesos (convoluciones, deconvoluciones y capas fully connected por canal de salida, con DequantizeLinear previo y activaciones sin cuantizar); el autor reporta una diferencia superior a 51 dB respecto al original. `gfpgan_1.4_w8.onnx` y `gfpgan_1.4_fp16.onnx` son dos variantes del restaurador GFPGAN 1.4 de TencentARC: la primera cuantiza solo pesos de convoluciones y convoluciones moduladas (Mul), con diferencia superior a 53 dB y un pico de memoria en Android unos 900 MB inferior al fp16; la segunda es simplemente una conversion a media precision con entradas y salidas en float32.
 
-La restauración corre a cargo de GFPGAN 1.4, en dos variantes: `gfpgan_1.4_w8.onnx` aplica cuantización solo de pesos en convoluciones y convoluciones moduladas (operación Mul), con desviación superior a 53 dB y un pico de memoria en Android aproximadamente 900 MB inferior a la versión fp16; `gfpgan_1.4_fp16.onnx` es una conversión directa a media precisión con entradas y salidas en float32. El pipeline de conversión se documenta en los scripts `quantize_faceswap.py`, `convert_gfpgan_fp16.py` y `quantize_weights.py` del repositorio de GitHub del proyecto, y la calibración de ArcFace se hizo con ONNX Runtime 1.31.1 en modo estático QDQ.
+No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineamiento como RLHF o DPO, porque los modelos subyacentes fueron entrenados por terceros (InsightFace, FaceFusion Labs, TencentARC) y el autor solo documenta el proceso de conversion y cuantizacion. Los scripts de generacion estan publicados en el repositorio `photo2ai/ai-photo` (`quantize_faceswap.py`, `convert_gfpgan_fp16.py`, `quantize_weights.py`).
 
 ## Capacidades
 
-- Extracción de embeddings faciales con ArcFace ResNet-50 para alineamiento, verificación e identificación de rostros.
-- Intercambio de cara (face swap) a resolución 128 con inswapper y a 256 con HyperSwap.
-- Restauración y mejora de rostros con GFPGAN 1.4 en variante int8 (pesos) y fp16.
-- Inferencia local en dispositivo mediante ONNX Runtime, sin depender de servidores externos.
-- Ejecución en Android con consumo de memoria reducido por la cuantización (ahorro de ~900 MB en GFPGAN int8 frente a fp16).
-- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje, audio o vídeo.
-- No hay capacidades multilingües: los modelos no procesan texto.
+- Extraccion de embeddings faciales para reconocimiento e identificacion (ArcFace R50, pesos w600k).
+- Intercambio de caras en imagenes a 128 px (inswapper) y a 256 px (HyperSwap).
+- Restauracion y mejora de rostros de baja calidad (GFPGAN 1.4, en variante int8 y fp16).
+- Inferencia en dispositivos moviles Android mediante ONNX Runtime, con modelos optimizados para reducir pico de memoria.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues.
+- No dispone de modo thinking, vision general, audio ni funciones de chat.
 
 ## Casos de uso
 
-- Cambio de cara en una app Android de retoque fotográfico: es el caso de uso original; la app descarga estos ONNX en el primer arranque y ejecuta el swap en local, evitando enviar fotos a un servidor.
-- Prototipado de pipelines de face swap en escritorio: cargando `inswapper_128_int8.onnx` junto con `arcface_w600k_r50_int8.onnx` en ONNX Runtime se puede montar un flujo de detección, alineamiento, swap y restauración sin depender de PyTorch.
-- Restauración de fotos antiguas o de baja calidad: `gfpgan_1.4_w8.onnx` recupera detalle facial en retratos degradados con un coste de memoria contenido, adecuado para dispositivos con poca RAM.
-- Despliegue en móviles de gama media: la variante int8 de GFPGAN reduce el pico de memoria en torno a 900 MB respecto a fp16, lo que permite ejecutar la restauración en terminales con 4-6 GB de RAM.
-- Investigación sobre cuantización de modelos de visión: los scripts y las métricas de fidelidad (51 dB y 53 dB) sirven como referencia para evaluar el impacto de la cuantización por canal en tareas de restauración y swap.
-- Benchmarking de ONNX Runtime en Android: permite medir latencia y memoria de un pipeline CNN realista (detección + embedding + swap + restauración) en hardware móvil.
-- Integración en herramientas de edición de vídeo o foto de escritorio con licencia compatible: solo los componentes GFPGAN (Apache 2.0) son aptos para uso comercial; el resto queda restringido a investigación no comercial.
+- Aplicacion movil de retoque fotografico: AI Photo descarga estos ONNX en el primer arranque y los ejecuta en el dispositivo para ofrecer "cambio de cara en alta definicion" sin enviar fotos a un servidor, lo que reduce latencia y coste de infraestructura.
+- Prototipado de pipelines de face swap en local: un desarrollador puede encadenar `inswapper_128_int8.onnx` o `hyperswap_1c_256_w8.onnx` con `arcface_w600k_r50_int8.onnx` para deteccion y alineamiento, y cerrar con `gfpgan_1.4_w8.onnx` para restaurar detalle.
+- Restauracion de fotos antiguas o de baja resolucion: GFPGAN 1.4 en su variante fp16 o w8 recupera rasgos faciales en retratos degradados, util en aplicaciones de escaneo y digitalizacion domestica.
+- Investigacion academica en reconocimiento facial: ArcFace w600k R50 es una referencia habitual para extraer embeddings y evaluar metricas de verificacion en entornos no comerciales.
+- Integracion en apps de edicion con requisitos estrictos de memoria: la variante w8 de GFPGAN reduce el pico de memoria en Android en torno a 900 MB frente al fp16, lo que permite ejecutarla en telefonos de gama media.
+- Pruebas de concepto de cuantizacion ONNX: los scripts publicados sirven como ejemplo reproducible de cuantizacion QDQ estatica y de cuantizacion solo de pesos con DequantizeLinear, aplicable a otros modelos de vision.
+- Demos educativas de etica y consentimiento en sintesis facial: el propio autor restringe el uso a fotos propias o de personas que hayan dado su consentimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente reporta métricas de fidelidad de la cuantización frente al modelo original: más de 51 dB de diferencia para `hyperswap_1c_256_w8.onnx` y más de 53 dB para `gfpgan_1.4_w8.onnx`, además de una reducción de pico de memoria de aproximadamente 900 MB en Android para la variante int8 de GFPGAN. No hay datos de latencia, throughput ni métricas de calidad perceptual (FID, LPIPS, SSIM) publicados.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente aporta metricas de fidelidad de la cuantizacion (diferencia superior a 51 dB para HyperSwap w8 y superior a 53 dB para GFPGAN w8 respecto a los originales), no resultados de MMLU, HumanEval, GSM8K ni metricas de verificacion facial como LFW o IJB-C.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por tamaño de fichero, el pipeline completo ronda los 0,7 GB de pesos, y la variante int8 de GFPGAN reduce el pico de memoria en unos 900 MB frente a fp16 en Android.
-- GPU recomendadas: no especificadas por el autor; al ser modelos ONNX, pueden ejecutarse en CPU, GPU integrada o GPU dedicada compatible con ONNX Runtime (CUDA, DirectML, CoreML, NNAPI).
-- Cabe en GPU de consumo: sí, cualquier GPU con al menos 2-4 GB de memoria libre puede alojar el pipeline completo; también está pensado para ejecutarse en móviles Android vía NNAPI o CPU.
-- Opciones de despliegue: ONNX Runtime (versión de referencia 1.31.1 para la calibración), con soporte de execution providers CUDA, DirectML, CoreML, NNAPI y CPU. No hay integración documentada con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de visión.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explicita; el repositorio esta pensado para ejecucion en CPU/GPU movil mediante ONNX Runtime, no para servidores de gran escala.
+- GPU recomendadas: no disponibles; el destino principal son SoCs Android con aceleracion NNAPI o GPU integrada.
+- Cabe en GPU de consumo: si, los ficheros individuales van de aproximadamente 100 MB a 400 MB, por lo que caben en cualquier GPU consumer con unos pocos GB de VRAM.
+- Opciones de despliegue: ONNX Runtime (version de referencia 1.31.1 para la cuantizacion), con posibles backends de ejecucion en Android; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Resolución | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `Lakes0001/ai-photo-models` (este repo) | Swap + restauración cuantizados | 128 / 256 | ONNX int8/fp16 | Mixta (InsightFace no comercial + Apache 2.0) | Hugging Face, 0 descargas |
-| FaceFusion 3.0.0 (`facefusion/models-3.0.0`) | Swap + restauración originales | 128 / 256 | ONNX fp16/fp32 | Según modelo (InsightFace, Apache 2.0) | Hugging Face |
-| InsightFace (ArcFace + inswapper) | Reconocimiento y swap | 112 / 128 | ONNX, PyTorch | Solo investigación no comercial | GitHub, Hugging Face |
-| GFPGAN 1.4 (TencentARC) | Restauración facial | 512 | PyTorch, ONNX | Apache 2.0 | GitHub, Hugging Face |
+| Modelo | Tipo | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `Lakes0001/ai-photo-models` | Coleccion ONNX cuantizada (face swap + restauracion) | 0,7 GB repo | Mixta: InsightFace no comercial + Apache 2.0 | Hugging Face, 0 descargas |
+| `facefusion/models-3.0.0` | Modelos originales sin cuantizar | Mayor que la version cuantizada | Segun cada modelo original | Hugging Face |
+| InsightFace (ArcFace, inswapper) | Modelos de reconocimiento e intercambio facial | ~174 MB y ~277 MB en fp16 | Solo investigacion no comercial | Repositorio oficial de InsightFace |
+| TencentARC/GFPGAN 1.4 | Restaurador de rostros | ~340 MB | Apache 2.0 | GitHub y Hugging Face |
 
-La diferencia principal frente a los originales es el tamaño y el consumo de memoria: la cuantización int8 reduce el peso de los ficheros y el pico de RAM en detrimento de una fidelidad de 51-53 dB. Frente a alternativas como CodeFormer o RestoreFormer no hay comparación publicada en la información disponible.
+La comparativa con modelos de lenguaje no aplica: este repositorio no contiene ningun LLM y no compite en la categoria de modelos generativos de texto.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: ArcFace e inswapper son de uso exclusivamente no comercial según InsightFace; no pueden usarse en productos comerciales sin licencia aparte.
-- HyperSwap no tiene licencia de modelo declarada en su publicación original; el autor advierte de que debe verificarse antes de usarlo. El código de FaceFusion es OpenRAIL-AS, pero eso no cubre los pesos.
-- Riesgo ético y legal: el propio autor restringe el uso a la propia cara o a personas que hayan dado su consentimiento, y prohíbe la suplantación de identidad y la creación de contenido engañoso. En la UE, el uso de deepfakes está sujeto al Reglamento de IA y a obligaciones de etiquetado.
-- Sesgos: no documentados; los modelos de reconocimiento facial como ArcFace presentan sesgos demográficos conocidos en la literatura, aunque el autor no aporta evaluación al respecto.
-- Alucinación: en restauración facial, GFPGAN puede generar detalles faciales plausibles pero no reales en zonas degradadas, lo que altera la identidad de la persona.
-- Idiomas: no aplica; son modelos de visión sin procesamiento de texto.
-- Compatibilidad de versiones: `inswapper_128_int8.onnx` y `gfpgan_1.4_fp16.onnx` son artefactos heredados para versiones antiguas de la app (1.0.10-1.0.11 y 1.0.11-1.0.12 respectivamente); usarlos en versiones nuevas puede no ser lo previsto.
-- Sin pipeline ni model card estándar de Hugging Face: no hay métricas de evaluación, demos ni garantías de mantenimiento (0 descargas y 0 likes en el momento de la consulta).
-- Dependencia de ONNX Runtime 1.31.1 para reproducir la calibración; otras versiones pueden alterar los resultados de cuantización.
+- Licencia restrictiva: ArcFace e inswapper solo permiten uso no comercial; cualquier despliegue comercial con estos ficheros infringe la licencia de InsightFace.
+- HyperSwap no declara licencia de modelo; el autor recomienda verificar antes de usarlo, aunque el codigo de FaceFusion sea OpenRAIL-AS.
+- Riesgo de uso malintencionado: la propia model card prohibe el intercambio de caras sin consentimiento y el uso para suplantacion o creacion de contenido enganoso.
+- Sesgos: no documentados; al tratarse de modelos de terceros, heredan los sesgos de sus datasets de entrenamiento (no disponibles en esta informacion).
+- Alucinacion: no aplica en el sentido de LLM, pero la restauracion GFPGAN puede inventar detalle facial plausible en zonas degradadas.
+- Limitaciones de resolucion: inswapper trabaja a 128 px e HyperSwap a 256 px, insuficiente para produccion de alta resolucion sin postproceso.
+- Sin soporte de texto ni multilingue: no es un modelo conversacional ni puede usarse para tareas de NLP.
+- Repositorio con 0 descargas y 1 like: trazabilidad y mantenimiento inciertos.
+- Los ficheros `inswapper_128_int8.onnx` y `gfpgan_1.4_fp16.onnx` se conservan solo por compatibilidad con versiones antiguas de la app (1.0.10-1.0.11 y 1.0.11-1.0.12 respectivamente).
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Lakes0001/ai-photo-models
-- Repositorio de la app AI Photo: https://github.com/photo2ai/ai-photo
-- Script de cuantización de face swap: https://github.com/photo2ai/ai-photo/blob/main/scripts/quantize_faceswap.py
-- Script de conversión de GFPGAN a fp16: https://github.com/photo2ai/ai-photo/blob/main/scripts/convert_gfpgan_fp16.py
-- Script de cuantización de pesos: https://github.com/photo2ai/ai-photo/blob/main/scripts/quantize_weights.py
-- Modelos originales de FaceFusion 3.0.0: https://huggingface.co/facefusion/models-3.0.0
+- Modelos originales de FaceFusion: https://huggingface.co/facefusion/models-3.0.0
+- Repositorio AI Photo (app Android): https://github.com/photo2ai/ai-photo
+- Script de cuantizacion de face swap: https://github.com/photo2ai/ai-photo/blob/main/scripts/quantize_faceswap.py
+- Script de conversion GFPGAN fp16: https://github.com/photo2ai/ai-photo/blob/main/scripts/convert_gfpgan_fp16.py
+- Script de cuantizacion de pesos: https://github.com/photo2ai/ai-photo/blob/main/scripts/quantize_weights.py
 - Licencia de InsightFace: https://github.com/deepinsight/insightface#license
 - GFPGAN (TencentARC): https://github.com/TencentARC/GFPGAN

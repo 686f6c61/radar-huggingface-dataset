@@ -5,7 +5,7 @@
   "author": "bigfat",
   "url": "https://huggingface.co/bigfat/gemma-4-big",
   "created_at": "2026-12-01T06:21:36.000Z",
-  "updated_at": "2026-12-10T02:38:43.000Z",
+  "updated_at": "2026-12-11T04:50:13.000Z",
   "license": "zlib",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -18,13 +18,14 @@
     "image-text-to-text",
     "mergekit",
     "merge",
+    "conversational",
     "base_model:google/gemma-4-31B-it",
     "base_model:finetune:google/gemma-4-31B-it",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": 43943141257,
   "parameters_human": "43.94B",
@@ -35,7 +36,7 @@
   "formats": [
     "safetensors"
   ],
-  "is_conversational": false,
+  "is_conversational": true,
   "gated": false,
   "disabled": false,
   "removed": false,

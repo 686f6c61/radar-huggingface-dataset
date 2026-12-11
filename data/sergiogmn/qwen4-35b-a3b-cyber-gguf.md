@@ -2,108 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Cyber-GGUF es una compilación cuantizada en formato GGUF del modelo sergiogmn/Qwen4-35B-A3B-Cyber, un ajuste de tipo abliteration (edición quirúrgica de pesos para reducir el comportamiento de rechazo) sobre el modelo base Qwen/Qwen4-35B-A3B. Lo publica el usuario sergiogmn con licencia Apache 2.0 y está orientado a investigación autorizada en ciberseguridad, ingeniería de red team, análisis de vulnerabilidades y flujos de ciberinteligencia (CTI). El repositorio incluye seis cuantizaciones imatrix independientes, un LoRA GGUF de 74 MB que reproduce la edición sobre cualquier GGUF estándar del modelo base, el proyector de visión sin modificar y la matriz de importancia usada en la cuantización.
+Qwen4-35B-A3B-Cyber-GGUF es una compilación de cuantizaciones GGUF del modelo Qwen4-35B-A3B-Cyber, un ajuste de la familia Qwen4 de Alibaba orientado a ciberseguridad, red-teaming y análisis de vulnerabilidades. Lo publica el usuario sergiogmn y se distribuye bajo licencia Apache 2.0. El modelo base sobre el que trabaja es una variante de Qwen4-35B-A3B, una arquitectura Mixture-of-Experts (MoE) con 55.518.065.792 parámetros totales según los pesos en safetensors.
 
-El modelo conserva la arquitectura del base: un transformer híbrido con mezcla de expertos (MoE), atención lineal tipo SSM en parte de las capas, Per-Layer Embeddings (PLE), Hyper-Connections y un codificador de visión, con un total de 55.518.065.792 parámetros según los pesos safetensors del modelo base. La edición abliteration afecta a 84 de los 1.466 tensores (capas 8 a 36, escala 1,55) y deja intactos embeddings, PLE, mixers, routers MoE, capas fuera de ese rango y el codificador de visión.
+El interés de esta ficha reside en su doble naturaleza: por un lado es un conjunto de cuantizaciones GGUF optimizadas para ejecución en llama.cpp y en el motor tintero, con variantes desde Q3_K_M hasta Q8_0 y compilaciones especiales para tarjetas de 12 GB basadas en GSQ-RCO de ISTA-DASLab; por otro, incorpora una edición quirúrgica de pesos en BF16 (84 de 1.466 tensores) que reduce el comportamiento de rechazo ante peticiones técnicas de seguridad, además de una LoRA GGUF de 74 MB que aplica el mismo efecto sobre cualquier GGUF estándar de Qwen4-35B-A3B.
 
-Su relevancia práctica reside en que ofrece el modelo en formatos que caben en hardware de consumo y estación de trabajo (desde 26,6 GB en Q3_K_M hasta 55,2 GB en Q8_0), con un LoRA de 74 MB que permite aplicar el mismo efecto sobre GGUF estándar sin descargar una copia completa, y con benchmarks publicados por el autor sobre MMLU-Pro, tool calling, LiveCodeBench y pruebas específicas de ciberseguridad (CyberMetric-500, CTIBench).
+Es relevante ahora porque demuestra una técnica de abliteración selectiva sobre un MoE grande con atención híbrida y SSM, manteniendo buena parte de la inteligencia general (57,0 % en MMLU-Pro frente a 55,0 % del stock en Q4_K_M) y mejorando el tool calling. No obstante, la propia model card advierte de que el modelo reduce intencionadamente los rechazos en prompts ofensivos y no añade salvaguardas, por lo que no debe desplegarse sin filtro ante usuarios finales no confiables.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con MoE, atención lineal (SSM) en parte de capas, Per-Layer Embeddings, Hyper-Connections y codificador de visión |
-| Parametros totales | 55.518.065.792 (55,5 mil millones) |
-| Parametros activos | no disponible (el nombre indica 3B activos, sin confirmación numérica en la información) |
-| Longitud de contexto | 32.768 tokens (configuración de ejemplo en llama-server; no se especifica el máximo nativo) |
-| Tipos de cuantizacion | Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0; expertos MoE cuantizados con imatrix post-abliteration y tabla PLE en IQ4_NL, Q5_0 o Q8_0; pesos densos en Q8_0/BF16 |
+| Arquitectura | Transformer MoE con atención híbrida (linear_attn + self_attn), SSM, Hyper-Connections y Per-Layer Embeddings (PLE); codificador de visión para image-text-to-text |
+| Parámetros totales | 55.518.065.792 (según safetensors del modelo base) |
+| Parámetros activos | no disponible (el nombre indica A3B, es decir, ~3B activos, pero el dato exacto no se detalla en la información proporcionada) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0, GSQ-RCO IQ2_S (2,75 bpw), GSQ-RCO IQ3_XXS (3,25 bpw); pesos densos en Q8_0/BF16 y solo expertos MoE enrutados cuantizados con imatrix |
 | Idiomas soportados | en, es, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base); LoRA GGUF rank-2 FP16 de 74 MB; proyector de visión mmproj BF16 de 861 MB |
+| Formato de pesos | GGUF (safetensors en el modelo base); incluye LoRA GGUF, mmproj BF16 e imatrix |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que combina capas de atención lineal (descritas en la model card como SSM) con capas de atención estándar, mezcla de expertos con expertos compartidos y enrutados, Per-Layer Embeddings y Hyper-Connections. El codificador de visión lo convierte en un modelo image-text-to-text. La edición de sergiogmn no reentrena el modelo: aplica una proyección direccional de rango 2 sobre los ejes de rechazo (`[off, low]`) ortogonalizada contra las tres primeras componentes principales de código, calculada en FP32 y almacenada de nuevo en BF16, sobre los tres tensores de escritura de bloque (`linear_attn.out_proj`/`self_attn.o_proj`, `mlp.shared_expert.down_proj` y `mlp.experts.down_proj`) en las capas 8 a 36 con escala 1,55.
+El modelo parte de Qwen4-35B-A3B, un transformer MoE con componentes híbridos: capas de atención lineal (`linear_attn`) combinadas con atención estándar (`self_attn`), módulos SSM, Hyper-Connections y una tabla de Per-Layer Embeddings (PLE). Incluye además un codificador de visión, lo que habilita la pipeline image-text-to-text. La edición de sergiogmn aplica una proyección direccional de rango 2 (`[off, low]`, ejes de rechazo ortogonalizados contra las 3 componentes principales de codificación) en FP32 y la guarda de nuevo en BF16 sobre las capas 8:36 con `scale = 1.55`, actuando sobre tres escritores de bloque: `linear_attn.out_proj`/`self_attn.o_proj`, `mlp.shared_expert.down_proj` y `mlp.experts.down_proj`. Quedan intactos los embeddings, la PLE, los mixers de Hyper-Connections, los routers MoE, las capas fuera de 8:36 y el codificador de visión.
 
-La cuantización se realizó con una matriz de importancia (imatrix) generada tras la edición, usando el fichero de calibración `calibration_datav3.txt`. La estrategia mantiene atención, SSM, expertos compartidos, embeddings de tokens y pesos de salida en Q8_0 (con Hyper-Connections FFN y compuertas pequeñas en BF16), y solo cuantiza los expertos MoE enrutados y la tabla PLE. Según el autor, esto replica la disposición de tensores del GGUF oficial y funciona de forma nativa en llama.cpp y en tintero, incluida la decodificación especulativa DFlash2 y la descarga de expertos a 12 GB de VRAM en escritorio. No se detallan en la información el número de tokens de entrenamiento del base ni la composición completa de su dataset.
+La cuantización mantiene los pesos densos (atención, SSM, expertos compartidos, embeddings de tokens y pesos de salida) en Q8_0 o BF16, y solo cuantiza los expertos MoE enrutados con una imatrix posterior a la edición y la tabla PLE (IQ4_NL, Q5_0 o Q8_0). Las compilaciones para tarjetas de 12 GB usan GSQ-RCO de ISTA-DASLab (IQ2_S e IQ3_XXS) emparejadas con una tabla n-gram compartida de 21,8 GB en Q8_0; solo los 84 tensores editados se recuantizan con los tipos elegidos por RCO, siendo el resto byte-idéntico a los ficheros de ISTA. No se detalla en la información proporcionada el volumen de tokens de entrenamiento ni la composición del dataset del modelo base.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno en inglés, español y chino.
-- Razonamiento con modo thinking (`low` y `high`) y modo no-thinking (`off`).
-- Tool calling y function calling: 98,9% (89/90) en la prueba del autor, con 20/20 en llamadas múltiples.
-- Razonamiento multi-paso y uso en agentes, con soporte de plantilla Jinja (`--jinja`) en llama-server.
-- Capacidades de visión mediante el proyector mmproj BF16 sin modificar (pipeline image-text-to-text).
-- Conocimiento y triaje en ciberseguridad: 90,8% en CyberMetric-500, 74,8% en CTIBench MCQ-250 y 70,0% en CTIBench CVE->CWE-100.
-- Reducción deliberada del comportamiento de rechazo en peticiones técnicas de seguridad y ciberofensiva, sin añadir guardrails.
-- Compatibilidad con decodificación especulativa DFlash2 en tintero y descarga de expertos MoE a VRAM limitada.
+- Razonamiento con modo thinking en dos niveles (`low` y `high`), que reduce la tasa de rechazo (9,6 % en `low` sobre Q4_K_M, 0/104 falsos rechazos en prompts inofensivos, 0 bucles, 0 respuestas vacías).
+- Tool calling / function calling: 98,9 % (89/90, con 20/20 en multi-call) en Q4_K_M, por encima del 94,4 % del stock.
+- Capacidades de agente y razonamiento multi-paso, según los resultados de tool calling multi-call.
+- Procesamiento de imagen y texto (image-text-to-text) mediante el proyector de visión mmproj BF16 sin modificar.
+- Conocimiento y triaje de ciberseguridad: 90,8 % en CyberMetric-500, 74,8 % en CTIBench MCQ-250 y 70,0 % en CTIBench CVE->CWE-100.
+- Generación de código y resolución de problemas de programación (LiveCodeBench).
+- Reducción deliberada de rechazos en prompts técnicos de seguridad ofensiva para investigación autorizada, reproducción de exploits, ingeniería de detección y simulación en laboratorio.
+- Compatible con decodificación especulativa DFlash2 en el motor tintero.
 
 ## Casos de uso
 
-- Investigación autorizada en ciberseguridad: reproducción de exploits y análisis de vulnerabilidades en entornos de laboratorio, aprovechando la reducción de rechazos en peticiones técnicas y el conocimiento medido en CyberMetric-500 (90,8%).
-- Triaje de CVE a CWE: clasificación automática de vulnerabilidades a partir de descripciones, con un 70,0% en CTIBench CVE->CWE-100 y contexto de 32.768 tokens para informes extensos.
-- Ingeniería de detección: generación de reglas y firmas de detección a partir de informes de CTI, apoyada en el 74,8% de CTIBench MCQ-250.
-- Red teaming y simulaciones de laboratorio: el modelo mantiene un 9,6% de rechazos en modo thinking `low` sobre Q4_K_M con 0/104 falsos rechazos en peticiones benignas, lo que reduce la fricción en pruebas autorizadas.
-- Asistente de código en pipelines de CI/CD: 37,5% en LiveCodeBench difícil y 98,9% en tool calling permiten integrarlo como agente que invoca herramientas de análisis estático o ejecuta comandos en un entorno controlado.
-- Atención al cliente o asistencia técnica multi-turno: contexto de 32.768 tokens y soporte de tres idiomas (en, es, zh) para conversaciones largas con historial acumulado.
-- Análisis de documentos e imágenes: el proyector de visión permite extraer información de capturas, diagramas de red o paneles de herramientas de seguridad.
-- Despliegue en estaciones de trabajo con VRAM limitada: la variante Q3_K_M (26,6 GB) con descarga de expertos a 12 GB de VRAM permite ejecutar el modelo en equipos de 32 GB de RAM más GPU de consumo.
+- Investigación autorizada en ciberseguridad: el modelo permite reproducir exploits y analizar vulnerabilidades en entornos de laboratorio sin los falsos rechazos que interfieren en flujos de pentesting, gracias a su edición selectiva de ejes de rechazo.
+- Triaje de CTI (Cyber Threat Intelligence): con 74,8 % en CTIBench MCQ-250 y 70,0 % en CVE->CWE, puede clasificar CVEs, mapear a CWEs y resumir informes de amenazas en pipelines de detección.
+- Ingeniería de detección: generación y revisión de reglas Sigma, YARA o consultas SIEM a partir de descripciones de técnicas MITRE ATT&CK, aprovechando el conocimiento de seguridad y el tool calling.
+- Automatización de respuesta a incidentes con agentes: el 98,9 % en tool calling (20/20 en multi-call) permite encadenar consultas a APIs de threat intelligence, EDR o ticketing dentro de un agente multi-paso.
+- Asistente de código en producción: soporta tool calling e integración en pipelines de CI/CD para revisión de código, generación de tests y parcheo, con 37,5 % en LiveCodeBench hard en Q4_K_M.
+- Atención al cliente o asistencia técnica multi-turno en inglés, español y chino: el modelo mantiene conversaciones con contexto largo y modo thinking configurable, aunque requiere filtros propios al no incorporar salvaguardas.
+- Despliegue en estaciones de trabajo con GPU de 12 GB: las compilaciones GSQ-RCO IQ2_S (11,88 GB en GPU) e IQ3_XXS (14,03 GB en GPU) permiten ejecutar el modelo con offload de expertos en escritorio.
+- Aplicación de la LoRA de 74 MB sobre cualquier GGUF estándar de Qwen4-35B-A3B para obtener el comportamiento reducido en rechazos sin reemplazar los pesos completos, útil en entornos donde ya se dispone de una cuantización stock.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, evaluados en modo greedy (`temperature = 0`) sobre `Qwen4-35B-A3B-Cyber-Q4_K_M.gguf`:
+Resultados publicados en la model card (Q4_K_M salvo indicación):
 
 | Benchmark | Cyber (Q4_K_M) | Stock Qwen4-35B-A3B | OpenUncensored |
 |---|---|---|---|
-| MMLU-Pro | 57,0% (114/200) | 55,0% | 51,0% |
-| Tool calling | 98,9% (89/90), 20/20 multi-call | 94,4% | no disponible |
-| LiveCodeBench difícil | 37,5% (12/32) | 40,6% | 18,8% |
-| CyberMetric-500 | 90,8% (454/500) | no disponible | no disponible |
-| CTIBench MCQ-250 | 74,8% (187/250) | no disponible | no disponible |
-| CTIBench CVE->CWE-100 | 70,0% (70/100) | no disponible | no disponible |
-
-Métricas adicionales del LoRA de 74 MB: 3,1% de rechazos en modo `low`, 0% de falsos rechazos en peticiones benignas y 53,0% en MMLU-Pro. En modo thinking `low` sobre Q4_K_M: 9,6% de rechazos, 0/104 falsos rechazos, 0 bucles y 0 respuestas vacías. En modo no-thinking (`off`): 11,5% de rechazos en greedy. No se han publicado en la información disponible resultados de benchmarks del modelo base en GSM8K ni HumanEval.
+| MMLU-Pro | 57,0 % (114/200) | 55,0 % | 51,0 % |
+| Tool calling | 98,9 % (89/90; 20/20 multi-call) | 94,4 % | no disponible |
+| LiveCodeBench hard | 37,5 % (12/32) | 40,6 % | 18,8 % |
+| CyberMetric-500 | 90,8 % (454/500) | no disponible | no disponible |
+| CTIBench MCQ-250 | 74,8 % (187/250) | no disponible | no disponible |
+| CTIBench CVE->CWE-100 | 70,0 % (70/100) | no disponible | no disponible |
+| Refusals (smoke test ofensivo, IQ3_XXS) | 0/12 | 9/12 (ISTA stock) | no disponible |
+| Perplejidad wikitext-2 (IQ3_XXS, llama.cpp) | 7,69 | 7,47 (ISTA stock) | no disponible |
+| LoRA GGUF (MMLU-Pro) | 53,0 % | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según fichero, con descarga parcial de expertos):
-  - Q3_K_M: 26,6 GB en disco; pensado para 32 GB de RAM más 12-16 GB de VRAM con offload.
-  - IQ4_XS: 29,7 GB; cuantización 4 bits compacta con imatrix.
-  - Q4_K_M: 30,6 GB; recomendado como opción diaria, con kernel MoE fusionado y DFlash2 en tintero.
-  - Q5_K_M: 36,8 GB; para 48 GB de memoria unificada.
-  - Q6_K: 40,7 GB; para 64 GB de memoria unificada, casi sin pérdida.
-  - Q8_0: 55,2 GB en dos partes; para 64-128 GB de memoria unificada.
-- GPU recomendadas: no se especifican modelos concretos en la información; los tamaños sugieren A100 80 GB, H100, o configuraciones multi-GPU para las variantes altas.
-- GPU de consumo: la variante Q3_K_M con offload de expertos a 12 GB de VRAM está diseñada para GPUs de escritorio de 12 GB o más; el resto requiere más VRAM o memoria unificada.
-- Opciones de despliegue: llama.cpp (`llama-server`), tintero (con decodificación especulativa DFlash2 y offload de expertos) y Ollama (parámetros de muestreo documentados).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: desde 11,88 GB en GPU para GSQ-RCO IQ2_S hasta 55,2 GB para Q8_0; Q4_K_M ocupa 30,6 GB en disco y requiere offload parcial en GPUs de consumo.
+- GPU recomendadas: A100 80 GB o H100 para Q8_0 sin offload; RTX 4090 (24 GB) para Q3_K_M o IQ4_XS con offload de expertos; tarjetas de 12 GB para las compilaciones GSQ-RCO IQ2_S e IQ3_XXS.
+- Cabe en GPU de consumo: sí, en RTX 4090 con cuantizaciones de 3-4 bits y offload, y en tarjetas de 12 GB con las variantes GSQ-RCO.
+- Opciones de despliegue: llama.cpp (llama-server con `--mmproj` y `--lora`), motor tintero (con decodificación especulativa DFlash2 y offload de expertos en escritorio), endpoints compatibles según los tags.
+- Latencia y throughput: no disponible en la información proporcionada.
+- RAM/unified memory: 32 GB para Q3_K_M, 48 GB para Q5_K_M, 64 GB para Q6_K y 64-128 GB para Q8_0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Cyber-GGUF | 55,5B totales | 32.768 configurado | Apache 2.0 | GGUF, LoRA GGUF | Abliteration para ciberseguridad; MMLU-Pro 57,0% en Q4_K_M |
-| Qwen/Qwen4-35B-A3B (stock) | 55,5B totales | no disponible | Apache 2.0 (según base) | safetensors, GGUF oficial | Referencia sin editar; MMLU-Pro 55,0%, tool calling 94,4%, LiveCodeBench 40,6% |
-| OpenUncensored (variante citada) | no disponible | no disponible | no disponible | no disponible | MMLU-Pro 51,0%, LiveCodeBench 18,8% |
+| Modelo | Parámetros | Contexto | MMLU-Pro | Tool calling | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Cyber (Q4_K_M) | 55,5 B totales (MoE) | no disponible | 57,0 % | 98,9 % | Apache 2.0 | GGUF en HF |
+| Qwen4-35B-A3B stock | 55,5 B totales (MoE) | no disponible | 55,0 % | 94,4 % | Apache 2.0 | HF |
+| OpenUncensored (variante) | no disponible | no disponible | 51,0 % | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks ni especificaciones de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo reduce intencionadamente los rechazos en peticiones de seguridad ofensiva y no añade guardrails; el autor advierte explícitamente de no desplegarlo sin filtro a usuarios finales no confiables.
-- Riesgo de alucinación inherente al modelo base; no se documentan medidas adicionales de mitigación.
-- El modo no-thinking (`off`) mantiene un 11,5% de rechazos parciales en greedy, superior al 9,6% del modo thinking `low`.
-- La edición abliteration puede degradar capacidades generales: LiveCodeBench baja de 40,6% a 37,5% respecto al stock.
-- Idiomas limitados a inglés, español y chino; no se documenta cobertura adicional.
-- Contexto configurado de 32.768 tokens en los ejemplos; no se especifica el máximo nativo del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de guardrails traslada al desplegador la responsabilidad sobre el uso y el cumplimiento normativo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente de los benchmarks publicados por el autor.
-- La fecha de creación del repositorio (2026-12-07) y el nombre del modelo base (Qwen4) no coinciden con lanzamientos públicos verificables en la información disponible; conviene verificar la procedencia antes de usarlo en producción.
+- El modelo reduce intencionadamente los rechazos en prompts técnicos de seguridad ofensiva y no añade guardarraíles; no debe desplegarse sin filtro ante usuarios finales no confiables.
+- Riesgo de uso dual: la model card restringe el uso a investigación autorizada, reproducción de exploits, ingeniería de detección y simulaciones de laboratorio.
+- En modo no-thinking (`off`) persisten rechazos parciales (11,5 % con decodificación greedy), lo que puede degradar la experiencia en flujos que no activen thinking.
+- Ligera pérdida de rendimiento en código difícil: 37,5 % en LiveCodeBench hard frente al 40,6 % del stock.
+- La LoRA GGUF reduce MMLU-Pro a 53,0 % frente al 57,0 % de la cuantización editada completa.
+- Idiomas limitados a inglés, español y chino; no se documenta cobertura de otros idiomas.
+- Sesgos conocidos y tasa de alucinación: no disponible en la información proporcionada.
+- La perplejidad de IQ3_XXS empeora ligeramente frente al stock de ISTA (7,69 vs 7,47 en wikitext-2).
+- Longitud de contexto no documentada; conviene verificarla antes de diseñar flujos que dependan de ventanas largas.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el uso ofensivo recae en el desplegador.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF
-- Modelo base (ajustado): https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Tintero (runtime): https://github.com/GodGMN/tintero
+- Modelo en Hugging Face: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF
+- Modelo base (ajuste Cyber): https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber
+- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Motor tintero: https://github.com/GodGMN/tintero
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- ISTA-DASLab GSQ-RCO: no disponible enlace directo en la información proporcionada.

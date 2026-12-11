@@ -2,96 +2,94 @@
 
 ## Resumen
 
-SDForcer es un conjunto de modelos de generación 3D a partir de una sola imagen, publicado por el desarrollador independiente Voxoul bajo licencia MIT. El repositorio agrupa un VAE de forma propio (`SDForcerShapeEncoder` y `SDForcerShapeDecoder`) y un pipeline completo de imagen a 3D denominado Pixal3D-SDForcer (`Pixal3DSDForcerImageTo3DPipeline`), que reconstruye geometría y textura de objetos a partir de una fotografía de entrada.
+SDForcer es un conjunto de modelos para reconstruccion y generacion de geometria y textura 3D a partir de imagenes, publicado por el usuario Voxoul en Hugging Face. No es un modelo de lenguaje: se trata de un sistema de image-to-3D compuesto por un VAE de forma (SDForcer shape VAE) y un pipeline completo denominado Pixal3DSDForcerImageTo3DPipeline, que encadena varias etapas de flow matching sobre latentes de forma y textura.
 
-Técnicamente se apoya en una arquitectura de flow matching con transformers de difusión (DiT) de aproximadamente 1.300 millones de parámetros en bf16 para cada etapa (estructura dispersa, forma a 512/1024/1536 y textura), combinada con codificadores y decodificadores convolucionales 3D y condicionamiento visual mediante DINOv3 ViT-L/16 multicapa. El modelo reutiliza componentes de Pixal3D y TRELLIS.2 y entrena las etapas de forma y textura sobre latentes propios de SDForcer.
+El repositorio (25,5 GB) contiene los pesos en formato safetensors junto con ficheros JSON que describen la clase y los argumentos de cada componente, un `pipeline.json` que define el grafo de etapas, samplers y normalizacion de latentes, y un `MANIFEST.sha256` para verificar la integridad. Los modelos base de las etapas de estructura y decodificacion de textura provienen de Pixal3D, mientras que las etapas de shape flow y texture flow se han entrenado sobre latentes propios de SDForcer.
 
-Su relevancia radica en que ofrece un pipeline de imagen a 3D con textura y materiales empaquetado de forma reproducible (manifiesto de checksums, `pipeline.json` con todas las etapas y samplers) y con código de inferencia abierto (CLI, app Gradio y nodos de ComfyUI). No es un modelo de lenguaje: no genera texto ni código, sino mallas 3D texturizadas.
+Es relevante para desarrolladores que trabajan en generacion 3D, reconstruccion de activos y pipelines de contenido grafico, ya que ofrece un flujo completo (imagen a malla con textura) con soporte para inferencia por linea de comandos, interfaz Gradio y nodos de ComfyUI, aunque depende de varios modelos auxiliares con licencias restrictivas para uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Flow matching con DiT (difusión transformer) para estructura, forma y textura; VAE convolucional 3D propio para forma; codificadores/decodificadores 3D para textura |
-| Parámetros totales | Aproximadamente 1,3B por cada DiT de etapa (varias etapas); VAE y decodificadores adicionales de tamaño no disponible |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo imagen a 3D, no de texto) |
-| Tipos de cuantización | Pesos en bf16 (DiT) y fp16 (decodificadores y VAE); no se documentan cuantizaciones adicionales |
-| Idiomas soportados | No disponible (no es un modelo lingüístico) |
-| Licencia | MIT para los modelos del repo; componentes de terceros con licencias propias (algunas no comerciales o solo investigación) |
-| Formato de pesos | safetensors (pesos) + JSON (clase y argumentos por modelo) |
+| Arquitectura | Pipeline de flow matching sobre latentes (DiT de aproximadamente 1,3B por etapa) con VAE de forma y textura; no es un LLM |
+| Parametros totales | No disponible (repo de 25,5 GB con multiples modelos; cada DiT se identifica como 1_3B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no aplica; la condicion es una imagen) |
+| Tipos de cuantizacion | Pesos en bf16 y fp16 segun el componente; no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponible (modelo de vision/3D, sin interfaz de texto) |
+| Licencia | MIT para los modelos del repo; componentes de terceros con licencias propias (algunas no comerciales) |
+| Formato de pesos | safetensors (con JSON de configuracion por modelo) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline se organiza en etapas encadenadas: un flujo de estructura dispersa (`ss_flow_img_dit_1_3B_64_bf16`) con su decodificador de estructura (`ss_dec_conv3d_16l8_fp16`), un flujo de forma a resolución 512 y otro a 1024/1536 (`slat_flow_img2shape_pixal3d_sdforcer_dit_1_3B_*`), un decodificador y codificador de forma propios (`SDForcerShapeDecoder`/`SDForcerShapeEncoder`, f16c32) y un flujo de textura con observaciones (`slat_flow_imgshape2tex_pixal3d_sdforcer_dit_1_3B_1024_bf16`) junto con codificador y decodificador de textura. Las etapas de forma y textura se entrenaron sobre latentes de SDForcer, mientras que la estructura y algunos decodificadores provienen de Pixal3D y TRELLIS.2.
+SDForcer combina un VAE de forma (encoder y decoder `SDForcerShapeEncoder` / `SDForcerShapeDecoder`) con varias etapas de flow matching basadas en DiT de aproximadamente 1,3B parametros. El pipeline encadena: un flow de estructura dispersa (`ss_flow_img_dit_1_3B_64_bf16`) con su decoder (`ss_dec_conv3d_16l8_fp16`), dos etapas de shape flow a resoluciones 512 y 1024/1536 entrenadas sobre latentes de SDForcer, y una etapa de texture flow con observaciones. La condicion de imagen se realiza mediante DINOv3 ViT-L/16 multicapa, y se emplean modelos auxiliares para eliminacion de fondo (RMBG-2.0), estimacion de campo de vision (MoGe-2), upsampling de caracteristicas (NAF) y deteccion de caras para vistas de cabeza.
 
-El condicionamiento de imagen usa DINOv3 ViT-L/16 multicapa, con un mecanismo de visibilidad en cascada en la etapa de 512. El pipeline incorpora modelos auxiliares para tareas concretas: eliminación de fondo (RMBG-2.0), estimación de campo de visión (MoGE-2), detección de caras (incluida anime) y un modelo de materiales basado en Qwen-Image-2.1 con adaptador SUPRA-Tex. No se detalla en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO (no aplicables en este dominio).
+Las etapas de shape flow y texture flow se entrenaron especificamente sobre latentes de SDForcer, mientras que las etapas de estructura y el decoder de textura provienen de Pixal3D y el encoder de textura de TRELLIS.2. La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO; esa informacion no esta disponible.
 
 ## Capacidades
 
-- Reconstrucción 3D de objetos a partir de una única imagen, con geometría y textura.
-- Generación de forma en varias resoluciones (512, 1024 y 1536).
-- Texturización con observaciones de imagen y estimación de materiales.
-- Etapa de estructura dispersa previa al modelado de forma.
-- Codificación y decodificación de forma propias (reconstrucción vía `example_recon.py`).
-- Eliminación automática de fondo y estimación de campo de visión como preprocesado.
-- Detección de caras, incluida estilización anime, para vistas de cabeza.
-- Integración en flujos de trabajo: CLI, app Gradio y nodos de ComfyUI.
-- No soporta tool calling, agentes ni generación de texto; no es multilingüe en sentido lingüístico.
+- Generacion de mallas 3D con textura a partir de una imagen de entrada (image-to-3D).
+- Reconstruccion de forma mediante el encoder y decoder de forma (`example_recon.py`).
+- Generacion de textura condicionada por observaciones de imagen, con opcion de ejecutar sin observaciones (`--no_observation`).
+- Soporte de multiples resoluciones de shape flow (512 y 1024/1536).
+- Deteccion de caras para vistas de cabeza, incluyendo caras anime y realistas.
+- Estimacion automatica de campo de vision y eliminacion de fondo como pasos de preprocesado.
+- Integracion con Gradio y ComfyUI ademas de la linea de comandos.
+- No dispone de capacidades de texto, razonamiento, codigo, tool calling ni agentes.
 
 ## Casos de uso
 
-- Prototipado de assets 3D para videojuegos: a partir de un concepto 2D se obtiene una malla texturizada que sirve como base para retopología y ajuste manual, gracias a las etapas de forma a 1024/1536.
-- Escaneo y digitalización de productos: una foto de catálogo se convierte en modelo 3D con textura para visores web o configuradores, usando el flujo de textura con observaciones.
-- Realidad aumentada y comercio electrónico: generación de modelos 3D ligeros para previsualización de productos en el móvil, con eliminación de fondo automática como preprocesado.
-- Reconstrucción de cabezas y avatares: la detección de caras (realistas y anime) permite encuadrar y procesar retratos para crear avatares 3D.
-- Creación de contenido para impresión 3D: obtención de geometría a partir de una imagen de referencia, revisando después la malla con el codificador/decodificador de forma.
-- Investigación en generación 3D: el pipeline reproducible con `pipeline.json`, checksums y latentes propios facilita experimentos de ablación sobre forma y textura.
-- Integración en pipelines de artistas técnicos: los nodos de ComfyUI permiten encadenar SDForcer con otros modelos dentro de un flujo de producción.
+- Prototipado de activos 3D para videojuegos: a partir de un concepto 2D se obtiene una malla texturizada que sirve como base para retopologia y ajuste manual, reduciendo el tiempo inicial de modelado.
+- Reconstruccion de objetos para comercio electronico: generar modelos 3D de productos a partir de fotografias para visores web o configuradores, usando el pipeline completo con eliminacion de fondo automatica.
+- Creacion de contenido para realidad aumentada: producir mallas ligeras texturizadas que se integren en escenas AR, aprovechando las etapas de shape flow a 512 para activos de menor detalle.
+- Generacion de avatares y cabezas: la deteccion de caras auxiliar permite procesar vistas de cabeza, util para prototipos de avatares en entornos de investigacion.
+- Investigacion en generacion 3D: el repositorio expone cada etapa por separado con configuracion JSON, lo que facilita experimentar con samplers, normalizacion de latentes y condicionamiento.
+- Automatizacion de pipelines de contenido en ComfyUI: los nodos permiten encadenar SDForcer con otros modelos de imagen dentro de flujos de trabajo existentes.
+- Reconstruccion a partir de imagenes existentes: el encoder de forma permite convertir mallas o vistas en latentes para tareas de analisis o edicion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 64,4 GB, por lo que se necesita espacio en disco suficiente para los pesos y los modelos de terceros (DINOv3, RMBG-2.0, MoGE-2, Qwen-Image-2.1, SUPRA-Tex, NAF).
-- VRAM estimada: no disponible en la información proporcionada; los DiT de 1,3B en bf16 y los modelos auxiliares (incluido Qwen-Image-2.1 para materiales) sugieren requisitos elevados, pero no se confirma cifra.
-- GPU recomendadas: no disponible; por el tamaño de los componentes, se espera el uso de GPU de datacenter (A100/H100) o consumer de gama alta, sin dato oficial.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: código propio con CLI, app Gradio y nodos de ComfyUI; descarga vía `hf download`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo completo ocupa 25,5 GB y cada DiT es de aproximadamente 1,3B parametros en bf16, por lo que se requiere una GPU con memoria considerable para cargar varias etapas.
+- GPU recomendadas: no disponible en la documentacion; por tamano de los componentes se orienta a GPU de datacenter (A100, H100) o GPUs de gama alta con suficiente VRAM.
+- Cabe en GPU de consumo: no confirmado; probablemente solo en modelos con 24 GB o mas y ejecutando etapas de forma secuencial.
+- Opciones de despliegue: linea de comandos del repositorio de GitHub, aplicacion Gradio y nodos de ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SDForcer | Imagen a 3D (flow matching DiT + VAE propio) | ~1,3B por DiT de etapa | No aplica | MIT (con componentes de terceros restringidos) | Hugging Face + GitHub |
-| Pixal3D | Imagen a 3D (origen de varias etapas) | No disponible | No aplica | No disponible | Referenciado en el repo |
-| TRELLIS.2 | Imagen a 3D (origen del codificador de textura) | No disponible | No aplica | No disponible | Referenciado en el repo |
+| SDForcer | Image-to-3D (flow matching + VAE) | DiT ~1,3B por etapa | Imagen | MIT (repo); terceros restringidos | Hugging Face + GitHub |
+| Pixal3D | Image-to-3D (base de varias etapas) | No disponible | Imagen | Segun licencia original (en `licenses/`) | Referenciado como origen |
+| TRELLIS.2 | Image-to-3D (encoder de textura) | No disponible | Imagen | No disponible | Referenciado como origen |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, código ni mantiene conversaciones; cualquier uso en ese sentido no es válido.
-- Depende de modelos de terceros con licencias restrictivas: RMBG-2.0 es CC BY-NC 4.0 (no comercial), y Qwen-Image-2.1 y el adaptador SUPRA-Tex son solo para investigación; esto limita el uso comercial del pipeline completo salvo que se sustituyan o se ejecute con `--no_observation`.
-- DINOv3 y RMBG-2.0 son modelos con acceso restringido (gated): requieren aceptar la licencia y autenticarse en Hugging Face.
-- La calidad de la reconstrucción depende de la imagen de entrada; no se documentan métricas de fidelidad ni tasas de error.
-- Riesgo de geometrías o texturas incorrectas en objetos oclusionados o con iluminación atípica, inherente a la reconstrucción desde una sola vista.
-- No se documentan sesgos ni evaluaciones de robustez.
-- El repositorio no incluye los modelos de terceros; hay que descargarlos por separado siguiendo las rutas de `pipeline.json`.
-- No se especifican requisitos mínimos de hardware ni tiempos de inferencia, lo que dificulta planificar despliegues en producción.
+- Licencias de terceros restrictivas: RMBG-2.0 es CC BY-NC 4.0 (no comercial), y Qwen-Image-2.1 y el adaptador SUPRA-Tex son solo para investigacion; el uso comercial del pipeline completo queda condicionado.
+- Los modelos DINOv3 y RMBG-2.0 estan sujetos a acceso restringido (gated) y requieren aceptar la licencia y autenticarse en Hugging Face.
+- Dependencia de multiples modelos auxiliares que no se incluyen en el repositorio, lo que complica el despliegue reproducible.
+- No hay informacion sobre sesgos, tasa de alucinacion geometrica ni calidad de reconstruccion en la documentacion disponible.
+- El modelo no procesa texto ni idiomas; cualquier expectativa de uso como LLM es inadecuada.
+- Sin benchmarks publicados, no es posible validar su calidad frente a alternativas de forma objetiva.
+- El pipeline tiene varias etapas encadenadas, por lo que errores en el preprocesado (fondo, campo de vision) pueden propagarse al resultado final.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Voxoul/SDForcer
-- Código de inferencia (CLI, Gradio, ComfyUI): https://github.com/Voxoul/SDForcer
+- Hugging Face: https://huggingface.co/Voxoul/SDForcer
+- Repositorio de inferencia: https://github.com/Voxoul/SDForcer
+- Paper: https://arxiv.org/abs/2612.12775
 - DINOv3 ViT-L/16: https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m
-- NAF (código): https://github.com/valeoai/NAF
+- NAF (codigo): https://github.com/valeoai/NAF
 - NAF (pesos): https://github.com/valeoai/NAF/releases/download/model/naf_release.pth
 - RMBG-2.0: https://huggingface.co/briaai/RMBG-2.0
-- MoGE-2 ViT-L: https://huggingface.co/Ruicheng/moge-2-vitl
+- MoGe-2: https://huggingface.co/Ruicheng/moge-2-vitl
 - Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
-- SUPRA-Tex (adaptador de material): https://huggingface.co/supra3d/supra-tex/tree/main/material
-- Detección de caras anime: https://huggingface.co/deepghs/anime_face_detection/tree/main/face_detect_v1.4_s
+- SUPRA-Tex (material): https://huggingface.co/supra3d/supra-tex/tree/main/material
+- Deteccion de caras anime: https://huggingface.co/deepghs/anime_face_detection/tree/main/face_detect_v1.4_s

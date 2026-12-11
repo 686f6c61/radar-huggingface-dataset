@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "zils-ai (Zils) - Hugging Face",
-      "url": "https://huggingface.co/zils-ai/models",
-      "snippet": "Org profile for Zils on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "Charlie320 (Charlie) - Hugging Face",
-      "url": "https://huggingface.co/Charlie320/models",
-      "snippet": "User profile of Charlie on Hugging Face Recent Activity updated a datasetabout 15 hours ago Charlie320/adv published a datasetabout 15 hours ago Charlie320/adv View all activity"
-    }
-  ]
+  "sources": []
 }

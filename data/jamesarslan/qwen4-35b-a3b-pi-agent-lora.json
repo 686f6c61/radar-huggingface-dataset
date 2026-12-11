@@ -40,9 +40,9 @@
     "model-index",
     "region:us"
   ],
-  "likes": 17,
-  "downloads_30d": 7460,
-  "trending_score": 16,
+  "likes": 20,
+  "downloads_30d": 9275,
+  "trending_score": 18,
   "parameters": 22179840,
   "parameters_human": "22.2M",
   "storage_bytes": 2098564868,
@@ -63,52 +63,58 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Standalone Merged 2-Shard 4-Bit GGUF Certification (v3.0, ZERO runtime --lora)",
-      "dataset": "3,123 Official Held-Out Public Tasks (BFCL v3 All 7 Splits + Full IFEval-541 + 762 Guardrails)",
-      "metric": "BFCL v3 All 7 Splits (1,820 · Standalone UD-IQ4_XS)",
-      "value": 88.63
+      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
+      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
+      "metric": "Live Pi 1.8.0 Multi-Language SWE 3-Seed Avg (N=60, Thinking Med)",
+      "value": 88.33
     },
     {
-      "task": "Standalone Merged 2-Shard 4-Bit GGUF Certification (v3.0, ZERO runtime --lora)",
-      "dataset": "3,123 Official Held-Out Public Tasks (BFCL v3 All 7 Splits + Full IFEval-541 + 762 Guardrails)",
-      "metric": "BFCL v3 + Full IFEval-541 Combined (2,361 · Standalone UD-IQ4_XS)",
-      "value": 86.36
-    },
-    {
-      "task": "Standalone Merged 2-Shard 4-Bit GGUF Certification (v3.0, ZERO runtime --lora)",
-      "dataset": "3,123 Official Held-Out Public Tasks (BFCL v3 All 7 Splits + Full IFEval-541 + 762 Guardrails)",
-      "metric": "Full IFEval-541 Prompt-Strict (541 · Standalone UD-IQ4_XS)",
-      "value": 78.74
-    },
-    {
-      "task": "Standalone Merged 2-Shard 4-Bit GGUF Certification (v3.0, ZERO runtime --lora)",
-      "dataset": "3,123 Official Held-Out Public Tasks (BFCL v3 All 7 Splits + Full IFEval-541 + 762 Guardrails)",
-      "metric": "HumanEval+ (164 · Standalone UD-IQ4_XS)",
-      "value": 88.41
-    },
-    {
-      "task": "Standalone Merged 2-Shard 4-Bit GGUF Certification (v3.0, ZERO runtime --lora)",
-      "dataset": "3,123 Official Held-Out Public Tasks (BFCL v3 All 7 Splits + Full IFEval-541 + 762 Guardrails)",
-      "metric": "Grand Total All 3,123 Official Public Tasks (Standalone UD-IQ4_XS)",
-      "value": 84.12
-    },
-    {
-      "task": "Standalone Merged 2-Shard 4-Bit GGUF Certification (v3.0, ZERO runtime --lora)",
-      "dataset": "3,123 Official Held-Out Public Tasks (BFCL v3 All 7 Splits + Full IFEval-541 + 762 Guardrails)",
-      "metric": "Real-Tensor BF16 Merge Weight Shift (310 Tensors)",
-      "value": 78.92
-    },
-    {
-      "task": "Standalone Merged 2-Shard 4-Bit GGUF Certification (v3.0, ZERO runtime --lora)",
-      "dataset": "3,123 Official Held-Out Public Tasks (BFCL v3 All 7 Splits + Full IFEval-541 + 762 Guardrails)",
-      "metric": "8,192-Position BFCL Tools KL Signal-to-Noise Ratio (Q8_0 vs IQ4_XS)",
-      "value": 10.76
-    },
-    {
-      "task": "Standalone Merged 2-Shard 4-Bit GGUF Certification (v3.0, ZERO runtime --lora)",
-      "dataset": "3,123 Official Held-Out Public Tasks (BFCL v3 All 7 Splits + Full IFEval-541 + 762 Guardrails)",
-      "metric": "Live Pi 1.8.0 Deep Multi-File SWE (8 Hardest Repos, Thinking Med)",
+      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
+      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
+      "metric": "Live Pi 1.8.0 Peak Pass Rate (All 20 Polyglot Repos, Seed 42)",
       "value": 100
+    },
+    {
+      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
+      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
+      "metric": "BFCL v3 All 7 Splits (1,820 · UD-IQ4_XS + v4.0 LoRA)",
+      "value": 87.97
+    },
+    {
+      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
+      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
+      "metric": "BFCL v3 + Full IFEval-541 Combined (2,361 · UD-IQ4_XS + v4.0 LoRA)",
+      "value": 85.77
+    },
+    {
+      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
+      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
+      "metric": "Full IFEval-541 Prompt-Strict (541 · UD-IQ4_XS + v4.0 LoRA)",
+      "value": 78.37
+    },
+    {
+      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
+      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
+      "metric": "HumanEval+ (164 · UD-IQ4_XS + v4.0 LoRA)",
+      "value": 89.02
+    },
+    {
+      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
+      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
+      "metric": "MATH-500 (200 · UD-IQ4_XS + v4.0 LoRA)",
+      "value": 79
+    },
+    {
+      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
+      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
+      "metric": "Grand Total All 3,123 Official Public Tasks (UD-IQ4_XS + v4.0 LoRA)",
+      "value": 83.8
+    },
+    {
+      "task": "Pi-Agent v4.0 Certified Evaluation (310-Tensor SDPO + EGCA + Dual-Anchor KL LoRA)",
+      "dataset": "3-Seed Live Pi 1.8.0 (60 Runs) + 3,123 Official Held-Out Public Tasks (BFCL v3 + IFEval-541 + 762 Guardrails)",
+      "metric": "8,192-Position BFCL Tools Perplexity (UD-IQ4_XS, -3.83% vs Stock)",
+      "value": 1.6461
     }
   ],
   "sources": []

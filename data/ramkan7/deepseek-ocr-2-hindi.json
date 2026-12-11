@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Ramkan7/DeepSeek-OCR-2-Hindi",
+  "slug": "ramkan7-deepseek-ocr-2-hindi",
+  "author": "Ramkan7",
+  "url": "https://huggingface.co/Ramkan7/DeepSeek-OCR-2-Hindi",
+  "created_at": "2026-12-11T09:44:52.000Z",
+  "updated_at": "2026-12-11T09:53:36.000Z",
+  "license": "research-and-internal-use",
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": "peft",
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "ocr",
+    "hindi",
+    "devanagari",
+    "printed-text",
+    "lora",
+    "image-text-to-text",
+    "hi",
+    "base_model:deepseek-ai/DeepSeek-OCR-2",
+    "base_model:adapter:deepseek-ai/DeepSeek-OCR-2",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 12338110,
+  "storage_human": "12 MB",
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-OCR-2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

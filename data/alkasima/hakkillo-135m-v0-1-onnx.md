@@ -2,91 +2,87 @@
 
 ## Resumen
 
-Hakkillo-135M-v0.1-ONNX es una exportación ONNX con cuantización int8 dinámica del adaptador experimental Hakkillo, construido sobre SmolLM2-135M-Instruct de HuggingFaceTB. El modelo está pensado para ejecutarse íntegramente en el navegador del usuario mediante Transformers.js 3.8.1 y WebAssembly, sin depender de una API de inferencia alojada. El repositorio ocupa aproximadamente 0,1 GB y el archivo del modelo ronda los 137 MB, lo que lo convierte en una opción viable para demos y prototipos que deben funcionar en CPU cliente.
+Hakkillo-135M-v0.1-ONNX es la exportación cuantizada a ONNX del adaptador experimental Hakkillo v0.1, un ajuste fino mediante LoRA sobre SmolLM2-135M-Instruct de HuggingFaceTB. El modelo lo desarrolla un ingeniero fulani independiente bajo el nombre alkasima, con sede en Nigeria, y está pensado para ejecutarse íntegramente en la CPU del visitante mediante Transformers.js 3.8.1 y WebAssembly, sin API de inferencia alojada. El nombre proviene del fulfulde *hakkillo*, que designa inteligencia, sabiduría y sentido común.
 
-La arquitectura subyacente es la de SmolLM2-135M-Instruct, un transformer decoder-only de 135 millones de parámetros, al que se le aplica una adaptación LoRA entrenada por el autor. El adaptador se entrenó durante 48 pasos de CPU sobre 32 ejemplos sintéticos, por lo que se trata explícitamente de un prototipo temprano y no de un modelo listo para producción. La model card advierte que puede inventar hechos, malinterpretar instrucciones y producir explicaciones incorrectas.
+Se trata de un modelo de lenguaje de 135 millones de parámetros con arquitectura transformer tipo Llama, orientado a generación de texto conversacional en inglés. Su relevancia no reside en el rendimiento bruto, sino en el formato de distribución: pesos ONNX con cuantización dinámica int8 de MatMul y Gather, un único archivo de aproximadamente 137 MB y un repositorio de 0,1 GB, lo que permite desplegarlo en navegador o en hardware muy limitado.
 
-La relevancia de esta ficha es acotada: el modelo ilustra el flujo completo de adaptación ligera, fusión de pesos, exportación ONNX y cuantización int8 para inferencia en navegador. No obstante, sus cifras de entrenamiento y sus fallos observados (por ejemplo, no completar correctamente 7 + 5 en una comprobación de tres prompts) lo sitúan como material de experimentación, no como candidato para despliegues reales.
+El propio autor lo etiqueta como prototipo temprano: el adaptador se entrenó durante 48 pasos de CPU sobre 32 ejemplos sintéticos. La model card documenta fallos observados, incluida una regresión frente al adaptador en float32 al resolver la suma 7 + 5. Es, por tanto, una pieza de demostración de la cadena de exportación ONNX y del despliegue en cliente, no un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base: SmolLM2-135M-Instruct) con adaptación LoRA fusionada |
-| Parametros totales | 135 millones |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer tipo Llama (derivada de SmolLM2-135M-Instruct) |
+| Parametros totales | 135 millones (modelo base) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 dinámica (MatMul/Gather) en ONNX Runtime; exportación float disponible en el flujo de origen |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | int8 dinamica (MatMul/Gather) en ONNX Runtime; el pipeline de Transformers.js usa dtype q8 |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (opset 17); exportado con Optimum ONNX 0.1.0 y Transformers 4.57.6 |
+| Formato de pesos | ONNX (opset 17); repo de 0,1 GB, archivo de unos 137 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM2-135M-Instruct, un transformer decoder-only de 135 millones de parámetros con atención causal estándar. Sobre esa base, el autor entrena un adaptador LoRA durante 48 pasos de CPU sobre 32 ejemplos sintéticos, lo fusiona con los pesos originales y exporta el resultado a ONNX. La exportación se realizó con Optimum ONNX 0.1.0 y Transformers 4.57.6, usando opset 17, seguida de una cuantización int8 dinámica de operadores MatMul y Gather en ONNX Runtime 1.23.2.
+La base es SmolLM2-135M-Instruct, un transformer decoder-only de la familia Llama con 135 millones de parámetros. Sobre ella se aplicó una adaptación LoRA que el autor describe como "small LoRA adaptation", entrenada durante 48 pasos de CPU sobre 32 ejemplos sintéticos. Los pesos resultantes se fusionaron con el modelo base y se exportaron a ONNX con Optimum ONNX 0.1.0 y Transformers 4.57.6, usando opset 17. La cuantización es dinámica int8 sobre operadores MatMul y Gather, ejecutada en ONNX Runtime 1.23.2.
 
-No se documentan ni el número de tokens de entrenamiento del adaptador ni la composición detallada del dataset más allá de la mención de 32 ejemplos sintéticos. La exportación float reportó una diferencia máxima de logits de 0,00193 frente a la referencia en PyTorch, por encima de la tolerancia por defecto de 1e-5. El autor indica que existen comprobaciones estructurales y pruebas de generación en CPU registradas en el repositorio, pero no formula ninguna afirmación amplia sobre la calidad del modelo cuantizado. No se mencionan innovaciones técnicas como decodificación especulativa o atención lineal.
+La exportación en float registró una diferencia máxima de logits de 0,00193 frente a la referencia en PyTorch, por encima de la tolerancia por defecto de comparación de 1e-5. El autor indica que se realizaron comprobaciones estructurales y pruebas de generación en CPU, registradas en el repositorio de código, pero no formula ninguna afirmación amplia sobre la calidad del modelo cuantizado. No se documentan datos sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con formato de chat por roles (system, user, assistant).
-- Ejecución en CPU cliente vía WebAssembly, sin API de inferencia alojada.
-- Inferencia en navegador mediante Transformers.js 3.8.1 con dtype `q8` y device `wasm`.
-- Explicación de conceptos sencillos: en la comprobación de tres prompts explicó qué es una CPU.
-- Recuperación de conocimiento factual limitado: identificó Abuja en la misma comprobación.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-step: no disponible.
-- Capacidades multilingües: limitadas al inglés.
-- Modo thinking, visión o audio: no disponible.
+- Generación de texto conversacional en inglés con formato de chat basado en roles (system, user, assistant).
+- Respuesta a preguntas factuales sencillas: en la comprobación de tres prompts en CPU identificó correctamente Abuja.
+- Explicación de conceptos básicos: en esa misma prueba describió qué es una CPU.
+- Ejecución en navegador mediante Transformers.js y WebAssembly, con inferencia local en la CPU del cliente.
+- Despliegue sin API alojada, lo que elimina la dependencia de servicios externos de inferencia.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento con etiquetas think.
+- Capacidad multilingüe limitada al inglés según los metadatos del modelo.
 
 ## Casos de uso
 
-- Demos educativas de inferencia en navegador: el modelo permite mostrar un pipeline completo de Transformers.js con WebAssembly en una página web, sin coste de servidor, gracias a sus 137 MB de pesos y a la licencia Apache-2.0.
-- Prototipado de adaptadores LoRA: sirve como ejemplo reproducible del flujo LoRA → fusión → exportación ONNX → cuantización int8, documentado en el repositorio del autor.
-- Pruebas de integración de Transformers.js: útil para validar la carga de modelos ONNX cuantizados con `dtype: 'q8'` y `device: 'wasm'` en entornos controlados.
-- Experimentos de cuantización: permite comparar salidas del adaptador float32 frente a la versión int8, como el caso documentado de la suma 7 + 5 que falla en esta exportación.
-- Chatbot de juguete en aplicaciones offline: puede gestionar conversaciones breves en inglés con `do_sample: false`, siempre que se acepte su fiabilidad limitada.
-- Verificación de pipelines CI de exportación: el repositorio registra comprobaciones estructurales y pruebas de generación en CPU que pueden reutilizarse como plantilla de validación.
-- No recomendado para atención al cliente, generación de código en producción ni tareas que requieran exactitud factual, dado su entrenamiento de 48 pasos sobre 32 ejemplos sintéticos.
+- Demostración educativa de despliegue de LLM en navegador: sirve para mostrar a estudiantes y desarrolladores cómo cargar un modelo ONNX con Transformers.js, ejecutar el pipeline sobre WebAssembly y generar texto sin backend, usando el ejemplo de la model card como punto de partida.
+- Prototipado de interfaces conversacionales offline: permite construir un chat de pruebas que funcione sin conexión ni coste de API, adecuado para validar la experiencia de usuario antes de invertir en un modelo mayor.
+- Pruebas de integración de la cadena de exportación ONNX: el repositorio y las diferencias de logits documentadas lo convierten en un caso de referencia para verificar flujos de Optimum ONNX, cuantización dinámica int8 y comparación contra PyTorch.
+- Aplicaciones de privacidad por diseño: al ejecutarse en el dispositivo del usuario, el texto introducido no sale del navegador, lo que encaja en escenarios de demostración donde no se desea enviar datos a un servidor.
+- Asistente de respuestas muy breves en inglés para entornos con recursos mínimos: con 137 MB de pesos puede incluirse en páginas web o aplicaciones de escritorio con CPU modesta, siempre que las expectativas de precisión sean bajas.
+- Banco de pruebas de regresiones de cuantización: la caída de rendimiento observada frente al adaptador en float32 en la suma 7 + 5 lo hace útil para estudiar cómo afecta la cuantización int8 a tareas aritméticas en modelos pequeños.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo recoge una comprobación cualitativa con tres prompts en CPU: el modelo explicó qué es una CPU e identificó Abuja, pero no completó correctamente la respuesta a 7 + 5. El autor señala que esto constituye una regresión observada respecto al adaptador float32 en ese prompt. La pérdida de desarrollo del adaptador no se presenta como una métrica de calidad para esta versión ONNX.
+No se han publicado resultados de benchmarks en la informacion disponible. La única evaluación documentada es una comprobación cualitativa con tres prompts ejecutada en CPU: el modelo explicó qué es una CPU e identificó Abuja, pero no completó la respuesta a 7 + 5, lo que el autor describe como una regresión observada respecto al adaptador en float32 en ese prompt.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica como requisito de GPU; el modelo está diseñado para ejecutarse en CPU vía WebAssembly.
-- Tamaño en disco: aproximadamente 137 MB para el archivo del modelo; el repositorio completo ocupa unos 0,1 GB.
-- GPU recomendadas: no disponibles; el pipeline declarado es CPU/WebAssembly.
-- Compatibilidad con GPU de consumo: no se documenta soporte GPU para esta exportación.
-- Opciones de despliegue: Transformers.js 3.8.1 con ONNX Runtime 1.23.2 en navegador; exportación realizada con Optimum ONNX 0.1.0.
-- Latencia y throughput: no disponibles. No se publican cifras de tokens por segundo ni de latencia en la información proporcionada.
+- VRAM estimada para inferencia: no aplica en el caso principal, ya que el destino es la CPU; el archivo ONNX cuantizado ocupa unos 137 MB y el repositorio completo 0,1 GB.
+- GPU recomendadas: no se especifican; el modelo está diseñado para CPU y WebAssembly, no para aceleración en GPU.
+- Compatibilidad con GPU de consumo: irrelevante para el caso de uso previsto; cualquier GPU moderna podría ejecutarlo, pero no es el escenario documentado.
+- Opciones de despliegue: Transformers.js 3.8.1 con ONNX Runtime 1.23.2 sobre WebAssembly, según el ejemplo de la model card; otros runtimes compatibles con ONNX no están documentados por el autor.
+- Latencia y throughput: no disponibles. El autor no publica medidas de velocidad, solo registra que las pruebas de generación se ejecutaron en CPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Hakkillo-135M-v0.1-ONNX | 135 M | no disponible | Apache-2.0 | ONNX int8 | Adaptador LoRA sobre SmolLM2-135M-Instruct; entrenado 48 pasos sobre 32 ejemplos sintéticos |
-| SmolLM2-135M-Instruct | 135 M | no disponible en la información proporcionada | Apache-2.0 | safetensors | Modelo base de HuggingFaceTB; sin adaptación específica |
-| Hakkillo-135M-v0.1 (adaptador float32) | 135 M | no disponible | Apache-2.0 | safetensors | Adaptador original; según la model card, completó correctamente la suma 7 + 5 en la comprobación de CPU |
-| Alternativas de menos de 200 M parámetros para navegador | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| Hakkillo-135M-v0.1-ONNX | 135 M | no disponible | Apache-2.0 | ONNX int8 | Ajuste LoRA experimental, orientado a navegador |
+| SmolLM2-135M-Instruct | 135 M | no disponible en la informacion | Apache-2.0 | safetensors, ONNX | Modelo base de HuggingFaceTB; referencia directa |
+| Hakkillo-135M-v0.1 | 135 M | no disponible | Apache-2.0 | no disponible | Adaptador original en float32, base de esta exportacion |
+
+La comparación con otras familias de modelos pequeños (Qwen2.5-0.5B, Llama 3.2 1B) no está disponible en la información proporcionada, y sus tamaños son además muy superiores.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento extremadamente limitado: 48 pasos de CPU sobre 32 ejemplos sintéticos; es un prototipo temprano, no un modelo validado.
-- Alucinación: el autor advierte explícitamente que puede inventar hechos y producir explicaciones incorrectas.
-- Comprensión de instrucciones: puede malinterpretar indicaciones, incluso en tareas aritméticas simples.
-- Regresión observada: en la comprobación de tres prompts falló la suma 7 + 5, mientras que el adaptador float32 la resolvía; la cuantización puede alterar las salidas.
-- Fidelidad numérica de la exportación: la exportación float reportó una diferencia máxima de logits de 0,00193 frente a PyTorch, por encima de la tolerancia por defecto de 1e-5.
-- Idioma: solo inglés; no hay soporte multilingüe documentado.
-- Contexto: la longitud de contexto no está especificada en la información disponible.
-- Licencia: Apache-2.0 permite uso comercial, pero debe revisarse el archivo NOTICE por la atribución al equipo de SmolLM de Hugging Face; el autor no ofrece garantías de calidad.
-- Uso en producción: desaconsejado para tareas que requieran exactitud factual, código o matemáticas sin verificación humana.
+- Entrenamiento mínimo: 48 pasos de CPU sobre 32 ejemplos sintéticos, lo que sitúa el modelo en fase de prototipo temprano.
+- Alucinación e invención de hechos: el autor advierte explícitamente de que puede inventar datos, malinterpretar instrucciones y producir explicaciones erróneas.
+- Regresión por cuantización: falló al completar 7 + 5 en la prueba de CPU, comportamiento peor que el adaptador en float32 en ese mismo prompt.
+- Precisión numérica de la exportación: la diferencia máxima de logits en float fue de 0,00193, por encima de la tolerancia por defecto de 1e-5.
+- Idioma: solo inglés según los metadatos; no hay soporte documentado de castellano ni de otras lenguas.
+- Contexto: la longitud de ventana no está documentada, lo que impide planificar conversaciones multi-turno largas.
+- Uso comercial: la licencia Apache-2.0 lo permite, pero el estado experimental y los fallos documentados desaconsejan cualquier despliegue en producción sin evaluación propia.
+- Sin datos de benchmarks ni de latencia: no es posible estimar su calidad relativa ni su rendimiento operativo a partir de la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alkasima/Hakkillo-135M-v0.1-ONNX
-- Adaptador base: https://huggingface.co/alkasima/Hakkillo-135M-v0.1
-- Demo en Spaces: https://huggingface.co/spaces/alkasima/Hakkillo
-- Repositorio con código, datos, comandos de exportación e informes: https://github.com/alkasima/Hakkillo
-- Modelo base SmolLM2-135M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+- Modelo base del adaptador: https://huggingface.co/alkasima/Hakkillo-135M-v0.1
+- SmolLM2-135M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+- Repositorio de código, datos y exportación: https://github.com/alkasima/Hakkillo
+- Perfil del autor en X: https://x.com/alkasima

@@ -35,31 +35,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "FK Horní Ředice | Oficiální web",
-      "url": "https://fkhorniredice.cz/",
-      "snippet": "Oficiální web fotbalového klubu FK Horní Ředice. Aktuální zprávy, zápasy, výsledky, soupiska, mládež, fotogalerie a informace o klubu."
-    },
-    {
-      "title": "ChatterjeeLab (Programmable Biology Group) - Hugging Face",
-      "url": "https://huggingface.co/ChatterjeeLab/models",
-      "snippet": "AI & ML interests. Discrete Generative Models, Molecule Design, Guided Sampling, Diffusion Models, Flow Matching, Schrödinger Bridges ..."
-    },
-    {
-      "title": "Horní Ředice - výsledky, program zápasů, Čáslav - Horní Ředice ...",
-      "url": "https://www.livesport.cz/tym/horni-redice/Ghs8FE7N/",
-      "snippet": "Stránka Horní Ředice na Livesportu přináší livescore, výsledky, program zápasů, tabulky a detaily zápasů (střelce gólů, červené …"
-    },
-    {
-      "title": "FK Horní Ředice | Soutěže | FOTBAL.CZ",
-      "url": "https://www.fotbal.cz/souteze/club/club/16a02043-4684-41f5-9458-04e012610d1d",
-      "snippet": "FK Horní Ředice Základní informace ID klubu 5320071 Adresa klubu Horní Ředice 323 Horní Ředice 53375"
-    },
-    {
-      "title": "Rozpis zápasů | FK Horní Ředice",
-      "url": "https://fkhorniredice.cz/rozpis/",
-      "snippet": "Oficiální web fotbalového klubu FK Horní Ředice. Aktuální zprávy, zápasy, výsledky, soupiska, mládež, fotogalerie a informace o klubu."
-    }
-  ]
+  "sources": []
 }

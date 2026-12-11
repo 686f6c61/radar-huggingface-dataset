@@ -33,31 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "EllaPriest45 (Ella G. Priest) - Hugging Face",
-      "url": "https://huggingface.co/EllaPriest45/models",
-      "snippet": "User profile of Ella G. Priest on Hugging Face"
-    },
-    {
-      "title": "EllaPriest45/LTX2.5_actions · Discussions - Hugging Face",
-      "url": "https://huggingface.co/EllaPriest45/LTX2.5_actions/discussions",
-      "snippet": "EllaPriest45 / LTX2.5_actions like 7 Model card FilesFiles and versions xet Community Copy to bucket new New discussion New pull request All Discussions Pull requests View closed (0) Sort: Recently created"
-    },
-    {
-      "title": "LTX-2.5: LTX&#x27;s Latest AI Open-Source Foundation Model | LTX",
-      "url": "https://ltx.io/model/ltx-2-5",
-      "snippet": "LTX-2.5 is the newest version of LTX, an open-weights world model for video generation. It&#x27;s built as a stronger foundation, not just a new tool, that teams can build on, fine-tune, and deploy themselves."
-    },
-    {
-      "title": "LTX-2: Production-Grade AI Video Generation Model | LTX",
-      "url": "https://ltx.io/model/ltx-2",
-      "snippet": "LTX-2 is a pro AI video model for production. It offers precise control, native 4K, high frame rates and proven performance for long-form creative tasks."
-    },
-    {
-      "title": "GitHub - Lightricks/LTX-Video: Official repository for LTX-Video",
-      "url": "https://github.com/Lightricks/LTX-Video",
-      "snippet": "Official repository for LTX-Video. Contribute to Lightricks/LTX-Video development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

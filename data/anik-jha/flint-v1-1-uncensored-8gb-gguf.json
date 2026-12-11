@@ -5,7 +5,7 @@
   "author": "anik-jha",
   "url": "https://huggingface.co/anik-jha/Flint-v1.1-Uncensored-8GB-GGUF",
   "created_at": "2026-12-08T04:17:56.000Z",
-  "updated_at": "2026-12-09T22:35:04.000Z",
+  "updated_at": "2026-12-10T12:19:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 196,
+  "downloads_30d": 548,
   "trending_score": 0,
   "parameters": 20848267040,
   "parameters_human": "20.85B",

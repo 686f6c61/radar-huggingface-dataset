@@ -2,95 +2,102 @@
 
 ## Resumen
 
-Virtual-Try-On es un repositorio de Hugging Face publicado por el usuario Anirudh1950 que, pese a estar etiquetado como modelo `image-to-image`, no contiene pesos de un modelo de IA entrenado. Se trata en realidad de una aplicación web construida con Streamlit y un script de línea de comandos que actúan como cliente de la API `virtual-try-on-preview-08-04` de Google Cloud Vertex AI. El repositorio empaqueta la lógica de autenticación con Google Cloud, la gestión de assets en Google Cloud Storage, el procesamiento de imágenes con Pillow y el procesamiento de vídeo con OpenCV.
+Fitroom Virtual Try-On es una aplicación Android de probador virtual de ropa (virtual try-on) desarrollada por Anirudh1950 y publicada en Hugging Face como espejo de código de su repositorio en GitHub. No se trata de un modelo de IA generativa entrenado y distribuido como pesos, sino de una aplicación completa (Kotlin + Jetpack Compose) que integra componentes de visión por computador en el dispositivo: estimación de pose con MediaPipe (33 puntos clave más máscara de persona), segmentación de sujeto con ML Kit, renderizado con OpenGL ES 3 y un motor de geometría propio en Kotlin puro (thin-plate spline y skinning por franjas). El repositorio de Hugging Face no contiene pesos de modelo: su tamaño es de 0.0 GB.
 
-El problema que resuelve es de integración y orquestación: ofrece una interfaz lista para usar que permite a un usuario final subir una fotografía de una persona y una o varias imágenes de prendas (parte superior e inferior) y obtener una imagen o un vídeo donde la persona aparece vistiendo esas prendas. Incluye utilidades prácticas como el reescalado a 4K con remuestreo de Lanczos, el recorte automático de marcas de agua de proveedores y el procesamiento fotograma a fotograma de vídeo MP4.
+El sistema resuelve el problema de la prueba de ropa en tiempo real desde la cámara del teléfono, combinando captura de vídeo con CameraX, seguimiento de pose, deformación 2D de la prenda y un sistema de puntuación de conjuntos (0-100) con explicaciones en lenguaje natural. La generación fotorrealista en alta definición es opcional y se delega a un backend FastAPI que invoca Vertex AI Virtual Try-On de Google Cloud, de modo que las credenciales de nube nunca se incluyen en la app.
 
-Es relevante ahora como ejemplo de patrón de despliegue "thin client" sobre modelos propietarios alojados en la nube: el repositorio no permite ejecutar inferencia local ni inspeccionar la arquitectura del modelo subyacente, y su tamaño de 0.0 GB confirma que no aloja artefactos de pesos. Cualquier evaluación técnica del modelo de try-on debe hacerse contra la documentación de Vertex AI, no contra este repositorio.
+Es relevante ahora por su enfoque híbrido: inferencia local para la experiencia interactiva (baja latencia, privacidad) y nube solo para la captura fotorrealista final. El proyecto está en estado beta: compila, sus 19 pruebas unitarias pasan y las pantallas se han verificado en emulador, pero la prueba en vivo sobre personas reales y la importación de fotos reales de prendas aún requieren validación en dispositivos físicos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene pesos; delega en la API `virtual-try-on-preview-08-04` de Vertex AI) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Aplicación Android nativa (Kotlin + Jetpack Compose) con pipeline de visión: MediaPipe Pose (33 landmarks + máscara), ML Kit subject segmentation, geometría TPS y skinning en Kotlin puro, renderizado OpenGL ES 3; backend opcional FastAPI + Vertex AI Virtual Try-On |
+| Parametros totales | no disponible (no es un modelo con pesos publicados; el repo ocupa 0.0 GB) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica; los modelos de MediaPipe/ML Kit se ejecutan con sus delegados GPU/CPU propios) |
+| Idiomas soportados | no disponible (la interfaz y las razones de puntuación están en inglés según la model card) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de código; tamaño 0.0 GB) |
+| Formato de pesos | no disponible (no se distribuyen pesos; el repo contiene código fuente Android, backend y herramientas) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no incluye arquitectura de red neuronal ni proceso de entrenamiento. La inferencia se realiza invocando el endpoint `virtual-try-on-preview-08-04` de Vertex AI, un servicio gestionado de Google Cloud cuyo funcionamiento interno no se documenta en la model card. La capa cliente está escrita en Python y se compone de `app.py` (interfaz Streamlit con pestañas "Image Studio" y "Video Studio"), `try_on.py` (CLI para uso programático por lotes) y utilidades auxiliares descritas en `auth_guide.md`, `gcp_setup_guide.md` y `n8n_guide.md`.
+La pieza central es un pipeline de aumentación de realidad 2D, no un modelo generativo desplegado localmente. Cada fotograma de CameraX pasa por MediaPipe Pose, que devuelve 33 puntos clave y una máscara de persona; las coordenadas se suavizan con un filtro One Euro para eliminar el jitter. A partir de ahí se construye un marco corporal (hombros, caderas, articulaciones) y la foto de la prenda se divide en partes (torso, mangas, piernas, falda). El solver de ajuste aplica un warp de thin-plate spline al torso y la falda, y un doblez por franjas a lo largo de los huesos de brazos y piernas. El renderizador OpenGL ES 3 compone la prenda con sombreado derivado de la iluminación de la cámara y mantiene las manos por delante de la tela. La model card reconoce explícitamente que es AR 2D: la prenda se deforma sobre el cuerpo en lugar de simularse en 3D, lo que lo hace lo bastante rápido para un teléfono y funciona mejor de frente a la cámara.
 
-El pipeline técnico documentado es el siguiente: las imágenes de entrada se convierten a RGB y se codifican en Base64 antes de enviarse a la API; las imágenes que exceden 4096 px se reducen mediante thumbnail; la salida se reescala verticalmente a 4K con remuestreo de Lanczos y se recortan las marcas de agua del proveedor. Para vídeo, OpenCV lee las propiedades del archivo, se extraen fotogramas a 1 FPS por defecto, se aplica el try-on a cada fotograma y se reensambla un MP4; los fallos de la API en un fotograma se gestionan preservando el fotograma original. La autenticación admite tres vías: JSON de cuenta de servicio, CLI de `gcloud` o token de acceso directo, con caché en el archivo `.token`.
+No hay información sobre entrenamiento de un modelo propio: el proyecto reutiliza modelos preentrenados de MediaPipe y ML Kit. La generación fotorrealista se delega a Vertex AI Virtual Try-On a través de un servicio FastAPI desplegable en Cloud Run, que recibe un único fotograma y devuelve una imagen HD. La app incluye además un motor de recomendación determinista: un cuestionario de 7 preguntas construye un perfil mezclado sobre 10 arquetipos de estilo (Classic, Minimalist, Casual, Streetwear, Sporty, Preppy, Bohemian, Edgy, Romantic, Glam), una escala de formalidad (casual, smart casual, business casual, cocktail, formal) mapeada a ocasiones, y un evaluador que puntúa los conjuntos según ocasión, armonía de color, afinidad con el perfil, combinación de piezas y proporciones medidas en vivo.
 
 ## Capacidades
 
-- Virtual try-on sobre imagen estática: superpone prendas superiores e inferiores sobre una fotografía de persona.
-- Virtual try-on sobre vídeo: procesamiento fotograma a fotograma de archivos MP4 con reconstrucción posterior.
-- Selección flexible de prendas: parte superior, parte inferior o ambas combinadas.
-- Reescalado automático de salida a 4K mediante remuestreo de Lanczos.
-- Eliminación automática de marcas de agua de proveedores mediante recorte.
-- Autenticación multifactor con Google Cloud: cuenta de servicio JSON, `gcloud` CLI y token de acceso manual.
-- Gestión de assets en Google Cloud Storage para entrada y salida.
-- Interfaz CLI para integración en scripts y procesamiento por lotes.
-- Integración documentada con n8n para automatización de flujos de trabajo.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües en el sentido de un LLM; es exclusivamente un cliente de un servicio de imagen.
+- Probador virtual en vivo de partes superiores, pantalones, shorts y faldas, con mangas y pernas que se doblan siguiendo los brazos y las piernas del usuario.
+- Estimación de pose en tiempo real con MediaPipe (33 landmarks) y máscara de persona para oclusión.
+- Segmentación de sujeto con ML Kit para recortar la prenda al fotografiarla, con fallback a fondo plano.
+- Detección automática de puntos de ajuste (hombros, puños, bajos, cintura) con posibilidad de arrastrarlos manualmente.
+- Puntuación de conjuntos de 0 a 100 con razones en inglés sencillo: ajuste a la ocasión, armonía de color, afinidad con el estilo, cohesión de las piezas y proporciones medidas en vivo (por ejemplo, "esta parte superior te queda larga").
+- Sugerencia de cambios desde el armario propio que obtienen mejor puntuación.
+- Generación de ideas de conjuntos emparejando partes superiores e inferiores y clasificándolas por ocasión.
+- Perfil de estilo mediante cuestionario de 7 preguntas sobre 10 arquetipos, ocasiones, ajuste preferido y paleta de color.
+- Guardado de looks con instantánea y puntuación, con favoritos.
+- Foto HD fotorrealista opcional mediante Vertex AI Virtual Try-On a través de un backend propio.
+- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible; la interfaz y las explicaciones están en inglés.
+- Capacidades especiales: modo de inferencia totalmente en el dispositivo para la experiencia interactiva, con la nube como opt-in.
 
 ## Casos de uso
 
-- Prueba virtual en comercio electrónico: un minorista sube la foto del cliente y las imágenes de catálogo de una prenda para generar una previsualización del producto puesto, reduciendo devoluciones por talla o expectativa visual. La integración con GCS permite gestionar catálogos grandes de imágenes de producto.
-- Generación de contenido para marketing de moda: un equipo creativo produce variaciones de una prenda sobre distintos modelos sin sesión fotográfica, con salida a 4K apta para web y catálogo impreso gracias al reescalado con Lanczos.
-- Previsualización en vídeo para redes sociales: se procesa un MP4 del influencer o modelo y se le aplican prendas de una nueva colección, generando clips promocionales. El procesamiento a 1 FPS es adecuado para demos y contenido de baja cadencia.
-- Automatización de flujos con n8n: el repositorio incluye `n8n_guide.md`, de modo que un flujo de trabajo puede disparar el try-on al recibir una nueva imagen de producto y publicar el resultado automáticamente en una CMS o en una carpeta de GCS.
-- Procesamiento por lotes en backoffice: el CLI `try_on.py` acepta `--gcs_bucket`, `--person_image` y `--product_image`, lo que permite encadenar llamadas desde un job programado para regenerar catálogos completos cuando cambia una colección.
-- Prototipado rápido de producto: un equipo de desarrollo puede levantar la app con `streamlit run app.py` y validar la calidad del endpoint de Vertex AI antes de comprometerse con una integración a medida, usando el modo de autenticación con `gcloud` para evitar gestionar credenciales.
-- Evaluación comparativa de proveedores de try-on: al aislar la lógica de cliente en `try_on.py`, es posible sustituir el endpoint de Vertex AI por otro servicio y comparar resultados sobre el mismo conjunto de imágenes.
+- Probador virtual en comercio electrónico móvil: la app puede integrarse en el flujo de compra de una tienda de moda para que el cliente se vea la prenda en vivo con la cámara antes de comprar, reduciendo devoluciones por talla o expectativa.
+- Asesoramiento de estilo personal en el dispositivo: el cuestionario y el evaluador generan un perfil y puntúan conjuntos con razones concretas, útil para apps de armario digital que quieran dar recomendaciones sin enviar datos del usuario a la nube.
+- Digitalización del armario: el pipeline de importación recorta la prenda, detecta puntos de ajuste y la almacena en Room, de modo que el usuario construye un catálogo reutilizable de su propia ropa.
+- Planificación de conjuntos para ocasiones: la escala de formalidad y el generador de ideas permiten recomendar combinaciones para trabajo, cita, fiesta o evento formal a partir de las prendas ya digitalizadas.
+- Generación de imágenes de producto fotorrealistas: mediante el backend FastAPI con Vertex AI, un estudio o marca puede obtener una imagen HD de una prenda sobre un modelo a partir de un único fotograma, útil para catálogos y fichas de producto.
+- Investigación en visión por computador aplicada a moda: el código de geometría (TPS, skinning, modelo corporal, mallas, suavizado) es un punto de partida reproducible para experimentar con ajuste 2D de prendas en Android.
+- Prototipado de experiencias de realidad aumentada: el renderizador OpenGL ES 3 con sombreado desde la cámara y oclusión de manos sirve como base para otras aplicaciones de AR corporal (accesorios, calzado, maquillaje).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que las 19 pruebas unitarias pasan (geometría, puntuación, cuestionario y detección de puntos de ajuste) y que las pantallas se han verificado en emulador Android; no hay métricas de latencia, throughput ni calidad de ajuste.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica en local; la inferencia se ejecuta en la infraestructura de Vertex AI y el repositorio no contiene pesos que cargar.
-- GPU recomendadas: no aplica para el cliente. El servicio subyacente se ejecuta en la plataforma gestionada de Google Cloud.
-- Ejecución en GPU de consumo: no aplica; el cliente Streamlit y OpenCV funcionan en CPU.
-- CPU y memoria del cliente: requisitos modestos. Python 3.8 o superior y dependencias `streamlit`, `google-auth`, `requests`, `Pillow`, `opencv-python-headless` y `numpy`. El procesamiento de vídeo con OpenCV es la parte más intensiva en CPU y memoria, escalando con la resolución y duración del MP4.
-- Opciones de despliegue: ejecución local con `streamlit run app.py` o `python app.py`, script `run.bat` en Windows, CLI `try_on.py` para lotes, y despliegue como Hugging Face Space (existe un Space asociado en `Anirudh1950/Virtual-Try-On`).
-- Latencia y throughput: no disponibles. Dependen de la latencia del endpoint de Vertex AI, del tamaño de las imágenes y, en vídeo, del número de fotogramas extraídos a 1 FPS. No se documentan cifras de latencia ni de coste por llamada.
+- VRAM estimada para inferencia: no aplica en el sentido habitual; la inferencia corre en el SoC del teléfono (GPU/CPU) mediante los delegados de MediaPipe y ML Kit.
+- GPU recomendadas: no disponible; el proyecto está pensado para GPUs móviles compatibles con OpenGL ES 3 y con el delegado GPU de MediaPipe. Si el delegado GPU falla, el seguimiento de pose cae automáticamente a CPU.
+- Cabe en GPU de consumo: sí, en el sentido de que se ejecuta en teléfonos Android; no se especifican modelos de GPU de escritorio ni requisitos de VRAM.
+- Opciones de despliegue: APK Android (solo librerías ARM, porque MediaPipe no tiene build x86_64; los emuladores x86_64 lo ejecutan por traducción ARM); backend FastAPI desplegable en Cloud Run para la foto HD.
+- Requisitos de compilación: Android Studio Koala o superior, JDK 17, Android SDK 36.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Pesos incluidos | Ejecución local | Licencia | Contexto / modalidad |
-|---|---|---|---|---|---|
-| Anirudh1950/Virtual-Try-On | Cliente de API (Vertex AI) | No (0.0 GB) | No (requiere GCP) | no disponible | Imagen y vídeo |
-| IDM-VTON | Modelo de difusión para try-on | Sí | Sí (GPU) | no verificada en esta ficha | Imagen |
-| OOTDiffusion | Modelo de difusión para try-on | Sí | Sí (GPU) | no verificada en esta ficha | Imagen |
-| CatVTON | Modelo de difusión para try-on | Sí | Sí (GPU) | no verificada en esta ficha | Imagen |
+| Aspecto | Fitroom Virtual Try-On | Modelos de virtual try-on generativos (p. ej. basados en difusión) | Apps de probador virtual comerciales |
+|---|---|---|---|
+| Tipo | Aplicación Android con AR 2D + backend opcional | Modelo generativo de imagen | Producto cerrado |
+| Pesos publicados | No (repo de código, 0.0 GB) | Sí, habitualmente | No |
+| Ejecución local | Sí, en el dispositivo | Rara vez en móvil; suele requerir GPU | Varía |
+| Fotorrealismo | Solo en la foto HD vía Vertex AI | Alto por diseño | Alto |
+| Licencia | no disponible | Varía según modelo | Propietaria |
+| Idiomas | no disponible (interfaz en inglés) | Depende del modelo | Varía |
 
-La comparación relevante es de naturaleza, no de rendimiento: este repositorio es un envoltorio de cliente sobre un servicio propietario, mientras que las alternativas citadas son modelos con pesos publicados que pueden ejecutarse en hardware propio. No se dispone de datos de benchmarks para establecer una comparación cuantitativa.
+No se dispone de datos de benchmarks ni de modelos directamente comparables en la información proporcionada; la comparación anterior es cualitativa y se basa en la categoría de producto, no en mediciones.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: el repositorio no contiene pesos, arquitectura ni datos de entrenamiento. No puede descargarse ni ejecutarse de forma autónoma.
-- Dependencia total de Google Cloud: requiere un proyecto de GCP con las APIs de Vertex AI y Cloud Storage habilitadas, una cuenta de servicio con permisos de Storage Admin y Vertex AI User, y un bucket de GCS configurado. Sin esto, la aplicación no funciona.
-- Coste variable: cada llamada al endpoint `virtual-try-on-preview-08-04` y cada operación de almacenamiento en GCS generan coste según las tarifas de Google Cloud. El procesamiento de vídeo multiplica las llamadas por el número de fotogramas extraídos.
-- Licencia no disponible: no se especifica licencia para el código del repositorio, lo que impide determinar si el uso comercial está permitido. Tampoco se documentan los términos del servicio subyacente de Vertex AI.
-- Idiomas no aplicables: la model card no declara idiomas porque la tarea es de imagen, no de texto.
-- Calidad del resultado no garantizada: no se publican métricas objetivas (FID, SSIM, LPIPS) ni comparaciones con alternativas. La calidad depende del endpoint propietario y de la calidad de las imágenes de entrada.
-- Procesamiento de vídeo limitado: la extracción a 1 FPS por defecto produce resultados de baja cadencia temporal, adecuados para demo pero no para vídeo fluido de producción. Los fallos de API en un fotograma se silencian preservando el fotograma original, lo que puede generar inconsistencias visuales no advertidas.
-- Recorte de marcas de agua: la eliminación automática de marcas de agua de proveedores puede tener implicaciones legales si las imágenes de entrada no son propias o no se dispone de derechos sobre ellas.
-- Sesgos: no evaluados ni documentados. Los modelos de try-on pueden reproducir sesgos de representación corporal, tono de piel o género presentes en los datos de entrenamiento del servicio subyacente, sobre los que este repositorio no ofrece información.
-- Riesgo de alucinación visual: al ser un modelo generativo subyacente, puede producir artefactos, distorsiones anatómicas o texturas de prenda inconsistentes. No hay mecanismo de validación en el cliente.
-- Sin soporte de tool calling ni agentes: no es un LLM y no puede integrarse en pipelines de razonamiento multi-paso más allá de la orquestación externa vía n8n o CLI.
+- Estado beta: la prueba en vivo sobre personas reales y la importación de fotos reales de prendas aún no se han validado en dispositivos físicos; no está listo para publicación en tiendas según la propia model card.
+- Es AR 2D, no simulación 3D: la prenda se deforma sobre el cuerpo y el resultado es mejor cuando el usuario está de frente a la cámara; no modela caída, tela ni iluminación físicamente.
+- Dependencia de servicios de Google: MediaPipe, ML Kit y, para la foto HD, Vertex AI; esto condiciona el despliegue, los costes y la disponibilidad.
+- La foto HD requiere un backend propio con credenciales de Google Cloud; la app se autentica con un token de aplicación, pero la seguridad y el coste operativo recaen en el integrador.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es un riesgo importante antes de producción.
+- Idiomas no disponibles: la interfaz y las explicaciones de puntuación están en inglés, lo que limita su uso directo en mercados hispanohablantes sin traducción.
+- Riesgo de alucinación: no aplica a un modelo de lenguaje, pero la puntuación de conjuntos es heurística y determinista, no una evaluación objetiva de estilo; puede producir recomendaciones poco útiles o sesgadas hacia los arquetipos predefinidos.
+- Sesgos potenciales: los 10 arquetipos de estilo y la escala de formalidad son categorías culturalmente situadas; pueden no representar bien estilos, cuerpos u ocasiones fuera de ese marco.
+- Solo ARM en el APK: los emuladores x86_64 dependen de traducción ARM, lo que puede afectar al rendimiento de las pruebas.
+- Sin métricas publicadas de latencia, precisión de ajuste ni calidad percibida; la evaluación en producción requiere medición propia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Anirudh1950/Virtual-Try-On
-- Space asociado: https://huggingface.co/spaces/Anirudh1950/Virtual-Try-On
-- Código fuente en GitHub: https://github.com/rudzz1950/Virtual-Try-On
-- Documentación de Vertex AI (servicio subyacente): no disponible en la información proporcionada.
+- Hugging Face: https://huggingface.co/Anirudh1950/Virtual-Try-On
+- Repositorio GitHub (espejo del código): https://github.com/rudzz1950/Virtual-Try-On
+- MediaPipe Pose: https://developers.google.com/mediapipe/solutions/vision/pose_landmarker
+- ML Kit subject segmentation: https://developers.google.com/ml-kit/vision/subject-segmentation
+- Vertex AI Virtual Try-On: https://cloud.google.com/vertex-ai/docs/generative-ai/image/virtual-try-on
+- Cloud Run: https://cloud.google.com/run

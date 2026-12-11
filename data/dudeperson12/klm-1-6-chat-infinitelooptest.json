@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "DudePerson12/KLM-1.6-Chat-InfiniteLoopTest",
+  "slug": "dudeperson12-klm-1-6-chat-infinitelooptest",
+  "author": "DudePerson12",
+  "url": "https://huggingface.co/DudePerson12/KLM-1.6-Chat-InfiniteLoopTest",
+  "created_at": "2026-12-11T08:31:18.000Z",
+  "updated_at": "2026-12-11T08:31:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "recurrent-depth",
+    "pytorch",
+    "research",
+    "safetensors",
+    "en",
+    "base_model:MinimaLabs/KLM-1.6-Chat",
+    "base_model:finetune:MinimaLabs/KLM-1.6-Chat",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 599960,
+  "storage_human": "599960 B",
+  "context_length": null,
+  "base_model": "MinimaLabs/KLM-1.6-Chat",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

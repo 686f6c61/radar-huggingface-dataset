@@ -2,50 +2,55 @@
 
 ## Resumen
 
-DiffusionBlocks-MoE (DBMoE) es un modelo de lenguaje a nivel de byte en fase experimental, desarrollado por el usuario de Hugging Face MarxistLeninist, que aplica la receta de DiffusionBlocks (Shing, Koyama y Akiba, ICLR 2026) a un mixture-of-experts distribuido. El modelo se entrena de forma colaborativa y descentralizada: cada worker entrena un bloque de rango de ruido independiente y sirve ese bloque para inferencia, sin necesidad de intercambiar activaciones ni gradientes con el resto de bloques. Esto permite que máquinas heterogéneas (CPU, CUDA, ROCm, XPU, MPS) participen sin comunicarse entre sí.
+DiffusionBlocks-MoE (DBMoE) es un modelo de lenguaje experimental a nivel de byte (byte-level) desarrollado por el usuario de Hugging Face MarxistLeninist, que implementa la receta de entrenamiento distribuido descrita en el paper DiffusionBlocks (Shing, Koyama y Akiba, ICLR 2026, arXiv:2506.14202). La innovación central es que cada bloque de ruido de un modelo de mezcla de expertos se entrena y se sirve de forma independiente: un bloque no necesita las activaciones ni los gradientes de los demas, de modo que las maquinas participantes nunca tienen que comunicarse entre si durante el entrenamiento. Esto permite entrenamiento distribuido en hardware heterogeneo (CPU, CUDA, ROCm, XPU, MPS).
 
-El repositorio de Hugging Face no contiene pesos entrenados ni datos de entrenamiento, sino únicamente el código (`dbmoe.py`) que el coordinador sirve en su endpoint. El proyecto está en estado experimental y su interés radica en la propuesta de entrenamiento e inferencia distribuidos sobre hardware voluntario, con un mecanismo de validación de actualizaciones por pérdida en texto propio y texto reservado.
+El modelo se distribuye como un espejo en Hugging Face que contiene el codigo fuente (`dbmoe.py`) y dos checkpoints entrenados: uno de 33,2 millones de parametros (el modelo vivo actual) y otro de 16,7 millones (la version anterior, antes de ensancharse). El repositorio ocupa 0,3 GB y no incluye los datos de entrenamiento. Se trata de un proyecto abierto y comunitario, sin una model card convencional con especificaciones cerradas, y con un pipeline y una licencia no declarados.
 
-No se dispone de información sobre arquitectura interna detallada, número de parámetros, longitud de contexto ni licencia. La model card describe el protocolo de participación y el sistema de inferencia en red, pero no las especificaciones del modelo en sí.
+La relevancia de DBMoE es metodologica: demuestra un esquema de entrenamiento e inferencia descentralizado en el que cualquier maquina puede unirse con un comando, aportar computo y participar en un modelo compartido, con un sistema de validacion automatica de actualizaciones (test de aprendizaje, test de no-dano y control de deriva por bloque). Es un caso practico de diffusion language modeling combinado con MoE y entrenamiento tolerante a fallos y a participantes no confiables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts con bloques de difusión (DiffusionBlocks), a nivel de byte |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Modelo de difusion (diffusion language model) a nivel de byte con mezcla de expertos (MoE) por bloques de ruido |
+| Parametros totales | 33,2 M (checkpoint actual); 16,7 M (checkpoint anterior) |
+| Parametros activos | no disponible (no se detalla el reparto por experto) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (modelo byte-level, sin lista de idiomas declarada) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene solo código, no pesos) |
+| Formato de pesos | checkpoints bajo `checkpoints/` en el repositorio de Hugging Face; formato exacto no especificado |
+| Tamano del repositorio | 0,3 GB |
+| Hardware de entrenamiento | CPU, NVIDIA CUDA, AMD ROCm, Intel XPU, Apple MPS |
+| Fecha de creacion | 2026-11-05 |
+| Ultima actualizacion | 2026-11-16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el enfoque DiffusionBlocks descrito en el paper arXiv:2506.14202 (Shing, Koyama y Akiba, ICLR 2026): el modelo se divide en bloques que cubren rangos de ruido distintos y cada bloque se entrena de forma aislada, sin requerir las activaciones ni los gradientes de los demás. El modelo es a nivel de byte, lo que implica que opera directamente sobre bytes en lugar de tokens subword. La combinación con mixture-of-experts se realiza a través de los propios bloques, que actúan como expertos servidos por workers independientes.
+DBMoE sigue la receta de DiffusionBlocks: el modelo se divide en bloques asociados a rangos de ruido, y cada bloque se entrena de forma aislada por un worker independiente. Al no requerir las activaciones ni los gradientes de los demas bloques, el entrenamiento es completamente paralelo y no necesita comunicacion entre maquinas, lo que lo hace adecuado para contribuyentes dispersos con hardware heterogeneo (CPU, CUDA, ROCm, XPU, MPS). La modelacion es a nivel de byte y combina difusion con una mezcla de expertos; la inferencia tambien se distribuye, con la cadena de difusion de cada byte avanzando de worker en worker, un salto por bloque.
 
-El entrenamiento es distribuido y abierto: cualquier persona puede unirse con un comando (`join.sh`) y aportar cómputo en CPU, NVIDIA CUDA, AMD ROCm, Intel XPU o Apple MPS. Cada actualización enviada pasa por un test automático antes de fusionarse: primero debe reducir la pérdida en texto del propio job del worker a peso completo; segundo, no debe empeorar texto reservado (held-out) al peso con el que se fusionaría; tercero, un bloque que se haya desviado más de un 5% de su mejor estado solo acepta mejoras. Los parámetros compartidos se integran en rondas cada 12 actualizaciones, con su propio test de texto reservado. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
+El sistema de entrenamiento incluye un mecanismo de validacion de actualizaciones antes de fusionarlas: cada update debe reducir la perdida en texto de su propio trabajo (test de aprendizaje), no empeorar texto reservado (test de no-dano) y no acumular deriva (un bloque que se desvia mas de un 5 % de su mejor estado solo acepta mejoras). Los parametros compartidos se incorporan en rondas cada 12 actualizaciones, con su propio test sobre texto reservado. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto a nivel de byte mediante difusión por bloques.
-- Entrenamiento e inferencia distribuidos entre múltiples máquinas sin comunicación entre workers para el entrenamiento.
-- Inferencia en red con enrutado por saltos (hops): cada byte de la cadena de difusión pasa de worker a worker, un salto por bloque, con long-polling que funciona detrás de NAT.
-- Tres modos de inferencia: `single` (coordinador), `distributed` (estricto, sin sustitución por el coordinador) y `network` (con fallback al coordinador).
-- Enrutado automático (`route=auto`) que mide ambas rutas reales sobre texto público fijo y cachea la más rápida por snapshot y sampler.
-- Validación de actualizaciones y de hops de inferencia (recomputación de los primeros hops de voluntarios nuevos y spot-check del 25% de los hops).
-- Soporte de múltiples backends de hardware: CPU, CUDA, ROCm, XPU, MPS.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking.
+- Generacion de texto a nivel de byte mediante difusion, servida en red a traves del coordinador o de forma estrictamente distribuida.
+- Entrenamiento distribuido por bloques de ruido sin comunicacion entre workers.
+- Inferencia en red con enrutado seleccionable: `single` (coordinador), `distributed` (estricta, sin sustitucion por el coordinador) y `network` (con fallback al coordinador).
+- Calibracion automatica de ruta (`route=auto`) midiendo ambas rutas sobre texto publico fijo, sin usar el prompt del solicitante.
+- Participacion abierta: cualquier maquina con Python 3.9+ puede unirse con un comando y aportar computo.
+- Identidad multi-maquina mediante token de enrolamiento, con nombres por maquina.
+- Sistema de control de calidad de actualizaciones y de verificacion de inferencia (recomputo de primeros saltos y muestreo de un cuarto de los saltos).
+- Soporte de multiples backends de hardware: CPU, CUDA, ROCm, XPU y MPS.
 
 ## Casos de uso
 
-- Investigación sobre entrenamiento federado y descentralizado: el modelo sirve como banco de pruebas para estudiar cómo se comportan actualizaciones parciales de bloques de difusión en un MoE cuando los workers no comparten activaciones ni gradientes.
-- Experimentación con inferencia distribuida sobre hardware voluntario: útil para medir latencia y throughput de cadenas de difusión repartidas entre máquinas heterogéneas y comparar las rutas `single`, `distributed` y `network`.
-- Estudio de mecanismos de validación de contribuciones: el sistema de test por pérdida en texto propio y texto reservado, junto con la suspensión de participantes que fallan, es un caso práctico para investigar robustez frente a contribuciones dañinas o ruido.
-- Docencia y divulgación sobre modelos de difusión para texto: al ser a nivel de byte y con código abierto en el repositorio, permite ilustrar el funcionamiento de DiffusionBlocks sin necesidad de pesos preentrenados.
-- Pruebas de despliegue multi-backend: sirve para validar que un mismo worker funciona en CPU, CUDA, ROCm, XPU y MPS con el mismo código.
-- Investigación sobre modelos a nivel de byte: permite explorar el comportamiento de un LM que opera sobre bytes en lugar de tokens, aunque sin datos publicados de rendimiento.
+- Investigacion en modelos de difusion para lenguaje: DBMoE sirve como implementacion de referencia de la receta DiffusionBlocks, permitiendo reproducir y experimentar con diffusion language modeling a nivel de byte usando los checkpoints de 16,7 M y 33,2 M.
+- Estudio de entrenamiento descentralizado tolerante a fallos: el codigo `dbmoe.py` y el sistema de validacion de updates permiten analizar como se agregan contribuciones de participantes no confiables sin comunicacion entre workers.
+- Docencia y experimentacion en hardware modesto: al entrenar en CPU, MPS o XPU, el modelo es accesible para estudiantes sin GPU dedicada, con opciones `--threads` y `--hours` para acotar el consumo.
+- Pruebas de inferencia distribuida en red: los endpoints `sample` con `route=distributed` permiten evaluar el comportamiento de una cadena de difusion repartida entre workers frente a la inferencia centralizada.
+- Benchmarking de esquemas de agregacion de modelos: los tests de aprendizaje, no-dano y deriva por bloque ofrecen un banco de pruebas para estudiar tecnicas de fusion de actualizaciones en modelos MoE.
+- Analisis de modelos byte-level: al operar sobre bytes en lugar de tokens, el modelo es util para estudiar tokenizacion libre y generacion de texto sin vocabulario fijo.
+- Participacion en computo comunitario: usuarios con maquinas propias pueden unirse al entrenamiento y a la inferencia con un solo comando, contribuyendo a un modelo colectivo.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +58,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se publican parámetros ni pesos).
-- GPU recomendadas: no disponible; el proyecto acepta NVIDIA CUDA, AMD ROCm, Intel XPU y Apple MPS, además de CPU.
-- Cabe en GPU de consumo: no se puede determinar sin datos de tamaño; el worker está pensado para ejecutarse en máquinas voluntarias, incluidas de consumo, pero no se especifica el modelo concreto.
-- Opciones de despliegue: worker propio (`dbmoe.py worker`) y endpoint HTTP del coordinador (`/dbmoe/sample`) con streaming de líneas JSON. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el sistema reporta tiempos de sonda de las rutas en el stream, pero no se publican cifras.
+- VRAM estimada para inferencia: no disponible; con 33,2 M de parametros el modelo es muy pequeno y previsiblemente cabe en cualquier GPU consumer, pero no se publican cifras exactas.
+- GPU recomendadas: no disponible. El proyecto declara soporte para NVIDIA CUDA, AMD ROCm, Intel XPU y Apple MPS, ademas de CPU.
+- Cabe en GPU consumer: si, por el tamano del modelo (33,2 M de parametros), aunque no se detalla el consumo concreto.
+- Opciones de despliegue: worker propio de DBMoE (`dbmoe.py worker`) con `--device cuda|rocm|xpu|mps|auto`; inferencia en red via los endpoints del coordinador (`/dbmoe/sample`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la ruta `route=auto` mide ambas rutas y reporta los tiempos de sondeo en el stream, pero no se publican cifras agregadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la información proporcionada modelos comparables de la misma categoría (MoE con DiffusionBlocks entrenado de forma distribuida y a nivel de byte) ni datos de rendimiento que permitan una comparación cuantitativa.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DBMoE (este modelo) | 33,2 M (actual); 16,7 M (anterior) | no disponible | Difusion byte-level + MoE, entrenamiento distribuido | no disponible | Hugging Face + coordinador en linea |
+| DiffusionBlocks (receta original) | no disponible | no disponible | Difusion por bloques, paper ICLR 2026 | no disponible | Paper arXiv:2506.14202 |
+| Modelos de difusion de lenguaje convencionales | no disponible | no disponible | Difusion de texto | no disponible | no disponible |
+
+No se dispone de datos de rendimiento de DBMoE ni de alternativas comparables en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Proyecto experimental: la propia model card lo califica como experimental y el repositorio no contiene pesos entrenados.
-- Sin licencia declarada: no se especifica licencia, lo que impide determinar las condiciones de uso comercial.
-- Sin datos de arquitectura ni de rendimiento: no se publican parámetros, contexto, benchmarks ni composición del dataset.
-- Privacidad: los workers que sirven inferencia ven los bytes de los prompts de otras personas; la model card advierte explícitamente de no enviar información privada por la red pública.
-- Uso de recursos ajenos: el worker consume cómputo, energía y ancho de banda de la máquina que se une; solo debe ejecutarse en equipos propios o autorizados.
-- Riesgo de contribuciones dañinas: aunque existe un sistema de validación por pérdida y texto reservado, la model card reconoce que un participante que hace daño leve de forma repetida se detecta mediante un total acumulado, lo que implica que puede haber daño transitorio.
-- Dependencia de la disponibilidad de workers: en modo `distributed` estricto, la inferencia requiere los workers necesarios y prohíbe la sustitución por el coordinador; si un worker desaparece, el hop se reenruta o lo ejecuta el coordinador (salvo en modo estricto).
-- Sin información sobre sesgos, alucinación o limitaciones idiomáticas: no disponible.
+- Modelo experimental: la propia model card lo califica como experimental, sin garantias de calidad de generacion.
+- Licencia no declarada: no se especifica licencia, por lo que el uso comercial queda sin autorizacion explicita y requiere consultar al autor.
+- Idiomas no declarados: al ser byte-level no hay lista de idiomas soportados ni evaluacion multilingue publicada.
+- Contexto no documentado: se desconoce la longitud de contexto efectiva.
+- Riesgo de alucinacion: no evaluado ni documentado; al ser un modelo pequeno y experimental, la calidad y fidelidad del texto generado no estan garantizadas.
+- Privacidad en inferencia en red: los workers que sirven inferencia ven los bytes de los prompts de otras personas; la model card advierte explicitamente de no enviar informacion privada por la red publica.
+- Consumo de recursos: unirse como worker usa computo, energia y ancho de banda de la maquina, y solo debe hacerse en equipos propios o autorizados.
+- Integridad del modelo: las actualizaciones se validan automaticamente, pero el esquema depende de participantes y de la infraestructura del coordinador; un update rechazado no se fusiona y los participantes que fallan repetidamente pueden ser suspendidos 6 horas.
+- Datos de entrenamiento no incluidos: el repositorio no contiene el dataset, lo que limita la reproducibilidad completa.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MarxistLeninist/dbmoe
-- Paper DiffusionBlocks: https://arxiv.org/abs/2506.14202
-- Progreso en vivo: https://codex.opentransformers.online/dbmoe/progress
+- Modelo en Hugging Face: https://huggingface.co/MarxistLeninist/dbmoe
+- Paper DiffusionBlocks (arXiv:2506.14202): https://arxiv.org/abs/2506.14202
+- Pagina de progreso en vivo: https://codex.opentransformers.online/dbmoe/progress
 - Coordinador: https://codex.opentransformers.online/dbmoe
-- Estado (JSON): https://codex.opentransformers.online/dbmoe/status
-- Código servido por el coordinador: https://codex.opentransformers.online/dbmoe/code
-- Script de unión: https://codex.opentransformers.online/dbmoe/join.sh
+- Estado en JSON: https://codex.opentransformers.online/dbmoe/status
+- Codigo servido por el coordinador: https://codex.opentransformers.online/dbmoe/code
+- Script de union: https://codex.opentransformers.online/dbmoe/join.sh
 - Script de salida: https://codex.opentransformers.online/dbmoe/leave.sh

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "WaterDropjack/ZAYA1.5-8B-Diffusion",
+  "slug": "waterdropjack-zaya1-5-8b-diffusion",
+  "author": "WaterDropjack",
+  "url": "https://huggingface.co/WaterDropjack/ZAYA1.5-8B-Diffusion",
+  "created_at": "2026-12-11T08:33:24.000Z",
+  "updated_at": "2026-12-11T08:33:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "zaya",
+    "text-generation",
+    "diffusion",
+    "speculative-decoding",
+    "mixture-of-experts",
+    "tool-calling",
+    "conversational",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9511905784,
+  "parameters_human": "9.51B",
+  "storage_bytes": 19058626435,
+  "storage_human": "19.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

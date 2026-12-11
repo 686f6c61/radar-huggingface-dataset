@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "CyanMonkey/Test-S · Hugging Face",
-      "url": "https://huggingface.co/CyanMonkey/Test-S",
-      "snippet": "CyanMonkey / Test-S Like 0 Reinforcement Learning Safetensors PyTorch chessnet chess License:mit Model card FilesFiles and versions xet Community Copy to bucket new Architecture Training Board Encoding Move Encoding #Chess Engine"
-    },
-    {
-      "title": "CyanMonkey (Mr. Black Beard) - Hugging Face",
-      "url": "https://huggingface.co/CyanMonkey",
-      "snippet": "AI & ML interests ... Recent Activity updated a model 17 days ago ... published a model 20 days ago"
-    },
-    {
-      "title": "GitHub - samssouza/uncensored-ai-list",
-      "url": "https://github.com/samssouza/uncensored-ai-list",
-      "snippet": "Contribute to samssouza/uncensored-ai-list development by creating an account on GitHub."
-    },
-    {
-      "title": "Odysseus AI - Self-Hosted AI Workspace Setup Guide",
-      "url": "https://odysseusai.dev/",
-      "snippet": "Odysseus AI Setup Guide For PewDiePie&#x27;s self-hosted AI workspace Verify the official source, choose Docker, Windows, macOS, or Linux, connect Ollama or API keys, read logs, choose a model that fits your hardware, and avoid unsafe public deployment."
-    },
-    {
-      "title": "AI Model Downloads - 492 Model Examples - AI Models",
-      "url": "https://aimodels.org/ai-models/",
-      "snippet": "Directory of free Open Source AI and machine learning model downloads! Our collection features the latest models in speech to text and image generation."
-    }
-  ]
+  "sources": []
 }

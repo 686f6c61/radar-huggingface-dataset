@@ -2,81 +2,88 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-156-comfyui-workflows` no es un modelo de pesos, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados como material complementario del episodio 156 del canal AI-KSK. El contenido consiste en ficheros JSON que orquestan un pipeline de vídeo: ampliación (upscaling) de vídeo con LTX-2, fusión de segmentos, manifiestos de segmentación y gestión de colas de texto a voz (TTS) en japonés, coreano, portugués y español. El título original del episodio hace referencia a ampliación de vídeo a 2K con LTX-2, combinación de modelo separado KJ y cuantizaciones duales de Gemma 3, y ejecución estable a 1080p con 8 GB de VRAM.
+AI-KSK/ksk-video-156-comfyui-workflows no es un modelo de IA en el sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados como complemento del episodio 156 del canal AI-KSK. El paquete reúne 21 archivos JSON que cubren un pipeline de mejora y escalado de vídeo con LTX-2, junto con utilidades de segmentación, traducción de subtítulos y generación de texto a voz (TTS) en varios idiomas.
 
-El repositorio no contiene tarjetas de modelo con especificaciones de arquitectura, parámetros, contexto ni licencia, y no declara pipeline ni idiomas en los metadatos de Hugging Face. Su interés es práctico: sirve como referencia reproducible para quien quiera montar en ComfyUI un pipeline de restauración y ampliación de vídeo con LTX-2, junto con la generación y sincronización de pistas de voz multilingües a partir de subtítulos SRT.
+El contenido principal es un workflow de upscaling de vídeo a cerca de 2K basado en LTX-2, que el autor describe como una combinación de modelo separado de KJ y doble cuantización con Gemma3. Según la model card, el autor reporta un consumo de aproximadamente 15 GB de VRAM para el escalado a casi 2K, y un ejemplo separado de 8 GB para generación de vídeo 1080p de cinco segundos con configuración cuantizada.
 
-Dado que los workflows referencian modelos externos que deben existir en el entorno local, la ficha debe interpretarse como documentación de un conjunto de artefactos de orquestación, no como una ficha de modelo neuronal.
+Es relevante para desarrolladores que trabajan con pipelines de vídeo generativo en ComfyUI y quieren reproducir el flujo del episodio, pero conviene subrayar que se trata de exportaciones de tutorial, no de un producto empaquetado ni de pesos de modelo. El repositorio no incluye información sobre arquitectura propia, parámetros, contexto ni licencia del modelo subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows ComfyUI, no de pesos) |
+| Arquitectura | no disponible (repositorio de workflows ComfyUI, no de pesos de modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card menciona "cuantizaciones duales de Gemma 3" en el título del episodio, sin detallar variantes) |
-| Idiomas soportados | no disponible en metadatos; los workflows incluyen variantes para japonés, coreano, portugués y español |
+| Tipos de cuantizacion | no disponible (la model card menciona "doble cuantizacion" con Gemma3 y una configuracion cuantizada para 1080p, sin detallar formatos) |
+| Idiomas soportados | no disponible para el modelo; los workflows incluyen variantes de segmentacion y TTS en japones, coreano, portugues, espanol e ingles implicito |
 | Licencia | no disponible |
-| Formato de pesos | no disponible; los artefactos son ficheros JSON de workflow de ComfyUI |
+| Formato de pesos | no disponible (los artefactos son archivos .json de workflow de ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta arquitectura ni proceso de entrenamiento porque no contiene pesos. Los 21 ficheros JSON se agrupan en tres bloques funcionales: un workflow de ampliación de vídeo (`LTX 2视频放大.json`), workflows de fusión de segmentos por idioma (`merge_segments*.json`), y ficheros auxiliares de manifiesto, segmentación desde SRT y colas TTS pendientes (`segment_manifest_*.json`, `source_segments_from_srt.json`, `tts_pending_*.json`, `translated_segments.json`).
+No se dispone de informacion sobre arquitectura ni entrenamiento del modelo subyacente, porque el repositorio no contiene pesos ni model card tecnica de un modelo. Los archivos publicados son exportaciones JSON de grafos de ComfyUI que referencian modelos que deben existir previamente en el entorno del usuario, tal como advierte la propia model card.
 
-Según la descripción del episodio, el pipeline combina LTX-2 para la ampliación de vídeo con un modelo separado (KJ) y cuantizaciones de Gemma 3, con el objetivo de mantener el detalle de textura y ejecutar a 1080p en GPUs de 8 GB de VRAM. No se aportan datos sobre tokens de entrenamiento, composición del dataset ni técnicas de alineación, al no tratarse de un modelo entrenado por el autor.
+El unico detalle tecnico mencionado es la combinacion de un "modelo separado de KJ" con una "doble cuantizacion" junto a Gemma3 para el pipeline de upscaling de LTX-2, y el uso de una configuracion cuantizada para generacion de 1080p en 8 GB de VRAM. No se especifican tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion como RLHF o DPO, ya que no aplican a este tipo de artefacto.
 
 ## Capacidades
 
-- Orquestación en ComfyUI de un pipeline de ampliación de vídeo basado en LTX-2, orientado a reconstrucción de detalle de textura y salida hasta 2K.
-- Fusión de segmentos de vídeo con variantes específicas por idioma: japonés, coreano, portugués y español.
-- Segmentación de subtítulos a partir de ficheros SRT (`source_segments_from_srt.json`) para alimentar etapas posteriores del pipeline.
-- Generación de manifiestos de segmentos por idioma para controlar el emparejamiento entre segmentos de vídeo, texto traducido y audio.
-- Gestión de colas de TTS pendientes por idioma (`tts_pending_japanese.json`, `tts_pending_korean.json`, `tts_pending_portuguese.json`, `tts_pending_spanish.json`).
-- Traducción y alineación de segmentos mediante ficheros `translated_segments.json` (aparecen varias entradas con el mismo nombre, presumiblemente una por idioma de destino).
-- No se documentan capacidades de tool calling, razonamiento multi-paso ni agentes, al no ser un modelo de lenguaje.
+- Escalado y mejora de video con LTX-2 hasta cerca de 2K, segun el workflow `LTX 2视频放大.json`.
+- Inspeccion de fotogramas para detectar arrugas y artefactos en una toma de Batman, segun describe la model card.
+- Segmentacion de video y fusion de segmentos mediante `merge_segments.json` y variantes por idioma.
+- Generacion de manifiestos de segmentos (`segment_manifest_*.json`) para japones, coreano, portugues y espanol.
+- Extraccion de segmentos desde subtitulos SRT (`source_segments_from_srt.json`).
+- Extraccion de segmentos desde texto fuente de traduccion (`source_segments_from_translation_source_text.json`).
+- Gestion de segmentos traducidos (`translated_segments.json`, con varias copias en el listado).
+- Preparacion de colas de TTS pendiente (`tts_pending_*.json`) para japones, coreano, portugues y espanol.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni vision mas alla del procesamiento de video del propio pipeline.
 
 ## Casos de uso
 
-- Restauración y ampliación de vídeo a 1080p o 2K: el workflow `LTX 2视频放大.json` permite aplicar LTX-2 sobre material de baja resolución, con la promesa de conservar detalle de textura; útil para archivos antiguos o material comprimido.
-- Doblaje multilingüe de vídeo: los workflows `merge_segments_spanish.json`, `merge_segments_japanese.json`, `merge_segments_korean.json` y `merge_segments_portuguese.json` permiten reensamblar un vídeo con pistas de audio generadas por TTS en cada idioma.
-- Localización de contenido a partir de subtítulos existentes: `source_segments_from_srt.json` toma un SRT como fuente y genera los segmentos que alimentan traducción, TTS y remontaje.
-- Producción de vídeo para canales divulgativos o tutoriales: la estructura de manifiestos y colas TTS encaja en un pipeline por lotes donde cada episodio se procesa con los mismos pasos.
-- Prototipado de pipelines de vídeo en entornos con VRAM limitada: la referencia a ejecución a 1080p con 8 GB de VRAM sirve como punto de partida para configurar ComfyUI en GPUs de gama media.
-- Automatización de flujos de posproducción: los ficheros de segmentos y manifiestos permiten integrar el pipeline en scripts externos que consuman los JSON generados.
-- Reproducción de tutoriales: los enlaces a YouTube y Bilibili permiten seguir la explicación paso a paso del episodio junto con los workflows.
+- Reproduccion del episodio 156: cargar los JSON en ComfyUI para replicar el flujo exacto del tutorial, verificando que los modelos referenciados existen en el entorno antes de ejecutar.
+- Upscaling de video a cerca de 2K: usar `LTX 2视频放大.json` sobre material de entrada para mejorar detalle de texturas, con la advertencia de que el autor reporta unos 15 GB de VRAM para este flujo.
+- Generacion de video 1080p en hardware limitado: aplicar la configuracion cuantizada descrita para clips de cinco segundos en aproximadamente 8 GB de VRAM.
+- Localizacion de video multilingue: encadenar `source_segments_from_srt.json`, los manifiestos por idioma y `merge_segments_*.json` para producir versiones en japones, coreano, portugues o espanol.
+- Doblaje automatizado: usar los archivos `tts_pending_*.json` como cola de entrada para un motor TTS externo y despues fusionar los segmentos de audio con el video.
+- Control de calidad de video generado: inspeccionar fotogramas en busca de arrugas y artefactos, como sugiere la model card para la toma de Batman, antes de publicar el resultado.
+- Base para pipelines propios: tomar los grafos JSON como plantilla y adaptarlos a otros modelos o resoluciones, teniendo en cuenta que son flujos de tutorial y no productos empaquetados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento son las cifras de VRAM reportadas por el autor: aproximadamente 15 GB para el upscale a cerca de 2K y 8 GB para generacion de 1080p de cinco segundos con configuracion cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la model card afirma ejecución estable a 1080p con 8 GB de VRAM para el pipeline descrito (LTX-2 con modelo separado KJ y cuantizaciones de Gemma 3); no se detalla el reparto exacto entre etapas.
-- GPU recomendadas: no disponible; el requisito declarado de 8 GB sugiere GPUs consumer de gama media-alta, pero no se especifican modelos concretos.
-- Cabe en GPU consumer: sí, según la afirmación de 8 GB de VRAM; no se confirma compatibilidad con GPUs de menos capacidad.
-- Opciones de despliegue: ComfyUI (los artefactos son workflows nativos de esta herramienta). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefactos.
-- Latencia y throughput: no disponible.
+- VRAM estimada: aproximadamente 15 GB para el workflow de upscale a casi 2K; aproximadamente 8 GB para generacion de 1080p de cinco segundos en configuracion cuantizada (cifras reportadas por el autor, no verificadas de forma independiente).
+- GPU recomendadas: no disponibles de forma explicita; por las cifras de VRAM, el flujo de upscale encaja en GPUs de 16 GB o mas (RTX 4080, RTX 4090, A100, H100) y el flujo cuantizado de 1080p podria caber en GPUs de 8-12 GB.
+- Compatibilidad con GPU de consumo: si, segun las cifras del autor, al menos el flujo cuantizado de 1080p en 8 GB es viable en GPUs de consumo.
+- Opciones de despliegue: ComfyUI es el entorno de ejecucion previsto; los workflows referencian modelos que deben estar instalados en el entorno.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio es una colección de workflows de ComfyUI y no un modelo con parámetros, contexto o licencia comparables a otros modelos. No se identifican en la información proporcionada repositorios equivalentes de workflows para contrastar.
+No disponible. Este repositorio es una coleccion de workflows de ComfyUI y no un modelo con parametros, contexto o licencia comparables a otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos ni código de inferencia; sin los modelos referenciados instalados en el entorno (LTX-2, Gemma 3 y el modelo separado KJ), los workflows no se ejecutan.
-- Licencia no declarada: no se especifican términos de uso, lo que impide confirmar si se permite uso comercial de los ficheros.
-- Idiomas no declarados en metadatos: aunque los workflows cubren cuatro idiomas, la ficha de Hugging Face no lo refleja oficialmente.
-- Duplicidad de nombres: `translated_segments.json` aparece cinco veces en la tabla de la model card, lo que puede generar ambigüedad al descargar o versionar los ficheros.
-- Sin benchmarks ni métricas de calidad: no hay evidencia publicada sobre fidelidad de la ampliación, sincronización de audio o calidad del TTS.
-- Dependencia de terceros: el autor declara no estar afiliado a los autores de los modelos referenciados ni a RunningHub; los cambios en esos modelos pueden romper la compatibilidad de los workflows.
-- Fecha de creación futura en los metadatos (2026-11-15), lo que conviene verificar antes de asumir la vigencia del contenido.
-- Sin datos sobre sesgos o alucinación: al no ser un modelo generativo propio, estas categorías no aplican directamente, pero los modelos subyacentes (LTX-2, Gemma 3) sí tienen sus propias limitaciones, no documentadas aquí.
+- No es un modelo: son exportaciones JSON de tutorial, no un producto empaquetado, y requieren que los modelos referenciados existan en el entorno de ComfyUI.
+- Licencia no disponible: no se puede confirmar el uso comercial de los workflows ni de los modelos que referencian.
+- Sin datos de arquitectura, parametros, contexto ni idiomas del modelo subyacente.
+- Las cifras de VRAM (15 GB y 8 GB) son reportadas por el autor y no se han verificado de forma independiente.
+- El repositorio incluye enlaces de afiliado (RunningHub, 88API) y codigos de referido; conviene tenerlo en cuenta al evaluar la independencia del material.
+- El autor declara no estar afiliado a los autores de los modelos ni a RunningHub.
+- Riesgo de alucinacion y sesgos: no aplica de forma directa al no ser un modelo generativo propio, pero los modelos subyacentes que invoca pueden presentar sus propios sesgos y limitaciones, no documentados aqui.
+- Varios archivos aparecen duplicados en el listado (`translated_segments.json` repetido en cinco entradas), lo que puede generar ambiguedad al descargar.
+- Sin descargas ni likes en el momento de la consulta, lo que limita la evidencia de uso en comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-156-comfyui-workflows
-- RunningHub: https://www.runninghub.cn/post/2010029707667968001/?inviteCode=rh-v1111
-- YouTube: https://youtu.be/gV1mTrJa_kg
-- Bilibili: https://www.bilibili.com/video/BV1ForaBfE8s/
+- YouTube del episodio: https://youtu.be/gV1mTrJa_kg
+- Bilibili del episodio: https://www.bilibili.com/video/BV1ForaBfE8s/
+- Workflow LTX-2 en RunningHub: https://www.runninghub.ai/post/2072999251241902080?inviteCode=rh-v1111
+- RunningHub (post adicional): https://www.runninghub.cn/post/2010029707667968001/?inviteCode=rh-v1111
+- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-156-comfyui-workflows
+- Mirror en Civitai: https://civitai.com/models/3066136
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

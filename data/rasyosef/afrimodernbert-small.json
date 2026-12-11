@@ -5,7 +5,7 @@
   "author": "rasyosef",
   "url": "https://huggingface.co/rasyosef/AfriModernBERT-small",
   "created_at": "2026-11-26T20:29:18.000Z",
-  "updated_at": "2026-11-27T17:04:22.000Z",
+  "updated_at": "2026-12-10T23:39:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "fill-mask",
@@ -60,7 +60,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 105,
+  "downloads_30d": 131,
   "trending_score": 0,
   "parameters": 55914880,
   "parameters_human": "55.9M",

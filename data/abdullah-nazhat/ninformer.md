@@ -2,76 +2,84 @@
 
 ## Resumen
 
-NiNformer es un modelo de clasificación de imágenes desarrollado por Abdullah Nazhat Abdullah y Tarkan Aydin, presentado en el artículo «NiNformer: A Network in Network Transformer with Token Mixing as a Gating Function Generator», aceptado en la revista *Neural Computing & Applications* (Springer Nature). El modelo propone un bloque computacional alternativo al bloque estándar de Vision Transformer (ViT) que sustituye las capas de atención por una estructura de red dentro de red (network in a network), combinada con un proceso de mezcla de tokens que genera funciones de gating dinámicas elemento a elemento. Esto reduce el coste computacional y la necesidad de grandes conjuntos de datos, manteniendo o mejorando el rendimiento en tareas de clasificación de imágenes.
+NiNformer es una arquitectura de red neuronal para visión por computador desarrollada por Abdullah Nazhat Abdullah y Tarkan Aydin, publicada en Neural Computing & Applications (Springer Nature) y disponible en arXiv desde marzo de 2024. Se presenta como una alternativa al bloque estándar del Vision Transformer (ViT), sustituyendo el mecanismo de atención por una estructura "network in network" que genera dinámicamente funciones de gating element-wise a partir de un proceso de token mixing. El objetivo es reducir el coste computacional del transformer y aliviar su dependencia de grandes volúmenes de datos para una optimización efectiva.
 
-El modelo se enmarca en la línea de alternativas eficientes a la atención, como MLP-Mixer, Conv-Mixer o Perceiver-IO. No se dispone de información pública sobre el tamaño de parámetros, la longitud de contexto ni los datos de entrenamiento, ya que la model card solo incluye el abstract y enlaces al paper. La licencia es BSD-3-Clause, lo que permite uso comercial con atribución.
+La propuesta parte de las limitaciones conocidas de la atención: alta complejidad computacional y necesidad de datasets extensos. Frente a aproximaciones como MLP-Mixer, Conv-Mixer o Perceiver-IO, NiNformer introduce un componente dinámico de gating que busca mejorar la expresividad del enfoque estático del MLP-Mixer sin recurrir a atención completa. Según el autor, el diseño supera a las arquitecturas de referencia en tareas de clasificación de imágenes sobre múltiples datasets.
 
-La relevancia actual del modelo radica en su propuesta de reducir la carga computacional de los transformers de visión sin sacrificar rendimiento, abordando una de las principales limitaciones de los ViT en escenarios con recursos limitados o datasets pequeños.
+El modelo se distribuye con licencia BSD-3-Clause y no registra descargas en Hugging Face en el momento de redactar esta ficha. No se proporcionan datos sobre el tamaño de los pesos, el contexto ni los idiomas en la información disponible; se trata de un modelo de visión, no de un modelo de lenguaje, por lo que muchas de las categorías habituales de esta ficha no aplican directamente.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con bloque NiN (Network in a Network) y token mixing como generador de funciones de gating |
+| Arquitectura | Transformer con bloque NiN (network in network) y token mixing como generador de gating; alternativa al bloque ViT |
 | Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (modelo de visión, no textual) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
 | Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (modelo de visión por computador) |
 | Licencia | BSD-3-Clause |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-El bloque NiN reemplaza las capas de atención del ViT por una estructura de red-in-red que aprende una función de gating dinámica generada mediante el proceso de mezcla de tokens. Esta función de gating actúa elemento a elemento sobre las representaciones, permitiendo un filtrado dinámico de la información a diferencia del enfoque estático de MLP-Mixer. El diseño busca reducir el coste computacional de la atención cuadrática y aliviar la necesidad de datasets grandes para la optimización efectiva.
+NiNformer reemplaza las capas de atención del bloque ViT por una estructura network in network que genera una función de gating element-wise de forma dinámica mediante un proceso de token mixing. La idea central es combinar la eficiencia estática del MLP-Mixer con un mecanismo de modulación dependiente de la entrada, de modo que el bloque pueda adaptar su cómputo sin el coste cuadrático de la atención. El artículo describe el bloque como una alternativa directa al bloque ViT estándar, orientada a reducir requisitos computacionales y de datos.
 
-No se han publicado detalles concretos sobre el conjunto de datos de entrenamiento, el número de tokens, el proceso de optimización o el uso de técnicas como RLHF o DPO. La información disponible se limita al abstract del paper, que menciona experimentos en clasificación de imágenes sobre múltiples datasets, comparando con arquitecturas base (ViT, MLP-Mixer, Conv-Mixer, Perceiver-IO). No se especifican los hiperparámetros ni la configuración exacta del modelo.
+El entrenamiento se evalúa en tareas de clasificación de imágenes sobre múltiples datasets, según indica el resumen del paper. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO (poco habituales en visión). Tampoco se detallan innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Clasificación de imágenes: es la tarea principal y única reportada en el paper, con resultados superiores a las arquitecturas base en múltiples datasets.
-- Procesamiento de visión: al ser un modelo de visión, opera sobre imágenes y extrae características para tareas de clasificación.
-- No se reportan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multimodalidad.
-- No se indica soporte para múltiples idiomas ni para entrada de audio/video.
+- Clasificación de imágenes: tarea principal evaluada en el paper.
+- Procesamiento de visión por computador en general, según el contexto del artículo (clasificación, segmentación, detección y generación de imágenes se mencionan como dominios donde se usa la atención, aunque la experimentación del paper se centra en clasificación).
+- Alternativa eficiente al bloque ViT para reducir coste computacional.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo, al no ser un modelo de lenguaje.
+- No se documenta modo thinking, visión generativa, audio ni otras capacidades especiales más allá de la clasificación visual.
 
 ## Casos de uso
 
-- **Clasificación de imágenes en entornos con recursos limitados**: por su menor coste computacional respecto a ViT, puede desplegarse en dispositivos con GPUs modestas para tareas como clasificación de imágenes médicas o de satélite.
-- **Transferencia de aprendizaje en datasets pequeños**: el diseño reduce la necesidad de grandes volúmenes de datos, por lo que es útil cuando solo se dispone de un dataset reducido para clasificación de imágenes.
-- **Sistemas de inspección industrial**: clasificación de defectos en imágenes de producción en tiempo real, aprovechando su eficiencia computacional.
-- **Aplicaciones de visión en edge computing**: al tener un coste de inferencia menor que ViT, puede ejecutarse en hardware de consumo como Raspberry Pi o tarjetas integradas.
-- **Experimentos de investigación**: como punto de partida para estudiar alternativas a la atención en arquitecturas de visión, comparando con MLP-Mixer o Conv-Mixer.
-- **Clasificación de imágenes médicas**: en entornos donde se requiere un modelo ligero con buen rendimiento, como la detección de patologías en radiografías.
+- Clasificación de imágenes en entornos con recursos limitados: el bloque NiNformer reduce el coste computacional frente a la atención completa, lo que lo hace adecuado para despliegues donde la latencia o el presupuesto de cómputo son restrictivos.
+- Investigación en arquitecturas eficientes: sirve como base para experimentar con alternativas al bloque ViT en laboratorios que estudian token mixing y gating dinámico.
+- Prototipado de sistemas de visión con datasets moderados: al aliviar la dependencia de grandes volúmenes de datos, puede emplearse en proyectos con corpus de imágenes de tamaño medio.
+- Integración como backbone en pipelines de visión personalizados: al ser un bloque alternativo, puede incorporarse en arquitecturas propias para tareas de clasificación.
+- Docencia y reproducción de resultados: el código y el paper permiten replicar experimentos de clasificación y comparar con MLP-Mixer o ViT.
+- Evaluación comparativa de mecanismos de atención: útil para benchmarks internos que midan expresividad frente a coste computacional en visión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El abstract menciona un mejor rendimiento que las arquitecturas base en múltiples datasets, pero no se proporcionan cifras concretas (por ejemplo, precisión en CIFAR-10, ImageNet, etc.). No se pueden presentar números sin fuente verificable.
+No se han publicado resultados de benchmarks en la información disponible. El resumen del paper indica que el diseño supera a las arquitecturas de referencia en clasificación de imágenes sobre múltiples datasets, pero no se proporcionan cifras concretas (exactitud, top-1, etc.) en la información accesible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible, ya que se desconoce el número de parámetros.
-- **GPU recomendadas**: no se dispone de información. Al ser un modelo de visión, se espera que pueda ejecutarse en GPUs convencionales como RTX 3090 o A100, pero no se puede confirmar.
-- **Compatibilidad con GPU de consumo**: no determinable sin conocer el tamaño. Dado el diseño eficiente, es plausible que quepa en una RTX 4090, pero es especulativo.
-- **Opciones de despliegue**: no se menciona soporte para vLLM, llama.cpp, Ollama, TGI u otros frameworks. El código está disponible en GitHub (https://github.com/Abdullah-88/NiNformer), por lo que se puede compilar y ejecutar manualmente.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible (no se publica el número de parámetros).
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un modelo de visión, el despliegue habitual sería mediante PyTorch y el código del repositorio del autor.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos cuantitativos para comparar con otros modelos. Se pueden mencionar las arquitecturas base citadas en el paper: ViT, MLP-Mixer, Conv-Mixer y Perceiver-IO. Todas son alternativas para clasificación de imágenes con distintos equilibrios entre coste y rendimiento. NiNformer introduce un bloque que combina la eficiencia del MLP-Mixer con un filtrado dinámico, pero no se han publicado resultados numéricos que permitan una comparación objetiva. Por tanto, la comparativa cuantitativa no está disponible.
+| Modelo | Tipo de bloque | Atención | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NiNformer | Network in network con gating por token mixing | No usa atención completa | BSD-3-Clause | Hugging Face (0 descargas) |
+| ViT | Transformer estándar | Atención completa | Variable según implementación | Amplia |
+| MLP-Mixer | Mezcla MLP estática | No usa atención | Variable según implementación | Amplia |
+| Conv-Mixer | Mezcla basada en convolución | No usa atención | Variable según implementación | Amplia |
+
+No se dispone de datos de parámetros, contexto ni rendimiento cuantitativo de estos modelos en la información proporcionada para una comparación numérica rigurosa.
 
 ## Limitaciones y advertencias
 
-- **Información incompleta**: no se conocen los parámetros totales, el contexto de entrenamiento ni los resultados de benchmarks, lo que dificulta la evaluación de su idoneidad para producción.
-- **Sesgos no documentados**: al no haber detalles sobre el dataset de entrenamiento, no se puede evaluar la presencia de sesgos de género, raza u otros.
-- **Riesgo de alucinación**: al ser un modelo de visión, el riesgo de alucinación se aplica a la generación de etiquetas incorrectas, pero no se ha evaluado su robustez.
-- **Licencia**: BSD-3-Clause permite uso comercial con atribución, pero hay que verificar el cumplimiento de la licencia en el uso del código y los pesos si se publican.
-- **Caveats de producción**: sin información sobre la latencia real, la estabilidad del modelo o la compatibilidad con frameworks de despliegue, no se recomienda su uso directo en entornos de producción sin pruebas adicionales.
+- No se documentan sesgos conocidos del modelo.
+- Riesgo de alucinación no aplica directamente al ser un modelo de clasificación visual, aunque puede producir clasificaciones erróneas con alta confianza.
+- No se especifican limitaciones de contexto ni de idioma porque no es un modelo de lenguaje.
+- La licencia BSD-3-Clause permite uso comercial con atribución y sin garantías; conviene revisar los términos exactos antes de producción.
+- El modelo registra 0 descargas y 2 likes en Hugging Face, lo que indica escasa validación por parte de la comunidad.
+- No se publican pesos, formato ni instrucciones de uso detalladas en la información disponible, lo que dificulta su adopción en producción.
+- Al ser una propuesta de investigación, la robustez y el soporte a largo plazo no están garantizados.
 
 ## Enlaces
 
-- [Hugging Face del modelo](https://huggingface.co/Abdullah-Nazhat/NiNformer)
-- [arXiv del paper](https://arxiv.org/abs/2403.02411)
-- [Versión HTML del paper en arXiv](https://arxiv.org/html/2403.02411v5)
-- [Repositorio GitHub](https://github.com/Abdullah-88/NiNformer)
-- [Publicación en Springer](https://link.springer.com/article/10.1007/s00521-025-11226-1)
-- [Modelo relacionado ShortConv_NiNformer](https://huggingface.co/Abdullah-Nazhat/ShortConv_NiNformer)
+- Hugging Face: https://huggingface.co/Abdullah-Nazhat/NiNformer
+- arXiv: https://arxiv.org/abs/2403.02411
+- Publisher (Springer Nature): https://link.springer.com/article/10.1007/s00521-025-11226-1
+- DOI: 10.1007/s00521-025-11226-1

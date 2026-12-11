@@ -2,50 +2,49 @@
 
 ## Resumen
 
-NeevVision-IVDF-v1 es un modelo de visión por computador especializado en la detección de deepfakes y el análisis forense de rostros. Lo desarrolla el usuario de Hugging Face `keyur-neeved` y se distribuye bajo licencia MIT, aunque con acceso restringido (gated) que obliga a aceptar condiciones en la plataforma antes de la descarga. Con 13,2 millones de parámetros, es un modelo compacto pensado para clasificación de imágenes más que para generación.
+NeevVision-IVDF-v1 es un modelo de visión por computador especializado en la detección de deepfakes y falsificaciones faciales (image forgery detection), desarrollado por el usuario keyur-neeved y publicado en Hugging Face. Se trata de un modelo de extracción de características y clasificación de imágenes construido sobre una arquitectura DINOv2 (identificada en los tags como `neevvision_dinov2`), con 22,8 millones de parámetros y un peso de repositorio de aproximadamente 0,1 GB, lo que lo sitúa en la categoría de modelos ligeros.
 
-El modelo se presenta como un vision transformer con arquitectura de doble cabeza (dual-head), una elección coherente con tareas forenses en las que suele interesar obtener, por un lado, una decisión binaria de autenticidad y, por otro, una señal auxiliar (por ejemplo, un mapa de artefactos o una puntuación de confianza). Está etiquetado con `custom_code`, lo que implica que su carga requiere `trust_remote_code=True` y que parte de la implementación no es estándar dentro de `transformers`.
+El modelo resuelve un problema concreto: identificar si una imagen de un rostro ha sido manipulada o generada artificialmente. Se distribuye a través de la librería transformers con pesos en formato safetensors y requiere código personalizado (`custom_code`), lo que implica que su carga no es directa con la API estándar sin el módulo asociado. El pipeline declarado es `image-classification` y los tags incluyen `deepfake-detection` y `face-forgery`.
 
-Su relevancia actual deriva del interés creciente en herramientas ligeras y desplegables en local para verificación de identidad, moderación de contenido sintético y peritaje forense. Al ser un modelo de 13 M de parámetros, cabe holgadamente en cualquier GPU de consumo e incluso en CPU para inferencia por lotes, lo que lo hace atractivo frente a detectores de deepfake basados en modelos de cientos de millones de parámetros.
+Es relevante para equipos que necesiten un clasificador ligero de verificación facial en pipelines de moderación de contenido o análisis forense de imágenes. No obstante, la información pública es muy limitada: no se declaran idiomas, no hay datos de benchmarks y el acceso está restringido (gated), requiriendo aceptar condiciones en Hugging Face antes de poder descargarlo. La licencia es "other", sin términos comerciales explícitos publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision transformer con doble cabeza (dual-head), según tags del repositorio; detalles internos no disponibles |
-| Parametros totales | 13.201.894 |
+| Arquitectura | DINOv2 (tag `neevvision_dinov2`), transformer de visión con código personalizado |
+| Parametros totales | 22.847.110 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de clasificación de imágenes, no generativo) |
+| Longitud de contexto | no disponible (modelo de visión, sin contexto textual declarado) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica; tarea de visión) |
-| Licencia | MIT |
+| Idiomas soportados | no disponibles |
+| Licencia | other (acceso restringido, requiere aceptar condiciones) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información pública indica únicamente que se trata de un vision transformer con dos cabezas de salida, orientado a clasificación de imágenes y detección de deepfakes. No se han publicado detalles sobre el número de capas, dimensión de los embeddings, tamaño de parche, mecanismo de atención ni sobre la función de pérdida combinada de las dos cabezas.
+El modelo se basa en DINOv2, un transformer de visión auto-supervisado desarrollado originalmente por Meta AI, adaptado aquí bajo el identificador `neevvision_dinov2` y empaquetado con código personalizado dentro de la librería transformers. DINOv2 produce representaciones visuales densas y de propósito general que se reutilizan habitualmente como backbone para tareas de clasificación y extracción de características; en este caso, la cabeza de clasificación está orientada a la detección de falsificaciones faciales.
 
-Tampoco hay información disponible sobre el dataset de entrenamiento: ni el número de imágenes, ni su procedencia (por ejemplo, FaceForensics++, DFDC, Celeb-DF), ni si se aplicaron aumentos de datos, balanceo de clases o técnicas de regularización. Se desconoce igualmente si hubo entrenamiento adversarial, destilación o ajuste fino supervisado a partir de un backbone preentrenado. Cualquier afirmación sobre estos puntos sería especulativa y debe evitarse en una evaluación técnica.
+No se dispone de información pública sobre el conjunto de datos de entrenamiento, el número de imágenes utilizadas, la composición del dataset (por ejemplo, proporción de caras reales frente a generadas con GAN o difusión), ni sobre si se aplicaron técnicas de ajuste fino supervisado, aumento de datos o regularización específica. Tampoco se documentan innovaciones técnicas adicionales más allá del uso del backbone DINOv2. Toda esta información debe considerarse no disponible.
 
 ## Capacidades
 
-- Clasificación de imágenes orientada a la detección de deepfakes y manipulación facial.
-- Análisis forense de rostros, según los tags `face-forensics` y `deepfake-detection`.
-- Salida de doble cabeza: la existencia de dos cabezas sugiere una predicción principal de clasificación y una señal auxiliar, aunque la semántica exacta de cada cabeza no está documentada.
-- Integración con el pipeline `image-classification` de `transformers`.
-- Carga mediante `custom_code`, lo que permite arquitecturas no estándar dentro del ecosistema Hugging Face.
-- No dispone de generación de texto, tool calling, capacidades de agente, razonamiento multi-paso ni procesamiento de audio.
-- No se documentan capacidades multilingües ni modos de razonamiento extendido (thinking mode).
+- Clasificación de imágenes de rostros para determinar si son auténticas o manipuladas (detección de deepfakes y falsificaciones faciales).
+- Extracción de características visuales (tag `feature-extraction`), lo que permite reutilizar el backbone para tareas aguas abajo.
+- Clasificación de imágenes genérica según el pipeline declarado (`image-classification`).
+- Integración con la librería transformers, aunque requiere cargar el código personalizado asociado.
+- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, multilingüismo ni modalidades de audio o vídeo.
+- No se documenta un modo de razonamiento (thinking mode) ni etiquetas think.
 
 ## Casos de uso
 
-- Verificación de identidad en procesos KYC: el modelo puede actuar como una capa adicional que marque capturas o vídeos de rostro sospechosos de ser sintéticos antes de pasarlos a un sistema de reconocimiento facial, gracias a su tamaño reducido que permite inferencia en tiempo casi real.
-- Moderación de contenido en plataformas: integrado en un pipeline de subida de imágenes, puede filtrar retratos generados por IA o manipulados, con un coste computacional muy bajo al tener solo 13 M de parámetros.
-- Peritaje forense preliminar: en flujos de análisis de evidencia digital, el modelo puede priorizar qué imágenes requieren revisión manual por un experto, usando la doble cabeza para obtener una clasificación y una señal de confianza complementaria.
-- Detección de perfiles falsos en redes sociales: análisis por lotes de fotos de perfil para identificar cuentas que usan rostros sintéticos, desplegable en CPU o GPU de consumo.
-- Investigación académica en detección de deepfakes: al ser un modelo pequeño y con licencia MIT, sirve como baseline reproducible para comparar con detectores más grandes o para experimentos de transferibilidad entre datasets.
-- Filtrado previo en datasets de entrenamiento: limpieza de corpus de imágenes faciales eliminando muestras sintéticas antes de usarlas para entrenar otros modelos, reduciendo el riesgo de contaminación.
-- Despliegue en dispositivos con recursos limitados: su tamaño permite ejecutarlo en entornos edge o en contenedores sin GPU dedicada, algo inviable con detectores basados en ViT-L o CLIP.
+- Moderación de contenido en plataformas sociales: el modelo puede clasificar imágenes de perfil o publicaciones para marcar posibles rostros sintéticos antes de la revisión humana, aprovechando su tamaño reducido (22,8 M de parámetros) para desplegarse en servicios de inferencia de baja latencia.
+- Verificación de identidad en procesos KYC: como filtro previo en la validación de selfies o documentos con foto, señalando imágenes sospechosas de manipulación antes de pasarlas a un sistema biométrico más costoso.
+- Análisis forense de imágenes periodísticas: apoyo a redacciones y verificadores para priorizar la revisión manual de imágenes sospechosas en flujos de fact-checking.
+- Detección de perfiles falsos: integración en pipelines de confianza y seguridad que analicen fotos de perfil de cuentas recién creadas para detectar avatares generados.
+- Extracción de embeddings para búsqueda y agrupación: al conservar el tag `feature-extraction`, el backbone puede generar representaciones vectoriales de rostros para clústeres, deduplicación o búsqueda de similitud en bases de datos de imágenes.
+- Investigación en detección de deepfakes: uso como línea base ligera para comparar contra modelos más grandes en experimentos académicos, dado su bajo coste computacional y su empaquetado estándar en transformers.
+- Preprocesado en pipelines de moderación de marketplaces: filtrado de imágenes de producto con rostros manipulados en anuncios, reduciendo la carga de revisión manual.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (13,2 M de parámetros equivalen a unos 53 MB de pesos); en fp16, alrededor de 27 MB. El consumo real dependerá del tamaño de entrada y del batch.
-- GPU recomendadas: cualquier GPU moderna es sobrada; una RTX 3060, RTX 4090, A100 o H100 ejecutarán el modelo sin problemas, pero el cuello de botella será el preprocesado de imágenes, no el modelo.
-- Cabe en cualquier GPU de consumo e incluso en CPU para inferencia por lotes con latencias aceptables.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la vía natural; al ser un modelo de clasificación pequeño, también puede exportarse a ONNX o TorchScript para servir con ONNX Runtime o Triton. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos generativos.
-- Latencia y throughput: no disponibles. Por el tamaño del modelo, se espera un throughput alto en GPU y una latencia de milisegundos por imagen, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: al tratarse de un modelo de 22,8 M de parámetros en safetensors (aproximadamente 0,1 GB de pesos), la inferencia en FP32 requiere del orden de 0,1 GB solo para pesos, más el coste de activaciones de las imágenes de entrada; en la práctica cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema, aunque las de gama alta estarán infrautilizadas.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU consumer modernas e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: transformers con carga de código personalizado (`trust_remote_code=True`), y potencialmente exportación a ONNX o TorchScript para servir con infraestructura propia; no se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje).
+- Latencia y throughput estimados: no disponible; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Tipo | Contexto | Licencia | Acceso |
 |---|---|---|---|---|---|
-| NeevVision-IVDF-v1 | 13,2 M | no disponible | Detección de deepfake facial | MIT | Gated en Hugging Face |
-| Detectores basados en XceptionNet (p. ej. FaceForensics) | ~20 M | imágenes 299x299 | Detección de deepfake | variable | Repositorios de investigación |
-| Detectores basados en EfficientNet-B4 | ~19 M | imágenes 380x380 | Detección de deepfake | variable | Repositorios de investigación |
-| CLIP-based detectors | 150 M+ | imágenes 224x224 | Detección zero-shot / fine-tuned | variable | Hugging Face |
+| NeevVision-IVDF-v1 | 22,8 M | DINOv2 + clasificador de deepfakes | no aplica | other (gated) | Restringido |
+| DINOv2 (backbone original, Meta) | 21 M - 1,1 B segun variante | Transformer de visión auto-supervisado | no aplica | Apache 2.0 (variantes publicadas) | Abierto |
+| CLIP ViT-B/32 (OpenAI) | ~151 M | Vision-language contrastivo | 77 tokens de texto | MIT | Abierto |
 
-La comparación se limita a la categoría y al orden de magnitud, ya que no hay benchmarks publicados para NeevVision-IVDF-v1 que permitan una comparación cuantitativa. Los detectores basados en XceptionNet y EfficientNet son los baselines clásicos en la literatura de deepfake detection; los detectores basados en CLIP ofrecen mayor capacidad pero con un coste computacional muy superior.
+La comparación es limitada porque no se han publicado métricas de rendimiento del modelo. Frente a DINOv2 original, NeevVision-IVDF-v1 aporta una cabeza de clasificación específica para falsificación facial, pero con licencia más restrictiva y acceso condicionado. Frente a CLIP, el modelo de NeevVision está especializado en una única tarea y carece de capacidades multimodales texto-imagen.
 
 ## Limitaciones y advertencias
 
-- No se han publicado datos sobre sesgos demográficos, de género o de tono de piel; los detectores de deepfake suelen mostrar sesgos hacia los datasets de entrenamiento, por lo que se recomienda evaluar antes de usarlo en producción.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos; sin métricas publicadas no es posible calibrar el umbral de decisión.
-- No hay información sobre el dataset de entrenamiento, lo que impide evaluar su generalización a manipulaciones no vistas (nuevos generadores, compresión agresiva, baja resolución).
-- El acceso es restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de descargas en CI/CD.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; conviene auditar el código antes de desplegarlo en entornos sensibles.
-- Licencia MIT permite uso comercial, pero al no haber documentación sobre el origen de los datos de entrenamiento no puede garantizarse que el dataset subyacente no tenga restricciones adicionales.
-- No hay información sobre el significado exacto de las dos cabezas de salida, lo que obliga a inspeccionar el código para integrarlo correctamente.
-- El modelo tiene 79 descargas y 0 likes en el momento de la consulta; es un artefacto reciente y sin validación comunitaria, por lo que debe tratarse con cautela en producción.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de su descarga, lo que puede complicar la automatización en CI/CD.
+- Licencia "other" sin términos publicados: no se especifica si el uso comercial está permitido; debe consultarse con el autor antes de integrarlo en producción.
+- Ausencia total de documentación sobre datos de entrenamiento: no es posible evaluar sesgos demográficos (por ejemplo, sesgo por etnia, género o edad en la detección de rostros), lo que es crítico en una tarea biométrica.
+- Riesgo de alucinación o falsos positivos/negativos: al ser un clasificador, puede producir predicciones erróneas sobre imágenes reales o manipuladas; no se publican tasas de error, AUC ni matrices de confusión.
+- Dependencia de código personalizado (`custom_code`): la carga requiere `trust_remote_code=True`, lo que implica ejecutar código del autor y aumenta la superficie de riesgo de seguridad.
+- Sin información sobre idiomas ni sobre robustez ante compresión, recortes, baja resolución o cambios de iluminación, condiciones habituales en imágenes reales.
+- No se documenta el rendimiento frente a generadores recientes de difusión; un modelo entrenado con datos de una época concreta puede degradarse frente a nuevas técnicas de síntesis.
+- No apto para decisiones automatizadas de alto impacto (por ejemplo, acusaciones de fraude) sin revisión humana, dado el riesgo de falsos positivos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/keyur-neeved/NeevVision-IVDF-v1
+- Hugging Face: https://huggingface.co/keyur-neeved/NeevVision-IVDF-v1
+- Repositorio de DINOv2 (backbone base): https://github.com/facebookresearch/dinov2
+- Paper de DINOv2: https://arxiv.org/abs/2304.07193
+- Documentación de transformers sobre modelos de visión: https://huggingface.co/docs/transformers
+- No se han encontrado en la información proporcionada papers, blogs, demos ni repositorios adicionales específicos de este modelo.

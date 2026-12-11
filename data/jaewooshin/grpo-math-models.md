@@ -2,52 +2,50 @@
 
 ## Resumen
 
-`grpo-math-models` es una colección de checkpoints de investigación publicada por el usuario JaeWooShin en Hugging Face. No se trata de un modelo único, sino de un repositorio que agrupa los pesos finales en bf16 de varias ejecuciones de fine-tuning con GRPO (Group Relative Policy Optimization) sobre el conjunto de datos English DAPO-Math, con una carpeta independiente por ejecución. Cada carpeta se carga de forma individual mediante `AutoModelForCausalLM.from_pretrained` indicando el subdirectorio correspondiente.
+`grpo-math-models` es una colección de checkpoints finales en bf16 resultantes de distintos experimentos de ajuste fino con GRPO (Group Relative Policy Optimization) sobre el dataset DAPO-Math en inglés. El repositorio lo publica el usuario JaeWooShin y agrupa múltiples ejecuciones independientes, cada una en su propia subcarpeta, de modo que se cargan de forma selectiva mediante el parámetro `subfolder` de `AutoModelForCausalLM.from_pretrained`. No se trata de un modelo único, sino de un contenedor de artefactos de investigación.
 
-El repositorio contiene al menos dos familias de modelos base: variantes derivadas de `meta-llama/Llama-3.2-3B-Instruct` (identificadas con el prefijo `llama-3.2-3b-instruct_*`) y variantes derivadas de `Qwen/Qwen3-4B-Base` (prefijo `qwen3-4b-base_*`). El propósito declarado es servir como material de investigación sobre el efecto de GRPO en el razonamiento matemático, no como modelos listos para producción.
+Las ejecuciones parten de dos familias base: por un lado, variantes de `meta-llama/Llama-3.2-3B-Instruct` (3.000 millones de parámetros, licencia Llama 3.2 Community License); por otro, variantes de `Qwen/Qwen3-4B-Base` (4.000 millones de parámetros, licencia Apache-2.0). El objetivo declarado es el de servir como material de comparación para estudiar el efecto de GRPO en tareas de razonamiento matemático.
 
-La relevancia de esta publicación es acotada: el autor advierte explícitamente de que son checkpoints de investigación y que algunos son "baselines deliberadamente degenerados", lo que los descarta para despliegue. La ficha se limita a los datos disponibles en la model card y en los metadatos de Hugging Face; no hay información publicada sobre benchmarks, composición exacta del dataset ni hiperparámetros de entrenamiento.
+Es relevante ahora porque GRPO se ha consolidado como una de las técnicas de RL más utilizadas para mejorar el razonamiento en modelos abiertos, y este repositorio ofrece pesos finales listos para inspección. El autor advierte explícitamente de que son checkpoints de investigación, no pensados para despliegue, y que algunos son líneas base degeneradas de forma deliberada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de los modelos base: Llama 3.2 3B Instruct y Qwen3 4B Base) |
-| Parametros totales | 3B (variantes `llama-3.2-3b-instruct_*`) y 4B (variantes `qwen3-4b-base_*`) |
+| Arquitectura | Transformer decoder-only (heredada de Llama 3.2 3B Instruct y Qwen3 4B Base) |
+| Parametros totales | 3.000 millones (variantes llama-3.2-3b-instruct) y 4.000 millones (variantes qwen3-4b-base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos publicados en bf16; no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (el dataset de entrenamiento es English DAPO-Math, en inglés) |
-| Licencia | Llama 3.2 Community License para las variantes Llama; Apache-2.0 para las variantes Qwen3 (según modelo base) |
-| Formato de pesos | safetensors en bf16, organizados en subcarpetas por ejecución |
-| Pipeline | no disponible |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación | 2026-11-09 |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (los pesos publicados son bf16) |
+| Idiomas soportados | no disponible (el dataset de entrenamiento es DAPO-Math en ingles) |
+| Licencia | Llama 3.2 Community License para las variantes Llama; Apache-2.0 para las variantes Qwen3 |
+| Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de los modelos base empleados: transformers decoder-only densos de 3B parámetros (Llama 3.2 3B Instruct) y 4B parámetros (Qwen3 4B Base). El repositorio no introduce cambios arquitectónicos propios; su aportación es el proceso de ajuste. El método de entrenamiento es GRPO, una variante de optimización por política proximal que estima la ventaja relativa dentro de grupos de respuestas muestreadas, sin necesidad de un modelo crítico separado, y que se ha popularizado para el entrenamiento de razonamiento matemático con recompensas verificables.
+Cada checkpoint es el resultado de un ajuste fino con GRPO sobre un modelo base preentrenado. GRPO es un algoritmo de optimización por política con refuerzo que elimina la necesidad de un modelo crítico separado, estimando la línea base a partir de la recompensa media de un grupo de muestras generadas para cada prompt. En este caso el dataset de entrenamiento es DAPO-Math en inglés, orientado a problemas matemáticos con verificación automática de respuestas.
 
-El dataset de entrenamiento es English DAPO-Math, un conjunto de problemas matemáticos en inglés asociado a la línea de trabajo DAPO. No se especifican en la model card el número de tokens, la composición exacta del dataset, la función de recompensa empleada, los hiperparámetros de GRPO (tamaño de grupo, coeficiente KL, tasa de aprendizaje) ni si hubo etapas adicionales de SFT o DPO. Tampoco se documenta la innovación técnica concreta de cada ejecución más allá de la variación de configuración implícita en la existencia de múltiples carpetas.
+El repositorio no documenta el número de tokens de entrenamiento, la composición exacta del dataset, los hiperparámetros de GRPO (tamaño de grupo, coeficiente KL, tasa de aprendizaje) ni si se aplicaron etapas adicionales de SFT o DPO. Las variantes Llama parten de un modelo ya instruido, mientras que las variantes Qwen3 parten de la versión Base, lo que introduce una diferencia estructural entre ambas ramas de experimentos. El autor indica que algunas ejecuciones son líneas base degeneradas de forma intencionada, presumiblemente para medir el efecto de configuraciones defectuosas o de referencia.
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático: el ajuste con GRPO sobre DAPO-Math está orientado a la resolución de problemas matemáticos en inglés.
-- Razonamiento multi-paso: GRPO se aplica habitualmente a tareas que requieren cadenas de razonamiento; la model card no detalla si los checkpoints producen trazas de razonamiento explícitas.
-- Herencia de capacidades del modelo base: las variantes Llama 3.2 3B Instruct conservan el formato de instrucciones y el soporte de conversación del modelo original; las variantes Qwen3 4B Base parten de un modelo base, por lo que su comportamiento conversacional depende del ajuste recibido.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible; el autor indica que son checkpoints de investigación, no para despliegue.
-- Capacidades multilingües: no documentadas; el entrenamiento se realizó sobre datos en inglés.
-- Capacidades especiales (visión, audio, thinking mode): no disponibles.
+- Generación de texto y razonamiento matemático, presumiblemente mejorado respecto a los modelos base por efecto del ajuste con GRPO sobre DAPO-Math.
+- Resolución de problemas matemáticos en inglés, dado el dataset de entrenamiento utilizado.
+- Generación de cadenas de razonamiento paso a paso, capacidad típicamente reforzada por GRPO.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; el entrenamiento declarado es solo en inglés.
+- Capacidades especiales (modo thinking, visión, audio): no disponible. Las variantes Qwen3 podrían heredar el modo de razonamiento de la familia Qwen3, pero no se confirma en la model card.
 
 ## Casos de uso
 
-- Investigación sobre GRPO: comparar el efecto de distintas configuraciones de GRPO sobre un mismo modelo base cargando cada subcarpeta y evaluando su precisión en problemas matemáticos de validación.
-- Reproducción de experimentos: utilizar los pesos finales en bf16 como punto de partida para replicar o extender los resultados de ajuste con DAPO-Math en entornos académicos.
-- Análisis de degradación de modelos: estudiar los "baselines deliberadamente degenerados" mencionados por el autor para caracterizar modos de fallo típicos del entrenamiento con recompensas verificables (colapso de formato, respuestas triviales, sobreajuste a la recompensa).
-- Estudio comparativo Llama vs. Qwen: contrastar cómo responde un modelo de 3B ajustado por instrucciones frente a un base de 4B ante el mismo pipeline de GRPO.
-- Docencia y formación: emplear los checkpoints como ejemplo práctico de fine-tuning con RL en cursos de aprendizaje automático, dado su tamaño reducido.
-- Evaluación de metodologías de recompensa: probar funciones de recompensa alternativas sobre estos checkpoints para medir su impacto en la calidad de las soluciones matemáticas.
+- Investigación sobre GRPO: el repositorio permite comparar distintas ejecuciones del mismo algoritmo sobre el mismo dataset, cargando cada una con `subfolder` y midiendo la varianza entre semillas o hiperparámetros.
+- Estudio de líneas base degeneradas: las ejecuciones deliberadamente degeneradas sirven como control negativo para aislar qué mejoras son atribuibles al algoritmo y cuáles a artefactos de entrenamiento.
+- Evaluación de recetas de RL sobre modelos pequeños: comparar el efecto de partir de un modelo instruido (Llama 3.2 3B Instruct) frente a uno base (Qwen3 4B Base) en la misma tarea de matemáticas.
+- Reproducción de experimentos académicos: los pesos finales en bf16 permiten verificar resultados publicados sin necesidad de reentrenar.
+- Análisis de razonamiento matemático: inspeccionar las cadenas de razonamiento generadas para estudiar sesgos o patrones inducidos por la recompensa.
+- Docencia y formación: usar los checkpoints como ejemplo práctico de ajuste fino con RL en un curso de posgrado, dado su tamaño moderado y su disponibilidad abierta.
+- No es adecuado para producción, atención al cliente ni generación de código en entornos reales, según la advertencia del propio autor.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +53,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 6-7 GB para las variantes de 3B y 8-9 GB para las de 4B, incluyendo overhead de activaciones y caché KV en contextos moderados.
-- VRAM estimada en cuantización de 8 bits: alrededor de 4 GB (3B) y 5 GB (4B); en 4 bits, aproximadamente 2,5 GB y 3 GB respectivamente, aunque el repositorio no publica versiones cuantizadas.
-- GPU recomendadas: cualquier GPU con al menos 12 GB de VRAM para bf16 sin cuantizar; RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100 son suficientes. Cabe en GPU de consumo con cuantización.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM.from_pretrained` indicando el subdirectorio de la ejecución; vLLM y TGI pueden cargar los pesos si se apunta al subdirectorio correcto. No se documenta compatibilidad con llama.cpp u Ollama al no haber GGUF publicados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16: aproximadamente 6 GB para las variantes de 3.000 millones de parámetros y unos 8 GB para las de 4.000 millones, sin contar caché KV ni overhead del runtime.
+- VRAM estimada en cuantización de 8 bits: alrededor de 3-4 GB (3B) y 4-5 GB (4B).
+- VRAM estimada en cuantización de 4 bits: alrededor de 2-3 GB (3B) y 3 GB (4B).
+- GPU recomendadas: cualquier GPU consumer con 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090) es suficiente para inferencia en bf16 de las variantes de 3B; para las de 4B se recomienda 12 GB o más para trabajar con comodidad. En entornos de servidor, A100 o H100 permiten mayor throughput por batching.
+- Cabe en GPU consumer: sí, en la mayoría de modelos con 8 GB o más, especialmente con cuantización.
+- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama son viables una vez convertidos los pesos a los formatos correspondientes; el repositorio solo publica safetensors en bf16.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| grpo-math-models (Llama 3.2 3B) | 3B | no disponible | GRPO sobre DAPO-Math | Llama 3.2 Community License | Hugging Face, checkpoints de investigación |
-| grpo-math-models (Qwen3 4B) | 4B | no disponible | GRPO sobre DAPO-Math | Apache-2.0 (base) | Hugging Face, checkpoints de investigación |
-| meta-llama/Llama-3.2-3B-Instruct | 3B | 128K (según model card oficial) | SFT + RLHF generalista | Llama 3.2 Community License | Hugging Face, uso general |
-| Qwen/Qwen3-4B-Base | 4B | 32K (según model card oficial) | Preentrenamiento generalista | Apache-2.0 | Hugging Face, uso general |
+| grpo-math-models (Llama 3.2 3B) | 3.000 M | no disponible | GRPO sobre DAPO-Math | Llama 3.2 Community License | Hugging Face |
+| grpo-math-models (Qwen3 4B) | 4.000 M | no disponible | GRPO sobre DAPO-Math | Apache-2.0 | Hugging Face |
+| meta-llama/Llama-3.2-3B-Instruct | 3.000 M | 128.000 tokens (según model card oficial) | SFT + RLHF | Llama 3.2 Community License | Hugging Face |
+| Qwen/Qwen3-4B-Base | 4.000 M | 32.768 tokens (según model card oficial) | Preentrenamiento | Apache-2.0 | Hugging Face |
 
-La comparativa se limita a los modelos base de los que derivan los checkpoints, ya que no se dispone de datos de rendimiento de las variantes ajustadas ni de modelos comparables de la misma categoría (checkpoints de investigación con GRPO sobre matemáticas).
+La comparación con los modelos base es la más directa, ya que los checkpoints del repositorio son ajustes finos de estos. No se dispone de datos de rendimiento comparado en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que son checkpoints de investigación y no para despliegue en producción.
-- Algunos checkpoints son "baselines deliberadamente degenerados", es decir, configuraciones diseñadas para fallar o mostrar comportamientos indeseados; no deben evaluarse sin conocer qué carpeta corresponde a cada caso.
-- No se documentan sesgos conocidos, tasas de alucinación ni evaluación de seguridad.
-- El entrenamiento se realizó exclusivamente sobre datos en inglés (English DAPO-Math), por lo que el rendimiento en castellano u otros idiomas no está garantizado.
-- La licencia de las variantes Llama 3.2 Community License impone restricciones de uso comercial y obligaciones de atribución; las variantes Qwen3 heredan Apache-2.0, pero el autor no aclara si los pesos ajustados mantienen esa licencia.
-- No hay información sobre el contexto máximo efectivo tras el ajuste, ni sobre la estabilidad de las respuestas en conversaciones multi-turno.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
-- No se publican hiperparámetros, curvas de entrenamiento ni métricas de evaluación, lo que dificulta la reproducibilidad.
+- El autor declara explícitamente que son checkpoints de investigación, no para despliegue.
+- Algunas ejecuciones son líneas base degeneradas de forma deliberada; usarlas sin saber cuáles son puede producir resultados sin sentido.
+- El entrenamiento se limita a DAPO-Math en inglés, por lo que el rendimiento en otros idiomas o dominios no está garantizado.
+- Riesgo de alucinación y de sobreajuste a formatos de respuesta matemática, no documentado pero esperable en ajustes con RL sobre un único dataset.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
+- Restricciones de licencia: las variantes Llama están sujetas a la Llama 3.2 Community License y su política de uso aceptable; las variantes Qwen3 son Apache-2.0. Es necesario revisar los archivos LICENSE.txt y USE_POLICY.md incluidos en cada carpeta antes de cualquier uso.
+- El repositorio pesa 77,2 GB, lo que implica descargas largas y necesidad de seleccionar la subcarpeta concreta.
+- No hay información sobre el pipeline, los idiomas ni la licencia a nivel de repositorio en la ficha de Hugging Face.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/JaeWooShin/grpo-math-models
 - Modelo base Llama 3.2 3B Instruct: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
 - Modelo base Qwen3 4B Base: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Licencia Llama 3.2 Community License: https://www.llama.com/llama3_2/license/
-- Paper de GRPO (DeepSeekMath): https://arxiv.org/abs/2402.03300
-- Paper de DAPO: https://arxiv.org/abs/2503.14476
+- Licencia Llama 3.2 Community License: no disponible como enlace directo en la información proporcionada (incluida como LICENSE.txt en cada carpeta de variante Llama)
+- Paper de GRPO (DeepSeekMath): no disponible en la información proporcionada
+- Dataset DAPO-Math: no disponible en la información proporcionada

@@ -1,88 +1,93 @@
 # lion-ai/Tectal
 
 ## Resumen
-Tectal es un modelo de decisión orientado a tareas de elección múltiple en polaco e inglés, desarrollado por lion-ai. Recibe una pregunta, entre 2 y 26 opciones y un contexto opcional, y devuelve una probabilidad para cada opción. Por defecto razona primero en un canal oculto de pensamiento y después lee la probabilidad de cada letra de opción; dispone además de un modo rápido que responde en un único paso de inferencia (forward pass).
 
-El modelo se presenta como versión cuantizada de google/gemma-4-31b-it, con 122.429.440 parámetros reales almacenados en safetensors y un tamaño de repositorio de 16,1 GB. Ocupa 13,7 GiB en disco y, según el autor, cabe en una GPU de 16 GiB con una ventana de contexto de 16k tokens. En las tareas de decisión propias del autor obtiene 90,1 en modo razonamiento y 91,7 en modo rápido, frente a 85,7 de basal-omni-1.0-ultra.
+Tectal es un modelo de decisión desarrollado por lion-ai para polaco e inglés. A diferencia de un modelo generativo convencional, recibe una pregunta, entre 2 y 26 opciones y un contexto opcional, y devuelve una distribución de probabilidad sobre cada opción. Está construido sobre el modelo base google/gemma-4-31b-it mediante un proceso de cuantización y adaptación con LoRA, y se distribuye en formatos GGUF, W4A16 Marlin para vLLM y MLX para Apple Silicon.
 
-Su relevancia actual radica en el nicho: no es un modelo generativo de propósito general, sino un componente especializado para clasificación y elección entre alternativas con puntuaciones calibradas, empaquetado con licencia de vista previa para investigación y con soporte de GGUF y llama.cpp.
+El modelo ofrece dos modos operativos. El modo rápido realiza la inferencia en un único forward pass con los pesos fusionados, sin sobrecoste de LoRA, e incorpora una comprobación adaptativa del orden de las opciones que solo ejecuta la pasada en orden inverso cuando la probabilidad máxima es inferior a 0,90. El modo de razonamiento emplea un canal oculto de pensamiento antes de leer las probabilidades de las opciones, lo que mejora el rendimiento en tareas de examen y en MMLU a costa de mayor latencia.
+
+Su relevancia actual radica en que cubre un nicho poco atendido: la selección entre alternativas discretas con probabilidades calibradas, útil para enrutado, clasificación de intención, evaluación automática y sistemas de decisión. Está disponible como research preview con acceso controlado y licencia de uso restringido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de google/gemma-4-31b-it, relación declarada: quantized) |
+| Arquitectura | Transformer decoder-only (derivado de google/gemma-4-31b-it), con adaptador LoRA y pesos fusionados en modo rápido |
 | Parametros totales | 122.429.440 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 16k tokens (según el autor, en GPU de 16 GiB) |
-| Tipos de cuantizacion | no disponible (se distribuyen safetensors y GGUF; el autor indica versión cuantizada del modelo base) |
-| Idiomas soportados | polaco (pl), inglés (en) |
-| Licencia | research-preview (license: other) |
-| Formato de pesos | safetensors, GGUF |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ3_M (GGUF), W4A16 Marlin (vLLM), MLX 4-bit |
+| Idiomas soportados | pl (polaco), en (ingles) |
+| Licencia | research-preview (license: other, acceso controlado por solicitud) |
+| Formato de pesos | safetensors, GGUF, W4A16 Marlin, MLX |
 
 ## Arquitectura y entrenamiento
-No se detalla en la información disponible la arquitectura interna más allá de su relación con google/gemma-4-31b-it, declarada como cuantización del modelo base. El pipeline declarado es multiple-choice, con tags de feature-extraction, decision-model, reasoning, LoRA y llama.cpp, lo que sugiere un ajuste fino mediante LoRA sobre el modelo base y una conversión posterior a GGUF para despliegue local. El recuento real de parámetros en safetensors (122,4 millones) contrasta con el tamaño del modelo base citado, por lo que la información disponible no permite reconstruir el proceso exacto de compresión o destilación aplicado.
 
-El funcionamiento en inferencia se articula en dos modos: un modo de razonamiento que emplea etiquetas think en un canal oculto antes de leer las probabilidades de las letras de opción, y un modo rápido de un solo paso. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO.
+Tectal se construye sobre google/gemma-4-31b-it, un transformer decoder-only, mediante un proceso de cuantización y adaptación con LoRA. La model card indica la relación `base_model_relation: quantized`, de modo que el modelo final combina los pesos del base cuantizados con un adaptador entrenado para la tarea de decisión. En el modo rápido los pesos del adaptador se fusionan en el modelo, eliminando el sobrecoste de LoRA en tiempo de inferencia; en el modo de razonamiento se mantienen por separado (`tectal-base-IQ3_M.gguf` + `tectal-adapter.gguf`).
+
+La innovación principal es la formulación de la tarea como lectura de probabilidades sobre un conjunto de opciones (entre 2 y 26) en lugar de generación libre, junto con la comprobación adaptativa del orden de las opciones: la pasada en orden inverso solo se ejecuta cuando la probabilidad máxima no alcanza 0,90, lo que reduce la latencia media. El modo de razonamiento añade un canal oculto de pensamiento (etiquetas think) antes de emitir las probabilidades. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
 
 ## Capacidades
-- Elección múltiple con probabilidades por opción, entre 2 y 26 alternativas.
-- Razonamiento en canal oculto mediante etiquetas think antes de emitir la decisión.
-- Modo rápido de un solo forward pass para baja latencia.
-- Procesamiento de contexto opcional junto a la pregunta y las opciones.
-- Soporte bilingüe polaco e inglés.
-- Extracción de características (feature-extraction) según los tags del modelo.
-- Despliegue mediante llama.cpp y formato GGUF.
-- No se declara soporte de tool calling, agentes multi-paso, visión ni audio en la información disponible.
+
+- Decisión entre opciones múltiples: devuelve una probabilidad por cada una de las 2 a 26 opciones de una pregunta.
+- Razonamiento en modo think: canal oculto de pensamiento previo a la lectura de probabilidades.
+- Comprensión de contexto opcional junto a la pregunta y las opciones.
+- Multilingüe limitado a polaco e inglés.
+- Soporte de despliegue en llama.cpp, vLLM, MLX y transformers.
+- Tarea de pipeline: multiple-choice; también etiquetado como feature-extraction y decision-model.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni generación de texto libre.
 
 ## Casos de uso
-- Clasificación de tickets de soporte: dado un mensaje y un conjunto de categorías predefinidas, el modelo devuelve la probabilidad de cada categoría, lo que permite umbrales de confianza y derivación a revisión humana.
-- Enrutamiento de consultas en atención al cliente: con 2 a 26 intenciones posibles y contexto de conversación, se obtiene una distribución de probabilidad para decidir el flujo o el departamento adecuado.
-- Evaluación automática de exámenes tipo test: el modelo puntúa cada opción de respuesta y permite analizar la confianza del sistema en preguntas de opción múltiple en polaco o inglés.
-- Moderación y triaje de contenido: clasificación de textos en un conjunto acotado de políticas o niveles de riesgo, con puntuaciones calibradas para fijar umbrales operativos.
-- Anotación asistida en investigación: selección entre hipótesis o etiquetas predefinidas en pipelines de etiquetado, aprovechando el modo rápido para procesar lotes con baja latencia.
-- Sistemas de recomendación con opciones discretas: ranking probabilístico entre un conjunto cerrado de candidatos (productos, respuestas, acciones) condicionado a un contexto dado.
-- Experimentación académica en razonamiento y decisión: el modo con etiquetas think permite estudiar el efecto del razonamiento previo frente al modo rápido en tareas de elección.
+
+- Enrutado de consultas en atención al cliente: dado un mensaje del usuario y un conjunto de intenciones predefinidas, el modelo devuelve la probabilidad de cada una, lo que permite derivar al departamento adecuado con umbrales configurables.
+- Clasificación de intención en asistentes conversacionales en polaco o inglés: el modo rápido ofrece latencias de ~91-155 ms, adecuadas para respuestas interactivas.
+- Evaluación automática de respuestas: presentar la respuesta candidata junto con varias alternativas de referencia y usar la probabilidad asignada como señal de calidad.
+- Sistemas de recomendación de opciones cerradas: seleccionar entre variantes de producto, planes o configuraciones a partir de una descripción del usuario y un contexto.
+- Moderación y triaje de contenido: clasificar un texto entre categorías discretas de riesgo apoyándose en el contexto adicional opcional.
+- Preguntas de examen y test de opción múltiple: el modo de razonamiento alcanza un 80,5 % en preguntas de examen polacas y un 92,6 % en MMLU, útil para validación de material educativo.
+- Investigación en calibración de modelos: el modo rápido con comprobación adaptativa del orden de opciones sirve para estudiar sesgos de posición en tareas de elección.
 
 ## Benchmarks y rendimiento
-Los únicos datos publicados en la información disponible son las puntuaciones del autor en sus propias tareas de decisión.
 
-| Modelo | Modo | Puntuación en tareas de decisión | Tamaño en disco |
+| Variante | Formato | Precisión en tareas de decisión | Latencia / throughput |
 |---|---|---|---|
-| Tectal | Razonamiento | 90,1 | 13,7 GiB |
-| Tectal | Rápido | 91,7 | 13,7 GiB |
-| basal-omni-1.0-ultra | no disponible | 85,7 | 59 GiB |
+| tectal-fast-IQ3_M.gguf | GGUF (13,4 GiB) | 92,0 % | ~155 ms mediana en GPU |
+| w4/ | W4A16 Marlin (18,4 GiB) | 92,3 % | ~91 ms mediana; 10-20 dec/s en batch |
+| mlx/ | MLX 4-bit (16,7 GiB) | 91,7 % | no disponible |
+| tectal-base-IQ3_M + adapter | GGUF (13,7 GiB) | 90,1 %; 80,5 % en exámenes polacos; 92,6 % en MMLU | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado en la información disponible resultados comparativos con otros modelos en MMLU, HumanEval o GSM8K más allá de las cifras anteriores.
 
 ## Requisitos de hardware
-- VRAM estimada: el autor indica que cabe en una GPU de 16 GiB con contexto de 16k tokens; el peso en disco es de 13,7 GiB.
-- GPU recomendadas: no se especifican modelos concretos; por el perfil de memoria, encajan GPU de 16 GiB o más (por ejemplo, RTX 4080/4090 en el segmento de consumo, o A100/H100 en servidor).
-- GPU de consumo: sí, según el dato del autor, en tarjetas con al menos 16 GiB de VRAM.
-- Opciones de despliegue: transformers, llama.cpp (formato GGUF disponible); no se confirma soporte de vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: no disponibles; el modo rápido de un solo forward pass está pensado para reducir latencia frente al modo con razonamiento.
+
+- VRAM estimada: ~13,4 GiB para el GGUF IQ3_M, ~18,4 GiB para la variante W4A16 Marlin y ~16,7 GiB para MLX 4-bit.
+- GPU recomendadas: servidores con 24+ GiB para vLLM (W4A16 Marlin); GPU de 16 GiB para llama.cpp con IQ3_M.
+- Cabe en GPU de consumo: sí, en tarjetas de 16 GiB o superiores con el GGUF IQ3_M; en Apple Silicon con 32+ GB de memoria unificada mediante MLX.
+- Opciones de despliegue: llama.cpp, vLLM, mlx-lm y transformers.
+- Latencia y throughput: ~155 ms de mediana en GPU con IQ3_M, ~91 ms con W4A16 Marlin y 10-20 dec/s en modo batch con vLLM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (tareas de decisión del autor) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tectal | 122.429.440 (safetensors) | 16k | 90,1 / 91,7 | research-preview | Hugging Face, acceso bajo aprobación manual |
-| basal-omni-1.0-ultra | no disponible | no disponible | 85,7 | no disponible | citado por el autor, 59 GiB en disco |
-| google/gemma-4-31b-it | no disponible en la información | no disponible | no disponible | no disponible | modelo base declarado |
+| Tectal (lion-ai) | 122.429.440 | no disponible | Decisión entre opciones con probabilidades | research-preview, acceso controlado | Hugging Face, GGUF/vLLM/MLX |
+| Modelos base generativos (p. ej. gemma-4-31b-it) | 31B (según nombre del base) | no disponible | Generación de texto libre | según el base | Hugging Face |
+| Clasificadores BERT multilingües | 100-500M típicamente | 512 tokens típicamente | Clasificación supervisada de etiqueta única | variable | Hugging Face |
 
-No se dispone de datos suficientes para comparar con otras alternativas de la misma categoría.
+No se dispone en la información proporcionada de comparativas directas con otros modelos de decisión equivalentes; los datos de la tabla para alternativas son orientativos y no proceden de la model card.
 
 ## Limitaciones y advertencias
-- Licencia research-preview con acceso controlado: el autor exige aprobación manual y declarar el uso previsto, lo que restringe el uso comercial sin autorización explícita.
-- Solo soporta polaco e inglés; el rendimiento en otros idiomas no está garantizado.
-- Es un modelo de decisión, no un generador de texto libre: su salida son probabilidades sobre opciones dadas, no respuestas abiertas.
-- El límite de 26 opciones acota los escenarios de clasificación con muchas clases.
-- No se documentan sesgos conocidos ni tasas de alucinación; al tratarse de una vista previa de investigación, la validación en producción corre por cuenta del usuario.
-- Las puntuaciones de rendimiento provienen de las tareas propias del autor y no de benchmarks independientes, por lo que deben interpretarse con cautela.
-- La relación exacta entre los 122,4 millones de parámetros almacenados y el modelo base citado no se explica en la información disponible, lo que dificulta anticipar el comportamiento fuera del dominio evaluado.
+
+- Solo soporta polaco e inglés; no se garantiza comportamiento en otros idiomas.
+- El modo rápido puede degradar la precisión cuando las opciones son muy ambiguas, ya que la comprobación de orden inverso solo se activa por debajo de 0,90 de probabilidad máxima.
+- El modo de razonamiento incrementa la latencia y no se documenta su coste exacto.
+- Licencia research-preview con acceso controlado por solicitud: no apta para uso comercial sin autorización expresa del autor.
+- No se documentan sesgos conocidos ni tasas de alucinación; al tratarse de un modelo de decisión, el riesgo principal es la sobreconfianza en probabilidades mal calibradas.
+- El límite de 26 opciones y la ausencia de datos de contexto máximo publicado condicionan su uso en escenarios de muchas alternativas.
+- No se especifican datos de entrenamiento ni procesos de alineación, lo que dificulta evaluar su robustez en dominios sensibles.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/lion-ai/Tectal
-- Modelo base declarado: https://huggingface.co/google/gemma-4-31b-it
-- Licencia (LICENSE.md del repositorio): https://huggingface.co/lion-ai/Tectal/blob/main/LICENSE.md
-- No se han encontrado en la información disponible papers, blogs, repositorios adicionales ni demos.
+
+- Hugging Face: https://huggingface.co/lion-ai/Tectal
+- Modelo base: https://huggingface.co/google/gemma-4-31b-it
+- Licencia: https://huggingface.co/lion-ai/Tectal/blob/main/LICENSE.md

@@ -2,72 +2,86 @@
 
 ## Resumen
 
-ChorusTIC es un modelo fundacional para clasificación de series temporales multivariadas desarrollado por Juntao Fang (JTF2000). Su principal innovación es permitir la clasificación *in-context* sin necesidad de ajuste fino ni actualización de parámetros específicos de la tarea, lo que lo convierte en una solución *training-free* para este tipo de problemas. El modelo combina una concatenación de subcanales aleatorios consistente con episodios (Random Subchannel Slot Concatenation) con un codificador dual-axis compartido que modela simultáneamente las interacciones temporales y entre canales, mapeando configuraciones de canales variables a una representación de ancho fijo independiente del número original de canales.
+ChorusTIC es un modelo fundacional de clasificación de series temporales desarrollado por Juntao Fang y colaboradores (con afiliaciones que incluyen el DMIR Lab y la Universidad Paris-Dauphine, segun la lista de autores del paper). Su propuesta central es la clasificación sin entrenamiento: el modelo no ajusta un clasificador especifico para cada tarea ni actualiza sus parametros, sino que predice la etiqueta de una secuencia de consulta a partir de ejemplos etiquetados que se le pasan como contexto, es decir, aprendizaje en contexto (in-context learning).
 
-El modelo se ha evaluado en los archivos completos UEA-30 y UCR-128, dos referencias estándar en clasificación de series temporales. Aunque el repositorio de Hugging Face es reciente (agosto de 2026) y cuenta con pocos metadatos, el paper asociado (arXiv:2608.24033) describe la metodología y los resultados. Su tamaño de repositorio es de 0.2 GB, lo que sugiere un modelo compacto, aunque no se especifican los parámetros totales. La licencia MIT permite uso comercial sin restricciones significativas.
+El modelo aborda un problema clasico de la disciplina: la mayoria de los metodos de clasificacion de series temporales requieren reentrenamiento por cada dataset y por cada configuracion de canales. ChorusTIC elimina ese coste mediante una arquitectura que combina Random Subchannel Slot Concatenation con un codificador compartido de doble eje, capaz de modelar interacciones temporales y entre canales en configuraciones heterogeneas, junto con una calibracion de caracteristicas derivada del contexto.
+
+El repositorio publicado contiene unicamente el checkpoint `ChorusTIC.ckpt` (0,2 GB), con licencia MIT. La carga del modelo, el preprocesado y el codigo de evaluacion sobre UCR/UEA estan en el repositorio oficial de GitHub. Es un artefacto de investigacion con cero descargas en el momento de la consulta, orientado a reproducir y extender los experimentos del paper.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador dual-axis compartido con concatenación de subcanales aleatorios (no se especifica el tipo de backbone, p. ej. transformer o CNN) |
+| Arquitectura | Codificador dual-axis compartido con Random Subchannel Slot Concatenation y calibracion de caracteristicas derivada del contexto |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (trabaja con series temporales, no texto) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (contexto compuesto por ejemplos etiquetados; numero de ejemplos no especificado) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de series temporales, no lingüístico) |
+| Idiomas soportados | no disponible (modelo sobre series numericas, no texto) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio tiene 0.2 GB, pero no se indica el formato) |
+| Formato de pesos | checkpoint `.ckpt` (PyTorch); no se publican safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-ChorusTIC se basa en un codificador dual-axis que procesa por separado el eje temporal y el eje de canales de la serie multivariada. La técnica de Random Subchannel Slot Concatenation genera episodios consistentes donde se concatenan subconjuntos aleatorios de canales, lo que permite al modelo manejar configuraciones de canales variables y producir una representación de ancho fijo. Esta representación se utiliza para realizar clasificación *in-context*: dado un conjunto de consulta sin etiquetar y un conjunto de contexto etiquetado, el modelo predice las etiquetas sin modificar sus parámetros.
+ChorusTIC emplea un codificador de doble eje compartido que procesa simultaneamente el eje temporal y el eje de canales, lo que le permite manejar series univariantes y multivariantes con configuraciones de canales heterogeneas. El mecanismo Random Subchannel Slot Concatenation construye ranuras de subcanal de forma aleatoria y las concatena, de modo que el modelo aprende representaciones invariantes al numero y la identidad de los canales de entrada. Sobre esa representacion se aplica una calibracion de caracteristicas derivada del contexto y un esquema de aprendizaje en contexto protegido contra fugas de informacion (leakage-protected), que evita que la etiqueta de la consulta se filtre a traves de los ejemplos de contexto.
 
-No se dispone de información detallada sobre el proceso de entrenamiento: número de tokens (o muestras), composición del dataset, uso de RLHF/DPO u otras técnicas. El paper menciona que es un modelo fundacional, pero no se especifican los datos de preentrenamiento ni el cómputo empleado. La evaluación se realiza en los archivos UEA-30 y UCR-128, que son conjuntos de clasificación de series temporales ampliamente utilizados.
+El modelo esta disenado explicitamente para inferencia sin ajuste: no se actualizan parametros ni se entrena un cabezal especifico por tarea. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del corpus, ni si se aplicaron tecnicas de RLHF o DPO; al tratarse de un modelo sobre series temporales numericas, esas tecnicas no serian el mecanismo habitual. Tampoco se detalla el numero de parametros ni la innovacion de decodificacion, si la hubiera.
 
 ## Capacidades
 
-- Clasificación de series temporales multivariadas sin entrenamiento específico por tarea (*training-free*).
-- Aprendizaje *in-context*: predice etiquetas para un conjunto de consulta a partir de un conjunto de contexto etiquetado, manteniendo los parámetros fijos.
-- Manejo de configuraciones de canales variables: el modelo acepta series con distinto número de canales sin necesidad de reentrenamiento.
-- Modelado conjunto de interacciones temporales y entre canales mediante el codificador dual-axis.
-- Evaluado en los archivos completos UEA-30 y UCR-128, que cubren una amplia variedad de dominios (sensores, salud, actividad humana, etc.).
-- No es un modelo de generación de texto ni de lenguaje; su salida son etiquetas de clase.
+- Clasificacion de series temporales univariantes sin entrenamiento especifico de la tarea.
+- Clasificacion de series temporales multivariantes con configuraciones de canales heterogeneas.
+- Aprendizaje en contexto: la prediccion se infiere a partir de ejemplos etiquetados proporcionados en el contexto de la consulta.
+- Prediccion sin actualizacion de parametros ni ajuste de un clasificador objetivo.
+- Manejo de interacciones temporales y entre canales mediante el codificador de doble eje.
+- Calibracion de caracteristicas derivada del contexto para adaptar la representacion a cada conjunto de ejemplos.
+- Soporte de evaluacion sobre los repositorios de referencia UCR (univariante) y UEA (multivariante).
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, audio, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Diagnóstico médico a partir de señales fisiológicas: clasificar electrocardiogramas (ECG) o electroencefalogramas (EEG) para detectar arritmias o anomalías, usando un conjunto de ejemplos etiquetados como contexto sin reentrenar el modelo.
-- Monitorización industrial predictiva: clasificar vibraciones o lecturas de sensores en maquinaria para anticipar fallos, adaptándose a diferentes configuraciones de sensores en distintas plantas.
-- Detección de actividad humana: clasificar datos de acelerómetros y giroscopios de wearables para reconocer actividades (caminar, correr, subir escaleras) con un modelo que no requiere ajuste por usuario.
-- Análisis de series financieras: clasificar patrones de mercado (tendencias, volatilidad) a partir de múltiples indicadores económicos, aprovechando la capacidad de manejar canales heterogéneos.
-- Clasificación de señales de tráfico o meteorológicas: procesar series de estaciones de medición con distinto número de sensores para categorizar condiciones (congestión, tormentas, etc.).
-- Investigación académica en series temporales: servir como baseline *training-free* para comparar con métodos que requieren ajuste fino, especialmente en benchmarks como UEA y UCR.
+- Clasificacion rapida de nuevos datasets sin reentrenamiento: al recibir un lote de ejemplos etiquetados como contexto, el modelo etiqueta las series de consulta sin coste de ajuste, lo que es util para explorar rapidamente colecciones de datos de sensores.
+- Prototipado en investigacion: reproduccion de los experimentos del paper sobre UCR/UEA usando el codigo oficial, con el checkpoint publicado como referencia.
+- Clasificacion de senales industriales multivariantes: con configuraciones de canales variables entre lineas de produccion, el codificador de doble eje y la concatenacion de subcanales permiten aplicar el mismo modelo a sensores con distinto numero de senales.
+- Monitorizacion de sensores IoT con clases poco frecuentes: el aprendizaje en contexto permite incorporar ejemplos de la clase rara en el contexto de la consulta sin reentrenar, util en escenarios low-shot.
+- Etiquetado asistido de registros clinicos o fisiologicos (ECG, EEG): clasificacion de ventanas temporales a partir de un conjunto reducido de ejemplos anotados por especialistas, siempre con validacion independiente previa a uso de alto riesgo.
+- Evaluacion comparativa de modelos fundacionales de series temporales: uso del checkpoint dentro del benchmark TSC-FM para contrastar configuraciones Standard y low-shot frente a otros metodos.
+- Filtrado y triaje de series anomalas en pipelines de datos: clasificacion de segmentos con ejemplos de referencia para priorizar la revision humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numéricos de benchmarks en la información disponible. El paper (arXiv:2608.24033) menciona la evaluación en los archivos UEA-30 y UCR-128, pero no se incluyen las métricas exactas (precisión, F1, etc.) en los resultados de búsqueda proporcionados. Se recomienda consultar el paper original para obtener los datos completos.
+No se han publicado resultados de benchmarks en la informacion proporcionada. La model card remite al benchmark TSC-FM (`tsc-fm.dmirlab.com`) y a su leaderboard para comparar configuraciones Standard y low-shot, pero no incluye cifras concretas de accuracy, rank ni cobertura. No se deben inferir numeros a partir de esas referencias.
 
 ## Requisitos de hardware
 
-- No se dispone de información sobre VRAM estimada, GPUs recomendadas ni latencia.
-- El tamaño del repositorio es de 0.2 GB, lo que sugiere que el modelo es relativamente pequeño y podría ejecutarse en hardware de consumo, pero no hay datos confirmados.
-- No se especifican opciones de despliegue (vLLM, llama.cpp, etc.). Dado que es un modelo de clasificación de series temporales, es probable que se use con frameworks de deep learning estándar (PyTorch, TensorFlow), pero no se confirma.
+- VRAM estimada para inferencia: no disponible. El checkpoint ocupa 0,2 GB en disco, lo que sugiere un modelo de pequeno tamano, pero no se confirma el numero de parametros ni el pico de memoria en ejecucion.
+- GPU recomendadas: no disponibles. Por el tamano del checkpoint, es probable que quepa en GPU de consumo, pero no hay datos oficiales que lo confirmen.
+- Compatibilidad con GPU de consumo: no confirmada oficialmente.
+- Opciones de despliegue: la model card solo referencia la carga mediante el codigo oficial de GitHub (`ChorusTIC.ckpt`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que ademas estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa con otros modelos de clasificación de series temporales (p. ej., TimesNet, PatchTST, TOTEM). No se conocen los parámetros, el rendimiento relativo ni las licencias de alternativas comparables en el contexto de este modelo. Se recomienda consultar el paper para posibles comparaciones con baselines.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa. El benchmark TSC-FM referenciado en la model card es el lugar indicado para establecer comparaciones con otros modelos fundacionales de clasificacion de series temporales.
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos conocidos ni riesgos de alucinación, al ser un modelo discriminativo (clasificación) y no generativo.
-- La falta de metadatos en el repositorio de Hugging Face (idiomas, formato de pesos, cuantizaciones) dificulta su integración directa en pipelines existentes.
-- Al ser un modelo *training-free*, su rendimiento depende de la calidad y representatividad del conjunto de contexto proporcionado en cada tarea.
-- La licencia MIT permite uso comercial, pero se debe verificar la procedencia de los datos de entrenamiento si se utiliza en aplicaciones sensibles.
-- No se especifica si el modelo soporta series de longitud variable o si requiere una longitud fija; esto debe consultarse en el paper.
+- Las predicciones requieren ejemplos de contexto etiquetados con cobertura de clases adecuada; sin ellos el modelo no puede clasificar.
+- El rendimiento fuera de los dominios de datos y configuraciones de canales evaluados no esta garantizado.
+- El checkpoint es un artefacto de investigacion y debe validarse de forma independiente antes de cualquier uso de alto riesgo.
+- No se documentan sesgos conocidos, pero tampoco se analiza el comportamiento del modelo ante desbalanceo de clases o dominios no vistos.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero existe riesgo de predicciones erroneas con alta confianza en dominios fuera de distribucion.
+- Limitaciones de idioma: no aplica; el modelo opera sobre series numericas, no sobre texto.
+- Restricciones de licencia: MIT permite uso comercial, pero la model card no ofrece garantias y desaconseja usos de alto riesgo sin validacion.
+- No se publican datos sobre cuantizacion, por lo que el despliegue en entornos con memoria limitada requiere pruebas propias.
+- El repositorio tiene cero descargas y un solo like, lo que indica ausencia de validacion por parte de la comunidad en el momento de la consulta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JTF2000/ChorusTIC
-- Paper arXiv: https://arxiv.org/abs/2608.24033
-- Artículo en learnijoy.com: https://learnijoy.com/newscenter/104197-chorustic-enables-training-free-time-series-classification-w
-- Artículo en aimodels.fyi: https://www.aimodels.fyi/papers/arxiv/chorustic-training-free-multivariate-time-series-classification
+- Modelo en Hugging Face: https://huggingface.co/JTF2000/ChorusTIC
+- Paper (arXiv): https://arxiv.org/abs/2608.24033
+- Codigo oficial: https://github.com/fangjuntao/ChorusTIC
+- Resultados oficiales del benchmark: https://tsc-fm.dmirlab.com/methods/chorustic
+- Benchmark TSC-FM: https://tsc-fm.dmirlab.com/
+- Leaderboard de clasificacion de series temporales: https://tsc-fm.dmirlab.com/leaderboard
+- Protocolo de evaluacion: https://tsc-fm.dmirlab.com/evaluation

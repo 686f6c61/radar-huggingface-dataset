@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "OrkhonAI/Orkhon-Bilge-9B-base-GGUF",
+  "slug": "orkhonai-orkhon-bilge-9b-base-gguf",
+  "author": "OrkhonAI",
+  "url": "https://huggingface.co/OrkhonAI/Orkhon-Bilge-9B-base-GGUF",
+  "created_at": "2026-12-11T10:56:49.000Z",
+  "updated_at": "2026-12-11T11:31:17.000Z",
+  "license": "bilge-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-generation",
+  "library": "llama.cpp",
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "text-generation",
+    "tr",
+    "en",
+    "base_model:BILGEM-AI/Bilge-9B-base",
+    "base_model:quantized:BILGEM-AI/Bilge-9B-base",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9031693312,
+  "parameters_human": "9.03B",
+  "storage_bytes": 15133741504,
+  "storage_human": "15.1 GB",
+  "context_length": 40960,
+  "base_model": "BILGEM-AI/Bilge-9B-base",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

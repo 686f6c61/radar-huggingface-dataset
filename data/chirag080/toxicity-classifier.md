@@ -2,50 +2,54 @@
 
 ## Resumen
 
-Chirag080/toxicity-classifier es un ajuste fino (fine-tuning) del modelo Qwen/Qwen2.5-1.5B-Instruct, publicado por el usuario Chirag080 en Hugging Face. A pesar del nombre, la model card no documenta ninguna tarea de clasificación de toxicidad ni describe el dataset utilizado: se trata de un modelo generativo derivado de un instruct model de 1.500 millones de parámetros, entrenado mediante Supervised Fine-Tuning (SFT) con la librería TRL. El repositorio tiene un tamaño de 0,0 GB según la información disponible, lo que sugiere que los pesos podrían no estar subidos o que el dato no es fiable.
+`Chirag080/toxicity-classifier` es un ajuste fino (fine-tuning) supervisado del modelo base Qwen2.5-1.5B-Instruct, publicado por el usuario Chirag080 en Hugging Face. A pesar del nombre, la model card no documenta ninguna tarea de clasificación de toxicidad: se trata de un modelo generativo de texto entrenado con SFT (supervised fine-tuning) mediante la librería TRL, y el ejemplo de uso incluido en la tarjeta es una generación de texto libre, no una clasificación. Esta discrepancia entre el nombre del repositorio y el contenido documentado es la característica más relevante del artefacto.
 
-La relevancia de este modelo es limitada: cuenta con cero descargas y cero likes, no declara licencia, idiomas ni pipeline, y su model card es prácticamente una plantilla autogenerada por TRL sin información sobre datos, hiperparámetros ni evaluación. Para un desarrollador o investigador que necesite un clasificador de toxicidad en producción, este checkpoint no ofrece garantías técnicas ni legales.
+El modelo hereda la arquitectura y el tamaño del Qwen2.5-1.5B-Instruct original: un transformer decoder-only de aproximadamente 1.500 millones de parámetros, con soporte de conversación multi-turno y plantilla de chat. El ajuste se realizó con TRL 1.18.0, Transformers 5.22.1, PyTorch 2.14.1 y Datasets 4.8.5, según las versiones declaradas en la model card.
 
-La ficha se completa a partir de los metadatos disponibles y de las características conocidas del modelo base Qwen2.5-1.5B-Instruct, indicando explícitamente "no disponible" en todos aquellos datos que el autor no ha publicado.
+Su relevancia práctica es limitada: el repositorio no incluye información sobre el dataset de entrenamiento, hiperparámetros, métricas de evaluación, licencia explícita ni idiomas soportados, y registra cero descargas y cero likes en el momento de la consulta. Debe tratarse como un experimento de fine-tuning no validado, no como un clasificador de toxicidad listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.500 millones (modelo base; no confirmado para el fine-tune) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el base Qwen2.5-1.5B-Instruct soporta 32.768 tokens) |
-| Tipos de cuantizacion | no disponible (solo se declaran pesos safetensors) |
+| Parametros totales | ~1.500 millones (modelo base Qwen2.5-1.5B-Instruct) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la model card (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, dato no confirmado para este ajuste) |
+| Tipos de cuantizacion | no disponible (no se publican pesos GGUF ni cuantizados) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card incluye un campo "licence: license" sin valor real) |
+| Licencia | no disponible (la model card incluye el campo `licence: license`, sin valor real) |
 | Formato de pesos | safetensors |
+| Libreria | transformers |
+| Framework de entrenamiento | TRL 1.18.0 (SFT) |
+| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
+| Tamano del repositorio | 0.0 GB (segun Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros con atención causal estándar y RoPE, orientado a instrucciones. Sobre esa base se ha aplicado un ajuste fino supervisado (SFT) mediante TRL, según los tags `sft`, `trl` y `generated_from_trainer`. La model card no especifica el número de tokens de entrenamiento, la composición del dataset, si hubo etapas de RLHF o DPO, ni los hiperparámetros utilizados (learning rate, batch size, epochs).
+El modelo es un ajuste fino del Qwen2.5-1.5B-Instruct, un transformer decoder-only de la familia Qwen2.5. La model card no describe modificaciones arquitectónicas respecto al base, por lo que se asume la misma arquitectura: atención con RoPE, normalización RMSNorm y tokenizador BPE de Qwen. No se documenta ningún cambio en la ventana de contexto ni en la estrategia de atención.
 
-Las versiones de framework declaradas son TRL 1.18.0, Transformers 5.22.1, PyTorch 2.14.1+cu130, Datasets 4.8.5 y Tokenizers 0.23.3. No se documenta ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.). El nombre "toxicity-classifier" no se corresponde con la arquitectura ni con el ejemplo de uso de la model card, que es generación de texto libre con `pipeline("text-generation")`.
+El entrenamiento se realizó con SFT (supervised fine-tuning) usando TRL, según la etiqueta `sft` y la sección "Training procedure" de la tarjeta. No se especifican el número de tokens de entrenamiento, la composición del dataset, la existencia de RLHF/DPO posterior, la tasa de aprendizaje, el número de épocas ni la configuración de precisión (fp16/bf16). Tampoco se documenta ninguna innovación técnica como decodificación especulativa o atención lineal. La ausencia de estos datos impide reproducir el entrenamiento o evaluar su calidad.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del instruct base Qwen2.5-1.5B-Instruct.
-- Razonamiento básico y respuesta a instrucciones en formato chat (`{"role": "user", "content": ...}`).
-- Generación de código y matemáticas a nivel de modelo pequeño (no verificado en este fine-tune).
-- Soporte de tool calling: no disponible en la documentación de este checkpoint (el base Qwen2.5 lo soporta, pero no se confirma tras el fine-tune).
+- Generación de texto conversacional multi-turno, heredada del modelo base y del ejemplo de uso de la model card (pipeline de `text-generation` con mensajes de rol `user`).
+- Razonamiento y respuesta a preguntas abiertas, en la medida en que lo permite el Qwen2.5-1.5B-Instruct subyacente.
+- Generación de código y matemáticas básicas: capacidad esperable del base, no verificada en este ajuste.
+- Soporte de tool calling / function calling: no documentado para este ajuste; el base Qwen2.5-Instruct lo soporta, pero no hay confirmación de que se conserve tras el SFT.
 - Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingües: no documentadas para este checkpoint.
-- Modo "thinking", visión o audio: no disponibles.
-- Clasificación de toxicidad: el nombre lo sugiere, pero no hay evidencia en la model card, ni ejemplos de etiquetado, ni métricas de clasificación.
+- Capacidades multilingües: no documentadas; los idiomas del ajuste no se especifican.
+- Modo thinking, visión o audio: no disponible.
+- Clasificación de toxicidad: el nombre del repositorio lo sugiere, pero la model card no documenta ninguna cabeza de clasificación, etiquetas ni métricas de clasificación. No debe asumirse que el modelo realiza esta tarea.
 
 ## Casos de uso
 
-- Prototipado de chat conversacional: usar el `pipeline` de generación de texto con el formato de mensajes mostrado en la model card para experimentar con un modelo de 1,5B parámetros en local; adecuado solo para pruebas, dado que no hay evaluación publicada.
-- Experimentación académica con SFT: servir como ejemplo de fine-tune generado con TRL 1.18.0 y Transformers 5.22.1 para reproducir pipelines de entrenamiento supervisado.
-- Base para un clasificador de toxicidad real: el checkpoint podría emplearse como punto de partida para añadir una cabeza de clasificación, pero requeriría validación y datos etiquetados propios, ya que el autor no aporta ninguno.
-- Generación de respuestas en asistentes de bajo coste: al tener 1,5B parámetros, puede desplegarse en GPU de consumo para tareas de generación de texto sencillas, siempre que se acepte la ausencia de garantías de calidad.
-- Filtrado previo en pipelines de moderación: solo como componente experimental dentro de un sistema mayor con un clasificador dedicado validado; no se recomienda como única capa de moderación.
-- Investigación sobre sesgos y alineación: útil para estudiar cómo un SFT sin documentación afecta al comportamiento del modelo base en términos de toxicidad generada.
+- Prototipado de chatbots conversacionales: el modelo puede usarse con el pipeline de `text-generation` de Transformers para generar respuestas multi-turno en entornos de prueba, aunque sin garantías de calidad por falta de evaluación publicada.
+- Experimentación académica con SFT: sirve como ejemplo de ajuste fino de un modelo de 1.5B con TRL, útil para estudiar el flujo de trabajo (aunque la configuración de entrenamiento no está documentada).
+- Generación de texto creativo de bajo coste: al ser un modelo de 1.5B, puede ejecutarse en GPUs de consumo y usarse para borradores o generación de contenido no crítico.
+- Base para nuevos ajustes: puede servir como punto de partida para fine-tunings posteriores, siempre que se valide primero su comportamiento.
+- Evaluación de sesgos y toxicidad en modelos pequeños: dado el nombre del repositorio, podría emplearse como caso de estudio sobre cómo un nombre no refleja la funcionalidad real del artefacto.
+- Despliegue en entornos con recursos limitados: su tamaño permite inferencia en una sola GPU consumer, útil para demos locales con llama.cpp u Ollama si se generan pesos GGUF (no publicados actualmente).
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +57,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 3 GB para los pesos (1,5B parámetros × 2 bytes), más overhead de activaciones y KV cache; en la práctica, entre 4 y 6 GB según longitud de contexto.
-- VRAM estimada en cuantización de 8 bits: alrededor de 2 GB de pesos; en 4 bits, alrededor de 1 GB, más overhead.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues con mayor concurrencia.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 6 GB o más de VRAM en fp16, y en GPUs de 4 GB con cuantización.
-- Opciones de despliegue: `transformers` con `device_map="auto"` (único método documentado); vLLM, llama.cpp, Ollama y TGI son compatibles en teoría con el base Qwen2.5, pero no están verificados para este checkpoint y no se han publicado pesos GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3 GB para los pesos (1.5B parámetros × 2 bytes) más overhead de activaciones y KV cache; en la práctica, entre 4 y 6 GB según longitud de contexto y batch.
+- VRAM estimada en cuantización de 4 bits: alrededor de 1-1.5 GB para los pesos, más overhead; cabe en GPUs consumer de gama media.
+- GPUs recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para mayor throughput; A100/H100 no son necesarias para este tamaño.
+- Cabe en GPU consumer: sí, en la mayoría de GPUs con 6 GB o más en fp16, y con 4 GB o más en cuantización de 4 bits.
+- Opciones de despliegue: transformers (pipeline de `text-generation`), vLLM, TGI y llama.cpp/Ollama si se generan pesos GGUF (no publicados en el repositorio).
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Chirag080/toxicity-classifier | 1,5B (base) | no disponible | no disponible | Hugging Face, 0 descargas | Sin benchmarks ni dataset documentado |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens | Apache 2.0 (según el modelo base) | Ampliamente disponible | Modelo oficial con evaluación publicada |
-| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | 32.768 tokens | Apache 2.0 | Ampliamente disponible | Alternativa más ligera para hardware limitado |
-| meta-llama/Llama-3.2-1B-Instruct | 1,2B | 128.000 tokens | Llama 3.2 Community License | Disponible con aceptación de términos | Requiere aceptar licencia en Hugging Face |
+| Chirag080/toxicity-classifier | ~1.5B | no disponible | no disponible | Hugging Face (0 descargas) | Ajuste SFT sin documentación ni evaluación |
+| Qwen/Qwen2.5-1.5B-Instruct | ~1.5B | 32.768 tokens (según model card del base) | Apache 2.0 (según el base) | Hugging Face, ampliamente usado | Modelo base original, documentado y evaluado |
+| Qwen/Qwen2.5-0.5B-Instruct | ~0.5B | 32.768 tokens (según model card del base) | Apache 2.0 | Hugging Face | Alternativa más ligera de la misma familia |
+| meta-llama/Llama-3.2-1B-Instruct | ~1.2B | 128.000 tokens | Llama 3.2 Community License | Hugging Face | Alternativa de tamaño similar con licencia restrictiva |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el dataset de entrenamiento, por lo que se desconoce qué sesgos puede haber introducido el SFT.
-- Riesgo de alucinación inherente a un modelo generativo de 1,5B parámetros; no hay evaluación que lo cuantifique.
-- El nombre "toxicity-classifier" no se corresponde con la funcionalidad demostrada (generación de texto); usarlo como clasificador sin validación previa es un riesgo.
-- Licencia no especificada: no se puede garantizar el uso comercial. El campo `licence: license` de la model card no es una licencia válida.
-- Idiomas soportados no declarados; se asume el comportamiento del base Qwen2.5, pero no está confirmado.
-- Longitud de contexto no documentada para este checkpoint.
-- Repositorio de 0,0 GB y cero descargas: posible que los pesos no estén subidos o que el modelo no haya sido validado por terceros.
-- Sin métricas de toxicidad, precisión, recall ni F1: inadecuado para producción como filtro de moderación sin evaluación adicional.
-- Versiones de framework muy recientes (Transformers 5.22.1, PyTorch 2.14.1) que pueden no estar disponibles en todos los entornos.
+- El nombre del repositorio (`toxicity-classifier`) no se corresponde con la funcionalidad documentada: la model card describe un modelo generativo, no un clasificador de toxicidad. No debe usarse para moderación de contenido sin validación previa.
+- No se documenta el dataset de entrenamiento, por lo que se desconocen los sesgos introducidos por el SFT.
+- Riesgo de alucinación inherente a los modelos generativos de 1.5B, agravado por la falta de evaluación.
+- No se especifican los idiomas soportados ni la calidad en castellano.
+- La licencia no está definida (`licence: license` sin valor), lo que impide determinar si el uso comercial está permitido. El modelo base Qwen2.5-1.5B-Instruct es Apache 2.0, pero el ajuste no declara licencia propia.
+- No se publican métricas de evaluación, por lo que no hay evidencia de que el ajuste mejore o degrade el comportamiento del base.
+- El repositorio registra 0 descargas y 0 likes, y un tamaño de 0.0 GB según Hugging Face, lo que sugiere que los pesos podrían no estar subidos o que el repositorio está vacío. Debe verificarse antes de cualquier uso.
+- No se han publicado pesos cuantizados (GGUF, AWQ, GPTQ), lo que limita el despliegue en entornos de bajos recursos.
+- El ejemplo de la model card usa una pregunta genérica sobre viajes en el tiempo, no una tarea de clasificación, lo que refuerza la incoherencia entre nombre y funcionalidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Chirag080/toxicity-classifier
+- Hugging Face: https://huggingface.co/Chirag080/toxicity-classifier
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - Repositorio TRL: https://github.com/huggingface/trl
-- Paper de TRL (citado en la model card): von Werra et al., 2020, TRL: Transformers Reinforcement Learning

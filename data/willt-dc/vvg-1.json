@@ -60,19 +60,25 @@
       "task": "Multi-label emotion classification (28 labels)",
       "dataset": "GoEmotions",
       "metric": "Macro F1",
-      "value": 0.512
+      "value": 0.5219
     },
     {
       "task": "Multi-label emotion classification (28 labels)",
       "dataset": "GoEmotions",
       "metric": "Micro F1",
-      "value": 0.5696
+      "value": 0.6116
+    },
+    {
+      "task": "Multi-label emotion classification (28 labels)",
+      "dataset": "GoEmotions",
+      "metric": "Expected calibration error (pooled, vs. rater fractions)",
+      "value": 0.0024
     },
     {
       "task": "Emotion classification (6 classes, mapped)",
       "dataset": "dair-ai/emotion",
       "metric": "Accuracy",
-      "value": 0.568
+      "value": 0.56
     }
   ],
   "sources": []

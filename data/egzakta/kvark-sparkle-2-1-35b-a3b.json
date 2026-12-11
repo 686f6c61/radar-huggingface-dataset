@@ -56,32 +56,32 @@
   "benchmarks": [
     {
       "task": null,
-      "dataset": "IFEval",
-      "metric": "Strict prompt accuracy (FP8",
+      "dataset": "IFEval (251-item confirm split)",
+      "metric": "Strict prompt accuracy (FP8, MTP=3)",
       "value": 86.1
     },
     {
       "task": null,
-      "dataset": "AIME 2025 + 2026",
-      "metric": "Accuracy (FP8",
+      "dataset": "AIME 2025 + 2026 (25-item confirm split)",
+      "metric": "Accuracy (FP8, MTP=3)",
       "value": 88
     },
     {
       "task": null,
-      "dataset": "MMLU-Pro",
-      "metric": "Accuracy (FP8",
+      "dataset": "MMLU-Pro (524-item confirm split)",
+      "metric": "Accuracy (FP8, MTP=3)",
       "value": 83
     },
     {
       "task": null,
-      "dataset": "GPQA Diamond",
-      "metric": "Accuracy (FP8",
+      "dataset": "GPQA Diamond (97-item confirm split)",
+      "metric": "Accuracy (FP8, MTP=3)",
       "value": 79.4
     },
     {
       "task": null,
-      "dataset": "LiveCodeBench",
-      "metric": "v6 pass@1 (FP8",
+      "dataset": "LiveCodeBench v6 (76-item confirm split)",
+      "metric": "v6 pass@1 (FP8, MTP=3)",
       "value": 52.6
     }
   ],

@@ -12,6 +12,8 @@
   "library": "diffusers",
   "languages": [],
   "tags": [
+    "diffusers",
+    "safetensors",
     "region:us"
   ],
   "likes": 1,
@@ -24,7 +26,8 @@
   "context_length": null,
   "base_model": null,
   "formats": [
-    "diffusers"
+    "diffusers",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

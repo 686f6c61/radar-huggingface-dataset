@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Muse Spark Open DFlash 2 Drafter es un modelo borrador (drafter) para decodificacion especulativa, distribuido por el usuario jucee como espejo del modelo original de NVIDIA `nvidia/Muse-Spark-Open-816B-A42B-DFlash2`. No es un modelo generativo autonomo: su funcion es proponer tokens candidatos que el modelo objetivo Muse Spark Open (816B parametros totales, 42B activos, arquitectura MoE) verifica, acelerando la inferencia sin alterar la distribucion de salida. El repositorio pesa 13,5 GB y contiene 4.384.162.432 parametros en safetensors, junto con pesos GGUF.
+Muse Spark Open DFlash 2 es un modelo borrador (drafter) de decodificación especulativa sin pérdida diseñado para acelerar la inferencia del modelo objetivo Muse Spark Open 816B-A42B. Lo publica el usuario jucee como artefacto listo para consumir dentro de Jucee, una aplicación de escritorio libre y de código abierto para macOS que ejecuta modelos grandes en uno o varios Macs con Apple Silicon. El drafter no es un modelo generativo autónomo: propone tokens que el modelo objetivo verifica posteriormente, de modo que la salida final no se degrada.
 
-La relevancia de este artefacto es practica: permite ejecutar el modelo grande de Meta con aceleracion especulativa en hardware Apple Silicon mediante la aplicacion Jucee, que descarga los pesos, los convierte localmente a `Muse-Spark-Open-DFlash2-Q8_0.gguf` con una receta incluida y activa el drafter de forma automatica junto al modelo objetivo. El tag `apple-silicon` y `metal` confirman que el empaquetado esta orientado a Metal y a clústeres Thunderbolt 5 RDMA.
+El repositorio contiene dos artefactos: un GGUF cuantizado en Q8_0 de 4,43 GiB que Jucee descarga y ejecuta, y un checkpoint en safetensors BF16 de 8,17 GiB idéntico (mismo SHA-256) al publicado por NVIDIA en nvidia/Muse-Spark-Open-816B-A42B-DFlash2. El recuento de parámetros en safetensors asciende a 4.384.162.432, coherente con una red de cinco capas de 8192 dimensiones que lee el flujo residual del modelo objetivo.
 
-La licencia es el NVIDIA Open Model Agreement, con el modelo objetivo bajo la Muse Model License de Meta. El uso comercial esta sujeto a ambas condiciones, y el modelo se publica con la etiqueta `feature-extraction` en Hugging Face pese a que su proposito real es la decodificacion especulativa.
+Su relevancia es práctica: la decodificación especulativa es una de las técnicas más eficaces para reducir la latencia de generación en modelos grandes, y este drafter está empaquetado específicamente para el stack Metal/Apple Silicon de Jucee, sin necesidad de conversiones locales ni de dependencias adicionales (Python, Homebrew, Xcode CLI).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer borrador para decodificacion especulativa (DFlash 2), derivado del modelo base MoE Muse Spark Open |
-| Parametros totales | 4.384.162.432 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF generado por la receta de Jucee); safetensors en precision original |
-| Idiomas soportados | no disponible |
-| Licencia | nvidia-open-model-agreement-license (NVIDIA Open Model Agreement); modelo objetivo bajo Muse Model License de Meta |
-| Formato de pesos | safetensors y GGUF |
+| Arquitectura | Red de 5 capas de 8192 dimensiones que lee el flujo residual tras las capas 3, 19, 31, 47 y 59 del modelo objetivo (drafter de decodificación especulativa DFlash 2) |
+| Parametros totales | 4.384.162.432 (según safetensors) |
+| Parametros activos | No aplica (no es MoE; el modelo objetivo sí es MoE con 816B totales y 42B activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 (GGUF publicado); BF16 en el checkpoint fuente safetensors |
+| Idiomas soportados | No disponible |
+| Licencia | NVIDIA Open Model License (drafter); el modelo objetivo se rige por la Muse Model License de Meta |
+| Formato de pesos | safetensors (BF16, 8,17 GiB) y GGUF (Q8_0, 4,43 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter de decodificacion especulativa de la familia DFlash 2, construido a partir de Muse Spark Open 816B-A42B, un transformer con mezcla de expertos (816B parametros totales, 42B activos). En decodificacion especulativa, el drafter genera secuencias cortas de tokens candidatos que el modelo objetivo valida en paralelo; los tokens aceptados se conservan y los rechazados se corrigen con la distribucion del modelo grande, de modo que la salida final es equivalente a la del objetivo pero con menos pasos de decodificacion secuencial.
+DFlash 2 es un esquema de decodificación especulativa sin pérdida: el drafter genera candidatos token a token y el modelo objetivo los verifica en paralelo, aceptando únicamente los que coinciden con su propia distribución. La arquitectura del drafter es deliberadamente ligera: cinco capas de anchura 8192 que no procesan la entrada desde cero, sino que consumen el estado residual del modelo objetivo en cinco puntos concretos (salida de las capas 3, 19, 31, 47 y 59). Esta dependencia del flujo residual implica que el drafter solo es utilizable junto con Muse Spark Open 816B-A42B y no de forma independiente.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card no documenta innovaciones adicionales mas alla del propio esquema especulativo DFlash 2. El repositorio incluye la receta `recipes/muse-spark-dflash2-q8.sh` del proyecto Jucee, que convierte `config.json` y `model.safetensors` a un GGUF Q8_0 en local.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineación como RLHF o DPO en el drafter. El checkpoint fuente es una copia bit a bit del publicado por NVIDIA, por lo que el entrenamiento corresponde a dicho autor. La innovación destacable es el acoplamiento a capas intermedias del objetivo, que reduce el coste computacional del borrador manteniendo una tasa de aceptación alta, y el empaquetado en un GGUF Q8_0 verificado por tamaño y SHA-256 para su descarga reproducible.
 
 ## Capacidades
 
-- Generacion de tokens candidatos para decodificacion especulativa sobre Muse Spark Open 816B-A42B.
-- Aceleracion de inferencia sin cambio en la distribucion de salida del modelo objetivo.
-- Integracion automatica con la aplicacion Jucee en macOS: descarga, conversion a GGUF Q8_0 y activacion junto al modelo grande.
-- Ejecucion en Apple Silicon con backend Metal.
-- Soporte de despliegue en clústeres Thunderbolt 5 RDMA mediante Jucee.
-- No es un modelo de chat, codigo, vision ni tool calling por si mismo; hereda las capacidades del modelo objetivo solo como verificador.
-- Idiomas soportados: no disponible.
+- Decodificación especulativa sin pérdida: propone tokens que el modelo objetivo verifica, sin alterar la distribución de salida final.
+- Aceleración de la generación en el modelo objetivo Muse Spark Open 816B-A42B.
+- Integración nativa con Jucee: se descarga y activa automáticamente al bajar el modelo objetivo desde Models → Downloads.
+- Ejecución en Apple Silicon con Metal y macOS 15 o posterior.
+- Despliegue en un solo Mac o distribuido entre varios Macs a través de Jucee.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento por sí mismo: esas capacidades dependen del modelo objetivo.
+- No es un modelo de extracción de características ni de generación autónoma pese a la etiqueta feature-extraction del repositorio.
 
 ## Casos de uso
 
-- Aceleracion de inferencia local en Mac: desplegar Muse Spark Open 816B-A42B con el drafter activado en Jucee para reducir la latencia de decodificacion en un solo equipo Apple Silicon.
-- Clústeres de escritorio con Thunderbolt 5 RDMA: distribuir el modelo objetivo y el drafter entre varios Macs para servir el modelo grande con mayor throughput.
-- Evaluacion de tecnicas especulativas: comparar la tasa de aceptacion del drafter DFlash 2 frente a otros esquemas en el mismo modelo objetivo.
-- Prototipado de pipelines de inferencia acelerada: usar el GGUF Q8_0 como componente de un servidor llama.cpp con decodificacion especulativa.
-- Investigacion sobre cuantizacion de drafters: analizar el impacto de Q8_0 en la tasa de aceptacion y en la calidad final respecto a safetensors.
-- Reproducibilidad de despliegues: la receta incluida permite regenerar el GGUF de forma determinista en cualquier Mac compatible con Jucee.
-- Formacion y demos: ilustrar el funcionamiento de la decodificacion especulativa con un caso real de 4,38B parametros de drafter sobre un objetivo de 816B.
+- Aceleración de inferencia local en Mac: al activarse junto a Muse Spark Open en Jucee, reduce la latencia por token en la generación, lo que hace viable la interacción conversacional en un único equipo Apple Silicon.
+- Despliegue distribuido en clúster de Macs: en configuraciones donde varios Macs cooperan para servir el modelo de 816B, el drafter rebaja el coste del bucle de decodificación sin comprometer la calidad de la salida.
+- Prototipado de asistentes de código en local: al acelerar la generación del modelo objetivo, mejora la experiencia en autocompletado y explicación de código dentro de un flujo de desarrollo sin conexión a la nube.
+- Evaluación de técnicas de decodificación especulativa: sirve como referencia reproducible (SHA-256 fijado) para investigadores que comparan tasas de aceptación y ganancias de throughput en hardware Apple.
+- Reproducción de pipelines de inferencia: el script recipes/muse-spark-dflash2-q8.sh permite reconstruir el GGUF desde el checkpoint BF16, útil para auditar el proceso de cuantización.
+- Integración en herramientas de escritorio: cualquier aplicación que envuelva el runtime de Jucee puede beneficiarse del drafter sin gestionar conversiones ni dependencias de Python.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +52,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory: el drafter en Q8_0 ocupa aproximadamente 4,4 GB (4.384.162.432 parametros a 8 bits); el repositorio completo en safetensors pesa 13,5 GB.
-- GPU recomendadas: Apple Silicon (M-series) con Metal; el modelo objetivo de 816B requiere un clúster Thunderbolt 5 RDMA de varios Macs segun la documentacion de Jucee.
-- Cabe en GPU consumer: el drafter si cabe en cualquier Mac con al menos 8 GB de memoria unificada; el modelo objetivo no cabe en una sola GPU consumer.
-- Opciones de despliegue: aplicacion Jucee para macOS (descarga y conversion automatica), llama.cpp con GGUF Q8_0, y conversion local mediante la receta `recipes/muse-spark-dflash2-q8.sh`.
-- Latencia y throughput: no disponible.
+- VRAM/unificada estimada para el drafter: 4,43 GiB en Q8_0; 8,17 GiB en BF16.
+- Requiere además la memoria necesaria para el modelo objetivo Muse Spark Open 816B-A42B, muy superior a la del drafter.
+- GPU recomendadas: Apple Silicon (M-series) con Metal; no se documentan requisitos para GPU NVIDIA o AMD en esta ficha.
+- Cabe en GPU de consumo Apple Silicon con memoria unificada suficiente; el drafter por sí solo es ligero, pero el modelo objetivo condiciona el requisito total.
+- Opciones de despliegue: Jucee (aplicación de escritorio para macOS 15+); el GGUF sigue el formato estándar y el script de conversión usa ds4/gguf-tools/dflash2_convert.py.
+- Latencia y throughput: no disponibles; la ganancia depende de la tasa de aceptación del drafter sobre el objetivo y del hardware concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse Spark Open DFlash 2 Drafter (este) | 4,38B | no disponible | Drafter especulativo para Muse Spark Open 816B-A42B | NVIDIA Open Model Agreement | Hugging Face (espejo de jucee) |
-| nvidia/Muse-Spark-Open-816B-A42B-DFlash2 | no disponible | no disponible | Drafter original de NVIDIA | NVIDIA Open Model Agreement | Hugging Face |
-| Muse Spark Open 816B-A42B | 816B totales / 42B activos | no disponible | Modelo objetivo MoE | Muse Model License (Meta) | Hugging Face |
+| Muse Spark Open DFlash 2 (este) | 4,38B (drafter) | No disponible | Decodificación especulativa para Muse Spark Open 816B-A42B | NVIDIA Open Model License | Hugging Face (jucee y nvidia) |
+| Muse Spark Open 816B-A42B (objetivo) | 816B totales / 42B activos | No disponible | Generación MoE | Muse Model License (Meta) | Hugging Face |
+| Borradores especulativos genéricos (EAGLE, Medusa) | Variable | No disponible | Aceleración de decodificación | Según implementación | Repositorios de investigación |
 
-No se dispone de datos de rendimiento comparativo entre drafters alternativos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el modelo objetivo Muse Spark Open 816B-A42B no produce salidas utiles.
-- La calidad final depende de la tasa de aceptacion del drafter; una tasa baja reduce la ganancia de velocidad e incluso puede penalizar la latencia.
-- La cuantizacion Q8_0 del drafter puede alterar ligeramente la tasa de aceptacion respecto a safetensors; no se han publicado mediciones.
-- Licencia dual: el drafter esta bajo el NVIDIA Open Model Agreement y el modelo objetivo bajo la Muse Model License de Meta; el uso comercial exige cumplir ambas.
-- El repositorio es un espejo no oficial de un modelo de NVIDIA publicado por un tercero (jucee); conviene verificar la integridad de los pesos frente al original.
-- La etiqueta `feature-extraction` del repositorio no refleja la funcion real del modelo y puede inducir a error en pipelines automatizados.
-- Idiomas, sesgos y riesgo de alucinacion: no disponibles para el drafter; dependen del modelo objetivo.
-- El despliegue documentado esta orientado a macOS y Apple Silicon; no se documenta soporte en CUDA.
+- Solo funciona acoplado a Muse Spark Open 816B-A42B; no es utilizable con otros modelos objetivo.
+- No es un modelo generativo autónomo: no debe emplearse para tareas de texto, código o razonamiento por sí solo.
+- La licencia NVIDIA Open Model License impone condiciones para uso comercial; el modelo objetivo añade la Muse Model License de Meta, que debe revisarse por separado.
+- El repositorio incluye la etiqueta feature-extraction, que no refleja la función real del artefacto; conviene no tomar las etiquetas como descripción funcional.
+- No se documentan idiomas soportados ni sesgos conocidos del drafter; cualquier sesgo proviene del modelo objetivo.
+- Riesgo de alucinación: nulo por diseño en el drafter (verificación sin pérdida), pero el objetivo conserva los riesgos habituales.
+- La ejecución está limitada a macOS 15+ sobre Apple Silicon; no hay soporte documentado para Linux o Windows.
+- El autor del repositorio (jucee) no es el entrenador original del checkpoint; la trazabilidad del entrenamiento remite a NVIDIA.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/jucee/Muse-Spark-Open-DFlash2
-- Modelo original de NVIDIA: https://huggingface.co/nvidia/Muse-Spark-Open-816B-A42B-DFlash2
-- Modelo base: https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B
-- Pesos GGUF de Muse Spark Open para Jucee: https://huggingface.co/jucee/Muse-Spark-Open-GGUF
-- Aplicacion Jucee: https://jucee.ai
-- Descargas de Jucee (DMG): https://github.com/bitnautlabs/jucee/releases/latest
-- Codigo fuente de Jucee: https://github.com/bitnautlabs/jucee
-- Receta de conversion a Q8_0: https://github.com/bitnautlabs/jucee/blob/main/recipes/muse-spark-dflash2-q8.sh
-- Licencia NVIDIA Open Model Agreement: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-agreement/
+- Checkpoint fuente en NVIDIA: https://huggingface.co/nvidia/Muse-Spark-Open-816B-A42B-DFlash2
+- Modelo objetivo: https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B
+- GGUF del modelo objetivo en Jucee: https://huggingface.co/jucee/Muse-Spark-Open-GGUF
+- Aplicación Jucee: https://jucee.ai
+- Código fuente de Jucee: https://github.com/bitnautlabs/jucee
+- Releases de Jucee: https://github.com/bitnautlabs/jucee/releases/latest
+- Script de conversión: https://github.com/bitnautlabs/jucee/blob/main/recipes/muse-spark-dflash2-q8.sh
+- Licencia NVIDIA Open Model: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-agreement/
+- Licencia del modelo objetivo: https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B/blob/main/LICENSE.md

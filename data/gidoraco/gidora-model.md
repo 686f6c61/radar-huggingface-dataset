@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Gidora-model es un repositorio alojado en Hugging Face por la organizacion GidoraCo que, segun su propia model card, no contiene pesos de modelo descargables. Se presenta como el punto de documentacion oficial del ecosistema "Gidora AI", con material de model card, documentacion de API y ejemplos de uso, mientras que el acceso al modelo se ofrece exclusivamente a traves de una API propietaria.
+Gidora-v03.01 es un modelo de lenguaje propietario desarrollado por GidoraCo, centrado en la comprension y generacion de texto en persa (farsi). Forma parte del ecosistema Gidora AI y esta disenado para conversacion, generacion de texto, respuesta a preguntas, resumen, traduccion, analisis de texto y extraccion de informacion. A diferencia de la mayoria de modelos publicados en Hugging Face, no distribuye sus pesos: se accede a el exclusivamente mediante una API compatible con el formato de OpenAI, alojada en infraestructura propia de GidoraCo.
 
-Esto implica que no se trata de un modelo abierto en el sentido habitual: no hay pesos publicados, no se especifica arquitectura, numero de parametros, longitud de contexto, datos de entrenamiento ni licencia. La model card es generica y contiene afirmaciones de marketing ("advanced AI ecosystem") sin datos tecnicos verificables.
+La relevancia de este modelo reside en su especializacion en persa, un idioma con cobertura comparativamente baja en los grandes modelos multilingues abiertos, y en la publicacion de una evaluacion propia sobre el benchmark FarSense, con 1.470 muestras repartidas en siete categorias de tarea. Sin embargo, la ausencia de pesos, de arquitectura documentada y de resultados numericos en la model card limita severamente la evaluacion independiente.
 
-Para un desarrollador o investigador que evalue el modelo, la relevancia practica es limitada: no se puede ejecutar en local, no se puede auditar, no se puede integrar en pipelines sin depender de un servicio externo de terceros, y no hay informacion suficiente para estimar coste, latencia o calidad. Esta ficha documenta lo que se sabe y marca explicitamente todo lo que falta.
+No se dispone de informacion publica sobre arquitectura, numero de parametros, longitud de contexto ni proceso de entrenamiento. La model card unicamente documenta capacidades funcionales, metodo de acceso y el marco de evaluacion empleado, por lo que esta ficha refleja esa escasez de datos de forma explicita.
 
 ## Especificaciones tecnicas
 
@@ -14,81 +14,86 @@ Para un desarrollador o investigador que evalue el modelo, la relevancia practic
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (no se distribuyen pesos) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (los pesos son propietarios y no se alojan en el repositorio) |
+| Idiomas soportados | Persa (principal) e ingles; la model card menciona "otros idiomas principales" sin especificar |
+| Licencia | other (propietaria; sin derechos de redistribucion ni uso comercial otorgados por el repositorio) |
+| Formato de pesos | no disponible (pesos no distribuidos publicamente) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no menciona si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o cualquier otra variante, ni detalla el numero de capas, dimensiones ocultas o mecanismos de atencion.
+No se ha publicado informacion sobre la arquitectura interna del modelo: se desconoce si emplea un transformer denso, una arquitectura de mezcla de expertos (MoE) o cualquier otra variante, asi como el numero de parametros, la longitud de contexto o las tecnicas de atencion utilizadas. La model card indica explicitamente que "la arquitectura interna y la infraestructura de despliegue no se distribuyen publicamente".
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del corpus, tecnicas de alineacion (RLHF, DPO, SFT), uso de datos sinteticos o cualquier otra innovacion tecnica. La unica informacion operativa es que el acceso se realiza mediante una API oficial gestionada por Gidora, lo que sugiere un despliegue cerrado del que no se publican detalles de infraestructura.
+Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset, proporcion de persa frente a otros idiomas), ni sobre si se aplicaron tecnicas de ajuste como RLHF, DPO o instruction tuning. La unica informacion tecnica verificable es el modo de servicio: despliegue en infraestructura dedicada de GidoraCo, API compatible con OpenAI, autenticacion mediante Bearer Token y soporte de streaming de respuestas.
 
 ## Capacidades
 
-- No se documentan capacidades concretas en la informacion disponible.
-- No se confirma soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes o razonamiento multi-paso.
-- No se confirma el conjunto de idiomas soportados.
-- No se confirma la existencia de modos especiales (thinking mode, vision, audio).
-- La model card menciona "Usage Examples" y "API Documentation" como parte del repositorio, pero no se aporta su contenido ni se detallan las capacidades que cubren.
+- Generacion de texto en persa y en otros idiomas principales.
+- Respuesta a preguntas (question answering) en persa.
+- Resumen de texto (summarization).
+- Traduccion entre idiomas.
+- Analisis de texto y extraccion de informacion estructurada.
+- Conversaciones multi-turno.
+- Respuestas en streaming a traves de la API.
+- Compatibilidad con el formato de peticiones de la API de OpenAI, lo que facilita la integracion con SDKs y herramientas existentes.
+- No se documenta soporte de tool calling, function calling, razonamiento multi-paso, vision, audio ni modo de razonamiento explicito (thinking mode).
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos con base tecnica, porque no se ha publicado ninguna capacidad verificable. Los siguientes escenarios son los unicos que la informacion disponible permite plantear, y en todos ellos la idoneidad queda condicionada a que el proveedor documente previamente el comportamiento del modelo:
-
-- Integracion via API en una aplicacion existente: solo viable si el equipo acepta depender de un servicio propietario externo sin pesos auditables; requeriria revisar la documentacion de API del repositorio.
-- Prototipado rapido de funcionalidades de texto: posible unicamente como prueba de concepto contra el endpoint oficial, sin garantias de calidad ni de latencia.
-- Evaluacion comparativa interna: limitada a pruebas caja negra mediante prompts, sin acceso a logits, temperaturas internas ni versiones fijas de pesos.
-- Uso en entornos con requisitos de reproducibilidad: no recomendable, ya que el proveedor puede actualizar el modelo detras de la API sin versionado publico.
-- Despliegue on-premise o air-gapped: no viable, al no existir pesos descargables.
-- Investigacion academica o auditoria de sesgos: no viable sin acceso a pesos, datos de entrenamiento o documentacion tecnica detallada.
+- Atencion al cliente en persa: el modelo puede gestionar conversaciones multi-turno con usuarios iranies o de la diaspora, gracias a su especializacion en farsi y al soporte de streaming para respuestas percibidas como mas rapidas. La longitud de contexto disponible no esta documentada, por lo que conviene validar el comportamiento en hilos largos.
+- Resumen de documentos en persa: articulos, informes o correspondencia administrativa pueden condensarse mediante la API, lo que resulta util para medios de comunicacion o departamentos legales que operan en farsi.
+- Traduccion persa-ingles y viceversa: integrable en flujos de localizacion de contenido o en plataformas de publicacion bilingues, aprovechando la compatibilidad con el formato OpenAI para conectar con herramientas de traduccion existentes.
+- Extraccion de informacion de formularios y textos no estructurados: por ejemplo, extraer entidades (nombres, fechas, importes) de documentos en persa para alimentar bases de datos o sistemas de gestion documental.
+- Analisis de sentimiento y clasificacion de texto en persa: la evaluacion FarSense incluye tareas de clasificacion (verdadero/falso, opcion multiple y cloze), lo que sugiere utilidad en moderacion de contenido o analisis de opiniones en redes sociales persas.
+- Asistentes conversacionales especializados: dado el acceso via API compatible con OpenAI, puede sustituir a modelos genericos en productos orientados al mercado persa sin reescribir la capa de integracion.
+- Investigacion linguistica sobre persa: investigadores pueden solicitar acceso de evaluacion restringido para comparar el modelo con alternativas multilingues en tareas de comprension y generacion en farsi.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card referencia una evaluacion sobre el benchmark FarSense, con 1.470 muestras en siete categorias de tarea. Para tareas de clasificacion (verdadero/falso, opcion multiple y cloze) se reportan accuracy, precision, recall y F1-score; para generacion de texto (causa-efecto, contrafactual, explicacion y cloze) se reportan BLEU-4 y ROUGE-L. Sin embargo, los valores numericos no se incluyen en la informacion disponible: solo se enlaza al repositorio de evaluacion en Hugging Face.
+
+| Benchmark | Tarea | Metrica | Resultado |
+|---|---|---|---|
+| FarSense | Clasificacion (T/F, multiple choice, cloze) | Accuracy, precision, recall, F1 | no disponible en esta ficha (ver repositorio de evaluacion) |
+| FarSense | Generacion (causa-efecto, contrafactual, explicacion, cloze) | BLEU-4, ROUGE-L | no disponible en esta ficha (ver repositorio de evaluacion) |
+
+No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplicable, ya que no se distribuyen pesos y el modelo solo se ofrece via API.
-- GPU recomendadas: no disponible; el hardware de servido lo gestiona el proveedor.
-- Ejecucion en GPU de consumo: no es posible en local.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): ninguna aplicable, al no haber artefactos de pesos.
-- Latencia y throughput: no disponibles; dependeran del endpoint de Gidora y de su infraestructura, sin cifras publicadas.
+- VRAM estimada para inferencia: no disponible; al no distribuirse los pesos ni documentarse el tamano del modelo, no es posible estimar requisitos de memoria.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el modelo no se puede ejecutar localmente al no publicarse pesos.
+- Opciones de despliegue: exclusivamente mediante la API de GidoraCo (compatible con OpenAI, autenticacion Bearer Token, streaming). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que estos requieren pesos locales.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa tecnica fiable porque faltan los datos minimos del modelo (parametros, contexto, licencia, benchmarks). A modo orientativo, se contrasta con familias abiertas de referencia que si publican estos datos:
+No se dispone de datos suficientes para una comparativa rigurosa: el modelo no publica parametros, contexto ni resultados numericos de benchmarks. A modo orientativo, se puede situar frente a alternativas con soporte de persa, aunque la comparacion es cualitativa:
 
-| Modelo | Parametros | Contexto | Licencia | Pesos descargables | Benchmarks publicos |
+| Modelo | Desarrollador | Parametros | Contexto | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Gidora-model | no disponible | no disponible | no disponible | No | No |
-| Llama 3.1 8B (Meta) | 8B | 128k | Llama 3.1 Community | Si | Si |
-| Mistral 7B (Mistral AI) | 7B | 32k | Apache 2.0 | Si | Si |
-| Qwen2.5 7B (Alibaba) | 7B | 128k | Apache 2.0 (mayoria de variantes) | Si | Si |
+| Gidora-v03.01 | GidoraCo | no disponible | no disponible | Propietaria | Solo API |
+| Modelos multilingues abiertos (familia Llama, Qwen, Mistral) | Meta, Alibaba, Mistral AI | 7B-70B+ segun variante | 8K-128K segun variante | Abierta (con condiciones) | Pesos descargables |
+| Modelos especializados en persa de comunidades abiertas | Diversos | Variable | Variable | Variable | Pesos descargables |
 
-La comparativa solo es valida en terminos de disponibilidad y transparencia: los tres modelos abiertos permiten descarga, auditoria y despliegue propio, mientras que Gidora-model no ofrece ninguna de estas garantias segun la informacion disponible.
+La diferencia principal es que las alternativas abiertas permiten inspeccion, ajuste fino y despliegue local, mientras que Gidora solo ofrece acceso remoto bajo acuerdo con GidoraCo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de pesos: imposibilita auditoria, fine-tuning, cuantizacion y despliegue propio.
-- Falta de licencia explicita: no se puede determinar si el uso comercial esta permitido; hay que consultar los terminos del servicio de Gidora antes de integrarlo en produccion.
-- Falta de documentacion tecnica: sin arquitectura, parametros ni datos de entrenamiento no es posible evaluar sesgos, alucinacion o robustez.
-- Dependencia de un proveedor externo: el servicio puede cambiar, limitar el acceso o desaparecer, con impacto directo en la continuidad del producto.
-- Sin versionado de modelo: al no publicarse identificadores de version de pesos, los resultados pueden variar entre llamadas a lo largo del tiempo.
-- Idiomas no confirmados: no se puede asumir soporte de castellano ni de otros idiomas sin prueba previa.
-- Riesgo de alucinacion y sesgos: desconocido, al no existir evaluaciones publicas.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: no hay senales de adopcion ni de comunidad que permitan validar afirmaciones de la model card.
+- Opacidad total: no se publican arquitectura, parametros, contexto ni datos de entrenamiento, lo que impide auditar el modelo o reproducir su comportamiento.
+- Resultados de benchmark no verificables de forma independiente: la model card indica que el repositorio publico no incluye las respuestas de referencia ni las claves de correccion, y anima a una evaluacion externa que aun no consta.
+- Riesgo de alucinacion: como cualquier modelo generativo, puede producir informacion falsa o inventada; no se documentan tasas de alucinacion ni mecanismos de mitigacion.
+- Sesgos: no se documenta ninguna evaluacion de sesgos, y el entrenamiento esta presumiblemente centrado en persa, lo que puede degradar el rendimiento en otros idiomas.
+- Idioma: aunque se mencionan "otros idiomas principales", no se especifica cuales ni con que calidad; el rendimiento fuera del persa es una incognita.
+- Licencia restrictiva: el repositorio no otorga derechos de redistribucion ni de uso comercial; cualquier uso esta sujeto a un acuerdo de acceso con GidoraCo. No es un modelo de codigo abierto pese a estar alojado en Hugging Face.
+- Dependencia de proveedor: al no haber pesos, el usuario queda ligado a la infraestructura y a las condiciones de servicio de GidoraCo, con riesgo de cambios de precio, cuota o disponibilidad.
+- Disponibilidad de la API: los limites de uso dependen del acuerdo de acceso; no se publican niveles de servicio ni garantias.
+- Fecha de creacion del repositorio inusualmente futura (2026-11-09) segun los metadatos de Hugging Face, lo que conviene contrastar antes de tomarlo como referencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/GidoraCo/Gidora-model
-- Sitio del proveedor (segun model card): https://ai.gidora.com
-- Documentacion de API: no disponible como enlace publico; la model card indica que esta en archivos del propio repositorio, sin URL directa
-- Paper o blog tecnico: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
+- Repositorio del modelo en Hugging Face: https://huggingface.co/GidoraCo/Gidora-model
+- Repositorio de evaluacion FarSense: https://huggingface.co/datasets/GidoraCo/Gidora-FarSense-Evaluation
+- Sitio oficial de GidoraCo: https://ai.gidora.com

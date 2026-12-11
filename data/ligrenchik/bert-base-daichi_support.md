@@ -2,90 +2,104 @@
 
 ## Resumen
 
-bert-base-Daichi_support es un modelo de clasificación de texto obtenido mediante fine-tuning de google-bert/bert-base-uncased, publicado por el usuario Ligrenchik en Hugging Face. Se trata de un ajuste supervisado clásico de BERT base (encoder transformer de 12 capas y 109.490.699 parámetros) para una tarea de clasificación de secuencias, presumiblemente orientada a soporte técnico o atención al cliente, a juzgar por el sufijo "support" del nombre.
+bert-base-Daichi_support es un modelo de clasificación de texto obtenido mediante ajuste fino (fine-tuning) de google-bert/bert-base-uncased, publicado por el usuario Ligrenchik en Hugging Face. Se trata de un BERT base clásico, un transformer encoder de 109.490.699 parámetros, adaptado a una tarea de clasificación concreta sobre un conjunto de datos que el autor no documenta. El nombre sugiere un uso relacionado con soporte o atención al cliente ("support"), pero la model card no lo confirma.
 
-El modelo no aporta innovaciones arquitectónicas: reutiliza la arquitectura BERT original con vocabulario uncased en inglés y cabecera de clasificación, y ha sido entrenado con el Trainer de Hugging Face durante 5 épocas con AdamW fused, learning rate 5e-05, batch de 32 y warmup lineal de 100 pasos. La model card es la generada automáticamente por el Trainer y no documenta el dataset, las etiquetas ni los resultados de evaluación.
+El modelo se entrenó durante 12 épocas con un learning rate de 5e-05, batch size de 32 y optimizador AdamW fused, alcanzando una pérdida de validación de 0,7522 y un F1 de 0,7788 al final del entrenamiento. La model card está generada automáticamente por el Trainer de Hugging Face y no incluye descripción del dataset, casos de uso previstos ni limitaciones, por lo que la mayor parte de la información contextual no está disponible.
 
-Su relevancia práctica es limitada: cuenta con 0 descargas y 0 likes en el momento de la consulta, carece de métricas publicadas y no especifica los idiomas ni el esquema de clases. Resulta útil únicamente como artefacto de referencia para quien conozca el dominio concreto sobre el que fue ajustado, o como ejemplo de pipeline de fine-tuning de BERT para clasificación.
+Su relevancia es limitada: es un ajuste fino de un modelo base antiguo (bert-base-uncased, 2018) con pocas descargas (117) y sin métricas publicadas en el model-index. Resulta útil como ejemplo de pipeline de fine-tuning con Trainer, pero no como componente listo para producción sin una evaluación adicional por parte del usuario.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | BERT base (encoder transformer, 12 capas, 768 de dimensión oculta) |
-| Parámetros totales | 109.490.699 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (límite estándar de bert-base-uncased; no confirmado en la model card) |
-| Tipos de cuantización | no disponible (pesos safetensors en precisión original; admite cuantización dinámica vía PyTorch/ONNX) |
-| Idiomas soportados | no disponible (modelo base entrenado principalmente en inglés) |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer encoder (BERT base), 12 capas, 768 dimensiones ocultas, 12 cabezas de atención |
+| Parametros totales | 109.490.699 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (límite estándar de bert-base-uncased) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas, no documentada por el autor) |
+| Idiomas soportados | no disponible (el modelo base es principalmente inglés; el autor no declara idiomas) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de BERT base: un encoder transformer bidireccional de 12 capas, 12 cabezas de atención, 768 dimensiones ocultas y aproximadamente 110 millones de parámetros, sobre el que se añade una cabecera de clasificación (pooler más capa lineal) para producir logits por clase. El tokenizador es el WordPiece uncased de bert-base-uncased, con un vocabulario de 30.522 tokens y límite de 512 posiciones.
+La arquitectura es la de bert-base-uncased: un transformer encoder bidireccional con 12 capas, 768 dimensiones ocultas, 12 cabezas de atención y 109,5 millones de parámetros. Sobre esta base se añade una cabeza de clasificación de secuencia (pooler más capa densa) cuyo número de clases no se especifica en la model card. El contexto máximo es de 512 tokens, herencia directa del modelo base.
 
-El entrenamiento se realizó con el Trainer de Hugging Face sobre un dataset no identificado en la model card. Los hiperparámetros declarados son: learning rate 5e-05, batch de entrenamiento y evaluación de 32, semilla 42, optimizador AdamW fused con betas (0.9, 0.999) y epsilon 1e-08, scheduler lineal con 100 pasos de warmup y 5 épocas. Las versiones de framework indicadas son Transformers 5.24.1, PyTorch 2.15.0+cu134, Datasets 5.2.0 y Tokenizers 0.23.3. No se documenta el número de tokens de entrenamiento, la composición del dataset, el número de clases ni si hubo etapas de RLHF o DPO (no aplicables en un fine-tuning supervisado de clasificación).
+El entrenamiento se realizó con el Trainer de Hugging Face usando 12 épocas, batch size de 32 (entrenamiento y evaluación), learning rate 5e-05, scheduler lineal con 100 pasos de warmup, semilla 42 y AdamW fused con betas (0,9; 0,999) y epsilon 1e-08. El conjunto de datos no se documenta ("unknown dataset"). La pérdida de entrenamiento no se registró en las primeras 7 épocas y se mantuvo en 1,4599 en las restantes. No se menciona uso de RLHF, DPO ni ninguna innovación técnica adicional; es un fine-tuning supervisado convencional. Las versiones de framework declaradas son Transformers 5.24.1, PyTorch 2.15.0+cu134, Datasets 5.2.0 y Tokenizers 0.23.3.
 
 ## Capacidades
 
-- Clasificación de texto: el modelo devuelve logits y etiquetas predichas para una secuencia de entrada, presumiblemente en un dominio de soporte (no especificado).
-- Comprensión de lenguaje natural en inglés: hereda las representaciones contextuales de bert-base-uncased.
-- Extracción de embeddings: la salida del pooler o de la última capa oculta puede usarse como representación vectorial de frases.
-- No soporta generación de texto: es un modelo exclusivamente de encoder y clasificación.
+- Clasificación de texto: tarea principal del modelo (pipeline text-classification), con una única etiqueta de salida por secuencia.
+- Generación de embeddings de texto: etiquetado como compatible con text-embeddings-inference, aunque no está diseñado específicamente para recuperación.
+- Comprensión de contexto hasta 512 tokens, suficiente para frases, párrafos cortos y tickets de soporte breves.
 - No soporta tool calling ni function calling.
-- No está diseñado para razonamiento multi-paso ni para uso como agente.
-- Capacidades multilingües: no disponibles; el modelo base está entrenado principalmente en inglés.
+- No soporta razonamiento multi-paso ni comportamiento agéntico.
 - No dispone de modo thinking, visión ni audio.
+- Capacidades multilingües no declaradas; el modelo base está entrenado principalmente en inglés.
+- No es un modelo generativo: no produce texto libre, solo puntuaciones por clase.
 
 ## Casos de uso
 
-- Clasificación de tickets de soporte: si el ajuste se realizó sobre categorías de incidencias, el modelo puede asignar una etiqueta a cada mensaje entrante para enrutarlo al equipo adecuado, con una latencia de milisegundos en GPU.
-- Moderación o triaje de mensajes: clasificar consultas de usuarios en categorías como queja, consulta técnica o solicitud comercial, siempre que las etiquetas coincidan con las del entrenamiento original.
-- Análisis de sentimiento en reseñas o encuestas: reutilizando la cabecera de clasificación si el dataset de ajuste incluía polaridad; requiere validación previa porque la model card no lo confirma.
-- Etiquetado por lotes en pipelines de datos: procesar grandes volúmenes de texto con batch de 32 en GPU consumer, dado el reducido tamaño del modelo (0,4 GB en safetensors).
-- Generación de embeddings para búsqueda semántica: usar la salida del pooler como vector de frase en un sistema de recuperación, aunque para esta tarea conviene evaluar frente a modelos específicos de embeddings.
-- Servicio de inferencia ligero: desplegar con Text Embeddings Inference o un endpoint de Hugging Face para clasificación en tiempo real con bajo coste de infraestructura.
-- Base para un segundo fine-tuning: partir de estos pesos y reajustar sobre un dataset propio de soporte si el dominio original no encaja.
+- Clasificación de tickets de soporte: asignar una categoría (facturación, incidencia técnica, reclamación) a cada mensaje entrante; el contexto de 512 tokens cubre la mayoría de tickets breves y el modelo es barato de ejecutar.
+- Enrutamiento automático de correos: etiquetar mensajes por departamento o prioridad antes de derivarlos a un agente humano, usando la cabeza de clasificación entrenada.
+- Análisis de sentimiento en reseñas cortas: si el ajuste fino se orientó a polaridad, el modelo puede puntuar opiniones de producto o servicio en lotes grandes.
+- Moderación de contenido en textos breves: detectar categorías problemáticas en comentarios o formularios, con la salvedad de que el dataset de entrenamiento no está documentado.
+- Filtrado de spam o mensajes no deseados: clasificación binaria o multiclase sobre asuntos y cuerpos de correo de hasta 512 tokens.
+- Extracción de señales en pipelines de datos: usar el modelo como clasificador ligero dentro de un ETL para enriquecer registros de texto con etiquetas antes de un análisis posterior.
+- Prototipado rápido de clasificadores: servir como línea base ajustable con Trainer para validar un dataset etiquetado antes de invertir en modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El model-index de la model card declara una lista de resultados vacía y no se aportan métricas de accuracy, F1 ni comparaciones con otros modelos.
+Los únicos datos disponibles son los del entrenamiento declarados por el autor en la model card. El model-index oficial no contiene resultados.
+
+| Metrica | Valor |
+|---|---|
+| Loss de evaluacion (epoca 12) | 0,7522 |
+| F1 de evaluacion (epoca 12) | 0,7788 |
+| Loss de evaluacion (epoca 10) | 0,7889 |
+| F1 de evaluacion (epoca 10) | 0,7501 |
+| Loss de evaluacion (epoca 1) | 2,1114 |
+| F1 de evaluacion (epoca 1) | 0,3377 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, GLUE, etc.) en la información disponible, ni comparaciones con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5-1 GB en FP32 (0,44 GB de pesos más activaciones), y menos de 0,5 GB en FP16 o cuantización int8.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en T4, L4, RTX 3060, RTX 4090, A100 y H100 sin aprovechar su capacidad completa.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: transformers (pipeline de text-classification), Text Embeddings Inference (el tag endpoints_compatible lo indica), ONNX Runtime, TorchScript y servicios gestionados de Hugging Face Endpoints.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera latencia de pocos milisegundos por lote en GPU, pero no hay mediciones publicadas.
+- VRAM para inferencia en fp32: aproximadamente 0,44 GB solo para pesos (109,5 M de parámetros × 4 bytes), más activaciones y overhead; en la práctica cabe en cualquier GPU consumer con 2 GB o más.
+- VRAM en fp16/bf16: alrededor de 0,22 GB para pesos; ejecutable en GPUs integradas o incluso en CPU para lotes pequeños.
+- GPU recomendadas: cualquier GPU moderna sirve; para throughput alto, A100, H100, L4 o RTX 4090 en lotes grandes. Para desarrollo, RTX 3060 o superior es más que suficiente.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3050, etc.).
+- Opciones de despliegue: transformers con pipeline text-classification, Text Embeddings Inference (etiquetado como compatible), ONNX Runtime, TorchScript, o servidores propios. No se documenta soporte de llama.cpp ni Ollama (no aplica a un encoder de clasificación).
+- Latencia y throughput: no disponibles en la información proporcionada; para un BERT base en una GPU moderna se espera un throughput del orden de miles de secuencias por segundo en lotes, pero el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bert-base-Daichi_support | 109,5 M | 512 | Clasificación de texto | Apache 2.0 | Hugging Face (0 descargas) |
-| google-bert/bert-base-uncased | 110 M | 512 | Modelo base (MLM) | Apache 2.0 | Hugging Face (ampliamente usado) |
-| distilbert-base-uncased | 66 M | 512 | Modelo base (MLM) | Apache 2.0 | Hugging Face |
+| bert-base-Daichi_support | 109,5 M | 512 | Clasificación de texto (fine-tune) | apache-2.0 | Hugging Face, 117 descargas |
+| google-bert/bert-base-uncased | 110 M | 512 | Modelo base (MLM) | apache-2.0 | Hugging Face, ampliamente usado |
+| distilbert-base-uncased | 66 M | 512 | Modelo base destilado | apache-2.0 | Hugging Face |
 | roberta-base | 125 M | 512 | Modelo base (MLM) | MIT | Hugging Face |
 
-La comparación se limita a parámetros, contexto y licencia: no hay resultados de rendimiento publicados para bert-base-Daichi_support que permitan contrastar accuracy o F1 frente a estas alternativas.
+Frente a bert-base-uncased, este modelo aporta un ajuste fino específico cuya calidad depende de un dataset no documentado. Frente a distilbert-base-uncased, es más pesado pero potencialmente más preciso si el fine-tuning es adecuado. Frente a roberta-base, emplea una arquitectura anterior y un tokenizador con menor cobertura multilingüe. No hay datos de rendimiento comparativo publicados.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta: no documenta el dataset, las etiquetas, el número de clases ni el dominio exacto, lo que impide conocer qué predice realmente el modelo.
-- Sin métricas de evaluación: no hay accuracy, F1 ni matriz de confusión publicadas; no se puede afirmar su calidad en producción.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de clasificaciones erróneas fuera de la distribución de entrenamiento.
-- Idiomas: el modelo base está entrenado principalmente en inglés; el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
-- Sesgos: hereda los sesgos presentes en los corpus de preentrenamiento de bert-base-uncased (texto web en inglés), no evaluados por el autor.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar que el dataset de ajuste no imponga restricciones adicionales, dato que no se publica.
-- Contexto limitado a 512 tokens: textos más largos deben truncarse o dividirse.
-- Repositorio sin tracción (0 descargas, 0 likes) y con fecha de creación futura en los metadatos; conviene tratar el artefacto con cautela y validarlo antes de cualquier uso.
-- No apto para generación, razonamiento ni tareas de agente.
+- Dataset de entrenamiento no documentado: imposible evaluar la calidad, el dominio ni la distribución de las etiquetas.
+- Model card autogenerada: no hay descripción de usos previstos ni limitaciones declaradas por el autor.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas fuera de la distribución de entrenamiento.
+- Contexto limitado a 512 tokens: textos más largos se truncan, lo que puede degradar la clasificación.
+- Idiomas no declarados; el modelo base es principalmente inglés, por lo que el rendimiento en castellano es incierto.
+- Sin métricas en el model-index oficial: el F1 de 0,7788 proviene solo de la model card y no está verificado de forma independiente.
+- Licencia apache-2.0 permite uso comercial, pero el usuario debe asumir la responsabilidad de validar el modelo en su dominio.
+- Pocas descargas (117) y ningún "like": escasa validación por parte de la comunidad.
+- El número de clases de salida no se especifica; hay que inspeccionar la configuración del modelo para conocerlo.
+- No apto para tareas generativas, de razonamiento o de agente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ligrenchik/bert-base-Daichi_support
 - Modelo base: https://huggingface.co/bert-base-uncased
-- Documentación de BERT en Transformers: https://huggingface.co/docs/transformers/model_doc/bert
+- Repositorio de Transformers: https://github.com/huggingface/transformers
+- Documentación de Trainer: https://huggingface.co/docs/transformers/main_classes/trainer
 - Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

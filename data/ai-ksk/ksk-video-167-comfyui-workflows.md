@@ -2,57 +2,47 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-167-comfyui-workflows es un repositorio de Hugging Face que no contiene un modelo de IA en sentido estricto, sino un conjunto de 19 flujos de trabajo (workflows) exportados en formato JSON para ComfyUI, utilizados en el episodio 167 del canal AI-KSK. El autor es AI-KSK y el repositorio esta etiquetado con `region:us`. El material esta orientado a la produccion de video con avatares digitales (digital humans), generacion de canciones con IA, sintesis de voz y flujos de traduccion/segmentacion de subtitulos.
+AI-KSK/ksk-video-167-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de recursos asociado al episodio 167 del tutorial de AI-KSK sobre ComfyUI. El repositorio se presenta como un paquete de materiales de un walkthrough en video (publicado en Bilibili y YouTube) centrado en la generacion de video con personajes digitales, sintesis de voz y generacion musical dentro de flujos de trabajo de ComfyUI. El autor declara explicitamente que no esta afiliado a los autores de los modelos que menciona ni a RunningHub.
 
-Los ficheros se agrupan en tres familias funcionales: flujos de fusion de segmentos (`merge_segments*.json`) para cinco idiomas (generico, japones, coreano, portugues y espanol), manifiestos de segmentos (`segment_manifest_*.json`) para japones, coreano, portugues y espanol, y ficheros de segmentos pendientes de TTS (`tts_pending_*.json`) para esos mismos cuatro idiomas. Ademas se incluyen `source_segments_from_srt_sorted.json` y cinco copias de `translated_segments.json`.
+El contenido del repositorio es fundamentalmente documental y promocional: cubre imagenes de portada del episodio, enlaces a plataformas de despliegue en la nube (CompShare) y enlaces de afiliado a una plataforma de APIs (88API). No se distribuyen pesos, checkpoints ni un workflow JSON redistribuible; el propio autor indica que un workflow de ComfyUI redistribuible "no esta disponible actualmente".
 
-Es relevante unicamente como material de referencia tutorial: los propios workflows dependen de modelos externos que deben existir en el entorno de ComfyUI, y el autor indica explicitamente que se trata de "tutorial workflows, not packaged products". El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de 0.0 GB.
+Por tanto, esta ficha documenta un artefacto de tipo tutorial/repositorio y no un modelo entrenado. Los nombres que aparecen en la model card (HeartMuLa, Qwen3-TTS, InfiniteTalk, LTX-2) corresponden a modelos o herramientas de terceros utilizados en el tutorial, no a componentes de este repositorio. Cualquier evaluacion tecnica de capacidades debe dirigirse a esos modelos por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; conjunto de workflows ComfyUI en JSON) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo; es un paquete de recursos de tutorial) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los workflows cubren japones, coreano, portugues y espanol, pero no se declaran idiomas del repositorio) |
+| Idiomas soportados | no disponible (la model card incluye texto en chino e ingles, pero no declara idiomas del artefacto) |
 | Licencia | no disponible |
-| Formato de pesos | JSON (workflows ComfyUI); no contiene pesos de modelo |
-| Tamano del repositorio | 0.0 GB |
-| Numero de workflows | 19 ficheros JSON |
-| Fecha de creacion | 2026-11-15 |
-| Fecha de actualizacion | 2026-11-15 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | no disponible (tamano del repo: 0.0 GB; sin safetensors, GGUF ni checkpoints) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene pesos ni artefactos de entrenamiento. Se compone de exports de grafos de ComfyUI en JSON que referencian nodos y modelos que deben estar presentes en el entorno de ejecucion del usuario. La model card menciona de forma indirecta varias tecnologias del episodio: "HeartMuLa AI" para generacion de canciones (descrita como "小Suno"), "Qwen3-TTS" como motor de sintesis de voz, y "tres workflows de video largo con avatares digitales" empaquetados conjuntamente. No se proporciona informacion sobre arquitectura, tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) de ninguno de esos componentes.
+No aplica. El repositorio no contiene un modelo entrenado, pesos ni codigo de entrenamiento. Se trata de un contenedor de materiales de un episodio de tutorial (descripcion, enlaces a video, imagenes de portada y enlaces de afiliado). No hay informacion sobre arquitectura de red, dataset, numero de tokens de entrenamiento ni tecnicas de alineacion (RLHF/DPO).
 
-Los workflows siguen un patron de pipeline por etapas: extraccion y ordenacion de segmentos desde SRT (`source_segments_from_srt_sorted.json`), traduccion (`translated_segments.json`), manifiestos por idioma (`segment_manifest_*.json`), generacion de TTS pendiente (`tts_pending_*.json`) y fusion final de segmentos (`merge_segments*.json`). Esta estructura sugiere un flujo de localizacion de video con traduccion de subtitulos, sintesis de voz por idioma y reensamblado.
+Los sistemas que se mencionan en la model card pertenecen a terceros: HeartMuLa (descrito como "pequeno Suno" para generacion de canciones), Qwen3-TTS (sintesis de voz) e InfiniteTalk / LTX-2 (rutas de generacion de video con personajes digitales). El repositorio no documenta sus arquitecturas ni su entrenamiento.
 
 ## Capacidades
 
-- Exportacion e importacion de workflows ComfyUI en formato JSON.
-- Segmentacion de subtitulos a partir de ficheros SRT ordenados.
-- Traduccion de segmentos de texto (ficheros `translated_segments.json`).
-- Generacion de manifiestos de segmentos por idioma (japones, coreano, portugues, espanol).
-- Preparacion de colas de sintesis de voz (TTS) por idioma.
-- Fusion de segmentos de audio/video tras la sintesis.
-- Soporte de pipelines de video con avatares digitales segun la descripcion del episodio.
-- Generacion de canciones con IA (referencia a HeartMuLa AI) y TTS con Qwen3-TTS, como dependencias externas.
-- No incluye tool calling, function calling, agentes ni razonamiento multi-paso propios.
+- No se declara ninguna capacidad de inferencia propia del repositorio.
+- El repositorio actua como indice de recursos: enlaces a video tutorial (YouTube, Bilibili), imagenes de portada e instrucciones de despliegue en la nube.
+- Menciona, como contenido del tutorial, el uso de HeartMuLa para musica, Qwen3-TTS para voz e InfiniteTalk/LTX-2 para video de personajes digitales.
+- No incluye soporte de tool calling, agentes, vision, audio ni modo de razonamiento como funcionalidad del artefacto.
+- No se declaran capacidades multilingues.
 
 ## Casos de uso
 
-- Localizacion de video multi-idioma: usar la cadena `source_segments_from_srt_sorted.json` -> `translated_segments.json` -> `segment_manifest_<idioma>.json` -> `tts_pending_<idioma>.json` -> `merge_segments_<idioma>.json` para doblar un video a japones, coreano, portugues o espanol con voces sintetizadas.
-- Doblaje con TTS: los ficheros `tts_pending_*.json` permiten encolar segmentos por idioma en un motor TTS externo (Qwen3-TTS segun la model card) y regenerar solo los fragmentos modificados.
-- Produccion de video con avatares digitales: los tres workflows de video largo mencionados en la descripcion estan pensados para generar contenido con avatares a partir de guiones segmentados.
-- Generacion de canciones con IA: el flujo del episodio referencia HeartMuLa AI para producir canciones; los workflows sirven de plantilla para encadenar generacion musical y postproduccion.
-- Reensamblado de audio tras traduccion: `merge_segments.json` y sus variantes por idioma permiten unir segmentos sintetizados respetando el orden original del SRT.
-- Base de aprendizaje para ComfyUI: dado que el autor los describe como workflows tutoriales, sirven como material didactico para estudiar como se estructura un pipeline de localizacion en ComfyUI.
-- Prototipado rapido en cloud: la model card enlaza una imagen de Compshare para ejecutar el entorno sin montar infraestructura local.
+- Consulta de material de referencia sobre flujos de ComfyUI para video con personajes digitales: el repositorio enlaza al walkthrough en video, util para quien quiera reproducir el pipeline mostrado en el episodio 167.
+- Localizacion de enlaces a videos originales: los enlaces de YouTube y Bilibili permiten acceder al tutorial completo con explicaciones paso a paso.
+- Evaluacion de rutas alternativas para lip-sync: la model card sugiere comparar InfiniteTalk con la ruta LTX-2 cuando la boca de un personaje no humano apenas se mueve, lo que sirve como pista de diagnostico para creadores.
+- Descubrimiento de modelos de terceros: el repositorio menciona HeartMuLa y Qwen3-TTS, util como punto de partida para buscar esos modelos en sus repositorios originales.
+- Despliegue en la nube para pruebas: el enlace a CompShare permite lanzar una imagen en la nube con los recursos del episodio, aunque se trata de un enlace de referido del creador.
+- Acceso a APIs de terceros: el enlace a 88API (tambien de afiliado) permite probar APIs de modelos, con la advertencia de que el autor puede recibir comision.
 
 ## Benchmarks y rendimiento
 
@@ -60,37 +50,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende enteramente de los modelos externos referenciados por los workflows (TTS, generacion musical, video con avatares), cuyos requisitos no se detallan.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; condicionada por los modelos cargados en ComfyUI.
-- Opciones de despliegue: ComfyUI como entorno de ejecucion; la model card ofrece una imagen en cloud (Compshare) como alternativa a la instalacion local.
-- Latencia y throughput: no disponible.
+- No aplica al repositorio: no contiene pesos ni codigo ejecutable, por lo que no requiere VRAM ni GPU para su uso directo.
+- El tamano del repositorio es de 0.0 GB, coherente con un paquete de enlaces e imagenes.
+- Para ejecutar los flujos descritos en el tutorial (ComfyUI con HeartMuLa, Qwen3-TTS, InfiniteTalk o LTX-2) seria necesario consultar los requisitos de hardware de cada uno de esos proyectos por separado; no estan documentados aqui.
+- El autor ofrece una imagen en la nube (CompShare) como alternativa al despliegue local, sin detallar GPU ni VRAM asignadas.
+- Opciones de despliegue local (vLLM, llama.cpp, Ollama, TGI): no disponibles para este artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo de contenido | Parametros | Contexto | Licencia | Descargas |
-|---|---|---|---|---|---|
-| AI-KSK/ksk-video-167-comfyui-workflows | Workflows ComfyUI (JSON) | no disponible | no disponible | no disponible | 0 |
-| Repositorios de modelos de video/avatar | Pesos de modelo | no disponible | no disponible | no disponible | no disponible |
-| Repositorios de workflows ComfyUI de terceros | Workflows JSON | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de repositorios comparables en la informacion proporcionada; la comparativa queda como no disponible.
+No disponible. Este repositorio no es un modelo y no existen alternativas equivalentes en la misma categoria (paquetes de recursos de tutorial) que se puedan comparar con parametros, contexto o rendimiento. Los modelos mencionados en la model card (HeartMuLa, Qwen3-TTS, InfiniteTalk, LTX-2) pertenecen a categorias distintas y deben evaluarse en sus propias fichas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, tokenizador, configuracion ni artefactos de inferencia; no puede ejecutarse por si mismo.
-- Dependencia de modelos externos: los workflows referencian modelos que deben existir en el entorno de ComfyUI; sin ellos, los grafos fallan al cargar.
-- Licencia no declarada: la ausencia de licencia impide determinar si el uso comercial esta permitido; debe contactarse con el autor antes de cualquier despliegue en produccion.
-- Idiomas no declarados en metadatos: aunque los workflows cubren cuatro idiomas, el repositorio no declara idiomas oficialmente.
-- Calidad no validada: 0 descargas y 0 likes; no hay evidencia de uso comunitario ni de resultados reproducibles.
-- Contenido tutorial: el autor indica explicitamente que son workflows de tutorial, no productos empaquetados, por lo que pueden requerir ajustes manuales de rutas y nodos.
-- Riesgo de alucinacion y sesgos: no aplica directamente al repositorio, pero si a los modelos generativos que invoca (TTS, traduccion, generacion musical), cuyas salidas pueden contener errores, artefactos de audio o traducciones inexactas.
-- Ficheros duplicados: cinco copias de `translated_segments.json` con el mismo nombre pueden provocar ambiguedad al importar en ComfyUI.
-- Independencia: el autor declara que el release es independiente y no esta afiliado a los autores de los modelos ni a RunningHub.
+- No es un modelo: no contiene pesos, no se puede descargar para inferencia y no ofrece ninguna capacidad de generacion por si mismo.
+- El autor declara que un workflow JSON redistribuible de ComfyUI no esta disponible actualmente, lo que limita su utilidad practica como recurso reproducible.
+- La model card incluye enlaces de afiliado (CompShare y 88API) y el propio autor reconoce que puede recibir comisiones; conviene tratar el contenido promocional con cautela.
+- El autor indica que la publicacion es independiente y no esta afiliada a los autores de los modelos ni a RunningHub, por lo que no hay garantia de exactitud tecnica sobre los sistemas de terceros mencionados.
+- Sin licencia declarada: no se especifican condiciones de uso comercial ni de redistribucion.
+- Sin idiomas declarados: la model card mezcla chino e ingles, pero no se documenta soporte multilingue del artefacto.
+- Riesgo de confusion: el nombre del repositorio sugiere un modelo de video, cuando en realidad es un paquete de recursos de tutorial; verificar siempre el contenido antes de integrarlo en un pipeline.
+- Fechas de creacion y actualizacion (2026) poco habituales en el ecosistema; conviene contrastar la vigencia de los enlaces antes de usarlos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AI-KSK/ksk-video-167-comfyui-workflows
-- YouTube (episodio 167): https://youtu.be/LrfupTdTA_8
-- Bilibili (episodio 167): https://www.bilibili.com/video/BV186z9BAEd5/
-- Imagen cloud Compshare: https://www.compshare.cn/images/6gjBnk7aQC3Q?referral_code=A7fTQUYY9lCDFJwA6MMvoq
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-167-comfyui-workflows
+- Video en YouTube: https://youtu.be/LrfupTdTA_8
+- Video en Bilibili: https://www.bilibili.com/video/BV186z9BAEd5/
+- Imagen en la nube CompShare (enlace de referido): https://www.compshare.cn/images/6gjBnk7aQC3Q?referral_code=A7fTQUYY9lCDFJwA6MMvoq
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

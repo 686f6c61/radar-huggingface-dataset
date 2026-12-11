@@ -5,7 +5,7 @@
   "author": "janantos",
   "url": "https://huggingface.co/janantos/translategemma-12b-it-loom",
   "created_at": "2026-12-01T12:19:32.000Z",
-  "updated_at": "2026-12-01T12:28:31.000Z",
+  "updated_at": "2026-12-10T17:36:58.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

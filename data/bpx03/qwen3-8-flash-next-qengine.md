@@ -2,110 +2,108 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-QEngine es una conversión de pesos del modelo Qwen3.8-Flash-Next, publicada por el usuario bpx03, empaquetada en el formato propietario del motor de inferencia QEngine. No se trata de un modelo nuevo, sino de una redistribución de la cuantización INT4 AutoRound de Intel (Intel/Qwen3.8-Flash-Next-W4A16-AutoRound) reagrupada por capas para que QEngine la cargue directamente sin paso de conversión. El modelo suma 75.054.203.539 parámetros reales según los safetensors del repositorio, que ocupa 195,2 GB.
+Qwen3.8-Flash-Next-QEngine es un checkpoint de pesos reempaquetados del modelo Qwen3.8-Flash-Next, publicado por el usuario bpx03 para su uso exclusivo con QEngine, un motor de inferencia open source (MIT) orientado a configuraciones multi-GPU de consumo. El punto de partida es la cuantización INT4 AutoRound de Intel (Intel/Qwen3.8-Flash-Next-W4A16-AutoRound), que a su vez deriva del modelo original de Qwen. El repositorio no entrena nada nuevo: reorganiza los pesos por capas en un formato propietario de QEngine y añade artefactos auxiliares (cabeza de predicción multi-token, tabla de embeddings n-gram en INT8, estadísticas de routing).
 
-El interés de esta ficha no está en la arquitectura del modelo base, sino en la combinación de empaquetado y motor: QEngine es un motor de inferencia open source (MIT) diseñado específicamente para funcionar sobre 3× NVIDIA RTX 3090 de 24 GB, con soporte de decodificación especulativa mediante cabezal de predicción multi-token, tabla de embeddings n-gram en INT8 y caché KV opcional en RAM del host. La model card menciona además un modo de contexto opcional de hasta 1M tokens y soporte de entrada de imagen con `--vision 1`.
+El modelo cuenta con 75.054.203.539 parámetros totales según los safetensors, lo que lo sitúa en la categoría de modelos grandes con arquitectura híbrida: mezcla de expertos (MoE) con atención QSA y proyecciones DeltaNet, según los nombres de tensores descritos en la model card. El contexto es especialmente relevante: QEngine ofrece una ventana opcional de hasta 1M de tokens, con caché KV en RAM de host.
 
-Es relevante ahora porque demuestra una vía práctica de servir un modelo de 75B parámetros en hardware de consumo (3 tarjetas de 24 GB) combinando cuantización mixta W4A16, offload de la tabla n-gram a RAM del host y paralelismo tensorial sin P2P. La licencia de los pesos es Qwen Community License 1.0, no una licencia permisiva.
+Su relevancia práctica es acotada pero clara: permite ejecutar un modelo de 75B en INT4 sobre 2-3 RTX 3090 (24 GB cada una) con velocidades declaradas de unos 450 tok/s en código y 320 tok/s en narrativa en modo single-stream. El precio es la dependencia total del motor QEngine: los pesos no cargan en llama.cpp, vLLM ni otros motores.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), atención QSA y proyecciones DeltaNet; incluye cabezal de predicción multi-token (MTP) |
-| Parámetros totales | 75.054.203.539 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | hasta 1M tokens (opcional en QEngine 1.3.4, opt-in); valor nativo del modelo base no disponible |
-| Tipos de cuantización | W4A16 mixta: INT4 (expertos enrutados, experto compartido, proyecciones DeltaNet y n-gram), INT8 (atención QSA q/k/v/o y lm_head, convertidos al cargar), BF16 (hyper-connections, router, embeddings, indexer, gates, norms); tabla n-gram en INT8 |
+| Arquitectura | Transformer híbrido con MoE, atención QSA y proyecciones DeltaNet (según nombres de tensores de la model card) |
+| Parametros totales | 75.054.203.539 |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 1M tokens (opcional en QEngine 1.3+); valor nativo del modelo base no disponible |
+| Tipos de cuantizacion | W4A16 mixta: expertos enrutados INT4 (AutoRound, repack bit-exact), experto compartido y proyecciones DeltaNet/n-gram INT4 (RTN, grupo 128), atención QSA y lm_head BF16 en disco e INT8 en motor, tabla n-gram INT8, resto BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 |
-| Formato de pesos | safetensors (base.safetensors, layer-00 … layer-47, mtp.safetensors, mtp-int4.safetensors, ngram_int8.safetensors) |
+| Licencia | Qwen Community License 1.0 (license_name: qwen-community-1.0) |
+| Formato de pesos | safetensors con layout propio de QEngine (base.safetensors, layer-00 a layer-47, mtp.safetensors, mtp-int4.safetensors, ngram_int8.safetensors, expert_prior.bin, cold_experts.json, token_rank.bin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos que combina atención QSA y proyecciones DeltaNet, según la estructura de tensores descrita en la model card (in_proj_qkv, in_proj_z, in_proj_out, n-gram key/value projections). Incluye hyper-connections, un router de expertos y un indexer. El repositorio no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esos datos corresponden al modelo original Qwen/Qwen3.8-Flash-Next y no se reproducen aquí.
+La model card no documenta el entrenamiento del modelo original; este checkpoint es una conversión de pesos, no un entrenamiento. Lo que sí se deduce de los artefactos es una arquitectura híbrida: 48 capas (layer-00 a layer-47), mezcla de expertos con expertos enrutados y un experto compartido, proyecciones DeltaNet (in_proj_qkv, in_proj_z, out_proj) que sugieren componentes de estado lineal o atención lineal, atención QSA con proyecciones q/k/v/o, hyper-connections, un router con gates y un indexer. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
-La innovación técnica de esta publicación es el empaquetado para QEngine: los pesos se reagrupan por capa (48 capas, layer-00 a layer-47) y se aplica precisión mixta. Los expertos enrutados se copian bit-exact desde el checkpoint AutoRound de Intel en INT4; el experto compartido, las proyecciones DeltaNet y las proyecciones n-gram se cuantizan a INT4 con RTN y grupo 128; la atención QSA y el lm_head se guardan en BF16 y se convierten a INT8 al cargar. Se incluye un cabezal MTP para decodificación especulativa y una tabla de embeddings n-gram en INT8 que ocupa 51,8 GB frente a 102,4 GB en BF16; según el autor, la divergencia KL de siguiente token respecto a la tabla BF16 queda por debajo del ruido entre ejecuciones del propio motor.
+La innovación técnica de este repositorio es el reempaquetado para QEngine: los expertos enrutados conservan la cuantización INT4 AutoRound del checkpoint de Intel de forma bit-exact, mientras que el experto compartido y las proyecciones DeltaNet se recuantizan a INT4 con RTN en grupos de 128. La atención QSA y el lm_head se guardan en BF16 y se convierten a INT8 en carga. Se incluye una cabeza de predicción multi-token (MTP) para decodificación especulativa y una tabla de embeddings n-gram en INT8 que reduce su tamaño de 102,4 GB en BF16 a 51,8 GB, con una KL de siguiente token frente a la tabla BF16 por debajo del ruido entre ejecuciones del propio motor, según el autor.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo de pensamiento (thinking) activable; el motor permite fijar un presupuesto duro de tokens de razonamiento.
-- Procesamiento de entrada de imagen mediante el flag `--vision 1` de QEngine 1.3.4.
-- Decodificación especulativa mediante cabezal MTP integrado.
-- Soporte de prompts de sistema fijados (pinned) orientado a agentes.
-- Conversaciones multi-turno con caché KV opcional en RAM del host y archivo de conversación de 48 GB.
-- Contexto extendido opcional de hasta 1M tokens.
+- Generación de texto y razonamiento, con un modo de pensamiento (thinking) controlable y un presupuesto duro de thinking en QEngine 1.3.4.
+- Generación de código, con velocidades declaradas de unos 450 tok/s en cargas de código.
+- Entrada de imagen mediante el flag `--vision 1` del motor (soporte de visión a través de QEngine, no descrito en detalle).
+- Decodificación especulativa mediante la cabeza MTP incluida (mtp.safetensors y mtp-int4.safetensors).
+- Procesamiento de contexto largo: ventana opcional de hasta 1M de tokens con caché KV en RAM de host.
+- Soporte de agentes: prompts de sistema fijados en memoria (pinned system prompts) y presupuesto de thinking, orientado a flujos multi-paso.
 - Capacidades multilingües: no disponibles en la información proporcionada.
 - Tool calling / function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un modelo de 75B en un servidor de 3× RTX 3090: QEngine está diseñado para ese hardware exacto, con paralelismo tensorial sin P2P y reparto automático de memoria, lo que permite servir el modelo sin clúster de datacenter.
-- Asistentes de agente con prompts de sistema persistentes: la función de prompts fijados en memoria evita recargar instrucciones largas en cada petición y reduce la latencia de arranque en flujos de agente multi-paso.
-- Análisis de documentos extensos: con el contexto opcional de hasta 1M tokens y la caché KV en RAM del host, se pueden procesar expedientes o bases de código completas en una sola sesión.
-- Atención al cliente multi-turno: el archivo de conversación de 48 GB permite mantener historial de sesiones sin reenviar todo el contexto al modelo en cada turno.
-- Prototipado e investigación en cuantización: el repositorio sirve como referencia de una receta W4A16 mixta con AutoRound, RTN grupo 128 y conversión selectiva a INT8, útil para reproducir o comparar estrategias de compresión.
-- Evaluación de decodificación especulativa: el cabezal MTP incluido permite medir el impacto del draft model en throughput sobre hardware de consumo.
-- Servicio en hosts con poca RAM: el modo page-cache (`FLASH_NGRAM_PIN=0`) permite ejecutar con 12 GB de RAM a costa de aproximadamente el doble de latencia en peticiones cortas (127 frente a 262 tok/s).
+- Asistencia de código en local: el modelo puede generar y completar código a alta velocidad (unos 450 tok/s declarados en RTX 3090) sobre 2-3 GPUs de consumo, adecuado para equipos que no quieren depender de APIs externas.
+- Agentes autónomos con contexto largo: la ventana opcional de 1M tokens y los prompts de sistema fijados permiten mantener instrucciones persistentes y largos historiales de herramientas en memoria, útil para flujos multi-paso.
+- Análisis de documentos extensos: con contexto de hasta 1M tokens se pueden procesar informes completos, bases de código o expedientes sin trocear, siempre que la RAM de host acompañe (140-160 GB recomendados).
+- Generación narrativa y redacción larga: el rendimiento declarado de 320 tok/s en narrativa lo hace viable para borradores extensos y reescritura interactiva.
+- Procesamiento por lotes en una estación de trabajo: con 3× RTX 3090 y el archivo de conversación de 48 GB que gestiona QEngine, se pueden encadenar tareas de clasificación, resumen o extracción sobre muchos documentos.
+- Evaluación e investigación de cuantización: al ser un checkpoint INT4 mixto con artefactos de routing (expert_prior.bin, cold_experts.json), sirve para estudiar el comportamiento de MoE cuantizados y el impacto de la precisión mixta en la calidad.
+- Prototipado con entrada de imagen: el modo `--vision 1` permite experimentar con tareas que combinan texto e imagen sin salir del stack local.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K). Solo aporta métricas internas del motor sobre el conjunto "club-3090 8-pack" (150 escenarios, 3 ejecuciones en 3× RTX 3090):
+La model card solo aporta resultados del motor, no del modelo frente a otros modelos. Se recogen a continuación los datos declarados:
 
-| Métrica | QEngine 1.3.1 | QEngine 1.3.4 |
-|---|---|---|
-| Puntuación media, thinking off | 110 | 114,7 |
-| Puntuación media, thinking on | 126 | 128,7 |
-
-Datos de rendimiento del motor:
-
-| Escenario | Valor |
+| Metrica | Valor declarado |
 |---|---|
-| Prefill de 90K tokens, 3 tarjetas, sin P2P | 17,0 s |
-| Prefill de 90K tokens, 3 tarjetas, con P2P | 13,1 s |
-| Decode con y sin P2P | diferencia dentro del 4 % |
-| Throughput, tabla n-gram fijada en RAM | 262 tok/s |
-| Throughput, modo page-cache con 12 GB de RAM | 127 tok/s (peticiones cortas) |
-| Throughput, tabla en page cache | 250 tok/s |
-| Tiempo hasta primer token, modo fijado | 0,22 s |
-| Tiempo hasta primer token, modo page-cache | 1,7 s (mediana) |
+| Throughput single-stream, código (3× RTX 3090) | ~450 tok/s |
+| Throughput single-stream, narrativa (3× RTX 3090) | ~320 tok/s |
+| club-3090 8-pack, thinking off (QEngine 1.3.4) | 114,7 de media (150 escenarios, 3 ejecuciones) |
+| club-3090 8-pack, thinking on (QEngine 1.3.4) | 128,7 de media |
+| club-3090 8-pack, thinking off (QEngine 1.3.1) | 110 de media |
+| club-3090 8-pack, thinking on (QEngine 1.3.1) | 126 de media |
+| Prefill 90K tokens, sin P2P (3 tarjetas) | 17,0 s |
+| Prefill 90K tokens, con P2P (3 tarjetas) | 13,1 s |
+| Modo page-cache con 12 GB de RAM, peticiones cortas | ~127 tok/s frente a 262 tok/s en modo pinned |
+| Time to first token mediano, modo page-cache | 1,7 s frente a 0,22 s en modo pinned |
 
-No se han publicado resultados de benchmarks estándar del modelo en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU: 3× NVIDIA RTX 3090 de 24 GB, o 2 de ellas. El P2P entre GPU ayuda pero no es obligatorio; sin P2P las transferencias usan memoria del host fijada por DMA.
-- RAM del host: unos 140 GB con 3 tarjetas o 160 GB con 2 para usar los valores por defecto completos (tabla n-gram INT8 de ~52 GB fijada, archivo de conversación de 48 GB, 8 GB de prompts de sistema fijados). Desde QEngine 1.3.4, hosts desde 64 GB reciben un plan dimensionado al arranque sin swap.
-- Hosts con poca RAM: modo page-cache con `FLASH_NGRAM_PIN=0`, seleccionado automáticamente cuando la tabla no cabe fijada; la tabla permanece en disco y se lee por page cache. Medido con el servidor limitado a 12 GB de RAM sobre NVMe.
+- VRAM: el modelo requiere 2 o 3 GPUs NVIDIA RTX 3090 de 24 GB; está ajustado para configuraciones de dos y tres tarjetas. No se indica VRAM total exacta, pero el repo ocupa 195,2 GB y el motor reparte pesos y caché entre GPUs y RAM de host.
+- GPUs recomendadas: RTX 3090 (configuración de referencia); compatible con series GeForce RTX 3000, 4000 y 5000.
+- RAM de host: unos 140 GB con 3 tarjetas y 160 GB con 2 para usar los valores por defecto completos (tabla n-gram INT8 pinned de ~52 GB, archivo de conversación de 48 GB, 8 GB de prompts de sistema pinned). Desde QEngine 1.3.4, hosts desde 64 GB reciben un plan dimensionado al arranque sin swapping.
+- Hosts con poca RAM: modo page-cache (`FLASH_NGRAM_PIN=0`), que mantiene la tabla en disco y lee las filas necesarias; medido con 12 GB de RAM totales y SSD NVMe.
 - Disco: unos 120 GB.
-- Opciones de despliegue: exclusivamente QEngine 1.3 o superior (se recomienda 1.3.4). Los archivos no funcionan con otros motores como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: ver la tabla de la sección anterior.
+- Despliegue: exclusivamente QEngine (Linux con Docker o Windows con instalador one-click); no compatible con llama.cpp, vLLM, TGI ni Ollama.
+- Latencia y throughput: ver tabla de benchmarks; P2P entre GPUs mejora el prefill (17,0 s a 13,1 s en 90K tokens) y apenas afecta al decode (dentro de un 4 %).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Motor compatible |
+| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-QEngine (esta ficha) | 75,05B | hasta 1M (opt-in en QEngine) | W4A16 mixta + INT8 | Qwen Community License 1.0 | solo QEngine |
-| Intel/Qwen3.8-Flash-Next-W4A16-AutoRound | no disponible | no disponible | W4A16 AutoRound | no disponible | motores compatibles con safetensors estándar |
-| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | BF16 original | Qwen Community License 1.0 | vLLM, TGI y otros |
+| Qwen3.8-Flash-Next-QEngine (este) | 75.054.203.539 | hasta 1M (opcional en QEngine) | safetensors layout QEngine, solo QEngine | Qwen Community License 1.0 | Hugging Face, 842 descargas |
+| Intel/Qwen3.8-Flash-Next-W4A16-AutoRound (base) | no disponible | no disponible | AutoRound W4A16, presumiblemente compatible con stacks estándar | no disponible | Hugging Face |
+| Qwen/Qwen3.8-Flash-Next (original) | no disponible | no disponible | safetensors BF16 | Qwen Community License 1.0 | Hugging Face |
 
-Los datos de parámetros, contexto y licencia de las dos alternativas no se detallan en la información proporcionada; solo se conoce su relación como modelo origen y cuantización intermedia. No se dispone de comparativas de rendimiento frente a otros modelos de la misma categoría.
+No se dispone de datos de rendimiento de los modelos base ni de alternativas de otros fabricantes en la información proporcionada, por lo que no es posible una comparación cuantitativa de calidad.
 
 ## Limitaciones y advertencias
 
-- Los archivos solo funcionan con QEngine; no son portables a vLLM, llama.cpp, Ollama ni TGI, lo que limita la integración en pilas existentes.
-- El hardware objetivo es muy concreto (2-3× RTX 3090); no se documenta soporte para otras GPU.
-- La licencia Qwen Community License 1.0 impone condiciones específicas para uso comercial; es necesario revisar el archivo LICENSE incluido antes de desplegar en producción.
-- El modelo es una cuantización INT4/INT8: cabe esperar degradación respecto al BF16 original, aunque no se publican métricas de esa pérdida.
-- El modo page-cache duplica la latencia en peticiones cortas y eleva el tiempo hasta primer token de 0,22 s a 1,7 s.
-- No hay información sobre idiomas soportados, sesgos conocidos ni tasas de alucinación.
-- La model card menciona un fallo corregido en 1.3.3.1 por el que una respuesta podía recoger texto de otra conversación simultánea; usar versiones anteriores a esa revisión conlleva riesgo de fuga de contexto entre sesiones.
-- El contexto de 1M tokens es una opción del motor, no una especificación verificada del modelo base.
-- El repositorio tiene 940 descargas y 6 likes en el momento de la consulta, con un único mantenedor; el soporte comunitario es limitado.
+- Dependencia total del motor: los pesos usan el layout propio de QEngine y no cargan en llama.cpp, vLLM ni otros motores; migrar a otro stack exige volver al checkpoint de Intel o al original de Qwen.
+- Licencia: Qwen Community License 1.0, no una licencia OSI estándar; conviene revisar sus condiciones antes de uso comercial. QEngine tiene su propia licencia, distinta de la de los pesos.
+- Idiomas soportados no documentados: no hay información sobre cobertura multilingüe ni calidad por idioma.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo, requiere verificación en producción.
+- Sesgos: no documentados en la model card.
+- Requisitos de hardware elevados: 2-3 RTX 3090, 120 GB de disco y hasta 160 GB de RAM de host para el modo completo; en hosts pequeños el modo page-cache duplica la latencia en peticiones cortas y multiplica por casi 8 el time to first token.
+- Calidad de la cuantización: la mayor parte de los pesos está en INT4 (expertos y proyecciones), lo que puede degradar tareas sensibles a precisión; no se publican evaluaciones de calidad frente al modelo BF16.
+- Madurez del motor: la propia model card menciona correcciones recientes (1.3.3.1 para respuestas que podían recoger texto de otra conversación concurrente), lo que indica un ecosistema joven.
+- Sin datos de benchmarks estándar ni de tool calling: no se puede validar su rendimiento en tareas agénticas frente a alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bpx03/Qwen3.8-Flash-Next-QEngine
+- Hugging Face: https://huggingface.co/bpx03/Qwen3.8-Flash-Next-QEngine
 - Modelo base de la cuantización: https://huggingface.co/Intel/Qwen3.8-Flash-Next-W4A16-AutoRound
 - Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio del motor QEngine: https://github.com/bpx03/QEngine
+- Motor QEngine: https://github.com/bpx03/QEngine
+- Instalador de Windows de QEngine: https://github.com/bpx03/QEngine/blob/main/docs/windows.md
+- Licencia: https://huggingface.co/bpx03/Qwen3.8-Flash-Next-QEngine/blob/main/LICENSE

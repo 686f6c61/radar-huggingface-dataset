@@ -2,93 +2,95 @@
 
 ## Resumen
 
-dfine-l-coco-fp16 es una version cuantizada en float16 de los pesos del modelo de deteccion de objetos D-FINE-Large entrenado sobre COCO, publicado originalmente por el equipo de Peng et al. (ICLR 2025) y portado a la libreria Transformers por ustc-community. El modelo implementa D-FINE (Fine-grained Distribution Refinement), una familia de detectores basados en la arquitectura DETR que reformula la tarea de regresion de cajas delimitadoras como un refinamiento iterativo de distribuciones de probabilidad, en lugar de una regresion directa de coordenadas.
+dfine-l-coco-fp16 es una conversión a float16 del modelo de detección de objetos D-FINE-Large entrenado sobre COCO, publicado por el colectivo fastforks. No se trata de un modelo nuevo ni de un reentrenamiento: es el checkpoint original de ustc-community/dfine-large-coco (125,6 MB en float32) con las 169 capas BatchNorm plegadas en las convoluciones o capas lineales previas y con parte de los tensores convertidos a float16, sin ningún ajuste posterior. El resultado ocupa 90,0 MB, un 28 % menos, y mantiene la licencia Apache-2.0 del original.
 
-Este repositorio concreto no introduce cambios arquitectonicos ni reentrenamiento: es una conversion determinista de los pesos originales en float32 (125,6 MB) a float16 (63,3 MB) realizada por el proyecto fastforks, con el objetivo de reducir el espacio en disco y el ancho de banda de carga manteniendo la fidelidad numerica. La conversion preserva nombres de claves, formas e indices, y deja en float32 los tensores sensibles (estadisticas de normalizacion, embeddings, biases y escalas).
+D-FINE es un detector de objetos de la familia DETR (transformer con decoder de consultas) que emplea un backbone jerárquico tipo HGNetv2 y un esquema de refinamiento iterativo de las cajas delimitadoras. La variante "large" es la de mayor capacidad de la familia y se distribuye con pesos preentrenados en COCO (80 clases). Este fork es relevante para quien quiera servir el detector en GPU con menor huella de memoria y menor ancho de banda de carga, ya que fastforks verifica que la salida es byte-idéntica a la del modelo float32 original en sus modos portable y kernels.
 
-Es relevante para desarrolladores que necesitan un detector de objetos ligero y con licencia Apache-2.0, ejecutable en GPUs de consumo, y que quieran aprovechar el ahorro de memoria de una representacion de 16 bits sin sacrificar precision en las coordenadas de las cajas. El modelo no es un modelo de lenguaje: es un detector de objetos de una sola etapa basado en transformer.
+La conversión es conservadora: solo 101 de los 601 tensores en coma flotante pasan a float16; el resto (estadísticas de normalización, embeddings, tensores 0-d/1-d, matrices sensibles a la precisión y todos los tensores bajo el encoder y las proyecciones de entrada) permanecen en float32 porque el runner de fastforks los computa así. El fichero se distribuye como safetensors plano y está pensado para cargarse con la librería fastforks, aunque también puede consumirse como un safetensors convencional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | D-FINE (DETR con refinamiento de distribucion fine-grained), backbone HGNetv2 |
-| Parametros totales | no disponible (pesos float16 de 63,3 MB; original float32 de 125,6 MB) |
+| Arquitectura | D-FINE (detector DETR con backbone HGNetv2 y refinamiento iterativo de cajas) |
+| Parametros totales | no disponible (pesos en 90,0 MB en float16) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | float16 (fichero publicado); el original esta en float32 |
-| Idiomas soportados | no aplica (deteccion de objetos sobre imagenes) |
+| Longitud de contexto | no aplica (modelo de visión, no generativo de texto) |
+| Tipos de cuantizacion | float16 (mixta: 101 de 601 tensores en fp16, resto fp32) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`dfine-large-coco-fp16.safetensors`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-D-FINE es un detector de objetos de la familia DETR que sustituye la regresion directa de las coordenadas de las cajas por un esquema de refinamiento de distribuciones: la red predice distribuciones de probabilidad sobre desplazamientos y las refina de forma iterativa en cada capa del decoder. Este diseno, presentado en el paper "D-FINE: Redefine Regression Task in DETRs as Fine-grained Distribution Refinement" (ICLR 2025), mejora la localizacion de objetos pequenos y medianos respecto a DETR clasico. El backbone es HGNetv2, preentrenado en ImageNet con PaddlePaddle (licencia Apache-2.0).
+El modelo subyacente es D-FINE-Large, un detector de objetos de la estirpe DETR que combina un backbone convolucional jerárquico (HGNetv2) con un encoder y un decoder transformer. La innovación principal de D-FINE es el refinamiento iterativo de las cajas: cada capa del decoder ajusta las coordenadas de las consultas de detección de forma progresiva, lo que mejora la localización fina sin necesidad de mecanismos auxiliares costosos. La cabeza de predicción produce clasificación de 80 clases COCO y regresión de cajas.
 
-El checkpoint `-coco` se entrena exclusivamente sobre COCO 2017 train (sin Objects365, a diferencia de las variantes `obj2coco`). La version publicada en este repositorio no ha sido reentrenada: es una conversion float32 a float16 realizada por fastforks mediante un script determinista (`convert_fp16.py`). De los 1108 tensores con punto flotante, 276 se convierten a float16; los 832 restantes permanecen en float32 por ser estadisticas de normalizacion, embeddings, biases, afines de normalizacion o matrices cuya conversion introduciria un error relativo superior a 1e-3. Los tensores enteros no se modifican.
+No se dispone de información sobre el dataset de entrenamiento más allá de COCO, ni sobre el número de tokens o imágenes, la composición exacta del conjunto ni si hubo fases de ajuste fino adicionales. La model card de este fork no documenta el entrenamiento del modelo base, solo el proceso de conversión: plegado de 169 capas BatchNorm en float32 con la fórmula w' = w·γ/√(σ²+ε) y b' = (b−μ)·γ/√(σ²+ε)+β, seguido de la conversión selectiva a float16. La herramienta `tools/fp16_autokeep.py` verifica que cada tensor computado por el runner es byte-idéntico al del original antes de conservar el plegado.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes: devuelve cajas delimitadoras y etiquetas de clase para las 80 categorias de COCO.
-- Localizacion precisa gracias al refinamiento de distribuciones fine-grained, especialmente en objetos de tamano pequeno y mediano.
-- Inferencia en dos modos soportados por fastforks: `portable` (compatible con cualquier backend) y `kernels` (optimizado con kernels especificos).
-- Carga directa como safetensors plano con `load_state_dict`, con casteo automatico de los tensores float16 al dtype del modelo original.
-- No soporta tool calling, agentes, generacion de texto ni capacidades multilingues: es exclusivamente un modelo de vision para deteccion.
-- No dispone de modo thinking, vision multimodal ni audio.
+- Detección de objetos en imágenes: localización y clasificación de las 80 clases del dataset COCO (personas, vehículos, animales, mobiliario, utensilios, etc.).
+- Predicción de cajas delimitadoras con refinamiento iterativo, orientada a una localización precisa de instancias.
+- Inferencia en float16 sobre CUDA con verificación de equivalencia numérica respecto al modelo float32.
+- Carga en modo portable y en modo kernels dentro del runner de fastforks.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de visión para detección.
+- No tiene capacidades multilingües ni procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- Deteccion de objetos en tiempo real en aplicaciones de vigilancia o analitica de video: el modelo, con backbone HGNetv2 y pesos de 63 MB, cabe en GPUs de consumo y permite procesar fotogramas con latencia baja en modo `kernels`.
-- Preprocesado de datasets de imagenes: usar el detector para generar cajas y etiquetas pseudo-anotadas sobre imagenes no etiquetadas antes de entrenar otros modelos, aprovechando la licencia Apache-2.0 para uso comercial.
-- Sistemas de conteo y seguimiento en retail: detectar personas y productos en imagenes de camaras para analitica de afluencia, con la ventaja de que el fichero float16 reduce el coste de despliegue en dispositivos con memoria limitada.
-- Automatizacion de inspeccion industrial: localizar defectos o componentes en imagenes de linea de produccion, donde la precision de localizacion del refinamiento de distribuciones es critica para objetos pequenos.
-- Moderacion de contenido visual: detectar objetos prohibidos o personas en imagenes subidas por usuarios, integrado en pipelines de preprocesado con `fastforks.detection.load`.
-- Prototipado rapido en entornos de investigacion: cargar el modelo con `hf_hub_download` y el loader de fastforks para experimentar con deteccion sobre COCO sin necesidad de descargar los 125 MB del original float32.
+- Moderación de contenido visual: el detector puede identificar personas, objetos o escenas en imágenes subidas por usuarios y activar revisiones automáticas; su tamaño reducido (90 MB) permite desplegarlo en el mismo nodo que el servicio de subida.
+- Análisis de imágenes en aplicaciones móviles o de borde: al ocupar menos de 100 MB en float16, cabe en dispositivos con memoria limitada y se puede servir con latencias bajas en GPUs de consumo.
+- Automatización de inventario y logística: detección de cajas, palés y productos en imágenes de almacén para conteo y control de stock, aprovechando las 80 clases COCO como base y ajustando la cabeza si se requiere un dominio específico.
+- Seguridad y videovigilancia: detección de personas y vehículos en fotogramas de cámara, con el ahorro de memoria que permite procesar varios flujos en una sola GPU.
+- Preetiquetado para pipelines de anotación: generar cajas candidatas sobre grandes lotes de imágenes antes de la revisión humana, reduciendo el coste de etiquetado en proyectos de visión.
+- Prototipado e investigación en detección de objetos: servir de baseline reproducible y ligero para comparar arquitecturas DETR o para experimentar con el plegado de BatchNorm y la conversión fp16 sin perder fidelidad numérica.
+- Despliegue en entornos con restricciones de ancho de banda: el fichero de 90 MB frente a los 125,6 MB del original acelera la descarga y el arranque en contenedores efímeros o funciones serverless.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (mAP en COCO, latencia, throughput). Solo incluye una verificacion de fidelidad numerica de la conversion float16 frente al original float32, medida como error absoluto medio y maximo de las coordenadas de caja (en pixeles) contra la salida de referencia almacenada:
+La model card no publica métricas de precisión (mAP, AP50, etc.) del modelo base ni de esta conversión. Solo documenta la verificación de equivalencia numérica frente al original:
 
-| Modo | Este fichero (media / max) | Original (media / max) | Cota | Este fichero vs original | Resultado |
-|---|---|---|---|---|---|
-| portable | 0,0454 / 0,149 | 0,0429 / 0,16 | 0,2 / 1 | 0,0499 / 0,165 | PASS |
-| kernels | 0,0358 / 0,115 | 0,0447 / 0,158 | 0,2 / 1 | 0,0575 / 0,153 | PASS |
+| Modo | Este fichero: error medio / máximo | Original: error medio / máximo | Salida vs original | Resultado |
+|---|---|---|---|---|
+| portable | boxes: 0,04295 / 0,1604 (límite 0,2 / 1) | boxes: 0,04295 / 0,1604 (límite 0,2 / 1) | idéntica | PASS |
+| kernels | boxes: 0,04474 / 0,1577 (límite 0,2 / 1) | boxes: 0,04474 / 0,1577 (límite 0,2 / 1) | idéntica | PASS |
 
-La verificacion se ejecuto en una RTX 5060 Ti con torch 2.14.1+cu130 el 2026-12-07. No se han publicado resultados de benchmarks (mAP, FPS) en la informacion disponible.
+No se han publicado resultados de benchmarks de detección (mAP en COCO u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero de pesos ocupa 63,3 MB en float16; la VRAM total depende del tamano de lote y de la resolucion de entrada, pero es inferior a 1 GB para lotes pequenos en GPUs modernas.
-- GPU recomendadas: cualquier GPU con soporte CUDA y al menos 2 GB de VRAM; la verificacion se realizo en una RTX 5060 Ti. Tambien cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU dedicada moderna.
-- Opciones de despliegue: la via oficial documentada es `fastforks.detection.load` con el fichero descargado via `hf_hub_download`. Tambien puede cargarse como safetensors plano con `load_state_dict`, que castea los tensores float16 al dtype del modelo original. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de objetos).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: muy baja; los pesos ocupan 90 MB en float16, por lo que la inferencia cabe holgadamente en cualquier GPU con al menos 1-2 GB libres, incluyendo las integradas.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; la verificación se realizó en una NVIDIA GeForce RTX 5060 Ti con torch 2.14.1+cu130.
+- Cabe en GPU de consumo: sí, en modelos como RTX 3060, RTX 4060, RTX 4090 o superiores, y también en GPUs de portátil.
+- Opciones de despliegue: la librería fastforks (modos portable y kernels); al ser un safetensors plano, puede cargarse con PyTorch estándar si se reconstruye el modelo D-FINE original.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros / tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dfine-l-coco-fp16 (este) | 63,3 MB float16 | no aplica | verificacion de fidelidad PASS; mAP no disponible | Apache-2.0 | Hugging Face (fastforks) |
-| ustc-community/dfine-large-coco (original) | 125,6 MB float32 | no aplica | mAP no disponible en la informacion | Apache-2.0 | Hugging Face (ustc-community) |
-| D-FINE otras variantes (S, M, X) | no disponible | no aplica | no disponible | Apache-2.0 | Hugging Face / GitHub Peterande/D-FINE |
+| dfine-l-coco-fp16 (este) | 90,0 MB en fp16 | no aplica | equivalente al original (verificado) | Apache-2.0 | Hugging Face |
+| ustc-community/dfine-large-coco | 125,6 MB en fp32 | no aplica | referencia float32 | Apache-2.0 | Hugging Face |
+| Otros detectores DETR de la familia D-FINE (small, medium) | no disponible | no aplica | no disponible | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otros detectores (YOLO, RT-DETR, etc.) en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros detectores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo detecta las 80 clases de COCO; no cubre categorias fuera de ese conjunto sin reentrenamiento.
-- El modelo no es un modelo de lenguaje ni multimodal: no genera texto, no responde preguntas y no soporta tool calling ni agentes.
-- Riesgo de falsos positivos y negativos inherente a cualquier detector entrenado en COCO; no se han publicado metricas de mAP para esta version float16.
-- La conversion float16 introduce un error adicional pequeno pero medible en las coordenadas de caja (hasta 0,165 px de error maximo frente al original en modo portable), aceptable para la mayoria de aplicaciones pero relevante en tareas de localizacion subpixel.
-- fastforks no usa este repositorio por defecto: el model card de `dfine-l-coco` sigue apuntando al fichero float32 original, por lo que hay que descargar y cargar el fichero explicitamente.
-- La licencia Apache-2.0 permite uso comercial, pero los derechos de autor de los pesos originales permanecen con Peng et al.; la conversion float16 es de los mantenedores de fastforks.
-- No se documentan sesgos especificos del modelo, pero al entrenarse solo con COCO 2017 train hereda los sesgos de composicion y anotacion de ese dataset (posible infrarepresentacion de ciertas categorias y contextos geograficos).
+- Solo detecta las 80 clases de COCO; cualquier objeto fuera de ese vocabulario no se reconocerá.
+- No es un modelo generativo: no produce texto, no razona y no soporta agentes ni tool calling.
+- La conversión a float16 es selectiva y depende de que el runner de fastforks compute ciertos tensores en float32; usarlo con otro framework sin respetar ese esquema puede degradar la precisión o fallar la carga.
+- Riesgo de alucinación en el sentido de falsos positivos y cajas mal localizadas en escenas con oclusión, objetos pequeños o dominios distintos a COCO; no hay métricas publicadas para cuantificarlo.
+- Sesgos conocidos: los del dataset COCO (posible sesgo hacia ciertas categorías, contextos urbanos y demografía de las imágenes de entrenamiento); no se documentan análisis adicionales.
+- Licencia Apache-2.0 permite uso comercial, pero los derechos de autor permanecen con los autores originales; la conversión es de los mantenedores de fastforks.
+- fastforks no está afiliado a los autores del modelo base.
+- No se documentan limitaciones idiomáticas porque el modelo no procesa lenguaje.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/dfine-l-coco-fp16
-- Modelo base: https://huggingface.co/ustc-community/dfine-large-coco/tree/aa8f8211545e4cff5adf52ea512f9ac74a9824ec
+- Hugging Face: https://huggingface.co/fastforks/dfine-l-coco-fp16
+- Modelo base: https://huggingface.co/ustc-community/dfine-large-coco
 - Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Script de conversion: https://github.com/kleinicke/fastforks/blob/f1afffdf1c2590a1c9bab0541e8f1ee54c69dda4/tools/convert_fp16.py
-- Script de verificacion: https://github.com/kleinicke/fastforks/blob/f1afffdf1c2590a1c9bab0541e8f1ee54c69dda4/results/weights_16bit_survey/verify_batch1.py
-- Codigo y licencia de D-FINE: https://github.com/Peterande/D-FINE/blob/master/LICENSE
+- Herramienta de conversión fp16: https://github.com/kleinicke/fastforks/blob/2d336cac46fc4adf2f242c197ff615e1a09e6a71/tools/fp16_autokeep.py
+- Repositorio D-FINE: https://github.com/Peterande/D-FINE
+- Licencia upstream: https://github.com/Peterande/D-FINE/blob/HEAD/LICENSE

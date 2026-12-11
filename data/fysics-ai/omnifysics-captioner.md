@@ -2,101 +2,92 @@
 
 ## Resumen
 
-OmniFysics-Captioner es un modelo omni-modal desarrollado por Fysics-AI que genera descripciones (captions) audiovisuales con conciencia física. A diferencia de un captioner convencional, que describe "qué ocurre", este modelo pretende describir "cómo ocurre": qué objetos interactúan, cómo responden los materiales (contacto, soporte, deformación) y cómo cambian los estados a lo largo del tiempo. Lee audio y vídeo en bruto en un único forward pass y produce la descripción directamente, sin pipeline de herramientas intermedio.
+OmniFysics-Captioner es un modelo multimodal desarrollado por Fysics-AI, construido sobre el modelo base Qwen/Qwen3-Omni-30B-A3B-Instruct. Su especialidad es la generacion de subtitulos densos y fisicamente fundamentados para video, con capacidad adicional de text-to-audio. El modelo resuelve el problema de describir escenas de video no solo a nivel semantico, sino incorporando razonamiento fisico: propiedades de materiales, dinámicas de movimiento, relaciones espaciales y plausibilidad de las interacciones representadas.
 
-El modelo se publica junto con tres componentes del mismo proyecto: el dataset Daily-Physics 50K (unas 50.000 parejas vídeo–caption físicas, repartidas en seis categorías de eventos físicos y 23 subcategorías observables), el agente OmniFysics-Agent con su modelo de percepción física (PPM, ajustado con aproximadamente 2 millones de muestras de imagen) y el benchmark OPC (OmniPhysCap), con 1.000 clips audiovisuales y 8.000 preguntas orientadas a evaluar omisiones de evidencia física.
+Con 31.719.205.488 parametros totales y una arquitectura heredada del stack Qwen3-Omni de tipo MoE (mezcla de expertos), el modelo se posiciona en la categoria de modelos multimodales de gran tamano orientados a tareas de grounding y captioning. Su relevancia actual radica en la combinacion de captioning de video con razonamiento fisico, un nicho poco cubierto por los modelos generalistas, y en su pipeline video-text-to-text, que permite integrarlo directamente en flujos de transformers.
 
-Los pesos ocupan 31.719.205.488 parámetros (unos 31,7 B) en formato safetensors, con un repositorio de 133,7 GB que incluye también el checkpoint del PPM. La etiqueta del repositorio (`qwen3_omni_moe`) apunta a una arquitectura omni-modal de tipo mezcla de expertos, pero el autor no publica el número de parámetros activos, la longitud de contexto, los idiomas soportados ni la licencia.
+El acceso al modelo esta restringido (gated) en Hugging Face y su licencia es apache-2.0-with-non-commercial, lo que limita el uso comercial sin autorizacion explicita. El repositorio ocupa 133.7 GB y los pesos se distribuyen en formato safetensors.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la etiqueta del repositorio, `qwen3_omni_moe`, sugiere una arquitectura omni-modal de mezcla de expertos; el autor no la describe en la información disponible) |
-| Parámetros totales | 31.719.205.488 (aproximadamente 31,7 B), según los pesos en safetensors |
-| Parámetros activos | no disponible (no se confirma que sea MoE ni se indica el número de expertos activos) |
+| Arquitectura | qwen3_omni_moe (transformer multimodal con mezcla de expertos, heredada de Qwen3-Omni) |
+| Parametros totales | 31.719.205.488 (~31.7 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (no se publican variantes GGUF, AWQ, GPTQ ni FP8) |
-| Idiomas soportados | no disponible (la model card está redactada en inglés, pero no se declara cobertura idiomática) |
-| Licencia | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles; el resto no disponible) |
+| Licencia | apache-2.0-with-non-commercial |
 | Formato de pesos | safetensors |
-| Desarrollador | Fysics-AI |
-| Modalidades de entrada | audio y vídeo en bruto (un solo forward pass); el PPM trabaja además a nivel de imagen |
-| Fecha de creación | 24 de agosto de 2026 |
-| Última actualización | 11 de septiembre de 2026 |
-| Tamaño del repositorio | 133,7 GB |
-| Descargas / likes | 0 descargas / 1 like |
+| Modelo base | Qwen/Qwen3-Omni-30B-A3B-Instruct |
+| Pipeline | video-text-to-text |
+| Tamano del repositorio | 133.7 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe el sistema, no los detalles internos del transformer. El Captioner es end-to-end y sin herramientas: consume audio y vídeo en bruto y genera el caption en un único forward pass. Se apoya en una etapa previa de construcción de datos denominada CATA (Category-Aware Temporal Anchor Aggregation), que descubre y segmenta clips con procesos físicos observables, aplica verificación de clips, deduplicación y filtrado de calidad. El resultado es Daily-Physics 50K, unas 50.000 parejas vídeo–caption que cubren tanto clips cortos centrados en interacciones físicas localizadas como vídeos largos con dinámicas extendidas, transiciones de estado y procesos en varias etapas, repartidos en seis categorías de eventos físicos y 23 subcategorías observables. El ajuste del modelo se supervisa con este dataset; no se indica el número de tokens de entrenamiento, la composición exacta del corpus ni si hubo etapas de RLHF o DPO.
+El modelo se apoya en la arquitectura qwen3_omni_moe del modelo base Qwen3-Omni-30B-A3B-Instruct, un transformer multimodal con mezcla de expertos disenado para procesar y generar contenido en multiples modalidades. La nomenclatura del modelo base sugiere aproximadamente 30 mil millones de parametros con unos 3 mil millones activos por token, aunque el dato de parametros activos no se ha publicado de forma explicita para este derivado. El tag text-to-audio indica que conserva la capacidad de generar audio ademas de texto, y el tag video-text-to-text confirma el procesamiento conjunto de video y texto.
 
-El proyecto incluye además OmniFysics-Agent, un agente de percepción activa que construye primero una línea temporal de eventos de bajo coste, localiza los intervalos que requieren inspección y orquesta herramientas específicas por modalidad (audio, visual y percepción física). Cada lote de observaciones se escribe en una memoria de evidencias y alimenta un bucle Plan–Execute–Observe–Reflect que refina la elección de modalidad, el alcance temporal y el foco de la pregunta. Dentro del agente, el PPM (Physical Perception Model) actúa como herramienta dedicada: está ajustado con aproximadamente 2 millones de muestras a nivel de imagen para percibir material, contacto y deformación, y para extraer señales de interacción entre objetos y cambios de estado. El README menciona servicio de PPM mediante `inference/ppm/serve_vllm.sh`, lo que implica soporte de vLLM al menos para ese componente.
+No se dispone de informacion publica sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el ajuste fino respecto al modelo base. La especializacion declarada en physical-reasoning y grounded-generation sugiere un ajuste orientado a tareas de descripcion fisicamente coherente, pero los detalles del corpus y del procedimiento de entrenamiento no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de captions audiovisuales con vocabulario físico: contacto, soporte, deformación y transiciones de estado.
-- Comprensión conjunta de audio y vídeo en un único forward pass, sin encadenar modelos separados ni herramientas externas.
-- Descripción de interacciones entre objetos y de las consecuencias plausibles de un cambio de estado.
-- Procesamiento de clips cortos centrados en una interacción localizada y de vídeos largos con dinámicas multi-etapa.
-- Percepción física a nivel de imagen mediante el PPM (material, contacto, deformación), desplegable como servicio independiente con vLLM.
-- Construcción de evidencia trazable y alineada espacio-temporalmente mediante el agente OmniFysics-Agent (bucle Plan–Execute–Observe–Reflect con memoria de evidencias).
-- Evaluación de omisiones en captions mediante el benchmark OPC, con 1.000 clips y 8.000 preguntas.
-- Soporte de tool calling, function calling, modo de razonamiento explícito, visión de imágenes estáticas, audio o multilingüismo: no disponible en la información proporcionada.
+- Generacion de subtitulos de video densos y descriptivos (video captioning).
+- Razonamiento fisico sobre escenas: propiedades de materiales, dinámicas, causalidad e interacciones.
+- Grounded generation: descripciones ancladas a elementos concretos de la escena.
+- Generacion de audio a partir de texto (text-to-audio).
+- Procesamiento multimodal video-text-to-text.
+- Capacidades heredadas del modelo base Qwen3-Omni, cuyo detalle completo no se especifica en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo se declara ingles (en).
 
 ## Casos de uso
 
-- Autoetiquetado de datasets de vídeo físico: generar captions ricos en eventos físicos sobre grandes volúmenes de vídeo para supervisar modelos de mundo, simuladores o políticas robóticas. El modelo está entrenado precisamente sobre Daily-Physics 50K, por lo que su distribución objetivo son interacciones físicas cotidianas.
-- Audiodescripción automática accesible: producir descripciones que incluyan eventos relevantes para personas con discapacidad visual (una caída, una rotura, un objeto que se apoya sobre otro), procesando audio y vídeo de forma conjunta para no perder la información sonora del suceso.
-- Indexación y búsqueda semántica en archivos audiovisuales: enriquecer un catálogo de vídeo con captions que mencionan material, contacto y cambios de estado, de modo que consultas del tipo "busca clips donde algo se deforme por presión" sean resolubles por similitud vectorial.
-- Anotación asistida para robótica y aprendizaje por imitación: usar el PPM como servicio de percepción sobre fotogramas representativos para etiquetar material y contacto, y usar el agente para recolectar evidencia alineada temporalmente antes de entrenar políticas.
-- Control de calidad en líneas de producción: analizar vídeo de procesos industriales y generar informes textuales sobre deformaciones, colisiones o transiciones de estado anómalas, con la ventaja de que el modelo describe la evidencia física observada y no solo la apariencia visual.
-- Verificación de coherencia física en vídeo generado: comparar captions derivados de la evidencia audiovisual con la descripción prevista de un clip sintético para detectar violaciones de contacto, soporte o conservación de estado.
-- Análisis de contenido deportivo o de acciones cotidianas: describir interacciones y contactos entre participantes y objetos (impacto, agarre, caída) en clips con audio ambiente relevante.
-- Construcción de benchmarks internos de omisión: reutilizar la metodología de OPC (preguntas sobre eventos físicos retenidos en el caption) para auditar la calidad de otros sistemas de captioning en un dominio propio.
+- Catalogacion de video en archivos audiovisuales: el modelo genera descripciones densas que permiten indexar y buscar contenido por propiedades fisicas de la escena, no solo por objetos.
+- Accesibilidad audiovisual: produccion de audiodescripciones para personas con discapacidad visual, aprovechando tanto el captioning de video como la generacion de audio.
+- Anotacion automatica para entrenamiento de modelos de vision: generacion de pares video-texto de alta calidad para datasets de investigacion en robotica y percepcion.
+- Analisis de plausibilidad fisica en contenido sintetico: deteccion de inconsistencias en videos generados por IA, como objetos que flotan o colisiones mal resueltas.
+- Supervision de sistemas roboticos: descripcion de secuencias de video de operaciones fisicas para validar que el comportamiento observado es fisicamente coherente.
+- Investigacion en fisica intuitiva: generacion de anotaciones estructuradas sobre eventos fisicos para estudios de razonamiento en modelos y humanos.
+- Moderacion y revision de contenido: descripcion detallada de escenas de video para pipelines de revision que requieren contexto fisico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El proyecto publica el benchmark OPC (OmniPhysCap), con 1.000 clips audiovisuales y 8.000 preguntas sobre retención de eventos físicos, interacciones entre objetos, respuesta de materiales, transiciones de estado y evidencia cross-modal, pero no se facilitan las puntuaciones obtenidas por el modelo ni por sistemas comparados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos, a partir de los 31,7 B de parámetros: en torno a 63 GB en FP16/BF16, 32 GB en INT8 y 16 GB en INT4. Son estimaciones de peso; hay que sumar el overhead de los codificadores de audio y vídeo y de las cachés de activaciones, que en modelos omni-modales es significativo.
-- Aceleradores recomendados para FP16/BF16: 2× A100 80 GB o 2× H100 80 GB con paralelismo de tensor; una sola GPU de 80 GB queda al límite.
-- Aceleradores recomendados para INT8: A100 80 GB, H100 80 GB o L40S 48 GB (con cuantización aplicada por el usuario, ya que no se publican pesos cuantizados).
-- GPU de consumo: en INT4 los pesos caben teóricamente en una RTX 4090 de 24 GB, pero no hay pesos GGUF ni INT4 publicados, por lo que el despliegue en consumer requiere cuantizar manualmente y asumir el riesgo de que el overhead de audio/vídeo agote la memoria.
-- Espacio en disco: el repositorio ocupa 133,7 GB e incluye el checkpoint del PPM además de los pesos del Captioner.
-- Opciones de despliegue: el repositorio incluye `inference/ppm/serve_vllm.sh` para el PPM, lo que indica soporte de vLLM para ese componente. No se confirma soporte de llama.cpp, Ollama, TGI ni TensorRT-LLM para el Captioner.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: con ~31.7 mil millones de parametros, en precision de 16 bits se requieren aproximadamente 63 GB solo para los pesos; en cuantizacion de 8 bits, unos 32 GB; en 4 bits, unos 16 GB (estimaciones teoricas, no confirmadas para este modelo).
+- GPU recomendadas: A100 80 GB o H100 para inferencia en precision completa o media; multiples GPU para despliegues de produccion.
+- Cabe en GPU de consumo: potencialmente en RTX 4090 (24 GB) con cuantizacion agresiva de 4 bits, aunque el procesamiento de video y audio anade overhead de memoria no cuantificado.
+- Opciones de despliegue: transformers (libreria declarada); vLLM, llama.cpp, Ollama y TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados sobre modelos comparables en la información proporcionada. La única referencia estructural es la etiqueta del repositorio (`qwen3_omni_moe`), que sugiere un linaje próximo a la familia Qwen3-Omni, pero el autor no documenta esa relación ni publica cifras que permitan una comparación cuantitativa.
-
-| Modelo | Parámetros | Contexto | Modalidades | Licencia | Notas |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Acceso |
 |---|---|---|---|---|---|
-| OmniFysics-Captioner (Fysics-AI) | 31,7 B | no disponible | audio + vídeo + texto (y percepción física a nivel de imagen con el PPM) | no disponible | Especializado en captions con conciencia física; repo de 133,7 GB |
-| Alternativas de la misma categoría (captioning audiovisual omni-modal) | no disponible | no disponible | no disponible | no disponible | No se han aportado datos de modelos comparables |
+| OmniFysics-Captioner | ~31.7 B (MoE) | no disponible | Captioning de video con razonamiento fisico | apache-2.0-with-non-commercial | Gated |
+| Qwen3-Omni-30B-A3B-Instruct | ~30 B (MoE) | no disponible | Multimodal generalista (texto, vision, audio) | no disponible | no disponible |
+| Alternativas de captioning de video | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo ni de otras alternativas especificas de captioning fisico de video en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: sin licencia publicada no se puede confirmar el uso comercial, la redistribución ni la obligación de atribución. Cualquier uso en producción es jurídicamente indeterminado hasta que el autor la declare.
-- Adopción nula en el momento de la consulta: 0 descargas y 1 like, sin validación independiente de la comunidad.
-- Riesgo de alucinación en la descripción física: al generar texto libre sobre contacto, deformación o causalidad, el modelo puede afirmar interacciones o transiciones de estado que no son observables en el clip. El propio benchmark OPC está diseñado para medir omisiones, lo que indica que la retención incompleta de eventos es un problema esperado en esta tarea.
-- Sesgos de dominio y de fuente: Daily-Physics 50K se construye a partir de "fuentes audiovisuales heterogéneas" sin que se detalle su procedencia, composición demográfica ni condiciones de grabación, por lo que los sesgos de ese corpus se trasladan al modelo.
-- Cobertura idiomática desconocida: no se declaran idiomas soportados, así que no se puede asumir un rendimiento correcto en castellano.
-- Limitaciones de contexto y de entrada: no se publica la longitud de contexto ni la resolución, duración máxima o formato de vídeo admitidos, lo que dificulta dimensionar el sistema.
-- Dependencia de la modalidad de audio: el modelo está entrenado sobre parejas vídeo–caption con audio; clips silenciosos o con audio no relacionado pueden degradar la calidad del caption.
-- Repositorio muy grande (133,7 GB) con varios artefactos (Captioner, PPM, código de inferencia): conviene revisar qué archivos se descargan antes de integrar el modelo en un pipeline.
-- El benchmark OPC está propuesto por los propios autores del modelo, por lo que no es una evaluación externa e independiente.
-- La model card proporcionada aparece truncada en la sección de OPC, por lo que parte de la documentación de evaluación no está disponible.
+- Licencia no comercial: apache-2.0-with-non-commercial restringe el uso comercial sin autorizacion expresa.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Idioma: solo se declara soporte de ingles; el rendimiento en castellano no esta verificado.
+- Riesgo de alucinacion: como modelo generativo, puede describir elementos o propiedades fisicas inexistentes en el video.
+- Sesgos: no se ha publicado informacion sobre sesgos conocidos.
+- Contexto: la longitud de contexto no esta disponible, lo que dificulta planificar el procesamiento de videos largos.
+- Madurez: el modelo tiene muy pocas descargas y likes, y fue creado en agosto de 2026, por lo que su validacion por la comunidad es limitada.
+- Referencia a paper: el tag arxiv:2609.31714 apunta a una publicacion, pero su contenido no se ha verificado en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Fysics-AI/OmniFysics-Captioner
-- Página de proyecto en GitHub: https://github.com/Fysics-AI/OmniFysics-Captioner
-- Dataset y benchmark (OmniPhysics-Caption_benchmark): https://huggingface.co/datasets/Fysics-AI/OmniPhysics-Caption_benchmark
-- Subconjunto abierto de 1.000 vídeos de Daily-Physics 50K: https://huggingface.co/datasets/Fysics-AI/OmniPhysics-Caption_benchmark/tree/main/media/train
-- Checkpoint del modelo de percepción física (PPM): https://huggingface.co/Fysics-AI/OmniFysics-Captioner/tree/main/PPM
-- Paper: el README enlaza a un ancla interna (`#paper`) sin URL asociada; no disponible.
-- Referencia adicional hallada en la búsqueda web, sin relación confirmada con este modelo: https://arxiv.org/html/2605.20290v2 (PhysOmni: Physics-Grounded Multi-Object Scene Generation).
+- Hugging Face: https://huggingface.co/Fysics-AI/OmniFysics-Captioner
+- Modelo base: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
+- Paper referenciado: https://arxiv.org/abs/2609.31714

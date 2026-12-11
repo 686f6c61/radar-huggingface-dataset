@@ -2,53 +2,51 @@
 
 ## Resumen
 
-Anima Aesthetic 1.1 Workflows 279 es un repositorio de grafos de ComfyUI publicados por AI-KSK, un laboratorio independiente dedicado a la experimentacion con modelos de imagen y video y a la produccion de flujos de trabajo reproducibles. El repositorio no contiene pesos de modelo: su contenido son diez archivos JSON de ComfyUI acompanados de sus imagenes de portada, disenados para su uso con el modelo de generacion de imagenes anime Anima Aesthetic 1.1. El tamano del repositorio es de 0,0 GB, lo que confirma que se trata exclusivamente de material de configuracion y no de checkpoints.
+AI-KSK/anima-aesthetic-1-1-workflows-279 no es un modelo de lenguaje en sentido estricto, sino un repositorio de grafos de ComfyUI (archivos JSON) asociados al modelo de generación de imágenes Anima Aesthetic 1.1, orientado a ilustración de estilo anime. El autor, AI-KSK, publica diez flujos de trabajo que cubren text-to-image, image-to-image, ControlNet, muestreo acelerado DMDX a cuatro pasos, renderizado en tres etapas, upscaling por teselas y reparación de caras y manos, además de pruebas con LoRAs Anima-Edit. El repositorio no incluye pesos del modelo ni LoRAs: solo los JSON y las imágenes de portada.
 
-Los flujos cubren el espectro habitual de produccion con modelos de difusion orientados a ilustracion anime: texto a imagen, imagen a imagen, ControlNet, muestreo acelerado DMDX en cuatro pasos, renderizado en tres etapas, escalado por teselas (tiled upscale), reparacion de rostros y manos, y pruebas de LoRAs Anima-Edit con metodos de inyeccion de contexto (IC-methods). Cada grafo varia en complejidad, desde 17 nodos en el flujo minimo de texto a imagen hasta 60 nodos en el flujo de texto a imagen con ControlNet y reparacion facial y manual.
+El interés de esta publicación es práctico: sirve como recetario reproducible para quienes ya trabajan con Anima Aesthetic 1.1 en ComfyUI y quieren atajar la configuración de pipelines complejos (ControlNet, upscaling por mosaicos, refinado facial). No aporta arquitectura, datos de entrenamiento ni evaluación de capacidades propias, porque el artefacto distribuido es un conjunto de grafos de nodos, no un checkpoint.
 
-La relevancia de este repositorio es practica mas que arquitectonica: no documenta un modelo nuevo, sino una coleccion de plantillas de inferencia listas para importar en ComfyUI. Para desarrolladores e investigadores que evaluan pipelines de generacion de imagen, resulta util como referencia de estructuracion de grafos y como punto de partida reproducible, aunque no aporta informacion tecnica sobre el modelo subyacente ni sobre su entrenamiento.
+Dado que el tamaño del repositorio es de 0,0 GB y no hay pipeline declarado ni métricas publicadas, cualquier evaluación de rendimiento debe remitirse al modelo base Anima Aesthetic 1.1, cuyas especificaciones no figuran en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de flujos ComfyUI, no de pesos) |
+| Arquitectura | no disponible (el repositorio contiene grafos ComfyUI, no pesos de modelo) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun metadatos del repositorio) |
+| Idiomas soportados | en (según metadatos del repo) |
 | Licencia | other |
-| Formato de pesos | JSON de grafos ComfyUI (no se distribuyen pesos) |
+| Formato de pesos | JSON (grafos ComfyUI); no se distribuyen safetensors, GGUF ni checkpoints |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no incluye ningun modelo entrenado ni documenta arquitectura de red, datos de entrenamiento o proceso de ajuste. Su contenido son diez grafos de ComfyUI en formato JSON distribuidos sin modificaciones, junto con diez imagenes de portada. Los grafos orquestan nodos de ComfyUI que invocan modelos externos: el checkpoint Anima Aesthetic 1.1, modelos ControlNet, LoRAs Anima-Edit y componentes de escalado y reparacion. Los pesos y las LoRAs de terceros no se incluyen en el repositorio y conservan sus propias licencias.
+El repositorio no contiene un modelo entrenado. Su contenido son diez archivos JSON de ComfyUI, cada uno con un grafo de nodos distinto: desde 17 nodos en el flujo básico de text-to-image hasta 60 nodos en el pipeline de text-to-image con ControlNet y reparación de cara y manos. Los flujos incluyen variantes de muestreo DMDX a cuatro pasos (19 nodos), renderizado en tres etapas (26 nodos), upscaling por teselas (45 nodos) y pruebas de LoRAs Anima-Edit con métodos IC (52 nodos).
 
-La unica innovacion tecnica observable es la propia composicion de los grafos: el uso de muestreo DMDX en cuatro pasos para generacion rapida, el renderizado en tres etapas para calidad progresiva, el escalado por teselas para resoluciones altas con memoria limitada, y la combinacion de ControlNet con modulos de reparacion facial y manual en un mismo pipeline. No se especifican parametros de muestreo, semillas ni prompts concretos en la informacion disponible.
+No se especifican datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO, porque el objeto publicado no es un modelo generativo entrenado por el autor, sino una colección de configuraciones de inferencia para el modelo Anima Aesthetic 1.1 y LoRAs de terceros. La model card indica explícitamente que los archivos JSON se distribuyen sin modificar y que los pesos y LoRAs de terceros conservan sus propias licencias.
 
 ## Capacidades
 
-- Generacion de imagen texto a imagen mediante grafos de 17 nodos (flujo minimo) y 60 nodos (flujo completo con ControlNet y reparacion).
-- Transformacion imagen a imagen con grafos de 19 y 52 nodos, este ultimo incorporando ControlNet y reparacion de rostros y manos.
-- Control estructural preciso mediante ControlNet en un grafo dedicado de 32 nodos.
-- Generacion acelerada con muestreo DMDX en cuatro pasos (grafo de 19 nodos).
-- Renderizado de alta calidad en tres etapas (grafo de 26 nodos).
-- Escalado por teselas para resoluciones elevadas (grafo de 45 nodos).
-- Reparacion localizada de rostros y manos integrada en flujos de imagen a imagen y texto a imagen.
-- Pruebas de LoRAs Anima-Edit y metodos de inyeccion de contexto (grafo de 52 nodos).
-- Escalado a 1,5x integrado en el flujo base de 20 nodos.
-- No se documentan capacidades de tool calling, agentes, razonamiento multimodal ni procesamiento de audio o video.
+- Generación de imágenes text-to-image mediante grafos de ComfyUI para el modelo Anima Aesthetic 1.1, con estilo orientado a anime.
+- Image-to-image con ControlNet para control preciso de composición y estructura.
+- Muestreo acelerado DMDX en cuatro pasos, pensado para reducir el coste de inferencia.
+- Renderizado en tres etapas para calidad progresiva.
+- Upscaling por teselas (tiled upscale) y ampliación a 1,5x.
+- Reparación de caras y manos en pipelines de imagen y de texto.
+- Pruebas de integración con LoRAs Anima-Edit y métodos de control IC.
+- No incluye capacidades de texto, razonamiento, código, tool calling, agentes ni audio.
 
 ## Casos de uso
 
-- Prototipado rapido de ilustracion anime: el grafo de texto a imagen de 17 nodos permite generar imagenes desde un prompt con una configuracion minima, adecuado para iterar sobre direcciones esteticas antes de invertir en pipelines mas complejos.
-- Produccion con control estructural: el grafo de ControlNet de 32 nodos permite fijar poses, siluetas o composiciones mediante mapas de control, util para mantener consistencia de personaje entre ilustraciones de una misma serie.
-- Generacion de baja latencia: el flujo DMDX de cuatro pasos reduce el numero de evaluaciones del modelo por imagen, apropiado para previsualizaciones en lote o entornos interactivos donde el tiempo de respuesta es critico.
-- Renderizado final de alta calidad: el grafo de tres etapas encadena fases de muestreo para refinar detalle y color, pensado para piezas de portada o ilustracion editorial donde prima la calidad sobre la velocidad.
-- Ampliacion de resolucion: el flujo de escalado por teselas de 45 nodos permite procesar imagenes de gran formato dividiendolas en bloques, lo que evita superar la memoria de GPU disponible en tarjetas de gama media.
-- Correccion de artefactos anatomicos: los grafos de reparacion facial y manual, integrados en flujos de imagen a imagen y texto a imagen, permiten regenerar zonas problematicas sin repetir la generacion completa de la imagen.
-- Evaluacion comparativa de LoRAs: el grafo de pruebas de Anima-Edit con metodos de inyeccion de contexto sirve para comparar el efecto de distintas LoRAs bajo condiciones controladas, segun la recomendacion del autor de comparar con el mismo prompt y no solo por velocidad.
+- Prototipado rápido de ilustración anime: el flujo de text-to-image de 17 nodos permite generar imágenes de prueba con el modelo base sin construir el grafo desde cero, útil para validar prompts y semillas antes de invertir en pipelines más costosos.
+- Control de composición en encargos de ilustración: el grafo con ControlNet (32 nodos) permite fijar poses y siluetas a partir de una imagen de referencia, lo que resulta adecuado para ilustradores que necesitan consistencia entre boceto y render final.
+- Iteración con presupuesto de cómputo ajustado: la variante DMDX de cuatro pasos reduce el número de evaluaciones del modelo por imagen, apropiada para sesiones de exploración masiva de variaciones o para hardware de gama media.
+- Producción de imágenes en alta resolución: el flujo de upscaling por teselas (45 nodos) permite ampliar ilustraciones por regiones, útil para láminas, portadas o material imprimible donde el detalle local importa.
+- Retoque de retratos generados: los grafos de reparación de caras y manos corrigen los artefactos típicos de la generación anime en extremidades y rostros, un paso habitual en la cadena de posproducción.
+- Evaluación de LoRAs de edición: el flujo de pruebas Anima-Edit con métodos IC (52 nodos) sirve para comparar el efecto de distintas LoRAs sobre una misma imagen base antes de adoptarlas en un pipeline estable.
+- Reproducción de tutoriales: los enlaces a vídeos en YouTube y Bilibili y a los espejos en Civitai y ModelScope permiten reconstruir el entorno del autor paso a paso, útil para formación de equipos.
 
 ## Benchmarks y rendimiento
 
@@ -56,36 +54,57 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de VRAM en la informacion disponible; dependen del checkpoint Anima Aesthetic 1.1, los modelos ControlNet y las LoRAs que cada grafo invoque, ninguno de los cuales se incluye en el repositorio.
-- El flujo de escalado por teselas (45 nodos) esta disenado implicitamente para reducir el pico de memoria al procesar imagenes de alta resolucion por bloques, lo que sugiere su uso en GPU con VRAM limitada.
-- No se indican GPU recomendadas (A100, H100, RTX 4090 u otras) ni estimaciones de latencia o throughput.
-- El entorno de ejecucion previsto es ComfyUI; el autor publica cada grafo en RunningHub con el codigo de invitacion `rh-v1111`, lo que permite ejecutarlos en la nube sin infraestructura local.
-- No se documentan opciones de despliegue alternativas como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de contenido.
+- VRAM estimada para inferencia: no disponible; depende del modelo base Anima Aesthetic 1.1 y de las LoRAs empleadas, cuyos pesos no se incluyen en el repositorio.
+- GPU recomendadas: no disponible por parte del autor; el uso de ComfyUI con ControlNet y upscaling por teselas sugiere GPUs con memoria suficiente para el checkpoint base y los modelos auxiliares, pero no se aportan cifras.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
+- Opciones de despliegue: ComfyUI como entorno principal; los grafos también se publican en RunningHub como servicio alojado con código de invitación.
+- Latencia y throughput: no disponibles; el flujo DMDX de cuatro pasos está diseñado para reducir pasos de muestreo, pero no se publican tiempos medidos.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo de contenido | Modelo objetivo | Numero de flujos | Licencia | Disponibilidad |
+| Modelo | Tipo de artefacto | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AI-KSK/anima-aesthetic-1-1-workflows-279 | Grafos ComfyUI en JSON | Anima Aesthetic 1.1 | 10 | other | Hugging Face, RunningHub |
-| Anima Aesthetic 1.0b Text-to-Image Workflow (Civitai) | Flujo ComfyUI de texto a imagen | Anima Aesthetic 1.0 | no disponible | no disponible | Civitai |
+| AI-KSK/anima-aesthetic-1-1-workflows-279 | Grafos ComfyUI (JSON) | no aplica | no aplica | other | Hugging Face, ModelScope, Civitai, RunningHub |
+| Anima Aesthetic 1.1 (modelo base) | Checkpoint de generación de imágenes | no disponible | no disponible | no disponible | referenciado, no incluido en este repo |
+| Repositorios de workflows ComfyUI de terceros | Grafos JSON | no aplica | no aplica | variable | Hugging Face, Civitai |
 
-La comparativa se limita a la version anterior del mismo flujo publicada en Civitai, orientada a comparacion de modelos e ilustracion anime. No se dispone de informacion sobre otros repositorios de flujos equivalentes que permita una comparacion mas amplia.
+La comparación con modelos de lenguaje no procede: este repositorio no compite en la categoría de LLM ni de modelos generativos entrenados, sino en la de recursos de configuración para ComfyUI. Frente a otros repositorios de workflows, su valor diferencial es la cobertura de diez pipelines concretos con espejos verificados y tutoriales en vídeo.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo ni LoRAs; sin el checkpoint Anima Aesthetic 1.1 y los componentes de terceros, los grafos no son ejecutables por si mismos.
-- La licencia figura como `other`, sin texto de licencia visible en la informacion disponible; es necesario consultar el repositorio para conocer las condiciones exactas de uso comercial.
-- Las LoRAs y pesos de terceros conservan sus propias licencias, que pueden imponer restricciones adicionales al uso comercial de las imagenes generadas.
-- Los resultados dependen del prompt, la semilla y la configuracion del sampler, segun advierte el propio autor; no hay garantia de reproducibilidad entre ejecuciones.
-- El repositorio no documenta sesgos, tasas de alucinacion visual ni limitaciones de idioma mas alla del metadato `en`.
-- No se especifican versiones de ComfyUI, de los nodos personalizados ni de los modelos auxiliares, lo que puede provocar incompatibilidades al importar los grafos en instalaciones con versiones distintas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria documentada.
-- Los enlaces de ejecucion en RunningHub requieren un codigo de invitacion, lo que anade una dependencia externa para su uso en la nube.
+- El repositorio no contiene pesos de modelo ni LoRAs; sin el checkpoint Anima Aesthetic 1.1 y las LoRAs correspondientes, los grafos no son ejecutables.
+- La licencia "other" no especifica condiciones de uso comercial; debe consultarse la licencia del modelo base y de cada LoRA de terceros antes de desplegar en producción.
+- Los resultados dependen del prompt, la semilla y la configuración del sampler, según advierte el propio autor; no hay garantía de reproducibilidad entre entornos.
+- Los enlaces a RunningHub incluyen códigos de invitación que pueden beneficiar económicamente al autor; la model card también incluye un enlace de afiliado a la plataforma 88API.
+- El repositorio está etiquetado únicamente en inglés y no documenta sesgos del modelo base ni riesgos de contenido generado.
+- No se aportan métricas de calidad, tiempos de inferencia ni comparaciones cuantitativas con otros pipelines, lo que limita la evaluación objetiva.
+- La fecha de creación del repositorio (2026-11-07) y la de actualización (2026-12-10) figuran en los metadatos; conviene verificar su vigencia antes de reutilizar los grafos con versiones posteriores de ComfyUI.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/anima-aesthetic-1-1-workflows-279
-- Sitio del autor (AI-KSK): https://aiksk.cc/en/
-- Flujo Anima Aesthetic 1.0b en Civitai: https://civitai.com/models/2787225/anima-aesthetic-10b-text-to-image-workflow
-- Video en YouTube: https://www.youtube.com/watch?v=ShiAjBa8EXc
-- Video en Bilibili: https://www.bilibili.com/video/BV1xJKB6vEfp
+- Tutorial en YouTube: https://youtu.be/ShiAjBa8EXc
+- Tutorial en Bilibili: https://www.bilibili.com/video/BV1xJKB6vEfp/
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/anima-aesthetic-1-1-workflows-279
+- Civitai, upscale 1.5x: https://civitai.com/models/3040551
+- Civitai, ControlNet: https://civitai.com/models/3040552
+- Civitai, DMDX 4 pasos: https://civitai.com/models/3040554
+- Civitai, render en tres etapas: https://civitai.com/models/3040555
+- Civitai, tiled upscale: https://civitai.com/models/3040556
+- Civitai, image-to-image con ControlNet y reparación: https://civitai.com/models/3040558
+- Civitai, image-to-image: https://civitai.com/models/3040559
+- Civitai, text-to-image con ControlNet y reparación: https://civitai.com/models/3040560
+- Civitai, text-to-image base: https://civitai.com/models/3040561
+- Civitai, pruebas de LoRA Anima-Edit: https://civitai.com/models/3040562
+- RunningHub, upscale 1.5x: https://www.runninghub.ai/post/2078721287299805186?inviteCode=rh-v1111
+- RunningHub, image-to-image: https://www.runninghub.ai/post/2078721264412741633?inviteCode=rh-v1111
+- RunningHub, render en tres etapas: https://www.runninghub.ai/post/2078721272133029889?inviteCode=rh-v1111
+- RunningHub, pruebas de LoRA e IC: https://www.runninghub.ai/post/2078721128689258497?inviteCode=rh-v1111
+- RunningHub, texto con control y reparación: https://www.runninghub.ai/post/2078374939884212225?inviteCode=rh-v1111
+- RunningHub, imagen con control y reparación: https://www.runninghub.ai/post/2078374948430950401?inviteCode=rh-v1111
+- RunningHub, text-to-image: https://www.runninghub.ai/post/2078374989396717570?inviteCode=rh-v1111
+- RunningHub, DMDX cuatro pasos: https://www.runninghub.ai/post/2078374958207700993?inviteCode=rh-v1111
+- RunningHub, tiled upscale: https://www.runninghub.ai/post/2078374969167417346?inviteCode=rh-v1111
+- RunningHub, ControlNet: https://www.runninghub.ai/post/2078374978801905666?inviteCode=rh-v1111
+- Materiales complementarios del autor: https://pan.quark.cn/s/f2b25509534c
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

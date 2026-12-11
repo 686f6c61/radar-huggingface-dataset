@@ -2,107 +2,104 @@
 
 ## Resumen
 
-FeiyuVoice-RVC v1 (también denominado 肥鱼翻唱声库) es un banco de voces basado en RVC v2 para conversión de voz y de voz cantada: toma una pista vocal limpia ya existente y la transforma en el timbre del personaje Feiyu. Lo publica el usuario Esmerubphire y no es un modelo de texto a voz ni genera canto a partir de MIDI; su función es exclusivamente la conversión audio-a-audio. El repositorio, de 0,1 GB, incluye los pesos `FeiyuVoice-RVC-v1.pth`, el índice de recuperación `FeiyuVoice-RVC-v1.index` y utilidades locales de postprocesado.
+FeiyuVoice-RVC (肥鱼翻唱声库) es un modelo de conversión de voz a voz basado en RVC v2, desarrollado por Esmerubphire. No es un modelo de texto a voz ni un sistema de síntesis de canto autónomo: recibe una pista vocal limpia ya existente y la transforma para que suene con el timbre del personaje Feiyu (肥鱼). El repositorio incluye pesos de inferencia, un índice de recuperación de características y herramientas locales para el preprocesado y postprocesado del audio.
 
-La arquitectura es RVC v2 a 40 kHz con estimación de tono F0, vocoder HiFi-GAN y un único intérprete, apoyada en el codificador de contenido ContentVec 768 y en el método de tono RMVPE. El modelo se ha entrenado con 2000 actualizaciones de optimizador y se distribuye con parámetros de inferencia fijados (Index Rate 0,3; Protect 0,33; en envolvente de volumen 1,0; transposición 0; Speaker y Seed 0/42). Está pensado para importarse directamente en motores compatibles como Applio o RVC y convertir WAV/FLAC limpios.
+Técnicamente se apoya en la arquitectura RVC v2 a 40 kHz con extracción de F0 mediante RMVPE, codificador de contenido ContentVec de 768 dimensiones y vocoder HiFi-GAN, configurado para un único cantante. La versión v2 (W61) se publicó el 14 de noviembre de 2026 y reutiliza el índice de recuperación de la v1; el repositorio ocupa aproximadamente 0,1 GB y está orientado a su importación en motores compatibles como Applio o RVC.
 
-Su relevancia práctica es doble: por un lado empaqueta un timbre concreto listo para usar en producción de contenido (covers, doblaje, VTuber); por otro, añade un entorno de ejecución reproducible (`run_rvc.py`, `Convert.ps1`) y un verificador de SHA que permiten integrar la conversión en flujos de trabajo propios, además de una herramienta HTML para atenuar manualmente las respiraciones. Los idiomas declarados son chino (zh) e inglés (en), y la licencia es específica del autor (`feiyuvoice-distribution-notice`), no una licencia de código abierto estándar.
+Su relevancia es acotada pero concreta: cubre el caso de uso de clonación de timbre para covers cantados y doblaje de voz con un personaje fijo, con un flujo de trabajo reproducible (parámetros de inferencia documentados, verificación de hashes y un servicio de voz opcional vía AstrBot). La licencia es propia (`feiyuvoice-distribution-notice`), no estándar, y condiciona su reutilización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RVC v2, 40 kHz, F0, HiFi-GAN, monointérprete; codificador de contenido ContentVec 768; estimación de tono RMVPE |
+| Arquitectura | RVC v2 (conversión voz a voz), 40 kHz, F0, HiFi-GAN, monomodelo de cantante único |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo audio-a-audio, no procesa texto) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos `.pth` e índice `.index`; no se publican versiones cuantizadas) |
-| Idiomas soportados | chino (zh) e inglés (en) |
-| Licencia | `feiyuvoice-distribution-notice` (categoría `other`); condiciones en NOTICE.md |
-| Formato de pesos | `.pth` (pesos) + `.index` (índice de recuperación) |
-
-Parámetros de inferencia fijados por el autor:
-
-| Parametro | Valor |
-|---|---|
-| Transposición (transpose) | 0 (no cambia el registro automáticamente) |
-| Index Rate | 0,3 |
-| Protect | 0,33 |
-| Volume Envelope | 1,0 |
-| Speaker / Seed | 0 / 42 |
-| Actualizaciones de optimizador | 2000 |
-| Tamaño del repositorio | 0,1 GB |
-| Pipeline | audio-to-audio |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de audio, no de texto) |
+| Tipos de cuantizacion | no disponible (se distribuye en `.pth` de precisión completa) |
+| Idiomas soportados | chino (zh), inglés (en) |
+| Licencia | `feiyuvoice-distribution-notice` (licencia propia, ver NOTICE.md) |
+| Formato de pesos | `.pth` (PyTorch) + `.index` (índice de recuperación) |
+| Codificador de contenido | ContentVec 768 |
+| Método de F0 | RMVPE |
+| Frecuencia de muestreo | 40 kHz |
+| Vocoder | HiFi-GAN |
+| Tamaño del repositorio | ~0,1 GB |
+| Actualizaciones del optimizador | 2000 (v1) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un modelo RVC v2 orientado a conversión de voz cantada y hablada a 40 kHz. La cadena de inferencia combina un codificador de contenido ContentVec de 768 dimensiones para extraer la representación fonética del audio de entrada, un estimador de tono RMVPE para la F0 y un vocoder HiFi-GAN que reconstruye la forma de onda con el timbre objetivo. El índice de recuperación (`FeiyuVoice-RVC-v1.index`) actúa como característica de emparejamiento de timbre durante la conversión. Es un modelo de intérprete único: no soporta cambio de hablante ni múltiples voces en el mismo peso.
+El modelo sigue el esquema RVC v2: un codificador de contenido (ContentVec, 768 dimensiones) extrae representaciones lingüístico-fonéticas independientes del hablante, mientras que la estimación de la frecuencia fundamental se realiza con RMVPE. Un decoder condicionado por el embedding del cantante y por el índice de recuperación transforma esas representaciones en el espectro mel, y un vocoder HiFi-GAN a 40 kHz sintetiza la forma de onda final. El índice `.index` almacena características de recuperación que aproximan el timbre objetivo durante la inferencia (Index Rate 0,3).
 
-El autor indica que el banco se ha entrenado con 2000 actualizaciones de optimizador y que la versión v1 es la nomenclatura oficial del banco final, sin reentrenamiento, cuantización ni reescritura de pesos respecto a la selección interna. No se publica el número de tokens, la composición del dataset ni si hubo RLHF/DPO (no aplicables a este tipo de modelo). Tampoco se incluyen las grabaciones de entrenamiento, las canciones originales, las escuchas experimentales ni el estado de reanudación del entrenamiento. El autor advierte explícitamente de que el entrenamiento de canto, la identidad, el registro y las limitaciones de las fuentes siguen condicionando el resultado, y de que no ofrece nuevas métricas de fidelidad de identidad ni de naturalidad.
+El entrenamiento se realizó sobre material de audio original del creador de contenido 星落落_oi, con autorización explícita del autor original para el entrenamiento del banco de voces. La versión v1 completó 2000 actualizaciones del optimizador; la v2 (W61) se publica como checkpoint de inferencia sin reentrenamiento adicional del índice, que se mantiene de la v1. No se documentan en la información disponible el volumen de tokens de audio, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF/DPO (no aplicables en un modelo de conversión de voz). Tampoco se detallan innovaciones como decodificación especulativa o atención lineal, que no forman parte de este tipo de arquitectura.
 
 ## Capacidades
 
-- Conversión de voz audio-a-audio: transforma una pista vocal limpia (WAV/FLAC) en el timbre del personaje Feiyu.
-- Conversión de voz cantada (singing voice conversion): pensada para pistas vocales de canciones previamente separadas de la instrumentación.
-- Soporte de chino e inglés en la entrada, según los idiomas declarados.
-- Índice de recuperación de timbre integrado para mejorar el parecido con la voz objetivo (Index Rate 0,3).
-- Herramienta offline de atenuación de respiraciones (`换气区间标记.html` + `apply_breath.py`): reduce el volumen en intervalos marcados manualmente, con −24 dB en el centro del intervalo y transición coseno en los bordes, sin generar aire, sin cambiar el tono y sin aplicar EQ, compresión ni compensación de sonoridad.
-- Entrada de ejecución reproducible (`run_rvc.py`) con verificación de SHA256 de archivos y del código de ejecución, más scripts `Convert.ps1` para Windows + WSL.
-- Integración con el plugin AstrBot `astrbot_plugin_feiyu_voice` como servicio de voz local.
-- No incluye generación de texto, razonamiento, código, matemáticas, visión, tool calling, function calling ni comportamiento de agente; no es un LLM ni un sistema multimodal de texto.
+- Conversión de timbre voz a voz: transforma una pista vocal limpia (WAV/FLAC) en la voz del personaje Feiyu.
+- Conversión de voz cantada (singing voice conversion) sobre pistas previamente separadas de la mezcla.
+- Soporte de dos idiomas de entrada: chino e inglés.
+- Control de inferencia mediante parámetros ajustables: transposición (recomendado 0), Index Rate (0,3), Protect (0,33), Volume Envelope (1,0), Speaker/Seed (0/42).
+- Herramienta offline de atenuación manual de respiraciones (`换气区间标记.html` + `apply_breath.py`): reduce hasta −24 dB en las regiones marcadas por el usuario, con transición cosenoidal en dB, sin alterar tono, EQ ni loudness.
+- Entrada independiente con runtime fijo (`run_rvc.py`, `Convert.ps1`) que verifica hashes SHA256 y el código del runtime antes de convertir.
+- Integración opcional con el plugin AstrBot (`astrbot_plugin_feiyu_voice`) para exponer la conversión como servicio de voz.
+- No incluye tool calling, function calling, razonamiento multi-paso, visión, audio de entrada directa desde texto ni modo de pensamiento: es exclusivamente un modelo de audio a audio.
 
 ## Casos de uso
 
-- Producción de covers: se separa la instrumentación de una canción, se convierte la vocal limpia con el `.pth` y el `.index` en Applio/RVC y se vuelve a mezclar con la base instrumental. El modelo está entrenado específicamente para canto, por lo que es adecuado para este flujo.
-- Doblaje de personaje: conversión de locuciones de un actor de voz al timbre de Feiyu para contenido de animación o ficción sonora, manteniendo el texto y la interpretación originales.
-- Contenido de VTuber y streaming: conversión en local de la voz del creador al timbre del personaje, con el servicio de voz integrado mediante el plugin AstrBot o el punto de entrada `run_rvc.py`.
-- Producción de contenido fan y doujin: generación de versiones alternativas de canciones o diálogos con el timbre del personaje, respetando las condiciones de distribución de NOTICE.md.
-- Postproducción de naturalidad: uso de la herramienta de marcado de respiraciones para rebajar manualmente los pasajes de aire del vocal convertido antes de la mezcla final, sin alterar el resto de la señal.
-- Integración en pipelines locales: invocación de `python -B run_rvc.py --input ... --output-dir ...` dentro de un flujo automatizado, con verificación previa mediante `--verify-only` para asegurar que el runtime y los archivos coinciden.
-- Sustitución de voz en material ya grabado: conversión de entrevistas, narraciones o lecturas en chino o inglés al timbre del personaje para pruebas de doblaje o demos.
+- Covers cantados de aficionado: se separa la instrumentación de la canción original, se aísla la voz limpia y se convierte con el `.pth` y el `.index` en Applio/RVC para obtener una versión con el timbre de Feiyu; después se remezcla. Es adecuado porque el modelo está entrenado específicamente para voz cantada monofónica.
+- Doblaje de personaje en vídeos cortos: se graba una locución limpia en chino o inglés y se convierte para mantener un timbre consistente entre episodios, aprovechando que el modelo fija un único cantante/hablante.
+- Prototipado de contenido para comunidades de fans: generación de muestras de voz del personaje para vídeos, podcasts o mods, con el flujo de verificación de hashes del repositorio para garantizar reproducibilidad.
+- Integración en bots conversacionales vía AstrBot: el plugin `astrbot_plugin_feiyu_voice` permite que un agente reciba texto, lo sintetice con el banco de voz de habla (`FeiyuVoice-CosyVoice3`) y, si se requiere canto, encadene SVS + esta conversión RVC.
+- Postproducción de audio con control fino de respiraciones: uso de `apply_breath.py` sobre la salida `rvc_native.wav` para rebajar respiraciones en pasajes concretos sin tocar el resto de la señal, útil en locuciones largas o tomas con ruido de respiración.
+- Investigación en conversión de voz: banco de pruebas reproducible con parámetros documentados (RMVPE, Index Rate, Protect) para comparar configuraciones de inferencia sobre un timbre fijo, con hashes SHA256 publicados.
+- Pipeline "partitura + letra → SVS → RVC": cuando se dispone de un motor SVS externo y referencias alineadas, el servicio de voz puede generar canto sintético y aplicar después este modelo para el timbre final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica expresamente que no proporciona nuevas puntuaciones de fidelidad de identidad ni de naturalidad, y que la calidad en chino, en inglés y en distintos registros debe evaluarse mediante escucha sobre material real.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se ofrecen nuevas puntuaciones de precisión de identidad ni de naturalidad para la versión v2, y que la calidad debe evaluarse por audición según el material de entrada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. No se publica una cifra específica para este modelo.
-- GPU recomendadas: no disponible. El autor exige un entorno Applio con GPU ya desplegado; los detalles de runtime se describen en `server/RUNTIME.md` del repositorio del plugin.
-- Compatibilidad con GPU de consumo: el tamaño del repositorio (0,1 GB) y la naturaleza del modelo RVC v2 sugieren que la inferencia es ligera, pero no se confirma con datos medidos en la fuente.
-- Opciones de despliegue: Applio / motores RVC compatibles (importación directa de `.pth` y `.index`); `run_rvc.py` como entrada independiente sobre un entorno Applio GPU; `Convert.ps1` en Windows + WSL; servicio de voz local a través de `astrbot_plugin_feiyu_voice`. No procede vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponible. El autor advierte de que distintos GPU, segmentaciones y motores de terceros no garantizan resultados idénticos bit a bit.
-- El repositorio no es una API de inferencia alojada ni un ejecutable autónomo; requiere preparar el runtime y descargar los activos comunes de ContentVec/RMVPE desde sus fuentes originales, ya que no se incluyen en el banco de voces.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio (~0,1 GB) solo contiene pesos e índice, no el runtime completo.
+- GPU recomendadas: no disponible. El repositorio menciona compatibilidad con entornos CUDA y WSL ROCm, pero el soporte para AMD está marcado como experimental y no validado en hardware real.
+- GPU de consumo: no se confirma compatibilidad con tarjetas consumer; el runtime de referencia es un entorno Applio GPU ya desplegado.
+- Opciones de despliegue: Applio o RVC (importación directa de `.pth` + `.index`); entrada independiente `run_rvc.py` / `Convert.ps1` sobre runtime Applio; servicio de voz vía AstrBot. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. La model card advierte que distintos GPUs, configuraciones de segmentación y motores de terceros no garantizan resultados idénticos bit a bit.
+- Requisitos de entorno: Python y CUDA (o WSL ROCm) con Applio; ContentVec y RMVPE se descargan de sus repositorios upstream y no se incluyen en el banco de voces.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| FeiyuVoice-RVC v1 | Conversión de voz (RVC v2, 40 kHz) | no disponible | no aplica | zh, en | `feiyuvoice-distribution-notice` | Hugging Face y ModelScope |
-| FeiyuVoice-CosyVoice3 (mismo autor) | Texto a voz (habla) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Modelos RVC v2 genéricos de la comunidad | Conversión de voz | varía según el modelo | no aplica | varía | varía | Repositorios comunitarios |
+| Modelo | Tipo | Muestreo | Codificador / F0 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FeiyuVoice-RVC (este) | RVC v2, cantante único | 40 kHz | ContentVec 768 / RMVPE | `feiyuvoice-distribution-notice` | Hugging Face, ModelScope, GitHub |
+| FeiyuVoice-CosyVoice3 | TTS (texto a voz) del mismo autor | no disponible | no disponible | no disponible | Hugging Face |
+| RVC v2 genérico (upstream) | RVC v2, multi-cantante | 40 kHz (típico) | ContentVec / RMVPE | MIT (código upstream) | Repositorios comunitarios |
+| Applio (framework) | Entorno de entrenamiento/inferencia RVC | configurable | ContentVec / RMVPE | según proyecto upstream | GitHub |
 
-La comparación directa con alternativas cuantificadas no está disponible: no se han publicado parámetros totales, métricas de calidad ni requisitos de hardware para este modelo, y las alternativas genéricas de RVC presentan configuraciones heterogéneas que impiden una comparación numérica rigurosa. La diferencia funcional relevante frente a FeiyuVoice-CosyVoice3 es que este último es un modelo de texto a voz, mientras que FeiyuVoice-RVC v1 solo convierte audio existente.
+La comparación cuantitativa de parámetros y rendimiento con alternativas no está disponible en la información proporcionada. La diferencia principal frente a un RVC genérico es el timbre fijado a un personaje concreto y la documentación de parámetros de inferencia; frente a FeiyuVoice-CosyVoice3, el presente modelo no sintetiza desde texto, sino que convierte audio existente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de texto a voz: no sintetiza habla a partir de texto ni genera canto a partir de una partitura. Para "partitura + letra → canto" se necesita un motor SVS adicional y referencias alineadas que no se incluyen en el repositorio.
-- Requiere material de entrada limpio: la vocal debe estar separada de la instrumentación antes de la conversión; la mezcla posterior corre a cargo del usuario.
-- La transposición está fijada a 0 y el modelo no ajusta el registro automáticamente, por lo que las entradas fuera del rango cubierto pueden degradarse.
-- El entrenamiento es limitado (2000 actualizaciones de optimizador) y el propio autor señala que el material de canto, la identidad y las fuentes de entrenamiento condicionan los resultados; no hay garantía de calidad uniforme en chino, inglés ni en todos los registros.
-- No se han publicado métricas objetivas de fidelidad de identidad ni de naturalidad, lo que impide estimar el rendimiento antes de probarlo.
-- Riesgo de artefactos y alucinaciones vocales propio de los modelos generativos de audio: pueden aparecer inestabilidades en pasajes extremos, respiraciones o transiciones.
-- Idiomas limitados a chino e inglés; no se declara soporte de castellano.
-- Licencia restrictiva: `feiyuvoice-distribution-notice` (categoría `other`) impone condiciones específicas de distribución y reutilización recogidas en NOTICE.md; es imprescindible revisarlas antes de cualquier uso comercial. Las licencias del código upstream (Applio, ContentVec, RMVPE, HiFi-GAN) se mantienen por separado.
-- Reproducibilidad no garantizada: el autor advierte de que la verificación se realizó en una copia aislada en su máquina Windows + WSL y que otros GPU, segmentaciones o motores de terceros pueden producir resultados distintos bit a bit.
-- El repositorio no contiene las grabaciones de entrenamiento, las canciones originales, las escuchas experimentales, el estado de reanudación del entrenamiento, el entorno Python/CUDA ni credenciales locales.
-- No es un servicio alojado ni un ejecutable listo para usar: la puesta en marcha exige preparar el runtime y descargar los activos comunes desde sus fuentes originales.
+- No es un modelo de texto a voz ni genera canto desde MIDI o partitura; requiere audio vocal limpio de entrada.
+- La model card reconoce baja solidez en registros graves, inestabilidad en agudos y artefactos de respiración electrónica en algunas combinaciones de entrada y muestreo aleatorio.
+- El entrenamiento se detuvo a la espera de nuevo material; la v2 no ha sido reentrenada respecto a la v1 en cuanto al índice.
+- La licencia `feiyuvoice-distribution-notice` es propia y no estándar: es imprescindible revisar NOTICE.md y COPYRIGHT.md antes de cualquier uso comercial o redistribución. Los derechos sobre el audio original pertenecen al creador 星落落_oi.
+- El repositorio no incluye las grabaciones de entrenamiento, las canciones originales, las muestras de prueba, los estados de reanudación del entrenamiento, el entorno Python/CUDA ni credenciales locales.
+- No es un servicio de inferencia alojado ni un ejecutable autónomo: requiere un runtime Applio previamente desplegado.
+- Riesgo de alucinación: no aplica en el sentido de texto, pero sí existe riesgo de artefactos y de conversión defectuosa en entradas ruidosas o con F0 mal estimada.
+- Idiomas limitados a chino e inglés; no se documenta soporte para castellano.
+- El soporte ROCm/AMD está sin validar en hardware real y no debe considerarse certificado.
+- No se ofrecen métricas objetivas de identidad de hablante ni de naturalidad para la v2.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Esmerubphire/FeiyuVoice-RVC
-- ModelScope (espejo): https://modelscope.cn/models/Esmerubphire/FeiyuVoice-RVC
-- Aviso de licencia y distribución (NOTICE.md): https://huggingface.co/Esmerubphire/FeiyuVoice-RVC/blob/main/NOTICE.md
-- Repositorio del plugin y servicio de voz (GitHub): https://github.com/kaiyuey03/astrbot_plugin_feiyu_voice
-- Documentación del runtime (RUNTIME.md): https://github.com/kaiyuey03/astrbot_plugin_feiyu_voice/blob/main/server/RUNTIME.md
-- Banco de voces de habla del mismo autor (FeiyuVoice-CosyVoice3): https://huggingface.co/Esmerubphire/FeiyuVoice-CosyVoice3
+- Modelo en Hugging Face: https://huggingface.co/Esmerubphire/FeiyuVoice-RVC
+- Espejo en ModelScope: https://modelscope.cn/models/Esmerubphire/FeiyuVoice-RVC
+- Aviso de licencia (NOTICE.md): https://huggingface.co/Esmerubphire/FeiyuVoice-RVC/blob/main/NOTICE.md
+- Atribución y derechos (COPYRIGHT.md): https://huggingface.co/Esmerubphire/FeiyuVoice-RVC/blob/main/COPYRIGHT.md
+- Registro de cambios (CHANGELOG.md): https://huggingface.co/Esmerubphire/FeiyuVoice-RVC/blob/main/CHANGELOG.md
+- Plugin y servicio de voz (GitHub): https://github.com/Esmerubphire/astrbot_plugin_feiyu_voice
+- Guía de runtime del servicio: https://github.com/Esmerubphire/astrbot_plugin_feiyu_voice/blob/main/server/RUNTIME.md
+- Guía de instalación del agente: https://github.com/Esmerubphire/astrbot_plugin_feiyu_voice/blob/main/server/INSTALL_AGENT.md
+- Banco de voz de habla relacionado: https://huggingface.co/Esmerubphire/FeiyuVoice-CosyVoice3
+- Autor del audio original: https://space.bilibili.com/30584746/

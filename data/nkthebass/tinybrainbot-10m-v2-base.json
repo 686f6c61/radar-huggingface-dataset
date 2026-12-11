@@ -5,7 +5,7 @@
   "author": "nkthebass",
   "url": "https://huggingface.co/nkthebass/tinybrainbot-10m-v2-base",
   "created_at": "2026-10-28T20:37:41.000Z",
-  "updated_at": "2026-11-29T08:52:14.000Z",
+  "updated_at": "2026-12-11T03:53:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -40,13 +40,13 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 5,
-  "downloads_30d": 1619,
+  "likes": 4,
+  "downloads_30d": 1654,
   "trending_score": 0,
   "parameters": 9902336,
   "parameters_human": "9.9M",
-  "storage_bytes": 281001856,
-  "storage_human": "281 MB",
+  "storage_bytes": 351252320,
+  "storage_human": "351 MB",
   "context_length": 1024,
   "base_model": null,
   "formats": [
@@ -66,31 +66,31 @@
       "task": null,
       "dataset": "ARC-Easy",
       "metric": "acc_norm (0-shot)",
-      "value": 42.34
+      "value": 46.97
     },
     {
       "task": null,
       "dataset": "ARC-Challenge",
       "metric": "acc_norm (0-shot)",
-      "value": 26.71
+      "value": 27.99
     },
     {
       "task": null,
       "dataset": "HellaSwag",
       "metric": "acc_norm (0-shot)",
-      "value": 28.46
+      "value": 28.28
     },
     {
       "task": null,
       "dataset": "PIQA",
       "metric": "acc_norm (0-shot)",
-      "value": 59.09
+      "value": 60.72
     },
     {
       "task": null,
       "dataset": "ArithMark-3.0",
       "metric": "acc_norm (0-shot)",
-      "value": 42.5
+      "value": 37.5
     }
   ],
   "sources": []

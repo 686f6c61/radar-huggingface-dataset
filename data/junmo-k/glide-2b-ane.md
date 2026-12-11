@@ -2,105 +2,96 @@
 
 ## Resumen
 
-GLiDE-2B para ANERun es una conversión independiente del modelo de decisión GLiDE-2B de Fastino, empaquetada en formato CoreAI para ejecutarse localmente sobre la Apple Neural Engine mediante la herramienta ANERun. El modelo no es un generador de texto al uso: recibe un estado y un conjunto de preguntas con respuestas candidatas, y devuelve la decisión seleccionada junto con las probabilidades asociadas a cada opción. Esta conversión la mantiene el usuario junmo-k y se distribuye como paquete FP16 de código fuente que ANERun compila para el dispositivo destino.
+GLiDE-2B para ANERun es una conversión del modelo de decisión GLiDE-2B de Fastino, empaquetada por junmo-k para ejecutarse de forma nativa sobre la Apple Neural Engine (ANE) mediante el runtime ANERun. A diferencia de un modelo generativo al uso, GLiDE-2B recibe un estado y un conjunto de preguntas con respuestas candidatas, y devuelve la decisión seleccionada junto con las probabilidades asociadas a cada opción. El paquete es una conversión independiente en FP16 del checkpoint original, publicada como safetensors con grafos compilados para el hardware de Apple.
 
-El interés de esta ficha radica en que ilustra un patrón poco habitual: llevar un modelo de decisión de 2B a la NPU de Apple Silicon con fidelidad numérica verificada frente al checkpoint original en FP32. El paquete declara 508.559.360 parámetros reales en safetensors (el nombre comercial "2B" no coincide con el recuento efectivo) y un tamaño de repositorio de 6,5 GB. La arquitectura base es Qwen3.5-2B, según las etiquetas del repositorio y la licencia heredada.
+El modelo subyacente se apoya en componentes de Qwen3.5-2B (licencia Apache 2.0), si bien el checkpoint publicado declara 508.559.360 parámetros en safetensors, muy por debajo de los 2B que sugiere el nombre comercial; esta discrepancia debe tenerse en cuenta al planificar el despliegue. La relevancia actual del paquete radica en que permite ejecutar localmente un modelo de decisión en Macs con Apple Silicon sin depender de la nube, con latencias de decenas o cientos de milisegundos y una fidelidad numérica verificada frente al original en FP32.
 
-La relevancia actual es doble: por un lado, demuestra que es viable ejecutar modelos de decisión en la Neural Engine con latencias de decenas o cientos de milisegundos; por otro, expone las restricciones del ecosistema, ya que solo se soportan dos arquitecturas concretas (M4 base y M5 Ultra) y el proceso de instalación requiere compilar grafos en el dispositivo. La licencia Fastino Community impone atribución en uso comercial y un acuerdo aparte para organizaciones por encima de un umbral de facturación anual.
+El interés técnico está en el proceso de conversión: el autor escala los operandos matriciales por potencias de dos para evitar que la ANE redondee a cero los productos por debajo del rango normal de FP16, y resuelve el bloque recurrente mediante complementos de Schur. El resultado se valida comparando 52 respuestas (44 cortas y 8 largas) contra el checkpoint original, con diferencias máximas de probabilidad del orden de 10⁻³.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer basada en Qwen3.5-2B (modelo de decisión); empaquetado CoreAI para Apple Neural Engine |
-| Parametros totales | 508.559.360 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el conjunto de prueba incluye entradas de hasta 3.105 tokens) |
-| Tipos de cuantizacion | FP16 (paquete de origen); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible oficialmente; el conjunto de evaluación incluye inglés y coreano |
-| Licencia | fastino-community (otros términos); componentes Qwen3.5-2B bajo Apache 2.0 |
-| Formato de pesos | safetensors (formato CoreAI, con grafos fuente compilados por ANERun) |
+| Arquitectura | Transformer con bloque recurrente (base Qwen3.5-2B), convertido a grafos para Apple Neural Engine |
+| Parámetros totales | 508.559.360 (según safetensors del repo) |
+| Parámetros activos | no disponible (no se declara MoE) |
+| Longitud de contexto | no disponible (se han probado entradas de hasta 3.105 tokens) |
+| Tipos de cuantización | FP16 (paquete fuente); no se documentan otras cuantizaciones |
+| Idiomas soportados | Inglés y coreano en el conjunto de validación; cobertura completa no disponible |
+| Licencia | fastino-community (otros términos), con componentes Qwen3.5-2B bajo Apache 2.0 |
+| Formato de pesos | safetensors (grafos fuente compilados por ANERun) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe el entrenamiento del modelo original: no se indican número de tokens, composición del dataset ni si hubo RLHF o DPO. Lo que sí se detalla es la arquitectura de la conversión: el paquete parte de un checkpoint FP16 y se ejecuta sobre la Neural Engine con operaciones adaptadas a las limitaciones del hardware. En concreto, la conversión escala los operandos matriciales por potencias de dos porque la Neural Engine trunca a cero los productos por debajo del rango normal de FP16, y resuelve el bloque recurrente mediante complementos de Schur. Estas decisiones técnicas buscan preservar la fidelidad numérica del original.
+El paquete deriva del checkpoint fastino/GLiDE-2B, un modelo de decisión construido sobre componentes de Qwen3.5-2B. La arquitectura combina capas transformer con un bloque recurrente que, en la conversión a ANE, se resuelve mediante complementos de Schur para mantener la estabilidad numérica en FP16. El autor no documenta en la model card el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esa información corresponde al checkpoint original de Fastino, no a esta conversión.
 
-La innovación destacable no está en el modelo sino en el pipeline de despliegue: ANERun compila los grafos fuente para el dispositivo, verifica la colocación de operaciones en la ANE y prepara los activos derivados. La instalación descarga aproximadamente 3,5 GB y, con la fuente ya en disco, tardó 346 segundos en un M4. El modelo se distribuye como paquete de código fuente, no como pesos listos para inferencia genérica, lo que condiciona por completo su portabilidad.
+La innovación técnica destacable es el propio pipeline de conversión: los operandos matriciales se reescalan por potencias de dos para compensar el flush-to-zero de la ANE en productos subnormales de FP16, y el instalador de ANERun compila los grafos para el dispositivo, verifica la colocación en la Neural Engine y ejecuta peticiones de prueba comparando con el original en FP32 antes de activar el paquete. La validación reportada cubre 44 entradas cortas (22 en inglés, 22 en coreano, preguntas de elección y sí/no) y 8 entradas de 622 a 3.105 tokens; las 52 respuestas coinciden con el original y las diferencias son idénticas en M4 y M5 Ultra.
 
 ## Capacidades
 
-- Toma de decisiones sobre preguntas de opción múltiple y de sí/no: recibe un estado y preguntas con respuestas candidatas y devuelve la opción elegida.
-- Salida de probabilidades por candidato, lo que permite umbrales de confianza y análisis de incertidumbre.
-- Procesamiento de entradas largas: el conjunto de evaluación incluye entradas de 622 a 3.105 tokens.
-- Soporte multilingüe limitado a lo observado en pruebas (inglés y coreano); no hay lista oficial de idiomas.
-- Ejecución local en dispositivo sin llamadas a servicios externos.
-- No se documentan tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido.
+- Toma de decisiones sobre un estado y un conjunto de preguntas con respuestas candidatas, devolviendo la opción seleccionada y su probabilidad.
+- Preguntas de elección múltiple y de sí/no.
+- Procesamiento de entradas largas: se han validado entradas de hasta 3.105 tokens.
+- Multilingüe limitado: validación explícita en inglés y coreano.
+- Ejecución local en Apple Silicon con colocación verificada en la Neural Engine.
+- No se documentan capacidades de generación libre de texto, tool calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Clasificación y enrutamiento de consultas: dado un estado del sistema y un conjunto de intenciones candidatas, el modelo devuelve la intención más probable con su probabilidad, útil para triaje previo a un LLM generativo.
-- Respuestas sí/no con confianza calibrada: en flujos de validación (por ejemplo, verificar si una entrada cumple una política) se puede fijar un umbral de probabilidad y derivar los casos dudosos a revisión humana.
-- Decisión local en aplicaciones de escritorio para macOS: al ejecutarse en la Neural Engine, permite incorporar un clasificador de decisión en apps nativas sin depender de red ni de GPU discreta.
-- Evaluación de alternativas en asistentes de configuración: seleccionar entre opciones de configuración candidatas a partir del estado del usuario y devolver la probabilidad de cada una.
-- Filtrado previo en pipelines de datos: descartar o etiquetar registros con preguntas de opción múltiple antes de pasarlos a modelos mayores, reduciendo coste computacional.
-- Investigación sobre despliegue en NPU: servir como referencia reproducible para medir fidelidad numérica y latencia de un modelo de decisión convertido a CoreAI frente al checkpoint FP32 original.
+- Clasificación y enrutamiento local en macOS: usar el modelo para decidir entre categorías candidatas (por ejemplo, intención de una consulta) sin salir del dispositivo, aprovechando la latencia de 155 ms en M4 para entradas cortas.
+- Moderación o filtrado con preguntas de sí/no: evaluar si un texto cumple una política mediante preguntas binarias con probabilidad asociada, adecuado por su bajo coste y ejecución en ANE.
+- Asistentes de escritorio con privacidad estricta: integrar el modelo en una app macOS que deba funcionar sin conexión, ya que todo el cómputo ocurre en la Neural Engine local.
+- Validación de pipelines de decisión en CI: usar el paquete como referencia de fidelidad para comparar salidas frente al checkpoint FP32 original, dado que el instalador ya incorpora pruebas de concordancia.
+- Procesamiento de documentos largos: aplicar el modelo a entradas de hasta 3.105 tokens (1,74 s en M4) para decidir sobre fragmentos extensos, como la clasificación de secciones de un informe.
+- Prototipado de investigación en modelos de decisión: experimentar con un modelo de decisión local en Macs M4/M5 sin infraestructura GPU, con la advertencia de que la cobertura de chips verificada es limitada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card remite a las evaluaciones del checkpoint original de Fastino.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí reporta métricas de fidelidad de la conversión y latencia:
 
-Sí se documenta una comparación de fidelidad de la conversión frente al original en FP32 ejecutado en CPU, sobre 44 entradas cortas (22 en inglés, 22 en coreano; preguntas de opción múltiple y sí/no) y 8 entradas largas de 622 a 3.105 tokens. Las 52 respuestas coincidieron con el original en ambos equipos.
-
-| Entradas | Mediana (diferencia absoluta máx. de probabilidad) | Percentil 90 | Máxima |
-|---|---:|---:|---:|
-| 44 cortas | 0,00040 | 0,0017 | 0,0036 |
-| 8 largas | 0,00067 | 0,0024 | 0,0024 |
-
-Latencia de un servidor en caliente:
-
-| Entradas | M4 Mac mini (h16g) | M5 Ultra Mac Studio (h17d) |
-|---|---:|---:|
-| Cortas (mediana) | 155 ms | 109 ms |
-| Largas | 1,74 s | 1,24 s |
+| Métrica | Valor |
+|---|---|
+| Entradas cortas validadas (44) | diferencia máxima de probabilidad 0,0036; mediana 0,00040; p90 0,0017 |
+| Entradas largas validadas (8) | diferencia máxima de probabilidad 0,0024; mediana 0,00067; p90 0,0024 |
+| Latencia entradas cortas, M4 Mac mini (h16g) | 155 ms (mediana, servidor en caliente) |
+| Latencia entradas cortas, M5 Ultra Mac Studio (h17d) | 109 ms (mediana) |
+| Latencia entradas largas, M4 | 1,74 s |
+| Latencia entradas largas, M5 Ultra | 1,24 s |
+| Instalación con fuente en disco, M4 | 346 s |
 
 ## Requisitos de hardware
 
-- Plataforma obligatoria: Apple Silicon con Neural Engine de las arquitecturas `h16g` (M4 base) o `h17d` (M5 Ultra). No se soportan M4 Pro, M4 Max, M5, M5 Pro, M5 Max ni M1 a M3.
-- Sistema: macOS 27.0.1 con Xcode 27 y Metal Toolchain, según las pruebas del autor.
-- Espacio en disco: descarga de aproximadamente 3,5 GB más espacio adicional para activos derivados y caché nativa; el repositorio ocupa 6,5 GB.
-- VRAM: no aplica en el sentido convencional; el modelo se ejecuta en la Neural Engine con memoria unificada del SoC. No se especifica el consumo de memoria.
-- Despliegue: exclusivamente mediante ANERun 0.3.6 o superior (`anerun models install --model glide-2b` y `anerun serve --model glide-2b`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 155 ms de mediana para entradas cortas en M4 y 109 ms en M5 Ultra; 1,74 s y 1,24 s respectivamente para entradas largas.
-- Throughput: no disponible.
+- Hardware objetivo verificado: M4 Mac mini (identificador h16g) y M5 Ultra Mac Studio (h17d), con macOS 27.0.1, Xcode 27 y Metal Toolchain.
+- Desde ANERun 0.3.7 se instala en cualquier Mac con Apple Silicon y macOS 27, pero la activación automática solo ocurre tras superar las pruebas de concordancia; en chips no verificados (M4 Pro/Max, M5/Pro/Max, M1 a M3) el runtime muestra un enlace a un informe de chip preconfigurado.
+- Descarga del instalador: aproximadamente 3,77 GB; se recomienda espacio adicional en disco para activos derivados y caché nativa.
+- No se especifica VRAM ni memoria unificada mínima; el modelo se ejecuta sobre la Neural Engine, no sobre GPU discreta.
+- Opciones de despliegue: ANERun (`anerun models install --model glide-2b` y `anerun serve --model glide-2b`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Throughput no documentado más allá de las latencias por petición indicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Plataforma | Licencia | Estado |
-|---|---|---|---|---|---|
-| junmo-k/glide-2b-ane | 508.559.360 | no disponible | Apple Neural Engine (M4 base, M5 Ultra) | fastino-community | Disponible en Hugging Face |
-| fastino/GLiDE-2B (original) | no disponible (denominado 2B) | no disponible | CPU/GPU genérica vía código del publicador | fastino-community | Disponible en Hugging Face |
-| Modelos de decisión tipo clasificador basados en Qwen3.5-2B | ~2B (nominal) | no disponible | GPU genérica | Apache 2.0 (componente base) | Depende del proveedor |
+No se dispone de datos de benchmarks ni de especificaciones completas de alternativas en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A modo orientativo:
 
-La comparación con alternativas de la misma categoría no está disponible en la información proporcionada: no se han encontrado otros paquetes de decisión convertidos a CoreAI/ANE con datos públicos de rendimiento.
+| Modelo | Parámetros | Contexto | Licencia | Despliegue |
+|---|---|---|---|---|
+| glide-2b-ane (este paquete) | 508.559.360 (safetensors) | no disponible | fastino-community | ANERun en Apple Silicon |
+| fastino/GLiDE-2B (original) | no disponible | no disponible | fastino-community | Código del editor, FP32 en CPU |
+| Qwen3.5-2B (componente base) | no disponible | no disponible | Apache 2.0 | Múltiple |
 
 ## Limitaciones y advertencias
 
-- Compatibilidad de hardware extremadamente restringida: solo M4 base y M5 Ultra; el resto de chips Apple Silicon quedan fuera, incluidos M4 Pro y M4 Max.
-- No es un modelo generativo: no produce texto libre, sino decisiones y probabilidades sobre candidatos predefinidos. No debe evaluarse como un LLM conversacional.
-- Idiomas no declarados oficialmente; la evidencia empírica se limita a inglés y coreano, por lo que el comportamiento en castellano no está verificado.
-- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de decisión errónea con probabilidades sobreconfiadas; conviene calibrar umbrales con datos propios.
-- Sesgos: no se documenta ninguna evaluación de sesgos del modelo original ni de la conversión.
-- Licencia Fastino Community: exige atribución en uso comercial y un acuerdo separado con Fastino para uso comercial en producción por entidades por encima del umbral de facturación anual indicado en la licencia. Los componentes Qwen3.5-2B conservan Apache 2.0.
-- Dependencia de la cadena de herramientas: requiere ANERun 0.3.6 o superior, Xcode 27 y Metal Toolchain; los grafos se compilan en el dispositivo, lo que complica la reproducibilidad entre versiones.
-- La fidelidad numérica medida (diferencias de hasta 0,0036 en probabilidad) es pequeña pero no nula; en decisiones cercanas al umbral puede cambiar el resultado.
-- El autor de la conversión es un tercero (junmo-k), no Fastino; la responsabilidad sobre el paquete recae en el conversor.
+- La discrepancia entre el nombre comercial (2B) y los parámetros reales del safetensors (508,5 M) debe verificarse antes de dimensionar el despliegue.
+- La licencia fastino-community exige atribución en uso comercial y un acuerdo separado con Fastino para uso comercial en producción por encima del umbral de ingresos anuales especificado en la licencia.
+- La validación de fidelidad se limita a 52 entradas (inglés y coreano); no hay evidencia de cobertura para otros idiomas ni para dominios especializados.
+- La activación automática del paquete solo está verificada en M4 base y M5 Ultra; en el resto de chips Apple Silicon el rendimiento y la colocación en ANE no están garantizados.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un modelo de decisión, el riesgo se manifiesta como selección de opciones incorrectas más que como texto inventado.
+- Dependencia de macOS 27, Xcode 27 y la Metal Toolchain; no es portable a Linux ni a GPU NVIDIA.
+- No se documentan cuantizaciones alternativas ni opciones de despliegue fuera de ANERun.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/junmo-k/glide-2b-ane
-- Modelo base original: https://huggingface.co/fastino/GLiDE-2B
-- Checkpoint original fijado: https://huggingface.co/fastino/GLiDE-2B/tree/00f122c120cdeed82284106cb77d9bab5a50ad16
-- Proyecto ANERun: https://github.com/junmo-kim/ANERun
-- Licencia Qwen3.5-2B: licenses/Qwen3.5-2B-LICENSE (dentro del repositorio)
-- Aviso de conversión: NOTICE (dentro del repositorio)
-- Licencia completa: LICENSE (dentro del repositorio)
+- [Modelo en Hugging Face](https://huggingface.co/junmo-k/glide-2b-ane)
+- [Checkpoint original fastino/GLiDE-2B](https://huggingface.co/fastino/GLiDE-2B)
+- [Revisión fijada del original usada en la comparación](https://huggingface.co/fastino/GLiDE-2B/tree/00f122c120cdeed82284106cb77d9bab5a50ad16)
+- [Proyecto ANERun](https://github.com/junmo-kim/ANERun)
+- [Licencia Qwen3.5-2B](licenses/Qwen3.5-2B-LICENSE)

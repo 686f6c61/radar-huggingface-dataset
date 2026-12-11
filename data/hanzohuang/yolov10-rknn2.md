@@ -2,86 +2,89 @@
 
 ## Resumen
 
-YOLOv10-RKNN2 es un conjunto de exportaciones del detector de objetos YOLOv10 convertidas al formato RKNN2 para su ejecución sobre NPU de Rockchip, concretamente en los SoC RK3576 y RK3588. Lo publica el usuario HanzoHuang en Hugging Face y está orientado a despliegues de visión por computador en dispositivos de borde, donde el uso de la NPU integrada permite inferencia de baja latencia y bajo consumo sin depender de GPU dedicada.
+YOLOv10-RKNN2 es un repositorio de modelos YOLOv10 exportados al formato RKNN2 para su ejecución sobre NPUs de Rockchip, concretamente en los SoCs RK3576 y RK3588. No se trata de un modelo entrenado desde cero, sino de una conversión de los pesos oficiales de YOLOv10 (Ultralytics) a un formato propietario optimizado para inferencia en hardware embebido de bajo consumo. El autor, HanzoHuang, publica estos artefactos junto con manifiestos de checksums y trazabilidad del proceso de conversión.
 
-El repositorio no contiene pesos en formato estándar (safetensors, GGUF u ONNX), sino artefactos `model.rknn` acompañados de un `metadata.yaml` por variante, tarea, chip y precisión. La conversión se ha realizado con RKNN Toolkit2 2.3.2 y la única tarea disponible es detección (`detect`). El tamaño del repositorio es de 0,8 GB, coherente con múltiples variantes cuantizadas para dos plataformas.
+La relevancia de este repositorio radica en que facilita el despliegue de detección de objetos en placas Rockchip sin necesidad de repetir el pipeline de conversión con RKNN Toolkit2. Los modelos están compilados con la versión 2.3.2 del toolkit y organizados por versión de toolkit, tarea, variante, chip y precisión, lo que permite seleccionar el artefacto adecuado según el hardware objetivo.
 
-Se trata de un artefacto de despliegue más que de un modelo entrenado desde cero: la relevancia está en disponer de binarios listos para la NPU de Rockchip con verificación de integridad mediante checksums y con la procedencia de los checkpoints originales documentada en `source/`. La licencia es AGPL-3.0, lo que condiciona su uso en productos propietarios.
+El repositorio ocupa aproximadamente 1 GB e incluye únicamente la tarea de detección. No se publican métricas de rendimiento propias ni información sobre el proceso de entrenamiento, ya que el modelo subyacente es YOLOv10, cuyos detalles arquitectónicos y de entrenamiento pertenecen al proyecto original de Ultralytics y al paper de YOLOv10.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv10 (detector de objetos, red neuronal convolucional) exportado a RKNN2 |
-| Parametros totales | no disponible (depende de la variante YOLOv10 exportada) |
+| Arquitectura | YOLOv10 (detector de objetos de una etapa, CNN) exportado a RKNN2 |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | variantes por precisión bajo `models/<task>/<variant>/<chip>/<precision>/`; precisiones concretas no disponibles |
-| Idiomas soportados | no aplica (modelo de visión) |
+| Tipos de cuantizacion | precisión variable por directorio; el manifiesto organiza por `<precision>` (valores concretos no disponibles) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | RKNN (`.rknn`) con metadatos en `metadata.yaml`; checkpoints originales en `source/` |
+| Formato de pesos | RKNN (`model.rknn`), con ONNX de origen en `source/onnx` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es YOLOv10, un detector de objetos de la familia YOLO con diseño de extremo a extremo y supresión no máxima (NMS) libre en sus variantes publicadas. El repositorio no entrena un modelo nuevo: parte de checkpoints YOLOv10 y los convierte a RKNN2 mediante RKNN Toolkit2 2.3.2 para su ejecución en la NPU de los SoC RK3576 y RK3588.
+La arquitectura subyacente es YOLOv10, un detector de objetos de una sola etapa basado en CNN que introduce la predicción consistente dual (NMS-free) para eliminar la necesidad de supresión no máxima en post-proceso. El repositorio no entrena ningún modelo: toma grafos ONNX proporcionados por el Rockchip Model Zoo y los convierte a RKNN2 mediante RKNN Toolkit2 2.3.2, ejecutado en un dispositivo Seeed-Dev. Los grafos ONNX declaran la versión del exportador de Ultralytics y la licencia AGPL-3.0.
 
-No se especifican en la información disponible el número de tokens o imágenes de entrenamiento, la composición del dataset, ni si hubo etapas de ajuste fino adicionales. La model card indica que los checkpoints originales, los scripts de conversión y su procedencia se encuentran en el directorio `source/`, y que el manifiesto registra los checksums del modelo y de los metadatos. La innovación técnica relevante es la propia conversión y cuantización para NPU Rockchip, no cambios en la arquitectura del detector.
+El proceso de conversión queda documentado en `manifest.json`, que registra checksums de entrada (ONNX) y salida (RKNN), y en `source/weights.json`, que recoge la procedencia de los checkpoints. No se dispone de información sobre el número de tokens, composición del dataset ni técnicas de alineación, ya que estos datos corresponden al modelo original y no se reproducen en la model card.
 
 ## Capacidades
 
-- Detección de objetos en imágenes, única tarea soportada (`detect`).
+- Detección de objetos en imágenes: única tarea soportada según la model card.
 - Ejecución sobre NPU de Rockchip RK3576 y RK3588 mediante el runtime RKNN2.
-- Variantes organizadas por tarea, variante de modelo, chip y precisión, lo que permite seleccionar el binario según el compromiso precisión/rendimiento.
-- Verificación de integridad mediante checksums registrados en el manifiesto y en `metadata.yaml`.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión multimodal descriptiva, tool calling ni agentes.
-- No dispone de capacidades multilingües por no ser un modelo de lenguaje.
+- Inferencia sin NMS en post-proceso, gracias al diseño NMS-free de YOLOv10.
+- Selección de artefacto por chip y precisión, con checksums verificables para integridad.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No incluye visión-lenguaje ni modos de pensamiento; es exclusivamente un detector visual.
 
 ## Casos de uso
 
-- Vigilancia y videovigilancia en el borde: desplegar `model.rknn` en un dispositivo con RK3588 para detectar personas o vehículos en flujos de cámara en tiempo real, aprovechando la NPU para reducir consumo y latencia.
-- Automatización industrial y control de calidad: integrar el detector en una línea de producción con un SoC RK3576 para identificar defectos o piezas fuera de posición en imágenes capturadas por cámaras industriales.
-- Robótica y drones: ejecutar la detección a bordo en placas Rockchip de bajo consumo para tareas de evitación de obstáculos o seguimiento de objetivos sin conexión a la nube.
-- Sistemas de conteo y analítica de aforo: procesar vídeo local en comercios o recintos para contar personas y generar métricas de ocupación, manteniendo los datos en el dispositivo.
-- Agricultura de precisión: detección de frutos, plagas o malas hierbas en dispositivos de campo alimentados por batería con RK3576, donde el consumo energético es crítico.
-- Prototipado de visión embebida: usar las variantes cuantizadas como base para comparar precisiones y rendimiento en RK3588 antes de fijar la configuración de producción, apoyándose en los checksums para validar los artefactos desplegados.
+- Vigilancia perimetral en dispositivos embebidos: el modelo se ejecuta en la NPU del RK3588 para detectar intrusiones en tiempo real sin depender de la nube, aprovechando el bajo consumo del SoC.
+- Control de calidad industrial en línea de producción: integración en cámaras con RK3576 para inspeccionar piezas y detectar defectos visuales a pie de línea.
+- Análisis de tráfico en cámaras IP: detección de vehículos y peatones en el propio dispositivo, reduciendo el ancho de banda necesario al enviar solo metadatos.
+- Robótica móvil: percepción visual a bordo para evitar obstáculos, usando la NPU del RK3588 para liberar la CPU.
+- Sistemas de conteo de personas en comercios: despliegue en placas de bajo coste con RKNN2 para estimar aforo sin infraestructura de servidores.
+- Drones y dispositivos de vuelo: detección de objetos con latencia baja y consumo reducido, adecuada para plataformas con presupuesto energético limitado.
+- Prototipado rápido en el ecosistema Rockchip: uso del manifiesto y los checksums para validar pipelines de conversión y comparar precisiones en distintas variantes de YOLOv10.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Plataformas objetivo: SoC Rockchip RK3576 y RK3588 con NPU integrada; el repositorio incluye binarios específicos por chip.
-- VRAM: no aplica; el modelo se ejecuta sobre la NPU y la memoria del sistema del SoC, no sobre GPU dedicada.
-- GPU recomendadas: no aplica; no está pensado para A100, H100 ni RTX 4090, sino para NPU Rockchip.
-- Cabe en hardware de consumo: sí, en placas y dispositivos con RK3576 o RK3588 (por ejemplo, SBCs y módulos de borde de Rockchip).
-- Opciones de despliegue: runtime RKNN2 de Rockchip; no es compatible con vLLM, llama.cpp, Ollama ni TGI por no ser un modelo de lenguaje.
+- Hardware objetivo: NPU de Rockchip RK3576 y RK3588 (no se soportan otras plataformas según la model card).
+- VRAM estimada: no disponible; la inferencia se realiza en NPU con memoria compartida del SoC, no en GPU dedicada.
+- GPU recomendadas: no aplica; el formato RKNN2 no se ejecuta en GPU de escritorio.
+- Compatibilidad con GPU de consumo: no; requiere el runtime RKNN2 y el hardware Rockchip correspondiente.
+- Opciones de despliegue: runtime RKNN2 sobre RK3576/RK3588; el ONNX de origen puede ejecutarse con otros runtimes, pero no forma parte del artefacto publicado.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Plataforma objetivo | Tarea | Licencia | Disponibilidad |
+| Modelo | Formato | Hardware objetivo | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLOv10-RKNN2 | RKNN (`.rknn`) | NPU Rockchip RK3576 / RK3588 | Detección | AGPL-3.0 | Hugging Face (HanzoHuang/YOLOv10-RKNN2) |
-| YOLOv10 original | PyTorch / ONNX | GPU y CPU genéricas | Detección | según release oficial (no disponible en esta ficha) | Repositorio oficial de YOLOv10 |
-| Exportaciones RKNN de otros autores | RKNN | NPU Rockchip | Detección | variable | Hugging Face (no verificadas en esta ficha) |
+| YOLOv10-RKNN2 (este) | RKNN2 | RK3576, RK3588 | Detección | AGPL-3.0 | Hugging Face |
+| YOLOv10-RKNN2-Ultralytics | RKNN2 | Rockchip (según model card) | Detección | AGPL-3.0 | Hugging Face |
+| YOLOv10 original (Ultralytics) | PyTorch, ONNX | GPU/CPU genérica | Detección | AGPL-3.0 | GitHub, Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre la tarea de detección; no realiza segmentación, clasificación, pose ni descripción de imágenes.
-- Los binarios están atados a las NPU de RK3576 y RK3588; no son portables a otras plataformas sin reconversión.
-- La cuantización a precisiones reducidas puede degradar la precisión de detección respecto al checkpoint original; no se documentan métricas de esa pérdida.
-- No se detallan sesgos del dataset de entrenamiento original ni clases soportadas en la información disponible; existe riesgo de sesgo heredado de YOLOv10 y de los datos con los que se entrenó.
-- Riesgo de falsos positivos y negativos inherente a los detectores de objetos, especialmente en condiciones de iluminación adversas u oclusión.
-- La licencia AGPL-3.0 impone obligaciones de liberación del código fuente en determinados escenarios de uso en red; conviene revisarla antes de integrar en productos propietarios.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria documentada.
-- No se especifican versiones del runtime RKNN2 necesarias más allá de la toolkit de conversión 2.3.2, lo que puede generar incompatibilidades con firmware antiguo.
+- Solo cubre la tarea de detección; no incluye segmentación, pose ni clasificación.
+- Compatibilidad restringida a RK3576 y RK3588; no funciona en otras NPU ni en GPU convencionales.
+- La licencia AGPL-3.0 impone obligaciones copyleft fuertes: el uso comercial en servicios en red puede requerir liberar el código fuente derivado.
+- No se publican métricas de precisión (mAP) ni latencias para las variantes cuantizadas, por lo que el rendimiento real debe validarse en el hardware objetivo.
+- Riesgo de degradación por cuantización: al no especificarse los niveles de precisión exactos en la model card, conviene verificar el manifiesto antes de desplegar.
+- El repositorio tiene 0 descargas y 0 likes, sin evidencia de validación por parte de la comunidad.
+- No se ofrece soporte ni garantías por parte del autor; la trazabilidad depende de los checksums del manifiesto.
+- Al ser una conversión de pesos de terceros, los sesgos y limitaciones del detector YOLOv10 original se heredan sin cambios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HanzoHuang/YOLOv10-RKNN2
-- Repositorio oficial de YOLOv10 (referencia de la arquitectura base): no disponible en la información proporcionada
-- Documentación de RKNN Toolkit2 de Rockchip: no disponible en la información proporcionada
-- Paper de YOLOv10: no disponible en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/HanzoHuang/YOLOv10-RKNN2
+- Variante Ultralytics: https://huggingface.co/HanzoHuang/YOLOv10-RKNN2-Ultralytics
+- Manifiesto de modelos: https://huggingface.co/HanzoHuang/YOLOv10-RKNN2/blob/main/manifest.json
+- Grafos ONNX de origen: https://huggingface.co/HanzoHuang/YOLOv10-RKNN2/tree/main/source/onnx
+- Procedencia de checkpoints: https://huggingface.co/HanzoHuang/YOLOv10-RKNN2/blob/main/source/weights.json
+- Licencia: https://huggingface.co/HanzoHuang/YOLOv10-RKNN2/blob/main/LICENSE

@@ -2,91 +2,89 @@
 
 ## Resumen
 
-Arkheon-Verdict-0.8B-GGUF es la version cuantizada en formato GGUF del modelo Arkheon-Verdict-0.8B, publicado por el usuario mradermacher a traves de su pipeline habitual de conversion (llama.cpp). Se trata de un modelo de ~0,8 mil millones de parametros, un tamano propio de modelos ligeros orientados a inferencia en hardware de consumo. El repositorio no incluye model card propia mas alla de los metadatos de la conversion, por lo que la informacion sobre arquitectura interna, datos de entrenamiento y capacidades es muy limitada.
+Arkheon-Verdict-0.8B es un modelo de decisión y enrutamiento de agentes (agent-routing) de tipo "verdict slot", desarrollado por Arkheon y cuantizado a GGUF por mradermacher. Su función no es la generación de texto libre, sino emitir veredictos estructurados en un espacio de decisión acotado, pensado para integrarse como componente de control en pipelines de agentes. Emplea una arquitectura no causal (non-causal) basada en Qwen3.5 con capas Gated DeltaNet, según las etiquetas de la model card, y se distribuye como adaptador LoRA sobre el modelo base Arkheon/Arkheon-Verdict-0.8B.
 
-La relevancia de este artefacto es practica: ofrece los pesos originales (presumiblemente en safetensors) convertidos a GGUF con un conjunto amplio de cuantizaciones (desde Q2_K hasta F16, pasando por Q3, Q4, Q5, Q6, Q8 e IQ4_XS), lo que permite ejecutar el modelo con llama.cpp, Ollama o cualquier runtime compatible con GGUF en CPU o GPU modestas.
+El modelo cuenta con 752.393.024 parámetros reales en safetensors (aproximadamente 0,75B), lo que lo sitúa en la gama ultraligera y permite ejecución en CPU o GPU de consumo con cuantizaciones de 0,5 a 0,9 GB. Está etiquetado para inglés y turco (en, tr) y se publica bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en sistemas propietarios.
 
-Dado que el repositorio se creo y actualizo el mismo dia (8 de diciembre de 2026) y no cuenta con descargas ni likes, debe considerarse un artefacto reciente y sin validacion comunitaria. No se dispone de informacion sobre el autor original del modelo base ni sobre su licencia.
+Su relevancia actual reside en la creciente necesidad de modelos pequeños y especializados que actúen como "árbitros" o enrutadores dentro de arquitecturas multiagente, donde un modelo grande genera y un modelo ligero decide la ruta, valida la salida o selecciona la herramienta. El repositorio GGUF acumula 867 descargas y ofrece un conjunto completo de cuantizaciones estáticas para llama.cpp.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de ~0,8B; presumiblemente transformer, sin confirmar) |
-| Parametros totales | ~0,8 mil millones (segun el nombre del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer no causal (non-causal) basada en Qwen3.5 con Gated DeltaNet |
+| Parámetros totales | 752.393.024 (aprox. 0,75B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repo de cuantizaciones); pesos originales del modelo base presumiblemente en safetensors |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | inglés (en), turco (tr) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo base Arkheon-Verdict-0.8B en la informacion disponible. Por el tamano (~0,8B) y el pipeline de conversion empleado (convert_type: hf, es decir, conversion desde un checkpoint de Hugging Face a GGUF mediante llama.cpp), lo mas probable es que se trate de un transformer decoder-only, pero esto no puede confirmarse con los datos proporcionados.
+La model card etiqueta el modelo como non-causal, con referencias a Qwen3.5 y a Gated DeltaNet. Esto sugiere una arquitectura híbrida en la que parte del cómputo de atención se sustituye por capas de estado recurrente con compuertas (DeltaNet), lo que reduce el coste cuadrático de la atención y favorece la eficiencia en secuencias largas. El carácter no causal implica que el modelo puede atender a toda la secuencia de entrada, algo coherente con una tarea de clasificación o veredicto sobre un contexto completo en lugar de generación autorregresiva token a token.
 
-Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Los metadatos de la conversion indican `quantize_version: 2` y `output_tensor_quantised: 1`, parametros internos del script de cuantizacion de mradermacher, sin relevancia sobre el entrenamiento. No se ha documentado ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, modo thinking, etc.).
+El modelo se distribuye como adaptador LoRA sobre Arkheon/Arkheon-Verdict-0.8B, y las cuantizaciones GGUF se han generado a partir de la conversión del modelo base (convert_type: hf). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones adicionales como decodificación especulativa. Los cuantizados ponderados o con imatrix no estaban disponibles en el momento de la publicación según el autor de las cuantizaciones.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de lenguaje de ~0,8B, aunque sin confirmacion documental.
-- Razonamiento y matematicas: no disponible; los modelos de este tamano suelen tener rendimiento limitado en tareas de razonamiento multi-paso.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
-
-Nota: al no existir model card del modelo base en la informacion proporcionada, esta seccion no puede completarse con datos verificados. Cualquier afirmacion sobre capacidades concretas seria especulativa.
+- Emisión de veredictos estructurados en un espacio de decisión predefinido (verdict slot), orientado a tareas de clasificación y arbitraje.
+- Enrutamiento de agentes (agent-routing): selección de la ruta, herramienta o subagente adecuado ante una consulta.
+- Modelo de decisión (decision-model): validación o selección entre opciones candidatas generadas por otro modelo.
+- Procesamiento no causal: puede evaluar la totalidad de un contexto de entrada antes de emitir su salida.
+- Soporte multilingüe limitado a inglés y turco.
+- Compatible con llama.cpp y con el ecosistema GGUF, así como con endpoints compatibles según las etiquetas del repositorio.
+- No se documentan capacidades de tool calling genérico, razonamiento multi-step abierto, visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Prototipado local de chatbots: al ser un GGUF de ~0,8B, puede ejecutarse en portatiles sin GPU dedicada mediante llama.cpp u Ollama, lo que permite iterar en el diseno de prompts y flujos conversacionales sin coste de API.
-- Pruebas de integracion en pipelines GGUF: util para validar que un runtime (llama.cpp, Ollama, LM Studio) carga correctamente distintas cuantizaciones antes de desplegar modelos mayores con el mismo formato.
-- Clasificacion y extraccion de texto en entornos con recursos limitados: modelos pequenos como este son adecuados para tareas de etiquetado simple o extraccion de entidades cuando la latencia y el coste importan mas que la precision.
-- Educacion e investigacion: sirve como ejemplo practico de cuantizacion GGUF y comparacion de calidad entre niveles (Q2_K frente a Q8_0) en un mismo modelo.
-- Despliegue en dispositivos edge: el tamano reducido permite embeberlo en aplicaciones de escritorio o moviles con runtimes GGUF, siempre que la licencia lo permita (dato no disponible).
-- Generacion de texto auxiliar offline: redaccion de borradores o resumenes en entornos sin conectividad, aceptando la menor calidad esperable de un modelo de 0,8B.
+- Enrutamiento en arquitecturas multiagente: el modelo recibe la consulta del usuario y emite un veredicto sobre qué subagente o herramienta debe atenderla, aprovechando su naturaleza no causal para evaluar el contexto completo antes de decidir.
+- Arbitraje entre respuestas candidatas: dado un conjunto de salidas generadas por un modelo grande, el modelo puntúa o selecciona la más adecuada, actuando como verificador ligero en un pipeline de generación con reranking.
+- Clasificación de intenciones en asistentes conversacionales: al ser un modelo de decisión de 0,75B, puede clasificar la intención del turno con latencia baja y desplegarse en CPU junto al modelo generador.
+- Filtro de seguridad o política en producción: emite un veredicto binario o categórico sobre si una petición cumple una política antes de pasarla al modelo principal, con un coste computacional mínimo.
+- Control de flujo en agentes autónomos: decide si el agente debe continuar, detenerse o derivar a revisión humana, integrado como paso de decisión entre iteraciones.
+- Despliegue en entornos con recursos limitados: con cuantizaciones de 0,5 a 0,9 GB, puede ejecutarse en dispositivos de borde, contenedores pequeños o instancias CPU para tareas de enrutamiento de alto volumen.
+- Soporte en aplicaciones para mercado turco: al declarar turco entre sus idiomas, puede emplearse en sistemas de enrutamiento y decisión para usuarios turcoparlantes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, calculada por el tamano de los ficheros GGUF tipicos para 0,8B):
-  - Q2_K: ~0,4-0,5 GB
-  - Q4_K_M: ~0,6-0,7 GB
-  - Q8_0: ~0,9-1,0 GB
-  - F16: ~1,6-1,8 GB
-- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM; tambien funciona en CPU pura.
-- Cabe en GPU de consumo: si, en practicamente todas (GTX 1050, RTX 3050, RTX 4060, etc.).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python; vLLM y TGI requeririan los pesos originales en safetensors, no disponibles en este repo.
-- Latencia y throughput estimados: no disponibles; en CPU moderna se espera un throughput de decenas de tokens por segundo para este tamano, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: entre 0,5 GB (Q2_K) y 0,9 GB (Q8_0); la versión f16 requiere unos 1,6 GB.
+- GPU recomendadas: cualquier GPU de consumo moderna es suficiente; una RTX 3060, RTX 4060 o superior ejecuta las cuantizaciones Q4_K_M y Q8_0 con holgura. En entornos de servidor, una A100 o H100 no aporta ventaja significativa por el tamaño reducido del modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: llama.cpp, Ollama (a partir de los GGUF), y servidores compatibles con endpoints según las etiquetas del repositorio. No se documenta soporte explícito de vLLM o TGI para esta variante GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño, se espera latencia de milisegundos en GPU y de decenas de milisegundos en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Arkheon-Verdict-0.8B-GGUF | ~0,8B | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| Qwen2.5-0.5B-Instruct | 0,49B | 32 768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face (Qwen) |
-| Llama 3.2 1B Instruct | 1,24B | 128 000 tokens | Llama 3.2 Community License | safetensors, GGUF | Hugging Face (Meta) |
-| SmolLM2-1.7B-Instruct | 1,7B | 8 192 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face (HuggingFaceTB) |
+| Arkheon-Verdict-0.8B (este) | 0,75B | no disponible | Enrutamiento y veredicto | Apache 2.0 | GGUF en HF |
+| Qwen3 0.6B | 0,6B | no disponible en esta ficha | Generación general | Apache 2.0 | HF |
+| SmolLM2 360M | 0,36B | no disponible en esta ficha | Generación general | Apache 2.0 | HF |
 
-La comparativa se ofrece como referencia de categoria (modelos ligeros de menos de 2B); no se dispone de datos de rendimiento del modelo Arkheon para establecer comparaciones cuantitativas.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparación se limita a parámetros, licencia y disponibilidad; los modelos alternativos citados son de generación general, no especializados en enrutamiento, por lo que la comparación directa de tareas no es posible con los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones, lo que impide auditar el modelo.
-- Licencia no especificada: no puede confirmarse si se permite uso comercial; debe contactarse con el autor original (Arkheon) antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion elevado: los modelos de ~0,8B generan con frecuencia contenido plausible pero incorrecto, especialmente en tareas factuales o de razonamiento.
-- Contexto desconocido: sin dato de ventana de contexto, no debe asumirse soporte para conversaciones largas o documentos extensos.
-- Idiomas no confirmados: aunque probablemente soporte ingles, no hay garantia de calidad en castellano.
-- Artefacto sin validacion: cero descargas y cero likes en el momento de la consulta; no hay evidencia de que las cuantizaciones funcionen correctamente.
-- Fecha de creacion futura en los metadatos (2026-12-08): conviene verificar la integridad del repositorio antes de usarlo.
+- Modelo especializado en decisión y enrutamiento: no está diseñado para generación de texto libre, por lo que su uso fuera de su dominio puede producir salidas poco útiles.
+- Idiomas limitados a inglés y turco; el rendimiento en castellano no está documentado y probablemente sea deficiente.
+- No se dispone de información sobre sesgos, datos de entrenamiento ni evaluación de alucinación; se recomienda validar el comportamiento en producción antes de confiar en sus veredictos de forma automática.
+- Longitud de contexto no documentada: planificar los pipelines sin asumir una ventana concreta y verificar empíricamente el límite.
+- Al ser un adaptador LoRA sobre un modelo base, las cuantizaciones GGUF pueden introducir degradación adicional en los formatos de menor bits (Q2_K, Q3_K_S); se recomienda Q4_K_M o superior para producción.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos del modelo base Arkheon/Arkheon-Verdict-0.8B por si imponen condiciones adicionales.
+- No se documentan garantías de calibración de los veredictos; en decisiones críticas, acompañar con umbrales de confianza y revisión humana.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Arkheon-Verdict-0.8B-GGUF
 - Modelo base: https://huggingface.co/Arkheon/Arkheon-Verdict-0.8B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Arkheon-Verdict-0.8B-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gráfico de comparación de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantización de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

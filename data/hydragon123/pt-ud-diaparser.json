@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Hydragon123 (William Morales) - Hugging Face",
-      "url": "https://huggingface.co/Hydragon123",
-      "snippet": "Hydragon123 1 Follow 0 followers · 1 following https://williammorales1.github.io/ WilliamMorales1"
-    },
-    {
-      "title": "Hydragon123/zh-ud-diaparser · Hugging Face",
-      "url": "https://huggingface.co/Hydragon123/zh-ud-diaparser",
-      "snippet": "Character-level biaffine dependency parser for Chinese (Simplified and Traditional), trained with diaparser on UD Chinese-GSD and GSDSimp. Word boundaries are learned jointly: units inside a word point to the word's last unit with the relation wp. Training script: train_zh_dependency.py in this repo ..."
-    }
-  ]
+  "sources": []
 }

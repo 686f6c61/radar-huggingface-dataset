@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ryanair",
-      "url": "https://www.ryanair.com/it/it",
-      "snippet": "Book direct at the official Ryanair.com website to guarantee that you get the best prices on Ryanair's cheap flights."
-    },
-    {
-      "title": "Italian - Ryanair",
-      "url": "https://www.ryanair.com/flights/it/it",
-      "snippet": "Ryanair prende il viaggio seriamente. Dall'imbarco prioritario al bagaglio extra in stiva alle strutture di Fast Track - Siamo “Always …"
-    },
-    {
-      "title": "Careers – Ryanair Careers",
-      "url": "https://careers.ryanair.com/",
-      "snippet": "Ryanair is an equal opportunities employer and does not discriminate on the basis of race, sex, colour, religion, age, national origin, …"
-    },
-    {
-      "title": "Ryanair’s Bag Policy - Ryanair Help Centre",
-      "url": "https://help.ryanair.com/hc/en-gb/articles/12888036565521-Ryanair-s-Bag-Policy",
-      "snippet": "Ryanair’s Bag Policy All fares include one small personal bag (40 x 30 x 20 cm) that must fit under the seat. Additional options …"
-    },
-    {
-      "title": "Zasady przewozu bagażu – Centrum pomocy - help.ryanair.com",
-      "url": "https://help.ryanair.com/hc/pl/sections/12489178346129-Zasady-przewozu-baga%C5%BCu",
-      "snippet": "Zasady przewozu bagażu Ryanair Wszystkie taryfy obejmują jedną małą torbę osobistą (40 x 30 x 20 cm) na pokład. Dostępne są …"
-    }
-  ]
+  "sources": []
 }

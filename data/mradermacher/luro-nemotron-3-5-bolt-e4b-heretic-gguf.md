@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Luro-Nemotron-3.5-Bolt-E4B-Heretic-GGUF es una recopilación de cuantizaciones GGUF estáticas del modelo Luro-Nemotron-3.5-Bolt-E4B-Heretic, publicada por el usuario mradermacher, conocido en Hugging Face por convertir modelos a formato GGUF para su uso con llama.cpp y herramientas compatibles. No se trata de un modelo original, sino de una redistribución cuantizada del modelo base alojado en therealluro/Luro-Nemotron-3.5-Bolt-E4B-Heretic.
+Luro-Nemotron-3.5-Bolt-E4B-Heretic-GGUF es la distribucion en formato GGUF, generada por mradermacher, del modelo therealluro/Luro-Nemotron-3.5-Bolt-E4B-Heretic. Se trata de una variante "herética" (abliterated/decensored) de un modelo de la familia Nemotron con etiquetas que apuntan a una base tipo Gemma 4, orientada a conversacion, con soporte multimodal de vision y audio segun los tags del repositorio. El paquete incluye cuantizaciones estaticas desde Q2_K hasta f16, ademas de los ficheros mmproj necesarios para las capacidades multimodales.
 
-El modelo subyacente parece un derivado afinado del ecosistema Nemotron de NVIDIA (la nomenclatura Nemotron-3.5-Bolt-E4B sugiere una variante compacta de la familia Nemotron), aunque la model card disponible no aporta detalles sobre arquitectura, datos de entrenamiento ni procedencia exacta. El sufijo "Heretic" es habitual en la comunidad para versiones "descensuradas" o con alineamiento reducido, pero no hay confirmación oficial en la información proporcionada.
+El modelo cuenta con 7.518.069.290 parametros totales segun los pesos en safetensors del modelo base, lo que lo situa en la categoria de modelos de ~7,5 mil millones de parametros. La nomenclatura "E4B" sugiere una configuracion de mezcla de expertos con aproximadamente 4 mil millones de parametros activos, aunque este dato no se confirma de forma explicita en la informacion disponible. La licencia declarada es openmdw-1.1 (etiquetada como "other" en Hugging Face), lo que conviene revisar antes de un uso comercial.
 
-El dato técnico más fiable disponible es el recuento de parámetros en safetensors: 7.518.069.290 parámetros totales (aproximadamente 7,5 mil millones). El repositorio ocupa 65,9 GB e incluye múltiples niveles de cuantización (desde Q2_K hasta F16), lo que lo hace desplegable en hardware de consumo. La relevancia actual es limitada: cero descargas y cero likes en el momento de la consulta, y sin licencia ni idiomas declarados.
+Su relevancia practica reside en que ofrece una version cuantizada y ejecutable localmente de un modelo conversacional multimodal con ajustes de "decensurado", lo que interesa a quienes necesitan desplegar inferencia en hardware de consumo sin depender de APIs externas. El repositorio acumula 1371 descargas y fue creado el 8 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer; no confirmado en la informacion) |
-| Parametros totales | 7.518.069.290 (dato real de safetensors) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (vision y audio segun tags); detalles no disponibles |
+| Parametros totales | 7.518.069.290 |
+| Parametros activos | no disponible (la nomenclatura E4B sugiere ~4B, sin confirmar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) y safetensors en el modelo base |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (segun la model card); resto no disponible |
+| Licencia | openmdw-1.1 (etiquetada como "other") |
+| Formato de pesos | GGUF (tambien existen pesos originales en safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base. La nomenclatura "E4B" en el nombre sugiere un tamaño efectivo de aproximadamente 4 mil millones de parámetros, aunque el recuento real de safetensors es de 7,5 mil millones, lo que podría indicar un modelo denso con más parámetros de los que sugiere el nombre o una convención de nombres no estándar. No se confirma si emplea atención estándar, atención lineal, arquitectura híbrida o mezcla de expertos.
+La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas del repositorio, que apuntan a una base tipo Gemma 4 con capacidades de vision y audio, y a la familia Nemotron en la denominacion. El numero de parametros totales (7,518 mil millones) y la etiqueta "E4B" sugieren una posible configuracion de mezcla de expertos con pocos parametros activos, pero no se confirma en la documentacion proporcionada. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO o fine-tuning supervisado. El sufijo "Heretic" indica, en la práctica habitual de la comunidad, una modificación orientada a reducir rechazos o restricciones de alineamiento, pero no hay documentación que lo confirme. El proceso de cuantización sí está documentado en los metadatos: quantize_version 2, output_tensor_quantised 1 y convert_type hf, lo que indica una conversión desde pesos Hugging Face a GGUF con cuantización de tensores de salida.
+El rasgo tecnico mas destacable es el ajuste "heretic", que en la practica corresponde a una variante abliterated/decensored: se han eliminado o atenuado las direcciones de rechazo del modelo base para reducir las negativas a responder. Este proceso suele implicar intervenciones sobre los pesos o sobre las activaciones, y suele conllevar una perdida de alineacion y de seguridad respecto al modelo original. No se dispone de detalles sobre el metodo exacto empleado ni sobre el volumen de datos usado en el ajuste.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta "conversational" en Hugging Face sugiere uso en diálogo multi-turno, aunque no hay confirmación de calidad ni de formato de plantilla de chat.
-- Razonamiento y código: no disponible; no se documentan capacidades específicas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible; no se mencionan.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que puede desplegarse en infraestructura de Hugging Face Inference Endpoints.
+- Generacion de texto conversacional multi-turno en ingles.
+- Procesamiento de imagenes (vision) mediante los ficheros mmproj incluidos.
+- Procesamiento de audio (segun tags del repositorio).
+- Comportamiento "decensurado": menor tendencia a rechazar peticiones que el modelo base.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: al estar disponible en GGUF con cuantizaciones desde Q2_K hasta Q8_0, puede ejecutarse con llama.cpp u Ollama en equipos sin GPU dedicada de gama alta, usando la variante Q4_K_M como equilibrio entre tamaño y calidad.
-- Prototipado de chatbots conversacionales: la etiqueta "conversational" permite integrarlo en aplicaciones de chat de desarrollo, siempre que se valide previamente la plantilla de prompt del modelo base.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye doce variantes de cuantización, lo que facilita estudios de degradación de calidad frente a tamaño en un modelo de 7,5 mil millones de parámetros.
-- Experimentación con modelos "descensurados": para investigadores que estudian el efecto del alineamiento reducido en el comportamiento del modelo, aunque sin documentación oficial del proceso "Heretic".
-- Inferencia en CPU con llama.cpp: las variantes Q2_K y Q3_K_S permiten ejecución en CPU con memoria RAM moderada, útil para pruebas de integración en pipelines sin GPU.
-- Fine-tuning posterior sobre GGUF: no recomendado directamente, pero el modelo base en safetensors puede servir como punto de partida para ajuste fino y posterior recuantización.
+- Asistente conversacional local en ingles: el modelo puede gestionar dialogos multi-turno ejecutandose en una estacion de trabajo con GPU de consumo usando las cuantizaciones Q4_K_M o Q5_K_M (5,4 y 5,9 GB respectivamente), sin depender de servicios en la nube.
+- Procesamiento de imagenes en local: con el fichero mmproj-Q8_0 (0,7 GB) se pueden realizar tareas de descripcion de imagenes o extraccion de informacion visual dentro de un pipeline de llama.cpp, util para prototipos de analisis documental.
+- Transcripcion y analisis de audio: los tags indican soporte de audio, lo que permite experimentar con resumenes o clasificacion de fragmentos de audio en entornos controlados.
+- Investigacion sobre alineacion y seguridad: al ser una variante abliterated, sirve para estudiar como cambia el comportamiento del modelo al eliminar las direcciones de rechazo, comparando respuestas con el modelo base.
+- Generacion de contenido creativo sin filtros: para escritura de ficcion o guiones donde el modelo base rechazaria ciertos temas, esta variante permite explorar narrativas mas libremente.
+- Despliegue en entornos con recursos limitados: la cuantizacion Q2_K (4,5 GB) permite ejecutar el modelo en GPUs con 6-8 GB de VRAM, adecuado para pruebas de concepto y demostraciones.
 
 ## Benchmarks y rendimiento
 
@@ -52,44 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (7,5 mil millones de parámetros):
-  - F16: aproximadamente 15 GB, requiere GPU de 16 GB o más (RTX 4090, A100 40 GB).
-  - Q8_0: aproximadamente 8 GB, cabe en RTX 4070 Ti / 4080 / 4090.
-  - Q6_K: aproximadamente 6,2 GB, cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB.
-  - Q5_K_M: aproximadamente 5,4 GB, cabe en RTX 3060 12 GB y GPUs de 8 GB con margen ajustado.
-  - Q4_K_M: aproximadamente 4,5 GB, cabe en RTX 3050 8 GB, RTX 4060 8 GB.
-  - Q3_K_M / Q2_K: aproximadamente 3,5 GB y 2,8 GB, aptos para GPUs de 4-6 GB y para CPU con RAM suficiente.
-- GPU recomendadas: RTX 4090 o A100 para F16 y Q8_0; RTX 3060 12 GB o RTX 4060 Ti 16 GB para Q5-Q6; GPUs de 8 GB para Q4.
-- Consumer GPU: sí, en todas las cuantizaciones inferiores a Q8_0.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF (koboldcpp, text-generation-webui). La etiqueta "endpoints_compatible" sugiere también Hugging Face Inference Endpoints.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: entre 4,5 GB (Q2_K) y 15,1 GB (f16); las cuantizaciones recomendadas Q4_K_M (5,4 GB) y Q5_K_M (5,9 GB) requieren alrededor de 6-7 GB de VRAM incluyendo overhead.
+- Para vision o audio hay que sumar el fichero mmproj correspondiente (0,7 GB en Q8_0 o 1,1 GB en f16).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 o H100 para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: si, desde una RTX 3060 de 12 GB con cuantizaciones Q4/Q5, e incluso en GPUs de 8 GB con Q3_K_M o Q2_K.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa sin conversion a safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Luro-Nemotron-3.5-Bolt-E4B-Heretic-GGUF | 7,5 mil millones | no disponible | no disponible | GGUF | Hugging Face (0 descargas) |
-| Mistral-7B-Instruct (GGUF) | 7,2 mil millones | 32k (v0.2) | Apache 2.0 | GGUF, safetensors | Amplia, muy usado |
-| Llama-3.1-8B-Instruct (GGUF) | 8,0 mil millones | 128k | Llama 3.1 Community | GGUF, safetensors | Amplia, muy usado |
-| Qwen2.5-7B-Instruct (GGUF) | 7,6 mil millones | 128k | Apache 2.0 | GGUF, safetensors | Amplia, muy usado |
+| Luro-Nemotron-3.5-Bolt-E4B-Heretic-GGUF | 7,5B totales | no disponible | openmdw-1.1 | GGUF | Variante decensurada con vision y audio |
+| Modelo base therealluro/Luro-Nemotron-3.5-Bolt-E4B-Heretic | 7,5B totales | no disponible | openmdw-1.1 | safetensors | Version original alineada |
+| Alternativas de ~7-8B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-La comparación es aproximada: no hay datos de rendimiento del modelo Luro, por lo que solo se comparan parámetros, formato y disponibilidad. Los tres alternativos tienen licencias claras y amplia adopción, frente a la ausencia de licencia declarada en este repositorio.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede garantizar el uso comercial ni la redistribución; es un riesgo legal relevante para producción.
-- Idiomas no declarados: se desconoce si el modelo funciona correctamente en castellano u otros idiomas distintos del inglés.
-- Procedencia incierta: el modelo base no documenta arquitectura, datos de entrenamiento ni proceso de alineamiento; el sufijo "Heretic" sugiere modificaciones no oficiales que pueden afectar a la seguridad y a la calidad de las respuestas.
-- Cero descargas y cero likes: no hay evidencia de validación por parte de la comunidad; el modelo no ha sido probado de forma pública.
-- Riesgo de alucinación: sin benchmarks ni evaluación, no se puede estimar la fiabilidad factual.
-- Sesgos conocidos: no disponibles; al no documentarse el corpus de entrenamiento, no se pueden evaluar sesgos.
-- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo sin conocer la ventana máxima.
-- Cuantizaciones agresivas (Q2_K, Q3_K_S): pueden degradar notablemente la calidad en un modelo de 7,5 mil millones de parámetros; se recomienda Q4_K_M o superior para uso real.
-- Fecha de creación futura (2026-12-08): el repositorio tiene una fecha anómala, lo que puede indicar un artefacto de publicación o un error de metadatos.
+- Al ser una variante abliterated/decensored, la alineacion de seguridad esta degradada: puede generar contenido que el modelo base rechazaria, con el riesgo asociado en produccion.
+- Riesgo de alucinacion inherente a modelos de ~7,5B, especialmente en tareas de razonamiento complejo o datos factuales.
+- Idiomas: la model card solo declara ingles; el rendimiento en castellano no esta garantizado.
+- Longitud de contexto no documentada, lo que dificulta planificar casos de uso con documentos largos.
+- La licencia openmdw-1.1 esta etiquetada como "other": es imprescindible revisar el texto de la licencia antes de un uso comercial.
+- No hay benchmarks publicados que permitan estimar la calidad real frente a alternativas.
+- La nomenclatura E4B sugiere parametros activos reducidos, pero al no confirmarse no se puede garantizar el rendimiento esperado de una arquitectura MoE.
+- El tamano del repositorio (76,7 GB) incluye todas las cuantizaciones; conviene descargar solo los ficheros necesarios.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Luro-Nemotron-3.5-Bolt-E4B-Heretic-GGUF
 - Modelo base: https://huggingface.co/therealluro/Luro-Nemotron-3.5-Bolt-E4B-Heretic
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Luro-Nemotron-3.5-Bolt-E4B-Heretic-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Luro-Nemotron-3.5-Bolt-E4B-Heretic-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Analisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -2,99 +2,97 @@
 
 ## Resumen
 
-HumanWAM-Vanilla-RoboDojo es un repositorio de Hugging Face asociado a la familia HumanWAM (world-action model) del grupo DAGroup-PKU, orientada a robótica y control de políticas. Según su model card, se trata de la variante post-entrenada con 3.500 demostraciones de robot sobre el modelo base HumanWAM-Vanilla-Base, tras un preentrenamiento con datos humanos egocéntricos y una adaptación multivista EgoPro. El repositorio está etiquetado como `robotics`, `world-action-model`, `robodojo` y `post-training`, y su pipeline declarado es `robotics`.
+HumanWAM-Vanilla-RoboDojo es un checkpoint de post-entrenamiento perteneciente a la familia HumanWAM (world-action model) del grupo DAGroup-PKU, orientado a control robotico en el benchmark RoboDojo. Se construye sobre el modelo base HumanWAM-Vanilla-Base, que parte de un preentrenamiento con datos egocentricos humanos y una adaptacion multivista EgoPro, y se afina con 3.500 demostraciones roboticas para la tarea concreta de RoboDojo.
 
-El punto crítico es que se trata de un repositorio reservado: la model card indica explícitamente que no se han publicado pesos en el momento de su creación y que el checkpoint de post-entrenamiento está pendiente de confirmación. Por tanto, no es actualmente un modelo ejecutable ni reproducible, sino un contenedor de documentación y trazabilidad para una futura release.
+El modelo se publica bajo la etiqueta de pipeline robotics y la categoria world-action-model, lo que indica que combina la prediccion de dinamica del entorno (world model) con la generacion de acciones (action model) para politicas de manipulacion. La model card reporta un exito medio del 14,17 % y una puntuacion media de progreso de 19,00 en RoboDojo, si bien estos resultados proceden del manuscrito asociado y no estan vinculados a ningun checkpoint publicado.
 
-La relevancia de esta ficha es acotada: sirve para identificar la existencia de la variante RoboDojo dentro del ecosistema HumanWAM y para documentar sus cifras declaradas (14,17 de éxito y 19,00 de progreso, en contexto de manuscrito), pero no permite evaluar el modelo ni desplegarlo. Cualquier uso en producción debe posponerse hasta que se publiquen pesos, estadísticas de normalización y configuraciones de inferencia.
+Es relevante ahora porque forma parte de una coleccion abierta (Open-HumanScale) que busca trasladar el aprendizaje a partir de video egocentrico humano a politicas roboticas reales con pocas demostraciones. No obstante, el repositorio es un marcador de posicion solo de README: no contiene pesos, configuraciones ni estadisticas de normalizacion, por lo que hoy no es ejecutable.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (descrita como world-action model; sin detalle de capas ni bloques en la model card) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | world-action model (world model + action model); detalles no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (no se han publicado pesos en el repositorio) |
+| Formato de pesos | no disponible (no se han publicado pesos) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como un world-action model (WAM) para robótica, entrenado en dos fases: un preentrenamiento con datos humanos egocéntricos y una adaptación multivista EgoPro, seguido de un post-entrenamiento con 3.500 demostraciones de robot en el entorno RoboDojo. No se especifican en la información disponible el tipo de backbone (transformer, MoE, híbrido u otro), el número de parámetros, la composición exacta del dataset ni los detalles del objetivo de entrenamiento.
+La informacion disponible describe HumanWAM-Vanilla-RoboDojo como un world-action model derivado de HumanWAM-Vanilla-Base mediante un pipeline de tres etapas: preentrenamiento con datos egocentricos humanos, adaptacion multivista EgoPro y post-entrenamiento con 3.500 demostraciones roboticas especificas de RoboDojo. No se detalla el tipo de backbone (transformer, MoE o hibrido), el numero de parametros ni la composicion exacta del dataset de entrenamiento mas alla de su origen en Open-HumanScale-50K.
 
-El dataset asociado es DAGroup-PKU/Open-HumanScale-50K, que por su nombre sugiere un corpus a escala humana de 50.000 elementos, aunque no se detalla su composición. Tampoco se documentan en la model card técnicas como RLHF, DPO, decodificación especulativa o atención lineal. La model card advierte que las estadísticas de normalización, las configuraciones de correspondencia y los recursos de inferencia se añadirán tras la selección del checkpoint, lo que confirma que el pipeline de entrenamiento aún no está cerrado públicamente.
+El modelo base se distribuye como DAGroup-PKU/HumanWAM-Vanilla-Base y el dataset asociado es DAGroup-PKU/Open-HumanScale-50K. No se especifica si hubo RLHF, DPO u otras tecnicas de alineacion, ni innovaciones como decodificacion especulativa o atencion lineal. La model card indica que las convenciones de accion se documentaran junto con el checkpoint seleccionado y sus recursos de normalizacion correspondientes.
 
 ## Capacidades
 
-- Control de políticas robóticas: el modelo está orientado a generar acciones o políticas de control a partir de observaciones, según su etiqueta `world-action-model`.
-- Post-entrenamiento específico para el entorno RoboDojo, con 3.500 demostraciones de robot.
-- Adaptación multivista mediante EgoPro, según la descripción del autor.
-- Preentrenamiento con datos humanos egocéntricos, lo que sugiere transferencia desde demostraciones humanas a políticas de robot.
-- Idioma declarado: inglés.
-- Tool calling / function calling: no disponible.
+- Control robotico mediante politicas de world-action model orientadas a tareas de manipulacion en RoboDojo.
+- Prediccion de dinamica del entorno (world model) combinada con generacion de acciones.
+- Post-entrenamiento con demostraciones roboticas (3.500 episodios) para adaptacion a una tarea concreta.
+- Aprendizaje a partir de video egocentrico humano como fuente de preentrenamiento.
+- Adaptacion multivista EgoPro para integracion de multiples camaras.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponible; la model card no detalla modalidades de entrada ni salida.
+- Capacidades multilingues: no disponible (idioma declarado: en).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación: el modelo serviría como referencia para reproducir el post-entrenamiento con 3.500 demostraciones en RoboDojo, comparando la variante Vanilla con las variantes RoboTwin y RoboDojo de la misma familia.
-- Evaluación de transferencia humano-robot: al partir de preentrenamiento egocéntrico humano y adaptarse a robot, es adecuado para estudiar cuánto conocimiento humano se transfiere a políticas de manipulación.
-- Benchmarking interno de políticas robóticas: las cifras declaradas (14,17 de éxito, 19,00 de progreso) permiten, una vez liberado el checkpoint, comparar contra otras políticas en el mismo entorno.
-- Base para fine-tuning en dominios específicos: al ser un modelo post-entrenado, podría servir como punto de partida para ajustes con datos propios de un robot concreto, siempre que se publiquen los pesos.
-- Docencia y divulgación: el repositorio documenta el flujo preentrenamiento egocéntrico → adaptación EgoPro → post-entrenamiento robótico, útil como material de estudio de pipelines de WAM.
-- Integración en simulación RoboDojo: una vez disponible el checkpoint, se usaría dentro del simulador para evaluar políticas antes de transferirlas a hardware real.
-
-Ninguno de estos casos es ejecutable hoy: el repositorio no contiene pesos ni recursos de inferencia.
+- Investigacion en world-action models: el checkpoint sirve como referencia para reproducir el pipeline de preentrenamiento egocentrico, adaptacion EgoPro y post-entrenamiento en RoboDojo, aunque hoy no sea ejecutable.
+- Benchmarking de politicas roboticas: permite comparar el rendimiento reportado (14,17 % de exito medio) con otras politicas en RoboDojo una vez publicados los pesos.
+- Transferencia desde video humano a robot: util para estudiar cuanto conocimiento egocentrico se retiene tras el post-entrenamiento con pocas demostraciones.
+- Desarrollo de pipelines de manipulacion multivista: la adaptacion EgoPro sugiere uso en entornos con varias camaras, pendiente de validacion con pesos reales.
+- Base para fine-tuning en nuevas tareas: al derivar de HumanWAM-Vanilla-Base, podria servir de punto de partida para otros dominios roboticos, sujeto a la disponibilidad futura de pesos y licencia.
+- Docencia y divulgacion: el repositorio documenta el flujo de publicacion de la familia HumanWAM y puede usarse como ejemplo metodologico.
 
 ## Benchmarks y rendimiento
 
-La model card reporta las siguientes cifras, presentadas como contexto de manuscrito y no vinculadas a un checkpoint liberado:
+| Metrica | Valor |
+|---|---:|
+| Exito medio (%) en RoboDojo | 14,17 |
+| Puntuacion media de progreso | 19,00 |
 
-| Métrica | Valor declarado |
-|---|---|
-| Success | 14,17 |
-| Progress | 19,00 |
-
-No se especifica la escala de estas métricas (porcentaje, media por episodio u otra), ni el conjunto de evaluación, ni los modelos comparados. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Estos resultados son los reportados en el manuscrito y no estan vinculados a un checkpoint publicado en el repositorio. No se han publicado resultados adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se conocen parámetros ni formato de pesos).
+- VRAM estimada para inferencia: no disponible (no se han publicado pesos ni tamano).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; al no haber pesos publicados, no hay integración documentada.
-- Latencia y throughput estimados: no disponible.
-
-La model card indica que los recursos de inferencia se añadirán tras la selección del checkpoint.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; el pipeline es robotics y no hay paquete ejecutable.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HumanWAM-Vanilla-RoboDojo | no disponible | no disponible | 14,17 success / 19,00 progress (contexto de manuscrito) | no disponible | Solo README, sin pesos |
-| HumanWAM-Vanilla-Base | no disponible | no disponible | no disponible | no disponible | Modelo base referenciado |
-| HumanWAM-Vanilla-RoboTwin | no disponible | no disponible | no disponible | no disponible | Variante de la misma familia |
+| HumanWAM-Vanilla-RoboDojo | no disponible | no disponible | 14,17 % exito medio en RoboDojo | no disponible | solo README, sin pesos |
+| HumanWAM-Vanilla-RoboTwin | no disponible | no disponible | no disponible | no disponible | no disponible |
+| HumanWAM-Goal-RoboTwin | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar con políticas robóticas externas (por ejemplo, modelos de acción tipo diffusion policy o VLA de otros grupos), ya que la información proporcionada no incluye especificaciones ni resultados de terceros.
+No se dispone de datos suficientes para comparar con alternativas externas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es un README reservado y no un modelo ejecutable.
-- El checkpoint de post-entrenamiento está pendiente de confirmación; la tabla de checkpoints está vacía.
-- Las cifras de 14,17 success y 19,00 progress son contexto de manuscrito y no están vinculadas a ningún artefacto liberado; no deben citarse como resultados reproducibles.
-- No se han publicado estadísticas de normalización ni configuraciones de inferencia, lo que impide reproducir el pipeline.
-- Licencia no disponible: no se puede asumir uso comercial permitido.
-- Idioma declarado únicamente inglés; no hay evidencia de soporte multilingüe.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones de contexto; al ser un modelo de robótica, el riesgo principal es de seguridad física en despliegues reales, no evaluable sin pesos ni evaluaciones.
-- Cualquier uso en producción debe posponerse hasta que el autor publique pesos, licencia y recursos de inferencia.
+- El repositorio es un marcador de posicion solo de README: no contiene pesos, configuraciones, estadisticas de normalizacion ni recursos de inferencia.
+- Los resultados reportados (14,17 % de exito, 19,00 de progreso) no estan vinculados a ningun checkpoint publicado y deben tratarse como cifras del manuscrito.
+- Licencia no disponible: no puede confirmarse el uso comercial.
+- Idioma declarado unicamente en ingles; no hay evidencia de capacidades multilingues.
+- Riesgo de alucinacion y sesgos: no evaluable sin pesos ni documentacion adicional.
+- Convenciones de accion pendientes de documentacion; sin ellas no es posible integrar el modelo en un stack robotico.
+- El estado del run y la seleccion de checkpoint figuran como pendientes de confirmacion por parte de los autores.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/DAGroup-PKU/HumanWAM-Vanilla-RoboDojo
+- Hugging Face: https://huggingface.co/DAGroup-PKU/HumanWAM-Vanilla-RoboDojo
 - Modelo base: https://huggingface.co/DAGroup-PKU/HumanWAM-Vanilla-Base
-- Variante RoboTwin: https://huggingface.co/DAGroup-PKU/HumanWAM-Vanilla-RoboTwin
-- Dataset Open-HumanScale-50K: https://huggingface.co/datasets/DAGroup-PKU/Open-HumanScale-50K
-- Código y documentación del proyecto: https://github.com/ucasmjc/OpenHumanScale
+- Dataset: https://huggingface.co/datasets/DAGroup-PKU/Open-HumanScale-50K
+- Coleccion Open-HumanScale: https://huggingface.co/collections/DAGroup-PKU/open-humanscale
+- Paper (arXiv): https://arxiv.org/abs/2611.06817
+- Codigo (GitHub): https://github.com/DAGroup-PKU/HumanNet/tree/Open-HumanWAM/humanwam_vanilla
+- Pagina del proyecto: https://dagroup-pku.github.io/open-humanscale/
+- Modelo relacionado: https://huggingface.co/DAGroup-PKU/HumanWAM-Vanilla-RoboTwin
+- Modelo relacionado: https://huggingface.co/DAGroup-PKU/HumanWAM-Goal-RoboTwin

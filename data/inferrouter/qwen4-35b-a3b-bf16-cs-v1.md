@@ -2,94 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje causal multimodal (texto e imagen) desarrollado por el equipo Qwen de Alibaba, distribuido en este repositorio por el usuario inferRouter bajo el identificador `inferRouter/Qwen4-35B-A3B-BF16-CS-v1`. Se trata de la variante abierta de 35 000 millones de parametros totales con 3000 millones activos por token, construida sobre la arquitectura Qwen4, que combina atencion lineal (Gated DeltaNet) con atencion dispersa (Qwen Sparse Attention) y un diseno Mixture of Experts de 256 expertos.
+Qwen4-35B-A3B-BF16-CS-v1 es un checkpoint empaquetado por InferRouter a partir del modelo base Qwen/Qwen4-35B-A3B de Qwen, una arquitectura MoE (mixture of experts) con un total real de 56.823.261.843 parámetros según los safetensors del repositorio (la denominación comercial "35B-A3B" hace referencia al tamaño nominal y a los parámetros activos por token). Sobre esa base se ha aplicado un merge con el adaptador RheinIndustries/Qwen4-35B-A3B-EuroGEC-QSA, orientado a corrección gramatical y de errores (GEC) para checo, dando lugar a la variante CS-v1.
 
-El modelo resuelve el problema del coste de inferencia en tareas de agente de largo horizonte: gracias a su ventana de contexto nativa de 1 048 576 tokens, su cache reducida y sus embeddings de n-gramas, puede mantener sesiones prolongadas de trabajo con una huella de memoria notablemente inferior a la de un transformer denso equivalente. La presencia de un modulo de prediccion multi-token (MTP) acelera la decodificacion.
+El modelo resuelve el problema de disponer de un checkpoint en BF16 con capacidades reforzadas de checo listo para servir con vLLM, sin necesidad de recurrir a las versiones cuantizadas NVFP4, AWQ o FP8 que el mismo autor publica. La relevancia actual radica en que es un empaquetado reproducible (manifiesto con digests SHA-256 por shard) y verificado en una única GPU RTX PRO 6000 Blackwell de 96 GB con contexto máximo de 65.536 tokens.
 
-Es relevante ahora porque representa la primera hornada abierta de la arquitectura Qwen4, pensada para despliegue autoalojado y para flujos de trabajo profesionales (desarrollo frontend, modelado 3D, automatizacion de oficina) con un equilibrio entre calidad y coste por tarea. El repositorio pesa 113,7 GB y los pesos en safetensors suman 56 823 261 843 parametros reales, incluyendo los 20 000 millones de embeddings de n-gramas y los 2000 millones del modulo MTP.
+Técnicamente es un transformer MoE con atención QSA (con indexador propio), tabla PLE en BF16 alojada en RAM de host y pesos MTP (multi-token prediction) actualizados de la revisión fijada de Qwen. El repositorio ocupa 113,7 GB repartidos en 33 shards de safetensors y la licencia es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Causal LM con encoder de vision; hibrido de Gated DeltaNet (atencion lineal) y Qwen Sparse Attention, con MoE y embeddings de n-gramas |
-| Parametros totales | 56 823 261 843 (35B LM + 20B n-gram embedding + 2B MTP) |
-| Parametros activos | 3B (8 expertos enrutados + 1 compartido de 256) |
-| Longitud de contexto | 1 048 576 tokens nativo |
-| Tipos de cuantizacion | no disponible (el repositorio se distribuye en BF16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE con atención QSA (indexer) y pesos MTP |
+| Parámetros totales | 56.823.261.843 (dato real de safetensors) |
+| Parámetros activos | no disponible (la nomenclatura indica "A3B", sin cifra exacta en la información) |
+| Longitud de contexto | 65.536 tokens (máximo verificado en el ejemplo de serving) |
+| Tipos de cuantización | BF16 (este checkpoint); el autor publica además NVFP4, AWQ y FP8 en repositorios separados |
+| Idiomas soportados | Checo (cs) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con Transformers, vLLM, SGLang, TokenSpeed) |
+| Formato de pesos | safetensors (33 shards, 113,7 GB); librería vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un layout de 40 capas organizado como 10 bloques de la forma 3 × (Gated DeltaNet → MoE) seguido de 1 × (Qwen Sparse Attention → MoE). La Gated DeltaNet emplea 32 cabezas de atencion lineal para V y 16 para QK, con dimension de cabeza 128; la Qwen Sparse Attention usa 16 cabezas para Q y 2 para KV, dimension de cabeza 256, RoPE de 64 dimensiones y un indexador MQA de 4 cabezas de consulta y 1 cabeza de clave compartida con presupuesto de 512 bloques (2048 tokens). La dimension oculta es 2048, el vocabulario esta acolchado a 248 320 tokens y los embeddings de n-gramas (bigramas y trigramas en la capa 2) alcanzan los 10 000 000 de entradas.
+El modelo es un transformer de tipo mixture of experts con atención QSA, que incorpora un indexador con pesos propios (configurable a FP8 en el serving de referencia) y una tabla PLE en BF16 que se descarga a RAM de host mediante `cpu_offload`. Incluye además pesos MTP (multi-token prediction) tomados de la revisión fijada del modelo base de Qwen, lo que habilita decodificación especulativa en el stack de vLLM. El checkpoint conserva los expertos enrutados, el indexador QSA, el `lm_head` y la tabla PLE con sus valores upstream.
 
-El bloque MoE cuenta con 256 expertos, de los que se activan 8 enrutados mas 1 compartido, con dimension intermedia de 512. El residual con compuerta tiene 4 ramas y rango de cuello de botella 256. El modulo MTP consta de una capa entrenada con multiples pasos y se actualizo el 7 de diciembre de 2026 para mejorar la velocidad de generacion sin alterar los pesos principales. La model card no detalla el volumen de tokens de preentrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos figuran como no disponibles.
+El proceso de construcción consistió en transferir 40 proyecciones BF16 QSA (`q_proj`, `k_proj`, `v_proj`, `o_proj`) desde el merge offline 0,4× EuroGEC-QSA empleado en la variante NVFP4 CS-v1; los bytes resultantes coinciden exactamente con los de esa versión cuantizada. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. El autor publica un `BUILD_MANIFEST.json` con las revisiones upstream, los 40 tensores modificados y los digests SHA-256 de cada shard para verificar la integridad del empaquetado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de multiples pasos con modos de esfuerzo configurables (thinking mas conciso y niveles mejor separados).
-- Comprension de imagenes y texto (pipeline image-text-to-text) mediante encoder de vision.
-- Codigo y desarrollo de software, incluido frontend, con soporte para herramientas profesionales.
-- Modelado 3D y desarrollo de videojuegos con software especializado.
-- Capacidades de agente de largo horizonte: ejecucion sostenida de tareas con multiples rondas de interaccion.
-- Tool calling y function calling, con herramientas integradas en la API oficial de Qwen Cloud.
-- Contexto ultralargo de hasta 1 048 576 tokens para documentos y sesiones extensas.
-- Decodificacion acelerada mediante MTP y embeddings de n-gramas.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto en checo e inglés, con refuerzo específico en corrección gramatical y de errores (GEC) por el adaptador EuroGEC-QSA.
+- Razonamiento con parser dedicado (`--reasoning-parser qwen4`) y niveles de esfuerzo configurables (off, low, high, xhigh).
+- Selección y manejo de información temporal explícita (verificado en R30: elección correcta de hora entre dos opciones).
+- Aritmética básica (verificado en R30: resultado aritmético correcto).
+- Generación de mensajes de servicio en checo (verificado en R30).
+- Soporte de MTP para decodificación especulativa (pesos incluidos, aunque no evaluados en R30).
+- Capacidades de visión mencionadas en el modelo base, pero explícitamente fuera de la evaluación R30.
+- No se documenta en la información disponible soporte de tool calling, function calling ni flujos de agentes multi-paso.
 
 ## Casos de uso
 
-- Agente de oficina de largo horizonte: el modelo puede encadenar cientos de pasos sobre un mismo contexto de hasta 1M tokens, lo que permite mantener el estado de una tarea administrativa compleja sin truncar el historial.
-- Desarrollo frontend asistido: genera y revisa componentes de interfaz, integrable en pipelines de CI/CD mediante tool calling para ejecutar linters y tests.
-- Automatizacion de flujos con herramientas externas: su soporte de function calling permite conectar el modelo a APIs de CRM, calendarios o sistemas de ticketing y orquestar acciones multi-paso.
-- Analisis de documentos extensos con imagenes: al aceptar entrada image-text-to-text y contexto de 1M tokens, puede procesar informes escaneados, graficos y tablas en una sola pasada.
-- Asistencia en modelado 3D y game development: la model card destaca mejoras especificas en el uso de software profesional, adecuado para generar scripts de modelado o prototipos de juego.
-- Servicio de atencion al cliente multi-turno: la ventana de contexto nativa y el cache reducido permiten mantener conversaciones largas con historial completo a un coste de memoria contenido.
-- Despliegue autoalojado en produccion: compatible con vLLM, SGLang y TokenSpeed, lo que facilita servir el modelo en infraestructura propia con throughput ajustado.
+- Corrección gramatical y de estilo en checo: el merge con EuroGEC-QSA está orientado a GEC, por lo que encaja en pipelines de revisión de textos, subtitulado o documentación corporativa en checo antes de publicación.
+- Servicio de generación de texto self-hosted: con 65.536 tokens de contexto y un único nodo de 96 GB, permite desplegar una API compatible con OpenAI mediante vLLM para equipos que no quieren depender de proveedores externos.
+- Asistentes conversacionales bilingües checo-inglés: la ventana de contexto amplia y el parser de razonamiento permiten conversaciones multi-turno con historial largo y trazas de razonamiento separadas.
+- Generación de mensajes y plantillas de atención al cliente en checo: verificado en R30 con la producción de un mensaje de servicio correcto, adecuado para respuestas automatizadas en soporte de primer nivel.
+- Procesamiento de documentos largos en checo: contratos, informes o expedientes que quepan en 65.536 tokens pueden resumirse o extraerse en una sola pasada sin troceado.
+- Evaluación e investigación de merges MoE: el manifiesto con digests y la paridad de bytes con la variante NVFP4 lo convierten en una referencia reproducible para estudiar el efecto del merge GEC sobre el modelo base.
+- Base para cuantización posterior: al estar en BF16, sirve como punto de partida para generar versiones AWQ, FP8 o NVFP4 propias y comparar la degradación frente a las publicadas por el autor.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una imagen con resultados de benchmarks (Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1, AutomationBench-AA, APEX-Agents v1.1, Work360 y ChartoGraphy), pero los valores numericos no estan disponibles en formato textual en la informacion proporcionada. No se han publicado resultados numericos de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La única evaluación documentada es la verificación R30 en una RTX PRO 6000 Blackwell de 96 GB: pesos de GPU en el lado de texto de 65,43 GiB, 2.668.953 tokens de KV reportados por el motor de vLLM y cuatro peticiones en streaming completadas a concurrencia C4. El autor indica explícitamente que throughput, calidad amplia en checo, visión y MTP quedan fuera de esa evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; en BF16 los 56 823 261 843 parametros requieren aproximadamente 113,7 GB de pesos, por lo que se necesita un nodo multi-GPU o GPU con memoria unificada de gran capacidad.
-- GPU recomendadas: no disponibles en la informacion; por volumen de pesos, se orienta a H100/H200, A100 80 GB en configuracion multi-GPU o aceleradores con memoria agregada equivalente.
-- Cabe en GPU de consumo: no disponible; el tamano en BF16 excede la VRAM de cualquier GPU consumer actual, aunque una cuantizacion agresiva podria reducirlo (no se documentan cuantizaciones oficiales).
-- Opciones de despliegue: Transformers, vLLM, SGLang y TokenSpeed; la model card recomienda motores dedicados como SGLang, vLLM y TokenSpeed para produccion y alto throughput.
-- Latencia y throughput: no disponibles; la model card indica que la eficiencia varia significativamente entre frameworks y recomienda usar las versiones mas recientes.
+- VRAM estimada para inferencia en BF16: aproximadamente 65,43 GiB de pesos de GPU en el lado de texto, según la medición R30; la tabla PLE en BF16 se aloja en RAM de host mediante `cpu_offload`.
+- GPU recomendadas: RTX PRO 6000 Blackwell de 96 GB (configuración verificada), A100 80 GB, H100 80 GB o H200; con 80 GB el margen para KV cache es menor y puede requerir reducir `--max-model-len` o `--max-num-seqs`.
+- Cabe en GPU de consumo: no en BF16 completo; para 24 GB o menos sería necesario recurrir a las variantes NVFP4, AWQ o FP8 publicadas por el autor o a una cuantización propia.
+- Opciones de despliegue: vLLM con el build Qwen4 probado en R30 (`0.1.dev26393+gf247de72b`, imagen `vllm/vllm-openai@sha256:5db74326...`), con `--trust-remote-code`, `--kv-cache-dtype nvfp4`, indexer KV en FP8, chunked prefill y CUDA graphs en modo `FULL_AND_PIECEWISE`. No se documentan recetas para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la verificación R30 solo confirma funcionamiento en streaming a C4, sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B | 35B LM (3B activos) + 20B n-gram + 2B MTP | 1 048 576 | Apache 2.0 | Pesos abiertos en HF, API en Qwen Cloud |
-| Qwen4-Max | no disponible | no disponible | no disponible | Flagship de la serie Qwen4, mencionado en el blog |
-| Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | Referencia previa de la arquitectura Qwen4 |
+| Modelo | Parámetros totales | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-BF16-CS-v1 (este) | 56,82 B (MoE) | 65.536 | cs, en | Apache 2.0 | safetensors BF16 |
+| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | no disponible | Apache 2.0 (según base del merge) | safetensors |
+| Qwen4-35B-A3B-NVFP4-CS-v1 | mismo modelo, cuantizado | 65.536 (misma receta) | cs, en | Apache 2.0 | NVFP4 |
+| Qwen4-35B-A3B-AWQ-CS-v1 | mismo modelo, cuantizado | no disponible | cs, en | Apache 2.0 | AWQ |
+| Qwen4-35B-A3B-FP8-CS-v1 | mismo modelo, cuantizado | no disponible | cs, en | Apache 2.0 | FP8 |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+Las tres variantes cuantizadas del mismo autor comparten el merge CS-v1 y difieren en formato y requisitos de VRAM; este checkpoint es el único en BF16 y el que sirve de referencia de bytes para las demás. No se dispone de datos de rendimiento comparado con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos en la informacion proporcionada.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones especificas publicadas en la model card.
-- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingue sin verificacion.
-- Aunque la licencia es Apache 2.0, conviene revisar los terminos del servicio Qwen Cloud si se usa la API oficial en produccion.
-- El repositorio lo publica el usuario `inferRouter`, no el equipo oficial de Qwen; verificar la integridad de los pesos antes de usarlos en produccion.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validacion comunitaria de esta copia concreta.
-- La model card no detalla el dataset de entrenamiento ni si hubo RLHF/DPO, lo que limita la evaluacion de riesgos.
-- El elevado tamano en BF16 (113,7 GB) exige infraestructura significativa; no se documentan cuantizaciones oficiales para reducir requisitos.
+- La evaluación R30 es muy reducida: cuatro peticiones en streaming y comprobaciones puntuales; no cubre throughput, calidad amplia en checo, visión ni MTP.
+- En R30 el modelo añadió una interpretación no solicitada al pedírsele copiar un código literal, lo que indica riesgo de desviación en tareas de copia exacta y, por extensión, de alucinación en instrucciones estrictas.
+- El soporte de idiomas declarado se limita a checo e inglés; el rendimiento en castellano u otras lenguas no está documentado.
+- El despliegue depende de un build concreto de vLLM con flags específicos (`--engram-config`, `--attention-config.indexer_kv_dtype`, `--reasoning-effort-map`); versiones estándar de vLLM pueden no reconocerlos.
+- El contexto máximo verificado es de 65.536 tokens en una GPU de 96 GB; con menos VRAM habrá que reducirlo y no se documenta el contexto nativo del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del merge GEC ni sobre sesgos heredados del modelo base, que no se documentan.
+- El repositorio tiene 81 descargas y 0 likes en el momento de la consulta, con verificación comunitaria escasa; conviene validar el manifiesto de integridad antes de desplegar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/inferRouter/Qwen4-35B-A3B-BF16-CS-v1
-- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Qwen Cloud (servicio gestionado): https://www.qwencloud.com
-- Pagina del modelo en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
-- SGLang: https://www.sglang.io/
-- Cookbook de SGLang para Qwen4-35B-A3B: https://docs.sglang.io/cookb (enlace truncado en la model card)
-- Artificial Analysis: https://artificialanalysis.ai/
-- Leaderboard APEX-Agents de Mercor: https://www.mercor.com/apex/apex-agents-leaderboard/
-- Imagen de benchmarks: https://qianwen-res.oss-cn-beijing.aliyuncs.com/qwen4-35ba3b/score.png
+- Modelo en Hugging Face: https://huggingface.co/inferRouter/Qwen4-35B-A3B-BF16-CS-v1
+- Variante NVFP4: https://huggingface.co/inferRouter/Qwen4-35B-A3B-NVFP4-CS-v1
+- Variante AWQ: https://huggingface.co/inferRouter/Qwen4-35B-A3B-AWQ-CS-v1
+- Variante FP8: https://huggingface.co/inferRouter/Qwen4-35B-A3B-FP8-CS-v1
+- Modelo base Qwen (revisión fijada): https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
+- Adaptador EuroGEC-QSA (revisión fijada): https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-EuroGEC-QSA/tree/a0701cc293c37a8ef9df51a8253b0cd0001ef351
+- Release de pesos con manifiesto: https://huggingface.co/inferRouter/Qwen4-35B-A3B-BF16-CS-v1/tree/a087994dff8f8d3240888a1e57e6894510794189
+- Historial de benchmarks del autor: https://inferrouter.com/blog/benchmarky-qwen4-35b-a3b-rtx-5090
+- InferRouter: https://inferrouter.com/

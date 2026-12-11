@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "d0rk/Qwen3.8-Flash-Next-Multilingual-Fix-LoRA-ko-keep-english",
+  "slug": "d0rk-qwen3-8-flash-next-multilingual-fix-lora-ko-keep-english",
+  "author": "d0rk",
+  "url": "https://huggingface.co/d0rk/Qwen3.8-Flash-Next-Multilingual-Fix-LoRA-ko-keep-english",
+  "created_at": "2026-12-11T10:53:46.000Z",
+  "updated_at": "2026-12-11T10:53:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "peft",
+  "languages": [
+    "ko",
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gguf",
+    "lora",
+    "multilingual",
+    "korean",
+    "code",
+    "language-leakage",
+    "qwen4exp",
+    "image-text-to-text",
+    "ko",
+    "en",
+    "base_model:Qwen/Qwen3.8-Flash-Next",
+    "base_model:adapter:Qwen/Qwen3.8-Flash-Next",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9282560,
+  "parameters_human": "9.3M",
+  "storage_bytes": 37131006,
+  "storage_human": "37 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-Flash-Next",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Maptelio — Mind mapping for your ideas",
+      "url": "https://mind.maptelio.com/",
+      "snippet": "Turn a first thought into a clear mind map. Connect topics, see the bigger picture, and keep your work in a personal library. No …"
+    }
+  ]
+}

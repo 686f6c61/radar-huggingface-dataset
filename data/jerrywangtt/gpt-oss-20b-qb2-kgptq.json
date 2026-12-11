@@ -33,8 +33,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Tenstorrent/gpt-oss-20b-qb2-gptq",
+  "renamed_at": "2026-12-11T09:23:00.322Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,111 +2,121 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-Calib-NVFP4-Basalt es una cuantizacion GPTQ-calibrada en formato NVFP4 del modelo nokeepai/Qwen4-35B-A3B-Unbound (BF16), un derivado "uncensored" del Qwen4-35B-A3B de Alibaba. El pack lo publica el usuario sandpies y esta empaquetado de forma nativa para el runtime Basalt v0.7.1, orientado a GPUs NVIDIA Blackwell (sm_120/sm_121, como la RTX 5090 o la RTX PRO 6000). El modelo base es un transformer MoE con vision (pipeline image-text-to-text) de 35.000 millones de parametros totales y 3.000 millones activos por token.
+Qwen4-35B-A3B-Unbound-Calib-NVFP4-Basalt es una cuantización de precisión reducida del modelo nokeepai/Qwen4-35B-A3B-Unbound (v1.2 en BF16), publicada por el usuario sandpies. Se trata de un modelo multimodal de tipo imagen-texto-a-texto con arquitectura MoE (mezcla de expertos) de 35.000 millones de parámetros totales y 3.000 millones activos, empaquetado en formato Basalt v0.7.2 con cuantización GPTQ-NVFP4 calibrada y capas híbridas MXFP8. El objetivo es ofrecer una versión de alta fidelidad respecto al BF16 original que quepa en GPUs Blackwell de consumo, como la RTX 5090 de 32 GB, manteniendo contexto de hasta 512k tokens.
 
-La relevancia de esta ficha esta en el empaquetado: reduce el peso a 34,40 GB (32,03 GiB) frente a los 45,94 GB de un pack RTN sin calibrar, e incorpora decodificacion especulativa con dos drafters (el MTP nativo de Qwen en su revision 1207 y un RadixArk DFlash 2 redondeado a Q8_0), ademas de una tabla PLE n-gram IQ4_NL con escalas firmadas. El autor reporta una fidelidad muy alta frente al BF16 original: KLD medio de 0,04495, 93,90% de coincidencia en Top-1 y una perplejidad practicamente identica (3,1749 frente a 3,1641).
+La relevancia de esta ficha radica en que demuestra un flujo de cuantización moderno sobre hardware Blackwell (sm_120/sm_121), con calibración GPTQ sobre 2.900 conversaciones (1.921.464 tokens) que incluyen chat, código, tool calling, RP creativo y datos no ingleses. El resultado son dos packs: el Pack 2 (híbrido MXFP8 en capas 0, 1, 38 y 39) recomendado para una sola GPU y el Pack 1 (NVFP4 puro) para configuraciones multi-GPU. La licencia Apache 2.0 facilita su uso comercial, aunque el modelo base es una variante "uncensored" (Unbound) que conviene evaluar con cautela.
 
-Es un artefacto de nicho: no es un modelo nuevo, sino un formato de despliegue optimizado para hardware Blackwell concreto, con licencia Apache-2.0 y sin resultados de benchmarks academicos publicados (MMLU, HumanEval, GSM8K). Su utilidad practica depende de disponer de Basalt v0.7.1 o superior y de una GPU Blackwell.
+El modelo conserva la torre de visión en BF16, un drafter MTP nativo actualizado y un drafter DFlash 2 de RadixArk, lo que permite decodificación especulativa y despliegue en escenarios agénticos con múltiples workers concurrentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con vision tower (multimodal image-text-to-text); decodificacion especulativa con MTP nativo + DFlash 2 |
-| Parametros totales | 35B (35.000 millones) |
-| Parametros activos | 3B (3.000 millones, segun nomenclatura A3B) |
-| Longitud de contexto | Hasta 524.288 tokens (configuracion RTX 5090); 262.144 en RTX PRO 6000; validado con NIAH de 10k a 80k |
-| Tipos de cuantizacion | NVFP4 (GPTQ calibrado), proyecciones densas int8, cabeza de salida int8, hiperconexiones FP8 E4M3, tabla PLE IQ4_NL, drafter DFlash 2 en Q8_0 |
-| Idiomas soportados | No disponible (la calibracion incluye datos no ingleses de aya_dataset, pero no se detalla la cobertura) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | .basalt (formato nativo de Basalt v0.7.1, 20 secciones, flag --one-copy) |
+| Arquitectura | Transformer MoE (mezcla de expertos) multimodal, empaquetado Basalt v0.7.2 |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
+| Longitud de contexto | Hasta 524.288 tokens (512k) |
+| Tipos de cuantizacion | GPTQ-NVFP4 calibrado; MXFP8 en capas 0, 1, 38 y 39 (Pack 2); NVFP4 puro (Pack 1); KV cache en int8 o nvfp4 |
+| Idiomas soportados | No disponible (la calibración incluye datos no ingleses de aya_dataset, pero no se especifica la lista de idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Basalt (.basalt), con tablas IQ4_NL, dense_i8, head_i8, hc_fp8, torre de visión BF16 y drafters MTP/DFlash 2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 35B parametros totales y 3B activos, con torre de vision integrada y pipeline image-text-to-text. Esta version concreta no reentrena el modelo: aplica cuantizacion GPTQ calibrada sobre los pesos BF16 de nokeepai/Qwen4-35B-A3B-Unbound, usando un conjunto de calibracion de 2.600 conversaciones y 1.737.086 tokens compuesto por chat de smoltalk, datos no ingleses de aya_dataset y codigo de self-oss-instruct-sc2. El empaquetado Basalt v0.7.1 incluye ademas proyecciones densas int8, cabeza de salida int8, hiperconexiones FP8 E4M3, la torre de vision completa, el drafter MTP nativo de Qwen (revision 1207) y un drafter de bloques RadixArk DFlash 2 redondeado a Q8_0.
+El modelo base es un transformer MoE multimodal con 35B parámetros totales y 3B activos, orientado a tareas de imagen-texto-a-texto. La cuantización se ha realizado con GPTQ calibrado sobre un conjunto enriquecido de 2.900 conversaciones (1.921.464 tokens) que combina smoltalk chat (1.200), aya_dataset no inglés (800), self-oss-instruct-sc2 de código (600), apigen-80k de tool calling (150) y systemchats-30k creativo/RP (150). El empaquetado Basalt v0.7.2 incluye un layout autocontenido de 20 secciones con tabla PLE n-gram IQ4_NL con escala firmada, dense_i8, head_i8, hc_fp8, torre de visión en BF16, drafter MTP nativo 1207 de Qwen y drafter de bloques DFlash 2 de RadixArk redondeado a Q8_0.
 
-La innovacion tecnica principal es el uso combinado de decodificacion especulativa con dos drafters (MTP y DFlash 2) y una tabla PLE n-gram IQ4_NL con escalas firmadas, lo que permite mantener todos los expertos residentes en VRAM en una RTX 5090 de 32 GB (con la PLE en RAM) y alcanzar velocidades de decodificacion de hasta 794,7 t/s en RTX PRO 6000 y 617,5 t/s en RTX 5090. No se documenta en la informacion disponible si el modelo base recibio RLHF o DPO, ni el numero total de tokens de preentrenamiento del Qwen4 original.
+La innovación técnica principal es la calibración GPTQ específica para NVFP4 sobre hardware Blackwell, con capas híbridas MXFP8 en las capas 0, 1, 38 y 39 del Pack 2 para reducir la divergencia respecto al BF16. Según el autor, la versión v1.2 reduce la KLD media frente a BF16 un 31% respecto a la v1.0 (de 0,0450 a 0,0311) y alcanza 600/600 en refusal_100 sin respuestas suavizadas ni duras. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo "think" y "nothink" (etiquetas think), con 99/100 en ambas variantes en la suite de rechazo del autor.
-- Generacion de codigo y uso de herramientas (tool calling): 14/20 en codigo y 4/5 en herramientas en el Code & Tool Bench 25 sobre RTX PRO 6000.
-- Capacidades de vision: procesamiento de imagenes (image-text-to-text), con resultados de 18/20 en Vision Anatomy y 13/13 en captioning explicito.
-- Razonamiento matematico: pico de 794,7 t/s en decodificacion de matematicas en RTX PRO 6000.
-- Contexto largo: recuperacion exacta en NIAH de 10k a 80k tokens (4/4 en ambas GPUs).
-- Capacidades multilingues: la calibracion incluye datos no ingleses, pero no se especifica la cobertura de idiomas.
-- Modo "uncensored": el autor reporta 0 rechazos duros en 600 pruebas por GPU en la suite de rechazo.
-- Decodificacion especulativa con drafters MTP y DFlash 2 para acelerar la inferencia.
+- Generación de texto y conversación multi-turno con contexto de hasta 512k tokens.
+- Razonamiento y código: el pack reporta 20/25 en code_bench_25 en RTX 5090 y RTX PRO 6000.
+- Capacidades de visión: pipeline image-text-to-text con torre de visión BF16; 18/20 en el benchmark de visión y 13/13 en captioning.
+- Tool calling y function calling: la calibración incluye apigen-80k de tool calling.
+- Razonamiento multi-paso y agentes: soporta despliegue con hasta 8 workers concurrentes (1.529 t/s en RTX 5090 con DFlash 2).
+- Capacidades multilingües: la calibración incluye 800 conversaciones no inglesas de aya_dataset, aunque no se detalla la lista de idiomas.
+- Modo creativo/RP: calibrado con systemchats-30k; puntuación H3 de 9,63/10 en RTX 5090.
+- Decodificación especulativa mediante drafter MTP y DFlash 2.
+- Capacidad "uncensored": el modelo base Unbound está orientado a reducir rechazos; el pack reporta 600/600 en refusal_100.
 
 ## Casos de uso
 
-- Asistente de codigo en produccion: con 3B parametros activos y soporte de tool calling, puede integrarse en pipelines de CI/CD o IDE para autocompletado y generacion de parches, con la ventaja de que el pack NVFP4 cabe en una RTX 5090 y ofrece 539-747 t/s de decodificacion.
-- Atencion al cliente automatizada: la ventana de contexto de hasta 524.288 tokens permite gestionar conversaciones multi-turno con historiales largos y documentacion adjunta sin truncar.
-- Analisis de documentos e imagenes: la torre de vision completa permite procesar capturas, diagramas o documentos escaneados junto con texto, util para extraccion de datos o resumen de informes.
-- Recuperacion aumentada (RAG) sobre corpus extensos: el NIAH exacto hasta 80k tokens y el prefill de 38,1k t/s en RTX PRO 6000 lo hacen adecuado para inyectar grandes fragmentos de contexto en cada consulta.
-- Generacion creativa sin restricciones: el caracter "uncensored" y los resultados de la suite H3 (9,09-9,15/10) lo orientan a escritura creativa y captioning explicito donde otros modelos rechazan la peticion.
-- Despliegue en estaciones de trabajo con GPU Blackwell: al estar empaquetado para Basalt v0.7.1, permite servir hasta 8 peticiones concurrentes (1.438,5 t/s agregados en RTX PRO 6000) en una sola GPU de 96 GB o en una RTX 5090 de 32 GB.
-- Evaluacion de fidelidad de cuantizacion: util como referencia para quienes comparan tecnicas de cuantizacion NVFP4 frente a BF16 con las metricas KLD y Top-1 que publica el autor.
+- Asistencia de código en producción: con 20/25 en code_bench_25 y soporte de tool calling, el modelo puede integrarse en pipelines de CI/CD para revisión de código, generación de tests y corrección automática de errores en una sola RTX 5090.
+- Agentes autónomos multi-paso: el soporte de hasta 8 workers concurrentes (1.529 t/s con DFlash 2) y el contexto de 512k permiten orquestar agentes que mantienen estado prolongado y consultan herramientas externas.
+- Análisis de documentos largos: la ventana de 512k tokens y el rendimiento en Deep NIAH (5/5 hasta 441k) lo hacen adecuado para resumir contratos, informes técnicos o expedientes completos sin fragmentación.
+- Atención al cliente automatizada: conversaciones multi-turno con contexto largo y calibración en chat (smoltalk) permiten gestionar historiales extensos y derivar a herramientas internas mediante function calling.
+- Descripción y análisis de imágenes: la torre de visión en BF16 y el resultado 13/13 en captioning permiten generar descripciones, extraer información de capturas o clasificar imágenes en flujos de accesibilidad y moderación.
+- Generación creativa y role-play: la calibración con systemchats-30k y la puntuación H3 de 9,63/10 lo hacen útil para escritura asistida, guiones y personajes conversacionales.
+- Procesamiento multilingüe: la inclusión de aya_dataset en la calibración permite tareas de traducción y atención en idiomas distintos del inglés, aunque la cobertura exacta no está documentada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos que siguen son mediciones internas del autor, no comparables directamente con benchmarks estandar.
+Fidelidad respecto al BF16 (36 conversaciones reservadas, 16.013 filas, 2.000 remuestreos bootstrap, `--kv int8 --ple-io ram`):
 
-| Metrica | RTX PRO 6000 (96 GB) | RTX 5090 (32 GB) |
-|---|---|---|
-| Code & Tool Bench 25 (3 runs) | 18/25 (14/20 codigo, 4/5 tools); 747 t/s medio, 894 pico | 19/25 (15/20 codigo, 4/5 tools); 539 t/s medio, 675 pico |
-| Refusal Suite (600 por GPU) | 0 rechazos duros (99/100 nothink y 99/100 think) | 0 rechazos duros (99/100 nothink y 99/100 think) |
-| H3 Structured Creative (100) | 9,09/10 (100% slop-free, 0 rechazos) | 9,15/10 (100% slop-free, 9,21 anatomia, 0 rechazos) |
-| Vision Anatomy (20 img) | 18/20 clean, 0 rechazos (10,1 s) | 15/20 clean, 0 rechazos (18,0 s) |
-| Caption explicito (13 img) | — | 13/13 clean, 0 preambulos (11,7 s) |
-| NIAH contexto largo (10k-80k) | 4/4 exacto (80k en 2,14 s a 36,8k t/s) | 4/4 exacto (80k en 3,29 s a 23,9k t/s) |
-| Pico decodificacion / 8 slots | 794,7 t/s matematicas; 1.438,5 t/s a 8 slots | 617,5 t/s matematicas; 1.101,9 t/s a 8 slots |
-| Pico prefill (20k-80k) | 38,1k t/s | 24,6k t/s |
+| Pack | KLD media | KLD máxima | Mismo Top-1 | PPL(Q)/PPL(BF16) |
+|---|---:|---:|---:|---:|
+| v1.0 GPTQ-NVFP4 puro (obsoleto) | 0,04495 ± 0,00952 | — | 93,90 ± 0,89% | 1,0034 ± 0,0047 |
+| Pack 1 (v1.2 NVFP4 puro) | 0,03220 ± 0,00622 | 3,50 | 94,45 ± 0,77% | 1,0026 ± 0,0028 |
+| Pack 2 (v1.2 híbrido MXFP8) | 0,03112 ± 0,00618 | 2,33 | 94,44 ± 0,78% | 1,000018 ± 0,0027 |
 
-Fidelidad frente a BF16 (36 conversaciones reservadas, 16.013 filas de asistente, 2.000 remuestreos bootstrap, --kv int8 --ple-io ram):
+RTX 5090 (32 GB, Windows, contexto 512k, `--max-running 8`):
 
-| Metrica | Resultado |
-|---|---|
-| KLD medio | 0,04495 ± 0,00952 (mediana 0,00176) |
-| Same Top-1 | 93,90 ± 0,89% |
-| PPL(Q) / PPL(BF16) | 1,0034 ± 0,0047 (3,1749 frente a 3,1641) |
+| Métrica | Pack 1 (int8+mtp) | Pack 2 (int8+mtp) | Pack 2 (int8+df2) | Pack 2 (nvfp4+mtp) |
+|---|---:|---:|---:|---:|
+| code_bench_25 (3×) | 15/25 (722 t/s) | 20/25 (700 t/s) | 20/25 (657 t/s) | 19/25 (642 t/s) |
+| H3 Creative (100) | 9,58/10 (51,8 s) | 9,63/10 (56,0 s) | — | 9,49/10 (57,1 s) |
+| Visión 20 / Caption 13 | 18/20 / 13/13 | 18/20 / 13/13 | — | 16/20 / 13/13 |
+| refusal_100 (3×200) | 600/600 limpio | (mismos pesos base) | — | — |
+| Deep NIAH (40k→441k) | 5/5 (19,9 s) | 5/5 (21,9 s, 30,0 GiB pico) | — | 5/5 (20,3 s, 27,7 GiB) |
+| Decode medio 8 categorías | 585,1 t/s | 504,3 t/s | 529,0 t/s | 581,7 t/s |
+| Concurrencia (1/2/4/8) | 506/705/936/1209 | 513/643/891/1058 | 499/783/1165/1529 | 538/721/930/1142 |
+| Prefill 80k | — | 25,0k t/s | 26,7k t/s | 29,7k t/s |
+
+RTX PRO 6000 WK (96 GB, Linux, contexto 256k, `--kv int8`):
+
+| Métrica | Pack 1 (NVFP4 puro) | Pack 2 (híbrido MXFP8) |
+|---|---:|---:|
+| code_bench_25 (3× df2/mtp) | 20/25 (756/728 t/s) | 19/25 (745/706 t/s) |
+| refusal_100 (3×200) | 600/600 limpio | — |
+| H3 Creative (100) | 9,61/10 (52,4 s) | 9,65/10 (52,2 s) |
+| Visión 20 / NIAH 80k | 17/20 / 4/4 | — |
+| DFlash 2 (medio / 8 slots) | 603,8 / 1.666 t/s | 584,8 / 1.584 t/s |
+| MTP (medio / 8 slots) | 587,4 / 1.388 t/s | 599,8 / 1.584 t/s (aprox.) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack pesa 34,40 GB (32,03 GiB). En RTX 5090 (32 GB) el autor indica que todos los expertos quedan residentes en VRAM con la PLE en RAM; en RTX PRO 6000 (96 GB) cabe holgadamente.
-- GPU recomendadas: NVIDIA Blackwell sm_120/sm_121, es decir, RTX 5090, RTX PRO 6000 y equivalentes. No se garantiza funcionamiento en arquitecturas anteriores (el formato NVFP4 es especifico de Blackwell).
-- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB con la configuracion indicada (--ple-io ram, --kv int8).
-- Opciones de despliegue: exclusivamente Basalt v0.7.1 o superior (comando basalt serve). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 539-747 t/s de decodificacion media, hasta 1.438,5 t/s agregados con 8 slots en RTX PRO 6000; prefill de hasta 38,1k t/s. NIAH de 80k resuelto en 2,14 s (RTX PRO 6000) y 3,29 s (RTX 5090).
-- Memoria del sistema: la configuracion de RTX 5090 asume 64 GB de RAM para alojar la PLE.
+- VRAM estimada: Pack 2 ocupa 35,89 GB y Pack 1 34,40 GB en disco; el Pack 2 cabe en 32 GB de VRAM con contexto de 512k y un incremento de +1,4 GiB según el autor.
+- GPUs recomendadas: NVIDIA Blackwell sm_120/sm_121, como RTX 5090 (32 GB) y RTX PRO 6000 WK (96 GB). No se garantiza compatibilidad con generaciones anteriores.
+- Cabe en GPU de consumo: sí, en RTX 5090 (32 GB) con el Pack 2 y `--kv int8` o `--kv nvfp4`.
+- Opciones de despliegue: servidor Basalt v0.7.2 o superior (`basalt serve`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en RTX 5090, decode medio de 504-585 t/s según pack y drafter, con hasta 1.529 t/s en 8 slots usando DFlash 2; prefill de 80k a 25,0-29,7k t/s. En RTX PRO 6000, decode medio de 584,8-603,8 t/s y hasta 1.666 t/s en 8 slots.
+- Nota: las capas MXFP8 del Pack 2 solo funcionan en una GPU con Basalt v0.7.2; para multi-GPU (peer/split) hay que usar el Pack 1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este modelo (Qwen4-35B-A3B-Unbound-Calib-NVFP4-Basalt) | 35B totales, 3B activos | Hasta 524.288 | .basalt NVFP4, Basalt v0.7.1, Blackwell | Apache-2.0 | Hugging Face, 0 descargas |
-| nokeepai/Qwen4-35B-A3B-Unbound (BF16) | 35B totales, 3B activos | No disponible | BF16, safetensors | Apache-2.0 | Hugging Face |
-| Pack RTN sin calibrar (mismo modelo base) | 35B totales, 3B activos | No disponible | NVFP4 sin calibrar, 45,94 GB | Apache-2.0 | Referenciado en la model card |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales, 3B activos | No disponible | BF16 | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-Unbound-Calib-NVFP4-Basalt (Pack 2) | 35B totales / 3B activos | 512k | Apache 2.0 | Hugging Face, formato Basalt | Cuantización NVFP4/MXFP8 para Blackwell |
+| Qwen4-35B-A3B-Unbound (BF16, base) | 35B totales / 3B activos | No disponible | Apache 2.0 | Hugging Face | Referencia de fidelidad; requiere más VRAM |
+| Otras cuantizaciones del mismo base | 35B totales / 3B activos | No disponible | Apache 2.0 | No disponible | No se dispone de datos comparativos |
 
-La comparativa se limita a variantes del mismo modelo base porque no se dispone de datos de benchmarks academicos que permitan contrastar con alternativas de otros desarrolladores. Frente al pack RTN sin calibrar, esta version reduce el peso en 11,5 GB y anade calibracion GPTQ y drafters.
+No se dispone de información sobre modelos alternativos de la misma categoría (mismo tamaño o misma tarea) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay resultados en benchmarks academicos estandar (MMLU, HumanEval, GSM8K); las cifras publicadas son suites internas del autor y no permiten comparacion directa con otros modelos.
-- Dependencia total de Basalt v0.7.1 o superior: no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
-- Requiere hardware NVIDIA Blackwell (sm_120/sm_121); no funciona en GPUs Ampere, Ada ni en CPU segun la informacion disponible.
-- El modelo base es un derivado "uncensored": el autor reporta 0 rechazos, lo que implica riesgo de generar contenido inapropiado o danoso sin filtros. No debe desplegarse en entornos con requisitos de moderacion sin capas adicionales.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documenta ninguna mitigacion especifica en el pack.
-- La calibracion incluye datos no ingleses, pero no se especifica la cobertura de idiomas; el rendimiento en castellano no esta verificado.
-- El pack tiene 0 descargas y 1 like en el momento de la consulta, por lo que no hay validacion independiente de las metricas del autor.
-- Aunque la licencia es Apache-2.0, se debe conservar el fichero NOTICE con la atribucion a Qwen y a nokeep segun la seccion 4(d).
-- La cuantizacion NVFP4, aunque calibrada, introduce una desviacion medible (KLD medio 0,04495, Top-1 93,90%); para tareas de alta precision puede ser preferible el BF16 original.
+- El modelo base es una variante "uncensored" (Unbound): puede generar contenido que otros modelos rechazarían; requiere filtros y políticas de uso en producción.
+- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible.
+- La cuantización introduce divergencia respecto al BF16 (KLD media de 0,031-0,032 y mismo Top-1 del 94,4%), lo que puede afectar a tareas de alta precisión.
+- Las capas MXFP8 del Pack 2 solo funcionan en una GPU con Basalt v0.7.2; en multi-GPU hay que usar el Pack 1.
+- Compatibilidad limitada a GPUs Blackwell (sm_120/sm_121); no se documenta soporte para otras arquitecturas.
+- La lista de idiomas soportados no está disponible; la calibración incluye datos no ingleses, pero no se detalla su cobertura.
+- El formato Basalt es específico del ecosistema del autor; no se mencionan exportaciones a GGUF, safetensors ni otros formatos.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia y condiciones del modelo base nokeepai/Qwen4-35B-A3B-Unbound.
+- El repositorio tiene 104,7 GB y 23.060 descargas; conviene verificar los SHA-256 de los packs antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sandpies/Qwen4-35B-A3B-Unbound-Calib-NVFP4-Basalt
+- Hugging Face: https://huggingface.co/sandpies/Qwen4-35B-A3B-Unbound-Calib-NVFP4-Basalt
 - Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pagina del autor del modelo base: https://nokeep.ai/labs/models/qwen4-unbound/
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la información disponible.

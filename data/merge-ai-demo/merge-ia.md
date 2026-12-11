@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Merge-ai-demo/merge-ia es una redistribución del modelo instructivo google/gemma-4-26B-A4B-it, publicada por el equipo de Merge, una aplicación de escritorio gratuita para macOS orientada al estudio y la revisión a partir de apuntes propios (fichas, tarjetas y cuestionarios). El modelo no ha sido reentrenado ni ajustado: los pesos originales se han reorganizado al formato propietario turbo-fieldfare, el motor de inferencia que utiliza la aplicación Merge, con el objetivo de que el modelo quepa y funcione en un Mac con 8 GB de memoria unificada.
+Merge-ai-demo/merge-ia es un paquete de pesos derivado de google/gemma-4-26B-A4B-it (instruct), el modelo de Google con arquitectura MoE de 26.000 millones de parametros totales y 4.000 millones de parametros activos. No se trata de un modelo reentrenado ni afinado: el autor (Merge-ai-demo, asociado a la aplicacion Mac Meliro, antes Merge) ha reorganizado los pesos de la version de 4 bits de mlx-community al formato propietario turbo-fieldfare, el motor de inferencia que utiliza la app.
 
-Se trata, por tanto, de un artefacto de distribución más que de un modelo nuevo. La relevancia radica en su enfoque on-device: la inferencia se ejecuta íntegramente en el ordenador del usuario, sin enviar los materiales de estudio a ningún servidor, lo que responde a requisitos de privacidad en contextos educativos. El repositorio incluye los pesos troceados para actualizaciones, un archivo comprimido único para la primera instalación y un manifiesto JSON con tamaños y huellas SHA-256 que la aplicación verifica.
+El objetivo es permitir que la IA funcione completamente en local en un Mac con 8 GB de RAM, sin enviar los materiales de estudio del usuario a ningun servidor. La app Meliro instala y actualiza el modelo de forma automatica a partir de este repositorio, que incluye los pesos en archivos separados, un ZIP de instalacion inicial y un manifiesto con tamanos y hashes SHA-256.
 
-La información pública disponible es escasa: no se detallan parámetros activos, longitud de contexto, composición del dataset ni resultados de benchmarks. La model card indica explícitamente que el modelo no fue reentrenado y que la única modificación es el cambio de formato.
+Por tanto, este repositorio no es un modelo nuevo ni una mejora de capacidades: es un artefacto de distribucion para un motor especifico. Cualquier evaluacion de calidad debe remitirse al modelo base Gemma 4 26B-A4B-it; las modificaciones se limitan al empaquetado y la cuantizacion a 4 bits.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de google/gemma-4-26B-A4B-it); no se detalla en la información disponible |
-| Parámetros totales | 26B (según el identificador del modelo base); no confirmado en la model card |
-| Parámetros activos | no disponible (el identificador "A4B" sugiere una arquitectura MoE, pero no se especifica en la información proporcionada) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 4 bits (parte de mlx-community/gemma-4-26b-a4b-it-4bit); formato propietario turbo-fieldfare |
-| Idiomas soportados | francés (etiqueta `fr`); el modelo base es multilingüe, pero la model card solo declara francés |
+| Arquitectura | MoE derivada de Gemma 4 26B-A4B (transformador con mezcla de expertos) |
+| Parametros totales | 26.000 millones (heredados del modelo base) |
+| Parametros activos | 4.000 millones (heredados del modelo base) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4 bits (pesos de origen mlx-community); formato turbo-fieldfare |
+| Idiomas soportados | frances (etiqueta declarada); capacidades multilingues del base no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | turbo-fieldfare (`.gturbo`), tanto en directorio troceado como en archivo ZIP único |
+| Formato de pesos | turbo-fieldfare (.gturbo, archivos separados y ZIP unico) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del modelo base google/gemma-4-26B-A4B-it, un modelo instructivo de Google. La model card de esta redistribución no aporta detalles sobre la arquitectura interna (número de capas, dimensiones, mecanismo de atención, posible mezcla de expertos) ni sobre el proceso de entrenamiento original, por lo que estos datos deben consultarse en la documentación del modelo base.
+El modelo base, Gemma 4 26B-A4B-it, es un transformador con mezcla de expertos (MoE) de 26.000 millones de parametros totales y 4.000 millones activos por token, en su variante instruct. Este repositorio no ha sido reentrenado ni sometido a fine-tuning: la model card indica explicitamente que los pesos solo se han reorganizado al formato turbo-fieldfare para que quepan en un Mac de 8 GB.
 
-La única modificación documentada es la reorganización de los pesos al formato turbo-fieldfare, el motor que ejecuta la inferencia dentro de la aplicación Merge. Según el autor, los pesos no han sido reentrenados. El punto de partida es la versión cuantizada a 4 bits publicada por mlx-community, lo que implica que la precisión efectiva de los pesos es de 4 bits y que el proceso de cuantización original corresponde a la comunidad MLX, no a este repositorio. No se documentan fases de RLHF, DPO ni ajuste adicional en esta publicación.
+La unica transformacion tecnica documentada es la conversion desde la version de 4 bits de mlx-community (mlx-community/gemma-4-26b-a4b-it-4bit) al contenedor turbo-fieldfare que consume el motor de inferencia de Meliro. No se detallan en la informacion disponible los datos de entrenamiento del base, el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional, heredados del modelo instructivo de Google.
-- Generación de material de estudio: fichas, tarjetas de repaso y cuestionarios a partir de apuntes del usuario, que es el caso de uso declarado por la aplicación Merge.
-- Ejecución local completa: la inferencia se realiza en el dispositivo sin envío de datos a servidores externos.
-- Soporte multilingüe potencial heredado del modelo base; la model card solo declara francés.
-- Tool calling, function calling, modo thinking, visión o audio: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento conversacional, heredados del modelo instruct base.
+- Generacion de fichas de estudio, tarjetas y preguntas tipo test (QCM) a partir de apuntes del usuario, segun el caso de uso declarado por la app.
+- Ejecucion completamente local: no requiere conexion a Internet ni envia datos a servidores.
+- Inferencia optimizada para Apple Silicon mediante el motor turbo-fieldfare.
+- Capacidades de codigo, matematicas, vision, tool calling o modo thinking: no disponibles en la informacion proporcionada para este paquete.
+- Idiomas: etiqueta declarada frances; cobertura multilingue del base no especificada.
 
 ## Casos de uso
 
-- Repaso académico con apuntes propios: la aplicación Merge utiliza el modelo para transformar fichas y documentos del estudiante en tarjetas y cuestionarios, ejecutándose en local para no exponer el material a servicios en la nube.
-- Estudio en entornos con conectividad limitada: al funcionar íntegramente offline, el modelo permite generar material de repaso sin conexión a Internet.
-- Contextos con requisitos de privacidad: estudiantes o instituciones que no pueden subir apuntes a servicios externos pueden usar el modelo en su propio Mac, con la garantía de que ningún contenido sale del equipo.
-- Equipos con hardware modesto: el formato turbo-fieldfare está diseñado para que el modelo funcione en un Mac con 8 GB de memoria unificada, lo que amplía el acceso a equipos de gama de entrada.
-- Distribución automatizada de modelos: el manifiesto JSON con tamaños y hashes SHA-256 permite a la aplicación verificar la integridad de las actualizaciones, un patrón reutilizable en pipelines de distribución de modelos on-device.
-- Integración en aplicaciones de escritorio: desarrolladores que construyan herramientas educativas para macOS pueden estudiar el empaquetado (directorio troceado más ZIP de primera instalación) como referencia para distribuir modelos cuantizados.
+- Repaso academico con apuntes propios: la app Meliro usa el modelo para transformar documentos del usuario en fichas, tarjetas y cuestionarios, aprovechando que la inferencia es local y los materiales no salen del equipo.
+- Estudio en entornos sin conectividad: al ejecutarse en el propio Mac, permite generar material de repaso en aviones, aulas sin red o situaciones con politicas de privacidad estrictas.
+- Proteccion de datos sensibles: estudiantes que manejan apuntes medicos, juridicos o personales pueden procesarlos sin subirlos a servicios en la nube.
+- Distribucion como dependencia de aplicacion: desarrolladores que quieran empaquetar un modelo instruct de 26B-A4B en 4 bits dentro de una app de escritorio pueden reutilizar el esquema de manifiesto con hashes SHA-256 para actualizaciones verificables.
+- Actualizaciones incrementales: el formato de archivos separados (.gturbo) permite descargar solo los fragmentos modificados en cada version, reduciendo el ancho de banda frente a un unico blob de 28,6 GB.
+- Primer despliegue en equipos modestos: el ZIP unico simplifica la instalacion inicial en Macs de 8 GB de RAM, un umbral bajo para un modelo de 26.000 millones de parametros totales.
+- Base para experimentacion con motores alternativos: investigadores pueden inspeccionar el empaquetado turbo-fieldfare y compararlo con GGUF o MLX para estudiar costes de conversion y cuantizacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Al no haber reentrenamiento, el rendimiento esperado equivale al del modelo base google/gemma-4-26B-A4B-it en cuantizacion de 4 bits, pero no se aportan cifras concretas (MMLU, HumanEval, GSM8K u otras) en la documentacion facilitada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el autor indica que el modelo está preparado para funcionar en un Mac con 8 GB de memoria; no se especifica el consumo exacto.
-- GPU recomendadas: no disponible. El formato turbo-fieldfare está orientado a Mac con memoria unificada (Apple Silicon); no se documenta soporte para GPU NVIDIA o AMD.
-- Compatibilidad con GPU de consumo: no confirmada. El requisito declarado es un Mac de 8 GB, sin detallar el chip mínimo.
-- Opciones de despliegue: el motor propietario turbo-fieldfare integrado en la aplicación Merge. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- RAM: disenado para funcionar en un Mac con 8 GB de memoria unificada, segun la model card.
+- Plataforma: Apple Silicon exclusivamente, ya que el motor turbo-fieldfare y el formato .gturbo son propios de la app Meliro para macOS.
+- Almacenamiento: el repositorio ocupa 28,6 GB; el ZIP de instalacion inicial requiere espacio adicional temporal.
+- GPU dedicadas (A100, H100, RTX 4090): no soportadas por este paquete; el formato no es compatible con CUDA.
+- Opciones de despliegue: unicamente la app Meliro o el motor turbo-fieldfare; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Merge-ai-demo/merge-ia | 26B (según modelo base) | no disponible | turbo-fieldfare | Apache 2.0 | Hugging Face, uso vía app Merge |
-| google/gemma-4-26B-A4B-it | 26B | no disponible en esta ficha | safetensors (formato original) | según modelo base | Hugging Face |
-| mlx-community/gemma-4-26b-a4b-it-4bit | 26B | no disponible en esta ficha | MLX, 4 bits | según modelo base | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue |
+|---|---|---|---|---|
+| Merge-ai-demo/merge-ia | 26B totales / 4B activos | no disponible | Apache 2.0 | turbo-fieldfare, solo macOS |
+| google/gemma-4-26B-A4B-it | 26B totales / 4B activos | no disponible | Gemma (terminos de Google) | safetensors, ecosistema amplio |
+| mlx-community/gemma-4-26b-a4b-it-4bit | 26B totales / 4B activos | no disponible | segun modelo base | MLX 4 bits, Apple Silicon |
 
-La comparativa se limita a las variantes del mismo modelo base, ya que la información proporcionada no incluye datos de rendimiento que permitan contrastarlo con alternativas de otros desarrolladores. No disponible para modelos comparables de otros fabricantes.
+La diferencia practica frente a las alternativas es el empaquetado: merge-ia anade un manifiesto verificable y un motor propio, a costa de perder portabilidad fuera de macOS.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: los pesos no han sido reentrenados; cualquier limitación del modelo base google/gemma-4-26B-A4B-it se hereda íntegramente.
-- La cuantización a 4 bits puede degradar la calidad respecto a los pesos en precisión completa; no se documenta la magnitud de esa pérdida.
-- La model card solo declara francés; el rendimiento en castellano u otros idiomas no está verificado en esta publicación.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente relevante en contenido educativo donde los errores pueden propagarse al material de estudio.
-- Formato propietario: los pesos en turbo-fieldfare no son directamente utilizables con herramientas estándar (vLLM, llama.cpp, transformers) sin conversión, y no se documenta un script de conversión.
-- Dependencia de la aplicación Merge: el autor indica que la app instala y actualiza el modelo automáticamente; el uso fuera de ella requiere ingeniería inversa del formato.
-- Licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base de Google, que pueden incluir términos adicionales de uso aceptable.
-- Repositorio con cero descargas y cero likes en el momento de la consulta; sin validación comunitaria independiente.
-- El tamaño del repositorio (28,6 GB) incluye tanto el directorio troceado como el ZIP de primera instalación, lo que duplica el almacenamiento necesario.
+- No es un modelo afinado: no debe esperarse ninguna mejora de calidad respecto al base; la unica diferencia es el formato y la cuantizacion a 4 bits.
+- La cuantizacion a 4 bits puede degradar la precision en tareas de razonamiento matematico o generacion de codigo frente a los pesos completos.
+- Dependencia total del motor turbo-fieldfare y de la app Meliro: los pesos no son utilizables con herramientas estandar como llama.cpp, vLLM u Ollama.
+- Plataforma limitada a macOS sobre Apple Silicon; sin soporte documentado para GPU NVIDIA o AMD.
+- Idioma declarado: frances. El rendimiento en castellano no esta verificado en la informacion disponible.
+- Riesgo de alucinacion inherente al modelo base, especialmente en la generacion de contenido educativo que el usuario podria tomar como correcto sin verificacion.
+- Sesgos: no documentados para este paquete; heredados del base Gemma.
+- Licencia Apache 2.0 declarada, pero conviene verificar los terminos del modelo base de Google antes de un uso comercial, ya que la model card no detalla posibles restricciones adicionales.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion externa de la comunidad.
+- Los resultados de la busqueda web sobre "merge" corresponden a herramientas de fusion de PDF y no guardan relacion con este modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Merge-ai-demo/merge-ia
+- Repositorio Hugging Face: https://huggingface.co/Merge-ai-demo/merge-ia
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Versión 4 bits de MLX: https://huggingface.co/mlx-community/gemma-4-26b-a4b-it-4bit
-- Repositorio de la aplicación: https://github.com/Merge-ai-demo/merge
-- Perfil del autor en GitHub: https://github.com/Merge-ai-demo
+- Version 4 bits de origen: https://huggingface.co/mlx-community/gemma-4-26b-a4b-it-4bit
+- Repositorio de la aplicacion Meliro: https://github.com/Merge-ai-demo/merge

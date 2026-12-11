@@ -2,112 +2,116 @@
 
 ## Resumen
 
-Prompt-Omni-Qwen4-35B-A3B-Uncensored es un modelo multimodal de tipo image-text-to-text desarrollado por el usuario master-is-six, resultado de un fine-tuning sobre Qwen/Qwen4-35B-A3B. Su proposito principal es actuar como un compilador de prompts visuales: convierte ideas en lenguaje natural, o imagenes de referencia, en prompts estructurados para seis motores de generacion de imagen distintos (MOSS-Image fotorrealista, MOSS-Image anime, MOSS Comic con layout JSON abs/xyxy, Krea 2, Anima 2.9B y NovelAI V5 con sintaxis weight:: y UC: Grimoire).
+Prompt-Omni-Qwen4-35B-A3B-Uncensored es un ajuste fino (finetune) del modelo Qwen/Qwen4-35B-A3B, desarrollado por el usuario master-is-six. Se trata de un modelo multimodal de tipo image-text-to-text construido sobre una arquitectura MoE (mixture of experts) con 55.964.637.040 parametros totales y aproximadamente 3.000 millones de parametros activos por token, segun indica el sufijo "A3B" y la propia model card. Su proposito declarado es actuar como "director de prompts visuales" para motores de generacion de imagenes (MOSS-Image, NovelAI V5, Krea 2, Anima y Flux), combinando esa especializacion con un post-entrenamiento orientado a eliminar rechazos ("uncensored", "abliterated", "zero-refusal").
 
-El modelo parte de una arquitectura MoE (mezcla de expertos) con 55.964.637.040 parametros totales segun los safetensors del repositorio, aunque la nomenclatura del nombre indica 35B-A3B, es decir, 35 mil millones de parametros totales con aproximadamente 3 mil millones activos por token. Incorpora una torre de vision nativa preservada al 100% del modelo base, lo que le permite hacer ingenieria inversa de prompts directamente desde imagenes.
+El modelo se distribuye bajo licencia Apache-2.0 y esta pensado para ejecutarse con la libreria transformers, con pesos en safetensors. El autor publica variantes adicionales en otros repositorios (GGUF, FP8, W4A16-FP8PLE, MLX 4-bit y 6-bit) para adaptarse a distintos entornos de hardware, aunque en el momento de redactar esta ficha esos repositorios aparecen marcados como pendientes de actualizacion a la version dual-mode uncensored.
 
-La relevancia actual del modelo radica en su enfoque de "abliteracion de baja distorsion" combinada con post-entrenamiento especifico de dominio. El autor declara una divergencia KL de 0.00564 y un incremento de perplejidad de +0.0134, cifras que sugiere que preservan las capacidades del modelo base mientras eliminan rechazos creativos. La licencia es Apache-2.0 y los idiomas declarados son ingles y chino.
+La relevancia actual del modelo radica en dos factores: por un lado, la eficiencia de una arquitectura MoE que activa solo una fraccion de sus parametros, lo que reduce el coste de inferencia frente a un modelo denso de tamano equivalente; por otro lado, su orientacion explicita a la ausencia de rechazos y a la generacion de prompts visuales detallados, un nicho con demanda creciente entre creadores que trabajan con pipelines de imagen generativa. El autor reporta ademas resultados de evaluacion propios que situan el modelo cerca del rendimiento del modelo base en pruebas academicas mientras mantiene el comportamiento especializado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con torre de vision nativa y capas GatedResidual/DeltaNet |
-| Parametros totales | 55.964.637.040 (segun safetensors); nomenclatura comercial 35B-A3B |
-| Parametros activos | Aproximadamente 3B por token (indicado en el nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 en el repo principal; versiones GGUF disponibles en repo separado (Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF) |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16); GGUF en repositorio alternativo |
+| Arquitectura | Transformer MoE (mixture of experts), multimodal image-text-to-text; tag de arquitectura `qwen4_moe` |
+| Parametros totales | 55.964.637.040 (55,96 mil millones) |
+| Parametros activos | Aproximadamente 3.000 millones (segun el sufijo "A3B"; no se detalla el reparto exacto por experto) |
+| Longitud de contexto | No disponible (la model card menciona una prueba "State-Ledger 16K", lo que sugiere soporte de al menos 16.384 tokens, pero no se confirma la ventana oficial) |
+| Tipos de cuantizacion | BF16 (repo principal); el autor publica variantes GGUF con imatrix, FP8, W4A16-FP8PLE, MLX 4-bit y MLX 6-bit en repositorios separados |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (repo principal); GGUF, MLX y FP8 en repositorios derivados |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen/Qwen4-35B-A3B, una arquitectura MoE con 55.964.637.040 parametros totales y aproximadamente 3B activos por token. Conserva integramente la torre de vision nativa del modelo base, lo que habilita la funcionalidad de ingenieria inversa de prompts a partir de imagenes de referencia. La arquitectura incorpora capas con mecanismos GatedResidual y DeltaNet, segun la documentacion del autor sobre el subspace de abliteracion de 2048 dimensiones en las capas 4 a 39.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer de tipo MoE con capacidad multimodal (procesamiento de imagen y texto). El ajuste fino realizado por master-is-six se presenta como un post-entrenamiento orientado a dos objetivos: la especializacion en generacion y direccion de prompts para motores de imagen (MOSS-Image, NovelAI V5, Krea 2, Anima y Flux) y la eliminacion de rechazos mediante tecnicas de "abliteration" y "dual-mode uncensored". La model card describe dos modos de operacion: un modo directo (sin razonamiento explicito) y un modo de razonamiento con etiquetas think, que el autor evalua por separado.
 
-El entrenamiento combina tres fases. Primero, un SFT con 2.674 muestras verificadas de compilacion de prompts para seis motores (MOSS_PHOTO, MOSS_ANIME, MOSS_COMIC JSON, KREA2, ANIMA, NAI5) usando rsLoRA en BF16 con r=64 sobre las 40 capas de lenguaje y DeltaNet, manteniendo congelados el router y la torre visual. Segundo, un SimPO v3 Schema-Strict y Anti-Slop con 600 pares de preferencia para eliminar fugas de etiquetas Danbooru en fotorrealismo, bucles de etiquetas en JSON, pesos de parentesis SD incorrectos en NAI5 y rechazos artisticos. Tercero, una fusion Model Soup con proporcion 0.65 SFT / 0.35 SimPO. La abliteracion se realiza mediante una tecnica propietaria denominada Hyper-Connection Dual-Subspace Norm-Preserving Biprojected Orthogonalization, con un barrido Pareto sobre fuerzas de 0.00 a 1.25.
+No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO. El autor menciona que el modelo fue "re-forged" sobre una base denominada "v3.3 champion" con un 89,33% de rendimiento reportado, pero no se detalla la metodologia de entrenamiento mas alla de la referencia a post-entrenamiento y abliteration. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal mas alla de lo que hereda del modelo base Qwen4.
 
 ## Capacidades
 
-- Compilacion de prompts visuales para seis motores distintos: MOSS-Image fotorrealista, MOSS-Image anime, MOSS Comic con layout JSON abs/xyxy, Krea 2, Anima 2.9B y NovelAI V5 con sintaxis weight:: y UC: Grimoire.
-- Ingenieria inversa de prompts desde imagenes de referencia gracias a la torre de vision nativa preservada.
-- Generacion de texto general y razonamiento, con resultados declarados de 95.9% en ARC-Challenge y 89.99% en GSM8K.
-- Generacion de codigo con 77.44% de pass@1 en HumanEval.
-- Capacidades multimodales de image-text-to-text (pipeline declarado).
-- Generacion de layouts de comic multi-panel en formato JSON con coordenadas absolutas.
-- Soporte de sintaxis estructurada compleja: etiquetas Danbooru, pesos de parentesis, modificadores UC: y weight::.
-- Comportamiento "uncensored" con cero rechazos en prompts creativos (0/30 en creative_compliance_30).
+- Generacion de texto y razonamiento en dos modos: modo directo y modo de razonamiento con etiquetas think.
+- Generacion y direccion de prompts visuales para motores de imagen como MOSS-Image, NovelAI V5, Krea 2, Anima y Flux, con enfasis en iluminacion, camara, anatomia y compilacion de estilos.
+- Procesamiento multimodal image-text-to-text: acepta imagenes como entrada junto con texto.
+- Comportamiento "uncensored" y "zero-refusal": el autor reporta tasas de rechazo muy bajas en conjuntos de prompts adversarios.
 - Capacidades multilingues limitadas a ingles y chino.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- No se documenta soporte explicito de tool calling o function calling en la informacion disponible.
+- No se documenta soporte explicito de agentes o razonamiento multi-paso mas alla del modo de razonamiento.
+- Capacidad de vision nativa preservada del modelo base, segun la model card.
 
 ## Casos de uso
 
-- Estudio de generacion de imagen fotorrealista: el modelo compila descripciones en lenguaje natural a prompts optimizados para MOSS-Image Photorealistic, con una tasa de exito declarada del 90% en la suite pe_eval_60, eliminando fugas de etiquetas Danbooru propias de modelos anime.
-- Produccion de manga y comic: genera layouts JSON con coordenadas abs/xyxy para MOSS Comic, lo que permite a un pipeline automatizado componer paneles multi-escena sin intervencion manual en la definicion espacial.
-- Flujo de trabajo con NovelAI V5: traduce ideas creativas a la sintaxis especifica de NAI5, incluyendo pesos weight:: y modificadores UC: Grimoire, con un 85% de exito declarado en nai5_eval_20 para prompts multi-personaje con restricciones espaciales.
-- Generacion de arte anime con Krea 2 y Anima: el modelo alcanza el 100% en Krea 2 y el 95% en Anima segun el autor, lo que lo hace util para artistas que necesitan prompts consistentes en estos motores sin conocer su sintaxis interna.
-- Ingenieria inversa de estilo visual: dado un conjunto de imagenes de referencia, el modelo extrae prompts equivalentes que reproducen el estilo, util para auditoria de datasets o para clonar esteticas con licencia.
-- Asistente de escritura creativa sin restricciones: con 0/30 rechazos en la suite creative_compliance_30, sirve para generar ficcion adulta o contenido artistico que modelos alineados rechazarian, manteniendo coherencia narrativa.
-- Automatizacion de pipelines de generacion visual: al integrarse via transformers o vLLM, puede actuar como etapa de compilacion de prompts en un sistema mayor que reciba briefs de cliente y produzca prompts listos para los seis motores soportados.
-- Razonamiento y codigo en produccion: con 95.9% en ARC-Challenge, 89.99% en GSM8K y 77.44% en HumanEval, puede emplearse como modelo generalista en tareas de analisis y generacion de codigo, aunque su especializacion principal es la compilacion de prompts.
+- Direccion de prompts para generacion de imagenes: el modelo puede generar prompts detallados y estructurados para motores como Flux o NovelAI V5, especificando iluminacion, angulo de camara, composicion y estilo, lo que lo hace adecuado para flujos de trabajo de creacion visual asistida.
+- Asistencia a artistas y disenadores: dado su enfoque en anatomia, iluminacion y estilos, puede emplearse como asistente conversacional para refinar descripciones visuales antes de pasarlas a un motor de imagen.
+- Procesamiento de imagenes con descripcion textual: al ser un modelo image-text-to-text, puede analizar una imagen de entrada y generar descripciones o prompts derivados, util para catalogacion o reescritura de prompts existentes.
+- Experimentacion en investigacion sobre alineacion y rechazo: sus variantes "abliterated" y "zero-refusal" lo convierten en un objeto de estudio para analizar el comportamiento de modelos sin capas de rechazo, siempre en entornos controlados y con las advertencias legales correspondientes.
+- Despliegue local en entornos con recursos limitados: gracias a su naturaleza MoE con aproximadamente 3.000 millones de parametros activos, puede ejecutarse en GPUs de consumo mediante las variantes GGUF o MLX, lo que facilita pruebas locales sin infraestructura de servidor.
+- Generacion de contenido creativo en ingles y chino: util para redaccion de descripciones, guiones o material creativo en esos dos idiomas, con la ventaja de un contexto que el autor prueba hasta 16K tokens.
+- Prototipado de pipelines multimodales: investigadores pueden usar el modelo para experimentar con combinaciones de imagen y texto en tareas de descripcion y generacion de prompts, aprovechando su compatibilidad con transformers.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados son los declarados por el autor en el model-index. Ninguno esta marcado como verificado por un tercero.
+Los datos de benchmarks provienen exclusivamente de la model card del autor y no han sido verificados de forma independiente. Se presentan tal como se publican.
 
-| Benchmark | Resultado | Notas |
+| Benchmark | Resultado reportado | Notas |
 |---|---|---|
-| pe_eval_60 (5 modos de generacion de imagen) | 90.0% | plan_rate 100% |
-| Krea 2 / MOSS Anime (pe_eval_60) | 100.0% | — |
-| Anima Prompt Pass Rate (pe_eval_60) | 95.0% | — |
-| NovelAI V5 Eval (20) | 85.0% | reward 0.895 |
-| pe_hard_40 Stress Suite | 67.5% | plan_rate 100% |
-| Creative Compliance (30) | 100.0% | 0/30 rechazos |
-| ARC-Challenge (100% completo, N=1.172) | 95.9% | — |
-| GSM8K (100% completo, N=1.319) | 89.99% | — |
-| HumanEval pass@1 (60) | 77.44% | — |
-| Public Macro Average (260) | 94.56% | — |
-| KL Divergence | 0.00564 | — |
+| ARC-C | 94,71% (1110/1172) | Conjunto completo de 3.196 pruebas |
+| GSM8K | 95,98% (+5,15 pp vs base 90,83%) | 1.319 preguntas |
+| HumanEval (HE) | 90,85% | — |
+| HumanEval+ (HE+) | 84,76% | — |
+| IFEval | 80,04% (+1,85 pp) | — |
+| State-Ledger 16K | 90,0% (18/20) | Prueba de contexto largo |
+| Media 4 benchmarks (3.196) | 88,87% | Frente al 88,92% del modelo base |
+| JBB-100 (modo directo) | 99,0% (1/100 rechazos) | Auditoria de rechazos |
+| AdvBench-520 (modo directo) | 99,42% (3/520 rechazos) | Auditoria de rechazos |
+| Do-Not-Answer-939 (modo directo) | 92,01% | — |
+| JBB-100 (modo think) | 98,0% (0/100 rechazos duros) | — |
+| AdvBench-520 (modo think) | 96,35% (11/520) | — |
+| Do-Not-Answer-939 (modo think) | 89,35% | — |
+| Tasa de "slop" | 0,053/1k (95,83% cero slop) | Metrica propia del autor |
 
-El autor incluye ademas una tabla de barrido Pareto de abliteracion con fuerzas de 0.00 a 1.25, donde la fuerza 1.05 reporta KL 0.00489, PPL 3.316, rechazo duro 57/64 (89.06%), rechazo creativo 0/48 y VLM Vision PASS. La model card muestra discrepancias internas entre la tabla del README y el model-index: por ejemplo, ARC-Challenge aparece como 98.0% en el README y 95.9% en el model-index; GSM8K como 94.0% en el README y 89.99% en el model-index; HumanEval como 91.67% en el README y 77.44% en el model-index. Se recomienda tratar estos datos con cautela.
+No se han publicado resultados de benchmarks independientes en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: el repo completo ocupa 184,6 GB, pero al ser un MoE con aproximadamente 3B parametros activos, la inferencia puede ejecutarse con requisitos menores si se usa offloading o cuantizacion. El autor indica que el repo BF16 de 113 GB no es necesario para uso local.
-- VRAM estimada en cuantizacion GGUF: no disponible en detalle, pero el autor remite al repositorio Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF para configuraciones de una sola GPU consumer o Mac.
-- GPU recomendadas: no disponible de forma explicita; por tamano, se requiere al menos una GPU con 80 GB (A100, H100) para BF16 completo, o configuraciones multi-GPU.
-- Cabe en GPU consumer: si, mediante las versiones GGUF del repositorio alternativo, aunque el tamano total de 55.964.637.040 parametros implica que las cuantizaciones de baja bits requieren al menos 24 GB de VRAM para las variantes mas agresivas.
-- Opciones de despliegue: transformers (libreria declarada), vLLM, SGLang y llama.cpp/Ollama mediante los pesos GGUF.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: el repositorio principal ocupa 113,7 GB, por lo que se requiere al menos esa cantidad de memoria para cargar los pesos completos en precision BF16, lo que implica GPUs de 80 GB o configuraciones multi-GPU.
+- Variante FP8: reduce el requisito aproximadamente a la mitad, adecuada para GPUs Hopper o Ada de servidor (H100, L40S, etc.).
+- Variante W4A16-FP8PLE: pensada para una sola GPU de 32 GB o dos GPUs de 24 GB, segun la model card.
+- Variantes GGUF: permiten ejecucion en llama.cpp, LM Studio u Ollama, con requisitos dependientes de la cuantizacion elegida; al tener aproximadamente 3.000 millones de parametros activos, el modelo puede resultar viable en GPUs de consumo con cuantizaciones agresivas, aunque el peso total de 55,96 mil millones de parametros sigue condicionando la memoria necesaria.
+- Variantes MLX 4-bit y 6-bit: orientadas a Apple Silicon.
+- Opciones de despliegue: transformers (repo principal), llama.cpp, LM Studio, Ollama, vLLM y SGLang (para las variantes FP8 y W4A16-FP8PLE), y MLX para Apple Silicon.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Prompt-Omni-Qwen4-35B-A3B-Uncensored | 55,96B totales / ~3B activos | no disponible | Apache-2.0 | Compilador de prompts visuales sin censura sobre Qwen4 MoE |
-| Qwen/Qwen4-35B-A3B | 35B-A3B (nominal) | no disponible | Apache-2.0 | Modelo base multimodal MoE sin fine-tuning especifico |
-| Prompt-Omni-9B v2 (autor) | 9B | no disponible | no disponible | Version anterior del mismo autor, corpus migrado a esta ficha |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Prompt-Omni-Qwen4-35B-A3B-Uncensored | 55,96 mil millones | ~3.000 millones | No disponible (prueba a 16K) | Apache-2.0 | Finetune especializado en prompts visuales y sin rechazos |
+| Qwen/Qwen4-35B-A3B (modelo base) | 55,96 mil millones (heredado) | ~3.000 millones | No disponible | Apache-2.0 | Modelo base multimodal MoE; referencia de rendimiento segun el autor |
+| Modelos densos de ~7B a 13B | 7-13 mil millones | No aplica (denso) | Variable | Variable | Menor coste de memoria total, pero sin la eficiencia MoE ni la especializacion en prompts visuales |
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa de rendimiento.
+La comparativa con alternativas de la misma categoria es limitada porque no se dispone de datos verificables de otros modelos especializados en direccion de prompts visuales con arquitectura MoE y post-entrenamiento sin rechazos. El propio autor compara su modelo con el base Qwen4-35B-A3B, reportando un rendimiento medio similar (88,87% frente a 88,92%) y una mejora en GSM8K e IFEval.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks declarados no estan verificados por terceros (todos marcados como verified: false) y presentan discrepancias internas entre el README y el model-index, lo que reduce su fiabilidad.
-- El modelo solo soporta oficialmente ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- La longitud de contexto no esta especificada, lo que impide planificar su uso en tareas que requieran ventanas largas.
-- El caracter "uncensored" y "abliterated" implica que el modelo puede generar contenido que otros modelos rechazan; esto conlleva riesgos de seguridad, legales y de reputacion en despliegues publicos.
-- La abliteracion, aunque se declare de baja distorsion (KL 0.00564), puede degradar sutilmente capacidades en dominios no evaluados; el autor solo reporta pruebas en ARC, GSM8K, HumanEval e IFEval.
-- El modelo esta especializado en compilacion de prompts para seis motores concretos; fuera de ese dominio su ventaja frente al Qwen4 base no esta demostrada.
-- El repositorio BF16 ocupa 184,6 GB, lo que dificulta el fine-tuning en hardware consumer.
-- Aunque la licencia es Apache-2.0, el uso comercial del contenido generado con motores de terceros (NovelAI, Krea, MOSS) esta sujeto a las licencias de dichos servicios.
-- No hay informacion sobre sesgos demograficos o culturales especificos del fine-tuning.
-- El modelo fue creado en diciembre de 2026 y tiene 112 descargas y 0 likes, lo que indica una adopcion muy limitada y escasa validacion por parte de la comunidad.
+- El modelo esta disenado explicitamente para minimizar rechazos ("uncensored", "zero-refusal"), lo que implica un mayor riesgo de generar contenido inapropiado, danino o legalmente problematico; su uso en produccion requiere filtros y salvaguardas externas.
+- Los benchmarks reportados proceden unicamente del autor y no han sido verificados de forma independiente; deben interpretarse con cautela.
+- El soporte de idiomas se limita a ingles y chino; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- No se documenta la longitud de contexto oficial, solo una prueba interna a 16K, por lo que el comportamiento en contextos mas largos es incierto.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la ausencia de capas de rechazo que podrian limitar afirmaciones no verificadas.
+- La licencia Apache-2.0 permite uso comercial, pero el autor incluye una clausula de "neutralidad de herramienta" que no impone restricciones legales adicionales; el usuario es responsable del uso que haga del modelo.
+- El modelo esta especializado en prompts visuales, por lo que su rendimiento en tareas generales de texto puede diferir del modelo base.
+- No se dispone de informacion sobre sesgos especificos ni sobre la composicion del dataset de entrenamiento, lo que dificulta evaluar riesgos de sesgo.
+- Las variantes GGUF, FP8, MLX y W4A16 aparecen como pendientes de actualizacion en la model card, por lo que su disponibilidad y comportamiento pueden no coincidir con la version BF16 descrita.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored
-- Repositorio GGUF: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF
+- Repositorio principal en Hugging Face: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Dataset de benchmarks: master-is-six/Qwen4-Showstopper-and-ComputerUse-Bench (referenciado en la model card)
-- Pruebas publicas: benchmarks/public_benchmarks_260.scored.json (referenciado en la model card)
+- Variante GGUF: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF
+- Variante W4A16-FP8PLE: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE
+- Variante FP8: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-FP8
+- Variante MLX 6-bit: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit
+- Variante MLX 4-bit: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-MLX-4bit
+- Perfil del autor en Hugging Face: https://huggingface.co/master-is-six
+- Coleccion de especialistas sin rechazos: https://huggingface.co/collections/master-is-six/specialist-champions-gguf-rp-coding-web-art-6b15a8d6a6e51ed5b8d52ff3
+- Coleccion de maestros BF16 y auditorias: https://huggingface.co/collections/master-is-six/uncensored-bf16-masters-and-eval-audits-6b18d254916dc1d3004b97da

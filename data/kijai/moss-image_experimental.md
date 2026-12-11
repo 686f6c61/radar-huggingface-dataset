@@ -2,76 +2,77 @@
 
 ## Resumen
 
-Kijai/MOSS-image_experimental es un repositorio de pesos experimentales alojado en Hugging Face por el usuario Kijai, conocido en la comunidad por su trabajo en nodos y utilidades para ComfyUI. El repositorio, de 4,6 GB, contiene modelos relacionados con "MOSS-image", segun la propia model card, e incluye tanto un ajuste fino completo (full SFT) como adaptadores LoRA derivados del mismo.
+MOSS-image_experimental es un repositorio de experimentación publicado por Kijai que recoge modelos derivados del modelo de imagen MOSS-Image, en concreto variantes LoRA y diferencias de pesos orientadas a corregir artefactos visuales del ajuste supervisado (SFT) original. El autor documenta que el modelo SFT completo produce un banding vertical claro y un aspecto sobreexpuesto característico, y propone mitigaciones mediante la aplicación de bloques posteriores con fuerza negativa o mediante LoRA de rango reducido.
 
-La model card describe problemas de calidad visual en el modelo SFT (bandas verticales y un aspecto "overblown") y propone dos soluciones: aplicar los bloques posteriores con fuerza negativa o emplear el diff entre el modelo base y el SFT completo como LoRA. El autor advierte que los rangos LoRA de 512 no capturan por completo el entrenamiento SFT, por lo que se trata de un recurso en fase exploratoria y no de un modelo listo para produccion.
+El repositorio no es un modelo base entrenado desde cero, sino una colección de artefactos experimentales: un LoRA SFT de 4 pasos reducido de rango y guardado en bf16, además de la posibilidad de usar el modelo base con la diferencia del SFT completo como LoRA. El tamaño del repositorio es de 4,9 GB, lo que sugiere pesos en precisión bf16 o fp16 de un modelo de imagen de escala media.
 
-No se dispone de informacion sobre la arquitectura subyacente, el numero de parametros, la licencia, los idiomas soportados ni el pipeline de Hugging Face. El repositorio no registra descargas y cuenta con 2 "likes" en el momento de la consulta.
+La relevancia es acotada y práctica: sirve a quienes ya trabajan con MOSS-Image y necesitan corregir los defectos de generación del checkpoint SFT sin reentrenar. No se dispone de información sobre licencia, idiomas ni pipeline, por lo que su uso en producción requiere verificación previa por parte del integrador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (modelo de generación de imagen; detalles no publicados en la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica / no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | bf16 en los artefactos publicados; no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio ocupa 4,6 GB) |
+| Formato de pesos | safetensors (LoRA y diferencias de pesos) |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la arquitectura del modelo. El nombre "MOSS-image" y las referencias a bloques, fuerza negativa y LoRA apuntan a un modelo generativo de imagenes, probablemente basado en difusion, pero este extremo no se confirma en la informacion disponible. Tampoco se detallan el numero de parametros, la resolucion nativa, el VAE asociado ni el text encoder utilizado.
+La model card no describe la arquitectura interna del modelo subyacente. Por el nombre y el tipo de artefactos (LoRA, diferencias de pesos, corrección de banding vertical) se trata de un modelo de difusión para generación de imágenes, pero no se aportan detalles sobre el backbone, el número de parámetros ni el tipo de autoencoder o scheduler empleado.
 
-En cuanto al entrenamiento, la unica informacion aportada es que existe un ajuste fino completo (full SFT) y que se han generado adaptadores LoRA con rango 512 a partir del diff entre el modelo base y el SFT. El autor indica que este rango no es suficiente para reproducir fielmente el comportamiento del SFT completo. No se indican volumen de datos, composicion del dataset, ni si hubo tecnicas de alineacion como RLHF o DPO.
+En cuanto al entrenamiento, el autor indica que existe un modelo SFT completo y que el LoRA publicado (`moss_image_sft_4_steps_lora_v2_600_avg_rank_72_bf16.safetensors`) es una reducción de rango (de 0,99) del LoRA original de 4 pasos, guardado en bf16, con origen en el repositorio `akhaliq/MOSS-Image-SFT-4-steps` (ruta `euler-update-600/checkpoint-update-600/lora.safetensors`). El autor advierte que los rangos reducidos no capturan por completo el entrenamiento SFT y que, como alternativa, puede usarse el modelo base con la diferencia del SFT completo aplicada como LoRA. No se documentan número de tokens, composición del dataset ni etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de pesos experimentales, segun la naturaleza inferida del repositorio.
-- Aplicacion de LoRA para modular el estilo o corregir artefactos del modelo SFT.
-- Uso de fuerza negativa en bloques concretos para mitigar bandas verticales y el aspecto sobreexpuesto del SFT.
-- Integracion como diff de pesos (base a SFT) en flujos de trabajo de difusion.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingue.
+- Generación de imágenes a partir de prompts, heredada del modelo MOSS-Image subyacente.
+- Aplicación de LoRA de ajuste SFT para modificar el estilo de salida.
+- Corrección de artefactos: el autor documenta que aplicar los bloques posteriores con fuerza negativa reduce el banding vertical y el aspecto sobreexpuesto del SFT.
+- Composición de pesos: posibilidad de usar el modelo base con la diferencia del SFT completo como LoRA.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada ni audio.
+- No se documentan capacidades multilingües específicas.
 
 ## Casos de uso
 
-- Experimentacion con ajuste fino de modelos de imagen: el repositorio permite comparar el comportamiento del modelo base frente al SFT completo y frente a los LoRA derivados, util para estudiar como se degrada la fidelidad al reducir el rango.
-- Correccion de artefactos en generacion de imagenes: aplicar los bloques finales con fuerza negativa permite reducir bandas verticales y el aspecto sobreexpuesto, un caso practico para pipelines de post-procesado.
-- Investigacion sobre LoRA de rango alto: los adaptadores de rango 512 sirven como material de estudio para medir cuanta informacion de un SFT se puede comprimir en un adaptador.
-- Pruebas de integracion en ComfyUI: dado el perfil del autor, el repositorio encaja en flujos de trabajo de nodos personalizados para difusion.
-- Comparativas de fidelidad base vs SFT: util para equipos que evaluan si merece la pena distribuir el SFT completo o solo el diff como LoRA.
-- Docencia y divulgacion: sirve como ejemplo practico de los limites del rango en LoRA y de la aparicion de artefactos en ajustes finos agresivos.
+- Corrección de artefactos en pipelines de generación de imagen: cargar el LoRA SFT con fuerza negativa en los bloques finales para eliminar el banding vertical en lotes de imágenes generadas.
+- Experimentación con intensidades de LoRA: el repositorio permite probar el LoRA de rango 72 a distintas escalas (por ejemplo, -0,5) para ajustar el equilibrio entre estilo SFT y limpieza de la salida.
+- Comparación de estrategias de ajuste: usar el modelo base con la diferencia SFT como LoRA frente al LoRA de rango reducido para evaluar qué enfoque preserva mejor el entrenamiento original.
+- Investigación sobre artefactos de difusión: el banding vertical documentado es un caso de estudio útil para analizar cómo los bloques tardíos afectan a la coherencia espacial de la imagen.
+- Prototipado rápido en entornos con GPU de consumo: al publicarse en bf16 y como LoRA, puede cargarse sobre el modelo base sin necesidad de reentrenar.
+- Integración en flujos de ComfyUI o Diffusers: Kijai es conocido por sus nodos y utilidades para ComfyUI, por lo que estos artefactos encajan en flujos de trabajo de nodos personalizados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye capturas de imagen comparativas entre el SFT completo y el LoRA de rango 512 aplicado con fuerza -0,5, sin metricas cuantitativas (FID, CLIP score, etc.).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 4,6 GB, por lo que los pesos en precision de entrenamiento caben en GPUs de consumo con al menos 8 GB de VRAM, siempre que la arquitectura lo permita.
-- No se especifican GPUs recomendadas por el autor.
-- No hay datos de latencia ni throughput.
-- Opciones de despliegue: no disponibles; al tratarse de pesos experimentales sin pipeline declarado, se desconoce si son compatibles con vLLM, llama.cpp, Ollama, TGI o con runners de difusion como ComfyUI o diffusers.
-- Cualquier estimacion de VRAM para inferencia depende de la arquitectura, que no se ha hecho publica.
+- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 4,9 GB, lo que da una cota inferior orientativa para cargar los pesos, pero el modelo base completo requiere memoria adicional no documentada.
+- GPU recomendadas: no disponibles. Al tratarse de un modelo de difusión de escala media, es plausible que funcione en GPU de consumo con VRAM suficiente, pero no hay confirmación en la información proporcionada.
+- ¿Cabe en GPU de consumo? No confirmado.
+- Opciones de despliegue: no documentadas; por el formato safetensors y el ecosistema del autor, es compatible con flujos basados en Diffusers y ComfyUI, aunque no se indica explícitamente.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica la familia de modelos a la que pertenece MOSS-image ni ofrece parametros, contexto o licencia que permitan establecer una comparacion rigurosa con alternativas de la misma categoria.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- El propio autor califica el repositorio como experimental.
-- El modelo SFT produce bandas verticales y un aspecto sobreexpuesto que requieren correccion manual.
-- Los LoRA de rango 512 no reproducen completamente el comportamiento del SFT completo, segun el autor.
-- La licencia no esta declarada, por lo que se desconoce si se permite uso comercial.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion (en caso de que el modelo genere texto, cosa no confirmada).
-- El repositorio no registra descargas, lo que sugiere que no ha sido validado por la comunidad.
-- La fecha de creacion y actualizacion indicada (2026) resulta anomala y conviene verificarla antes de citar el repositorio.
-- No existe model card estructurada con pipeline, idiomas ni ejemplos de uso reproducibles.
+- El modelo SFT completo produce banding vertical y un aspecto sobreexpuesto; el propio autor lo califica como artefacto a corregir.
+- Los LoRA de rango reducido no capturan completamente el entrenamiento SFT, según advierte el autor.
+- Licencia no disponible: no puede asumirse uso comercial sin verificar la licencia del modelo base MOSS-Image y de los artefactos derivados.
+- Idiomas no disponibles: no se documenta el soporte multilingüe de los prompts.
+- Repositorio experimental: sin pipeline declarado, sin descargas y con documentación mínima; no apto para producción sin validación propia.
+- Riesgo de alucinación visual y de artefactos no documentados más allá del banding descrito.
+- Dependencia del modelo base: estos pesos no son autónomos y requieren el checkpoint MOSS-Image correspondiente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Kijai/MOSS-image_experimental
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Repositorio Hugging Face: https://huggingface.co/Kijai/MOSS-image_experimental
+- Origen del LoRA SFT de 4 pasos: https://huggingface.co/akhaliq/MOSS-Image-SFT-4-steps/blob/main/euler-update-600/checkpoint-update-600/lora.safetensors
+- Perfil del autor en Hugging Face: https://huggingface.co/Kijai

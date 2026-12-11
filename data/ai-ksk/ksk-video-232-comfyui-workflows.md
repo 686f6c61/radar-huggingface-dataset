@@ -2,87 +2,83 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-232-comfyui-workflows` no es un modelo de pesos en sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI orientados a la reparacion de video con LTX 2.3. El autor, AI-KSK, publica un unico grafo de 66 nodos que implementa una tecnica de "repintado en lugar de tapado" (repaint instead of cover) para eliminar texto contaminante generado por el propio modelo de video, condicionando la regeneracion a un fotograma de referencia limpio.
+El repositorio AI-KSK/ksk-video-232-comfyui-workflows no contiene un modelo de lenguaje propiamente dicho, sino un conjunto de flujos de trabajo (workflows) de ComfyUI empaquetados junto al episodio titulado "Repaint Instead of Cover: LTX 2.3 Text-Pollution Removal 1.0 with a Reference Frame". El autor, AI-KSK, distribuye un grafo de reparacion de video que emplea el modelo de difusion de video LTX 2.3 para regenerar (repintar) una region enmascarada de un fotograma en lugar de cubrirla, tomando como condicion un fotograma de referencia limpio. El objetivo practico es eliminar texto contaminante generado por el propio LTX 2.3 en videos sinteticos.
 
-El repositorio esta etiquetado con `comfyui`, `ltx-2.3`, `inpainting`, `r2v` (reference-to-video) y `video-repair`, y su idioma declarado es el ingles. El tamano del repositorio es de 0,0 GB, lo que confirma que no contiene pesos de modelo, sino unicamente el JSON del workflow y material asociado al episodio divulgativo que lo acompana.
+El paquete incluye un unico grafo de 66 nodos, dos LoRA con sus intensidades declaradas, una programacion de muestreo de 8 pasos denominada `bong_tangent` y una ruta de carga GGUF compatible con cuantizacion Q4_K_M. El repositorio pesa 0,0 GB y no publica pesos de modelo: solo el JSON del workflow y la documentacion asociada. La relevancia es acotada y practica: sirve como receta reproducible para un caso muy concreto de postprocesado de video generativo dentro de ComfyUI.
 
-Su relevancia es acotada pero concreta: documenta un caso de uso muy especifico de post-procesado de video generado por IA (eliminacion de texto superpuesto no deseado) mediante un grafo reproducible en ComfyUI con cuantizacion GGUF Q4_K_M y un schedule de 8 pasos. No constituye un modelo base ni un checkpoint, por lo que su evaluacion debe hacerse como recurso de automatizacion, no como modelo generativo autonomo.
+Conviene subrayar que no hay informacion sobre parametros, contexto ni arquitectura del modelo subyacente (LTX 2.3) en la model card proporcionada; los datos disponibles describen exclusivamente el flujo de trabajo y sus limites declarados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (workflow de ComfyUI sobre LTX 2.3; no es un modelo con arquitectura propia) |
+| Arquitectura | no disponible (workflow de ComfyUI sobre LTX 2.3; no se especifica la arquitectura del modelo base) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (segun la model card) |
+| Tipos de cuantizacion | Q4_K_M (GGUF), segun la ruta de carga incluida en el grafo |
 | Idiomas soportados | en |
 | Licencia | other |
-| Formato de pesos | no disponible (el repositorio contiene workflow JSON; los pesos referenciados son GGUF de LTX 2.3) |
+| Formato de pesos | JSON de workflow de ComfyUI; pesos del modelo base no incluidos (ruta GGUF referenciada) |
 
 ## Arquitectura y entrenamiento
 
-El recurso no define una arquitectura de red neuronal propia: es un grafo de ComfyUI compuesto por 66 nodos que orquesta el modelo LTX 2.3 para inpainting/reparacion de video. La tecnica central es un esquema reference-to-video (r2v) en el que la region enmascarada se regenera en lugar de cubrirse, usando como condicion un fotograma de referencia limpio. El grafo incorpora dos LoRAs (cuyos nombres y strengths se documentan en el JSON) y un schedule de muestreo denominado `bong_tangent` de 8 pasos, ademas de un cargador GGUF compatible con la cuantizacion Q4_K_M descrita en la narracion del episodio.
+No se proporciona informacion sobre la arquitectura del modelo subyacente LTX 2.3 ni sobre su entrenamiento (tokens, composicion del dataset, RLHF/DPO) en la documentacion disponible. Lo que si se describe es la estructura del workflow: un unico grafo de 66 nodos que implementa una tarea de inpainting/reparacion de video condicionada por un fotograma de referencia limpio. El grafo integra dos LoRA con intensidades explicitas y una programacion de muestreo de 8 pasos (`bong_tangent`), ademas de un cargador GGUF preparado para la cuantizacion Q4_K_M.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni sobre procesos de RLHF o DPO, ya que el autor no publica pesos ni detalles de entrenamiento. La unica innovacion tecnica documentada es la decision de descartar la concatenacion para este IC-LoRA concreto, lo que sugiere un ajuste especifico del pipeline de condicionamiento por referencia.
+Una decision tecnica destacada por el autor es la eliminacion de la concatenacion para este IC-LoRA concreto, sustituida por el enfoque de repintado condicionado a referencia. No se detallan mas innovaciones arquitectonicas (atencion lineal, decodificacion especulativa, etc.) porque la informacion disponible no las menciona.
 
 ## Capacidades
 
-- Reparacion de video mediante inpainting generativo: regenera la region enmascarada en lugar de taparla con un parche.
-- Condicionamiento por fotograma de referencia (reference-to-video) para mantener coherencia visual con una imagen limpia.
-- Eliminacion de texto contaminante generado por LTX 2.3 en videos sinteticos.
-- Integracion con ComfyUI mediante workflow JSON reproducible (66 nodos).
-- Soporte de LoRAs multiples con strengths configurables.
-- Muestreo eficiente con schedule `bong_tangent` de 8 pasos.
-- Carga de pesos en formato GGUF Q4_K_M.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision general ni audio.
+- Reparacion de video generativo: regenera la region enmascarada en lugar de cubrirla, usando un fotograma de referencia limpio como condicion.
+- Eliminacion de contaminacion por texto: orientada especificamente a texto que el propio LTX 2.3 ha generado en el video.
+- Flujo reproducible en ComfyUI: grafo de 66 nodos con nombres de fichero y recuentos de nodos documentados.
+- Integracion de LoRA: dos LoRA con intensidades declaradas y programacion de muestreo de 8 pasos.
+- Carga cuantizada: ruta GGUF compatible con Q4_K_M para reducir requisitos de memoria.
+- Idioma: documentacion y etiquetas en ingles; no se declaran capacidades multilingues adicionales.
+- No se documentan tool calling, function calling, agentes, modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Limpieza de videos generados con LTX 2.3: cuando el modelo base introduce texto no deseado en la salida, este grafo regenera esa zona usando un fotograma limpio como referencia, evitando el efecto de parche visible.
-- Post-procesado en pipelines de produccion de contenido sintetico: el workflow JSON puede importarse en ComfyUI y encadenarse tras la generacion para estandarizar la calidad de los clips antes de publicacion.
-- Reparacion de marcas de agua estaticas: dado que la mascara es estatica, encaja en casos de marcas fijas en la misma posicion a lo largo del clip.
-- Prototipado de tecnicas de inpainting temporal: sirve como referencia reproducible para investigadores que quieran estudiar el enfoque repaint-instead-of-cover con condicionamiento por referencia.
-- Docencia y divulgacion: el episodio incluye tutorial en YouTube y version original en Bilibili, util para formar a usuarios de ComfyUI en flujos de reparacion de video.
-- Ajuste de calidad en lotes pequenos: con cuantizacion Q4_K_M y 8 pasos, el coste computacional es contenido, adecuado para iteraciones rapidas en estaciones de trabajo con GPU de gama alta.
+- Postprocesado de videos sinteticos: aplicar el grafo a clips generados con LTX 2.3 que contengan texto no deseado, repintando la zona marcada por la mascara con ayuda de un fotograma de referencia limpio.
+- Limpieza de artefactos de texto en material de archivo generado: util cuando el texto contaminante aparece de forma estatica en la region enmascarada y se dispone de un fotograma sin obstruccion.
+- Reproduccion de un pipeline documentado: el JSON permite reconstruir exactamente la configuracion del episodio (LoRA, intensidades, 8 pasos) para auditar o adaptar el metodo.
+- Prototipado en ComfyUI: sirve como plantilla de partida para experimentar con inpainting condicionado por referencia en video.
+- Formacion y divulgacion: el grafo acompania a un tutorial en video (YouTube y Bilibili), por lo que resulta util como material didactico paso a paso.
+- Integracion en entornos con VRAM limitada: la ruta GGUF Q4_K_M permite ejecutar el flujo en configuraciones mas modestas, siempre que el modelo base y los LoRA esten disponibles por separado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una tasa de acierto del 100 % ("100% win rate"), pero el propio autor acota que se refiere a un unico caso estrecho: texto que el propio LTX 2.3 genero. No es una metrica general de eliminacion de marcas de agua ni un benchmark estandarizado.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona una tasa de acierto del 100 %, pero la acota explicitamente a un unico caso estrecho: texto que el propio LTX 2.3 genero. No es una metrica general de eliminacion de marcas de agua ni un benchmark comparable entre modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al usar cuantizacion GGUF Q4_K_M sobre LTX 2.3, el requisito depende del checkpoint base de LTX 2.3, no documentado en este repositorio.
+- VRAM estimada: no disponible. Depende del modelo base LTX 2.3 y de los LoRA, cuyos tamanos no se especifican; la cuantizacion Q4_K_M reduce el consumo respecto a precision completa, pero no se aportan cifras.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; la cuantizacion Q4_K_M sugiere intencion de reducir requisitos, pero no se especifica el minimo.
-- Opciones de despliegue: ComfyUI (con cargador GGUF), segun el propio workflow.
+- Compatibilidad con GPU de consumo: no confirmada; la existencia de una ruta GGUF Q4_K_M sugiere que se busca reducir memoria, pero no se garantiza que quepa en tarjetas de consumo concretas.
+- Opciones de despliegue: ComfyUI con cargador GGUF; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de workflow).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AI-KSK/ksk-video-232-comfyui-workflows | Workflow ComfyUI (LTX 2.3) | no disponible | no disponible | other | Hugging Face |
-| LTX 2.3 (modelo base) | Modelo de video | no disponible | no disponible | no disponible | no disponible en la informacion |
-| Otros workflows de inpainting en ComfyUI | Workflow | no aplica | no aplica | variable | Comunidad |
-
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (workflows de reparacion de video en ComfyUI sobre LTX 2.3) ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- La tasa de exito del 100 % se limita a un caso muy concreto (texto generado por el propio LTX 2.3) y no debe extrapolarse a eliminacion general de marcas de agua.
+- La tasa de acierto del 100 % se limita a un caso estrecho: texto generado por el propio LTX 2.3; no es una tasa general de eliminacion de marcas de agua.
 - La mascara es estatica: marcas de agua en movimiento o animadas requieren una herramienta de enmascarado mejor que la incluida.
-- Si el primer fotograma de referencia esta oscurecido o contaminado, es necesario repintarlo antes de usarlo como referencia.
-- Licencia "other": no se especifican terminos de uso comercial; es imprescindible revisar las condiciones antes de integrarlo en produccion.
-- El repositorio no incluye pesos; depende de disponer de LTX 2.3 y de las LoRAs referenciadas por separado.
-- Idioma declarado unicamente ingles; no hay soporte multilingue documentado.
-- Riesgo de artefactos o incoherencia temporal en la region regenerada si la mascara o la referencia no son de alta calidad.
-- Sin datos de benchmarks estandarizados ni de rendimiento en produccion.
+- Si el primer fotograma esta totalemente oscurecido, hay que repintarlo antes de poder usarlo como referencia.
+- El repositorio no contiene pesos de modelo (0,0 GB): solo el JSON del workflow; el modelo base y los LoRA deben obtenerse por separado.
+- Licencia "other": no se detallan los terminos exactos ni las restricciones para uso comercial; conviene revisarlos antes de produccion.
+- Documentacion en ingles y sin datos de sesgos, alucinacion o rendimiento multilingue, al no tratarse de un modelo de lenguaje.
+- Los enlaces de invitacion a RunningHub y 88API pueden generar beneficios de referido al autor; la model card lo declara explicitamente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-232-comfyui-workflows
-- Workflow en RunningHub: https://www.runninghub.ai/post/2050245386517921794/?inviteCode=rh-v1111
+- Workflow en RunningHub (LTX 2.3 text-pollution repair): https://www.runninghub.ai/post/2072999037634387968?inviteCode=rh-v1111
 - Tutorial en YouTube: https://www.youtube.com/watch?v=7URLfs-Jgu4
-- Version original en Bilibili: https://www.bilibili.com/video/BV1uMRFBJEPu
+- Video original en Bilibili: https://www.bilibili.com/video/BV1uMRFBJEPu
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-232-comfyui-workflows
+- Workflow en Civitai: https://civitai.com/models/3066082
+- Recursos del creador en Quark: https://pan.quark.cn/s/20c6f6f8d87b
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

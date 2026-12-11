@@ -5,7 +5,7 @@
   "author": "chinesepowered-halo",
   "url": "https://huggingface.co/chinesepowered-halo/gemma4-26b-a4b-cite-or-abstain",
   "created_at": "2026-12-04T04:06:22.000Z",
-  "updated_at": "2026-12-07T19:05:40.000Z",
+  "updated_at": "2026-12-11T02:55:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 8,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,76 +2,79 @@
 
 ## Resumen
 
-AGILLM-512B-native-step5024 es un checkpoint nativo de un modelo de lenguaje de gran escala (la nomenclatura indica 512B parámetros) publicado en Hugging Face por el usuario MarxistLeninist. No se trata de un modelo listo para inferencia, sino de una copia de seguridad archivística de un estado de entrenamiento en curso: el repositorio contiene pesos en magnitudes latentes int8, estado del optimizador, estado del RNG, código fuente exacto, lanzador y modificaciones en caliente ("hotmods"). El autor lo describe explícitamente como una copia de archivo pública autorizada por el propietario, no como un endoso de calidad ni una autorización para reanudar el entrenamiento.
+AGILLM 512B native checkpoint step 5024 es un artefacto de checkpoint publicado en Hugging Face por el usuario MarxistLeninist. No se trata de un modelo listo para inferencia, sino de un respaldo de archivo (backup) del estado nativo de un entrenamiento en curso, presumiblemente de un modelo de lenguaje de 512 000 millones de parametros, capturado en el paso 5024. El repositorio ocupa 271,5 GB e incluye pesos en magnitudes latentes int8, tabla, estado del optimizador, estado del generador de numeros aleatorios (RNG), codigo fuente exacto, lanzador y modificaciones en caliente (hotmods).
 
-El checkpoint se guardó el 1 de noviembre de 2026 a las 13:41:48 UTC, tras un "loss guard", y el autor mantiene una instrucción explícita de preservar el estado de HOLD. Según la model card, existe una regresión de pérdida y un cableado de frenado automático ineficaz que requieren diagnóstico independiente antes de cualquier reanudación. La integridad del archivo está gestionada mediante un manifest.json que mapea fragmentos comprimidos individualmente con zlib a rutas relativas originales del workspace, con hashes SHA256 comprimidos y en crudo; el backup se considera incompleto hasta que exista ARCHIVE_COMPLETE.json.
+La model card es explicita: se trata de un respaldo archivistico publico autorizado por el propietario, guardado el 1 de noviembre de 2026 a las 13:41:48 UTC tras un "loss guard". El autor advierte que esto no constituye una validacion de calidad ni una autorizacion para reanudar el entrenamiento, y ordena preservar el estado de retencion (HOLD). El checkpoint se encuentra en un estado de integridad incompleto mientras no exista el archivo `ARCHIVE_COMPLETE.json`.
 
-Por su naturaleza, este repositorio no es un modelo desplegable: es material de preservación de linaje de entrenamiento. No hay información pública sobre arquitectura, composición del dataset, tokenizador más allá de su inclusión como artefacto, licencia ni idiomas soportados. Cualquier evaluación de capacidades o rendimiento es imposible con los datos disponibles.
+Por tanto, la relevancia de esta publicacion es documental y de preservacion, no de uso practico: permite reconstruir el espacio de trabajo original mediante el script de restauracion incluido, pero no ofrece un modelo desplegable. No hay informacion sobre arquitectura, tokenizador, datos de entrenamiento ni capacidades del modelo subyacente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (solo se indica "native checkpoint") |
-| Parametros totales | 512B (según nomenclatura del ID; no verificado en model card) |
+| Arquitectura | no disponible |
+| Parametros totales | 512B (segun el nombre del repositorio; no confirmado en la model card) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos en magnitudes latentes int8 (formato nativo del checkpoint) |
+| Tipos de cuantizacion | int8 (magnitudes latentes nativas); no se documentan otras |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | checkpoint nativo con magnitudes latentes int8, estado de optimizador, RNG y código fuente; fragmentos zlib con manifest SHA256 |
+| Formato de pesos | checkpoint nativo fragmentado en chunks zlib comprimidos individualmente, con manifiesto y hashes SHA256; no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo (transformer, MoE, híbrido u otra). La model card únicamente documenta el proceso de archivado: el checkpoint se guardó tras un "loss guard" e incluye estado de checkpoint, optimizador, RNG, código fuente exacto, lanzador y hotmods. Se preservan identificadores de dataset, contratos, progreso y tokenizador, pero no los contenidos crudos del dataset ni la caché, por lo que la replicación exacta de datos requiere los datasets referenciados en su disposición esperada.
+No se dispone de informacion sobre la arquitectura del modelo subyacente (transformer, MoE, hibrida u otra). El artefacto publicado es un checkpoint nativo de entrenamiento que conserva pesos en magnitudes latentes int8, tabla asociada, estado del optimizador, estado del RNG, codigo fuente exacto, lanzador y hotmods. El nombre indica el paso 5024 del entrenamiento, pero se desconoce el numero total de tokens procesados, la composicion del dataset y si hubo fases de RLHF o DPO.
 
-El autor menciona una regresión de pérdida y un cableado de frenado automático ineficaz que deben diagnosticarse por separado antes de reanudar el entrenamiento. No se proporcionan detalles sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento. La innovación técnica documentada es exclusivamente el mecanismo de archivado: fragmentos comprimidos independientemente con zlib, verificación por SHA256 y lecturas por rangos anónimos para objetos grandes.
+El unico detalle tecnico relevante es el mecanismo de empaquetado: `manifest.json` mapea chunks comprimidos de forma independiente con zlib a rutas relativas originales dentro de `/workspace`, incluyendo SHA256 comprimido y en bruto, offsets y hashes de archivo. La verificacion remota comprueba que cada chunk coincida con el objeto fijado en el Hub por SHA256 y tamano; los objetos pequenos se descargan y verifican por SHA256, y los grandes ademas pasan una lectura por rangos anonima. El autor aclara que esto no equivale a una restauracion remota completa ni a una prueba de reanudacion del entrenamiento.
 
 ## Capacidades
 
-- No se han documentado capacidades funcionales del modelo (generación de texto, razonamiento, código, matemáticas, visión, etc.).
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües.
-- No se documentan capacidades especiales (modo thinking, visión, audio).
-- El repositorio contiene artefactos de entrenamiento (optimizador, RNG, tokenizador, código fuente), no una interfaz de inferencia lista para uso.
+- No se documentan capacidades multilingues.
+- El artefacto permite restaurar el estado de entrenamiento (pesos, optimizador, RNG, codigo y lanzador) en un destino nuevo y vacio mediante `chunk_archive.py restore`.
+- La restauracion preserva rutas relativas originales del espacio de trabajo, lo que exige reubicar con cuidado porque los pines de linaje y las rutas absolutas son relevantes.
 
 ## Casos de uso
 
-- Preservación de linaje de entrenamiento: el repositorio permite conservar el estado exacto de un checkpoint (pesos, optimizador, RNG, código fuente) para auditoría o reproducibilidad futura, siempre que se respete la instrucción de HOLD.
-- Restauración controlada en entorno aislado: usando chunk_archive.py con el manifest y los fragmentos descargados, se puede reconstruir el workspace original en un destino nuevo y vacío, preservando rutas relativas y pines de linaje.
-- Diagnóstico de regresión de pérdida: el estado archivado permite a un equipo investigar la regresión de pérdida y el fallo del frenado automático mencionados por el autor antes de cualquier reanudación.
-- Verificación de integridad de backups: el manifest.json con hashes comprimidos y en crudo, junto con la verificación por rangos anónimos, sirve como referencia para validar la transferencia de objetos grandes en la Hub.
-- Reconstrucción de kernels personalizados: el código fuente incluido permite compilar kernels con versiones de runtime coincidentes para reproducir el entorno de entrenamiento.
-- Archivística de investigación en IA: el patrón de fragmentos zlib con SHA256 y rutas relativas puede reutilizarse como plantilla para backups de checkpoints de gran escala en otros proyectos.
+- Preservacion archivistica de un checkpoint de entrenamiento: el repositorio conserva el estado nativo completo con hashes verificables, lo que permite auditorias de integridad posteriores mediante el manifiesto y las comprobaciones SHA256.
+- Reconstruccion forense del espacio de trabajo: un equipo puede restaurar el arbol de `/workspace` en un directorio nuevo y vacio para inspeccionar codigo fuente, lanzador y hotmods exactos del paso 5024.
+- Diagnostico de la regresion de loss: la model card indica que existe una regresion de perdida y un cableado de freno automatico ineficaz que requieren diagnostico separado antes de reanudar; el checkpoint sirve como material de partida para ese analisis.
+- Verificacion de integridad de respaldos: el flujo de chunks comprimidos con SHA256 comprimido y en bruto, offsets y hashes de archivo permite validar la copia frente a los objetos fijados en el Hub.
+- Reproduccion de linaje: al incluir identificadores de dataset, contratos, progreso y tokenizador, el archivo permite reconstruir la procedencia del entrenamiento, aunque la repeticion exacta de datos requiere los datasets referenciados en su disposicion esperada.
+- Auditoria de cumplimiento de alcance: la model card detalla exclusiones (credenciales, contenido bruto de datasets, cache, historial personal privado, archivos de entorno activo, checkpoints no relacionados y bloqueos de proceso transitorios), lo que facilita revisar que el respaldo no contiene material sensible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Un modelo de 512B parámetros en int8 requeriría del orden de 512 GB solo para pesos, lo que excede cualquier GPU individual; no obstante, el repositorio no está pensado para inferencia.
-- GPU recomendadas: no disponibles para inferencia. Para la restauración del checkpoint se necesita almacenamiento suficiente para los 18,9 GB del repositorio más el espacio de reconstrucción del workspace.
-- ¿Cabe en GPU de consumo? No aplicable: el artefacto es un backup de entrenamiento, no un modelo desplegable.
-- Opciones de despliegue: no disponibles (vLLM, llama.cpp, Ollama, TGI no son aplicables a este formato nativo).
+- VRAM estimada para inferencia: no disponible; el artefacto no es un modelo de inferencia y no se documentan requisitos de despliegue.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el repositorio de 271,5 GB excede con holgura la memoria de cualquier GPU de consumo, pero se trata de almacenamiento de checkpoint, no de pesos para ejecucion.
+- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI; el unico procedimiento documentado es la restauracion con `chunk_archive.py restore` usando el manifiesto y los chunks descargados.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: se requiere espacio para 271,5 GB de chunks comprimidos mas el espacio de restauracion del arbol de `/workspace`.
+- Nota operativa: el autor indica que se deben compilar kernels personalizados desde el codigo fuente incluido con versiones de runtime coincidentes, y mantener `.HOLD/HALT.json` sin arrancar automaticamente el supervisor.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables en la misma categoría (checkpoints nativos de entrenamiento de 512B con estado de optimizador y RNG archivados) a partir de la información proporcionada.
+No disponible. No se conocen modelos comparables en la informacion proporcionada; el artefacto es un checkpoint de entrenamiento archivado, no un modelo publicado para uso general.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un backup archivístico, no un modelo listo para producción ni para inferencia.
-- El backup se considera INCOMPLETO hasta que exista ARCHIVE_COMPLETE.json; no se ha realizado una prueba completa de restauración remota ni de reanudación de entrenamiento.
-- El autor indica explícitamente que no es un endoso de calidad ni una autorización para reanudar; debe preservarse el estado de HOLD (.HOLD/HALT.json) y no iniciar automáticamente el supervisor.
-- Existe una regresión de pérdida documentada y un cableado de frenado automático ineficaz que requieren diagnóstico independiente antes de cualquier reanudación.
-- No se incluyen credenciales, contenidos crudos de dataset, caché, historial personal privado, archivos de entorno en vivo, checkpoints no relacionados ni bloqueos de procesos transitorios.
-- La replicación exacta de datos requiere los datasets referenciados en su disposición esperada, que no están incluidos.
-- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución.
-- Idiomas soportados no disponibles.
-- Riesgo de sesgos y alucinación: no evaluable sin información sobre datos de entrenamiento ni evaluación del modelo.
+- El respaldo esta incompleto mientras no exista `ARCHIVE_COMPLETE.json`.
+- No es una validacion de calidad ni una autorizacion para reanudar el entrenamiento; el autor ordena preservar el estado HOLD.
+- Existe una regresion de perdida documentada y un cableado de freno automatico ineficaz que requieren diagnostico separado antes de cualquier reanudacion.
+- La verificacion realizada no constituye una restauracion remota completa ni una prueba de reanudacion del entrenamiento.
+- La repeticion exacta de datos requiere los datasets referenciados en su disposicion esperada; el contenido bruto de datasets y la cache no estan incluidos.
+- El repositorio excluye credenciales, historial personal privado, archivos de entorno activo, checkpoints no relacionados y bloqueos de proceso transitorios, por lo que no permite reconstruir el entorno de ejecucion completo.
+- La licencia no esta disponible, lo que impide determinar condiciones de uso comercial o redistribucion.
+- No hay informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o idioma, ya que no se describe el modelo subyacente.
+- El checkpoint conserva rutas absolutas y pines de linaje; restaurarlo en una ubicacion distinta de la original puede romper dependencias.
+- Los kernels personalizados deben compilarse con versiones de runtime coincidentes; discrepancias pueden impedir la restauracion funcional.
 
 ## Enlaces
 

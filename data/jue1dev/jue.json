@@ -83,7 +83,7 @@
       "task": "Cybersecurity decision",
       "dataset": "SecQA v1",
       "metric": null,
-      "value": 0.973
+      "value": 0.982
     },
     {
       "task": "Cybersecurity decision",
@@ -95,115 +95,121 @@
       "task": "Cybersecurity decision",
       "dataset": "CyberMetric-10000",
       "metric": null,
-      "value": 0.735
+      "value": 0.731
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "CyberMetric-2000",
       "metric": null,
-      "value": 0.753
+      "value": 0.747
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "CyberMetric-500",
       "metric": null,
-      "value": 0.76
+      "value": 0.756
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "CyberMetric-80",
       "metric": null,
-      "value": 0.812
+      "value": 0.788
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "VulDetectBench task 1",
       "metric": null,
-      "value": 0.921
+      "value": 0.897
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "VulDetectBench task 2",
       "metric": null,
-      "value": 0.864
+      "value": 0.852
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "SECURE CWET",
       "metric": null,
-      "value": 0.741
+      "value": 0.758
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "SECURE KCV",
       "metric": null,
-      "value": 0.826
+      "value": 0.832
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "SECURE MAET",
       "metric": null,
-      "value": 0.763
+      "value": 0.773
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "CTIBench MCQ",
       "metric": null,
-      "value": 0.515
+      "value": 0.523
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "CTIBench VSP",
       "metric": "1 - MAD/7.7",
-      "value": 0.842
+      "value": 0.829
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "SecKnowledge-Eval adversarial CTI",
       "metric": null,
-      "value": 0.637
+      "value": 0.646
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "AthenaBench rcm-open",
       "metric": null,
-      "value": 0.551
+      "value": 0.532
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "CMMLU computer security",
       "metric": null,
-      "value": 0.672
+      "value": 0.655
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "BFCL-v4 irrelevance",
       "metric": null,
-      "value": 0.863
+      "value": 0.783
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "BFCL-v4 live-irrelevance",
       "metric": null,
-      "value": 0.724
+      "value": 0.63
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "JevBench (public items)",
       "metric": null,
-      "value": 0.783
+      "value": 0.749
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "JevBench hard",
       "metric": null,
-      "value": 0.577
+      "value": 0.495
     },
     {
       "task": "Cybersecurity decision",
       "dataset": "When2Call",
       "metric": "macro-F1",
-      "value": 0.836
+      "value": 0.782
+    },
+    {
+      "task": "General decision",
+      "dataset": "Decision Index 0.3 (public index)",
+      "metric": "Public index, self-reported (jue-1.0.0)",
+      "value": 32.52
     }
   ],
   "sources": []

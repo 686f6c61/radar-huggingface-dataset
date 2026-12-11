@@ -2,88 +2,94 @@
 
 ## Resumen
 
-MemorybeforeGoal es un modelo de vision-lenguaje-accion (VLA) para robótica humanoide, publicado por el usuario ChenyuanC en Hugging Face y afinado a partir del modelo base USC-PSI-Lab/psi-model. Está diseñado específicamente para tareas que requieren memoria a largo plazo: el robot debe recordar información observada en el pasado (por ejemplo, dónde se escondió un objeto) antes de ejecutar un objetivo motor posterior. El nombre del modelo refleja esa prioridad: la memoria precede al objetivo.
+MemorybeforeGoal es una colección de checkpoints de modelos visión-lenguaje-acción (VLA) para robótica humanoide, publicada por Chenyuan Chen y colaboradores (Ran Ding, Lechen Zhang, Zewen He, Yoshihiko Nakamura) en el repositorio ChenyuanC/MemorybeforeGoal. Acompaña al artículo *Memory before Goal: Role of Pre-History Memory for Humanoid Loco-Manipulation* (arXiv:2610.31166) y su objetivo es estudiar cómo la memoria del pre-historial de observaciones mejora la manipulación locomotora en humanoides.
 
-El modelo se distribuye en formato safetensors dentro de la librería LeRobot, con un repositorio de 293,8 GB, lo que sugiere pesos de gran tamaño probablemente derivados de un backbone VLA multimodal con cabeza de acciones. Está asociado a un conjunto amplio de datasets propios (HuMeGo-Sim-* y HuMeGo-Real-*) que cubren escenarios simulados y reales sobre el robot humanoide Unitree G1, incluyendo tareas como el juego de las tres cartas (ShellGame), esconder una taza (HideMug) o recordar la posición de una ficha (RememberChip).
+El artefacto principal es WholeBodyMem, un modelo construido sobre el backbone Psi0 (USC-PSI-Lab/psi-model), que a su vez se apoya en Qwen3-VL-2B. El repositorio incluye también los checkpoints del baseline Psi0 ajustado por tarea, lo que permite reproducir las comparaciones del paper. Los checkpoints están organizados por tarea en tres familias: `memory` (tareas de memoria como BlinkPad, TouchPad, LitLamp o ShellGame), `simple` (las 14 tareas SIMPLE, de T1_XMovePick a T14_BendPick) y `real` (tareas reales en el humanoide Unitree G1: TrashBag, RememberChip, CafeA-C, ChipCart).
 
-Su relevancia actual radica en que aborda uno de los cuellos de botella de los VLA convencionales: la ausencia de estado episódico persistente. La mayoría de modelos de acción condicionada por lenguaje reaccionan a la observación inmediata; MemorybeforeGoal incorpora explícitamente un mecanismo de memoria para tareas de manipulación con dependencia temporal. El acceso al repositorio está restringido (gated) y la licencia es Apache 2.0.
+La relevancia actual es doble: por un lado aborda un problema abierto en VLA para humanoides, la integración de memoria temporal en políticas de cuerpo completo; por otro, publica checkpoints y datasets bajo licencia Apache 2.0, lo que facilita su reutilización en investigación y prototipos. El repo pesa 330,1 GB, lo que refleja la acumulación de múltiples checkpoints por tarea más que un único modelo de gran tamaño.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) con módulo de memoria; derivada de USC-PSI-Lab/psi-model (detalles internos no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | VLA (visión-lenguaje-acción) basada en Psi0, con backbone Qwen3-VL-2B y componente de memoria de pre-historial (WholeBodyMem); detalles internos completos no disponibles |
+| Parámetros totales | no disponible (el backbone es Qwen3-VL-2B; el total del modelo VLA no se especifica) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo orientado a instrucciones y percepción visual en robótica) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería LeRobot) |
+| Formato de pesos | safetensors (librería lerobot) |
+| Tamaño del repositorio | 330,1 GB (múltiples checkpoints por tarea) |
+| Modelo base | USC-PSI-Lab/psi-model (Qwen3-VL-2B) |
+| Plataforma robótica objetivo | Unitree G1 (humanoide) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning del VLA USC-PSI-Lab/psi-model, orientado a control robótico de un humanoide Unitree G1. La información pública no detalla el número de parámetros, la composición del backbone visual ni la estrategia exacta de fusión multimodal; lo que sí se explicita es la incorporación de un componente de memoria que condiciona la política de acción sobre observaciones pasadas del episodio, no solo sobre el frame actual. Esto encaja con la familia de tareas HuMeGo, donde la información crítica (posición de un objeto oculto, resultado de una ronda previa en un juego) deja de estar visible en el momento de actuar.
+La arquitectura es un modelo visión-lenguaje-acción que parte de Psi0, cuyo backbone es Qwen3-VL-2B. Sobre esa base, WholeBodyMem incorpora un mecanismo de memoria del pre-historial de observaciones que, según la premisa del paper, condiciona la política de manipulación locomotora con información de estados anteriores en lugar de depender únicamente del objetivo actual. El repositorio no detalla la implementación interna de ese módulo de memoria ni el número exacto de capas o dimensiones del cabezal de acción.
 
-El entrenamiento se apoya en un conjunto de datasets propietarios del autor: seis entornos simulados (BlinkPad, TouchPad, FlashPad, LitLamp, HideMug, ShellGame) y seis escenarios reales (TrashBag, RememberChip, CafeA, CafeB, CafeC, ChipCart). No se han publicado en la información disponible el número de tokens, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. La referencia arXiv asociada es 2610.31166.
+El entrenamiento combina datos simulados y reales. Los datasets simulados son HuMeGo-Sim-BlinkPad, TouchPad, FlashPad, LitLamp, HideMug y ShellGame; los reales son HuMeGo-Real-TrashBag, RememberChip, CafeA, CafeB, CafeC y ChipCart, además del dataset base USC-PSI-Lab/psi-data. Los checkpoints se publican como ajustes finos por tarea (fine-tuning per task) tanto para WholeBodyMem como para el baseline Psi0. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta de las trayectorias ni si se emplearon técnicas de RLHF o DPO; tampoco hay datos sobre decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Percepción visual y generación de acciones motoras en un robot humanoide (Unitree G1), dentro del paradigma VLA.
-- Memoria episódica: retención de información observada previamente para resolver tareas con dependencia temporal (objetos ocultos, secuencias de juego, localización de fichas).
-- Ejecución de tareas de manipulación guiadas por instrucción en lenguaje natural (implícito en el pipeline de robótica y los datasets de instrucciones).
-- Operación en entornos simulados y reales, con datasets específicos para cada dominio.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso genéricos ni capacidades multilingües en la información disponible.
-- No se documentan modos de razonamiento explícito (thinking), audio ni visión generalista fuera del contexto robótico.
+- Percepción visual y comprensión de lenguaje para generar acciones motoras en un humanoide (visión-lenguaje-acción).
+- Manipulación locomotora de cuerpo completo: el modelo produce políticas que coordinan desplazamiento y manipulación en el Unitree G1.
+- Memoria de pre-historial: uso de observaciones pasadas para resolver tareas que dependen de estados previos (por ejemplo, recordar la posición de un objeto o el estado de un interruptor).
+- Ejecución de tareas de memoria específicas: BlinkPad, TouchPad, FlashPad, LitLamp, HideMug y ShellGame.
+- Ejecución de las 14 tareas SIMPLE (T1_XMovePick a T14_BendPick), que cubren habilidades locomotoras y de picking.
+- Ejecución de tareas reales en entorno de cafetería y manipulación de objetos (CafeA, CafeB, CafeC, ChipCart, TrashBag, RememberChip).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad de lenguaje general; el razonamiento multi-paso se manifiesta solo en la ejecución de políticas con memoria.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (thinking mode, visión, audio): visión integrada en el pipeline VLA; no se documentan thinking mode ni audio.
 
 ## Casos de uso
 
-- Manipulación con objetos ocultos: el robot observa dónde se deposita un objeto y, tras una interrupción o cambio de escena, lo recupera. El módulo de memoria evita tener que reexplorar el entorno y es el escenario central de los datasets HideMug y RememberChip.
-- Juegos de seguimiento tipo shell game: el modelo sigue la posición de una ficha entre vasos que se mezclan, tarea del dataset ShellGame, donde la observación relevante ocurre antes del momento de actuar.
-- Asistencia en cafetería o mostrador: los datasets CafeA, CafeB y CafeC sugieren tareas de servicio con clientes e interacción multi-paso, donde recordar pedidos o posiciones previas es parte del flujo.
-- Gestión de residuos en entorno doméstico o industrial: el dataset TrashBag apunta a recogida y clasificación de bolsas de basura, una tarea de manipulación con navegación y memoria de ubicaciones.
-- Logística de piezas en carro o estantería: ChipCart plantea el transporte y organización de piezas, donde el modelo debe recordar qué se ha colocado y dónde.
-- Investigación en VLA con estado: sirve como punto de partida para estudiar cómo afecta la memoria episódica al éxito de tareas de manipulación frente a políticas puramente reactivas, dado que se publica junto a los datasets y el modelo base.
-- Evaluación comparativa sim-a-real: los pares de datasets simulados y reales permiten medir la transferencia de políticas entrenadas en simulación a un Unitree G1 físico.
+- Investigación en memoria para VLA: utilizar los checkpoints `wholebodymem/memory/*` para reproducir los experimentos de la Tabla III del paper y analizar cómo el pre-historial mejora el éxito en tareas dependientes de estado previo.
+- Benchmark de manipulación locomotora en simulación: emplear los checkpoints `wholebodymem/simple/*` sobre las 14 tareas SIMPLE para comparar políticas de cuerpo completo en un conjunto estandarizado.
+- Despliegue en Unitree G1 real: usar los checkpoints `wholebodymem/real/*` (CafeA-C, ChipCart, TrashBag, RememberChip) como punto de partida para tareas de manipulación en entornos de servicio.
+- Baseline para nuevas arquitecturas: los checkpoints `baselines/psi0/*` permiten medir la ganancia de cualquier propuesta frente a Psi0 ajustado por tarea en las mismas condiciones.
+- Automatización de tareas de recogida y clasificación: la tarea ChipCart y TrashBag sirven como referencia para pipelines de recogida de objetos en almacén o limpieza.
+- Evaluación de robustez de políticas con memoria: comparar el rendimiento en tareas de memoria (ShellGame, HideMug) frente a tareas simples para cuantificar la contribución del módulo de memoria.
+- Formación y prototipado en robótica: al estar bajo Apache 2.0, los checkpoints pueden integrarse en cursos, laboratorios y pruebas internas de integración con lerobot.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio remite a las Tablas I, III y V del paper (arXiv:2610.31166) para los resultados de las tareas SIMPLE, de memoria y reales, respectivamente, pero los valores numéricos no se incluyen en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repositorio ocupa 293,8 GB en safetensors, lo que implica pesos de gran tamaño y, en la práctica, despliegue multi-GPU o cuantización agresiva para inferencia.
-- GPU recomendadas: no documentadas por el autor; por tamaño del repositorio, un despliegue en precisión nativa requeriría GPUs de centro de datos (A100/H100 de 80 GB en configuraciones múltiples).
-- ¿Cabe en GPU de consumo? No es probable en precisión completa; requeriría cuantización no publicada. No hay datos oficiales.
-- Opciones de despliegue: librería LeRobot para carga de políticas; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un VLA de robótica).
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, el backbone Qwen3-VL-2B en precisión completa requiere del orden de 4-6 GB solo para los pesos del backbone, a lo que hay que sumar el cabezal de acción y el módulo de memoria; el total exacto no se documenta.
+- GPU recomendadas: no disponibles. Para un VLA de este tamaño, una GPU con 16-24 GB (RTX 4090, A5000, L4) sería suficiente para inferencia en FP16/BF16; para entrenamiento o ajuste fino se recomiendan A100 o H100.
+- ¿Cabe en GPU de consumo? Probablemente sí en GPUs de 16 GB o más con cuantización o precisión reducida, pero no hay confirmación en la información disponible.
+- Opciones de despliegue: la librería declarada es lerobot; el código de inferencia, entrenamiento y despliegue está en github.com/crystalccy1/MemoryBeforeGoal. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI para este modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Memoria episódica | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| MemorybeforeGoal | VLA humanoide | no disponible | no disponible | Sí (explícita) | Apache 2.0 | Gated en Hugging Face |
-| USC-PSI-Lab/psi-model | VLA (base) | no disponible | no disponible | No documentada | no disponible | Hugging Face |
-| Políticas VLA reactivas (p. ej. variantes tipo RT/OpenVLA) | VLA | no disponible en esta ficha | no disponible | No | variable | Pública |
+| Modelo | Parámetros | Contexto | Memoria temporal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MemorybeforeGoal (WholeBodyMem) | no disponible (backbone Qwen3-VL-2B) | no disponible | Sí, pre-historial explícito | Apache 2.0 | Hugging Face + código |
+| Psi0 (USC-PSI-Lab/psi-model) | no disponible (backbone Qwen3-VL-2B) | no disponible | No documentada | Apache 2.0 | Hugging Face |
+| Qwen3-VL-2B | 2B | no disponible en esta ficha | No aplica (modelo VLM) | Apache 2.0 | Hugging Face |
 
-La comparación cuantitativa con alternativas no está disponible: no se han publicado métricas de éxito ni parámetros del modelo en la información proporcionada.
+La comparación directa con otros VLA para humanoides (por ejemplo, familias basadas en RT-2 o OpenVLA) no está disponible en la información proporcionada; no se aportan datos de rendimiento que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face antes de descargar.
-- Tamaño del repositorio (293,8 GB): coste de almacenamiento y despliegue elevado; no apto para entornos con recursos limitados sin cuantización propia.
-- Especialización estrecha: es un modelo de robótica para Unitree G1 y tareas HuMeGo; no es un modelo de lenguaje general y no debe usarse como tal.
-- Riesgo de sobreajuste a los escenarios de entrenamiento (seis simulados y seis reales); la generalización a otros robots u hogares no está documentada.
-- La memoria episódica puede degradarse en episodios largos o con oclusiones prolongadas; no se publican tasas de fallo.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base USC-PSI-Lab/psi-model puede tener condiciones propias no verificadas en esta ficha.
-- No hay información sobre sesgos, idiomas soportados ni evaluación de seguridad en entornos físicos; se recomienda supervisión humana en despliegues reales.
-- Sin benchmarks publicados, no es posible validar afirmaciones de rendimiento frente a alternativas.
+- No se documentan sesgos conocidos del modelo; al ser un modelo robótico, los sesgos relevantes serían los de los datasets de demostración, no analizados en la model card.
+- Riesgo de alucinación en la generación de lenguaje: no evaluado; el foco del modelo es la acción motora, pero el backbone VLM puede producir texto no verificado.
+- Limitaciones de contexto e idioma: no se especifican la ventana de contexto ni los idiomas soportados.
+- Los checkpoints son ajustes finos por tarea: no hay un modelo único generalista; es necesario seleccionar el checkpoint correspondiente a cada tarea, lo que complica el despliegue en producción.
+- El tamaño del repositorio (330,1 GB) implica costes de almacenamiento y descarga considerables; conviene descargar solo las carpetas necesarias con `--include`.
+- El modelo está diseñado para el Unitree G1 y para entornos de simulación y cafetería concretos; la transferencia a otros robots o entornos no está validada en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Psi0 y de Qwen3-VL-2B; conviene revisar las licencias de los datasets empleados.
+- No hay métricas publicadas de latencia ni de tasa de éxito en la model card; cualquier afirmación de rendimiento en producción debe validarse contra el paper y con pruebas propias.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ChenyuanC/MemorybeforeGoal
-- Modelo base: https://huggingface.co/USC-PSI-Lab/psi-model
-- Paper (arXiv): https://arxiv.org/abs/2610.31166
-- Datasets simulados: https://huggingface.co/datasets/ChenyuanC/HuMeGo-Sim-BlinkPad, https://huggingface.co/datasets/ChenyuanC/HuMeGo-Sim-TouchPad, https://huggingface.co/datasets/ChenyuanC/HuMeGo-Sim-FlashPad, https://huggingface.co/datasets/ChenyuanC/HuMeGo-Sim-LitLamp, https://huggingface.co/datasets/ChenyuanC/HuMeGo-Sim-HideMug, https://huggingface.co/datasets/ChenyuanC/HuMeGo-Sim-ShellGame
-- Datasets reales: https://huggingface.co/datasets/ChenyuanC/HuMeGo-Real-TrashBag, https://huggingface.co/datasets/ChenyuanC/HuMeGo-Real-RememberChip, https://huggingface.co/datasets/ChenyuanC/HuMeGo-Real-CafeA, https://huggingface.co/datasets/ChenyuanC/HuMeGo-Real-CafeB, https://huggingface.co/datasets/ChenyuanC/HuMeGo-Real-CafeC, https://huggingface.co/datasets/ChenyuanC/HuMeGo-Real-ChipCart
-- Librería LeRobot: https://github.com/huggingface/lerobot
+- Modelo en Hugging Face: https://huggingface.co/ChenyuanC/MemorybeforeGoal
+- Modelo base Psi0: https://huggingface.co/USC-PSI-Lab/psi-model
+- Código: https://github.com/crystalccy1/MemoryBeforeGoal
+- Paper: https://arxiv.org/abs/2610.31166
+- Colección de datasets HuMeGo: https://huggingface.co/collections/ChenyuanC/humego-6ada5cbea74d4cc678c91c68

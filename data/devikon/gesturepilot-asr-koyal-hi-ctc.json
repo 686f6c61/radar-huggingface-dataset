@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "devikon/gesturepilot-asr-koyal-hi-ctc",
+  "slug": "devikon-gesturepilot-asr-koyal-hi-ctc",
+  "author": "devikon",
+  "url": "https://huggingface.co/devikon/gesturepilot-asr-koyal-hi-ctc",
+  "created_at": "2026-12-11T08:29:23.000Z",
+  "updated_at": "2026-12-11T08:30:12.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "sherpa-onnx",
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "sherpa-onnx",
+    "onnx",
+    "automatic-speech-recognition",
+    "nemo-ctc",
+    "hindi",
+    "int8",
+    "on-device",
+    "hi",
+    "base_model:adalat-ai/koyal-hi-120m-1.0",
+    "base_model:quantized:adalat-ai/koyal-hi-120m-1.0",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 137695814,
+  "storage_human": "138 MB",
+  "context_length": null,
+  "base_model": "adalat-ai/koyal-hi-120m-1.0",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

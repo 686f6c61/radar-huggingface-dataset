@@ -2,72 +2,83 @@
 
 ## Resumen
 
-El repositorio `7luhar/wan2.2lora` contiene un adaptador LoRA para el modelo Wan 2.2, un sistema de generación de vídeo desarrollado por Alibaba Cloud. Este adaptador está diseñado para personalizar o ajustar el comportamiento del modelo base Wan 2.2, que destaca por su salida nativa en 1080p, arquitectura de mezcla de expertos (MoE) y soporte para control de movimiento cinematográfico. El repositorio, con un tamaño de 68,5 GB, fue creado en septiembre de 2025 y actualizado en septiembre de 2026, aunque no se proporciona documentación técnica detallada en la model card más allá de la etiqueta `not-for-all-audiences`, lo que indica que el contenido puede no ser apto para todos los públicos.
+`7luhar/wan2.2lora` es un repositorio alojado en Hugging Face por el usuario `7luhar`, etiquetado como LoRA (Low-Rank Adaptation) del modelo Wan 2.2, un modelo de generación de vídeo desarrollado por Alibaba. El nombre del repositorio sugiere que se trata de un adaptador de bajo rango pensado para modificar o especializar el comportamiento del modelo base Wan 2.2, aunque la model card no aporta ninguna descripción funcional, técnica ni de uso.
 
-La relevancia de este adaptador radica en que permite extender las capacidades de Wan 2.2, un modelo de vídeo de última generación, mediante ajuste fino con pocos ejemplos (few-shot LoRA). Sin embargo, la falta de información pública sobre arquitectura, licencia y especificaciones limita su evaluación directa. Se recomienda precaución al usar este recurso en entornos de producción debido a la ausencia de documentación y a las restricciones de contenido.
+El repositorio tiene un tamaño de 73,4 GB, lo que resulta considerable para un adaptador LoRA convencional y sugiere que puede contener pesos completos, múltiples adaptadores o checkpoints de distinta naturaleza. No se especifica la arquitectura interna, el número de parámetros, el contexto soportado ni los datos de entrenamiento empleados.
 
-## Especificaciones tecnicas
+La única etiqueta destacable es `not-for-all-audiences`, que indica contenido potencialmente sensible y restringe su uso en entornos generalistas. No hay licencia declarada, no se indican idiomas soportados y el repositorio no registra descargas, por lo que su relevancia práctica actual es muy limitada y difícil de evaluar sin documentación adicional.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA para Wan 2.2 (modelo base de generación de vídeo, arquitectura MoE) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (al ser un LoRA, solo se actualizan los pesos del adaptador) |
+| Arquitectura | no disponible (presumiblemente adaptador LoRA sobre Wan 2.2) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible (etiqueta `not-for-all-audiences` presente) |
-| Formato de pesos | no disponible (el repositorio contiene archivos de 68,5 GB, probablemente safetensors o binarios, pero no se especifica) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (tamaño del repo: 73,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información oficial sobre la arquitectura interna del adaptador ni sobre el proceso de entrenamiento. Dado que se trata de un LoRA para Wan 2.2, se infiere que el modelo base emplea una arquitectura de mezcla de expertos (MoE) con capacidades de generación de vídeo de alta resolución (hasta 1080p), según referencias externas. El adaptador probablemente fue entrenado mediante ajuste fino con pocos ejemplos (few-shot) para personalizar estilos o dominios específicos, pero no se han publicado detalles sobre el dataset, el número de tokens o el uso de técnicas como RLHF o DPO. La ausencia de una model card sustancial impide confirmar cualquier innovación técnica concreta.
+No se dispone de información sobre la arquitectura interna del adaptador. Por el nombre del repositorio, se infiere que se trata de una LoRA orientada al modelo Wan 2.2, un generador de vídeo de Alibaba, pero la model card no documenta el rango de la adaptación, las capas objetivo, el dataset de entrenamiento, el número de pasos ni si se emplearon técnicas como RLHF o DPO.
+
+Tampoco se especifica si el adaptador modifica el modelo de difusión base, el codificador de texto o ambos, ni qué tipo de especialización visual o estilística introduce. La ausencia de metadatos impide evaluar la calidad del ajuste o su reproducibilidad.
 
 ## Capacidades
 
-- Generación de vídeo a partir de imágenes (image-to-video) y texto, heredadas del modelo base Wan 2.2.
-- Personalización mediante LoRA: permite adaptar el modelo a estilos, personajes o escenarios específicos con pocos ejemplos.
-- Soporte de control de movimiento cinematográfico y efectos volumétricos, según las capacidades del modelo base.
-- Generación nativa en 1080p, con eficiencia gracias a la arquitectura MoE.
-- No se dispone de información sobre tool calling, agentes, razonamiento multi-paso o capacidades multimodales adicionales más allá del vídeo.
+- No se documentan capacidades específicas en la model card.
+- Por herencia del modelo base Wan 2.2, podría estar orientado a generación de vídeo, pero no se confirma.
+- No se indica soporte de tool calling, function calling ni razonamiento multi-paso.
+- No se especifican capacidades multilingües.
+- No se declaran modos especiales (thinking, visión, audio).
+- La etiqueta `not-for-all-audiences` sugiere contenido potencialmente explícito o sensible, sin más detalle.
 
 ## Casos de uso
 
-- **Generación de vídeo personalizado para marketing**: el adaptador puede ajustar Wan 2.2 para producir vídeos promocionales con un estilo de marca específico, usando pocos ejemplos de referencia. Su tamaño de 68,5 GB sugiere que está optimizado para alta resolución, adecuado para campañas publicitarias.
-- **Creación de contenido para redes sociales**: permite generar clips cortos de vídeo con estética coherente, ideal para influencers o equipos de contenido que necesitan producir material rápido y consistente.
-- **Producción cinematográfica independiente**: el control de movimiento y la salida en 1080p facilitan la previsualización de escenas o la generación de tomas de relleno, reduciendo costes de rodaje.
-- **Desarrollo de prototipos de animación**: los estudios pueden usar el LoRA para explorar variaciones de estilo sin reentrenar el modelo completo, acelerando el proceso de diseño.
-- **Educación y formación visual**: creación de vídeos didácticos personalizados para cursos online, adaptando el estilo visual a las necesidades del público.
-- **Investigación en generación de vídeo**: sirve como punto de partida para experimentos de ajuste fino, permitiendo a investigadores comparar el rendimiento de LoRA frente a otros métodos de personalización.
+- Investigación sobre adaptadores LoRA en modelos de vídeo: el repositorio podría servir para estudiar cómo se estructura un adaptador de gran tamaño sobre Wan 2.2, aunque sin documentación su reproducibilidad es baja.
+- Experimentación artística con generación de vídeo: si el adaptador funciona sobre Wan 2.2, podría emplearse para explorar estilos visuales concretos, siempre que se respeten las restricciones de contenido.
+- Análisis forense de repositorios opacos: útil como caso de estudio sobre la falta de documentación y licencia en publicaciones de Hugging Face.
+- Pruebas de carga y almacenamiento: su tamaño de 73,4 GB permite evaluar pipelines de descarga y cacheo de pesos en infraestructura propia.
+- Docencia sobre riesgos de modelos sin licencia: sirve como ejemplo de publicación sin metadatos que dificulta el cumplimiento normativo.
+- No se recomienda su uso en producción sin una evaluación previa de contenido, licencia y calidad, dado que no hay información verificable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de métricas como MMLU, HumanEval o GSM8K, ya que el modelo está orientado a generación de vídeo y no a tareas de texto o razonamiento. Tampoco hay comparativas con otros adaptadores LoRA para Wan 2.2.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible. Dado el tamaño del repositorio (68,5 GB), se infiere que el adaptador requiere una GPU con al menos 24 GB de VRAM para cargar el modelo base y el LoRA en precisión completa, pero no se confirma.
-- **GPU recomendadas**: probablemente GPUs de gama alta como NVIDIA A100, H100 o RTX 4090, pero no se especifica.
-- **Compatibilidad con GPU de consumo**: incierta. Un adaptador de 68,5 GB es excepcionalmente grande para un LoRA, lo que sugiere que podría requerir cuantización o despliegue distribuido.
-- **Opciones de despliegue**: no se mencionan herramientas como vLLM, llama.cpp, Ollama o TGI. Para modelos de vídeo, se suele usar frameworks específicos como Diffusers o ComfyUI, pero no hay confirmación.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible; dependerá del modelo base Wan 2.2 y del tipo de adaptador.
+- GPU recomendadas: no disponible; para modelos de vídeo de gran tamaño se suelen requerir A100, H100 o RTX 4090 con 24 GB o más, pero no se confirma.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: no documentadas; podría requerir el ecosistema de difusión (Diffusers) si se trata de un LoRA para Wan 2.2, pero no se especifica.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable. Existen otros adaptadores LoRA para Wan 2.2, como los ofrecidos por wavespeed-ai o el repositorio `wanImageToVideo/wan2.2-lora` en GitHub, pero no se conocen sus especificaciones ni rendimiento. El modelo base Wan 2.2 compite con otros generadores de vídeo como Sora, Runway Gen-3 o Pika, pero este adaptador no puede compararse directamente sin datos de evaluación.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| 7luhar/wan2.2lora | LoRA (presunto) sobre Wan 2.2 | no disponible | no disponible | no disponible | Hugging Face, 0 descargas |
+| Wan 2.2 (modelo base) | Generación de vídeo | no disponible en esta ficha | no disponible | no disponible en esta ficha | Hugging Face / Alibaba |
+| Otros LoRA de vídeo | Adaptadores de bajo rango | variable | no aplica | variable | Hugging Face |
+
+No se dispone de datos suficientes para una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- **Contenido restringido**: la etiqueta `not-for-all-audiences` indica que el modelo puede generar contenido inapropiado o sensible, lo que limita su uso en entornos comerciales o públicos sin moderación.
-- **Falta de documentación**: la model card no incluye información sobre licencia, uso permitido, sesgos o limitaciones técnicas, lo que dificulta su adopción responsable.
-- **Riesgo de alucinación visual**: como todo modelo generativo, puede producir vídeos con inconsistencias, artefactos o contenido no deseado, especialmente en escenas complejas.
-- **Licencia desconocida**: sin licencia explícita, no se puede garantizar el uso comercial o la redistribución. Se recomienda contactar al autor antes de cualquier implementación.
-- **Tamaño y requisitos**: el adaptador de 68,5 GB es inusualmente grande, lo que puede implicar costes de almacenamiento y cómputo elevados, y posiblemente incompatibilidad con infraestructuras estándar.
-- **Actualización reciente**: el repositorio se actualizó en septiembre de 2026, pero no se indica si los cambios son estables o si hay versiones anteriores.
+- Ausencia total de model card descriptiva: no hay información sobre entrenamiento, datos, arquitectura ni uso previsto.
+- Licencia no declarada: riesgo legal para uso comercial o redistribución.
+- Etiqueta `not-for-all-audiences`: posible contenido sensible; no apto para entornos generalistas.
+- Riesgo de alucinación y artefactos visuales: inherente a modelos generativos de vídeo, no evaluado en este adaptador.
+- Sin benchmarks ni evaluaciones: imposible estimar calidad o robustez.
+- Cero descargas registradas: escasa validación por parte de la comunidad.
+- Tamaño de 73,4 GB: coste elevado de almacenamiento y transferencia sin garantías de funcionalidad.
+- No se especifican limitaciones de idioma ni de contexto.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/7luhar/wan2.2lora
-- Referencia externa de Wan 2.2 (wavespeed-ai): https://wavespeed.ai/models/wavespeed-ai/wan-2.2/i2v-720p-lora-ultra-fast
-- Repositorio GitHub relacionado: https://github.com/wanImageToVideo/wan2.2-lora
-- Página de GoEnhance AI sobre Wan 2.2: https://www.goenhance.ai/video-models/wan-2-2
+- Repositorio en Hugging Face: https://huggingface.co/7luhar/wan2.2lora
+- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información proporcionada.

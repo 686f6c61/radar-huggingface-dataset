@@ -2,87 +2,88 @@
 
 ## Resumen
 
-PP-YOLOE-RKNN2 es un conjunto de artefactos de despliegue (model zoo) que empaqueta el detector de objetos PP-YOLOE convertido al formato RKNN para su ejecución sobre las NPU de los SoC Rockchip RK3576 y RK3588. No se trata de un modelo entrenado desde cero por el autor, sino de builds derivados de PP-YOLOE, un detector de la familia YOLO desarrollado originalmente por Baidu (PaddlePaddle), y convertidos con RKNN Toolkit2 2.5.0. El repositorio lo publica el usuario HanzoHuang y su interés práctico está en facilitar la inferencia de detección de objetos en placas Rockchip sin tener que repetir el pipeline de conversión ONNX a RKNN.
+PP-YOLOE-RKNN2 es un repositorio de modelos de deteccion de objetos PP-YOLOE ya convertidos al formato RKNN para su ejecucion en los SoC Rockchip RK3576 y RK3588. Lo publica el usuario HanzoHuang como artefacto derivado de los builds del Rockchip Model Zoo, no como un modelo entrenado desde cero: el valor anadido esta en la conversion y empaquetado para la NPU de Rockchip.
 
-El modelo resuelve el problema de llevar un detector de objetos a hardware de borde con NPU dedicada, un escenario habitual en visión artificial embebida (vigilancia, robótica, inspección industrial). La relevancia actual viene de la popularidad de RK3588 y del nuevo RK3576 en dispositivos tipo single-board computer y cajas de inferencia de bajo consumo, donde el formato nativo RKNN es la vía para explotar la NPU.
+El repositorio organiza los artefactos por version de toolkit (`v2.5.0` con RKNN Toolkit2 2.5.0 y `v2.3.2` probada en placa), tarea, variante, chip y precision. Cada build incluye un "conversion receipt" que identifica el grafo ONNX de origen y el compilador empleado, lo que facilita la trazabilidad.
 
-La información publicada es muy escasa: no se detallan parámetros, contexto, idiomas ni resultados de benchmarks. El repositorio ocupa 0,2 GB y los pesos se distribuyen organizados por versión de toolkit, tarea, variante, chip y precisión (por ejemplo `models/v2.5.0/...`). La licencia se declara como "other", con términos heredados del artefacto original y enlace a un fichero `LICENSES.md` en el propio repositorio. No dispone de descargas ni likes en el momento de la consulta.
+Es relevante para quienes despliegan deteccion de objetos en dispositivos de borde con aceleracion NPU Rockchip, ya que evita tener que reproducir el pipeline de conversion. No es un modelo de lenguaje: no tiene parametros, contexto ni capacidades generativas, y la informacion disponible sobre rendimiento y entrenamiento es muy limitada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | PP-YOLOE (detector de objetos de la familia YOLO, base PaddlePaddle) convertido a RKNN; detalles de backbone y neck no disponibles en la información proporcionada |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no generativo de texto) |
-| Tipos de cuantización | builds por precisión bajo la ruta `/<precision>/`; los valores concretos (p. ej. int8, fp16) no están disponibles en la información proporcionada |
-| Idiomas soportados | no disponible (tarea de visión; sin capacidades lingüísticas) |
-| Licencia | other, con `license_name: upstream-terms-by-artifact` y términos en `LICENSES.md` |
-| Formato de pesos | RKNN (RKNN Toolkit2 2.5.0); el ONNX de origen se identifica en las "conversion receipts" |
+| Arquitectura | PP-YOLOE (detector de objetos, familia YOLO de PaddleDetection), convertido a RKNN |
+| Parametros totales | no disponible (depende de la variante PP-YOLOE incluida) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible en detalle; los artefactos se organizan por "precision" (carpeta `<precision>`) |
+| Idiomas soportados | no disponible |
+| Licencia | other, con terminos upstream por artefacto (`upstream-terms-by-artifact`); ver `LICENSES.md` |
+| Formato de pesos | RKNN (modelos compilados para NPU Rockchip) |
 
 ## Arquitectura y entrenamiento
 
-PP-YOLOE es un detector de objetos de una etapa, sucesor de PP-YOLOv2 dentro del ecosistema PaddleDetection de Baidu. La información disponible no detalla la arquitectura interna de la variante concreta empaquetada (backbone, neck, cabeza de detección), ni el número de parámetros. Los artefactos publicados no son pesos de entrenamiento en sentido estricto, sino modelos convertidos a RKNN para inferencia en NPU Rockchip.
+PP-YOLOE es un detector de objetos de la familia YOLO desarrollado en el ecosistema PaddleDetection, con backbone CSPRepResNet y cabecera de deteccion anclada. Este repositorio no entrena el modelo: parte de los builds del Rockchip Model Zoo y los convierte a RKNN para las NPU de RK3576 y RK3588 mediante RKNN Toolkit2, en versiones 2.5.0 y 2.3.2.
 
-El proceso de producción de estos builds pasa por exportar el modelo original a ONNX y convertirlo con RKNN Toolkit2 2.5.0. El autor indica que las "conversion receipts" identifican el ONNX de origen y el conversor empleado, y remite a `LICENSES.md` para los avisos de origen y licencia. No hay información sobre datos de entrenamiento, número de tokens o imágenes, composición del dataset, ni sobre técnicas de alineación como RLHF o DPO (no aplicables a un detector).
+No se dispone de informacion sobre el dataset de entrenamiento original, el numero de imagenes, el regimen de aumento de datos ni el proceso de optimizacion, mas alla de lo que pueda figurar en la documentacion upstream de PP-YOLOE y del Rockchip Model Zoo. Tampoco se detalla la tecnica de cuantizacion aplicada en cada carpeta de precision.
 
 ## Capacidades
 
-- Detección de objetos en imágenes: el pipeline declarado es `object-detection`.
-- Ejecución en NPU de Rockchip RK3576 y RK3588 mediante el runtime RKNN.
-- Distribución en variantes por chip y por precisión, lo que permite elegir el build según el hardware y el compromiso precisión/rendimiento.
-- Trazabilidad del origen: los receipts de conversión permiten identificar el ONNX y el conversor usados.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión generativa, tool calling, agentes ni capacidades multilingües.
-- No se documentan capacidades adicionales (segmentación, pose, clasificación) en la información proporcionada.
+- Deteccion de objetos en imagenes, en el dominio para el que fue entrenado PP-YOLOE.
+- Inferencia acelerada en NPU Rockchip RK3576 y RK3588 mediante el runtime RKNN.
+- Distribucion en variantes por chip y por nivel de precision, para ajustar velocidad y exactitud.
+- Trazabilidad de cada build mediante conversion receipts que identifican el ONNX de origen y el compilador.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto.
+- No tiene capacidades multilingues ni de vision-lenguaje.
 
 ## Casos de uso
 
-- Visión artificial en borde sobre RK3588: desplegar detección de objetos directamente en la NPU de una single-board computer para aplicaciones de vigilancia o conteo de personas, aprovechando el build específico para ese chip y evitando la conversión manual del modelo.
-- Cajas de inferencia con RK3576: usar el build correspondiente a este SoC en dispositivos de bajo consumo para tareas de detección continua en tiempo real.
-- Inspección industrial en línea de producción: integrar el detector en una cámara o controlador basado en Rockchip para identificar defectos o piezas, seleccionando la precisión adecuada según la tasa de aciertos requerida.
-- Robótica móvil y drones: detección de obstáculos o personas a bordo, donde el consumo energético de la NPU Rockchip es determinante frente a soluciones con GPU.
-- Sistemas de videovigilancia con procesamiento local: reducir el ancho de banda y la dependencia de la nube ejecutando la detección en el propio dispositivo Rockchip.
-- Prototipado rápido de pipelines de detección: servir como punto de partida verificable (con receipts de conversión) para equipos que necesiten comparar variantes por chip y precisión antes de entrenar o convertir su propio modelo.
+- Vigilancia con camaras IP en dispositivos RK3588: el modelo corre en la NPU del SoC y permite deteccion en tiempo real sin enviar video a la nube.
+- Control de aforo y conteo de personas en comercios: se integra en un gateway de borde basado en RK3576 que procesa el flujo de la camara localmente.
+- Inspeccion visual industrial: deteccion de defectos o piezas en cadenas de produccion con una placa RK3588 embebida en la linea.
+- Robotica movil y drones: deteccion de obstaculos o marcadores a bordo, aprovechando el bajo consumo de la NPU Rockchip.
+- Analitica de trafico: deteccion de vehiculos y peatones en farolas o armarios de comunicaciones con RK3576 para computo de ocupacion viaria.
+- Prototipado rapido de producto: al estar ya convertido a RKNN, se puede validar el pipeline de deteccion en placa sin reproducir la conversion desde ONNX.
+- Sistemas de seguridad perimetral: deteccion de intrusiones en grabadores NVR con SoC Rockchip, con inferencia local y sin dependencia de conectividad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU de Rockchip RK3576 y RK3588; no está pensado para GPU NVIDIA ni para CPU genérica en su formato RKNN.
-- VRAM: no aplica; el consumo relevante es memoria del sistema y memoria de la NPU del SoC, cuyo valor no está disponible.
-- GPU recomendadas: no aplica; el despliegue se realiza sobre la NPU integrada del SoC Rockchip.
-- Compatibilidad con GPU de consumo: no aplica en formato RKNN; requeriría reconvertir el ONNX de origen a otro runtime.
-- Opciones de despliegue: runtime RKNN de Rockchip (RKNN Toolkit2 2.5.0 para la conversión); vLLM, llama.cpp, Ollama o TGI no son aplicables a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Hardware objetivo: NPU integrada en los SoC Rockchip RK3576 y RK3588; no esta pensado para GPU de escritorio.
+- VRAM: no aplica; el modelo consume memoria compartida del SoC y se ejecuta en la NPU.
+- GPU recomendadas: no aplica (no es un modelo para A100, H100 ni RTX 4090).
+- Compatibilidad con GPU de consumo: no, el formato RKNN es especifico de Rockchip.
+- Despliegue: runtime RKNN en la placa objetivo (RKNN Toolkit2 / librerias RKNN Runtime); no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Familia / tarea | Formato | Hardware objetivo | Licencia | Disponibilidad |
+| Modelo | Tarea | Formato | Hardware objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PP-YOLOE-RKNN2 | PP-YOLOE / detección de objetos | RKNN | NPU RK3576 y RK3588 | other (términos upstream) | Hugging Face, 0 descargas |
-| PP-YOLOE (original, PaddleDetection) | PP-YOLOE / detección de objetos | Paddle / ONNX | GPU y CPU genéricas | según PaddleDetection (no verificada aquí) | Repositorio oficial de PaddleDetection |
-| YOLOv8 / YOLO11 (Ultralytics) | YOLO / detección de objetos | PyTorch, ONNX, exportables | GPU, CPU y múltiples aceleradores | AGPL-3.0 o licencia comercial | Ultralytics y Hugging Face |
-| YOLOv5 | YOLO / detección de objetos | PyTorch, ONNX | GPU y CPU | GPL-3.0 | Ultralytics |
-
-No se dispone de datos de rendimiento comparativo (mAP, latencia) en la información proporcionada para establecer una comparación cuantitativa.
+| PP-YOLOE-RKNN2 | Deteccion de objetos | RKNN | NPU RK3576 / RK3588 | other (terminos upstream) | Hugging Face |
+| PP-YOLOE (PaddleDetection) | Deteccion de objetos | Paddle / ONNX | GPU / CPU | Apache 2.0 (upstream, a verificar) | PaddleDetection |
+| YOLOv8 / YOLO11 (Ultralytics) | Deteccion de objetos | PyTorch / ONNX / RKNN | GPU / CPU / NPU | AGPL-3.0 o licencia comercial | Ultralytics y coleccion de exports RKNN del mismo autor |
+| YOLOX | Deteccion de objetos | PyTorch / ONNX | GPU / CPU | Apache 2.0 | Megvii |
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: no se publican parámetros, resolución de entrada, clases del dataset ni métricas, lo que impide evaluar su calidad antes de desplegarlo.
-- Licencia "other" con términos heredados del artefacto original: es imprescindible revisar `LICENSES.md` antes de cualquier uso comercial, ya que las condiciones pueden depender del modelo PP-YOLOE de origen y de PaddleDetection.
-- Solo válido para NPU Rockchip RK3576 y RK3588; no es portable directamente a otros aceleradores sin reconversión desde el ONNX.
-- Riesgo de alucinación no aplicable (no es un modelo generativo), pero sí riesgo de falsos positivos y falsos negativos propios de cualquier detector, agravado por la cuantización a precisiones bajas.
-- No hay información sobre sesgos del dataset de entrenamiento original ni sobre su cobertura de clases.
-- Repositorio sin descargas ni likes y creado recientemente: no hay evidencia de comunidad, mantenimiento ni validación independiente.
-- No se documentan limitaciones de contexto ni de idioma porque el modelo no procesa texto.
+- La licencia es "other" con terminos upstream por artefacto; es imprescindible revisar `LICENSES.md` antes de cualquier uso comercial, ya que puede heredar condiciones de PP-YOLOE, del Rockchip Model Zoo o de ambas.
+- El modelo solo funciona en NPU Rockchip RK3576 y RK3588; no es portable a otras plataformas sin reconversion.
+- No hay informacion publicada sobre precision, mAP ni latencia de estos builds concretos.
+- Al ser una conversion de terceros, la calidad depende del ONNX de origen y del compilador empleado; conviene validar en la placa objetivo.
+- Riesgo de sesgos y de falsos positivos o negativos heredado del entrenamiento original de PP-YOLOE, sobre el que no se aporta detalle.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion comunitaria documentada.
+- No dispone de capacidades de lenguaje, razonamiento ni tool calling; no debe confundirse con un modelo generativo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HanzoHuang/PP-YOLOE-RKNN2
-- Términos de licencia del repositorio: https://huggingface.co/HanzoHuang/PP-YOLOE-RKNN2/blob/main/LICENSES.md
-- PP-YOLOE (paper): https://arxiv.org/abs/2203.16250
-- PaddleDetection (repositorio oficial): https://github.com/PaddlePaddle/PaddleDetection
-- RKNN Toolkit2 (Rockchip): https://github.com/airockchip/rknn-toolkit2
+- Hugging Face: https://huggingface.co/HanzoHuang/PP-YOLOE-RKNN2
+- Avisos de licencia: https://huggingface.co/HanzoHuang/PP-YOLOE-RKNN2/blob/main/LICENSES.md
+- Builds toolkit 2.5.0: https://huggingface.co/HanzoHuang/PP-YOLOE-RKNN2/tree/main/models/v2.5.0
+- Builds toolkit 2.3.2: https://huggingface.co/HanzoHuang/PP-YOLOE-RKNN2/tree/main/models/v2.3.2
+- Coleccion de exports RKNN de Ultralytics del mismo autor: https://huggingface.co/collections/HanzoHuang/ultralytics-rknn-exports-6af1d088ba04ccf2dcbf81c2
+- Rockchip Model Zoo: no disponible en la informacion proporcionada
+- PP-YOLOE (PaddleDetection): no disponible en la informacion proporcionada

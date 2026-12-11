@@ -5,7 +5,7 @@
   "author": "ayunabe",
   "url": "https://huggingface.co/ayunabe/ZUIHO_Nano_45M",
   "created_at": "2026-12-10T23:04:49.000Z",
-  "updated_at": "2026-12-10T23:08:40.000Z",
+  "updated_at": "2026-12-10T23:22:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

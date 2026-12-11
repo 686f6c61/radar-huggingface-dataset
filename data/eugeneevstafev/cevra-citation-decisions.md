@@ -2,104 +2,91 @@
 
 ## Resumen
 
-Cevra Citation Decisions es un modelo de decisión binaria de 0,6 mil millones de parámetros construido sobre `unsloth/Qwen3-0.6B` mediante un adaptador LoRA de rango 8 y una cabeza de decisión Unsloth Clef. Desarrollado por EugeneEvstafev, su tarea es determinar si un fragmento de artículo científico en inglés contenía al menos una cita bibliográfica antes de que se eliminaran los marcadores de cita. La salida es una etiqueta binaria (`1` si había cita, `0` si no) acompañada de probabilidades por clase.
+Cevra Citation Decisions es un modelo de decisión binaria derivado de Qwen3-0.6B, publicado por Eugene Evstafev (Evgenii Evstafev). Su propósito es asistir en la revisión editorial de textos académicos en inglés: dada una frase o pasaje, el modelo estima si el fragmento original contenía una cita bibliográfica. No es un modelo de lenguaje causal al uso, sino un clasificador de elección (choice model) que emite puntuaciones sobre dos opciones mutuamente excluyentes.
 
-El modelo no es un modelo causal de lenguaje convencional ni un generador JSON: requiere un contrato de ejecución específico con un módulo de residuo FP32 (`cevra_fp32_residual.py`), el renderizador de elección de Unsloth y versiones concretas del stack (Unsloth 2026.11.4, MLX 0.32.4, mlx-lm 0.32.2, transformers 5.5.0). Está pensado como herramienta de investigación sobre patrones de citación en escritura científica, no como sustituto del juicio editorial ni de la verificación de fuentes.
+El modelo se distribuye como un adaptador LoRA de rango 8 junto con una cabeza de decisión propietaria (Unsloth Clef) y un módulo de runtime residual en FP32 obligatorio (`cevra_fp32_residual.py`). El paquete completo ocupa 4,5 GB e incluye pesos en safetensors, aunque la inferencia se realiza con la base cuantizada a 4 bits. La longitud máxima de renderizado es de 4096 tokens.
 
-Su relevancia es acotada y experimental: se publica con métricas sobre 5.800 fragmentos de test (84,34% de acuerdo) y con la advertencia explícita de que las etiquetas son observacionales y ruidosas, derivadas automáticamente de preprints de arXiv. El paquete incluye además un merge MLX autocontenido marcado como experimental y no evaluado sobre el split completo.
+La relevancia de esta ficha es doble: por un lado, documenta un modelo experimental de nicho con un pipeline de carga no estándar; por otro, ilustra un caso de etiquetado automático (las etiquetas se derivaron de la presencia real de citas en preprints de arXiv, no de juicio editorial humano), lo que conviene tener presente antes de cualquier uso en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Qwen3) con adaptador LoRA de rango 8 y cabeza de decisión Unsloth Clef; requiere módulo de residuo FP32 |
-| Parametros totales | 0,6B (modelo base Qwen3-0.6B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (límite del renderizador; no pasar entradas truncadas) |
-| Tipos de cuantizacion | Base en 4 bits en inferencia (`load_in_4bit=True`); no se documentan otras cuantizaciones |
-| Idiomas soportados | en (inglés) |
-| Licencia | no disponible (el autor no afirma concesión de licencia para el adaptador) |
-| Formato de pesos | safetensors (adaptador LoRA, cabeza de decisión, tokenizador y módulo runtime FP32); paquete MLX experimental adicional |
+| Arquitectura | Transformer decoder-only (Qwen3-0.6B) con adaptador LoRA rango 8 y cabeza de decisión Clef |
+| Parámetros totales | 0,6 mil millones (modelo base Qwen3-0.6B); el adaptador LoRA añade parámetros no especificados |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens (límite del renderizador; no se deben pasar entradas truncadas) |
+| Tipos de cuantización | Base en 4 bits en inferencia; runtime residual FP32 obligatorio |
+| Idiomas soportados | inglés (en) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador + cabeza + tokenizer); paquete MLX experimental adicional |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/Qwen3-0.6B` (revisión `db4e90b8359f816f09bf5c944797ce116f26da3c`, descargada por separado) y se ajusta con un adaptador LoRA de rango 8 más una cabeza de decisión Unsloth Clef que produce logits sobre las opciones `0` y `1`. La inferencia exige ejecutarse dentro del contexto `qwen3_fp32_residual()` proporcionado en `cevra_fp32_residual.py`; sin ese módulo de residuo en FP32 el modelo no carga ni infiere correctamente. No es un checkpoint estándar de generación causal y la compatibilidad con otros loaders no está establecida.
+El modelo parte de `unsloth/Qwen3-0.6B` (revisión `db4e90b8359f816f09bf5c944797ce116f26da3c`) y se entrena mediante un adaptador LoRA de rango 8 más una cabeza de decisión de Unsloth (Clef). No se trata de un checkpoint de generación causal ni de un modelo de generación JSON ordinario: la salida es una distribución sobre opciones discretas definidas en el objeto `question` (tipo `choice`, con criterios numerados). La carga y la inferencia exigen ejecutarse dentro del contexto `qwen3_fp32_residual()` proporcionado por el autor, y el runtime probado es Apple Silicon con Unsloth 2026.11.4, unsloth-zoo 2026.11.4, MLX 0.32.4, mlx-lm 0.32.2 y transformers 5.5.0.
 
-Los datos se construyeron de forma determinista a partir de preprints de arXiv en formato legible por máquina, eliminando los marcadores de cita del texto de entrada. Los splits se separaron por artículo fuente: 46.389 ejemplos de entrenamiento, 5.800 de validación y 5.800 de test. El entrenamiento alcanzó 11.598 pasos y el checkpoint exportado se seleccionó en el paso 10.000 según la pérdida de validación, evaluándose después de recargarlo bajo el contrato de runtime exigido. No se documentan fases de RLHF o DPO.
+El dataset se construyó de forma determinista a partir de preprints de arXiv en formato legible por máquina, eliminando los marcadores de cita de la entrada y usando la presencia real de citas bibliográficas en el fragmento original como etiqueta. Los splits se separaron por fuente. La consecuencia metodológica es importante: el modelo aprende un proxy imperfecto de la necesidad de cita (las prácticas de citación de los autores no equivalen a un juicio experto independiente), y su capacidad para determinar necesidad de cita no ha sido validada de forma independiente. No se documentan en la información disponible detalles sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación binaria de decisión: predice si un fragmento de artículo científico en inglés contenía una cita bibliográfica en su versión original.
-- Salida de probabilidades por clase (`0` y `1`) además de la etiqueta predicha, mediante `clef_logits` y `clef_option_keys`.
-- Procesamiento de fragmentos de hasta 4096 tokens a través del renderizador de elección de Unsloth; el modelo rechaza o marca entradas truncadas.
-- Diseñado para investigación sobre patrones de citación en escritura científica, no para generación de texto libre.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
-- Capacidad multilingüe limitada al inglés.
+- Clasificación binaria de decisión sobre texto en inglés: emite puntuaciones para dos opciones (por ejemplo, "hay cita" / "no hay cita").
+- Detección de presencia de cita bibliográfica en un fragmento, con los marcadores de cita eliminados de la entrada.
+- Pregunta exploratoria de necesidad de cita ("Does this passage need a citation to a source?"), smoke-testeada solo con el modelo Ollama publicado, no con el runtime nativo.
+- Procesamiento de pasajes de hasta 4096 tokens mediante el renderizador Clef.
+- Salida de probabilidades por opción, apta para umbralizar y priorizar revisiones editoriales.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio según la información disponible.
+- Multilingüismo limitado al inglés.
 
 ## Casos de uso
 
-- Análisis de patrones de citación en corpus científicos: dado un fragmento con los marcadores eliminados, el modelo estima la probabilidad de que el autor hubiera citado una fuente, permitiendo estudiar la distribución de prácticas de citación por campo o revista.
-- Auditoría editorial asistida: como señal preliminar para detectar fragmentos donde podría faltar una cita, siempre con revisión humana posterior dado el recall limitado de la clase positiva (60,01%).
-- Investigación en bibliometría y sociología de la ciencia: permite etiquetar grandes volúmenes de preprints de arXiv de forma automática para estudiar cómo varía la densidad de citas entre disciplinas.
-- Construcción de datasets etiquetados: el modelo puede usarse para preetiquetar fragmentos que luego se revisan manualmente, reduciendo el coste de anotación en estudios sobre escritura académica.
-- Evaluación de sistemas de escritura asistida: sirve como referencia para medir si un generador de texto científico tiende a insertar citas en contextos donde los autores humanos lo harían.
-- Docencia y formación en redacción científica: permite ilustrar de forma cuantitativa en qué tipos de afirmaciones los autores tienden a citar fuentes, con la cautela de que las etiquetas son observacionales.
+- Triaje editorial de manuscritos: procesar por lotes los pasajes de un preprint y marcar aquellos con alta probabilidad de requerir cita, para que un editor humano revise solo los casos positivos. El modelo no localiza ni verifica la fuente, solo señala el fragmento.
+- Control de calidad en revistas y repositorios: integrar el clasificador en un pipeline previo a la revisión por pares para detectar afirmaciones que los autores presentaron sin respaldo bibliográfico.
+- Auditoría de documentación técnica y científica interna: revisar informes de I+D donde se exige trazabilidad de fuentes, usando la salida probabilística como ranking de prioridad.
+- Investigación sobre prácticas de citación: analizar corpus de preprints de arXiv y comparar la predicción del modelo con la presencia real de citas para estudiar sesgos de citación por disciplina o autor.
+- Filtrado previo en sistemas de revisión asistida: descartar rápidamente pasajes claramente no problemáticos y reservar el esfuerzo humano para los casos dudosos, dado el bajo coste computacional de un modelo de 0,6B.
+- Prototipado en Apple Silicon: gracias al soporte MLX y al paquete merged experimental, se puede desplegar localmente en un Mac para experimentar con flujos de revisión sin infraestructura GPU dedicada.
+- Generación de datasets de entrenamiento: usar las puntuaciones como señal débil para etiquetar pasajes en la construcción de corpus de revisión editorial, siempre con validación humana posterior.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto de test de 5.800 fragmentos etiquetados automáticamente:
+La model card menciona métricas sobre un conjunto de test de 5800 ejemplos, pero no se incluyen los valores numéricos en la información disponible. El paquete merged experimental solo se comparó con el modelo original en ocho ejemplos retenidos, sin evaluación sobre el split de test completo.
 
-| Metrica | Valor |
-|---|---|
-| Acuerdo con la etiqueta observada | 84,34% (4.892/5.800) |
-| Precisión clase 1 | 79,35% |
-| Recall clase 1 | 60,01% |
-| Macro F1 | 78,97% |
-
-Matriz de confusión:
-
-| Etiqueta observada | Predicho 0 | Predicho 1 |
-|---|---:|---:|
-| 0 | 3.912 | 255 |
-| 1 | 653 | 980 |
-
-La model card menciona una comparación gráfica con «Jev» (alias de proveedor) y «Laya» sobre los mismos 5.800 ejemplos, pero advierte que dos ejemplos habían sido mostrados previamente a Jev con otra pregunta, por lo que la comparación no es completamente ciega. No se publican los valores numéricos de esos competidores en el texto disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base es de 0,6B parámetros y se carga en 4 bits; el adaptador LoRA de rango 8 y la cabeza de decisión añaden una sobrecarga mínima. El repo ocupa 1,3 GB, pero no se publica una cifra oficial de VRAM.
-- Runtime probado: Apple Silicon con MLX 0.32.4 y mlx-lm 0.32.2; el autor no documenta compatibilidad con CUDA ni con otras plataformas.
-- GPU recomendadas: no disponible; el stack de referencia es MLX sobre Apple Silicon, no CUDA.
-- Cabe en GPU de consumo: previsiblemente sí por tamaño, pero la compatibilidad con GPUs NVIDIA no está establecida.
-- Opciones de despliegue: `FastDecisionModel` de Unsloth con el módulo `cevra_fp32_residual`, y el paquete MLX experimental autocontenido incluido en el repo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explícita; con base de 0,6B en 4 bits y runtime residual FP32, la huella debería situarse en el rango de pocos GB, pero el autor no publica cifras.
+- GPU recomendadas: no disponibles; el runtime probado es Apple Silicon (MLX), no CUDA.
+- Compatibilidad con GPU de consumo: no establecida; la compatibilidad con otros loaders distintos del stack Unsloth/MLX no ha sido verificada.
+- Opciones de despliegue: stack Unsloth + MLX (versiones exactas indicadas), paquete merged MLX experimental y una variante Ollama (`ollama-mlx-f32/README.md`) cuyo rendimiento no ha sido benchmarkeado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cevra Citation Decisions | 0,6B | 4096 | Decisión binaria sobre citación | no disponible | Hugging Face, runtime MLX |
-| Jev (alias de proveedor) | no disponible | no disponible | Decisión comparable según la model card | no disponible | no disponible |
-| Laya | no disponible | no disponible | Decisión comparable según la model card | no disponible | no disponible |
+| Cevra Citation Decisions | 0,6B + LoRA r8 | 4096 | Clasificación binaria de presencia/necesidad de cita | no disponible | Hugging Face (MLX) |
+| Qwen3-0.6B (base) | 0,6B | según configuración de Qwen3 | Generación causal general | según Qwen3 | Hugging Face |
+| Clasificadores de necesidad de cita basados en BERT | no disponible | típicamente 512 | Clasificación de frases | variable | no disponible |
 
-No se dispone de especificaciones técnicas de Jev ni de Laya en la información proporcionada, más allá de su inclusión en la gráfica comparativa de métricas de clase positiva sobre los mismos 5.800 ejemplos. No se han encontrado otros modelos de decisión binaria sobre citación con los que establecer una comparación cuantitativa fiable.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las etiquetas son observacionales y ruidosas: se derivan automáticamente de preprints de arXiv y no constituyen evidencia independiente de que una cita sea necesaria. El modelo mide acuerdo con la práctica observada, no corrección normativa.
-- El recall de la clase positiva es bajo (60,01%): el modelo deja pasar aproximadamente el 40% de los fragmentos que sí contenían cita, lo que lo hace inadecuado como detector automático de citas faltantes sin revisión humana.
-- El rendimiento puede variar según el campo científico, el formato, el contexto omitido y las prácticas de los autores.
-- El modelo solo admite inglés y entradas de hasta 4096 tokens; no deben pasarse entradas truncadas por el renderizador.
-- Requiere un contrato de ejecución estricto (módulo FP32 residual, versión concreta de Unsloth, MLX y transformers); la compatibilidad con otros loaders no está establecida.
-- El paquete MLX fusionado es experimental y solo se validó sobre ocho ejemplos retenidos; las métricas publicadas corresponden únicamente al modelo original basado en adaptador.
-- No se afirma ninguna concesión de licencia para el adaptador; deben revisarse los términos del modelo base y los derechos de los datos de origen antes de su uso o redistribución.
-- El release no incluye los artículos, los splits ni las predicciones por ejemplo, lo que dificulta la reproducción completa.
-- Riesgo de alucinación no aplicable en el sentido habitual (no genera texto libre), pero sí de clasificaciones erróneas sistemáticas en dominios poco representados.
+- Las etiquetas de entrenamiento son un proxy automático (presencia de cita en el original de arXiv), no un juicio experto; el modelo aprende prácticas de citación de los autores, no necesidad de cita fundamentada.
+- La capacidad para determinar necesidad de cita no ha sido validada de forma independiente; la pregunta exploratoria de necesidad de cita no tiene métricas publicadas.
+- El modelo no localiza, verifica ni sugiere fuentes; un resultado positivo solo debe interpretarse como señal para revisión humana.
+- La licencia no está disponible, lo que impide confirmar si el uso comercial está permitido.
+- El pipeline de carga es no estándar: requiere el módulo `qwen3_fp32_residual.py`, versiones concretas de Unsloth, unsloth-zoo, MLX y transformers, y no se ha establecido compatibilidad con otros loaders.
+- El límite de 4096 tokens del renderizador implica que las entradas truncadas no deben pasarse al modelo; el código de ejemplo lanza error si hay truncamiento.
+- Solo soporta inglés; no hay evidencia de generalización a otros idiomas.
+- El paquete merged experimental solo se validó en ocho ejemplos, por lo que no debe usarse como sustituto del adaptador original sin evaluación adicional.
+- Riesgo de alucinación no aplica en el sentido generativo habitual (no genera texto libre), pero sí existe riesgo de falsos positivos y falsos negativos sistemáticos derivados del sesgo del dataset de arXiv.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/EugeneEvstafev/cevra-citation-decisions
 - Modelo base: https://huggingface.co/unsloth/Qwen3-0.6B
-- Paquete MLX experimental: https://huggingface.co/EugeneEvstafev/cevra-citation-decisions/tree/main/experimental-merged-mlx
-- Perfil del autor: https://huggingface.co/EugeneEvstafev
+- System card (Zenodo): https://doi.org/10.5281/zenodo.24273818
+- Paquete merged MLX experimental: https://huggingface.co/EugeneEvstafev/cevra-citation-decisions/tree/main/experimental-merged-mlx
+- Ejemplo Ollama: https://huggingface.co/EugeneEvstafev/cevra-citation-decisions/blob/main/ollama-mlx-f32/README.md

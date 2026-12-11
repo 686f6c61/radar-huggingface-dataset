@@ -2,96 +2,100 @@
 
 ## Resumen
 
-Llama-3.1-8B-GGUF es una cuantización en formato GGUF del modelo base meta-llama/Llama-3.1-8B, publicada por Xylolabs. El modelo original es un transformer decoder-only denso de 8.030.261.312 parámetros desarrollado por Meta, diseñado para generación de texto y como base para ajuste fino. Esta versión concreta empaqueta los pesos en un único fichero Q4_K_M de 4,921 GB, pensado para ejecutarse con llama.cpp y sus derivados.
+Llama-3.1-8B-GGUF es una distribucion cuantizada del modelo base meta-llama/Llama-3.1-8B, publicada por Xylolabs en formato GGUF para su ejecucion con llama.cpp. No se trata de un modelo nuevo ni de un ajuste fino: es una conversion de los pesos originales de Meta a un formato optimizado para inferencia local, acompanada de una unica cuantizacion Q4_K_M de 4,921 GB. El modelo base es un transformer denso de 8.030.261.312 parametros con una ventana de contexto nativa de 128.000 tokens.
 
-La relevancia de esta ficha reside en que permite ejecutar un modelo de 8B con contexto declarado de hasta 128K tokens en hardware de consumo, incluyendo una RTX 4090 de 24 GB, manteniendo una divergencia KL frente a BF16 de 0,029846 en WikiText-2 y un top-1 del 92,162%. El autor publica métricas de degradación por cuantización, algo poco habitual en repositorios GGUF de terceros.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo de 8B en GPUs de consumo con 24 GB de VRAM manteniendo 64K de contexto, o en hardware con 32 GB o mas para el contexto completo de 128K. El autor documenta la perdida de calidad frente a BF16 mediante divergencia KL y precision top-1, lo que facilita evaluar el impacto de la cuantizacion antes de desplegar.
 
-Se trata de una cuantización, no de un modelo nuevo: no incorpora ajuste por instrucciones, RLHF ni cambios arquitectónicos respecto al checkpoint original de Meta. Los idiomas declarados en la model card son inglés y coreano, aunque el modelo base de Llama 3.1 fue entrenado de forma multilingüe.
+Al ser una cuantizacion del modelo base (no instruct), sus capacidades son las del modelo preentrenado de Meta: continuacion de texto, no dialogo por turnos ni seguimiento de instrucciones sin un ajuste posterior. La licencia es la Llama 3.1 Community License, heredada del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Llama 3.1) |
+| Arquitectura | Transformer denso (derivada de Llama 3.1) |
 | Parametros totales | 8.030.261.312 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 128K tokens (declarado en la tabla de hardware de la model card) |
-| Tipos de cuantizacion | Q4_K_M (único fichero publicado) |
-| Idiomas soportados | en, ko (según model card) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 128.000 tokens (64K en GPUs de 24 GB segun el autor) |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
+| Idiomas soportados | en, ko (segun metadatos del autor) |
 | Licencia | Llama 3.1 Community License |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (archivo Llama-3.1-8B-Q4_K_M.gguf, 4,921 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Llama 3.1 8B, un transformer decoder-only denso con atención por cabezas agrupadas (GQA) y tokenizador BPE de 128K entradas, tal como lo publicó Meta. Esta ficha no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni las fases de alineación (SFT, RLHF o DPO) del modelo original; esa información corresponde a la model card de meta-llama/Llama-3.1-8B y no se incluye aquí.
+El modelo subyacente es Llama 3.1 8B de Meta, un transformer denso con atencion por cabezas agrupadas (GQA) y tokenizador BPE de 128.256 entradas, disenado para contexto largo de 128.000 tokens. Xylolabs no ha reentrenado ni ajustado el modelo: la model card indica explicitamente que se limitaron a convertir los pesos originales a GGUF y cuantizarlos. Por tanto, no hay informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni fases de RLHF o DPO en la informacion proporcionada; esos datos corresponden a la release original de Meta y no se reproducen aqui.
 
-La contribución de Xylolabs es exclusivamente el proceso de conversión a GGUF y la cuantización a Q4_K_M, ejecutable con la build de llama.cpp enlazada en la model card. El autor documenta la fidelidad de la cuantización frente a BF16 mediante divergencia KL y precisión top-1 sobre WikiText-2 y un conjunto held-out, y publica gráficas comparativas de KL medio y top-1 frente al tamaño de fichero. No se declara ninguna innovación arquitectónica propia.
+La innovacion tecnica de esta ficha es la cuantizacion Q4_K_M y su evaluacion. El autor publica metricas de divergencia frente a BF16: KL de 0,029846 en WikiText-2 con precision top-1 del 92,162%, y KL de 0,026917 en un conjunto held-out con top-1 del 91,716%. Estos valores permiten estimar la degradacion esperada antes de adoptar el archivo. La model card enlaza a un build concreto de llama.cpp (commit cd959bae99ff4bed22bef2604f45241c09bbb8c8) y recomienda usar esa version o una posterior.
 
 ## Capacidades
 
-- Generación de texto autoregresiva a partir de un prefijo (modelo base, no ajustado a instrucciones).
-- Continuación de texto libre mediante `llama-completion` con `-no-cnv`, el flujo documentado por el autor.
-- Razonamiento y conocimiento general heredados del checkpoint Llama 3.1 8B.
-- Capacidad multilingüe del modelo base, con inglés y coreano declarados explícitamente en la model card.
-- Base para ajuste fino o para tareas de extracción y clasificación mediante prompting.
-- No incluye modo thinking, visión, audio ni tool calling nativo documentado en esta ficha.
+- Generacion y continuacion de texto en modo completion, segun el ejemplo de la model card con `llama-completion` y `-no-cnv`.
+- Razonamiento y conocimiento general heredados del modelo base Llama 3.1 8B.
+- Capacidad de codigo y matematicas en la medida en que el modelo base las soporta, sin ajuste instruct adicional.
+- Soporte multilingue limitado segun los metadatos del autor: ingles y coreano.
+- Contexto largo de hasta 128.000 tokens, con 64K documentados en GPUs de 24 GB.
+- No incluye modo thinking, vision, audio ni tool calling nativo como capacidades declaradas en esta publicacion.
+- Al ser un modelo base, no esta optimizado para seguir instrucciones ni para conversacion multi-turno sin plantilla o ajuste posterior.
 
 ## Casos de uso
 
-- Generación de texto en local sin GPU dedicada: el fichero Q4_K_M de 4,9 GB cabe en equipos con 8-16 GB de RAM o VRAM, lo que permite prototipar continuaciones de texto en portátiles convencionales con llama.cpp.
-- Completado de documentos y plantillas: al ser un modelo base, encaja en tareas de continuación de prefijos largos (informes, código, documentación) donde no se requiere seguir instrucciones conversacionales.
-- Procesamiento de documentos largos: con contexto declarado de 128K tokens en GPUs de 24 GB o más, permite resumir o analizar contratos y expedientes extensos en una sola pasada.
-- Base para ajuste fino ligero: al estar cuantizado en GGUF, sirve para evaluar calidad antes de invertir en un fine-tuning sobre los pesos originales en safetensors.
-- Despliegue en estaciones de trabajo Apple Silicon: la model card contempla Mac Studio con memoria unificada de 128 GB o más, útil para inferencia local en entornos de desarrollo sin servidores GPU.
-- Evaluación comparativa de cuantizaciones: las métricas KL y top-1 publicadas permiten usar este fichero como referencia al medir el impacto de otras cuantizaciones sobre el mismo modelo base.
-- Generación de texto en coreano e inglés: para pipelines bilingües que aprovechen los idiomas declarados, con la cautela de que el modelo base no está alineado.
+- Continuacion de texto y generacion de borradores: el modelo puede completar prefijos largos en `prompt.txt` mediante `llama-completion`, adecuado para tareas de redaccion asistida por lotes donde no se requiere dialogo.
+- Procesamiento de documentos largos en local: con 64K de contexto en una RTX 4090 o 3090, permite resumir o extraer informacion de contratos, informes o transcripciones sin enviar datos a la nube.
+- Base para ajuste fino (fine-tuning) posterior: al ser un modelo base cuantizado en GGUF, sirve como referencia de evaluacion o como punto de partida para comparar antes de entrenar una version instruct propia.
+- Evaluacion de cuantizacion en pipelines de investigacion: las metricas KL y top-1 publicadas permiten usar este archivo como caso de estudio reproducible de perdida de calidad Q4_K_M frente a BF16.
+- Inferencia en hardware de consumo: el archivo de 4,9 GB cabe en GPUs de 8-12 GB para contextos cortos, lo que habilita pruebas de concepto en estaciones de trabajo sin aceleradores de datacenter.
+- Despliegue en Apple Silicon y equipos unificados: la tabla del autor cubre Mac Studio M5 Max y M5 Ultra con 128-512 GB de memoria unificada para contexto completo de 128K.
+- Generacion de texto en coreano e ingles: util para tareas bilingues acotadas a esos dos idiomas declarados.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Tamano del fichero | 4,921 GB |
-| WikiText-2 KL (vs BF16) | 0,029846 |
-| WikiText-2 top-1 | 92,162% |
-| Held-out KL (vs BF16) | 0,026917 |
-| Held-out top-1 | 91,716% |
+Los unicos datos publicados son metricas de fidelidad de la cuantizacion frente a BF16, no benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros).
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible. Las métricas anteriores miden fidelidad de la cuantización, no capacidad del modelo.
+| Metrica | WikiText-2 | Held-out |
+|---|---:|---:|
+| KL divergence | 0,029846 | 0,026917 |
+| Precision top-1 | 92,162% | 91,716% |
+| Tamano del archivo | 4,921 GB | 4,921 GB |
+
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB para el fichero Q4_K_M, más la memoria de la caché KV, que crece con el contexto.
-- GPU recomendadas según la model card: RTX 4090 o RTX 3090 (24 GB) para contexto de 64K; RTX 5090 (32 GB), RTX 6000 Ada o 2 x 24 GB (48 GB), H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), H200 (141 GB), B200 (192 GB) y B300 (288 GB) para 128K.
-- Cabe en GPU de consumo: sí, una RTX 4090 o 3090 ejecuta el fichero con 64K de contexto según el autor.
-- Memoria unificada: DGX Spark (128 GB), Mac Studio M5 Max (128 GB) y Mac Studio M5 Ultra (256 GB y 512 GB) figuran como compatibles con 128K.
-- Opciones de despliegue: llama.cpp (build enlazada o superior); el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo Hugging Face. No se documentan vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 5-6 GB para el archivo Q4_K_M, mas memoria para KV cache segun la longitud de contexto.
+- GPU de consumo: RTX 4090 y RTX 3090 (24 GB) con contexto de 64K; RTX 5090 (32 GB) con contexto de 128K.
+- GPU profesionales y de datacenter: RTX 6000 Ada o 2 x 24 GB (48 GB), H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), H200 (141 GB), B200 (192 GB) y B300 (288 GB), todos con contexto de 128K segun el autor.
+- Equipos con memoria unificada: DGX Spark (128 GB), Mac Studio M5 Max (128 GB) y Mac Studio M5 Ultra (256 GB y 512 GB), con contexto de 128K.
+- Opciones de despliegue: llama.cpp con el build indicado (commit cd959bae99ff4bed22bef2604f45241c09bbb8c8) o posterior; el formato GGUF es compatible con otros runners basados en ggml, aunque la model card solo documenta llama.cpp.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs Llama-3.1-8B-GGUF (esta ficha) | 8,03B | 128K | GGUF Q4_K_M | Llama 3.1 Community | Métricas KL publicadas frente a BF16 |
-| meta-llama/Llama-3.1-8B | 8,03B | 128K | safetensors BF16 | Llama 3.1 Community | Checkpoint original de Meta, referencia de calidad |
-| Otras cuantizaciones GGUF de Llama 3.1 8B | 8,03B | 128K | GGUF (varios) | Llama 3.1 Community | No disponibles en la información proporcionada |
+| Xylolabs Llama-3.1-8B-GGUF (Q4_K_M) | 8,03B | 128K | GGUF Q4_K_M | Llama 3.1 Community | Hugging Face, 971 descargas |
+| meta-llama/Llama-3.1-8B (original) | 8,03B | 128K | safetensors BF16 | Llama 3.1 Community | Hugging Face, oficial de Meta |
+| Otras cuantizaciones GGUF de Llama 3.1 8B | 8,03B | 128K | GGUF (multiples quants) | Llama 3.1 Community | Hugging Face, varios autores |
 
-No se dispone de datos de benchmarks de tareas para comparar el rendimiento funcional con alternativas de otros desarrolladores.
+La comparativa se limita a variantes del mismo modelo base, ya que la informacion proporcionada no incluye datos de rendimiento de modelos alternativos de otros desarrolladores. No disponible para comparaciones de capacidad con modelos de la competencia.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base, no ajustado a instrucciones: no sigue instrucciones de forma fiable y requiere prompting de continuación.
-- Riesgo de alucinación inherente al checkpoint Llama 3.1 8B; la cuantización Q4_K_M añade una degradación medible (KL de 0,029846 en WikiText-2) que puede afectar a tareas sensibles a la precisión.
-- Idiomas declarados limitados a inglés y coreano en la model card, pese al entrenamiento multilingüe del modelo base; el rendimiento en castellano no está documentado.
-- La licencia Llama 3.1 Community impone restricciones de uso comercial, obligaciones de atribución ("Built with Llama") y sujeción a la Acceptable Use Policy incluida en el repositorio.
-- Solo se publica un fichero Q4_K_M; no hay variantes Q5, Q8 ni FP16 en este repositorio para comparar compromisos de calidad y tamaño.
-- El contexto de 128K depende del hardware y de la configuración de la caché KV en llama.cpp; la model card no detalla la configuración exacta empleada.
-- Repositorio con 876 descargas y 0 likes en el momento de la consulta: menor validación comunitaria que las cuantizaciones de referencia.
+- Es un modelo base, no instruct: no sigue instrucciones ni mantiene dialogos multi-turno de forma fiable sin plantilla o ajuste adicional.
+- La cuantizacion Q4_K_M introduce una perdida medible de calidad (KL de ~0,03 y top-1 de ~92% frente a BF16); en tareas sensibles a la precision puede ser insuficiente.
+- Solo se publica un archivo Q4_K_M; no hay opciones Q5, Q6, Q8 ni cuantizaciones de mayor fidelidad en este repositorio.
+- Idiomas declarados limitados a ingles y coreano; el rendimiento en castellano no esta documentado y puede ser inferior.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluacion de factualidad publicada en esta ficha.
+- Sesgos conocidos del modelo base Llama 3.1 de Meta; no se documentan mitigaciones adicionales en esta publicacion.
+- Licencia Llama 3.1 Community License: uso comercial permitido con condiciones (incluida la clausula de "Built with Llama" y la politica de uso aceptable en USE_POLICY.md); es necesario revisar los terminos antes de desplegar en produccion.
+- El repositorio tiene 0 likes y 971 descargas en el momento de la consulta, lo que sugiere una adopcion limitada y poca validacion comunitaria.
+- La model card recomienda un commit concreto de llama.cpp; versiones mas antiguas pueden no cargar el archivo correctamente.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Llama-3.1-8B-GGUF
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B
-- Build de llama.cpp referenciada: https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
-- Benchmarks del autor: https://huggingface.co/Xylolabs/Llama-3.1-8B-GGUF/blob/main/BENCHMARKS.md
+- Modelo base original: https://huggingface.co/meta-llama/Llama-3.1-8B
+- Build de llama.cpp recomendado: https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
 - Licencia: https://huggingface.co/Xylolabs/Llama-3.1-8B-GGUF/blob/main/LICENSE
-- Politica de uso aceptable: https://huggingface.co/Xylolabs/Llama-3.1-8B-GGUF/blob/main/USE_POLICY.md
+- Politica de uso aceptable: USE_POLICY.md en el repositorio
+- Benchmark completo: BENCHMARKS.md en el repositorio
+- Repositorio de herramientas del autor: https://github.com/XylolabsInc/tensix-bfp-gptq

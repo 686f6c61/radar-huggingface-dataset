@@ -2,51 +2,51 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-273-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI asociados al episodio 273 del canal AI-KSK, centrado en el acabado de imagen de alta resolucion con la familia de modelos Krea 2. El repositorio contiene seis grafos JSON que cubren desde un flujo de "desbloqueo de textura" hasta una cadena de escalado a 4K/6K, pasando por un motor de muestreo que combina Clownshark con WanVAE y dos rutas bifasicas que alternan los modelos RAW y Turbo.
+Este repositorio no contiene un modelo de IA en el sentido estricto, sino una coleccion de seis flujos de trabajo (workflows) para ComfyUI orientados al acabado y escalado de imagenes generadas con Krea 2. Lo publica el usuario AI-KSK como material complementario de un episodio tutorial (el 273 de su serie) distribuido en YouTube y Bilibili, y sirve como puente entre el contenido audiovisual y los archivos JSON que el espectador puede importar directamente en ComfyUI.
 
-El problema que resuelve es de orquestacion: empaquetar en archivos JSON reproducibles una cadena de posprocesado y escalado de imagen que de otro modo quedaria dispersa en un video tutorial. Cada grafo tiene un numero de nodos concreto (entre 11 y 28) y depende de packs de nodos personalizados de ComfyUI, en particular UltimateSDUpscale y CR Upscale, ademas de un nodo de expresion matematica.
+Los grafos cubren la fase de "acabado" del pipeline: un flujo central de desbloqueo de textura, un grafo que combina los modelos Turbo y RAW en una sola pasada, un motor de muestreo que mezcla Clownshark con WanVAE, una cadena de escalado a 4K/6K y dos rutas bifasicas que arrancan con RAW y convergen con Turbo. El objetivo declarado es llevar una imagen base a resoluciones de gran formato manteniendo detalle de textura.
 
-Es relevante ahora para desarrolladores que trabajan con pipelines de generacion de imagen en ComfyUI y quieren reproducir una cadena de acabado a alta resolucion sobre modelos Krea 2, aunque conviene advertir que el repositorio no incluye pesos de modelo, no tiene descargas ni interacciones registradas y su licencia figura como "other" sin texto adicional en la informacion disponible.
+Es relevante para quienes ya trabajan con Krea 2 en ComfyUI y buscan recetas reproducibles de upscaling y refinado, aunque conviene tener claro que el repo no incluye pesos de modelo, sino unicamente los JSON de los grafos (el tamano del repositorio es de 0,0 GB) y las portadas promocionales del episodio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows ComfyUI, no de pesos) |
+| Arquitectura | no disponible (no es un modelo de IA; son grafos de ComfyUI) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun metadatos del repo) |
+| Idiomas soportados | en (segun la model card) |
 | Licencia | other |
-| Formato de pesos | JSON (grafos de ComfyUI); no se distribuyen pesos |
+| Formato de pesos | JSON de workflows de ComfyUI (no hay pesos: safetensors, GGUF u otros no estan incluidos) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado sino de un paquete de seis grafos de ComfyUI en formato JSON, cada uno con un recuento de nodos declarado por el autor: 13 nodos para el flujo de desbloqueo de textura con control condicional mejorado, 13 para el grafo de modelo fusionado Turbo + RAW, 11 para el motor de muestreo Clownshark x WanVAE, 28 para la cadena de escalado 4K/6K, 21 para la ruta bifasica RAW x Turbo y 15 para la cadena RAW base + Turbo. El orden de uso propuesto por el autor es: nucleo de textura, modelo fusionado, motor de muestreo, escalado 4K/6K y las dos rutas bifasicas.
+No aplica en el sentido habitual: no hay un modelo entrenado en este repositorio. Lo que se distribuye son seis archivos JSON de grafos de ComfyUI, cada uno con un numero distinto de nodos (13, 13, 11, 28, 21 y 15 respectivamente, segun el recuento del propio autor sobre los JSON enviados). Los grafos hacen referencia a modelos externos de terceros (Krea 2 en sus variantes Turbo y RAW, Clownshark y WanVAE) que el usuario debe tener instalados por su cuenta.
 
-La innovacion tecnica declarada es la combinacion de modelos RAW y Turbo en rutas de dos etapas (borrador con RAW, convergencia con Turbo) y el uso de Clownshark junto con WanVAE como motor de muestreo. No hay informacion sobre datos de entrenamiento, tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO, porque el repositorio no entrena ningun modelo.
+La cadena de escalado a 4K/6K depende de los paquetes de nodos personalizados UltimateSDUpscale y CR Upscale, ademas de un nodo de expresion matematica, por lo que su funcionamiento requiere tener esas extensiones instaladas en ComfyUI. Los ajustes de sampler incluidos en los JSON son los valores "tal cual" del episodio, y las rutas bifasicas estan disenadas explicitamente en dos etapas (RAW para el borrador y Turbo para la convergencia). No se documenta ningun proceso de entrenamiento, dataset ni tecnica de alineacion, porque no existe tal proceso en este artefacto.
 
 ## Capacidades
 
-- Generacion y acabado de imagen de alta resolucion mediante cadenas de escalado a 4K y 6K.
+- Importacion directa en ComfyUI de seis grafos listos para usar como punto de partida o referencia.
 - Desbloqueo de textura con control condicional mejorado (grafo de 13 nodos).
-- Fusion de modelos Turbo y RAW en un unico grafo de muestreo.
-- Muestreo con Clownshark y WanVAE como componentes del motor.
-- Rutas bifasicas de dos etapas: borrador con RAW y convergencia con Turbo.
-- Escalado con UltimateSDUpscale y CR Upscale, apoyado en un nodo de expresion matematica.
-- Reproducibilidad: los JSON incluyen los ajustes de sampler tal como se publicaron en el episodio.
-- No incluye tool calling, agentes, vision, audio ni modo de razonamiento; es exclusivamente un pipeline de imagen.
+- Combinacion de los modelos Turbo y RAW de Krea 2 en un unico grafo (13 nodos).
+- Muestreo hibrido Clownshark x WanVAE para acabado de imagen (11 nodos).
+- Cadena de escalado a 4K/6K con UltimateSDUpscale, CR Upscale y nodo de expresion matematica (28 nodos).
+- Dos rutas bifasicas RAW -> Turbo para borrador y convergencia final (21 y 15 nodos).
+- Material de referencia visual: portadas promocionales del episodio en `covers/` (cover_01 a cover_10), en chino original.
+- No incluye pesos de modelo, LoRAs, VAEs ni checkpoints; el usuario debe aportar los modelos base.
 
 ## Casos de uso
 
-- Reproduccion de un tutorial: cargar los seis JSON en ComfyUI para replicar exactamente la cadena de acabado del episodio 273, con los samplers y parametros originales.
-- Escalado de imagenes generadas a 4K/6K en produccion: usar el grafo de 28 nodos como etapa final de un pipeline de generacion, aplicando UltimateSDUpscale y CR Upscale sobre la salida base.
-- Prototipado rapido con rutas bifasicas: emplear el grafo RAW x Turbo de 21 nodos para obtener un borrador rapido y refinarlo en una segunda etapa, reduciendo el coste frente a un muestreo unico a alta resolucion.
-- Experimentacion con mezcla de modelos: usar el grafo de modelo fusionado Turbo + RAW para comparar la calidad de una sola pasada frente a la ruta bifasica.
-- Evaluacion de motores de muestreo: montar el grafo Clownshark x WanVAE para comparar textura y detalle frente a otros samplers en el mismo pipeline.
-- Base para automatizacion por lotes: extraer los parametros de los JSON y trasladarlos a scripts de ComfyUI API para procesar carpetas de imagenes con la misma cadena de acabado.
-- Formacion interna de equipo: usar los grafos como referencia documentada de una cadena de posprocesado completa, con recuento de nodos y dependencias explicitas.
+- Reproducir el tutorial del episodio 273: importar los JSON en ComfyUI y seguir el orden indicado (textura -> modelo fusionado -> motor de muestreo -> escalado 4K/6K -> rutas bifasicas) para replicar exactamente lo que se muestra en el video.
+- Acabado de imagenes generadas con Krea 2: usar el grafo de textura (13 nodos) como paso final sobre una imagen ya generada para recuperar detalle fino antes de entregar.
+- Escalado a gran formato para impresion o wallpapers: la cadena de 28 nodos con UltimateSDUpscale y CR Upscale esta pensada para llevar una imagen a 4K o 6K manteniendo coherencia.
+- Prototipado de pipelines bifasicos: los grafos RAW x Turbo (21 y 15 nodos) sirven como plantilla para experimentar con generacion en dos etapas (borrador rapido y refinado).
+- Base para customizacion propia: al ser JSON editables, un desarrollador puede tomar el grafo de muestreo Clownshark x WanVAE y sustituir nodos o modelos para adaptarlo a su flujo.
+- Comparacion de estrategias de upscaling: tener las seis variantes en un mismo repo permite evaluar cual da mejor relacion calidad/tiempo en un caso concreto.
+- Material didactico: util para quien quiera estudiar como se estructuran grafos complejos de ComfyUI con nodos personalizados y expresiones matematicas.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +54,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende enteramente de los modelos Krea 2, Clownshark y WanVAE que se carguen en los grafos, no del repositorio en si.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el escalado a 4K/6K con UltimateSDUpscale suele ser intensivo en memoria, pero no hay datos concretos en el repositorio.
-- Opciones de despliegue: ComfyUI, con los packs de nodos personalizados UltimateSDUpscale y CR Upscale, mas un nodo de expresion matematica, declarados como requisito por el autor.
-- Latencia y throughput: no disponible.
-- Tamano del repositorio: 0.0 GB, es decir, solo texto JSON e imagenes de portada.
+- VRAM estimada: no disponible. Depende enteramente de los modelos que el usuario cargue en los grafos (Krea 2 Turbo/RAW, Clownshark, WanVAE) y de la resolucion objetivo (4K/6K exige mas memoria que una generacion estandar).
+- GPU recomendadas: no disponible en la model card. Por la naturaleza de las tareas (upscaling a 4K/6K y modelos de difusion), es previsible que se necesite una GPU con bastante VRAM, pero el autor no da cifras.
+- Cabeza en GPU de consumo: no confirmado. Sin datos del autor no se puede asegurar; a 4K/6K el escalado suele requerir tecnicas de tiling (UltimateSDUpscale las soporta) que reducen el pico de VRAM.
+- Opciones de despliegue: ComfyUI es el unico entorno previsto. Se requieren los paquetes de nodos personalizados UltimateSDUpscale y CR Upscale, ademas de un nodo de expresion matematica.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo | Contenido | Nodos o grafos | Licencia | Descargas |
+| Alternativa | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AI-KSK/ksk-video-273-comfyui-workflows | Workflows ComfyUI | 6 grafos JSON + portadas | 11 a 28 nodos por grafo | other | 0 |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| AI-KSK/ksk-video-273-comfyui-workflows (este repo) | Coleccion de workflows ComfyUI | no aplica | no aplica | other | Hugging Face, ModelScope, Civitai |
+| Repos de workflows ComfyUI de otros creadores | Coleccion de workflows | no aplica | no aplica | variable | Civitai, GitHub, foros |
+| Modelos base Krea 2 (Turbo / RAW) | Modelo de difusion de imagen | no disponible | no disponible | no disponible | Requeridos como dependencia externa |
 
-No se dispone de informacion sobre repositorios comparables de workflows de ComfyUI para Krea 2 en la informacion proporcionada.
+No se dispone de datos cuantitativos para una comparativa de rendimiento; la comparacion se limita a la naturaleza del artefacto (workflows, no modelos).
 
 ## Limitaciones y advertencias
 
-- No contiene pesos de modelo: es unicamente un conjunto de grafos JSON; sin los modelos Krea 2, Clownshark y WanVAE no produce ninguna salida.
-- Dependencias externas obligatorias: UltimateSDUpscale, CR Upscale y un nodo de expresion matematica deben instalarse por separado en ComfyUI.
-- Licencia "other" sin texto de licencia en la informacion disponible: no se puede confirmar si el uso comercial esta permitido; hay que contactar con el autor antes de usarlo en produccion.
-- Cero descargas y cero likes en el momento de la consulta: no hay validacion comunitaria ni evidencia de que los grafos funcionen en todas las versiones de ComfyUI.
-- Los nombres de los archivos y las portadas estan en chino; el autor advierte que las portadas son arte promocional original y no capturas de ComfyUI ni localizaciones al ingles.
-- La correspondencia de `cover_06.jpg` con su grafo se establece solo por carpeta de origen, no por lectura del titulo de la tarjeta, segun el propio autor.
-- No hay informacion sobre sesgos, alucinacion o limitaciones de contexto porque no es un modelo de lenguaje.
-- Los enlaces apuntan a RunningHub con codigo de invitacion y a YouTube/Bilibili; la disponibilidad futura de esos recursos no esta garantizada.
+- No es un modelo: no contiene pesos, no se puede ejecutar por si solo y no produce inferencia sin los modelos base y los nodos personalizados instalados.
+- Dependencia de terceros: sin UltimateSDUpscale, CR Upscale y el nodo de expresion matematica, la cadena de escalado no funciona.
+- Licencia "other": no se especifican terminos concretos; antes de uso comercial conviene contactar con el autor o revisar la licencia de cada modelo base implicado.
+- Contenido promocional y enlaces de afiliado: la model card incluye un enlace de invitacion a RunningHub que puede beneficiar al autor y un enlace de afiliado a 88API; no afectan a la funcionalidad pero conviene tenerlos en cuenta.
+- Idioma: la documentacion y las portadas estan en chino; los nombres de los grafos tambien, lo que puede dificultar su identificacion a usuarios no familiarizados.
+- Sin garantias de reproducibilidad: los ajustes de sampler son los del episodio y pueden no dar el mismo resultado en versiones distintas de ComfyUI o de los nodos personalizados.
+- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
+- No hay informacion sobre sesgos, alucinacion o limitaciones de contexto porque no aplica a un artefacto de este tipo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-273-comfyui-workflows
-- Flujo de textura: https://www.runninghub.ai/post/2072681347575017474/?inviteCode=rh-v1111
-- Modelo fusionado: https://www.runninghub.ai/post/2072942696737632257/?inviteCode=rh-v1111
-- Nuevo motor de muestreo: https://www.runninghub.ai/post/2072703853161705474/?inviteCode=rh-v1111
-- Escalado 4K/6K: https://www.runninghub.ai/post/2072681330575495169/?inviteCode=rh-v1111
-- Bifasico RAW x Turbo: https://www.runninghub.ai/post/2072657822646624257/?inviteCode=rh-v1111
-- Cadena RAW base + Turbo: https://www.runninghub.ai/post/2072657816011231234/?inviteCode=rh-v1111
-- Video en YouTube: https://www.youtube.com/watch?v=afMDpUkbO04
-- Video en Bilibili: https://www.bilibili.com/video/BV1oUTt6ZEEp
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-273-comfyui-workflows
+- Tutorial en YouTube: https://www.youtube.com/watch?v=afMDpUkbO04
+- Tutorial en Bilibili: https://www.bilibili.com/video/BV1oUTt6ZEEp/
+- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-273-comfyui-workflows
+- RunningHub (textura): https://www.runninghub.ai/post/2073054397298470914?inviteCode=rh-v1111
+- RunningHub (modelo fusionado): https://www.runninghub.ai/post/2073088665571643394?inviteCode=rh-v1111
+- RunningHub (motor de muestreo): https://www.runninghub.ai/post/2072998793915965440?inviteCode=rh-v1111
+- RunningHub (escalado 4K/6K): https://www.runninghub.ai/post/2073054390679859202?inviteCode=rh-v1111
+- RunningHub (bifasico RAW x Turbo): https://www.runninghub.ai/post/2073054429573640194?inviteCode=rh-v1111
+- RunningHub (RAW base + Turbo): https://www.runninghub.ai/post/2073054420522332162?inviteCode=rh-v1111
+- Civitai (modelo fusionado): https://civitai.com/models/2753672
+- Civitai (bifasico RAW/Turbo): https://civitai.com/models/2753689
+- Civitai (episodio 273, modelo fusionado): https://civitai.com/models/3051761
+- Civitai (episodio 273, escalado 4K/6K): https://civitai.com/models/3051763
+- Materiales del creador: https://pan.quark.cn/s/07bdc81784ce?pwd=FpDf#/list/share

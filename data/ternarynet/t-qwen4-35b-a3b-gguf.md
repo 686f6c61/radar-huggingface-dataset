@@ -2,129 +2,135 @@
 
 ## Resumen
 
-T-Qwen4-35B-A3B-GGUF es una cuantizacion ternaria extrema del modelo Qwen4-35B-A3B del equipo Qwen, publicada por TernaryNet. Comprime los pesos del modelo original (unos 70 GB en BF16) hasta 9,21 GB, lo que equivale a 2,10 bits por peso, manteniendo el mismo tamano que la cuantizacion UD-IQ1_S de Unsloth pero con una precision media superior en seis benchmarks de razonamiento, codigo y conocimiento (77,1 frente a 71,1). El modelo base es un transformer de tipo mezcla de expertos (MoE) con 56.376.973.696 parametros totales segun los safetensors del repositorio, aunque la nomenclatura comercial del modelo base indica 35B.
+T-Qwen4-35B-A3B-GGUF es una cuantizacion ternaria del modelo Qwen4-35B-A3B, desarrollada por TernaryNet y publicada en Hugging Face bajo licencia Apache 2.0. El modelo comprime los pesos del Qwen4 original (aproximadamente 70 GB en BF16) hasta unos 9,21 GB, lo que equivale a 2,10 bits por peso, manteniendo una calidad notablemente superior a otras cuantizaciones de tamano similar como Unsloth UD-IQ1_S.
 
-La relevancia de esta ficha reside en que demuestra que es posible ejecutar un modelo de gran tamano en hardware de consumo con perdida de precision contenida: el archivo ocupa 9,21 GB y requiere unos 10,5 GiB de VRAM con contexto de 16k. Los expertos enrutados se almacenan en formatos empaquetados exactos de pesos ternarios y de cinco niveles (tipos T3_2, P5_1, U27_1 y U81_1), que solo carga la bifurcacion de llama.cpp desarrollada por TernaryNet. No es compatible con llama.cpp oficial.
+La propuesta principal es ofrecer una version extremadamente compacta del modelo base para su uso con llama.cpp, empleando un fork propio de TernaryNet que incluye kernels optimizados para formatos ternarios y de cinco niveles empaquetados. Segun la model card, esta cuantizacion supera a UD-IQ1_S en 6,0 puntos de media en seis benchmarks de razonamiento, codigo y conocimiento, y genera entre 1,3 y 1,6 veces mas rapido en las GPUs medidas.
 
-El modelo se publica bajo licencia Apache 2.0 y esta pensado para inferencia local en llama.cpp. Incluye una cabeza de borrador (draft head) para decodificacion especulativa que eleva el rendimiento hasta 334 tokens/s en una H100. La fecha de creacion del repositorio es el 8 de diciembre de 2026 y, en el momento de redactar esta ficha, cuenta con 0 descargas y 1 like, por lo que se trata de un artefacto muy reciente y poco validado por la comunidad.
+El modelo base Qwen4-35B-A3B es un transformer de tipo MoE con 56.376.973.696 parametros totales segun los datos de safetensors, del cual solo una fraccion (3B) esta activa por token. La cuantizacion ternaria permite desplegar este modelo en GPUs de consumo con memoria limitada, manteniendo capacidades de razonamiento, codigo y matematicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun el modelo base Qwen4-35B-A3B |
-| Parametros totales | 56.376.973.696 (dato de safetensors del modelo base) |
-| Parametros activos | no disponible (el nombre A3B sugiere unos 3B activos, sin confirmacion en la informacion) |
-| Longitud de contexto | hasta 262.144 tokens de salida en las pruebas; contexto de inferencia probado a 16k (10,5 GiB de VRAM) |
-| Tipos de cuantizacion | ternaria (2,10 bits por peso); formatos empaquetados T3_2, P5_1, U27_1 y U81_1 |
+| Arquitectura | Transformer MoE (mezcla de expertos) |
+| Parametros totales | 56.376.973.696 |
+| Parametros activos | 3B (segun denominacion A3B del modelo base) |
+| Longitud de contexto | no disponible (el modelo base soporta hasta 262k tokens de salida segun benchmarks) |
+| Tipos de cuantizacion | Ternaria y cinco niveles empaquetados (2,10 bits por peso) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (requiere la bifurcacion de llama.cpp de TernaryNet) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion, no un entrenamiento desde cero: parte de Qwen/Qwen4-35B-A3B y aplica una compresion agresiva a 2,10 bits por peso. La arquitectura subyacente es un transformer de mezcla de expertos, coherente con la nomenclatura A3B del modelo base. La innovacion tecnica principal esta en el formato: los expertos enrutados se guardan en pesos ternarios y de cinco niveles en formatos empaquetados exactos, lo que permite descomprimir sin perdida adicional dentro de cada nivel. Esto se complementa con kernels especificos para Qwen4 anadidos a la bifurcacion de llama.cpp.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos (MoE), con 56.376.973.696 parametros totales y aproximadamente 3B parametros activos por token. La cuantizacion T-Qwen4 no reentrena el modelo, sino que comprime los pesos del original: los expertos enrutados se almacenan como pesos ternarios y de cinco niveles en formatos empaquetados exactos, ejecutados por el fork de llama.cpp de TernaryNet (rama `qwen4`, release `t-qwen4-v1-086ac61`).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original; esos datos pertenecen a la model card de Qwen4-35B-A3B, que no se ha proporcionado. La model card si detalla el proceso de evaluacion: las pruebas se ejecutaron con llama-server a temperatura 1.0, top-p 0.95, top-k 20 y min-p 0, usando la misma tabla de engramas para las tres variantes comparadas. Ademas, el archivo incluye una cabeza de borrador para decodificacion especulativa con una tasa de aceptacion de aproximadamente el 85 % de los tokens propuestos.
+El proceso de cuantizacion logra reducir el modelo de unos 70 GB en BF16 a 9,21 GB, con una perdida media de 9,1 puntos respecto al original en los seis benchmarks principales (86,2 a 77,1). La model card indica que la divergencia KL respecto al original es de +0,04 % en prompts de chat, instruccion y razonamiento, y -0,18 % en texto wiki, ambas dentro del ruido. El fork incluye kernels especificos que aceleran la inferencia, y soporta decodificacion especulativa mediante un draft head con una tasa de aceptacion de aproximadamente el 85 %.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de multiples pasos, con resultados destacados en GPQA-Diamond (81,9) y AIME 2025 (78,3).
-- Razonamiento matematico competitivo: AIME 2025 y AIME 2026 por encima de 77 puntos en ambas pruebas.
+- Generacion de texto y razonamiento de multiples pasos, con soporte para cadenas de pensamiento largas (hasta 262k tokens de salida).
+- Razonamiento matematico: resultados destacados en AIME 2025 (78,3) y AIME 2026 (77,1).
+- Razonamiento cientifico: GPQA-Diamond con 81,9 puntos.
 - Generacion de codigo: LiveCodeBench v6 con 66,3 y HumanEval+ con 86,6.
-- Conocimiento general y profesional: MMLU-Pro con 81,5 y MMLU-Redux con 90,0.
+- Conocimiento general: MMLU-Pro con 81,5 y MMLU-Redux con 90,0.
 - Seguimiento de instrucciones: IFEval con 77,4 e IFBench con 38,8.
-- Decodificacion especulativa mediante cabeza de borrador integrada, que acelera la generacion.
-- Soporte de conversacion multi-turno (tag conversational en el repositorio).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Capacidades multilingues: no disponible.
+- Soporte de decodificacion especulativa mediante draft head (hasta 334 tokens/s en H100).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 - Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido en local: el modelo mantiene 78,3 en AIME 2025 con cuantizacion ternaria, por lo que puede usarse para resolver problemas de competicion o verificar demostraciones en un portatil con GPU de 12-16 GB, sin depender de la nube.
-- Generacion de codigo en pipelines de CI/CD: con 66,3 en LiveCodeBench v6 y 86,6 en HumanEval+, es adecuado para autocompletar funciones, generar tests o revisar parches dentro de un flujo automatizado que corre en una unica GPU.
-- Analisis de documentos largos: la ventana de hasta 262.144 tokens de salida permite resumir o extraer informacion de expedientes extensos, contratos o articulos cientificos, manteniendo el contexto en memoria con unos 10,5 GiB a 16k.
-- Asistente de investigacion cientifica: los 81,9 en GPQA-Diamond lo hacen util para responder preguntas de nivel posgrado en fisica, quimica y biologia, con la ventaja de poder desplegarse en infraestructura propia para datos sensibles.
-- Prototipado rapido en estaciones de trabajo: al caber en una RTX PRO 6000 o en una RTX 4090 con cuantizacion ternaria, permite iterar sobre prompts y evaluaciones sin coste por token.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir el impacto de la compresion ternaria frente a IQ1_S en tareas de razonamiento, ya que la model card publica diferencias emparejadas con errores estandar.
-- Despliegue en Apple Silicon: la model card confirma que compila y funciona con Metal, lo que permite ejecutarlo en un Mac con memoria unificada suficiente para pruebas de desarrollo.
+- Razonamiento matematico asistido: el modelo obtiene 78,3 en AIME 2025 y 77,1 en AIME 2026, lo que lo hace adecuado para resolver problemas matematicos complejos en entornos educativos o de investigacion, con la ventaja de caber en una sola GPU de consumo.
+- Generacion de codigo en produccion: con 66,3 en LiveCodeBench v6 y 86,6 en HumanEval+, puede integrarse en pipelines de CI/CD para autocompletado, revision de codigo y generacion de tests, ejecutandose en GPUs como RTX PRO 6000 o H100 con velocidades de 282-286 tokens/s.
+- Analisis cientifico y QA experto: los 81,9 puntos en GPQA-Diamond permiten usar el modelo para responder preguntas de nivel doctoral en fisica, quimica y biologia, con un coste de memoria de aproximadamente 10,5 GiB con contexto de 16k.
+- Despliegue en hardware de consumo: con 9,21 GB de pesos, cabe en GPUs de consumo con 12-16 GB de VRAM, lo que permite ejecutar un modelo de 56B parametros totales en estaciones de trabajo modestas.
+- Inferencia de baja latencia en servidores: en H100 alcanza 282 tokens/s en decodificacion (334 con draft head), adecuado para aplicaciones interactivas que requieren respuestas rapidas en conversaciones multi-turno.
+- Procesamiento de contextos largos: aunque la longitud de contexto no se especifica, los benchmarks se ejecutaron con hasta 262k tokens de salida, lo que sugiere capacidad para tareas de generacion extensa como resumenes de documentos largos o generacion de informes.
+- Experimentacion e investigacion: al ser una cuantizacion ternaria con licencia Apache 2.0, es util para estudiar el impacto de la cuantizacion agresiva en modelos MoE y para reproducir los resultados publicados.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card, con limite de salida de 262k tokens y diferencias emparejadas por pregunta (error estandar entre parentesis):
+Resultados de la model card (limite de salida de 262k tokens, diferencias pareadas por pregunta):
 
 | Benchmark | Muestras | T-Qwen4 | UD-IQ1_S | vs UD-IQ1_S | Original | vs original |
 |---|---|---|---|---|---|---|
-| GPQA-Diamond | 4 | 81,9 | 77,1 | +4,8 (1,8) | 88,1 | −6,2 (1,5) |
-| AIME 2025 | 8 | 78,3 | 61,7 | +16,7 (3,9) | 94,2 | −15,8 (4,5) |
-| AIME 2026 | 8 | 77,1 | 70,4 | +6,7 (3,3) | 89,6 | −12,5 (4,2) |
-| LiveCodeBench v6 | 1 | 66,3 | 54,9 | +11,4 (4,2) | 76,6 | −10,3 (3,9) |
-| IFEval | 1 | 77,4 | 78,7 | −1,3 (2,1) | 81,2 | −3,7 (2,0) |
-| MMLU-Pro (subconjunto de 1.203 preguntas) | 1 | 81,5 | 83,9 | −2,4 (1,0) | 87,3 | −5,8 (0,9) |
-| Media de los 6 | | 77,1 | 71,1 | +6,0 (1,2) | 86,2 | −9,1 |
+| GPQA-Diamond | 4 | 81,9 | 77,1 | +4,8 (1,8) | 88,1 | -6,2 (1,5) |
+| AIME 2025 | 8 | 78,3 | 61,7 | +16,7 (3,9) | 94,2 | -15,8 (4,5) |
+| AIME 2026 | 8 | 77,1 | 70,4 | +6,7 (3,3) | 89,6 | -12,5 (4,2) |
+| LiveCodeBench v6 | 1 | 66,3 | 54,9 | +11,4 (4,2) | 76,6 | -10,3 (3,9) |
+| IFEval | 1 | 77,4 | 78,7 | -1,3 (2,1) | 81,2 | -3,7 (2,0) |
+| MMLU-Pro (subconjunto 1.203) | 1 | 81,5 | 83,9 | -2,4 (1,0) | 87,3 | -5,8 (0,9) |
+| **Media de 6** | | **77,1** | 71,1 | **+6,0 (1,2)** | 86,2 | -9,1 |
 
-Con limite de salida de 32.768 tokens (respuestas mas largas cuentan como incorrectas):
+Con limite de salida de 32k tokens:
 
 | Benchmark | T-Qwen4 | UD-IQ1_S | vs UD-IQ1_S | Original | vs original |
 |---|---|---|---|---|---|
-| GPQA-Diamond | 74,4 | 67,4 | +6,9 (2,0) | 83,5 | −9,1 (1,9) |
-| AIME 2025 | 78,3 | 51,7 | +26,7 (4,7) | 91,3 | −12,9 (3,5) |
-| AIME 2026 | 77,1 | 58,8 | +18,3 (4,0) | 85,0 | −7,9 (2,8) |
-| LiveCodeBench v6 | 47,4 | 44,6 | +2,9 (3,3) | 57,7 | −10,3 (3,6) |
-| IFEval | 77,1 | 78,0 | −0,9 (2,1) | 80,8 | −3,7 (2,0) |
-| MMLU-Pro | 80,6 | 82,0 | −1,4 (1,0) | 87,0 | −6,3 (0,9) |
-| Media de los 6 | 72,5 | 63,8 | +8,7 (1,3) | 80,9 | −8,4 |
+| GPQA-Diamond | 74,4 | 67,4 | +6,9 (2,0) | 83,5 | -9,1 (1,9) |
+| AIME 2025 | 78,3 | 51,7 | +26,7 (4,7) | 91,3 | -12,9 (3,5) |
+| AIME 2026 | 77,1 | 58,8 | +18,3 (4,0) | 85,0 | -7,9 (2,8) |
+| LiveCodeBench v6 | 47,4 | 44,6 | +2,9 (3,3) | 57,7 | -10,3 (3,6) |
+| IFEval | 77,1 | 78,0 | -0,9 (2,1) | 80,8 | -3,7 (2,0) |
+| MMLU-Pro (subconjunto 1.203) | 80,6 | 82,0 | -1,4 (1,0) | 87,0 | -6,3 (0,9) |
+| **Media de 6** | **72,5** | 63,8 | **+8,7 (1,3)** | 80,9 | -8,4 |
 
-Benchmarks adicionales con limite de 32.768 tokens:
+Benchmarks adicionales (limite de salida 32.768 tokens):
 
 | Benchmark | Muestras | T-Qwen4 | UD-IQ1_S | vs UD-IQ1_S |
 |---|---|---|---|---|
 | HumanEval+ | 4 | 86,6 | 82,6 | +4,0 (1,6) |
 | MBPP+ | 4 | 69,2 | 67,6 | +1,6 (1,2) |
 | IFBench | 2 | 38,8 | 37,5 | +1,3 (1,8) |
-| MMLU-Redux | 1 | 90,0 | 90,2 | −0,3 (0,4) |
-| Media de los 4 | | 71,2 | 69,5 | +1,7 |
+| MMLU-Redux | 1 | 90,0 | 90,2 | -0,3 (0,4) |
+| **Media de 4** | | **71,2** | 69,5 | **+1,7** |
+
+Velocidad (tokens por segundo, llama-bench con prompt de 512 tokens y 128 generados):
+
+| Dispositivo | Prompt T-Qwen4 / UD-IQ1_S | Decode T-Qwen4 / UD-IQ1_S | Con draft head T-Qwen4 / UD-IQ1_S |
+|---|---|---|---|
+| NVIDIA RTX PRO 6000 | 8.610 / 5.939 | 286 / 201 | 382 / 256 |
+| NVIDIA H100 | 6.700 / 4.525 | 282 / 178 | 334 / 216 |
+| NVIDIA L40S | 5.876 / 4.409 | 185 / 138 | 238 / 181 |
+| NVIDIA A100 (40 GB) | 3.493 / 2.680 | 165 / 119 | 168 / 126 |
+| **Media de mejora** | **1,39x** | **1,44x** | **1,42x** |
+
+En Apple Silicon (MacBook Pro M2 Pro, 16 GB, Metal): 277 tokens/s en prompt, 25,6 tokens/s en decodificacion y 27,7 tokens/s con draft head (88 % de tokens aceptados).
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 10,5 GiB con contexto de 16k (UD-IQ1_S requiere 9,6 GiB en llama-bench).
-- Tamano del archivo: 9,21 GB de pesos principales (2,10 bits por peso); el repositorio completo ocupa 31,9 GB.
-- GPU recomendadas: NVIDIA H100 (282 tokens/s de decodificacion), RTX PRO 6000 (286 tokens/s) y L40S (185 tokens/s), segun la model card.
-- Cabe en GPU de consumo: si, con al menos 12 GB de VRAM para contexto corto; conviene 16 GB o mas para contextos largos.
-- Apple Silicon: compila y funciona con Metal, aunque la velocidad no se ha medido con estos archivos.
-- Opciones de despliegue: exclusivamente la bifurcacion de llama.cpp de TernaryNet (rama `qwen4`, release `t-qwen4-v1-086ac61`, solo codigo fuente). llama.cpp oficial no puede cargar el archivo. No hay soporte indicado para vLLM, TGI u Ollama.
-- Throughput medido (prompt de 512 tokens, 128 generados): 8.610 tokens/s de prompt en RTX PRO 6000, 6.700 en H100 y 5.876 en L40S. Con cabeza de borrador: 382, 334 y 238 tokens/s de decodificacion respectivamente.
-- Aceleracion frente a UD-IQ1_S: 1,42x en prompt, 1,45x en decodificacion y 1,45x con cabeza de borrador, de media.
+- VRAM estimada: aproximadamente 10,5 GiB con contexto de 16k (frente a 9,6 GiB de UD-IQ1_S en llama-bench).
+- Pesos del modelo: 9,21 GB en disco (2,10 bits por peso).
+- GPUs recomendadas: NVIDIA RTX PRO 6000, H100, L40S, A100 (40 GB) para maximo rendimiento; funciona en GPUs de consumo con 12-16 GB de VRAM.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 12 GB de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090).
+- Apple Silicon: funciona en MacBook Pro M2 Pro con 16 GB unificados a 25,6 tokens/s en decodificacion.
+- Opciones de despliegue: llama.cpp (requiere el fork de TernaryNet, rama `qwen4`, release `t-qwen4-v1-086ac61`); llama-server para uso como servidor.
+- Latencia y throughput: 282 tokens/s en H100 (334 con draft head), 286 tokens/s en RTX PRO 6000 (382 con draft head), 165 tokens/s en A100 (168 con draft head).
+- Nota: a 2-4 tokens por paso (varios slots paralelos o draft head), las matrices del router usan un kernel distinto y redondean de forma diferente; se puede usar `GGML_CUDA_MMVF_F16_THIN_COLS=1` para emplear el kernel de llama.cpp upstream.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision media (6 benchmarks) | Licencia | Formato |
-|---|---|---|---|---|---|
-| T-Qwen4-35B-A3B | 56,4B (MoE) | hasta 262k de salida | 77,1 | Apache 2.0 | GGUF ternario (fork propio) |
-| Unsloth UD-IQ1_S (Qwen4-35B-A3B) | 56,4B (MoE) | hasta 262k de salida | 71,1 | Apache 2.0 | GGUF IQ1_S (llama.cpp oficial) |
-| Qwen4-35B-A3B original (BF16) | 56,4B (MoE) | hasta 262k de salida | 86,2 | Apache 2.0 | safetensors |
-
-La comparativa se limita a las tres variantes documentadas en la model card. No se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
+| Modelo | Parametros | Bits por peso | Tamano | Media 6 benchmarks | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| T-Qwen4-35B-A3B | 56,4B (3B activos) | 2,10 | 9,21 GB | 77,1 | Apache 2.0 | GGUF |
+| Unsloth UD-IQ1_S | 56,4B (3B activos) | no disponible | 9,25 GB | 71,1 | Apache 2.0 (heredada) | GGUF |
+| Qwen4-35B-A3B original | 56,4B (3B activos) | 16 (BF16) | ~70 GB | 86,2 | Apache 2.0 | safetensors |
 
 ## Limitaciones y advertencias
 
-- Requiere una bifurcacion no oficial de llama.cpp: el archivo no carga en llama.cpp estandar, lo que complica el mantenimiento, la integracion con herramientas existentes y la actualizacion a futuras versiones.
-- Perdida de precision respecto al original: la media cae 9,1 puntos en los seis benchmarks principales, con una merma especialmente acusada en AIME 2025 (−15,8) y AIME 2026 (−12,5).
-- Riesgo de respuestas truncadas: con un limite de salida de 32k, el rendimiento medio baja a 72,5, lo que indica que muchas respuestas correctas necesitan contextos de salida muy largos.
-- Diferencias de redondeo en decodificacion especulativa: con 2 a 4 tokens por paso, los productos de la matriz de enrutamiento usan otro kernel y pueden producir salidas distintas en empates cercanos; se puede forzar el kernel de llama.cpp oficial con `GGML_CUDA_MMVF_F16_THIN_COLS=1`.
-- Dependencia de la cabeza de borrador y de la tabla de engramas: parte del rendimiento y de la precision reportada se apoya en componentes que deben sustituirse por los del original en algunos flujos, lo que anade complejidad operativa.
-- Idiomas soportados no documentados: no hay informacion sobre cobertura multilingue, por lo que no se recomienda su uso en produccion para idiomas distintos del ingles sin evaluacion previa.
-- Soporte de tool calling y function calling no confirmado: no se puede asumir su uso en agentes que dependan de llamadas a funciones.
-- Sesgos y alucinaciones: no se documentan sesgos conocidos ni tasas de alucinacion; al ser una cuantizacion agresiva, cabe esperar una mayor propension a errores en tareas de conocimiento factual.
-- Madurez del artefacto: 0 descargas y 1 like en el momento de la ficha, con publicacion reciente; no hay validacion independiente de los resultados.
-- Licencia Apache 2.0: permite uso comercial, pero la bifurcacion de llama.cpp debe revisarse por separado para confirmar sus terminos.
+- Perdida de calidad respecto al original: 9,1 puntos de media en los seis benchmarks principales y hasta 15,8 puntos en AIME 2025. No es adecuado para tareas que requieran la maxima precision del modelo base.
+- Peor rendimiento en MMLU-Pro (-2,4) e IFEval (-1,3) respecto a UD-IQ1_S, aunque la diferencia en IFEval esta dentro del ruido.
+- Requiere un fork especifico de llama.cpp (TernaryNet/llama.cpp, rama `qwen4`); no funciona con llama.cpp oficial ni con otras herramientas de inferencia sin adaptacion.
+- Posibles diferencias en las salidas a 2-4 tokens por paso por el redondeo de los kernels del router; se puede mitigar con la variable de entorno indicada.
+- Riesgo de alucinacion inherente al modelo base, potencialmente incrementado por la cuantizacion agresiva.
+- Idiomas soportados no especificados en la informacion disponible; se desconoce el rendimiento en castellano.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero se heredan las restricciones del modelo base Qwen4-35B-A3B.
+- La model card menciona que el draft head de UD-IQ1_S fue reemplazado el 7 de diciembre de 2026; las comparaciones de precision no se ven afectadas, pero las de velocidad con draft head usaron el head anterior.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/TernaryNet/T-Qwen4-35B-A3B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/TernaryNet/T-Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Bifurcacion de llama.cpp: https://github.com/TernaryNet/llama.cpp (rama `qwen4`)
-- Release de la bifurcacion: https://github.com/TernaryNet/llama.cpp/releases/tag/t-qwen4-v1-086ac61
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Fork de llama.cpp de TernaryNet: no disponible como enlace directo en la informacion proporcionada (rama `qwen4`, release `t-qwen4-v1-086ac61`)

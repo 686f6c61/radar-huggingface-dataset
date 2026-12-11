@@ -52,16 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "S1-Omni: A Unified Multimodal Reasoning Model for Scientific ...",
-      "url": "https://arxiv.org/abs/2607.15686",
-      "snippet": "We present S1-Omni, a unified multimodal reasoning model for scientific understanding, prediction, and generation. AI for Science (AI4S) has advanced significantly through domain-specific models, tool-augmented LLMs, and scientific language models. However, model capabilities remain highly fragmented, limiting the joint modeling of heterogeneous data, scientific laws, and expert knowledge. S1 ..."
-    },
-    {
-      "title": "Helmholtz AI",
-      "url": "https://www.helmholtz.ai/",
-      "snippet": "We are an application-driven artificial intelligence platform accelerating science across the Helmholtz Association. We enable the development and implementation of AI solutions while promoting collaboration and ensuring accessibility to resources and expertise."
-    }
-  ]
+  "sources": []
 }

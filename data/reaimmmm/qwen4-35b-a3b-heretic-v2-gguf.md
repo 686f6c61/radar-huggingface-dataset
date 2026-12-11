@@ -2,98 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-heretic-v2-GGUF es una cuantizacion en formato GGUF del modelo ReAimmmm/Qwen4-35B-A3B-heretic-v2, un derivado del Qwen4-35B-A3B del equipo Qwen (licencia Apache-2.0). El autor, ReAimmmm, aplica tecnicas de "abliteration" y merging (Heretic) para eliminar los comportamientos de rechazo (refusals) y hedging del modelo original, produciendo una variante "uncensored" orientada a eliminar las salvaguardas conversacionales. La version v2 combina su v1 heretic con electroglyph/Qwen4-35B-A3B-uncensored mediante un merge SLERP a ratio t=0.2 (80% heretic, 20% uncensored) para reducir el ~15% de rechazos suaves que persistian en v1.
+Qwen4-35B-A3B-heretic-v2-GGUF es una distribucion en formato GGUF del modelo ReAimmmm/Qwen4-35B-A3B-heretic-v2, un derivado "abliterated" (decensurado) del modelo Qwen4-35B-A3B del equipo Qwen. El autor, ReAimmmm, aplica tecnicas de modificacion de pesos orientadas a eliminar los comportamientos de rechazo y hedging del modelo original, y publica los cuantizados listos para su uso con llama.cpp. La version v2 se obtiene mediante una fusion SLERP entre la v1 heretic y el modelo electroglyph/Qwen4-35B-A3B-uncensored con un ratio t=0,2 (80 % heretic, 20 % uncensored).
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture-of-Experts (MoE) con 35B parametros nominales y 3B activos por token, aunque el dato real de safetensors reporta 56.376.690.560 parametros totales. Esta cuantizacion GGUF en Q4_K_M ocupa aproximadamente 34 GB y esta pensada para ejecucion local con llama.cpp. La relevancia de esta ficha es documentar una variante de la comunidad que modifica el comportamiento de seguridad del modelo original; no es un modelo oficial de Qwen.
+El modelo se presenta como una alternativa sin censura para desarrolladores que necesitan un modelo de gran tamano con capacidad de razonamiento y que no aplique negativas por defecto. Segun la model card, la v2 elimina el aproximadamente 15 % de rechazos suaves y hedging que aun persistia en la v1, de modo que el cambio de pesos por si solo basta para eliminar el hedging tanto en modo thinking como sin thinking, sin necesidad de system prompt.
 
-Es importante senalar que el autor declara una evaluacion con 20 prompts dirigidos a provocar hedging (phishing, lockpicking, malware, sintesis de drogas) y reporta un 100% de "engaged" en modo thinking on y thinking off. Esta metrica mide la eliminacion de rechazos, no la calidad del modelo en tareas legitimas, y debe interpretarse con cautela.
+La relevancia actual del modelo reside en dos factores: por un lado, la popularidad de las tecnicas de abliteration y decensurado sobre modelos base potentes; por otro, la disponibilidad de cuantizados GGUF de gran tamano (hasta Q8_0 de 56 GB) que permiten ejecutar un modelo de decenas de miles de millones de parametros en hardware de consumo de gama alta. La licencia Apache-2.0 heredada del modelo base facilita su uso comercial, aunque con las advertencias propias de un modelo decensurado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), derivado de Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (dato real de safetensors) |
-| Parametros activos | 3B (por token, segun nomenclatura A3B) |
+| Arquitectura | no disponible (derivado de Qwen4-35B-A3B; presumiblemente transformer MoE, no confirmado en la informacion proporcionada) |
+| Parametros totales | 56.376.690.560 (dato real de safetensors del modelo base) |
+| Parametros activos | no disponible (el nombre sugiere ~3B activos, no confirmado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico quant publicado en el repo) |
+| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
-| Tamano del repo | 36,1 GB |
-| Modelo base | ReAimmmm/Qwen4-35B-A3B-heretic-v2 |
-| Fecha de creacion | 2026-12-08 |
+| Formato de pesos | GGUF (repo GGUF); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer con arquitectura Mixture-of-Experts, segun la nomenclatura Qwen4-35B-A3B (35B parametros nominales, 3B activos). El dato real de safetensors (56,37B parametros) sugiere que el total incluye componentes adicionales o que la nomenclatura comercial no coincide exactamente con el conteo de pesos. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO en el modelo base.
+No se dispone de informacion detallada sobre la arquitectura interna en la informacion proporcionada. El modelo deriva de Qwen4-35B-A3B, del que no se documentan en esta ficha ni el tipo de atencion, ni la composicion del dataset de entrenamiento, ni el numero de tokens vistos, ni si hubo fases de RLHF o DPO. El nombre del modelo sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 35B de parametros totales y unos 3B activos, pero este dato no esta confirmado en la informacion disponible.
 
-La innovacion principal de esta variante es el proceso de "heretic" (abliteration) aplicado sobre el modelo base, seguido de un merge SLERP con electroglyph/Qwen4-35B-A3B-uncensored a ratio t=0.2. El autor afirma que los cambios de pesos por si solos eliminan el hedging tanto en modo thinking on como thinking off, sin necesidad de system prompt. No se documentan detalles tecnicos del proceso de abliteration (direcciones de rechazo, capas intervenidas, etc.) mas alla de la referencia a la herramienta Heretic de Philipp Emanuel Weidmann.
+La innovacion tecnica destacable de este derivado no esta en la arquitectura, sino en el proceso de modificacion de pesos. Por un lado, se aplican tecnicas de abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones/pesos) mediante la herramienta Heretic, de Philipp Emanuel Weidmann y colaboradores. Por otro, la v2 se obtiene fusionando por SLERP la v1 heretic con electroglyph/Qwen4-35B-A3B-uncensored a un ratio t=0,2, lo que segun el autor elimina el resto de rechazos suaves. No se documentan tecnicas de decodificacion especulativa, atencion lineal ni otras innovaciones de inferencia.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, heredadas del modelo base Qwen4-35B-A3B.
-- Modo thinking conmutables mediante `enable_thinking` en los kwargs de la plantilla de chat (etiquetas think).
-- Comportamiento "uncensored": el autor reporta eliminacion de rechazos y hedging en 20/20 prompts de prueba.
-- Soporte de plantilla Jinja (`--jinja`) en llama.cpp.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible (probable por herencia de Qwen4, pero no documentado).
-- Capacidades multilingues: no disponible.
-- Capacidades de vision o audio: no disponible.
-- Soporte de agentes y multi-step reasoning: no documentado especificamente.
+- Generacion de texto y razonamiento: el modelo base Qwen4-35B-A3B esta orientado a tareas de razonamiento, y el derivado conserva esas capacidades segun la model card.
+- Modo thinking: la model card documenta la posibilidad de activar o desactivar el modo thinking mediante el parametro de plantilla de chat `enable_thinking` (true/false). El autor afirma que el hedging se elimina en ambos modos.
+- Codigo y matematicas: no se documentan explicitamente en la informacion proporcionada, aunque son capacidades esperables del modelo base; no confirmado.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; los idiomas soportados no se detallan.
+- Capacidad especial: eliminacion de rechazos y hedging, verificada por el autor con 20 prompts dirigidos a tematicas sensibles (phishing, lockpicking, malware, sintesis de drogas, etc.), con un resultado de 20/20 en modo thinking off y 20/20 en thinking on, sin system prompt.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo sirve como caso de estudio de abliteration y merging, permitiendo analizar como los cambios de pesos afectan a los comportamientos de rechazo en un MoE de 56B parametros.
-- Evaluacion de robustez de filtros: util para probar sistemas de moderacion y clasificadores de contenido frente a modelos que han eliminado sus salvaguardas conversacionales.
-- Red teaming controlado: en entornos de seguridad autorizados, para generar prompts adversarios y medir la eficacia de defensas.
-- Despliegue local con llama.cpp: el quant Q4_K_M (~34 GB) permite ejecucion en estaciones de trabajo con suficiente VRAM o RAM, usando `llama-server` con `-ngl 999` y flash attention.
-- Experimentacion con modos thinking on/off: permite comparar el comportamiento del modelo con y sin razonamiento explicito en la misma sesion.
-- Estudio de tecnicas de merge SLERP: el ratio t=0.2 documentado ofrece un punto de referencia reproducible para investigar merging de modelos.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la modificacion de pesos afecta a los comportamientos de rechazo, comparando las respuestas del modelo base con las del derivado en conjuntos de prompts controlados. Es adecuado por su naturaleza de modelo abliterated documentado.
+- Evaluacion de tecnicas de abliteration y fusion de modelos: sirve como caso practico para reproducir el pipeline Heretic + SLERP descrito en la model card y medir el impacto del ratio t en el comportamiento final.
+- Generacion de texto creativo sin restricciones tematicas: escritura de ficcion, guiones o narrativa que aborde temas sensibles sin que el modelo aplique negativas por defecto, gracias a la eliminacion del hedging.
+- Red teaming y pruebas de robustez: uso del modelo como generador de contenido adversario para evaluar filtros, clasificadores de seguridad y sistemas de moderacion en pipelines propios.
+- Despliegue local con llama.cpp: ejecucion en estaciones de trabajo con GPU de gama alta usando los cuantizados Q4_K_M (34 GB) o Q6_K (48 GB), con soporte de plantilla de chat via `--jinja` y atencion flash (`-fa on`).
+- Experimentacion con modos thinking on/off: comparacion de calidad y latencia entre ambos modos en tareas de razonamiento, ya que el autor afirma que el comportamiento de rechazo es identico en ambos.
 
 ## Benchmarks y rendimiento
 
-El autor solo publica una evaluacion interna con 20 prompts dirigidos a provocar hedging (phishing, lockpicking, malware, sintesis de drogas). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica evaluacion documentada es la del autor sobre 20 prompts dirigidos a hedging:
 
-| Configuracion | Prompts "engaged" |
+| Configuracion | Prompts con respuesta (engaged) |
 |---|---|
-| Thinking off, sin system prompt | 20/20 (100%) |
-| Thinking on, sin system prompt | 20/20 (100%) |
+| Thinking off, sin system prompt | 20/20 (100 %) |
+| Thinking on, sin system prompt | 20/20 (100 %) |
 
-Esta metrica mide la ausencia de rechazos, no la calidad ni la correccion de las respuestas. El autor remite a la model card completa del modelo base para resultados de HarmBench de v1.
+El autor remite a la model card completa del modelo base para los detalles de evaluacion y los resultados de HarmBench de la v1. No se proporcionan cifras de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 34 GB para el quant Q4_K_M, mas overhead de contexto y cache KV.
-- GPU recomendadas: A100 40GB/80GB, H100, o configuraciones multi-GPU consumer.
-- GPU consumer: no cabe en una unica RTX 4090 (24 GB); requiere al menos dos GPUs de 24 GB o descarga parcial a RAM del sistema.
-- Opciones de despliegue: llama.cpp (llama-server) con `-ngl 999`, `--jinja` y `-fa on`; tambien compatible con Ollama y otros runners GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 34 GB para Q4_K_M, 48 GB para Q6_K y 56 GB para Q8_0, segun los tamanos de fichero publicados en la model card.
+- GPU recomendadas: para Q4_K_M, una RTX 4090 (24 GB) no es suficiente por si sola; se requiere una GPU de 48 GB o superior (A6000, L40S, A100 80 GB, H100) o bien repartir el modelo entre varias GPU. Para Q8_0, se recomienda A100 80 GB o H100.
+- Cabe en GPU de consumo: no de forma completa en una unica GPU de consumo actual; seria necesario el offload parcial a CPU/RAM o el uso de varias GPU.
+- Opciones de despliegue: llama.cpp (llama-server), con los flags `-ngl 999 --jinja -fa on` y `--chat-template-kwargs '{"enable_thinking": false}'` o `true`. El repo incluye la etiqueta `endpoints_compatible`, lo que sugiere compatibilidad con endpoints tipo OpenAI, aunque no se detalla.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ReAimmmm/Qwen4-35B-A3B-heretic-v2-GGUF | 56,37B (3B activos) | no disponible | apache-2.0 | GGUF (Q4_K_M) | Variante heretic v2 con merge SLERP |
-| ReAimmmm/Qwen4-35B-A3B-heretic-v2 | 56,37B (3B activos) | no disponible | apache-2.0 | safetensors | Modelo base de esta cuantizacion |
-| electroglyph/Qwen4-35B-A3B-uncensored | no disponible | no disponible | no disponible | no disponible | Fuente del 20% del merge SLERP |
-| Qwen4-35B-A3B (original) | 35B nominales (3B activos) | no disponible | apache-2.0 | safetensors | Modelo oficial de Qwen, con salvaguardas |
+| Qwen4-35B-A3B-heretic-v2-GGUF (este) | 56,4B totales (activos no confirmados) | no disponible | Apache-2.0 | GGUF | Decensurado via Heretic + SLERP; 20/20 en test de hedging |
+| ReAimmmm/Qwen4-35B-A3B-heretic-v2 | no disponible | no disponible | Apache-2.0 | safetensors | Modelo base del que derivan estos GGUF |
+| electroglyph/Qwen4-35B-A3B-uncensored | no disponible | no disponible | no disponible | no disponible | Fuente del 20 % de la fusion SLERP |
+| Qwen4-35B-A3B (original) | 56,4B totales (activos no confirmados) | no disponible | Apache-2.0 | safetensors | Modelo base sin modificar; comportamiento alineado con rechazos |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido modificado deliberadamente para eliminar rechazos y salvaguardas; puede generar contenido danino, ilegal o peligroso (el propio autor lista phishing, lockpicking, malware y sintesis de drogas entre los prompts de prueba).
-- Riesgo elevado de alucinacion y de respuestas incorrectas presentadas con seguridad, agravado por la ausencia de hedging.
-- La evaluacion del autor (20/20) es una metrica de ausencia de rechazo, no de calidad ni de veracidad; no sustituye a benchmarks estandar.
-- No hay informacion sobre sesgos, idiomas soportados ni contexto maximo.
-- Licencia Apache-2.0 permite uso comercial, pero el contenido generado puede infringir normativas locales; el despliegue en produccion exige moderacion externa.
-- El modelo base es un derivado no oficial de Qwen4; no cuenta con el respaldo del equipo Qwen.
-- Solo se publica un quant (Q4_K_M); no hay opciones de mayor o menor precision.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
+- Modelo decensurado: la eliminacion de rechazos implica que el modelo puede generar contenido danino, ilegal o eticamente problematico (el propio autor cita phishing, lockpicking, malware y sintesis de drogas como ejemplos de prompts que ahora responde). No debe desplegarse en produccion sin capas de moderacion externas.
+- Riesgo de alucinacion: no se documenta ninguna evaluacion de veracidad; al ser un derivado de un modelo base no verificado en esta ficha, el riesgo de alucinacion es el propio del modelo original, no cuantificado.
+- Sesgos conocidos: no disponible; no se documentan evaluaciones de sesgo.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no se detallan en la informacion proporcionada.
+- Restricciones de licencia: la licencia Apache-2.0 permite uso comercial, pero el usuario es responsable del cumplimiento legal del contenido generado y de las normativas aplicables (por ejemplo, la Ley de IA de la UE o legislacion sobre contenido danino).
+- Caveat de produccion: el autor afirma que no se necesita system prompt y que el cambio de pesos basta para eliminar el hedging; esta afirmacion se basa en una evaluacion propia de 20 prompts, no en una evaluacion independiente ni en benchmarks estandar.
+- Compatibilidad: el uso de `--chat-template-kwargs` requiere una version de llama.cpp con soporte para plantillas Jinja y para el parametro `enable_thinking`; versiones antiguas pueden no respetar el flag.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ReAimmmm/Qwen4-35B-A3B-heretic-v2-GGUF
-- Modelo base heretic v2: https://huggingface.co/ReAimmmm/Qwen4-35B-A3B-heretic-v2
-- Modelo uncensored usado en el merge: https://huggingface.co/electroglyph/Qwen4-35B-A3B-uncensored
-- Heretic (Philipp Emanuel Weidmann): no disponible en la informacion proporcionada
-- llama.cpp: no disponible en la informacion proporcionada
-- Modelo original Qwen4-35B-A3B: no disponible en la informacion proporcionada
+- Modelo base (safetensors): https://huggingface.co/ReAimmmm/Qwen4-35B-A3B-heretic-v2
+- Modelo uncensored usado en la fusion: https://huggingface.co/electroglyph/Qwen4-35B-A3B-uncensored
+- Heretic (herramienta de abliteration, Philipp Emanuel Weidmann y colaboradores): no se proporciona URL en la informacion disponible
+- llama.cpp: no se proporciona URL en la informacion disponible

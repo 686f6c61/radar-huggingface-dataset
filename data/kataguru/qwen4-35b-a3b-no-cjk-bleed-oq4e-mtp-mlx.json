@@ -5,7 +5,7 @@
   "author": "kataguru",
   "url": "https://huggingface.co/kataguru/Qwen4-35B-A3B-No-CJK-Bleed-oQ4e-mtp-MLX",
   "created_at": "2026-12-10T07:40:24.000Z",
-  "updated_at": "2026-12-10T07:41:29.000Z",
+  "updated_at": "2026-12-10T09:21:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

@@ -2,94 +2,98 @@
 
 ## Resumen
 
-BidirLM-Omni-2.5B-Embedding-MLX-8bit es una conversión cuantizada a 8 bits para Apple Silicon del modelo de embeddings multimodales BidirLM-Omni-2.5B-Embedding, desarrollado por BidirLM. Se trata de un modelo de embeddings (no generativo) que proyecta texto, imágenes y audio en un espacio vectorial compartido de 2048 dimensiones, lo que permite búsquedas y comparaciones cruzadas entre modalidades dentro de una misma aplicación. La versión que nos ocupa está empaquetada en formato MLX y pensada para ejecutarse sobre la GPU de los chips Apple (serie M), con carga directa mediante `mmap` en aproximadamente un segundo, sin pasos de compilación a Core ML ni uso del Neural Engine.
+BidirLM-Omni-2.5B-Embedding-MLX-8bit es la conversion a 8 bits para Apple Silicon (formato MLX) del modelo de embeddings omnimodal BidirLM-Omni-2.5B-Embedding, desarrollado por BidirLM. Se trata de un encoder bidireccional de 2.500 millones de parametros que proyecta texto, imagenes y audio en un mismo espacio de representacion compartido de 2.048 dimensiones, lo que permite comparar y recuperar elementos de forma cruzada entre modalidades (por ejemplo, buscar una foto o una grabacion describiendola con texto).
 
-El modelo cuenta con 2.445.009.536 parámetros totales y un repositorio de 2,6 GB, coherente con una cuantización de 8 bits affine con `group_size=64` aplicada a las proyecciones del transformer y a los embeddings de tokens, mientras que las convoluciones, la proyección de parches, los embeddings posicionales y las normalizaciones se mantienen en precisión completa. Su licencia es Apache 2.0 y está orientado a casos de recuperación de información y búsqueda semántica multimodal, en particular como motor de embeddings del proyecto DocuFind.
+El modelo original parte de la base Qwen3 y se entrena con aprendizaje contrastivo sobre el dataset BidirLM-Omni-Contrastive. Esta variante MLX elimina la dependencia de PyTorch y de pasos de compilacion, de modo que se ejecuta de forma nativa en chips de Apple. El repositorio incluye el script `omni_mlx.py` para invocar directamente las funciones de codificacion de texto, imagen y audio.
 
-La relevancia actual del modelo radica en su enfoque "omnimodal": un único encoder con un espacio de 2048 dimensiones para texto, imagen y audio, lo que simplifica arquitecturas de búsqueda que de otro modo requerirían varios modelos especializados. Su conversión a MLX lo hace atractivo para prototipado local en portátiles y equipos de sobremesa de Apple sin GPU dedicada.
+Su relevancia practica reside en habilitar busqueda semantica multimodal completamente local en un Mac: el modelo alimenta la aplicacion DocuFind, que permite localizar documentos, fotos y grabaciones describiendolos en lenguaje natural sin nube ni cuenta. Con cuantizacion 8-bit affine (group_size=64) el peso ocupa unos 2,4 GB en un unico fichero safetensors, y mantiene una concordancia coseno de 0,997 o superior frente al modelo original en bf16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BidirLM Omni (bidireccional, multimodal texto/imagen/audio); detalles internos no disponibles |
-| Parametros totales | 2.445.009.536 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer encoder bidireccional (base Qwen3) con proyeccion multimodal a 2.048 dimensiones |
+| Parametros totales | 2.445.009.536 (2,5B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit affine con group_size=64 en proyecciones del transformer y embeddings de tokens; convoluciones, proyeccion de parches, embeddings posicionales y normalizaciones en precision completa |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | 8-bit affine, group_size=64 (proyecciones del transformer y embeddings de token); convoluciones, proyeccion de parches, embeddings posicionales y normalizaciones en precision completa |
+| Idiomas soportados | mas de 119 idiomas (heredados de Qwen3 y reforzados con 87 idiomas en entrenamiento contrastivo) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX) |
+| Formato de pesos | safetensors (MLX), un unico fichero de 2,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base más allá de su naturaleza bidireccional y multimodal. El nombre "BidirLM" sugiere un transformer con atención bidireccional (al estilo de los encoders tipo BERT), adecuado para tareas de representación y recuperación en lugar de generación autorregresiva. El modelo base BidirLM-Omni-2.5B-Embedding se describe como "omnimodal", capaz de procesar y proyectar texto, imágenes y audio en un espacio compartido de 2048 dimensiones. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo es un encoder bidireccional derivado de Qwen3 que procesa las tres modalidades y las proyecta a un espacio comun de 2.048 dimensiones. La variante MLX aplica cuantizacion 8-bit affine con group_size=64 sobre las proyecciones del transformer y los embeddings de token, mientras que las convoluciones, la proyeccion de parches, los embeddings posicionales y las capas de normalizacion se mantienen en precision completa para preservar la fidelidad de las representaciones.
 
-La innovación técnica más destacable de esta versión concreta es la conversión a MLX con cuantización de 8 bits: se cuantizan las proyecciones del transformer y los embeddings de tokens con cuantización affine de grupo 64, dejando en precisión completa los componentes sensibles (convoluciones, proyección de parches, embeddings posicionales y capas de normalización). El resultado se carga mediante `mmap` directamente en la GPU de Apple Silicon en aproximadamente un segundo, sin compilación previa a Core ML ni uso del Neural Engine. Esta decisión de diseño prioriza la portabilidad y el arranque rápido frente a una compilación optimizada específicamente para el hardware.
+El entrenamiento se basa en aprendizaje contrastivo sobre el dataset BidirLM-Omni-Contrastive, que alinea texto, imagen y audio en el mismo espacio latente. El modelo hereda la cobertura multilingue de Qwen3 (mas de 119 idiomas) y la refuerza con 87 idiomas durante el entrenamiento contrastivo. La conversion a MLX conserva una concordancia coseno de 0,997 o superior frente al modelo original en bf16 PyTorch (0,9985 frente a bf16 MLX) en el mismo espacio de 2.048 dimensiones, y carga en aproximadamente 1,6 segundos en un Apple M4.
 
 ## Capacidades
 
-- Generación de embeddings multimodales: proyecta texto, imágenes y audio en un espacio vectorial compartido de 2048 dimensiones.
-- Búsqueda y recuperación cruzada entre modalidades (texto a imagen, imagen a texto, audio a texto, etc.).
-- Similitud semántica y clustering sobre representaciones de 2048 dimensiones.
-- Integración nativa con el ecosistema MLX mediante `mlx.core` y `mlx.nn`.
-- Carga rápida en Apple Silicon (aproximadamente 1 segundo vía `mmap`).
-- No es un modelo generativo: no produce texto, código ni respuestas conversacionales.
-- Soporte de tool calling / function calling: no disponible (no aplica a un modelo de embeddings).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no aplica).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking, visión generativa o audio generativo: no disponibles (solo embeddings).
+- Generacion de embeddings de texto en mas de 119 idiomas, con procesamiento por lotes y longitud de secuencia dinamica.
+- Generacion de embeddings de imagen para imagenes de cualquier tamano y relacion de aspecto (redimensionadas internamente).
+- Generacion de embeddings de audio a partir de muestras mono float32 y frecuencia de muestreo (remuestreadas internamente a 16 kHz mediante soxr).
+- Recuperacion cruzada entre modalidades: texto a imagen, texto a audio e imagen a audio en el mismo espacio vectorial.
+- Similitud semantica multimodal, clustering y clasificacion sobre texto, imagen y audio.
+- Ejecucion nativa en Apple Silicon sin PyTorch ni pasos de compilacion, mediante el script `omni_mlx.py`.
+- Funcion de autocomprobacion (`self_check()`) para verificar la fidelidad de la cuantizacion frente al modelo de referencia.
 
 ## Casos de uso
 
-- Motor de búsqueda documental multimodal en DocuFind: el modelo actúa como backend de embeddings para indexar y recuperar documentos que combinan texto, imágenes y audio dentro de una misma colección, gracias a su espacio compartido de 2048 dimensiones.
-- Búsqueda semántica en aplicaciones de escritorio para macOS: al cargarse en MLX sobre la GPU de Apple Silicon en aproximadamente un segundo, puede integrarse en apps nativas que necesitan indexación y consulta local sin conexión.
-- Recuperación aumentada (RAG) con fuentes heterogéneas: permite construir un índice único donde fragmentos de texto, capturas de pantalla y transcripciones de audio se comparan directamente, simplificando el pipeline frente a soluciones con varios encoders especializados.
-- Deduplicación y clustering de contenido multimedia: los embeddings de 2048 dimensiones permiten agrupar imágenes, audios y textos similares en tareas de curación de datasets o gestión de archivos personales.
-- Prototipado rápido en portátiles Apple: investigadores que necesitan validar una hipótesis de búsqueda multimodal pueden desplegar el modelo en un MacBook con chip M sin GPU dedicada ni pasos de compilación.
-- Clasificación y filtrado zero-shot sobre modalidades mixtas: usando similitud coseno entre los embeddings del contenido y embeddings de etiquetas textuales, se pueden construir clasificadores ligeros sin entrenamiento adicional.
-- Búsqueda por similitud en bases de datos vectoriales: los vectores de 2048 dimensiones son compatibles con motores como FAISS, Qdrant o Milvus para despliegues de recuperación a mayor escala.
+- Busqueda semantica local de documentos en macOS: indexar el contenido textual de ficheros y recuperarlos describiendo lo que se busca, sin enviar datos a la nube; es el escenario que cubre DocuFind.
+- Busqueda de fotos por descripcion: generar embeddings de imagenes de una fototeca y consultarlas con frases en lenguaje natural ("una imagen con fondo rojo"), aprovechando el espacio compartido texto-imagen.
+- Busqueda de grabaciones por contenido sonoro o descripcion: indexar audio y recuperar clips mediante consultas textuales, gracias a la codificacion de audio a 16 kHz en el mismo espacio.
+- Deduplicacion y clustering multimodal: agrupar documentos, imagenes y audios semanticamente similares para organizar archivos o detectar duplicados.
+- Clasificacion zero-shot de contenido: usar la similitud entre embeddings de elementos y etiquetas textuales para categorizar material sin entrenamiento adicional.
+- Sistemas de recomendacion y similitud: calcular vecinos mas cercanos sobre un corpus mixto de texto, imagen y audio para sugerir contenido relacionado.
+- Asistentes de escritorio privados: integrar el modelo en aplicaciones de productividad en Mac que necesiten busqueda semantica offline y respetuosa con la privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card incluye una figura con resultados en MTEB Multilingual V2, MIEB (lite) y MAEB (beta), pero no se proporcionan los valores numericos en el texto disponible.
+
+| Benchmark | Resultado |
+|---|---|
+| MTEB Multilingual V2 | no disponible (solo figura) |
+| MIEB (lite) | no disponible (solo figura) |
+| MAEB (beta) | no disponible (solo figura) |
+| Concordancia coseno vs bf16 PyTorch | 0,997 o superior |
+| Concordancia coseno vs bf16 MLX | 0,9985 |
+| Tiempo de carga en Apple M4 | aproximadamente 1,6 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 2,6 GB en disco; en memoria unificada de Apple Silicon se espera un consumo del mismo orden (aproximadamente 2,6-3 GB) al cargar los pesos en 8 bits.
-- GPU recomendadas: chips Apple Silicon (series M1, M2, M3, M4 y variantes Pro/Max/Ultra) por ser el único backend soportado (MLX).
-- GPU NVIDIA (A100, H100, RTX 4090): no soportadas de forma nativa por esta conversión MLX; requerirían el modelo base en otro formato.
-- Cabe en GPU de consumo: sí, en cualquier Mac con Apple Silicon y memoria unificada suficiente (8 GB o más recomendable).
-- Opciones de despliegue: MLX (`mlx.core` / `mlx.nn`) es el único runtime indicado; no se mencionan vLLM, llama.cpp, Ollama ni TGI para esta conversión.
-- Latencia y throughput: no disponibles; solo se indica que la carga inicial es de aproximadamente 1 segundo.
+- VRAM/ memoria unificada estimada: aproximadamente 2,4 GB para los pesos en 8-bit; el uso total depende de los lotes y de las modalidades procesadas.
+- Hardware objetivo: Apple Silicon (Mac con macOS 15 o posterior); probado en Apple M4.
+- GPU dedicadas (A100, H100, RTX 4090): no aplica a esta variante MLX; para esas plataformas habria que usar el modelo base en PyTorch.
+- Cabe en equipos consumer de Apple con memoria unificada suficiente (a partir de 8 GB en adelante, segun el resto de la carga).
+- Despliegue: libreria MLX con el script `omni_mlx.py` incluido en el repositorio; no requiere PyTorch ni Transformers.
+- Latencia y throughput: no disponibles de forma detallada; solo se documenta el tiempo de carga (aproximadamente 1,6 s en M4).
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa, el modelo base BidirLM/BidirLM-Omni-2.5B-Embedding (sin cuantizar, en safetensors) sería la alternativa directa para entornos no Apple, pero no se dispone de sus especificaciones detalladas ni de benchmarks para establecer una comparación cuantitativa.
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Plataforma |
+|---|---|---|---|---|---|
+| BidirLM-Omni-2.5B-Embedding-MLX-8bit | 2,5B | no disponible | Texto, imagen, audio | Apache 2.0 | Apple Silicon (MLX) |
+| BidirLM-Omni-2.5B-Embedding | 2,5B | no disponible | Texto, imagen, audio | Apache 2.0 | PyTorch (bf16) |
+| Modelos de embedding solo texto de tamano similar | no disponible | no disponible | Texto | variable | variable |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| BidirLM-Omni-2.5B-Embedding-MLX-8bit | 2,445 M | no disponible | Apache 2.0 | safetensors MLX 8-bit |
-| BidirLM-Omni-2.5B-Embedding (base) | no disponible | no disponible | Apache 2.0 | safetensors |
-| Alternativas multimodales | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks comparativos numericos en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de embeddings, no generativo: no puede producir texto, código ni respuestas; solo representaciones vectoriales.
-- La cuantización a 8 bits puede introducir una pérdida de calidad en los embeddings respecto al modelo base en precisión completa; no se han publicado evaluaciones que cuantifiquen esa degradación.
-- Solo funciona en Apple Silicon mediante MLX; no es desplegable en GPUs NVIDIA ni en CPU convencional sin conversión adicional.
-- No se especifican los idiomas soportados, por lo que no se puede garantizar un rendimiento multilingüe equilibrado.
-- No se detalla la longitud de contexto ni el tamaño máximo de entrada para texto, imagen o audio.
-- Riesgo de sesgos: no se documentan las características del dataset de entrenamiento ni posibles sesgos demográficos, culturales o de dominio.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero los embeddings pueden producir similitudes espurias si el contenido está fuera de la distribución de entrenamiento.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribución y las posibles patentes asociadas a componentes del modelo base.
-- El proyecto está orientado a DocuFind; su madurez y soporte comunitario son limitados (0 descargas y 2 likes en el momento de la consulta).
-- Para producción a gran escala conviene validar empíricamente la calidad de recuperación frente al modelo base sin cuantizar.
+- Es un modelo de embeddings, no generativo: no produce texto, codigo ni respuestas; solo representaciones vectoriales.
+- La cuantizacion 8-bit introduce una pequena perdida de fidelidad (concordancia coseno de 0,997 frente a bf16), aceptable para recuperacion pero a tener en cuenta en tareas muy sensibles.
+- Restringido a Apple Silicon y a la libreria MLX; no es portable directamente a CUDA ni a otras plataformas sin usar el modelo base.
+- No se documentan resultados numericos de benchmarks ni el comportamiento por idioma, por lo que el rendimiento multilingue real no esta cuantificado.
+- Riesgo de sesgos heredados de los datos de entrenamiento (Qwen3 y el dataset contrastivo); no se detallan evaluaciones de sesgo.
+- La calidad de la recuperacion cruzada depende de la calidad de las representaciones y puede degradarse en dominios muy especializados no cubiertos por el entrenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y del dataset asociado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BidirLM/BidirLM-Omni-2.5B-Embedding-MLX-8bit
 - Modelo base: https://huggingface.co/BidirLM/BidirLM-Omni-2.5B-Embedding
-- Proyecto DocuFind: https://github.com/Theodb/DocuFind
-- Repositorio de MLX: https://github.com/ml-explore/mlx
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Dataset de entrenamiento: https://huggingface.co/datasets/BidirLM/BidirLM-Omni-Contrastive
+- Paper en arXiv: https://arxiv.org/abs/2604.02045
+- Repositorio DocuFind: https://github.com/Theodb/DocuFind
+- Descarga de DocuFind para Mac: https://github.com/Theodb/DocuFind/releases/latest

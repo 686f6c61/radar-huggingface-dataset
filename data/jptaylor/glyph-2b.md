@@ -2,103 +2,100 @@
 
 ## Resumen
 
-SpellSpeak Glyph 2B es un modelo de lenguaje afinado para generar una única línea de diálogo de personajes no jugadores (NPC) en videojuegos, manteniendo la voz del personaje y respetando los hechos que el propio juego le proporciona en el contexto. Lo desarrolla jptaylor bajo el paraguas del proyecto SpellSpeak, y se distribuye como un derivado del modelo base google/gemma-4-E2B-it. Su propósito es sustituir árboles de diálogo rígidos por respuestas dinámicas en tiempo real, ejecutables en la máquina del jugador gracias a su reducido tamaño.
+SpellSpeak Glyph 2B (RC2, alpha) es un modelo de lenguaje afinado para generar una única línea de diálogo de personaje no jugable (NPC) en videojuegos, manteniendo la voz del personaje y ciñéndose a los hechos que el propio juego le proporciona en el prompt. Lo desarrolla jptaylor bajo el paraguas del proyecto SpellSpeak, y parte del modelo base google/gemma-4-E2B-it. Su propuesta es que el motor del juego sea la fuente de verdad (lore, estado del mundo, inventario, transacciones) y que el modelo solo proponga la línea de habla, sin herramientas ni razonamiento explícito.
 
-La versión publicada es RC2 (alpha) y llega con una novedad central: la "voz por palabras clave". El juego describe al personaje con entre una y seis etiquetas (por ejemplo `gruff, dockside, terse`) y el modelo adapta el registro, la longitud de la respuesta y las muletillas. En la nomenclatura del autor, el "2B" se refiere al modelo de texto central (unos 1.900 millones de parámetros), mientras que el total real en safetensors es de 5.104.297.539 parámetros, al incluir las tablas de embeddings (2,75B) y los módulos de audio y visión (0,47B).
+El modelo es deliberadamente pequeño para caber en la máquina del jugador: el nombre "2B" se refiere al núcleo de texto del modelo base (unos 1,9 mil millones de parámetros), mientras que el total real en safetensors asciende a 5.104.297.539 parámetros al incluir las tablas de embeddings (2,75B) y los módulos de audio y visión (0,47B) heredados de Gemma 4 E2B. Se distribuye principalmente en GGUF Q5_K_M (2,91 GB) para llama.cpp, con pesos completos en safetensors para reentrenamiento.
 
-El modelo no razona en voz alta, no usa herramientas y no decide el estado del mundo: solo propone la línea de habla y delega en el motor del juego la validación y el compromiso de cualquier acción. Está pensado para síntesis de voz directa, sin marcado, emotes ni acotaciones escénicas. Su relevancia actual radica en que demuestra que un modelo de este tamaño, cuantizado a Q5_K_M (2,91 GB), puede ofrecer diálogo coherente y consistente en personaje dentro de un juego comercial sin depender de la nube.
+La versión RC2 introduce la generación de voces a partir de palabras clave (por ejemplo, "gruff, dockside, terse"), de modo que distintos personajes suenan distintos y la longitud de la respuesta sigue a la indicación de estilo. Es una alpha medida en GPUs NVIDIA en la nube, no en equipos de jugadores, y su licencia Apache 2.0 facilita la integración comercial en motores de juego.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Gemma 4 (modelo base google/gemma-4-E2B-it); incluye módulos de audio y visión en el checkpoint completo |
-| Parámetros totales | 5.104.297.539 (safetensors); el modelo de texto central ronda los 1.900 millones |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 4.096 tokens (configuración de referencia `-c 4096`) |
-| Tipos de cuantización | GGUF Q5_K_M (2,91 GB); pesos completos en safetensors (10,21 GB) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF |
+| Arquitectura | Transformer basado en Gemma 4 E2B (con módulos de audio y visión heredados del base) |
+| Parametros totales | 5.104.297.539 (incluye embeddings de 2,75B y audio/visión de 0,47B); núcleo de texto ~1,9B |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4096 tokens (configuración de referencia en llama-server) |
+| Tipos de cuantizacion | GGUF Q5_K_M (2,91 GB); safetensors en precisión completa (10,21 GB) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF y safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E2B-it, un transformer de la familia Gemma 4 con módulos adicionales de audio y visión que se conservan en el checkpoint completo pero que no forman parte del flujo de inferencia descrito en la model card. El núcleo de texto concentra la mayor parte de la capacidad generativa, mientras que las tablas de embeddings (2,75B) y los componentes multimodales (0,47B) explican la diferencia entre los 5,1B totales y los aproximadamente 1,9B del modelo de texto.
+El modelo se construye sobre google/gemma-4-E2B-it, un transformer de la familia Gemma 4 con componentes multimodales (audio y visión) que aquí no se explotan para la tarea de diálogo. El ajuste se orienta a una tarea muy concreta: dado un `ActorContext` (identidad del personaje, voz por palabras clave, ubicación, política de conocimiento, tecnología, magia y lista de hechos conocidos) y el historial de turnos, generar una sola línea de habla en texto plano, sin marcado, emotes ni acotaciones escénicas.
 
-El ajuste se ha orientado a una tarea muy concreta: dado un contexto de personaje (`ActorContext`), un historial de conversación y una intervención del jugador, producir una sola línea de diálogo. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. Sí especifica que el prompt se construye con los marcadores de turno de Gemma y que el modelo fue entrenado con esa plantilla exacta, por lo que otras disposiciones del prompt no han sido probadas. La innovación destacable de RC2 es el condicionamiento por palabras clave de voz, que el autor evalúa con métricas propias (discriminación entre personajes, longitud media de respuesta, uso de muletillas y verificación de hechos).
+El prompt se renderiza con los marcadores de turno de Gemma y el modelo se entrenó con ese diseño exacto; el autor advierte que otras disposiciones no se han probado. La decodificación de referencia es codiciosa (`temperature` 0, `top_k` 1) con parada en `<turn|>`. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación destacada de RC2 es el condicionamiento de estilo mediante palabras clave, que afecta tanto al registro léxico como a la longitud de la respuesta (5,1 palabras de media para un personaje "terse" frente a 16,9 para uno "chatty", y 13,4 sin indicación de longitud).
 
 ## Capacidades
 
-- Generación de una única línea de diálogo en texto plano, lista para síntesis de voz, sin marcado, emotes ni acotaciones.
-- Consistencia de voz a partir de una lista de una a seis palabras clave de temperamento, humor, registro, región y hábitos.
-- Adaptación de la longitud de la respuesta según la etiqueta de voz: media de 5,1 palabras para un personaje "terse" frente a 16,9 para uno "chatty", y 13,4 sin etiqueta de longitud.
-- Uso de muletillas o frases características cuando se le proporcionan (15 de 15 personajes en la prueba del autor).
-- Reconocimiento de los límites del conocimiento del personaje: responde "no lo sé" cuando el hecho no está en el contexto proporcionado.
-- Mantenimiento de secretos del personaje y permanencia dentro del mundo ficcional, rechazando referencias externas (por ejemplo, un teléfono móvil).
-- Fidelidad a los hechos del lore inyectado en el prompt (92,7 % de respuestas que superan todas las comprobaciones de hechos en la prueba de palabras clave).
-- Soporte de múltiples personajes con un mismo modelo, manteniendo el contexto de cada personaje en su propia sesión.
-- Sin soporte de tool calling, function calling, razonamiento multi-paso explícito ni modo de pensamiento.
-- Capacidades multimodales (audio, visión) presentes en el checkpoint completo pero no documentadas como utilizables en el flujo de diálogo.
+- Generación de una única línea de diálogo de personaje, en texto plano y lista para síntesis de voz.
+- Condicionamiento de voz por palabras clave: registro, muletillas y longitud de respuesta.
+- Uso de frases hechas ("pet phrases") cuando se le proporcionan (15 de 15 personajes las usaron en la prueba del autor).
+- Gestión de conocimiento cerrado: responde "no lo sé" cuando el hecho no está en su contexto y mantiene secretos del personaje.
+- Rechazo de elementos ajenos al mundo ficcional (por ejemplo, un teléfono móvil en un entorno medieval).
+- Un mismo modelo puede interpretar a todos los personajes, manteniendo cada contexto en su propia sesión.
+- No dispone de tool calling ni de razonamiento multi-paso explícito; el modelo solo propone y el juego decide.
+- Capacidades multilingües: solo inglés.
 
 ## Casos de uso
 
-- Diálogo de NPC en videojuegos de rol: el motor del juego inyecta la descripción del personaje, su conocimiento y el historial, y el modelo devuelve una línea coherente con su voz; al ejecutarse en local con Q5_K_M (2,91 GB), evita la dependencia de la nube y la latencia de red.
-- Atención al cliente con personajes temáticos: en experiencias de marca o parques temáticos, un mismo modelo puede encarnar varios personajes con voces distintas mediante palabras clave, manteniendo cada sesión aislada.
-- Agentes de voz conversacionales: la salida en texto plano sin marcado se conecta directamente a un motor de síntesis de voz, lo que simplifica la integración en asistentes hablados con personalidad definida.
-- Prototipado rápido de personajes: los diseñadores narrativos ajustan la voz con etiquetas (`gruff, dockside, terse`) y comprueban el resultado sin reentrenar el modelo, acortando el ciclo de iteración de guion.
-- Roleplay y experiencias interactivas: el modelo mantiene secretos y rechaza información fuera del mundo, lo que permite tramas de misterio donde el personaje no filtra datos que no debería conocer.
-- Simulacros de entrevista o formación: un personaje con un registro concreto (por ejemplo, `formal, precise, courtly`) puede interpretar a un interlocutor en escenarios de entrenamiento, con el formador controlando los hechos del contexto.
-- Moderación de coherencia narrativa: al no inventar hechos y remitir al juego la validación, el modelo encaja en pipelines donde un sistema externo audita cada línea antes de mostrarla al jugador.
+- Diálogo de NPC en juegos de rol: el motor envía el `ActorContext` del personaje y el historial de la conversación, y el modelo devuelve una línea coherente con lo que ese personaje sabe, sin inventar lore.
+- Comercio y transacciones: el NPC propone el precio o acepta el trato, pero la confirmación la ejecuta el juego, evitando que el modelo altere el estado económico.
+- Personajes con secretos: al limitar la respuesta a los hechos del contexto, el NPC puede negarse a revelar información que no le corresponde, útil en tramas de investigación.
+- Voz sintetizada en tiempo real: al devolver texto plano sin marcado, la salida se puede enviar directamente a un TTS para agentes de voz.
+- Población de mundos abiertos: un único modelo sirve para todos los NPC, cada uno en su sesión, reduciendo el coste de mantener decenas de personajes con estilos distintos.
+- Prototipado rápido de guiones: los diseñadores pueden iterar palabras clave de voz y comprobar cómo cambia el tono y la longitud de las réplicas antes de fijar el guion.
+- Ejecución local en la máquina del jugador: el GGUF Q5_K_M de 2,91 GB permite distribuir el modelo dentro del juego y evitar dependencia de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
+Los datos publicados por el autor corresponden a pruebas internas de la versión RC2 frente a RC1, no a benchmarks estándar de la industria:
+
 | Prueba | RC2 | RC1 | Referencia |
 |---|---|---|---|
-| Discriminación entre 43 personajes por su línea | 20,1 % | 10,5 % | Azar: 2,3 % |
-| Respuestas que superan todas las comprobaciones de hechos (prueba de palabras clave) | 92,7 % | 94,0 % | Diferencia dentro del azar según el autor |
-| Longitud media con etiqueta "terse" | 5,1 palabras | no disponible | no disponible |
-| Longitud media con etiqueta "chatty" | 16,9 palabras | no disponible | no disponible |
-| Longitud media sin etiqueta de longitud | 13,4 palabras | Aproximadamente 13,4 | no disponible |
-| Uso de muletilla cuando se proporciona | 15 de 15 personajes | no disponible | no disponible |
+| Distinción de personajes por su línea (43 personajes) | 20,1% | 10,5% | azar 2,3% |
+| Verificación de hechos en la prueba de palabras clave | 92,7% | 94,0% | diferencia dentro del azar |
+| Longitud media con indicación "terse" | 5,1 palabras | no disponible | no disponible |
+| Longitud media con indicación "chatty" | 16,9 palabras | no disponible | no disponible |
+| Longitud media sin indicación de longitud | 13,4 palabras | ~13,4 (similar a RC1) | no disponible |
+| Uso de frase hecha cuando se proporciona | 15/15 | no disponible | no disponible |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q5_K_M ocupa 2,91 GB en disco, pero el autor advierte que el tamaño del archivo no equivale a su memoria en ejecución; sin cifra oficial de VRAM pico.
-- Ahorro de memoria opcional: `--lazy-mode on` evita mantener en memoria aproximadamente 1,3 GB de la tabla por capa de Gemma, leyéndola fila a fila desde el archivo; el ahorro no se ha medido en máquinas de jugadores.
-- Pesos completos: safetensors de 10,21 GB, pensados para reentrenamiento y conversión a otros runtimes, no para despliegue en producción.
-- GPU recomendadas: no disponible; las mediciones del autor se realizaron en GPUs NVIDIA en la nube, sin detallar modelo.
-- Viabilidad en GPU de consumo: no confirmada oficialmente; el tamaño del archivo sugiere que un modelo cuantizado a Q5_K_M podría caber en GPUs de consumo con suficiente VRAM, pero no hay medición publicada.
-- Despliegue: llama.cpp mediante `llama-server` (build b11146 o posterior), con `-c 4096 -np 1 -ngl all --lazy-mode on`; si se embebe llama.cpp, `lazy_mode = LLAMA_LAZY_MODE_ON` en `llama_model_params`. Otros runtimes pueden no ofrecer esta opción.
-- Latencia y throughput: no disponibles; el autor solo indica que el ejemplo se ejecutó en CPU con llama.cpp b11146.
+- VRAM estimada: el GGUF Q5_K_M ocupa 2,91 GB en disco; el autor advierte que el tamaño del archivo no equivale a la memoria necesaria. La opción `--lazy-mode on` evita mantener en memoria unos 1,3 GB de la tabla por capa de Gemma, aunque el ahorro no se ha medido en equipos de jugadores.
+- GPU recomendadas: el autor solo confirma mediciones en GPUs NVIDIA en la nube; no se especifican modelos concretos (A100, H100, RTX 4090).
+- Cabe en GPU de consumo: por el tamaño del GGUF (2,91 GB) es plausible en GPUs de consumo, pero no se aportan mediciones que lo confirmen.
+- Despliegue: llama.cpp, concretamente `llama-server` build b11146 o posterior. Otros runtimes no están garantizados (la opción `--lazy-mode` puede no existir en ellos).
+- Configuración de referencia: `llama-server -m gguf/spellspeak-glyph-2b-Q5_K_M.gguf -c 4096 -np 1 -ngl all --lazy-mode on`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| SpellSpeak Glyph 2B (RC2) | 5,1B totales; ~1,9B en el modelo de texto | 4.096 tokens | Apache 2.0 | Diálogo de NPC en una línea, voz por palabras clave, sin herramientas |
-| SpellSpeak Sigil 4B | no disponible | no disponible | no disponible | Versión mayor del mismo proyecto, mismo enfoque de diálogo de personajes |
-| google/gemma-4-E2B-it | no disponible en la información proporcionada | no disponible | no disponible | Modelo base multimodal de propósito general; Glyph 2B es un derivado ajustado |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SpellSpeak Glyph 2B (RC2) | ~1,9B núcleo de texto (5,1B totales) | 4096 | Diálogo de NPC con conocimiento cerrado | apache-2.0 | GGUF y safetensors en Hugging Face |
+| SpellSpeak Sigil 4B | no disponible | no disponible | Diálogo de NPC, versión mayor | no disponible | Hugging Face (jptaylor/spellspeak-sigil-4b) |
+| google/gemma-4-E2B-it | no disponible | no disponible | Modelo base multimodal instruct | no disponible en la información | Hugging Face |
 
-La información disponible no incluye datos de benchmarks ni especificaciones completas de los modelos alternativos, por lo que no es posible una comparación cuantitativa de rendimiento.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una versión alpha: las mediciones se han hecho en GPUs NVIDIA en la nube, no en máquinas de jugadores.
-- Solo admite inglés; no hay soporte documentado de otros idiomas.
-- No dispone de tool calling ni de razonamiento multi-paso explícito; cualquier acción del mundo debe validarla y ejecutarla el motor del juego.
-- El prompt debe seguir la plantilla exacta de entrenamiento (marcadores de turno de Gemma, `Voice: <keywords>.`, parada en `<turn|>`); otras disposiciones no han sido probadas y pueden degradar la calidad.
-- La decodificación de referencia es greedy (`temperature` 0, `top_k` 1); no se documenta el comportamiento con muestreo.
-- Riesgo de alucinación mitigado pero no eliminado: el 92,7 % de respuestas superan las comprobaciones de hechos en la prueba del autor, lo que implica que una parte no las supera.
-- Las palabras clave de voz deben pertenecer al vocabulario entrenado; el uso de etiquetas fuera de esa lista no está garantizado.
-- El ahorro de memoria de `--lazy-mode on` no se ha medido en hardware de consumo y puede no estar disponible en runtimes distintos de llama.cpp.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base google/gemma-4-E2B-it, cuyos términos específicos no se detallan en la información proporcionada.
-- No se han publicado sesgos conocidos ni evaluaciones de seguridad en la información disponible.
+- Es una versión alpha: medida en GPUs NVIDIA en la nube, no en equipos de jugadores.
+- Solo soporta inglés; no hay capacidades multilingües.
+- El prompt debe seguir el diseño exacto de `render_prompt` con los marcadores de turno de Gemma; otras disposiciones no se han probado.
+- La evaluación de fidelidad a los hechos bajó del 94,0% (RC1) al 92,7% (RC2), aunque el autor la considera dentro del azar; persiste riesgo de alucinación en detalles no presentes en el contexto.
+- No tiene herramientas ni razonamiento explícito: cualquier acción del mundo debe validarla y ejecutarla el motor del juego.
+- El ahorro de memoria de `--lazy-mode` no se ha medido en hardware de consumo y puede no estar disponible en runtimes distintos de llama.cpp.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base google/gemma-4-E2B-it, no detalladas en la información disponible.
+- Los benchmarks publicados son pruebas internas del autor, no evaluaciones independientes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jptaylor/glyph-2b
-- Modelo mayor del proyecto: https://huggingface.co/jptaylor/spellspeak-sigil-4b
+- Modelo en Hugging Face: https://huggingface.co/jptaylor/spellspeak-glyph-2b
+- Modelo mayor SpellSpeak Sigil 4B: https://huggingface.co/jptaylor/spellspeak-sigil-4b
 - Ejemplos y código fuente: https://github.com/spellspeak/models/tree/main/glyph
-- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- Modelo base: google/gemma-4-E2B-it (referenciado en la model card; sin URL directa en la información disponible)

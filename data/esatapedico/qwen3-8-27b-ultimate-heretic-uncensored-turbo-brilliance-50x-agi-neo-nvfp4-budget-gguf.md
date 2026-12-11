@@ -2,96 +2,99 @@
 
 ## Resumen
 
-Este repositorio contiene dos conversiones GGUF de bajo presupuesto del modelo DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored, un ajuste fino de la familia Qwen3.8-27B (arquitectura densa híbrida de Alibaba/Qwen, 26.895.998.720 parámetros reales). El autor de la conversión, esatapedico, publica aquí las variantes BUDGET y STARVED de su familia NVFP4, en las que se ha eliminado la cabeza MTP de decodificación especulativa y se han fijado los tensores adicionales a los tipos de cuantización más pequeños posibles.
+Este repositorio contiene dos cuantizaciones GGUF de bajo presupuesto del tune `Qwen3.8-27B-Ultimate-Heretic-Uncensored` de DavidAU, a su vez derivado de Qwen3.8-27B. El autor, esatapedico, publica estas variantes como los miembros económicos de una familia mayor con cabeza MTP (multi-token prediction) para decodificación especulativa. La diferencia clave es que aquí se elimina la cabeza MTP y se fijan los tensores extra a los tipos más pequeños posibles, con el objetivo explícito de que el modelo quepa en una única GPU Blackwell de 16 GB de VRAM.
 
-El objetivo declarado es permitir que usuarios con una única GPU Blackwell de 16 GB de VRAM puedan servir el modelo con soporte nativo de NVFP4 (tipo GGML 40). Se comparte un backbone NVFP4 de 448 tensores byte a byte idéntico al de las siete variantes MTP de la familia, pero sin drafter ni decodificación especulativa, lo que reduce el peso a unos 14,6-14,7 GB por fichero.
+El modelo conserva un backbone NVFP4 de 448 tensores byte-idéntico al de las siete variantes MTP de la familia, lo que significa que la calidad del núcleo de pesos no se degrada respecto a sus hermanos mayores. Se ofrecen dos niveles: BUDGET, con `lm_head` en Q3_K y embeddings en Q2_K, y STARVED, con ambos en Q2_K. Ambos ficheros rondan los 14,6-14,7 GB y contienen 1.107 tensores (ampliados a 1.299 con los companions de escala en la re-publicación de diciembre de 2026).
 
-El modelo base es un tune "uncensored" orientado a generación de texto conversacional, con capacidades multimodales (visión) que requieren un proyector `mmproj-BF16.gguf` publicado en el repositorio hermano MTP. La licencia es Apache-2.0 y el pipeline es text-generation sobre llama.cpp.
+La relevancia actual reside en la combinación de formato NVFP4 nativo para arquitecturas Blackwell (sm_120), soporte de visión mediante un proyector mmproj externo y un contexto declarado de 131.072 tokens en los ejemplos de uso, todo ello en un perfil de VRAM que hasta ahora quedaba reservado a modelos mucho más pequeños o a cuantizaciones más agresivas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso híbrido (familia Qwen3.8-27B, `qwen35`, 64 bloques); sin cabeza MTP en esta conversión |
-| Parámetros totales | 26.895.998.720 (dato real de safetensors) |
-| Parámetros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 131.072 tokens (valor usado en el ejemplo de `llama-server` de la model card; no se especifica si es el máximo absoluto) |
-| Tipos de cuantización | NVFP4 (tipo GGML 40) en el backbone de 448 tensores; BUDGET: `Q3_K` en lm_head + `Q2_K` en token embedding; STARVED: `Q2_K` en lm_head y token embedding; 657 tensores F32 para normas y escalas |
-| Idiomas soportados | en, multilingual (sin listado detallado de idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (1.107 tensores por fichero), compatible con llama.cpp con kernels CUDA NVFP4 y soporte Blackwell (sm_120) |
+| Arquitectura | Transformer denso (base Qwen3.8), sin cabeza MTP; backbone NVFP4 de 448 tensores |
+| Parametros totales | 26.895.998.912 (26,9 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131.072 tokens (según ejemplo de `--ctx-size` en la model card) |
+| Tipos de cuantizacion | NVFP4 en el backbone; BUDGET: Q3_K en `lm_head` + Q2_K en `token_embd`; STARVED: Q2_K en ambos; normas y escalas en F32 |
+| Idiomas soportados | inglés y multilingüe (según tags) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp, tipo GGML 40 para NVFP4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia Qwen3.8-27B, una arquitectura transformer densa híbrida de 64 bloques (`qwen35.block_count=64`). Esta conversión concreta no entrena ni ajusta nada: es un trabajo puramente de conversión numérica sobre artefactos Apache-2.0 existentes. El backbone NVFP4 de 448 tensores es byte a byte idéntico al de las siete variantes MTP de la familia (verificado con SHA-256 por tensor), y las variantes aquí publicadas eliminan la cabeza MTP (`qwen35.nextn_predict_layers=0`), de modo que cargan en cualquier build de llama.cpp sin la ruta `draft-mtp`.
+El modelo es un transformer denso de 26,9 mil millones de parámetros con 64 bloques (`qwen35.block_count=64`), derivado de Qwen3.8-27B y posteriormente afinado por DavidAU bajo la etiqueta Ultimate-Heretic Turbo-Brilliance-50x-AGI-NEO. La model card no documenta el proceso de entrenamiento del tune original (número de tokens, composición del dataset, uso de RLHF o DPO), por lo que esos datos deben considerarse no disponibles en esta ficha.
 
-La innovación técnica relevante es el uso de NVFP4 nativo (formato de 4 bits con escalas de bloque) para comprimir un modelo de ~27B en menos de 15 GB, manteniendo el backbone sin cambios respecto a las variantes de mayor calidad. Los tensores de cabeza (`output.weight` y `token_embd`) se degradan a `Q3_K`/`Q2_K` en BUDGET y a `Q2_K`/`Q2_K` en STARVED para minimizar huella. No se documentan datos de entrenamiento, composición del dataset ni procesos de RLHF/DPO del tune original en la información disponible.
+La innovación técnica de esta publicación concreta es la conversión a NVFP4 (formato de coma flotante de 4 bits con escalas por bloque) para kernels CUDA de Blackwell, manteniendo un backbone byte-idéntico verificado tensor a tensor mediante SHA-256 respecto a las siete variantes MTP. La cabeza de predicción multi-token se ha eliminado (`qwen35.nextn_predict_layers=0`), lo que permite cargar los ficheros en cualquier build de llama.cpp sin la ruta `draft-mtp`, a cambio de renunciar a la decodificación especulativa. La re-publicación del 10 de diciembre de 2026 añadió 192 companions `.scale` por fichero para compatibilidad con builds posteriores al PR #28898, sin alterar los pesos.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y matemáticas: la model card reporta GSM8K con "thinking on", lo que indica soporte de modo de razonamiento.
-- Capacidades multimodales (visión) si se carga el proyector `mmproj-BF16.gguf` mediante `--mmproj`; sin él, el modelo funciona en modo solo texto.
-- Soporte multilingüe (tag `multilingual`, aunque solo se declara `en` de forma explícita).
-- Compatibilidad con endpoints (`endpoints_compatible`).
-- Sin decodificación especulativa: estas variantes no incluyen cabeza MTP ni drafter.
-- No se documenta soporte explícito de tool calling, function calling ni agentes multi-paso en la información disponible.
+- Generación de texto conversacional multi-turno con contexto largo.
+- Razonamiento y matemáticas: la model card reporta evaluación en GSM8K con modo thinking activado.
+- Conocimiento general y académico: evaluado con MMLU (subconjunto de log-probabilidad por letra, thinking desactivado).
+- Visión: soportada emparejando el GGUF con el proyector `mmproj-BF16.gguf` del repositorio MTP mediante `--mmproj`; sin proyector el modelo funciona en modo solo texto.
+- Capacidades multilingües declaradas en los tags (inglés y multilingüe), aunque sin desglose por idioma en la documentación.
+- Modo thinking: la model card menciona flags de thinking on/off en la evaluación, lo que implica soporte de etiquetas think en la plantilla del tune base.
+- Sin decodificación especulativa: estos ficheros no incluyen cabeza MTP, por lo que no admiten `--spec-type draft-mtp`.
+- Tool calling y function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en estación de trabajo con GPU Blackwell de 16 GB: cargando el GGUF BUDGET (14,72 GB) con `llama-server` y `--flash-attn on`, se puede servir el modelo en una única tarjeta consumer de gama alta sin necesidad de offloading a CPU.
-- Asistente conversacional local con contexto largo: el ejemplo de la model card usa `--ctx-size 131072`, adecuado para sesiones de chat con historial extenso o documentos largos en una sola pasada.
-- Procesamiento de documentos con imágenes: añadiendo `--mmproj mmproj-BF16.gguf` (927.608.768 bytes) se habilita entrada visual, útil para extracción de información de capturas, diagramas o páginas escaneadas.
-- Evaluación de calidad en pipelines de investigación: las variantes BUDGET y STARVED permiten comparar el impacto de la cuantización de cabezas (MMLU 83,29 % vs 82,42 %; PPL 3,3414 vs 3,5139) en el mismo backbone, como banco de pruebas de compresión agresiva.
-- Generación de texto sin restricciones de contenido para investigación: el tune "uncensored" del modelo base está orientado a escenarios donde se requiere menor filtrado, siempre bajo revisión humana y cumplimiento normativo.
-- Prototipado rápido en llama.cpp: al no requerir la ruta `draft-mtp`, los ficheros cargan en builds estándar recientes de llama.cpp con kernels NVFP4, simplificando la integración en entornos de desarrollo.
-- Inferencia en modo solo texto con máximo contexto: omitir `--mmproj` libera aproximadamente 1 GB de VRAM, lo que permite ampliar la ventana de contexto en la misma tarjeta de 16 GB.
+- Despliegue en estación de trabajo con una sola GPU Blackwell de 16 GB: cargando el fichero BUDGET con `--ctx-size` moderado y sin proyector, el modelo entra en el presupuesto de VRAM de tarjetas consumer de gama alta de la generación sm_120, permitiendo inferencia local de un modelo de 27B.
+- Asistente conversacional local con contexto largo: los 131.072 tokens de ventana permiten mantener conversaciones o documentos extensos en memoria, útil para análisis de contratos, informes o hilos de soporte prolongados sin truncar.
+- Procesamiento de documentos con imagen: añadiendo `--mmproj mmproj-BF16.gguf` se habilita la entrada visual, adecuada para extracción de información de capturas, diagramas o páginas escaneadas en flujos de digitalización.
+- Evaluación comparativa de cuantizaciones: los dos niveles (BUDGET y STARVED) permiten medir el coste de calidad de bajar `lm_head` y embeddings a Q2_K, con PPL de 3,3414 frente a 3,5139, útil para decidir el punto de equilibrio en un pipeline propio.
+- Generación de texto en lote sobre hardware limitado: con 29-30 tokens/s de decodificación en single-turn, el modelo sirve para tareas de resumen, reescritura o clasificación por lotes en una única máquina sin cluster.
+- Base para experimentación con NVFP4: al ser un backbone byte-idéntico a la familia MTP, sirve como referencia para validar kernels NVFP4 en llama.cpp y comparar latencias con y sin decodificación especulativa.
+- Prototipado de aplicaciones de chat sin restricciones de contenido: el tune Heretic Uncensored está orientado a usos donde los filtros estándar resultan limitantes, siempre bajo la responsabilidad del desplegador.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (mismos flags que la escalera de siete niveles MTP):
-
-| Métrica | BUDGET | STARVED |
+| Metrica | BUDGET | STARVED |
 |---|---|---|
 | Perplejidad (corpus diverso, menor es mejor) | 3,3414 ± 0,07566 | 3,5139 ± 0,08154 |
-| MMLU (subset letter-logprob, n=1000, thinking off) | 83,29 % | 82,42 % |
+| MMLU (n=1000, thinking off) | 83,29% | 82,42% |
 | GSM8K (n=200, thinking on) | 0,93 | 0,935 |
-| Velocidad de decodificación (smoke test de un turno) | 27,9 t/s | 30,4 t/s |
+| Decodificación single-turn | 29,2 t/s | 30,4 t/s |
 
-No se publican comparaciones directas con otros modelos en la información disponible. El autor indica que los veredictos de la suite fallan únicamente por la ausencia del ancla KLD, igual que en los niveles MTP.
+La model card indica que el veredicto de la suite unificada falla únicamente por la ausencia del ancla KLD, igual que ocurre en los niveles MTP. No se publican comparaciones directas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los ficheros pesan 14,72 GB (BUDGET) y 14,59 GB (STARVED); con overhead de contexto y caché KV, el objetivo declarado es una GPU Blackwell de 16 GB. El proyector de visión añade unos 0,93 GB.
-- GPU recomendadas: tarjetas Blackwell (sm_120) con 16 GB o más; el autor no detalla modelos concretos más allá de "single 16 GB Blackwell card". No se confirma compatibilidad con arquitecturas anteriores (Ampere, Ada) en la información disponible.
-- Cabe en GPU consumer: sí, según el autor, en Blackwell de 16 GB; no se especifican modelos exactos (RTX 5060 Ti, 5070, etc.).
-- Opciones de despliegue: llama.cpp / llama-server con kernels CUDA NVFP4 (tipo GGML 40) y soporte Blackwell; requiere un build reciente. No se mencionan vLLM, TGI, Ollama ni otros backends.
-- Latencia y throughput: 27,9 t/s (BUDGET) y 30,4 t/s (STARVED) en decodificación según el smoke test del autor; no se especifica el hardware exacto de la medición ni el throughput de prefill.
+- VRAM estimada: los ficheros pesan 14,72 GB (BUDGET) y 14,59 GB (STARVED); con overhead de contexto y caché KV, el objetivo declarado es encajar en 16 GB de VRAM.
+- GPU recomendadas: tarjetas Blackwell sm_120 con soporte de kernels NVFP4 en llama.cpp (serie RTX 50 y equivalentes profesionales). El autor menciona explícitamente "single 16 GB Blackwell card".
+- GPU consumer: sí, en tarjetas Blackwell de 16 GB; en generaciones anteriores (Ampere, Ada) la ruta NVFP4 no está soportada por los kernels CUDA indicados.
+- Opciones de despliegue: llama.cpp y llama-server con build reciente que incluya NVFP4 (tipo GGML 40) y soporte Blackwell; requiere builds posteriores al PR #28898 para los companions de escala.
+- Contexto: el ejemplo de la model card usa `--ctx-size 131072` con `--flash-attn on`; para contextos muy largos en 16 GB puede ser necesario prescindir del proyector de visión para liberar ~1 GB.
+- Throughput: 29,2 t/s (BUDGET) y 30,4 t/s (STARVED) en decodificación single-turn según las mediciones del autor; sin datos de prefill ni de latencia con contexto largo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (BUDGET/STARVED) | 26,9 B | 131.072 (ejemplo de uso) | NVFP4 + Q2_K/Q3_K en cabezas | Apache-2.0 | GGUF en HF, 634 descargas |
-| Familia MTP del mismo autor (esatapedico, 7 niveles) | 26,9 B | no disponible | NVFP4 con cabeza MTP | Apache-2.0 | GGUF en HF (repo hermano) |
-| DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored (base) | 26,9 B | no disponible | safetensors (formato original) | Apache-2.0 | HF |
+| Este modelo (BUDGET) | 26,9B | 131.072 | GGUF NVFP4 + Q3_K/Q2_K | Apache 2.0 | Sin cabeza MTP, orientado a 16 GB Blackwell |
+| Familia MTP del mismo autor (7 niveles) | 26,9B | 131.072 | GGUF NVFP4 con MTP | Apache 2.0 | Mismo backbone, incluye decodificación especulativa, mayor VRAM |
+| DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored | 26,9B | no disponible | safetensors (modelo base del tune) | Apache 2.0 | Pesos completos sin cuantizar; requiere mucha más VRAM |
+| Otras cuantizaciones GGUF de Qwen3.8-27B | 26,9B | según build | GGUF Q4/Q5/Q8 | Apache 2.0 | No usan NVFP4; mayor tamaño en disco y VRAM |
 
-No se dispone de datos de benchmarks de alternativas externas en la información proporcionada para una comparación cuantitativa; la comparativa se limita a las variantes de la misma familia.
+No se dispone de datos de benchmarks de terceros ni de comparaciones con modelos de otros desarrolladores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Compromiso de precisión: las cabezas en `Q2_K`/`Q3_K` degradan la calidad respecto a los niveles superiores de la familia; la perplejidad de STARVED (3,5139) es peor que la de BUDGET (3,3414).
-- Sin decodificación especulativa: al eliminar la cabeza MTP, se pierde la aceleración por drafter de las variantes MTP.
-- Requisito de hardware estricto: necesita llama.cpp reciente con kernels NVFP4 y GPU Blackwell (sm_120); no funcionará en builds antiguos ni, presumiblemente, en GPUs sin soporte NVFP4.
-- Contenido sin filtrado: el tune "uncensored" puede producir contenido no apto; requiere revisión humana y políticas de uso en producción.
-- Idiomas: solo se declara `en` de forma explícita; el tag `multilingual` no va acompañado de lista de idiomas ni evaluaciones, por lo que el rendimiento en castellano no está verificado.
-- Sesgos y alucinaciones: no se documentan evaluaciones de sesgo ni tasas de alucinación en la información disponible.
-- Contexto: los 131.072 tokens provienen de un ejemplo de comando, no de una especificación oficial del máximo soportado.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías y el modelo base es un tune de terceros sin documentación de procedencia de datos.
+- Pérdida de calidad por cuantización: STARVED degrada `lm_head` y embeddings a Q2_K, con PPL de 3,5139 frente a 3,3414 de BUDGET; en la prueba smoke su salida truncó una lista con un guion colgante.
+- Sin decodificación especulativa: al eliminar la cabeza MTP se renuncia a la aceleración por draft, lo que reduce el throughput frente a los niveles MTP de la familia.
+- Dependencia de hardware específico: los kernels NVFP4 requieren GPU Blackwell y un build de llama.cpp reciente; no es desplegable en Ampere, Ada ni en CPU de forma práctica.
+- Modelo "uncensored": el tune Heretic elimina filtros de seguridad, lo que incrementa el riesgo de generar contenido dañino, sesgado o inexacto; requiere moderación externa en producción.
+- Riesgo de alucinación: no se documentan evaluaciones de factualidad ni de calibración; el MMLU de 83,29% mide conocimiento académico, no veracidad.
+- Idiomas: la documentación solo detalla inglés y "multilingual" sin desglose; el rendimiento en castellano no está verificado.
+- Visión dependiente de un artefacto externo: el proyector `mmproj-BF16.gguf` vive en otro repositorio y debe descargarse por separado, con el riesgo de desalineación de versiones.
+- Linaje poco documentado: la model card no describe el dataset de entrenamiento del tune base ni los procesos de alineación, lo que dificulta evaluar sesgos heredados.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los artefactos intermedios deben verificarse individualmente por si arrastran condiciones adicionales.
+- Fecha de creación futura (2026) en los metadatos del repositorio; conviene verificar la procedencia y los hashes SHA-256 antes de desplegar en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/esatapedico/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-NVFP4-BUDGET-GGUF
-- Repositorio hermano con niveles MTP y proyector de visión: https://huggingface.co/esatapedico/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-NVFP4-MTP-GGUF
+- Repositorio de la familia MTP (proyector de visión): https://huggingface.co/esatapedico/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-NVFP4-MTP-GGUF
 - Modelo base del tune: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored
-- Sitio del autor de la conversión: https://www.esatapedico.com
+- Sitio del autor: https://www.esatapedico.com

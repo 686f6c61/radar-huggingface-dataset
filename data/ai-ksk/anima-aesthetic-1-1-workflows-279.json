@@ -35,16 +35,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI-KSK｜AI Models & ComfyUI Workflow Lab",
-      "url": "https://aiksk.cc/en/",
-      "snippet": "An independent AI model & creative lab Test frontier models. Build workflows that actually work. AI-KSK tests emerging image and video models and turns real results into reproducible workflows, tutorials and creative tools."
-    },
-    {
-      "title": "Anima Aesthetic 1.0b Text-to-Image Workflow - civitai.com",
-      "url": "https://civitai.com/models/2787225/anima-aesthetic-10b-text-to-image-workflow",
-      "snippet": "Suitable for model comparison, anime illustration, character art, and stylized image testing Suggested workflow: Use this workflow beside Anima Aesthetic 1.0 and compare results under the same prompt. Do not judge it only by speed. Look at aesthetic direction, color balance, character design, composition, background handling, and detail stability."
-    }
-  ]
+  "sources": []
 }

@@ -4,8 +4,8 @@
   "slug": "hujuying-asian-mix-lora",
   "author": "hujuying",
   "url": "https://huggingface.co/hujuying/Asian-Mix-Lora",
-  "created_at": "2026-12-09T20:42:33.000Z",
-  "updated_at": "2026-12-09T20:43:00.000Z",
+  "created_at": "2026-12-10T22:48:45.000Z",
+  "updated_at": "2026-12-10T22:49:03.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -15,7 +15,6 @@
     "lora",
     "safetensors",
     "image-generation",
-    "asian",
     "region:us"
   ],
   "likes": 0,

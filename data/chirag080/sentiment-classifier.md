@@ -2,88 +2,90 @@
 
 ## Resumen
 
-Chirag080/sentiment-classifier es un ajuste fino (fine-tuning) del modelo instructivo Qwen/Qwen2.5-1.5B-Instruct, publicado por el usuario Chirag080 en Hugging Face. A pesar de su nombre, que sugiere una tarea de clasificación de sentimiento, la model card no documenta dicha tarea: se presenta como un modelo de generación de texto entrenado mediante SFT (supervised fine-tuning) con la librería TRL, y el ejemplo de uso incluido en la tarjeta es una pregunta abierta de generación, no una clasificación. Esta discrepancia entre nombre y contenido es el dato más relevante de la ficha.
+Chirag080/sentiment-classifier es un ajuste fino (fine-tuning) del modelo Qwen/Qwen2.5-1.5B-Instruct, publicado por el usuario Chirag080 en Hugging Face. A pesar de su nombre, que sugiere una tarea de clasificación de sentimiento, la model card no documenta ni la tarea concreta, ni el dataset de entrenamiento, ni las métricas obtenidas; el único ejemplo de uso que incluye es una generación de texto libre con `pipeline("text-generation")`. Se trata, por tanto, de un modelo derivado de un LLM generativo de propósito general, no de un clasificador con cabeza de clasificación.
 
-El modelo hereda la arquitectura y el tamaño del Qwen2.5-1.5B-Instruct original: un transformer decoder-only de aproximadamente 1.500 millones de parámetros, con una ventana de contexto de 32.768 tokens en su versión base (dato del modelo original, no confirmado para este ajuste). El repositorio tiene un tamaño de 0,0 GB y cero descargas, lo que indica que es una publicación reciente y sin validación por parte de la comunidad. La licencia no está declarada de forma utilizable (la model card incluye el literal "licence: license").
+El modelo base, Qwen2.5-1.5B-Instruct, es un transformer decoder-only de 1.500 millones de parámetros desarrollado por Alibaba Qwen, con una ventana de contexto nativa de 32.768 tokens (ampliable a 131.072 mediante YaRN) y entrenamiento instructivo con datos multilingües. El ajuste se ha realizado con TRL (SFT) sobre la versión 1.18.0, con Transformers 5.22.1 y PyTorch 2.14.1.
 
-Su relevancia práctica es limitada: se trata de un experimento de ajuste fino sin documentación de datos de entrenamiento, sin benchmarks y sin licencia clara. Resulta útil como referencia para quien quiera reproducir un pipeline de SFT con TRL sobre Qwen2.5-1.5B-Instruct, pero no es recomendable para producción sin una evaluación previa y una clarificación de la licencia.
+La relevancia de esta ficha es limitada desde el punto de vista técnico: el repositorio no contiene pesos publicados (tamaño de 0.0 GB), no tiene descargas ni likes, y la información sobre licencia, idiomas y pipeline es "no disponible". Se documenta aquí como ejemplo de ajuste fino ligero sobre Qwen2.5 y para dejar constancia de las carencias de información del artefacto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen2.5-1.5B-Instruct) |
-| Parametros totales | ~1.500 millones (derivados del modelo base; no confirmado en la model card) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible para este ajuste; el modelo base Qwen2.5-1.5B-Instruct soporta 32.768 tokens |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica safetensors; no se listan versiones GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible (el modelo base Qwen2.5 es multilingüe, pero la model card no lo declara) |
-| Licencia | no disponible (la model card incluye el literal "licence: license", sin licencia utilizable) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) |
+| Parametros totales | 1.500 millones (modelo base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens nativos en el modelo base; no confirmado en el ajuste |
+| Tipos de cuantizacion | no disponible (no se publican pesos) |
+| Idiomas soportados | no disponible (el base es multilingue, pero el ajuste no lo declara) |
+| Licencia | no disponible (la model card indica "licence: license", sin especificar) |
+| Formato de pesos | safetensors (tag del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del instructivo Qwen2.5-1.5B-Instruct, un transformer decoder-only con atención causal estándar, RoPE para codificación posicional y las mejoras de la familia Qwen2.5 (atención con sesgo QKV, RMSNorm, SwiGLU en el MLP). No se documenta ninguna modificación arquitectónica respecto al modelo base.
+El modelo es un ajuste fino supervisado (SFT) del Qwen2.5-1.5B-Instruct mediante TRL. La arquitectura subyacente es la de Qwen2.5: un transformer decoder-only con atención de causal estándar, capas de normalización RMSNorm, activación SwiGLU y embeddings de tokens compartidos con la cabeza de salida. El modelo base incorpora RoPE (Rotary Position Embeddings) y soporte de decodificación especulativa mediante el método de Qwen, aunque no hay evidencia de que el ajuste conserve o exponga esas capacidades de forma verificable.
 
-El entrenamiento se realizó mediante SFT (supervised fine-tuning) con TRL 1.17.1, sobre Transformers 5.22.1, PyTorch 2.14.1+cu130, Datasets 4.8.5 y Tokenizers 0.23.3. La model card no especifica el número de tokens de entrenamiento, la composición del dataset, si hubo etapas de RLHF o DPO, ni hiperparámetros como tasa de aprendizaje, batch size o número de épocas. Tampoco se indica si se aplicó algún tipo de enmascaramiento de pérdida específico para clasificación, lo que resulta relevante dado el nombre del modelo.
+No se documenta el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF/DPO adicional, ni hiperparámetros de SFT (learning rate, epochs, batch size, LoRA vs full fine-tuning). La model card solo declara el framework y las versiones: TRL 1.18.0, Transformers 5.22.1, PyTorch 2.14.1+cu130, Datasets 4.8.5 y Tokenizers 0.23.3. No se especifica si el ajuste fue completo o mediante adaptadores.
 
 ## Capacidades
 
-- Generación de texto conversacional: el ejemplo de la model card usa `pipeline("text-generation")` con formato de mensajes de rol usuario/asistente.
-- Razonamiento y respuesta a preguntas abiertas: el prompt de ejemplo es una pregunta hipotética de elección, no una tarea de clasificación.
-- Herencia de capacidades del modelo base Qwen2.5-1.5B-Instruct: se espera generación de código, matemáticas básicas y multilingüismo, aunque no se verifica en la model card.
-- Tool calling / function calling: no documentado para este ajuste; el modelo base Qwen2.5-Instruct lo soporta, pero no hay confirmación de que se haya preservado tras el SFT.
+- Generación de texto autoregresiva, heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Razonamiento básico y respuesta a instrucciones, presumiblemente conservados del base, aunque no verificados tras el ajuste.
+- Generación de código y matemáticas a nivel de un modelo de 1.5B, sin datos específicos publicados.
+- Soporte de tool calling / function calling: no confirmado en el ajuste; el base lo soporta, pero la model card no lo menciona.
 - Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Clasificación de sentimiento: el nombre del modelo lo sugiere, pero la model card no describe la tarea, el formato de salida ni las etiquetas; no debe asumirse que funciona como clasificador sin evaluación empírica.
-- Capacidades de visión o audio: no disponibles.
+- Capacidades multilingües: no documentadas en el ajuste; el base soporta varios idiomas.
+- Modo thinking, visión o audio: no disponible.
+- Clasificación de sentimiento: el nombre del modelo lo sugiere, pero no se documenta ninguna cabeza de clasificación ni formato de salida etiquetado.
 
 ## Casos de uso
 
-- Reproducción de pipelines de SFT con TRL: sirve como ejemplo de referencia para configurar un entrenamiento supervisado sobre Qwen2.5-1.5B-Instruct con las versiones de TRL, Transformers y PyTorch indicadas en la model card.
-- Experimentación académica con ajuste fino de modelos pequeños: útil para comparar el efecto del SFT sobre un modelo de 1.500 millones de parámetros en tareas de generación.
-- Generación de texto conversacional en prototipos: el snippet de la model card permite ejecutar el modelo con `transformers.pipeline` y `device_map="auto"` para pruebas rápidas en local.
-- Base para un clasificador de sentimiento real: dado el nombre, un equipo podría partir de este checkpoint y añadir una cabeza de clasificación o un prompt con etiquetas fijas, evaluando previamente si el SFT preservó la capacidad instructiva.
-- Evaluación de la degradación por sobreajuste: al no documentarse el dataset, el modelo puede emplearse como caso de estudio de cómo un SFT sin control de datos afecta a las capacidades del modelo base.
-- Despliegue en entornos con recursos limitados: al tener ~1.500 millones de parámetros, cabe en GPUs de consumo medio si se cuantiza, aunque no se publican versiones cuantizadas.
+- Prototipado de generación de texto instructivo: usar el modelo como base para experimentar con SFT sobre Qwen2.5-1.5B en entornos con poca VRAM, aprovechando su tamaño reducido (1.5B) para iterar rápido.
+- Experimentación académica con TRL: serviría como ejemplo de pipeline SFT reproducible con las versiones declaradas (TRL 1.18.0, Transformers 5.22.1), útil para comparar configuraciones de entrenamiento.
+- Generación de respuestas conversacionales en aplicaciones de bajo coste: el tamaño de 1.5B permite desplegarlo en GPUs consumer, aunque sin garantías de calidad por falta de evaluación.
+- Base para ajustes posteriores: al derivar de Qwen2.5-1.5B-Instruct, puede servir como punto de partida para tareas específicas (clasificación, extracción de entidades) mediante nuevas cabezas o SFT adicional.
+- Evaluación de robustez de fine-tunings: útil para estudiar cómo un SFT no documentado afecta a las capacidades del modelo base (regresión de conocimiento, alucinación, etc.).
+- Docencia y demostraciones: ejemplo de model card incompleta para enseñar buenas prácticas de documentación en Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de evaluación, ni comparación con el modelo base, ni resultados en tareas de clasificación de sentimiento (accuracy, F1) pese al nombre del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp16/bf16): ~3 GB para los pesos de un modelo de 1.500 millones de parámetros, más overhead de activaciones y KV cache.
-- VRAM estimada en cuantización de 8 bits: ~1,6 GB de pesos; en 4 bits: ~0,9 GB de pesos (estimaciones a partir del tamaño, no verificadas con este checkpoint).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 con contexto moderado; A100, H100, L40S o RTX 4090 para mayor throughput y contextos largos.
-- Compatibilidad con GPU de consumo: sí, cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090 en fp16; en 4 bits podría ejecutarse en GPUs de 6-8 GB.
-- Opciones de despliegue: transformers (pipeline), vLLM, TGI y llama.cpp/Ollama si se generan pesos GGUF (no publicados en el repositorio).
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 1.5B en fp16 se estiman en torno a 3 GB de pesos, y en cuantización de 4 bits alrededor de 1 GB, pero no hay pesos publicados para verificar.
+- GPU recomendadas: no documentadas. Por tamaño, cabría en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
+- Cabe en GPU consumer: sí, por el tamaño del base (1.5B), aunque la ausencia de pesos impide confirmarlo.
+- Opciones de despliegue: transformers (según la model card), y potencialmente vLLM, llama.cpp u Ollama si se generan pesos GGUF, no disponibles.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Chirag080/sentiment-classifier | ~1.500 M | no disponible (base: 32.768) | no disponible | Hugging Face, safetensors | Ajuste SFT sin documentación ni benchmarks |
-| Qwen/Qwen2.5-1.5B-Instruct | ~1.500 M | 32.768 tokens | Apache 2.0 (modelo base) | Hugging Face, amplia adopción | Modelo instructivo original, con benchmarks publicados |
-| Qwen/Qwen2.5-0.5B-Instruct | ~500 M | 32.768 tokens | Apache 2.0 | Hugging Face | Alternativa más ligera para entornos con poca VRAM |
-| meta-llama/Llama-3.2-1B-Instruct | ~1.200 M | 128.000 tokens | Llama 3.2 Community License | Hugging Face, gated | Alternativa de tamaño similar con contexto mayor |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Chirag080/sentiment-classifier | 1.5B (base) | no confirmado (base: 32.768) | no disponible | Repositorio sin pesos (0.0 GB) |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.5B | 32.768 (131.072 con YaRN) | Apache 2.0 | Pesos publicados, ampliamente usado |
+| meta-llama/Llama-3.2-1B-Instruct | 1.2B | 131.072 | Llama 3.2 Community License | Pesos publicados |
+| google/gemma-2-2b-it | 2.6B | 8.192 | Gemma Terms of Use | Pesos publicados |
+
+La comparación directa con el modelo base es la más relevante: el ajuste no documenta mejoras medibles y carece de pesos publicados, por lo que en la práctica el Qwen2.5-1.5B-Instruct original es la opción preferible para cualquier uso en producción.
 
 ## Limitaciones y advertencias
 
-- Discrepancia entre nombre y función: el modelo se llama "sentiment-classifier" pero la model card describe generación de texto; no hay evidencia de que realice clasificación de sentimiento.
-- Ausencia de licencia utilizable: la model card incluye "licence: license" sin especificar términos; no se puede asumir uso comercial permitido. El modelo base Qwen2.5-1.5B-Instruct es Apache 2.0, pero la licencia del ajuste no está declarada.
-- Sin datos de entrenamiento: se desconoce el dataset, el número de tokens y la composición, lo que impide evaluar sesgos y riesgo de sobreajuste.
-- Sin benchmarks: no hay métricas que permitan comparar su rendimiento con el modelo base ni con alternativas.
-- Riesgo de alucinación: inherente a los modelos generativos de 1.500 millones de parámetros; sin evaluación, el riesgo es desconocido.
-- Idiomas no declarados: aunque el modelo base es multilingüe, el SFT podría haber degradado idiomas no presentes en el dataset de entrenamiento.
-- Cero descargas y cero likes: no hay validación por parte de la comunidad ni informes de uso en producción.
-- Contexto no confirmado: la ventana de 32.768 tokens corresponde al modelo base; el ajuste podría haberla reducido o no haber sido entrenado para contextos largos.
-- Repositorio de 0,0 GB: conviene verificar que los pesos estén efectivamente subidos antes de intentar la descarga.
+- Ausencia de pesos: el repositorio tiene un tamaño de 0.0 GB, por lo que no es posible descargar ni ejecutar el modelo tal como está publicado.
+- Model card incompleta: no se especifican dataset, hiperparámetros, métricas ni tarea concreta.
+- Nombre engañoso: se llama "sentiment-classifier" pero el ejemplo de uso es generación de texto libre, sin cabeza de clasificación documentada.
+- Licencia ambigua: la model card indica "licence: license" sin especificar términos; no se puede garantizar uso comercial.
+- Idiomas no declarados: no hay confirmación de qué idiomas conserva el ajuste.
+- Riesgo de alucinación: inherente a los LLM de 1.5B; sin evaluación, no se puede acotar.
+- Sesgos: no documentados; el base Qwen2.5 presenta sesgos conocidos de los corpus web, pero el ajuste no los evalúa.
+- Sin soporte comunitario: 0 descargas y 0 likes, sin issues ni discusión asociada.
+- Fecha de creación futura (2026-11-12): metadato anómalo que sugiere error de publicación o cuenta de pruebas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Chirag080/sentiment-classifier
+- Hugging Face: https://huggingface.co/Chirag080/sentiment-classifier
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Repositorio de TRL: https://github.com/huggingface/trl
-- Documentación de TRL (SFTTrainer): https://huggingface.co/docs/trl/sft_trainer
-- Documentación de Transformers (pipeline de generación de texto): https://huggingface.co/docs/transformers/main_classes/pipelines#transformers.TextGenerationPipeline
+- Repositorio TRL: https://github.com/huggingface/trl
+- Documentación de Qwen2.5: no disponible en la información proporcionada
+- Paper de Qwen2.5: no disponible en la información proporcionada

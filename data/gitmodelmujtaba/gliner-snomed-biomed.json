@@ -5,7 +5,7 @@
   "author": "gitmodelmujtaba",
   "url": "https://huggingface.co/gitmodelmujtaba/gliner-snomed-biomed",
   "created_at": "2026-09-14T23:05:02.000Z",
-  "updated_at": "2026-10-01T15:54:29.000Z",
+  "updated_at": "2026-12-10T08:24:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 3,
+  "downloads_30d": 4,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

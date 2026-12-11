@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "axia-ai/apeiron-1.1-preview",
+  "renamed_at": "2026-12-11T08:32:44.686Z",
   "benchmarks": [],
   "sources": [
     {

@@ -34,16 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub: Let’s build from here · GitHub",
-      "url": "https://raw.githubusercontent.com/AUTOMATIC1111/stable-diffusion-webui/master/README.md",
-      "snippet": "# Stable Diffusion web UI A web interface for Stable Diffusion, implemented using Gradio library. ![](screenshot.png) ## Features [Detailed feature showcase with images](https://g"
-    },
-    {
-      "title": "Gradio",
-      "url": "https://gradio.app/",
-      "snippet": "Spent the weekend prototyping LLM interfaces directly in Python. @gradio -app is a game changer for rapid UI development. Forget wrestling with JS/CSS; share your model in seconds."
-    }
-  ]
+  "sources": []
 }

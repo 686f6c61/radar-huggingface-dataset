@@ -2,102 +2,102 @@
 
 ## Resumen
 
-Qwen3-ASR-0.6B Korean Dysarthria GGUF es una exportación en formato GGUF del modelo PL-HFT/qwen3-asr-0.6b-ko-dysarthria, un ajuste fino del modelo de reconocimiento automático del habla Qwen3-ASR-0.6B-hf desarrollado por el equipo Qwen de Alibaba. El modelo está especializado en transcripción de habla coreana, con especial énfasis en habla disártrica (alteraciones del habla de origen neurológico), un dominio donde los sistemas ASR genéricos suelen degradarse notablemente.
+Qwen3-ASR-0.6B-ko-dysarthria-GGUF es la versión cuantizada en formato GGUF de un modelo de reconocimiento automático del habla (ASR) especializado en coreano, con especial énfasis en habla disártrica. Lo desarrolla el usuario PL-HFT como derivado de Qwen/Qwen3-ASR-0.6B-hf, sobre el que se aplicó un ajuste fino LoRA conjunto con un corpus que mezcla habla disártrica y habla típica, y posteriormente se fusionó y cuantizó para su uso en el runtime C++/Metal transcribe.cpp.
 
-El autor, PL-HFT, entrenó un adaptador LoRA de rango 64 y alpha 128 sobre el checkpoint base y lo fusionó en los pesos originales, generando posteriormente varias cuantizaciones GGUF (Q8_0, Q6_K, Q5_0 y Q4_K_M). El modelo tiene 782.452.240 parámetros totales (aproximadamente 0,78 mil millones) y está publicado bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+El problema que resuelve es concreto: cuando Qwen3-ASR-0.6B se ajusta únicamente con habla disártrica, su tasa de error sobre habla típica se degrada notablemente (de 4,63 % a 15,01 % CER con ajuste completo, y a 8,02 % con LoRA solo disártrico). El ajuste conjunto de una época sobre el corpus combinado elimina ese compromiso entre dominios, reduciendo el CER tanto en habla disártrica (de 4,26 % a 0,79 %) como en habla típica (de 4,63 % a 1,97 %) de forma simultánea.
 
-La relevancia de esta ficha radica en que cubre un nicho poco atendido: accesibilidad y transcripción clínica para hablantes con disartria en coreano, con métricas CER/WER reportadas tanto sobre un corpus público (FLEURS coreano) como sobre una muestra interna de habla disártrica, y con evaluación comparativa entre cuantizaciones que permite elegir el compromiso adecuado entre tamaño y precisión.
+La relevancia actual reside en que ofrece esa precisión mejorada en un formato ligero (entre 558,7 MB y 850,4 MB según cuantización) ejecutable localmente en C++/Metal, lo que facilita el despliegue en entornos con recursos limitados o sin conectividad. El modelo cuenta con 782.452.240 parámetros reales (según safetensors) y está publicado bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder para ASR (Qwen3-ASR), exportado a GGUF; arquitectura interna detallada no disponible |
+| Arquitectura | Transformer ASR (derivada de Qwen3-ASR-0.6B), ajustada con LoRA y fusionada; cuantizada a GGUF |
 | Parametros totales | 782.452.240 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_0, Q4_K_M (mas referencia BF16 GGUF) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (segmentos de audio de hasta 29,5 s en entrenamiento) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_0, Q4_K_M |
 | Idiomas soportados | coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (613 tensores por preset, cuantizados desde el mismo BF16 GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-ASR-0.6B-hf, del equipo Qwen de Alibaba, un sistema de reconocimiento automático del habla de aproximadamente 0,78 mil millones de parámetros. Sobre ese checkpoint, PL-HFT entrenó un adaptador LoRA con rango 64 y alpha 128, que posteriormente fusionó en los pesos del modelo original. La adaptación se realizó sobre una combinación de habla coreana disártrica y habla típica procedente de los corpus AI Hub 013 y 109.
+El modelo parte de Qwen3-ASR-0.6B-hf, un modelo ASR de aproximadamente 782 millones de parámetros. Sobre él se aplicó un ajuste fino LoRA de una época sobre el corpus `combine`, que fusiona dos conjuntos de datos públicos coreanos del proyecto AI-Hub (Ministerio de Ciencia y TIC de Corea, con apoyo de NIA): habla disártrica (161.911 segmentos, 283,86 horas, 44,20 % de la duración total) y habla típica (236.282 segmentos, 358,32 horas, 55,80 % de la duración). El total asciende a 398.193 segmentos y 642,18 horas.
 
-El conjunto de entrenamiento consta de 321.135 enunciados (514,37 horas) y el de validación de 38.459 enunciados (64,77 horas). La conversión a GGUF remapeó los nombres de tensores al layout Qwen3-ASR de transcribe.cpp y reutilizó los ajustes y ficheros de tokenizador de la revisión fijada de Qwen3-ASR-0.6B. Cada preset de cuantización se aplicó directamente sobre el mismo GGUF BF16, lo que garantiza que todas las variantes comparten los pesos fusionados como fuente. El manifiesto de exportación registra revisiones fijadas y hashes de ficheros.
+El preprocesado incluyó detección de actividad vocal con Silero VAD y alineamiento forzado CTC en coreano mediante kresnik/wav2vec2-large-xlsr-korean, conservando únicamente segmentos alineados de forma estricta (etiqueta "Green", hasta 29,5 s, con pausas intra-enunciado preservadas). El desglose por trastorno del habla disártrica es: laríngeo 57,9 % (164,44 h), audición y habla 22,3 % (63,36 h) y neurológico 19,7 % (56,05 h). Tras el ajuste, el adaptador LoRA se fusionó con el modelo base y se exportó a GGUF BF16, desde el que se generaron las cuatro cuantizaciones. La validación de inferencia local y de fidelidad de cuantización se realizó con transcribe.cpp (revisión 5700f127).
 
 ## Capacidades
 
-- Reconocimiento automático del habla en coreano, con especialización en habla disártrica.
-- Transcripción de audio de entrada en formato WAV mono a 16 kHz.
-- Soporte de indicación de idioma mediante el parámetro `-l ko`.
-- Funcionamiento sobre CPU/GPU mediante transcribe.cpp, con soporte de Metal en Apple Silicon.
-- Cuantizaciones que permiten ejecución en entornos con recursos limitados (desde 558,7 MB en Q5_0).
-- No se documentan capacidades de tool calling, agentes, visión, audio de salida ni modo de razonamiento extendido.
-- Capacidad multilingüe limitada al coreano según la model card.
+- Reconocimiento automático del habla en coreano (transcripción de audio a texto).
+- Manejo específico de habla disártrica, con reducción de CER de 4,26 % a 0,79 % en el corpus de evaluación.
+- Mantenimiento de precisión en habla típica pese a la especialización (CER de 1,97 %).
+- Procesamiento de segmentos de audio de hasta 29,5 s en formato WAV mono a 16 kHz.
+- Inferencia local en C++/Metal mediante transcribe.cpp (transcribe-cli).
+- Soporte de indicación de idioma mediante el flag `-l ko`.
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripción clínica de habla disártrica: el modelo puede convertir grabaciones de pacientes con disartria en texto para documentación médica, con la advertencia de revisar siempre las transcripciones contra el audio original en usos sensibles.
-- Accesibilidad y comunicación asistida: integración en aplicaciones que dan voz escrita a personas con dificultades motoras del habla, ejecutando la cuantización Q6_K en dispositivos de gama media.
-- Subtitulado de contenido en coreano: generación de subtítulos para vídeos o reuniones en coreano con un modelo de 0,78 mil millones de parámetros desplegable en local.
-- Investigación en ASR para habla patológica: evaluación de técnicas de adaptación LoRA sobre corpus coreanos (AI Hub 013 y 109) y comparación de cuantizaciones sobre las mismas entradas.
-- Despliegue en dispositivos con recursos limitados: la variante Q5_0 (558,7 MB) permite ejecutar transcripción en portátiles o sistemas embebidos sin GPU dedicada mediante transcribe.cpp.
-- Prototipado rápido de pipelines ASR en coreano: el formato GGUF y la CLI `transcribe-cli` permiten validar un flujo de transcripción en minutos antes de invertir en infraestructura mayor.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas CER/WER por variante, útil para decidir el compromiso tamaño-precisión en producción.
+- Transcripción clínica de habla disártrica: el modelo puede transcribir grabaciones de pacientes con trastornos laríngeos, auditivos o neurológicos con un CER del 0,79 %, lo que lo hace adecuado para documentación médica asistida y seguimiento de terapias del habla.
+- Subtitulado y actas de reuniones en coreano: al mantener un CER del 1,97 % en habla típica, sirve para generar transcripciones de conversaciones y reuniones con buena fidelidad.
+- Herramientas de accesibilidad en tiempo real: su tamaño reducido (desde 558,7 MB en Q5_0) permite ejecutarlo localmente en dispositivos de gama media para dar voz escrita a personas con dificultades motoras del habla.
+- Procesamiento por lotes en servidores sin GPU: la versión GGUF con transcribe.cpp permite transcribir grandes volúmenes de audio en CPU, útil para archivos de audio clínicos o académicos.
+- Investigación en ASR y trastornos del habla: sirve como referencia reproducible para comparar técnicas de ajuste conjunto frente a ajuste solo disártrico, dado que la model card documenta los CER de ambas estrategias.
+- Aplicaciones de atención al cliente en coreano: integrado en un pipeline de voz, puede transcribir consultas de usuarios para su posterior procesamiento, aunque el contexto está limitado a segmentos de 29,5 s.
+- Despliegue en entornos con conectividad limitada o requisitos de privacidad: al ejecutarse localmente con transcribe.cpp, evita enviar audio sensible a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-Métricas CER / WER (%) sobre las mismas entradas, con Metal en Apple M5, batch size 1 e indicación de idioma coreano. CER excluye espacios tras normalización de texto coreano.
+Los datos disponibles en la model card son tasas de error (CER) sobre los corpus de evaluación del autor, no benchmarks estándar como MMLU o HumanEval (no aplicables a un modelo ASR):
 
-| GGUF | FLEURS coreano (50 enunciados) | Habla disártrica interna (90 enunciados) |
-|---|---:|---:|
-| BF16 GGUF (referencia) | 7,87 / 19,89 | 0,89 / 2,17 |
-| Q8_0 | 7,82 / 19,63 | 0,89 / 2,17 |
-| Q6_K | 7,82 / 20,03 | 0,65 / 1,84 |
-| Q5_0 | 8,44 / 19,23 | 0,65 / 2,34 |
-| Q4_K_M | 9,44 / 22,41 | 1,65 / 3,34 |
+| Escenario | CER base | CER tras ajuste |
+|---|---|---|
+| Habla disártrica (LoRA solo disártrico) | 4,26 % | 0,79 % |
+| Habla típica (LoRA solo disártrico) | 4,63 % | 8,02 % |
+| Habla típica (ajuste completo solo disártrico) | 4,63 % | 15,01 % |
+| Habla típica (LoRA conjunto, corpus combine) | 4,63 % | 1,97 % |
 
-La muestra interna contiene un enunciado por cada uno de 90 identificadores de grabación reservados. Q4_K_M presenta tasas de error superiores a Q5_0 en ambas muestras.
+No se han publicado resultados de benchmarks estándar (tipo MMLU, HumanEval o GSM8K) en la información disponible, ya que no son aplicables a esta tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB para todas las cuantizaciones (Q5_0 558,7 MB, Q4_K_M 589,6 MB, Q6_K 690,4 MB, Q8_0 850,4 MB); el modelo completo en BF16 ronda 1,6 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; probado en Apple M5 con Metal. Para producción a escala, GPU de datacenter (A100, H100) no son necesarias por el tamaño del modelo.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060 en adelante, e incluso iGPU recientes) y en CPU.
-- Opciones de despliegue: transcribe.cpp (validado por el autor, con binario `transcribe-cli`); otras herramientas GGUF compatibles con Qwen3-ASR no están documentadas en la información disponible.
-- Latencia y throughput: no disponibles; el autor indica que el rendimiento en dispositivos objetivo requiere benchmarking separado.
+- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño de los ficheros GGUF va de 558,7 MB (Q5_0) a 850,4 MB (Q8_0), por lo que la huella de memoria es reducida.
+- GPU recomendadas: no se especifican en la model card; el runtime validado es transcribe.cpp con soporte C++/Metal, lo que sugiere uso en CPU y GPUs Apple vía Metal.
+- Cabe en GPU de consumo: sí, con los tamaños indicados cualquier GPU con más de 1 GB de memoria libre debería poder cargar los presets, aunque no se documentan requisitos exactos.
+- Opciones de despliegue: transcribe.cpp (transcribe-cli) es el runtime validado; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| PL-HFT/qwen3-asr-0.6b-ko-dysarthria-GGUF | 0,78 B | no disponible | coreano | Apache 2.0 | GGUF |
-| Qwen/Qwen3-ASR-0.6B-hf (base) | 0,78 B | no disponible | multilingüe (según model card base) | no disponible en la información | safetensors |
-| Whisper small (referencia genérica) | ~0,24 B | 30 s de audio | multilingüe | MIT | safetensors, GGUF, etc. |
+| Qwen3-ASR-0.6B-ko-dysarthria-GGUF (este) | 782.452.240 | no disponible (segmentos ≤ 29,5 s) | coreano | Apache 2.0 | GGUF |
+| Qwen/Qwen3-ASR-0.6B-hf (base) | ~0,6 B | no disponible | multilingüe (según modelo base) | no disponible en la información | safetensors |
+| PL-HFT/Qwen3-ASR-0.6B-ko-dysarthria (fusionado) | 782.452.240 | no disponible | coreano | Apache 2.0 | safetensors (transformers) |
+| PL-HFT/Qwen3-ASR-0.6B-ko-dysarthria-LoRA | adaptador LoRA | no disponible | coreano | Apache 2.0 | PEFT |
 
-No se dispone de datos de benchmarks comparativos directos entre estos modelos en la información proporcionada; la comparación con Whisper small se incluye solo como referencia de categoría y tamaño, no de rendimiento.
+No se dispone de datos de benchmarks comparativos con otros modelos ASR coreanos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las métricas se basan en dos muestras pequeñas de habla coreana (50 y 90 enunciados); el rendimiento por hablante o por grado de severidad de la disartria requiere evaluación independiente.
-- Q4_K_M mostró tasas de error superiores a Q5_0 en ambas muestras; para producción se recomienda Q6_K o superior.
-- El modelo está limitado al coreano; no se documenta soporte de otros idiomas.
-- Riesgo de alucinación y errores de transcripción en audio ruidoso o con solapamiento de hablantes no cuantificado en la información disponible.
-- En usos médicos o documentación sensible, el autor recomienda revisar las transcripciones contra el audio original.
-- La latencia, el uso de memoria y el comportamiento en dispositivos objetivo no han sido benchmarkeados por el autor.
-- La licencia Apache 2.0 permite uso comercial, pero se debe mantener la atribución al equipo Qwen de Alibaba por el modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica escasa validación por parte de la comunidad.
+- El modelo está especializado exclusivamente en coreano; no se documenta soporte para otros idiomas.
+- El audio de entrada debe ser WAV mono a 16 kHz y segmentos de hasta 29,5 s; audios más largos requieren segmentación previa.
+- La cuantización Q4_K_M mostró tasas de error más altas en las muestras evaluadas, por lo que se recomienda Q6_K o Q8_0 para producción.
+- Existe riesgo de alucinación inherente a los modelos ASR, especialmente en audio con ruido o habla muy degradada.
+- No se documentan sesgos específicos, pero el corpus de entrenamiento proviene de conjuntos públicos coreanos concretos, lo que puede limitar la generalización a otras variedades o acentos.
+- La licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento originales de AI-Hub no se redistribuyen en este repositorio.
+- No se documentan capacidades de tool calling, agentes ni multimodalidad más allá de la transcripción.
+- El runtime validado es transcribe.cpp; no se garantiza compatibilidad con otras herramientas GGUF como llama.cpp u Ollama.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/PL-HFT/qwen3-asr-0.6b-ko-dysarthria-GGUF
-- Modelo base (safetensors): https://huggingface.co/PL-HFT/qwen3-asr-0.6b-ko-dysarthria
-- Modelo original de Alibaba Qwen: https://huggingface.co/Qwen/Qwen3-ASR-0.6B-hf
-- Repositorio transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
-- Revisión validada de transcribe.cpp: https://github.com/handy-computer/transcribe.cpp/tree/5700f127e38dd53c4735ea23ef743b4b538eacd4
-- Manifiesto de exportación: metadata/export_manifest.json (dentro del repositorio)
-- Métricas de evaluación agregadas: metadata/evaluation_metrics.json (dentro del repositorio)
-- Comparativa completa de cuantizaciones: metadata/quantization_comparison.csv (dentro del repositorio)
-- Checksums: SHA256SUMS (dentro del repositorio)
+- Hugging Face (este repositorio): https://huggingface.co/PL-HFT/qwen3-asr-0.6b-ko-dysarthria-GGUF
+- Modelo fusionado (transformers): https://huggingface.co/PL-HFT/Qwen3-ASR-0.6B-ko-dysarthria
+- Adaptador LoRA (peft): https://huggingface.co/PL-HFT/Qwen3-ASR-0.6B-ko-dysarthria-LoRA
+- Modelo base original: https://huggingface.co/Qwen/Qwen3-ASR-0.6B-hf
+- Colección de reconocimiento de habla disártrica coreana: https://huggingface.co/collections/PL-HFT/korean-dysarthria-speech-recognition-asr-6b1a088111a2ac5d849700d7
+- Runtime transcribe.cpp (revisión validada): https://github.com/handy-computer/transcribe.cpp/tree/5700f127e38dd53c4735ea23ef743b4b538eacd4
+- Dataset AI-Hub disártrico (No. 013, dataSetSn=608): https://www.aihub.or.kr/aihubdata/data/view.do?dataSetSn=608
+- Dataset AI-Hub habla típica (dataSetSn=109): https://www.aihub.or.kr/aihubdata/data/view.do?dataSetSn=109
+- Portal AI-Hub: https://www.aihub.or.kr

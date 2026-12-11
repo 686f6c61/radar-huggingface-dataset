@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "lukehu12/Encoder_only_chinese_slm",
+  "slug": "lukehu12-encoder_only_chinese_slm",
+  "author": "lukehu12",
+  "url": "https://huggingface.co/lukehu12/Encoder_only_chinese_slm",
+  "created_at": "2026-12-11T07:10:21.000Z",
+  "updated_at": "2026-12-11T07:15:43.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "fill-mask",
+  "library": "transformers",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "fill-mask",
+    "small-language-model",
+    "zh",
+    "arxiv:1810.04805",
+    "arxiv:1907.11692",
+    "arxiv:2305.08322",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 193626738,
+  "parameters_human": "193.6M",
+  "storage_bytes": 387300244,
+  "storage_human": "387 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

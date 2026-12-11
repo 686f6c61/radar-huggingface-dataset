@@ -2,107 +2,106 @@
 
 ## Resumen
 
-Moonburst CTX Spark 1.2 es un bundle multimodal publicado por Chuck Lee (usuario Swight5) que combina un backbone Qwen4-35B-A3B afinado con una serie de especialistas de vision, audio, OCR, grounding y reconstruccion 3D. El paquete se distribuye en formato MLX para Apple Silicon y suma aproximadamente 45,9 GB repartidos entre el cerebro principal (Qwen4-35B-A3B en variantes Balanced y PLE-Q8_0) y modulos auxiliares compactos en 4 bits. Se presenta como una actualizacion de la version 1.1 con mejoras medidas en pruebas internas de retencion.
+Moonburst-CTX-Spark-1.2 es un modelo multimodal de tipo omni-vision desarrollado por Chuck Lee (usuario Swight5) y publicado bajo licencia Apache 2.0. Se construye sobre Qwen4-35B-A3B (un modelo MoE de la familia Qwen4) combinado con el adaptador Strata y con componentes de MiniCPM-o-4_5, e incorpora un conjunto de cabeceras especializadas para vision, OCR, grounding de interfaz de usuario, audio, memoria 3D y prediccion de siluetas espaciales. El checkpoint real en safetensors declara 20.480.395.008 parametros, aunque el nombre del modelo base sugiere una arquitectura MoE de 35B con aproximadamente 3B activos.
 
-El modelo resuelve el problema de disponer de un pipeline multimodal completo (percepcion visual, reconocimiento de voz, OCR, grounding de frases, reconstruccion 3D incremental) sobre hardware de consumo Apple, sin depender de servicios en la nube. La relevancia actual radica en que integra componentes de terceros bajo licencias permisivas (Apache-2.0 y MIT) y excluye explicitamente donantes con licencias no comerciales o AGPL.
+El modelo se presenta como un "suite" de vision nativa en `transformers` con motor de silueta predictiva (proyeccion de zonas de aterrizaje y siluetas de 16 puntos a t+0.5s, t+1.0s y t+2.0s) y un modo de emergencia de camara lenta de 3x a 6x con compuerta binaria YES/NO en menos de 500 ms. Estas capacidades lo orientan a aplicaciones de analisis de video en tiempo real, forense visual y robotica/reactividad, mas que a generacion de texto generalista.
 
-La arquitectura subyacente es un transformer MoE (Qwen4-35B-A3B) con 35 mil millones de parametros totales y aproximadamente 3 mil millones activos por token, complementado con un bridge multimodal anclado por KL, un decoder 3D disperso y cabezas especializadas. La informacion publica no detalla la longitud de contexto nativa del backbone.
+Es relevante ahora porque combina en un unico checkpoint tareas que normalmente requieren varios modelos especializados (deteccion, OCR, grounding, prediccion de trayectorias y clasificacion de emergencia), con latencias declaradas muy bajas. No obstante, la informacion publica es limitada y muchos datos clave (idiomas, benchmarks estandar, contexto) no estan disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con especialistas multimodales acoplados |
-| Parametros totales | 35 mil millones (backbone) + especialistas compactos |
-| Parametros activos | aproximadamente 3 mil millones (backbone MoE) |
+| Arquitectura | Transformer multimodal con backbone Qwen4-35B-A3B (MoE), vision MoonViT-MB (NaViT + pixel-shuffle 2x2 MLP), cabeceras Molmo3, RF-DETR, TRELLIS.2 y encoder acustico |
+| Parametros totales | 20.480.395.008 (segun safetensors del repo) |
+| Parametros activos | no disponible (el base Qwen4-35B-A3B sugiere ~3B activos, no confirmado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | PLE-Q8_0 (GGUF), especialistas en 4-bit MLX, FP16 MLX para depth/pose |
+| Tipos de cuantizacion | GGUF (tag declarado); niveles concretos no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | MLX, GGUF, safetensors, .strata |
-| Tamano del repo | aproximadamente 45,9 GB (segun model card) |
-| Libreria | mlx |
-| Fecha de publicacion | 2026-12-08 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El nucleo es Qwen4-35B-A3B, un modelo de mezcla de expertos con 35B parametros totales y unos 3B activos por token, afinado en una variante denominada Balanced y empaquetado junto a un cerebro PLE-Q8_0 de 21,76 GB. Sobre ese backbone se monta un bridge multimodal Qwen 4 anclado por KL con DoRA, que conecta las representaciones visuales y auditivas con el espacio de tokens del modelo de lenguaje. La model card menciona ademas un modulo MTP (multi-token prediction) y un componente Loop en safetensors.
+El modelo se apoya en un backbone de lenguaje Qwen4-35B-A3B de tipo Mixture of Experts, sobre el que se anaden varios modulos especializados: un encoder visual MoonViT-MB basado en NaViT con un MLP de pixel-shuffle 2x2, cabeceras de pointing y geometria 3D de Molmo3, una cabeza de cajas RF-DETR de fotograma completo, memoria 3D dispersa O-Voxel de TRELLIS.2 y un encoder acustico para foley y comandos de audio. La configuracion se expone mediante `MoonburstConfig` y `MoonburstForConditionalGeneration`, con `AutoModelForImageTextToText` y `trust_remote_code=True`.
 
-Los especialistas incluidos cubren vision rapida (SigLIP-4Block), grounding de frases con SAM-2.1, deteccion de escritura con Sharpness-FCN v5, audicion transitoria con cuatro expertos, reconocimiento de voz open-vocabulary y OCR con anclaje KL estricto. Para la parte 3D se integran geometria Molmo3-8B, cabeza RF-DETR-large, decoder TRELLIS.2-4B de O-Voxel disperso y un modulo de profundidad metrica y pose 6-DoF en FP16 MLX. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El entrenamiento combina un ajuste supervisado con `trl.SFTTrainer` y refinamiento con GRPO/GSPO, usando PEFT DoRA con rango 64, sumando 2304 pasos de optimizacion. El autor declara un pipeline guiado por profesor (teacher-guided). No se detalla el volumen de tokens de entrenamiento ni la composicion del dataset. Entre las innovaciones destacadas figuran el motor de silueta predictiva, el modo de expansion temporal densa de 240 fotogramas en 19.5 ms y una decodificacion paralela de cajas (PBD) con conmutacion de seguridad entre MTP y NTP.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento sobre el backbone Qwen4-35B-A3B.
-- Comprension visual multimodal con front-end SigLIP-4Block de baja latencia (2,99 ms por decision en frio de 20, 28,551 ms en p95).
-- OCR de texto regular, irregular, artistico, manuscrito, cadenas de digitos, VQA de escena y documentos, y extraccion de informacion clave.
-- Grounding de frases con SAM-2.1 (IoU@0.50 medido de 38/100 en ref_test all100).
-- Reconocimiento de voz open-vocabulary y clasificacion de eventos sonoros (ESC-50 22/32, 192/192 comandos, 264/264 procedimientos).
-- Deteccion de escritura visible mediante Sharpness-FCN v5.
-- Profundidad metrica y pose 6-DoF en tiempo real (0,967 ms por frame a 256x256 en Metal).
-- Construccion incremental de mundos 3D en glTF 2.0 (.glb) con Q&A espacial.
+- Generacion de texto y razonamiento multimodal sobre imagenes y video.
+- Vision y OCR: resultado declarado de 838/1000 en OCRBench con recorte y zoom activo en etapa 2.
+- Grounding de interfaz de usuario (UI grounding) con zoom activo y prediccion de clics sin tokens de coordenadas.
+- Prediccion de trayectorias y siluetas espaciales de 16 puntos a t+0.5s, t+1.0s y t+2.0s, con zonas de aterrizaje.
+- Deteccion de objetos mediante cabeza RF-DETR de fotograma completo.
+- Memoria 3D de mundo mediante O-Voxel disperso (TRELLIS.2).
+- Procesamiento de audio: comandos, foley procedural y habla de vocabulario abierto (resultados declarados del 100% en los conjuntos indicados).
+- Compuerta binaria de emergencia YES/NO en menos de 500 ms y disparo de rafaga de camara lenta 3x-6x.
 - Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Digitalizacion de documentos: el modulo OCR v5 permite extraer texto de facturas, formularios y documentos escaneados con un rendimiento medido de 31/81 exactos en documentos retenidos, adecuado para pipelines de ingestion documental en local.
-- Accesibilidad auditiva: el sistema de audicion transitoria con cuatro expertos clasifica eventos sonoros y comandos de voz (192/192 comandos reconocidos), util para subtitulado en tiempo real o alertas sonoras en entornos domesticos.
-- Reconstruccion 3D de interiores: el modulo world3d genera archivos .glb incrementales a partir de capturas de camara, permitiendo escanear habitaciones y consultar la escena mediante preguntas espaciales en lenguaje natural.
-- Robotica y navegacion asistida: la combinacion de profundidad metrica y pose 6-DoF a 0,967 ms por frame en Apple Silicon habilita odometria visual y mapeo en dispositivos con chip M-series.
-- Analisis de imagenes medicas o tecnicas con grounding: el modulo SAM-2.1 permite localizar frases descriptivas sobre la imagen (38/100 en IoU@0.50), util para anotacion asistida y verificacion de regiones de interes.
-- Asistentes multimodales en local: al ejecutarse integramente en MLX sobre Apple Silicon, el bundle sirve para desplegar un asistente que ve, oye y razona sin enviar datos a la nube, relevante en entornos con requisitos de privacidad.
-- Investigacion en percepcion multimodal: los especialistas compactos en 4-bit permiten experimentar con combinaciones de vision, audio y 3D en un solo repositorio con licencia permisiva.
+- Analisis forense de video: el modelo puede expandir 240 fotogramas en 19.5 ms y generar una repeticion en camara lenta a 0.20x para revisar incidentes, gracias a su modo de emergencia y sintesis de acciones.
+- Vigilancia y deteccion de emergencias: la compuerta binaria YES/NO con F1 declarado de 1.0000 permite filtrar eventos criticos en menos de 500 ms antes de invocar un pipeline mas pesado.
+- Robotica y conduccion asistida: la prediccion de siluetas y zonas de aterrizaje a 0.5, 1.0 y 2.0 segundos con ADE de 0.1138 sirve para anticipar trayectorias de peatones u objetos.
+- Automatizacion de pruebas de interfaz: el grounding de UI con 96.17% de acierto de clic y 94.89% en elementos de 4 px o menos permite a agentes localizar botones e iconos en capturas de pantalla.
+- Digitalizacion documental con OCR: el resultado de 838/1000 en OCRBench con recorte y zoom activo lo hace util para extraer texto de documentos e imagenes complejas.
+- Indexacion y busqueda visual: al ser un modelo de `feature-extraction`, puede generar embeddings multimodales para motores de busqueda o recuperacion.
+- Analisis de audio y doblaje: el encoder acustico con 100% en comandos y habla de vocabulario abierto permite transcribir o clasificar comandos de voz en entornos con ruido.
+- Reconstruccion 3D ligera: la memoria O-Voxel permite mantener representaciones espaciales de escenas para planificacion.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Split / tamano | Resultado |
-|---|---|---|
-| OCRBench | test completo (1.000 preguntas) | 836/1.000 (83,6%) |
-| MathVista | testmini (1.000 preguntas) | 509/1.000 (50,9%) |
-| MMMU-Pro | vision-only (1.730 preguntas) | 333/1.730 (19,25%) |
-| Bateria calibrada 461 decisiones | 461 retenidas | 384/461 (83,3%, ECE 0,02248) |
-| SAM-2.1 grounding | ref_test all100 | 38/100 (IoU medio 0,4099) |
-| ESC-50 audicion | 32 clips | 22/32 (+15,8% vs v2) |
-| Comandos de voz | 192 comandos | 192/192 |
-| Procedimientos de voz | 264 | 264/264 |
-| Speech open-vocab | 10 utterances | 10/10 |
-| OCR estricto KL | 81 documentos retenidos | 31/81 exactos (NLL 0,6536) |
-| OCRBench-100 estratificado | 100 preguntas | 79/100 |
-| Profundidad y pose 6-DoF | 256x256, p95 | 0,967 ms por frame |
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+| Benchmark / capacidad | Resultado |
+|---|---|
+| Cold-20 vision backbone FP16 (20 frames 448x448) | 24.746 ms p95 (5/5 < 35 ms); 2.379 ms por fotograma |
+| Ultraflash PBD (decodificacion paralela de cajas) | 1.332 ms p95 (750.8 FPS) |
+| OCRBench (1000 preguntas, temp=0) | 838/1000 |
+| UI grounding con zoom activo | 96.17% clic; 96.26% iconos pequenos; 94.89% <= 4 px (3.22 px media) |
+| Decisiones de streaming rapido (461) | 386/461 (83.73%); ECE 0.03548 |
+| Silueta predictiva (t+0.5s/1.0s/2.0s) | 88.8% precision de patron; ADE 0.1138; 0.195 ms p95 |
+| Compuerta binaria de emergencia y forense | F1 1.0000; 99.2% precision de situacion; 240 frames en 19.5 ms |
+| Pre-filtro optico de desenfoque | 0/12 falsas alarmas |
+| Audio (comandos/procedural/habla abierta) | 192/192; 264/264; 10/10 |
+| Pasos de entrenamiento | 2304 pasos de optimizacion |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el bundle completo ocupa aproximadamente 45,9 GB, por lo que requiere al menos 48 GB de memoria unificada para cargar todos los componentes.
-- El backbone Balanced.strata (22,64 GB) y el PLE-Q8_0 (21,76 GB) pueden cargarse por separado si se necesita un perfil mas ligero.
-- GPU recomendadas: chips Apple Silicon de gama alta (M2 Ultra, M3 Max, M4 Max) con 48 GB o mas de memoria unificada. No se menciona soporte para CUDA en la informacion disponible.
-- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) por el tamano agregado del bundle, aunque el backbone en cuantizaciones mas agresivas podria evaluarse por separado.
-- Opciones de despliegue: MLX (libreria principal), llama.cpp/Ollama para el componente GGUF PLE-Q8_0, y scripts propios del repositorio para los modulos world3d y depth/pose.
-- Latencia medida: 2,99 ms por decision visual en frio, 28,551 ms en p95 de 20 decisiones, 0,967 ms por frame en profundidad y pose a 256x256.
+- VRAM estimada: con 20.480 millones de parametros en bf16 se requieren aproximadamente 41 GB solo para pesos, mas overhead de activaciones y cabeceras; en cuantizacion de 8 bits alrededor de 21 GB y en 4 bits alrededor de 11-12 GB.
+- GPU recomendadas: A100 80 GB o H100 para bf16 completo; A100 40 GB o L40S en 8 bits; RTX 4090 (24 GB) viable en 8 bits con margen limitado.
+- Consumer GPU: posible en RTX 4090 y GPUs de 24 GB con cuantizacion, y en GPUs de 12-16 GB solo con cuantizaciones agresivas de 4 bits.
+- Despliegue: `transformers` con `trust_remote_code=True` (via oficial), llama.cpp/Ollama para GGUF, y opcionalmente vLLM/TGI si el codigo custom lo permite (no confirmado). El tag `mlx` sugiere soporte para Apple Silicon.
+- Latencia y throughput: el autor declara 24.746 ms p95 para el backbone visual cold-20, 1.332 ms p95 para decodificacion de cajas y 19.5 ms para la expansion de 240 fotogramas; no se aportan cifras de throughput de generacion de texto.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con modelos de la misma categoria ni datos de rendimiento de alternativas.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Moonburst-CTX-Spark-1.2 | 20.480 M (safetensors) | no disponible | Omni-vision + prediccion + emergencia | Apache 2.0 | Hugging Face (75 descargas) |
+| Qwen4-35B-A3B (base) | 35B totales, ~3B activos | no disponible | LLM multimodal generalista | segun Qwen | Hugging Face |
+| MiniCPM-o-4_5 (base) | no disponible | no disponible | Omni multimodal | no disponible | Hugging Face |
+
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio muestra 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad.
-- El tamano del repo reportado por Hugging Face es 0,0 GB, incoherente con los 45,9 GB declarados en la model card; conviene verificar la integridad de los pesos antes de usarlos.
-- Los benchmarks presentados son internos y auditados por el autor, sin evaluacion independiente ni juez externo.
-- El rendimiento en MMMU-Pro (19,25%) y MathVista (50,9%) es modesto, lo que limita su uso en tareas de razonamiento visual complejo.
-- El grounding SAM-2.1 obtiene 38/100 en IoU@0.50, insuficiente para aplicaciones que requieran localizacion precisa.
-- La model card no documenta sesgos, composicion del dataset ni idiomas soportados.
-- No se especifica la longitud de contexto nativa, lo que impide planificar casos de uso con contextos largos.
-- Aunque la licencia es Apache-2.0, el autor excluye explicitamente donantes con licencias no comerciales (CC-BY-NC-4.0) y AGPL; es responsabilidad del usuario verificar THIRD_PARTY_NOTICES.txt.
-- Dependencia de Apple Silicon y MLX: no hay soporte documentado para CUDA ni ROCm.
-- Riesgo de alucinacion inherente al backbone Qwen4-35B-A3B, no cuantificado en la informacion disponible.
+- Sesgos conocidos: no documentados por el autor; al derivar de Qwen4 y MiniCPM hereda los sesgos de sus datos de entrenamiento.
+- Riesgo de alucinacion: alto en tareas generativas de texto y descripcion; los benchmarks declarados son del propio autor y no han sido verificados de forma independiente.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan disponibles, lo que impide garantizar su comportamiento fuera del ingles.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo arbitrario del repositorio; conviene auditar `modeling_moonburst.py` antes de usarlo en produccion.
+- Las capacidades de emergencia y prediccion espacial dependen de cabeceras y formatos de entrada muy especificos (tensores de trayectoria, frames de 56x56, mels de 64x32) y su generalizacion fuera de los conjuntos de prueba del autor es incierta.
+- Las cifras de latencia (0.195 ms p95, 1.573 ms p95) probablemente corresponden a componentes aislados en hardware concreto no especificado y no al pipeline completo.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4 puede tener terminos adicionales que deben respetarse.
+- El numero de descargas (75) y likes (5) es bajo, lo que reduce la validacion comunitaria y el soporte disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Swight5/Moonburst-CTX-Spark-1.2
+- Modelo en Hugging Face: https://huggingface.co/Swight5/Moonburst-CTX-Spark-1.2
 - Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo base Strata: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
+- Adaptador Strata: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
 - Modelo base MiniCPM-o-4_5: https://huggingface.co/openbmb/MiniCPM-o-4_5
-- Licencia Apache-2.0: ./LICENSE (dentro del repositorio)
-- Avisos de terceros: ./THIRD_PARTY_NOTICES.txt (dentro del repositorio)

@@ -2,90 +2,85 @@
 
 ## Resumen
 
-`KL-PHD/rl-test` es un repositorio experimental de checkpoints intermedios de un proceso de aprendizaje por refuerzo (RL) en curso, no un modelo final publicado. El autor, KL-PHD, parte de `Qwen/Qwen3.5-9B` y entrena al modelo para una tarea concreta: escribir prompts fundamentados (grounded) para vídeos comerciales cortos, apoyándose en herramientas de búsqueda de imágenes dentro de un bucle de agente. Cada iteración se publica aproximadamente cada 1,5 a 3,5 horas y nunca se sobrescribe, de modo que el repositorio funciona como un registro vivo del entrenamiento.
+rl-test es un repositorio de checkpoints experimentales de aprendizaje por refuerzo (RL) publicados por el usuario KL-PHD sobre el modelo base Qwen/Qwen3.5-9B. No se trata de un modelo terminado ni evaluado, sino de una colección de iteraciones de un entrenamiento en curso cuyo objetivo es que el modelo escriba prompts fundamentados (grounded) para vídeos comerciales cortos. Cada iteración se publica aproximadamente cada 1,5 a 3,5 horas y nunca se sobrescribe, por lo que el repositorio funciona como un registro histórico del proceso de entrenamiento.
 
-El modelo es un transformer multimodal de 9 000 millones de parámetros (hereda la arquitectura de Qwen3.5-9B, incluyendo visión, según el uso de `AutoModelForImageTextToText` y el procesador de imagen), con una ventana de contexto total de 65 536 tokens y 6 144 tokens nuevos por turno. La relevancia de este repositorio no radica en la calidad del modelo —el propio autor advierte que no se ha evaluado— sino en que documenta de forma explícita los ajustes de inferencia (prompt de sistema obligatorio, temperatura, top-p, top-k, límites de llamadas a herramientas) necesarios para reproducir el comportamiento del entrenamiento.
+El modelo hereda la arquitectura y el tokenizador del checkpoint supervisado (SFT) de partida, Qwen3.5-9B, con capacidades multimodales (procesador de imagen-texto) y una ventana de contexto total de 65.536 tokens. El autor advierte explícitamente de que la calidad no ha sido evaluada y de que los pesos deben considerarse trabajo en curso.
 
-El tamaño del repositorio (3 454,7 GB) se explica porque contiene, además de los pesos en formato Hugging Face (unos 18 GB por iteración), checkpoints completos de Megatron en `torch_dist` con estado del optimizador (unos 136 GB por iteración) y el estado del cargador de datos para reanudar el entrenamiento. Para inferencia basta con descargar una única carpeta `hf/iter_XXXXXXX/`.
+La relevancia de esta ficha es doble: por un lado, documenta un caso práctico de RL aplicado a la generación de prompts con uso de herramientas (tool calling) y búsqueda de imágenes; por otro, sirve de ejemplo de publicación de checkpoints intermedios con instrucciones de inferencia y reanudación de entrenamiento muy detalladas. El tamaño del repositorio (unos 3.948 GB) se explica porque contiene tanto pesos de inferencia (~18 GB por iteración) como checkpoints completos de Megatron con estado del optimizador (~136 GB por iteración).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (hereda de Qwen3.5-9B; imagen-texto) |
-| Parámetros totales | 9 000 millones (por el modelo base Qwen3.5-9B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 65 536 tokens (contexto total); 6 144 tokens nuevos por turno |
-| Tipos de cuantización | no disponible (los pesos se publican en `bfloat16`) |
+| Arquitectura | Transformer multimodal (heredada de Qwen3.5-9B; detalles no disponibles) |
+| Parametros totales | 9B (según el nombre del modelo base Qwen3.5-9B; no confirmado en la model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 65.536 tokens (contexto total según la model card) |
+| Tipos de cuantizacion | no disponible (los pesos se publican en bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (carpeta `hf/iter_XXXXXXX/`); además checkpoints Megatron `torch_dist` con estado del optimizador |
-| Librería | transformers (requiere `transformers>=5.12`) |
-| Pipeline | reinforcement-learning |
-| Checkpoint base | Qwen/Qwen3.5-9B (SFT del que parte el run) |
-| Precisión de inferencia | `bfloat16` |
-| Límite de imagen | 4 194 304 píxeles (4 096 tokens de imagen) |
+| Formato de pesos | safetensors (carpetas `hf/iter_XXXXXXX/`); checkpoints Megatron `torch_dist` para entrenamiento |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un checkpoint supervisado (SFT) de Qwen3.5-9B y se entrena mediante aprendizaje por refuerzo con la infraestructura slime (commit `540ea91`), guardando checkpoints en formato Megatron `torch_dist` con tamaño de paralelismo tensorial 2 (se mencionan 4 GPU para reanudar el entrenamiento). La tarea de RL es generar prompts fundamentados para vídeos comerciales cortos, con un entorno de agente (`VideoSearcherEnv`) que permite hasta 8 llamadas a herramientas y 2 llamadas a `image_search` por turno. El bucle de agente actúa sobre el primer `<tool_call>` o `<answer>` y devuelve los resultados de herramientas como mensaje `user` envuelto en `<tool_response>`, con imágenes colocadas tras su etiqueta `IMG_###:` (máximo 5 imágenes por búsqueda).
+El modelo parte de Qwen/Qwen3.5-9B, un modelo multimodal de tipo imagen-texto (la model card usa `AutoModelForImageTextToText` y menciona un procesador de imágenes). Sobre ese checkpoint SFT se ha aplicado un proceso de aprendizaje por refuerzo del que no se detallan el algoritmo, la composición del dataset ni el número de tokens utilizados. El repositorio conserva el estado completo del optimizador en formato Megatron `torch_dist`, lo que permite reanudar el entrenamiento con la herramienta slime (commit `540ea91`) y 4 GPUs con tamaño de paralelismo tensorial 2.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas como DPO o decodificación especulativa. Los checkpoints incluyen el estado del optimizador y la posición del cargador de datos (`rollout/global_dataset_state_dict_N.pt`), lo que permite reanudar el entrenamiento exactamente donde se dejó. Los archivos de configuración, tokenizador, plantilla de chat y procesador de cada iteración son idénticos a los del checkpoint SFT de partida.
+La innovación destacable no está en la arquitectura, sino en el pipeline de entrenamiento y despliegue: el modelo está entrenado para operar como agente con herramientas (tool calling), con un bucle que admite hasta 8 llamadas a herramientas y 2 llamadas a `image_search` por turno, y con un formato estricto de mensajes (`<tool_response>` como mensaje de usuario, etiquetas `IMG_###:` para las imágenes). El entrenamiento usa decodificación por muestreo con temperatura 0,7, top_p 1,0 y top_k desactivado, y el autor insiste en replicar exactamente estos ajustes en inferencia para no degradar la calidad.
 
 ## Capacidades
 
-- Generación de texto orientada a prompts para vídeos comerciales cortos, con fundamentación en búsquedas de imágenes.
-- Procesamiento multimodal imagen-texto (carga mediante `AutoModelForImageTextToText` y procesador de imagen).
-- Uso de herramientas (tool calling) dentro de un bucle de agente, con hasta 8 llamadas a herramientas y 2 búsquedas de imágenes por turno.
-- Modo de razonamiento (thinking) activado por defecto; el autor desaconseja desactivarlo (`enable_thinking=False`).
-- Manejo de contexto largo: ventana total de 65 536 tokens y 6 144 tokens nuevos por turno.
-- Capacidades multilingües: no disponibles (no se documentan idiomas).
-- No se documentan capacidades de código, matemáticas ni audio.
+- Generación de prompts fundamentados para vídeos comerciales cortos, con integración de resultados de búsqueda de imágenes.
+- Tool calling: el modelo emite etiquetas `<tool_call>` y `<answer>`, y espera las respuestas de las herramientas envueltas en `<tool_response>`.
+- Razonamiento multi-paso dentro de un bucle de agente con límite de 8 llamadas a herramientas y 2 búsquedas de imágenes por turno.
+- Procesamiento de imágenes: acepta imágenes de hasta 4.194.304 píxeles (4.096 tokens de imagen), con reducción de escala manteniendo la relación de aspecto.
+- Modo de razonamiento (etiquetas think) activado por defecto; el autor desaconseja desactivarlo.
+- Capacidades multilingües: no disponible.
+- Generación de código, matemáticas o visión general: no documentadas específicamente para este checkpoint.
 
 ## Casos de uso
 
-- Generación de briefs y prompts para anuncios de vídeo corto: el modelo produce prompts fundamentados a partir de una descripción textual, usando búsqueda de imágenes para anclar referencias visuales, adecuado por su entrenamiento específico en esta tarea.
-- Investigación en aprendizaje por refuerzo: los checkpoints intermedios permiten estudiar la evolución del comportamiento a lo largo del entrenamiento, con estado del optimizador y del cargador de datos para reproducir curvas de aprendizaje.
-- Reproducción de experimentos de RL: al incluir checkpoints Megatron `torch_dist` y el estado del dataset, un equipo puede reanudar el run con slime en 4 GPU con paralelismo tensorial 2.
-- Evaluación de pipelines de agente con herramientas: el entorno `VideoSearcherEnv` sirve como banco de pruebas para medir el comportamiento de tool calling y manejo de resultados en formato `<tool_response>`.
-- Prototipado de asistentes multimodales con contexto largo: la ventana de 65 536 tokens permite mantener conversaciones multi-turno con historial extenso e imágenes intercaladas.
-- Estudio de prompts de sistema estrictos: el requisito de un `system_prompt.txt` con fecha en la última línea permite analizar cómo la formulación del prompt condiciona la calidad de la salida.
+- Generación de briefs creativos para vídeo comercial: el modelo transforma un brief de entrada en prompts detallados y fundamentados, apoyándose en búsquedas de imágenes para anclar las referencias visuales.
+- Investigación en RL aplicado a agentes: los checkpoints intermedios permiten estudiar la evolución del comportamiento del modelo a lo largo de las iteraciones y comparar políticas en distintos puntos del entrenamiento.
+- Evaluación de pipelines de tool calling: el formato estricto de `<tool_call>`, `<tool_response>` e `IMG_###:` sirve para probar implementaciones de agentes que deban respetar contratos de mensajes complejos.
+- Reproducción de entrenamientos con Megatron y slime: los checkpoints `torch_dist` con estado del optimizador y el fichero `rollout/global_dataset_state_dict_N.pt` permiten reanudar el entrenamiento exactamente donde se dejó.
+- Prototipado de asistentes de preproducción audiovisual: el modelo puede generar descripciones de escenas y referencias visuales que alimenten herramientas de storyboard o generación de vídeo.
+- Docencia y experimentación con modelos multimodales de 9B: al ser un checkpoint abierto con instrucciones de inferencia detalladas, sirve para prácticas de despliegue con transformers, accelerate y huggingface_hub.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que la calidad no ha sido evaluada y que los checkpoints deben tratarse como trabajo en curso.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que la calidad no ha sido evaluada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 9 000 millones de parámetros en `bfloat16` se requiere aproximadamente 18 GB solo para pesos, más overhead de activaciones y contexto largo (65 536 tokens), lo que eleva el consumo por encima de una GPU consumer de 24 GB en configuraciones de contexto completo.
-- GPU recomendadas: no especificadas por el autor; para reanudar entrenamiento se indican 4 GPU (paralelismo tensorial 2). Para inferencia, el ejemplo usa `device_map="auto"`.
-- ¿Cabe en GPU consumer? No confirmado; con cuantización no documentada no puede garantizarse. El contexto largo y el procesador de imagen hacen probable que no quepa íntegramente en 24 GB sin cuantización.
-- Opciones de despliegue: transformers (`AutoModelForImageTextToText`) con `transformers>=5.12`, `torch`, `accelerate` y `huggingface_hub`; para reanudar entrenamiento, slime en el commit `540ea91`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: los pesos se publican en bfloat16 (~18 GB por iteración), por lo que se necesitan al menos ~20 GB de VRAM para cargar el modelo, más el espacio para el contexto de hasta 65.536 tokens y las imágenes (hasta 4.096 tokens por imagen).
+- GPU recomendadas: A100 (40/80 GB), H100, o GPUs consumer de gama alta con 24 GB o más (RTX 3090, RTX 4090) para bfloat16; no se documentan cuantizaciones oficiales.
+- Cabe en GPU consumer: sí, en tarjetas de 24 GB o más, siempre que se gestione con cuidado el contexto largo y las imágenes.
+- Opciones de despliegue: transformers (>=5.12), torch, accelerate y huggingface_hub según el ejemplo del autor; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Entrenamiento: se requieren 4 GPUs con paralelismo tensorial 2 y slime en el commit `540ea91` para reanudar.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| KL-PHD/rl-test | 9 000 M | 65 536 | no disponible | Hugging Face (checkpoints experimentales) | RL en curso, sin evaluación de calidad |
-| Qwen/Qwen3.5-9B (base) | 9 000 M | no disponible en esta ficha | no disponible | Hugging Face | Modelo base del que parte el run |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos en la información proporcionada |
+| KL-PHD/rl-test | 9B (base Qwen3.5-9B) | 65.536 | no disponible | Hugging Face (checkpoints experimentales) | RL en curso, sin evaluación |
+| Qwen/Qwen3.5-9B | 9B | no disponible | no disponible | Hugging Face | Modelo base SFT del que parte rl-test |
+| Alternativas de 9B con RL | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Calidad no evaluada: el autor advierte que los checkpoints son trabajo en curso y no deben tratarse como modelo final.
-- Requiere un prompt de sistema concreto (`system_prompt.txt` más la fecha en la última línea) que no está incluido en el repositorio; sin él, la calidad de salida puede degradarse.
-- Configuración de inferencia sensible: desviarse de `temperature=0.7`, `top_p=1.0`, `top_k=0`, thinking activado o `max_new_tokens=6144` puede alterar la calidad.
-- Repositorio extremadamente grande (3 454,7 GB) por los checkpoints completos; conviene descargar solo una carpeta `hf/iter_XXXXXXX/`.
-- Licencia no disponible: no puede confirmarse el uso comercial ni las restricciones de redistribución.
-- Idiomas no documentados: no puede garantizarse cobertura multilingüe.
-- Riesgo de alucinación: no cuantificado; al ser un modelo en entrenamiento sin evaluación, el riesgo es desconocido.
-- Sesgos conocidos: no documentados.
-- Dependencia del código privado (`rl_code/video_searcher_rl.py`, `rl_code/prompts/system_prompt.txt`) para reproducir el agente completo y las herramientas.
+- Modelo experimental y no evaluado: el propio autor indica que la calidad no ha sido medida y que los checkpoints son trabajo en curso.
+- Requiere un system prompt específico (`system_prompt.txt`) que no está incluido en el repositorio, sino en un dataset privado del proyecto; sin él, el comportamiento puede ser incorrecto.
+- El formato de conversación es estricto: no se debe pasar el argumento `tools=`, no se debe desactivar el pensamiento y las respuestas de herramientas deben ir como mensaje de usuario dentro de `<tool_response>`.
+- Los ajustes de muestreo deben replicar los del entrenamiento (temperatura 0,7, top_p 1,0, top_k 0); otros valores pueden degradar la salida.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribución.
+- Idiomas soportados no disponibles; el comportamiento multilingüe no está documentado.
+- Riesgo de alucinación: no evaluado, y el modelo depende de búsquedas de imágenes para fundamentar sus prompts.
+- El repositorio es muy pesado (~3.948 GB) por acumular iteraciones y checkpoints completos; conviene descargar solo la carpeta `hf/iter_XXXXXXX/` necesaria mediante `allow_patterns`.
+- El bucle de agente completo (`VideoSearcherEnv`) está implementado en código privado; el repositorio solo incluye los pesos y parte de la configuración.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KL-PHD/rl-test
+- Modelo en Hugging Face: https://huggingface.co/KL-PHD/rl-test
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio slime (infraestructura de entrenamiento): https://github.com/THUDM/slime
-- Paper, blog, demo o repositorio adicional: no disponible
+- Herramienta de entrenamiento slime: https://github.com/THUDM/slime

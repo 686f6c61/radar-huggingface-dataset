@@ -5,7 +5,7 @@
   "author": "harrynglyde",
   "url": "https://huggingface.co/harrynglyde/pippo-voice-v1",
   "created_at": "2026-12-10T00:34:12.000Z",
-  "updated_at": "2026-12-10T00:36:56.000Z",
+  "updated_at": "2026-12-11T06:48:05.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -15,7 +15,6 @@
   ],
   "tags": [
     "pocket-tts",
-    "safetensors",
     "text-to-speech",
     "children",
     "education",
@@ -31,13 +30,11 @@
   "trending_score": 0,
   "parameters": 109502146,
   "parameters_human": "109.5M",
-  "storage_bytes": 244859200,
-  "storage_human": "245 MB",
+  "storage_bytes": 266649964,
+  "storage_human": "267 MB",
   "context_length": null,
   "base_model": "kyutai/pocket-tts-without-voice-cloning",
-  "formats": [
-    "safetensors"
-  ],
+  "formats": [],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

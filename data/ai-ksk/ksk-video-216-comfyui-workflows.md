@@ -2,50 +2,49 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-216-comfyui-workflows es un repositorio de flujos de trabajo (workflows) para ComfyUI, no un modelo de pesos entrenado. Lo publica AI-KSK, un laboratorio independiente dedicado a probar modelos de imagen y video y a convertirlos en flujos reproducibles. El repositorio documenta un tutorial en video sobre cómo reparar el control de video IC-LoRA de LTX 2.3 añadiendo una segunda pasada de upscaling video-a-video.
+AI-KSK/ksk-video-216-comfyui-workflows no es un modelo de pesos en el sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados por el usuario AI-KSK como material complementario de un tutorial en video sobre LTX 2.3. El repositorio contiene grafos JSON, notas de operacion y enlaces a los videos de YouTube y Bilibili donde se explica el procedimiento, pero el tamano del repo es de 0.0 GB, lo que indica que no aloja checkpoints ni pesos propios.
 
-El contenido se centra en dos grafos de ComfyUI: uno de control de video con enriquecimiento en alta definición (80 nodos) y otro de muestreo en bucle con ampliación (45 nodos). Ambos se apoyan en el modelo LTX 2.3 de 22B en variantes dev (fp8 escalada) y destilada, junto con LoRAs de destilación, detailer y razonamiento, además de un doble codificador CLIP basado en Gemma 3 12B.
+El contenido gira en torno a LTX 2.3, un modelo de generacion de video, y a la tecnica de control por IC-LoRA (preprocesadores de profundidad, Canny y pose) combinada con una segunda pasada de upscale video-a-video mediante muestreo en bucle (loop-sampling). El autor documenta dos grafos: uno de control de video con enhancement HD (80 nodos) y otro de upscale por muestreo en bucle (45 nodos).
 
-Es relevante para quien ya trabaja con LTX 2.3 en ComfyUI y necesita una receta práctica para corregir artefactos de control y ampliar resolución sin disparar el coste de VRAM. No aporta pesos nuevos ni un modelo propio: es material de referencia operativo.
+La relevancia de esta ficha es acotada: no describe un modelo evaluable con parametros, contexto o benchmarks, sino una receta de post-proceso reproducible en ComfyUI. Para desarrolladores que trabajen con LTX 2.3, el valor esta en las notas operativas (recorte del numero de frames, limite de pasadas de enhancement, solapamiento de chunks en el upscale) y en los enlaces a los flujos publicados en RunningHub, ModelScope y Civitai.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de workflows de ComfyUI); los grafos usan LTX 2.3 (UNET transformer de 22B) |
-| Parametros totales | No disponible (el modelo subyacente referenciado es LTX 2.3 de 22B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | fp8 escalada (`ltx-2.3-22b-dev_transformer_only_fp8_scaled`), bf16 en VAE y proyeccion de texto, fp8 e4m3fn en el codificador Gemma 3 12B |
-| Idiomas soportados | en |
+| Arquitectura | no disponible (el repositorio contiene workflows de ComfyUI, no pesos de un modelo) |
+| Parametros totales | no disponible (los grafos referencian checkpoints externos de LTX 2.3 de 22B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible para el repositorio; los grafos referencian `fp8_scaled` y `bf16` en componentes externos |
+| Idiomas soportados | en (segun la model card) |
 | Licencia | other |
-| Formato de pesos | No aplica al repo (tamano 0.0 GB); los grafos referencian checkpoints y LoRAs de LTX 2.3 en formato nativo de ComfyUI |
+| Formato de pesos | no aplica: el repo contiene JSON de workflows y un README; tamano del repo 0.0 GB |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado ni pesos: aloja un README con notas de tutorial y la descripcion de dos grafos exportados en JSON para ComfyUI. El primer grafo ("LTX 2.3 视频控制高清增强") tiene 80 nodos y combina el UNET `ltx-2.3-22b-dev_transformer_only_fp8_scaled` con la LoRA de destilacion 384 a escala 0.7 y la LoRA Reasoning_V1 a escala 1.0; genera a 960x544 con 121 frames, audio a 97 tokens y 25 fps, sampler `euler_cfg_pp` con CFG 1.3 y un upscaler a 1.1.
+El repositorio no entrena ni distribuye un modelo. Los grafos hacen referencia a componentes externos de LTX 2.3: un UNET `ltx-2.3-22b-dev_transformer_only_fp8_scaled` en el grafo de control, y un checkpoint `ltx-2.3-22b-distilled` en el de upscale. Se combinan LoRAs como `ltx-2-19b-distilled-lora-384` (distil-384) a peso 0.7, `Reasoning_V1` a 1.0 y `ltx-2-19b-ic-lora-detailer` a 1.0. El text encoding usa un doble CLIP compartido: `gemma_3_12B_it_fp8_e4m3fn` junto con `ltx-2.3_text_projection_bf16` (ltxv), y el VAE es `LTX23_video_vae_bf16`.
 
-El segundo grafo ("LTX 2.3 循环采样放大优化") tiene 45 nodos y usa el checkpoint `ltx-2.3-22b-distilled` con las LoRAs `ltx-2-19b-distilled-lora-384` y `ltx-2-19b-ic-lora-detailer` a escala 1.0, sampler `euler` con CFG 1 y cadenas de sigma 0.909375 / 0.725 / 0.421875 / 0. Ambos comparten un doble CLIP formado por `gemma_3_12B_it_fp8_e4m3fn` y `ltx-2.3_text_projection_bf16` (ltxv), y el VAE `LTX23_video_vae_bf16`. No se documentan datos de entrenamiento, tokens ni procesos de RLHF/DPO porque no se entrena ningun modelo en este repositorio.
+La innovacion tecnica documentada es el upscale por muestreo en bucle: una segunda pasada video-a-video que procesa el video en chunks de 56 frames con 24 frames de solapamiento, usando cadenas de sigma 0.909375/0.725/0.421875/0 y sampler `euler` con CFG 1. El grafo de control usa `euler_cfg_pp` con CFG 1.3, resolucion 960x544x121 y audio 97 a 25fps. El autor senala que una unica pasada de enhancement es suficiente y que una tercera pasada degrada el resultado. No se proporcionan datos sobre el dataset de entrenamiento de LTX 2.3 ni sobre el proceso de RLHF/DPO.
 
 ## Capacidades
 
-- Control de video con preprocesadores de profundidad (depth), Canny y pose; el autor recomienda SD Pose por mayor precision a cambio de mas VRAM.
-- Generacion de video texto-a-video y video-a-video mediante LTX 2.3 en ComfyUI.
-- Ampliacion (upscaling) por pasadas encadenadas con troceado en chunks de 56 frames y 24 frames de solapamiento.
-- Muestreo en bucle con cadenas de sigma personalizadas para refinar el resultado.
-- Integracion de LoRAs de destilacion, detailer y razonamiento sobre el modelo base.
-- Salida con audio sincronizado (97 tokens a 25 fps) y resolucion 960x544 en el grafo de control.
-- No incluye tool calling, function calling, agentes ni capacidades multimodales de texto mas alla del pipeline de video.
+- Generacion y control de video mediante LTX 2.3 con preprocesadores de profundidad, Canny y pose (el autor prefiere SD Pose por mayor precision, a costa de mas VRAM).
+- Control por IC-LoRA: condicionamiento del video generado a partir de mapas de profundidad, bordes o pose.
+- Enhancement HD en una sola pasada sobre el video generado.
+- Upscale video-a-video por muestreo en bucle con chunks solapados para mantener el coste asequible en resoluciones mayores.
+- Integracion en ComfyUI mediante grafos JSON importables.
+- No se documentan capacidades de texto, codigo, matematicas, tool calling ni agentes: el alcance es exclusivamente video.
 
 ## Casos de uso
 
-- Reparacion de control IC-LoRA en LTX 2.3: aplicar el segundo pase video-a-video descrito para corregir artefactos de control que aparecen en la primera generacion, manteniendo la estructura de pose, depth o Canny.
-- Produccion de video con control de pose: usar el preprocesador SD Pose para animar personajes a partir de video de referencia, aceptando el mayor coste de VRAM a cambio de deteccion mas precisa.
-- Ampliacion de clips generados: encadenar el grafo de loop-sampling con chunks de 56 frames y 24 de solapamiento para subir resolucion sin que el consumo de memoria se dispare.
-- Prototipado de pipelines de video en ComfyUI: importar los JSON de los grafos como plantilla reproducible para experimentar con el modelo destilado de 22B.
-- Generacion de video con audio: emplear la configuracion de 97 tokens de audio a 25 fps para clips con banda sonora sincronizada en formato 960x544.
-- Docencia y divulgacion tecnica: usar las notas y el video del tutorial (YouTube y Bilibili) como material de referencia para explicar tecnicas de control y upscaling en video generativo.
-- Evaluacion comparativa de variantes: contrastar el modelo dev fp8 con el destilado usando los dos grafos como banco de pruebas controlado.
+- Reproduccion del tutorial de control de video LTX 2.3: importar el grafo de 80 nodos en ComfyUI para generar video condicionado por profundidad, Canny o pose, siguiendo las notas del autor sobre CFG 1.3 y sampler `euler_cfg_pp`.
+- Post-proceso de videos generados con LTX 2.3: aplicar la segunda pasada de upscale por muestreo en bucle para aumentar la resolucion sin reentrenar el modelo base.
+- Prototipado de pipelines de video-control: usar los grafos como plantilla para experimentar con distintos preprocesadores (depth, Canny, pose) y medir el coste en VRAM de cada uno.
+- Investigacion sobre loop-sampling: las cadenas de sigma y el esquema de chunks con solapamiento sirven como referencia para estudiar tecnicas de upscale iterativo en difusion de video.
+- Formacion y docencia: el repositorio acompana a un video explicativo en YouTube y Bilibili, util para quien aprende ComfyUI aplicado a video.
+- Despliegue en plataformas gestionadas: los enlaces a RunningHub permiten ejecutar los flujos sin montar el entorno local, util para pruebas rapidas.
+- Comparacion de checkpoints: el autor recomienda el modelo distilled 22B sobre el Dev, lo que permite usar el repo para evaluar esa eleccion en un pipeline concreto.
 
 ## Benchmarks y rendimiento
 
@@ -53,43 +52,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma numerica; el autor advierte que SD Pose incrementa el coste de VRAM frente a otros preprocesadores.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el uso de un UNET de 22B en fp8 y de Gemma 3 12B como codificador de texto sugiere requisitos elevados, pero no se aportan cifras.
-- Opciones de despliegue: ComfyUI (unico entorno documentado en el repositorio).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; los grafos referencian un UNET de 22B en `fp8_scaled` y un text encoder Gemma 3 12B en `fp8_e4m3fn`, lo que en conjunto exige GPU de gama alta.
+- El autor indica que SD Pose consume mas VRAM que las alternativas de preprocesado.
+- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano de los componentes citados, no es viable en GPUs de consumo de gama baja.
+- Despliegue: ComfyUI como entorno principal; los flujos tambien estan publicados en RunningHub, ModelScope y Civitai.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Aspecto | AI-KSK/ksk-video-216-comfyui-workflows | Flujos ComfyUI para Hunyuan / Mochi / Wan | Repositorios de pesos de modelos de video |
+| Aspecto | Este repositorio (AI-KSK) | Modelo base LTX 2.3 (referenciado) | Alternativas de video-control |
 |---|---|---|---|
-| Tipo | Workflows y notas de tutorial | Workflows de terceros | Pesos y model cards |
-| Parametros | No aplica (usa LTX 2.3 de 22B) | Depende del modelo base | Variable |
-| Contexto | No disponible | No disponible | No disponible |
-| Rendimiento | Sin benchmarks publicados | Sin datos en la informacion disponible | Sin datos en la informacion disponible |
-| Licencia | other | Variable | Variable |
-| Disponibilidad | Hugging Face, 0 descargas y 0 likes | Descargas en webs de terceros | Hugging Face |
+| Tipo | Workflows de ComfyUI | Modelo de generacion de video | no disponible |
+| Parametros | no aplica | 22B (dev y distilled, segun los grafos) | no disponible |
+| Contexto | no aplica | no disponible | no disponible |
+| Licencia | other | no disponible | no disponible |
+| Disponibilidad | Hugging Face, ModelScope, Civitai, RunningHub | no disponible | no disponible |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con modelos alternativos.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0.0 GB y solo contiene un README: no incluye los JSON de los grafos ni pesos, pese a que el texto los menciona.
-- Los artefactos de rejilla (grid artefacts) persisten al hacer zoom alto, segun el propio autor.
-- Solo se recomienda una pasada de mejora; una tercera pasada degrada el resultado.
-- Es necesario recortar el numero de frames antes de decodificar, porque el latente ronda los 200 frames y no coincide con los 121 solicitados.
-- El autor prefiere el modelo destilado de 22B frente al Dev para este pipeline.
-- Se trata de un postprocesado, no de un sustituto del modelo de control.
-- Licencia "other": no se detallan condiciones de uso comercial; hay que consultar al autor antes de usarlo en produccion.
-- Idioma documentado: solo ingles.
-- Sin descargas ni likes: no hay evidencia de validacion por parte de la comunidad.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- El repositorio no contiene pesos: es material de tutorial con grafos JSON y notas; no debe tratarse como un modelo desplegable por si mismo.
+- La licencia es "other" sin texto de licencia incluido en la informacion disponible; verificar condiciones antes de cualquier uso comercial.
+- El autor advierte de que los artefactos de rejilla (grid artefacts) sobreviven en zoom alto.
+- Solo se recomienda una pasada de enhancement; una tercera pasada degrada el resultado.
+- Es necesario recortar el numero de frames antes de decodificar, ya que el latente contiene mas de 200 frames frente a los 121 solicitados.
+- El idioma declarado es unicamente ingles.
+- El repositorio incluye enlaces de afiliado y de invitacion (88API, RunningHub) que pueden generar beneficio al autor; no afectan al contenido tecnico pero conviene tenerlos en cuenta.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
+- Es un pipeline de post-proceso, no un sustituto del modelo de control.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-216-comfyui-workflows
-- Web del autor (ingles): https://aiksk.cc/en/
-- Web del autor (chino): https://aiksk.cc/
-- Post en RunningHub 1: https://www.runninghub.ai/post/2040812593555709953/?inviteCode=rh-v1111
-- Post en RunningHub 2: https://www.runninghub.ai/post/2041055276513628161/?inviteCode=rh-v1111
-- Video en YouTube: https://www.youtube.com/watch?v=wh-UA7B0q3c
-- Video en Bilibili: https://www.bilibili.com/video/BV1gaSfBgEqz
-- Recopilacion de workflows de video en ComfyUI: https://learn.thinkdiffusion.com/top-10-comfyui-workflows-for-ai-text-to-video-and-video-to-video-2025/
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-216-comfyui-workflows
+- YouTube: https://www.youtube.com/watch?v=wh-UA7B0q3c
+- Bilibili: https://www.bilibili.com/video/BV1gaSfBgEqz
+- RunningHub (enhancement HD): https://www.runninghub.ai/post/2072999150641520640?inviteCode=rh-v1111
+- RunningHub (upscale por muestreo en bucle): https://www.runninghub.ai/post/2072999150142398464?inviteCode=rh-v1111
+- ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-216-comfyui-workflows
+- Civitai: https://civitai.com/models/3066145
+- Recursos del creador: https://pan.quark.cn/s/211fdd2355a7

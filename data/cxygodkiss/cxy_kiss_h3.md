@@ -1,73 +1,85 @@
 # CxyGodKiss/cxy_kiss_h3
 
 ## Resumen
-Cxy Kiss H3 es un LoRA (Low-Rank Adaptation) para generacion de video, publicado en Hugging Face por el usuario CxyGodKiss. No se trata de un modelo de lenguaje ni de un modelo de difusion completo, sino de un adaptador ligero (aproximadamente 0,6 GB de tamano de repositorio) disenado para funcionar sobre el modelo base MiniMax H3. Su proposito es muy especifico: mejorar la representacion de interacciones de beso en videos generados por IA, incluyendo besos apasionados e interacciones mas naturales entre dos personajes.
 
-El autor indica que ha sido baneado de Civitai por motivos que desconoce, y que esta cuenta de Hugging Face es actualmente su unica fuente oficial de publicacion, pidiendo expresamente que nadie resuba sus modelos a Civitai. Esto es relevante para quien quiera seguir su trabajo: las futuras versiones se publicaran solo aqui.
+Cxy Kiss H3 es un LoRA especializado para el modelo de generación de vídeo MiniMax H3, desarrollado por el usuario CxyGodKiss (también presente en Civitai con el mismo nombre de usuario). Su objetivo concreto es mejorar la generación de interacciones de beso entre dos personajes en vídeos sintéticos, prestando especial atención al contacto bucal, la continuidad del movimiento y la calidad global de la interacción. No se trata de un modelo base, sino de un adaptador de bajo rango que se aplica sobre MiniMax H3 para sesgar la generación hacia ese tipo de movimiento.
 
-El modelo es relevante para la comunidad de generacion de video con ComfyUI, ya que los LoRA de accion especifica permiten controlar gestos e interacciones que los modelos base suelen representar de forma inconsistente. No se dispone de informacion sobre arquitectura del adaptador (rank, alpha), datos de entrenamiento ni benchmarks.
+El proyecto se ha iterado en varias versiones. La versión V0.3 se entrenó con aproximadamente 300 vídeos de un conjunto amplio y diverso, orientado a aprender el movimiento en distintas escenas y poses. La versión V0.4 se entrenó con 77 vídeos cuidadosamente seleccionados, principalmente a resolución 768, con un conjunto más enfocado en muestras de alta calidad, y según el autor el checkpoint de 500 pasos ofrece los mejores resultados en sus pruebas.
+
+Es relevante ahora porque demuestra una práctica habitual en el ecosistema de generación de vídeo open source: adaptadores LoRA pequeños y muy específicos que modifican el comportamiento de un modelo base grande sin reentrenarlo. El repositorio ocupa 1,9 GB, no registra descargas y cuenta con 7 likes en el momento de la consulta; la información técnica disponible es escasa y proviene casi por completo de la model card.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) para modelo de video |
-| Parametros totales | no disponible (tamano del repo: 0,6 GB) |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no aplicable (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de video, no textual) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (archivos de LoRA, probablemente safetensors) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de generación de vídeo MiniMax H3 |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el modelo base recomendado usa un checkpoint int8) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (repo de 1,9 GB; compatible con flujos ComfyUI para MiniMax H3) |
 
 ## Arquitectura y entrenamiento
-Se trata de un LoRA de video, es decir, un adaptador con matrices de bajo rango que se aplica a los pesos del modelo base MiniMax H3 durante la inferencia, sin modificar el modelo original. Esta tecnica permite especializar el comportamiento del modelo base con un coste de almacenamiento minimo (0,6 GB frente a los multiples gigabytes del modelo completo) y con la posibilidad de activarlo o desactivarlo dinamicamente en el workflow.
 
-Sobre el entrenamiento no hay datos publicados: no se ha especificado el numero de pasos, el dataset utilizado, la resolucion de entrenamiento ni el rank del LoRA. La model card se limita a describir el objetivo del adaptador (acciones de beso e interacciones entre dos personajes) y la configuracion de uso recomendada.
+El adaptador es un LoRA pensado para el modelo de vídeo MiniMax H3, no un transformer de lenguaje. La model card no detalla la arquitectura interna del adaptador (rango, módulos objetivo, número de parámetros) ni la del modelo base. El entrenamiento se organizó en dos iteraciones documentadas: V0.3 con unos 300 vídeos de un dataset amplio y diverso para aprender el movimiento de beso en distintas escenas y poses, y V0.4 con 77 vídeos seleccionados, entrenados principalmente a resolución 768 frente al enfoque anterior a 512, con énfasis en muestras de movimiento de alta calidad y mejora del detalle bucal.
+
+La conclusión que extrae el autor es que un dataset curado con cuidado puede ser más eficaz que aumentar el número de vídeos de entrenamiento. No se documentan datos sobre número de pasos totales, composición exacta del dataset, uso de RLHF/DPO ni innovaciones técnicas adicionales. El checkpoint recomendado de V0.4 es el de 500 pasos.
 
 ## Capacidades
-- Generacion de acciones de beso en videos generados por IA, con dos variantes descritas: besos apasionados e interacciones mas naturales entre dos personajes.
-- Compatibilidad con workflows de ComfyUI mediante un workflow compatible con MiniMax H3.
-- Control de intensidad del efecto mediante la fuerza del LoRA (rango recomendado: 0,5 a 1,0).
-- No es un modelo de lenguaje: no genera texto, no razona, no ejecuta codigo y no soporta tool calling ni agentes.
+
+- Modificación del comportamiento de MiniMax H3 para generar interacciones de beso entre dos personajes con mayor naturalidad y coherencia.
+- Mejora del contacto bucal y del detalle de la boca, especialmente en V0.4 a resolución 768.
+- Mayor continuidad del movimiento en la interacción entre personajes.
+- Funciona como adaptador sobre el modelo base MiniMax H3 Hybrid FL2VA / Ref2VA, no de forma autónoma.
+- Compatible con flujos de ComfyUI para MiniMax H3; se recomiendan flujos Ref2VA.
+- Se puede combinar con el LoRA de aceleración MiniMax H3 Turbo V4 (fuerza recomendada 1.0).
+- No se documentan capacidades de tool calling, agentes, razonamiento multietapa ni multilingüismo, al no ser un modelo de lenguaje.
 
 ## Casos de uso
-- Animacion de personajes para cortometrajes generativos: al aplicar el LoRA sobre MiniMax H3 en ComfyUI, se pueden generar escenas de interaccion romantica entre dos personajes con mayor consistencia que con el modelo base, que suele deformar este tipo de contactos fisicos.
-- Storyboards y previsualizacion narrativa: un director o guionista puede previsualizar escenas de intimidad romantica de un guion antes del rodaje, ajustando la fuerza del LoRA (0,5 para resultados sutiles, 1,0 para accion mas marcada).
-- Creacion de contenido para novelas visuales o juegos indie: generacion de clips de transiciones romanticas entre personajes sin necesidad de animadores.
-- Produccion de trailers y teasers de bajo presupuesto: equipos pequenos pueden producir planos de interaccion emocional entre personajes sin sesiones de captura de movimiento.
-- Investigacion en control fino de movimiento en video: el LoRA sirve como ejemplo de especializacion de modelos de video en acciones concretas, util para estudiar como los adaptadores de bajo rango modifican la dinamica temporal.
-- Generacion de assets para anuncios orientados a sectores romantico o de celebraciones (bodas, San Valentin), donde las interacciones de beso son un elemento visual recurrente.
+
+- Producción de vídeo narrativo con escenas románticas: aplicar el LoRA con fuerza 0.5–1.0 sobre MiniMax H3 para generar planos de beso entre personajes con movimiento continuo y contacto bucal creíble.
+- Previsualización de storyboards: generar clips rápidos de interacción entre personajes para validar la puesta en escena antes de una producción final, usando el checkpoint V0.4 de 500 pasos.
+- Flujos Ref2VA con imágenes de referencia: emplear los flujos recomendados por el autor para mantener la identidad de los personajes mientras se genera la interacción.
+- Iteración creativa en ComfyUI: ajustar la fuerza del LoRA según el prompt y las imágenes de referencia para explorar distintas características de movimiento.
+- Prototipado de contenido para redes o animación: generar clips cortos de interacción entre personajes con el modelo base int8 y el LoRA de aceleración Turbo V4 para reducir tiempos de muestreo.
+- Investigación sobre adaptadores de vídeo: usar el caso como referencia de cómo un dataset curado de 77 vídeos a 768 puede superar a uno de 300 a 512 en una tarea de movimiento específica.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta observaciones cualitativas del autor: el checkpoint de 500 pasos de V0.4 ofrece los mejores resultados en sus pruebas y mejora el detalle bucal y la claridad visual frente al entrenamiento a 512.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible para el LoRA en si; depende del modelo base MiniMax H3, que al ser un modelo de video suele requerir GPUs con memoria elevada (se recomienda verificar los requisitos del checkpoint base).
-- GPU recomendadas: no disponible; en la practica, los modelos de video de este tipo suelen ejecutarse en GPUs con 24 GB de VRAM o mas (RTX 4090, A100, H100).
-- Consumer GPUs: el LoRA (0,6 GB) cabe sin problema en cualquier GPU moderna; el cuello de botella es el modelo base, no el adaptador.
-- Despliegue: ComfyUI con un workflow compatible con MiniMax H3, segun la propia model card. No se mencionan soportes para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un LoRA de video).
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: no disponible. Depende del modelo base MiniMax H3, no del LoRA; el checkpoint recomendado es `minimax_h3_hybrid_fl2va_ref2va_b25-49-int8`, lo que sugiere que se puede ejecutar en cuantización int8.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el uso de un checkpoint int8 apunta a que el modelo base está pensado para entornos con memoria limitada, pero no se confirma.
+- Opciones de despliegue: ComfyUI con un flujo compatible con MiniMax H3; se recomiendan flujos Ref2VA. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vídeo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-| Aspecto | Cxy Kiss H3 | Otros LoRA de accion para MiniMax H3 | Modelos base de video (MiniMax H3) |
-|---|---|---|---|
-| Tipo | LoRA de video (accion de beso) | no disponible | Modelo completo de generacion de video |
-| Tamano | 0,6 GB | no disponible | no disponible |
-| Requiere modelo base | Si (MiniMax H3) | Si | No |
-| Licencia | Apache 2.0 | no disponible | no disponible |
-| Disponibilidad | Hugging Face (autor baneado de Civitai) | no disponible | no disponible |
 
-No se conocen otros LoRA comparables publicados con datos verificables, por lo que la comparativa se limita a lo indicado.
+No se dispone de información sobre LoRAs comparables para MiniMax H3 ni sobre adaptadores equivalentes en otros modelos de vídeo. Los datos disponibles no permiten una comparación rigurosa de parámetros, contexto, rendimiento o disponibilidad.
+
+| Modelo | Tipo | Modelo base | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Cxy Kiss H3 | LoRA de vídeo | MiniMax H3 | apache-2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Los resultados varian significativamente segun el modelo base, el workflow, los prompts y la configuracion de muestreo, tal como advierte el propio autor en la model card.
-- No hay documentacion tecnica del entrenamiento (dataset, rank, alpha, pasos), lo que dificulta evaluar la calidad y reproducibilidad del adaptador.
-- El autor ha sido baneado de Civitai y pide que sus modelos no se resuban alli; hay que respetar esa peticion y descargar solo desde su cuenta oficial de Hugging Face.
-- Contenido sensible: el LoRA esta orientado a interacciones romanticas e intimas entre personajes; su uso debe respetar las politicas de la plataforma de despliegue y la legislacion aplicable, evitando la generacion de contenido con personas reales sin consentimiento.
-- El modelo hereda los sesgos y limitaciones del modelo base MiniMax H3, que no estan documentados en la ficha.
-- Riesgo de artefactos visuales si se usa una fuerza del LoRA fuera del rango recomendado (0,5-1,0) o con workflows no compatibles.
-- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el usuario final.
+
+- Es un LoRA de vídeo específico para MiniMax H3; no funciona de forma autónoma ni con otros modelos base.
+- Los resultados varían según el modelo base, el flujo de trabajo, los prompts, las imágenes de referencia y los ajustes de muestreo, tal como advierte el autor.
+- Distintas fuerzas del LoRA producen características de movimiento diferentes; requiere ajuste empírico.
+- No hay información sobre sesgos, riesgo de alucinación visual, limitaciones de idioma ni evaluación de calidad objetiva.
+- El contenido generado (interacciones de beso) puede requerir revisión según la política de uso de la plataforma o del producto donde se integre.
+- La licencia apache-2.0 se declara en la model card, pero conviene verificar que se aplica también a los pesos del adaptador y no solo al repositorio.
+- El repositorio no registra descargas y la documentación técnica es mínima; no hay garantías de mantenimiento ni soporte.
+- No se documentan requisitos de hardware ni compatibilidad verificada con versiones concretas de ComfyUI.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/CxyGodKiss/cxy_kiss_h3
-- Modelo base MiniMax H3: no disponible (no se proporciona enlace al checkpoint base)
+- Cuenta de Civitai del autor: no disponible como URL directa en la información proporcionada (el autor indica que usa el mismo nombre de usuario, CxyGodKiss)
+- Paper, blog o repositorio adicional: no disponible

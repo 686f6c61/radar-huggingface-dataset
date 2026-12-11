@@ -2,104 +2,110 @@
 
 ## Resumen
 
-Prompt Depth Anything es un modelo de estimación de profundidad monocular métrica desarrollado por el equipo Depth Anything (Lin et al., presentado en CVPR 2025). Su particularidad es que no estima la profundidad a partir de una sola imagen RGB, sino que combina la imagen con un *prompt* de profundidad métrica de baja resolución (por ejemplo, un mapa LiDAR disperso o una lectura de sensor de bajo coste) para producir un mapa de profundidad denso y métrico. Esto lo hace especialmente útil en robótica, conducción autónoma y reconstrucción 3D, donde se dispone de medidas de profundidad parciales pero se necesita una salida densa y coherente.
+Prompt Depth Anything es un modelo de estimacion de profundidad metrica desarrollado por el equipo de Depth Anything (Lin et al., CVPR 2025). Resuelve el problema de obtener mapas de profundidad en metros reales a partir de una unica imagen RGB combinada con un prompt de profundidad metrica de baja resolucion, como puede ser un mapa LiDAR disperso o una lectura de sensor de baja calidad. La innovacion clave es que el prompt se fusiona en cada etapa de refinamiento de la red, en lugar de aplicarse solo al principio o al final.
 
-La arquitectura se basa en un backbone DINOv2 ViT (en variantes ViT-L y ViT-S) con una cabeza DPT que fusiona el prompt de profundidad en cada etapa de refinamiento del decodificador. El repositorio `fastforks/prompt-depth-anything` es una *model card* de terceros: no aloja pesos, sino que documenta cómo el paquete `fastforks` descarga los pesos originales de los repos de `depth-anything` y los verifica por SHA-256. Está etiquetado como *tier* experimental y ofrece dos backends de ejecución (`portable` y `kernels`).
+Arquitectura basada en un backbone DINOv2 ViT con una cabeza DPT. Se distribuye en dos variantes: `prompt-depth-anything-vitl` (ViT-Large) y `prompt-depth-anything-vits` (ViT-Small). El repositorio de Hugging Face analizado (`fastforks/prompt-depth-anything`) no contiene pesos: es una model card de un paquete de inferencia que descarga los pesos originales del autor y los verifica mediante SHA-256.
 
-La relevancia actual radica en que cubre un hueco poco atendido: la profundidad métrica guiada por sensores, con licencia Apache-2.0 y uso comercial permitido, y con benchmarks de velocidad y memoria publicados sobre hardware consumer (RTX 5060 Ti 16 GB).
+Es relevante porque permite obtener profundidad metrica precisa en escenarios donde los sensores de profundidad son escasos o ruidosos (robotica, conduccion autonoma, realidad aumentada), combinando la generalidad de un modelo monocular con la precision absoluta que aporta un prompt metrico de bajo coste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv2 ViT + cabeza DPT con fusión del prompt de profundidad en cada etapa de refinamiento |
-| Parametros totales | no disponible (variantes ViT-L y ViT-S; cifra exacta no publicada en la información) |
+| Arquitectura | DINOv2 ViT con cabeza DPT, fusion del prompt en cada etapa de refinamiento |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de cualquier H x W >= 1, redimensionada o con padding interno, parche ViT de 14) |
-| Tipos de cuantizacion | fp32 (original), fp16 (por defecto en portable y kernels), TensorRT fp16 |
-| Idiomas soportados | no aplica (modelo de profundidad, sin entrada de texto) |
-| Licencia | Apache-2.0 (código y pesos de las variantes; uso comercial permitido) |
-| Formato de pesos | `.ckpt` (checkpoint PyTorch) alojado en los repos originales de `depth-anything` |
+| Longitud de contexto | no aplica (modelo de vision; entrada de cualquier H x W >= 1, parche ViT de 14) |
+| Tipos de cuantizacion | no disponible (fp32, fp16 documentados en benchmarks; backend portable y kernels) |
+| Idiomas soportados | no disponible |
+| Licencia | mixta: variante large CC-BY-NC-4.0 (sin uso comercial), variante small Apache-2.0 (uso comercial permitido); codigo Apache-2.0 |
+| Formato de pesos | `.ckpt` (checkpoints de PyTorch); no se alojan en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseño de Prompt Depth Anything: un encoder DINOv2 ViT (grande o pequeño) extrae características de la imagen RGB, y una cabeza DPT las decodifica en un mapa de profundidad. La innovación clave es que el prompt de profundidad métrica de baja resolución se inyecta y fusiona en cada etapa de refinamiento del decodificador, de modo que la red corrige la escala y el sesgo de la predicción usando las medidas parciales disponibles. La salida es un mapa de profundidad métrico (en metros) o de profundidad inversa, según el campo `kind` de la tarjeta.
+El modelo emplea un transformer de vision DINOv2 (ViT-L o ViT-S) como extractor de caracteristicas, seguido de una cabeza DPT que produce el mapa de profundidad. La particularidad arquitectonica es que el prompt de profundidad metrica de baja resolucion se inyecta y fusiona en cada etapa de refinamiento del decodificador, lo que permite que la informacion metrica absoluta guie la reconstruccion densa a multiples escalas.
 
-Los datos de entrenamiento, según el paper (arXiv 2412.14015), combinan datos RGB-D sintéticos y reales, incluyendo imágenes reales pseudo-etiquetadas. La información disponible no detalla el número de tokens ni la composición exacta del dataset, ni si se empleó RLHF/DPO (no procede en un modelo de visión). El paquete `fastforks` verifica cada variante contra salidas de referencia del código original: en CPU float32 la diferencia máxima es <= 0.002, y en GPU float16 la diferencia media es <= 0.02 con p99 <= 0.25.
+Segun el paper (arXiv 2412.14015, CVPR 2025), el entrenamiento utiliza datos RGB-D sinteticos y reales, incluyendo imagenes reales con pseudo-etiquetado. La informacion disponible no detalla el numero de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO (no aplicables tipicamente a un modelo de vision). El paquete `fastforks` ofrece dos backends de ejecucion: `portable` y `kernels`, con aceleracion documentada de hasta 6x frente a la implementacion original en fp32.
 
 ## Capacidades
 
-- Estimación de profundidad monocular métrica a partir de una imagen RGB y un prompt de profundidad de baja resolución (LiDAR, sensor de bajo coste, etc.).
-- Salida de profundidad métrica en metros o de profundidad relativa (invariante a escala, afín, logarítmica o inversa afín), indicada por el campo `kind`.
-- Fusión del prompt en todas las etapas de refinamiento, lo que permite corregir escala y sesgo con medidas dispersas.
-- Procesamiento de entradas de cualquier resolución H x W >= 1 (redimensionado o padding interno con parche 14).
-- Ejecución en dos backends: `portable` (PyTorch) y `kernels` (kernels optimizados), con soporte de `torch.compile` y TensorRT fp16.
-- Verificación de integridad de pesos mediante SHA-256.
-- No soporta tool calling, agentes, texto ni multilingüismo: es exclusivamente un modelo de visión para profundidad.
+- Estimacion de profundidad metrica monocular a partir de una imagen RGB y un prompt de profundidad de baja resolucion (por ejemplo, LiDAR).
+- Generacion de mapas de profundidad o profundidad inversa; el campo `kind` indica si los valores son metricos (metros) o relativos (invariantes a escala o desplazamiento).
+- Entrada de cualquier resolucion H x W >= 1 (redimensionado o padding interno con parche ViT de 14); probado hasta 3000x4000.
+- Soporte de dos variantes de tamano (ViT-L y ViT-S) con distinto equilibrio precision/velocidad.
+- Backends de inferencia `portable` y `kernels` con aceleracion por GPU CUDA.
+- Compatibilidad con `torch.compile` y TensorRT (fp16) para despliegue optimizado.
+- No soporta tool calling, agentes, texto ni capacidades multilingues: es un modelo puramente de vision.
 
 ## Casos de uso
 
-- Robótica móvil con LiDAR de bajo coste: el robot combina su mapa LiDAR disperso con la imagen de su cámara para obtener un mapa de profundidad denso y métrico que alimenta la planificación de trayectorias y la evitación de obstáculos.
-- Conducción autónoma y ADAS: fusión de lecturas de radar o LiDAR de baja resolución con la cámara para generar profundidad densa en metros, útil para detección de obstáculos y estimación de distancias.
-- Reconstrucción 3D y fotogrametría: a partir de una imagen y un prompt de profundidad parcial (por ejemplo, de un sensor de profundidad tipo Kinect o un mapa SLAM), generar una nube de puntos densa y métrica para modelado 3D.
-- Realidad aumentada: anclar objetos virtuales con escala métrica correcta usando la profundidad densa generada a partir de la cámara y un prompt de profundidad del dispositivo.
-- Drones y vehículos aéreos: estimación de profundidad métrica en tiempo real con la variante ViT-S (18,4 ms en portable, 11,4 ms con kernels a 756x1008) para navegación y aterrizaje.
-- Inspección industrial y agricultura de precisión: medición de distancias y volúmenes a partir de imágenes y prompts de profundidad de sensores de bajo coste, con licencia Apache-2.0 que permite uso comercial.
-- Generación de datasets de profundidad: uso del modelo para pseudo-etiquetar imágenes con profundidad métrica a gran escala, aprovechando el throughput de la variante ViT-S.
+- Robotica movil y navegacion: el modelo combina una imagen RGB de la camara con un mapa LiDAR disperso de baja resolucion para generar un mapa de profundidad denso en metros, permitiendo planificacion de trayectorias y evitacion de obstaculos con escala absoluta fiable.
+- Conduccion autonoma y ADAS: fusion de lecturas de sensores de profundidad economicos con camaras para densificar la percepcion del entorno, aprovechando la fusion multi-etapa del prompt para mantener coherencia metrica en escenas complejas.
+- Realidad aumentada y mixta: colocacion correcta de objetos virtuales en el mundo real requiere profundidad en metros; el modelo obtiene mapas metricos a partir de la camara del dispositivo y un prompt de profundidad de baja calidad (por ejemplo, de un sensor ToF).
+- Reconstruccion 3D y fotogrametria asistida: densificacion de nubes de puntos LiDAR dispersas o de baja resolucion combinadas con imagenes de alta resolucion, reduciendo el coste de captura de datos.
+- Inspeccion industrial y mantenimiento: generacion de mapas de profundidad metricos de escenas o componentes a partir de imagenes y un prompt de sensor de bajo coste, para medicion de distancias y deteccion de defectos.
+- Drones y agricultura de precision: estimacion de altura y distancia a cultivos u obstaculos combinando la camara del dron con un sensor de profundidad ligero, con la variante small (Apache-2.0) para uso comercial en hardware embebido.
+- Investigacion en vision por computador: modelo de referencia para experimentos de profundidad metrica con prompt, con pesos verificados por SHA-256 y backends optimizados para reproducibilidad.
 
 ## Benchmarks y rendimiento
 
-Datos de velocidad y memoria publicados en la model card (RTX 5060 Ti 16 GB, sm_120, fp16):
+Los datos disponibles son de velocidad y memoria, no de precision (no se publican resultados de MMLU, HumanEval ni metricas de error de profundidad como AbsRel o RMSE en la informacion proporcionada).
 
-| Modelo | Entrada | Portable (ms) | Kernels (ms) | TensorRT fp16 (ms) | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
-|---|---|---|---|---|---|---|
-| prompt-depth-anything-l | 756x1008 | 125 | 69,3 | 75,3 | 1318 / 1488 | 1179 / 1348 |
-| prompt-depth-anything-s | 756x1008 | 18,4 | 11,4 | 10,5 | 363 / 442 | 297 / 384 |
+Rendimiento en inferencia (entrada 994x1482, GPU RTX 5060 Ti 16 GB, fp16):
 
-Aceleración de kernels frente a portable: 1,8x en ViT-L y 1,6x en ViT-S. Carga del modelo: 1,50 s (ViT-L portable) y 0,37 s (ViT-S portable); primera llamada: 0,30 s y 0,24 s respectivamente. Entrada probada de hasta 3000x4000: 1,4 GiB de pico asignado en ViT-L y 0,6 GiB en ViT-S.
+| Modelo | Tiempo original fp32 | Portable | Kernels | Aceleracion kernels vs original | Memoria pico portable (MiB) |
+|---|---|---|---|---|---|
+| `prompt-depth-anything-l` | 572 ms | 112 ms | 63,4 ms | 6,0x | 1091 / 1390 |
+| `prompt-depth-anything-s` | 81,4 ms | 17,5 ms | 12,0 ms | 6,2x | 306 / 408 |
 
-Paridad con el código original: CPU float32, diferencia máxima <= 0.002; GPU float16, diferencia media <= 0.02 y p99 <= 0.25.
+Rendimiento con compilacion (entrada 756x1008):
 
-No se han publicado resultados de benchmarks de precisión (AbsRel, RMSE, delta) en la información disponible.
+| Modelo | Portable | torch.compile | TensorRT fp16 | Kernels |
+|---|---|---|---|---|
+| `prompt-depth-anything-l` | 125 ms | 117 ms | 75,3 ms | 69,3 ms |
+| `prompt-depth-anything-s` | 18,4 ms | 16,3 ms | 10,5 ms | 11,4 ms |
+
+Memoria pico probada a 3000x4000: variante large 1,4 GiB asignados (1,7 reservados); variante small 0,6 GiB asignados (0,8 reservados).
 
 ## Requisitos de hardware
 
-- VRAM estimada: ViT-S en fp16 requiere aproximadamente 0,3-0,4 GiB de pico para 756x1008; ViT-L en fp16 requiere aproximadamente 1,2-1,5 GiB. Para 3000x4000, ViT-L alcanza 1,4 GiB asignados y 1,7 GiB reservados; ViT-S, 0,6 GiB asignados y 0,8 GiB reservados.
-- GPU recomendadas: RTX 5060 Ti 16 GB es el hardware de referencia de los benchmarks; cualquier GPU con al menos 2-4 GB de VRAM puede ejecutar ambas variantes. A100 y H100 no se han probado en la información disponible, pero son sobradamente suficientes.
-- Cabe en GPU consumer: sí, ambas variantes caben en GPUs consumer modestas (por ejemplo, RTX 3060 12 GB, RTX 4060 8 GB) para resoluciones típicas.
-- Opciones de despliegue: paquete `fastforks` con backends `portable` y `kernels`; soporte de `torch.compile` y exportación a ONNX + TensorRT fp16. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
-- Latencia y throughput: ViT-S a 756x1008 en 18,4 ms (portable) o 11,4 ms (kernels), es decir, más de 50-80 FPS teóricos; ViT-L en 125 ms (portable) o 69,3 ms (kernels), unos 8-14 FPS. La compilación con `torch.compile` tarda 21,2 s (ViT-L) y 14,7 s (ViT-S); la construcción de ONNX + engine TensorRT, 52,5 s y 46,6 s respectivamente.
+- VRAM estimada: la variante small requiere aproximadamente 0,3-0,6 GiB en inferencia portable; la variante large aproximadamente 1,1-2,5 GiB segun resolucion y backend.
+- GPU recomendadas: cualquier GPU CUDA con al menos 4 GB de VRAM; los benchmarks se realizaron en una RTX 5060 Ti de 16 GB. Para produccion de alta concurrencia, A100 o H100.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en GPUs de gama baja con suficiente VRAM.
+- Opciones de despliegue: paquete `fastforks` (backends `portable` y `kernels`), `torch.compile`, TensorRT (fp16), exportacion ONNX. No se documenta soporte de vLLM, llama.cpp ni Ollama (no aplicables a un modelo de vision).
+- Latencia y throughput: 12-63 ms por imagen a 994x1482 con backend kernels; 10-75 ms con TensorRT; el arranque del modelo large tarda 1,5-4,2 s y la primera llamada 0,2-0,6 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Tipo de profundidad | Prompt metrico | Licencia | Uso comercial |
 |---|---|---|---|---|---|
-| prompt-depth-anything (ViT-L / ViT-S) | no disponible | cualquier H x W >= 1 | profundidad métrica guiada por prompt | Apache-2.0 | pesos en `depth-anything/*`, tarjeta en `fastforks` |
-| metric3d-vit-large | no disponible | imagen + intrínsecos | profundidad métrica | no disponible | mencionado en la tarjeta de fastforks |
-| unidepth-v2-vitl14 | no disponible | imagen (estima cámara) | profundidad métrica | no disponible | mencionado en la tarjeta de fastforks |
-| depth-pro | no disponible | imagen (estima cámara) | profundidad métrica | no disponible | mencionado en la tarjeta de fastforks |
+| Prompt Depth Anything (large) | ViT-L | Metrica | Si (fusion multi-etapa) | CC-BY-NC-4.0 | No |
+| Prompt Depth Anything (small) | ViT-S | Metrica | Si (fusion multi-etapa) | Apache-2.0 | Si |
+| Depth Anything V2 | ViT-S/B/L/G | Relativa (y metrica en variantes) | No | Apache-2.0 / CC-BY-NC-4.0 | Segun variante |
+| Metric3D v2 | ViT-L/G | Metrica | No (usa intrinsicos) | BSD-2-Clause (codigo) | Si |
+| UniDepth v2 | ViT-L | Metrica | No (estima camara) | CC-BY-NC-4.0 | No |
 
-La información disponible no incluye datos de precisión comparativos entre estos modelos; solo se documenta su existencia y sus requisitos de entrada (intrínsecos o estimación propia de la cámara).
+La ventaja diferencial de Prompt Depth Anything frente a Metric3D o UniDepth es la incorporacion de un prompt metrico externo, que mejora la precision absoluta cuando se dispone de un sensor de baja calidad. Frente a Depth Anything V2, anade la capacidad metrica guiada por prompt.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de visión: no procesa texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
-- La calidad de la profundidad métrica depende de la calidad y densidad del prompt de profundidad; un prompt muy disperso o sesgado puede degradar la salida.
-- El repositorio `fastforks/prompt-depth-anything` no aloja pesos: depende de la disponibilidad de los repos originales de `depth-anything` y de la verificación SHA-256.
-- Está etiquetado como *tier* experimental por el autor del paquete; no se recomienda como componente crítico en producción sin validación propia.
-- La model card original está truncada en la información disponible; no se detallan sesgos conocidos ni tasas de error en escenarios adversos.
-- Riesgo de alucinación de profundidad en regiones sin prompt válido o en superficies transparentes, reflectantes o con poca textura (limitación habitual de los modelos monoculares).
-- La licencia Apache-2.0 permite uso comercial, pero la tarjeta advierte de que el paquete es de uso de investigación y recomienda revisar las cadenas de licencia antes de otros usos.
-- No se han publicado métricas de precisión (AbsRel, RMSE, delta) en la información disponible, lo que dificulta comparar su exactitud con alternativas.
+- La variante large tiene licencia CC-BY-NC-4.0: prohibido el uso comercial. Solo la variante small (Apache-2.0) permite uso comercial.
+- Requiere un prompt de profundidad metrica de baja resolucion para funcionar en modo metrico; sin el, la utilidad metrica se reduce.
+- Es un modelo exclusivamente de vision: no procesa texto, no soporta tool calling ni agentes.
+- Riesgo de error en escenas con materiales reflectantes, transparentes o con poca textura, comun en estimacion de profundidad monocular.
+- La calidad del mapa depende de la calidad y cobertura del prompt metrico; prompts muy dispersos o ruidosos degradan el resultado.
+- No se han publicado en la informacion disponible metricas de error de profundidad (AbsRel, RMSE, delta) que permitan evaluar la precision cuantitativa.
+- El repositorio analizado no aloja pesos: depende de la descarga desde los repositorios del autor y de la verificacion SHA-256; un fallo de red o un cambio en los pesos originales rompe la reproducibilidad.
+- No se documentan sesgos especificos ni cobertura geografica o de dominios del dataset de entrenamiento.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/prompt-depth-anything
-- Pesos originales ViT-L: https://huggingface.co/depth-anything/prompt-depth-anything-vitl
-- Pesos originales ViT-S: https://huggingface.co/depth-anything/prompt-depth-anything-vits
-- Código del paquete fastforks: https://github.com/kleinicke/fastforks
+- Repositorio Hugging Face: https://huggingface.co/fastforks/prompt-depth-anything
+- Pesos originales variante large: https://huggingface.co/depth-anything/prompt-depth-anything-vitl
+- Pesos originales variante small: https://huggingface.co/depth-anything/prompt-depth-anything-vits
+- Paper (arXiv 2412.14015): https://arxiv.org/abs/2412.14015
+- Codigo original: https://github.com/DepthAnything/PromptDA
+- Codigo del paquete fastforks: https://github.com/kleinicke/fastforks
 - Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original PromptDA: https://github.com/DepthAnything/PromptDA (commit `9161547`)
-- Paper: arXiv 2412.14015
-- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/prompt_depth_anything/card.toml
+- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks
+- Evidencia de licencia: https://github.com/DepthAnything/PromptDA/blob/9161547ca7151e14fcc8f490ad3cc02fa9437483/README.md

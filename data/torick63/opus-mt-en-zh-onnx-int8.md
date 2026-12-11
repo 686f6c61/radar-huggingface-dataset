@@ -2,85 +2,86 @@
 
 ## Resumen
 
-`Torick63/opus-mt-en-zh-onnx-int8` es una conversión a ONNX con cuantización int8 del modelo de traducción `Helsinki-NLP/opus-mt-en-zh`, desarrollado originalmente por el grupo de investigación en tecnología del lenguaje de la Universidad de Helsinki dentro del proyecto OPUS-MT. El modelo resuelve la traducción automática de inglés a chino (mandarín, tanto en caracteres simplificados como tradicionales) y su principal valor añadido es el formato de despliegue: pesos ONNX cuantizados dinámicamente a int8 que ocupan aproximadamente 150 MB, lo que lo hace apto para inferencia en dispositivo (on-device) con ONNX Runtime.
+opus-mt-en-zh-onnx-int8 es una exportación a ONNX con cuantización de 8 bits del modelo de traducción automática Helsinki-NLP/opus-mt-en-zh, publicado por el usuario Torick63. El modelo original forma parte de la familia OPUS-MT, desarrollada por el grupo Language Technology de la Universidad de Helsinki (Helsinki-NLP), basada en la arquitectura Marian NMT (transformer encoder-decoder) y entrenada sobre corpus paralelos multilingües de OPUS. Este artefacto concreto resuelve el problema de desplegar traducción inglés-chino en entornos sin GPU y sin conexión, reduciendo el peso a 155 MB.
 
-La arquitectura subyacente es Marian, un transformer encoder-decoder clásico de traducción neuronal, sin mecanismos modernos de razonamiento ni tool calling. El modelo base se corresponde con la revisión `408d9bc` del repositorio original y mantiene su licencia Apache-2.0. La conversión emplea Optimum con la tarea `text2text-generation-with-past`, generando un encoder y un decoder fusionado que gestiona tanto el primer paso como los pasos con caché KV (`use_cache_branch`), de modo que los pesos del decoder se almacenan una sola vez.
+La relevancia de esta ficha reside en que se trata de una re-cuantización correctiva: según la model card, la versión anterior con int8 por canal producía salidas corruptas en entradas cortas o en minúsculas (por ejemplo, "hello how are you" generaba caracteres de uso privado) tanto en x86 como en ARM. La versión actual usa cuantización por bloques de 8 bits para las multiplicaciones de matrices (MatMulNBits de ONNX Runtime, bloque de 32, simétrica, nivel de precisión 4) y embeddings int8 por canal, manteniendo la calidad del modelo original a la misma velocidad.
 
-Es relevante para escenarios de traducción ligera, embebida o de borde donde el tamaño y la latencia importan más que la calidad estado del arte. No es un modelo para traducción de alta fidelidad ni para pares de idiomas distintos del inglés-chino.
+El modelo está pensado para traducción offline dentro de aplicaciones de idiomas del autor, con soporte de inglés a chino mandarín en caracteres simplificados mediante el token de prefijo `>>cmn_Hans<<`. No incluye datos publicados de benchmarks ni de rendimiento medido más allá de la afirmación cualitativa de paridad con el modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Marian) |
+| Arquitectura | Marian NMT (transformer encoder-decoder) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 dinámica por canal (ONNX Runtime `quantize_dynamic`, `per_channel=True`) |
-| Idiomas soportados | inglés (en) y chino (zh: mandarín simplificado `>>cmn_Hans<<` y tradicional `>>cmn_Hant<<`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`encoder_model.onnx`, `decoder_model_merged.onnx`), SentencePiece (`source.spm`, `target.spm`), `vocab.json` |
+| Tipos de cuantizacion | int8 por bloques (MatMulNBits, bits 8, bloque 32, simetrica, accuracy level 4) en MatMuls; int8 por canal en embeddings |
+| Idiomas soportados | ingles (en), chino mandarin simplificado (zh, via prefijo `>>cmn_Hans<<`) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | ONNX (`encoder_model.onnx`, `decoder_model_merged.onnx` con y sin past key values) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder-decoder de traducción neuronal de la familia Marian, la arquitectura empleada por OPUS-MT (Tiedemann y Thottingal, 2020) y entrenada en el marco del Tatoeba Translation Challenge. La conversión a ONNX se realizó con Optimum usando la tarea `text2text-generation-with-past`, que produce un encoder y un decoder fusionado con soporte de caché KV mediante la entrada `use_cache_branch`. La cuantización es dinámica int8 por canal aplicada con `quantize_dynamic` de ONNX Runtime, con la opción `EnableSubgraph` para cuantizar también las capas internas de las ramas del decoder fusionado.
+El modelo subyacente es un transformer encoder-decoder de la familia Marian NMT, el framework de traduccion neuronal desarrollado por Helsinki-NLP y utilizado en toda la serie OPUS-MT. La model card de este artefacto no detalla el numero de tokens de entrenamiento, la composicion del corpus ni si hubo fases de ajuste fino con RLHF o DPO; esa informacion corresponderia al modelo base Helsinki-NLP/opus-mt-en-zh y no se reproduce aqui.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; el modelo base es un sistema de traducción supervisada estándar. Un detalle técnico relevante es que el modelo base fue entrenado con datos normalizados NFKC, por lo que la salida emplea puntuación ASCII (`,` `?` `!`). El token de idioma destino debe anteponerse a la entrada (`>>cmn_Hans<<` o `>>cmn_Hant<<`). Según la model card, con decodificación greedy los ficheros int8 reproducen la salida del modelo PyTorch original en 26 de 30 frases cortas de prueba (776 de 993 al añadir 963 frases de ejemplo HSK); las diferencias restantes son principalmente de redacción atribuibles a la cuantización.
+La innovacion tecnica de esta exportacion es la estrategia de cuantizacion. Frente a la cuantizacion int8 por canal aplicada a todos los tensores, que degradaba entradas cortas o en minusculas, se opto por MatMulNBits con cuantizacion por bloques de 32 elementos en las multiplicaciones de matrices, simetrica y con nivel de precision 4 de ONNX Runtime, combinada con embeddings int8 por canal. El decoder se exporta en una version fusionada con y sin past key values para permitir decodificacion autoregresiva con cache de claves y valores. El resultado ocupa 155 MB y requiere ONNX Runtime 1.24 o posterior.
 
 ## Capacidades
 
-- Traducción automática de inglés a chino mandarín, con selección de escritura simplificada (`>>cmn_Hans<<`) o tradicional (`>>cmn_Hant<<`) mediante token de prefijo.
-- Generación de texto condicionada a la tarea de traducción (seq2seq), sin capacidades generales de chat o instrucciones.
-- Inferencia con caché KV gracias al decoder fusionado, lo que reduce el coste computacional en secuencias largas.
-- Despliegue en dispositivo mediante ONNX Runtime, con pesos int8 de aproximadamente 150 MB.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidad multilingüe limitada estrictamente al par inglés-chino.
+- Traduccion automatica de ingles a chino mandarin en caracteres simplificados, activada mediante el prefijo `>>cmn_Hans<<` ante el texto de origen.
+- Inferencia offline sin dependencia de servicios en la nube, al distribuirse como grafo ONNX autocontenido.
+- Decodificacion autoregresiva con cache de past key values, lo que evita recalcular el contexto en cada paso de generacion.
+- Ejecucion en CPU sobre x86 y ARM, sin requisito de GPU segun la model card.
+- Compatibilidad con el ecosistema ONNX Runtime (version 1.24 o superior).
+- No se documentan capacidades de tool calling, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Traducción embebida en aplicaciones móviles o de escritorio: con unos 150 MB en int8 y ONNX Runtime, el modelo puede integrarse en apps sin conexión para traducir texto inglés a chino en local, sin depender de servicios en la nube.
-- Preprocesamiento de datos multilingües en pipelines de NLP: traducción por lotes de corpus en inglés a chino antes de tareas posteriores de análisis, indexación o búsqueda, aprovechando el bajo coste de inferencia del formato int8.
-- Traducción de subtítulos y contenido breve: adecuado para frases y párrafos cortos en flujos de localización de vídeo o documentación, donde la latencia baja y el tamaño reducido permiten procesar en el dispositivo de captura.
-- Asistencia a la traducción en herramientas de edición: integración como motor de sugerencias en editores de texto o entornos de documentación para hablantes de inglés que redactan en chino, con la ventaja de funcionar sin red.
-- Sistemas de borde con recursos limitados (Raspberry Pi, dispositivos IoT con CPU): el formato ONNX int8 permite ejecutar traducción en hardware sin GPU, algo inviable con el modelo PyTorch original en muchos de estos entornos.
-- Traducción de mensajes en aplicaciones de mensajería: conversión en tiempo real de mensajes cortos inglés-chino dentro de la propia aplicación, con la limitación conocida de repeticiones ocasionales en frases muy cortas.
+- Traduccion integrada en aplicaciones moviles de idiomas: el modelo pesa 155 MB y se ejecuta via ONNX Runtime en ARM, por lo que puede empaquetarse dentro de una app Android o iOS para traducir texto en local sin conexion.
+- Procesamiento por lotes de documentacion tecnica en ingles: al ser un grafo ONNX ejecutable en CPU, permite traducir grandes volumenes de texto en servidores sin GPU, con el prefijo `>>cmn_Hans<<` fijado en cada lote.
+- Traduccion de subtitulos y contenido audiovisual: la ventana de contexto del modelo base Marian es suficiente para frases y parrafos cortos, lo que encaja con la segmentacion tipica de subtitulos.
+- Preprocesamiento en pipelines de datos multilingues: traduccion ingles-chino como paso previo a la indexacion o al analisis de sentimiento sobre corpus en chino.
+- Traduccion en entornos con requisitos de privacidad: al no enviar texto a APIs externas, es apto para contenidos sensibles que no pueden salir de la infraestructura propia.
+- Prototipado rapido de funcionalidades de traduccion: la carga del grafo ONNX con ONNX Runtime 1.24 permite validar un flujo ingles-chino en pocas lineas de codigo antes de invertir en modelos mayores.
+- Traduccion de mensajes de interfaz y cadenas de software: el modelo maneja entradas cortas correctamente tras la correccion de cuantizacion, lo que lo hace util para localizar textos breves de UI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una comparación de fidelidad de la cuantización frente al modelo PyTorch original: coincidencia exacta en 26 de 30 frases cortas de prueba y en 776 de 993 al añadir 963 frases de ejemplo HSK, con diferencias de redacción atribuidas a la cuantización.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente afirma que la version actual traduce entradas cortas o en minusculas como el modelo original (cita el ejemplo "hello how are you" traducido como "你好，你好吗？") y que mantiene la misma velocidad que la version int8 anterior, sin aportar cifras de latencia ni de throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en la mayoría de despliegues; el modelo puede ejecutarse en CPU. El repositorio ocupa aproximadamente 0,1 GB en total.
-- GPU recomendadas: cualquier GPU con soporte de ONNX Runtime (CUDA o TensorRT) acelera la inferencia, pero no es necesaria; el modelo está pensado para ejecución en CPU.
-- Cabe en GPU de consumo: sí, con amplio margen, dado el tamaño de 150 MB en int8.
-- Opciones de despliegue: ONNX Runtime (principal), integrable en aplicaciones mediante las APIs de Python, C++, C# o Java; también puede servirse a través de servidores de inferencia compatibles con ONNX.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no aplica en el escenario documentado, ya que el modelo esta pensado para ejecucion en CPU; el artefacto pesa 155 MB.
+- GPU recomendadas: no disponibles; la model card no menciona despliegue en GPU.
+- Cabe en GPU de consumo: el tamano de 155 MB permitiria cargarlo en cualquier GPU de consumo, pero no se documenta soporte ni rendimiento en ese escenario.
+- Opciones de despliegue: ONNX Runtime 1.24 o superior, en x86 y ARM. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; solo se indica que la velocidad es la misma que la de la version int8 anterior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Torick63/opus-mt-en-zh-onnx-int8 | no disponible | no disponible | ONNX int8 (~150 MB) | Apache-2.0 | Conversión cuantizada para on-device |
-| Helsinki-NLP/opus-mt-en-zh (base) | no disponible | no disponible | PyTorch/safetensors | Apache-2.0 | Modelo original sin cuantizar |
-| Otros modelos OPUS-MT en-par | no disponible | no disponible | PyTorch | Apache-2.0 | Misma familia, distinto par de idiomas |
+| Torick63/opus-mt-en-zh-onnx-int8 | no disponible | no disponible | en, zh | cc-by-4.0 | ONNX int8 |
+| Helsinki-NLP/opus-mt-en-zh (base) | no disponible | no disponible | en, zh | cc-by-4.0 | safetensors/PyTorch |
+| Otros modelos OPUS-MT de Helsinki-NLP | no disponible | no disponible | pares de idiomas segun variante | cc-by-4.0 en la mayoria de variantes | safetensors/PyTorch |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+La comparativa se limita al modelo base y a otras variantes de la familia OPUS-MT, ya que no se dispone de datos de rendimiento de alternativas en la informacion proporcionada. La diferencia principal frente al modelo base es el formato (ONNX int8 de 155 MB frente a pesos PyTorch) y el requisito de ONNX Runtime 1.24; frente a otras variantes OPUS-MT, el par de idiomas y la cuantizacion son los factores distintivos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al ser un modelo de traducción entrenado con corpus paralelos, puede heredar sesgos de género, culturales o de dominio de dichos corpus.
-- Riesgo de alucinación: en traducción automática se manifiesta como adiciones o reformulaciones; la model card advierte que, al igual que el modelo original, la decodificación greedy a veces repite una cláusula o continúa tras una frase corta (aproximadamente el 2 % de las frases cortas).
-- Limitaciones de contexto e idioma: solo cubre inglés-chino; no admite otros pares de idiomas ni tareas generales. La longitud de contexto no está documentada.
-- Restricciones de licencia: Apache-2.0 permite uso comercial y modificación con atribución; la conversión mantiene la misma licencia que el modelo base.
-- Caveats para producción: la cuantización int8 introduce diferencias de redacción respecto al modelo original (no siempre idénticas), por lo que conviene validar la calidad en el dominio concreto de uso. La puntuación de salida es ASCII por la normalización NFKC del entrenamiento, lo que puede requerir postprocesado para adaptarse a convenciones tipográficas chinas. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validación comunitaria.
+- Solo cubre la direccion ingles a chino mandarin simplificado; no traduce en sentido inverso ni a otros idiomas.
+- Requiere anteponer el prefijo `>>cmn_Hans<<` al texto de origen para obtener mandarin en caracteres simplificados.
+- Depende de ONNX Runtime 1.24 o superior; versiones anteriores pueden no soportar la cuantizacion MatMulNBits empleada.
+- La model card documenta que la version int8 por canal previa producia salidas corruptas en entradas cortas o en minusculas; conviene verificar la version descargada antes de desplegar.
+- No se publican datos de benchmarks, latencia ni throughput, por lo que el rendimiento en produccion debe medirse empiricamente.
+- No se detallan sesgos conocidos ni tasas de alucinacion del modelo base; al ser un modelo de traduccion, los errores se manifiestan como traducciones inexactas o fluidez degradada.
+- La licencia cc-by-4.0 permite uso comercial con atribucion, pero conviene revisar las condiciones del modelo base Helsinki-NLP/opus-mt-en-zh.
+- El modelo tiene 27 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Torick63/opus-mt-en-zh-onnx-int8
 - Modelo base: https://huggingface.co/Helsinki-NLP/opus-mt-en-zh
-- Repositorio OPUS-MT: https://github.com/Helsinki-NLP/OPUS-MT
-- Paper OPUS-MT (Tiedemann y Thottingal, 2020): https://aclanthology.org/2020.wmt-1.77/
-- Tatoeba Translation Challenge: https://github.com/Helsinki-NLP/Tatoeba-Challenge
-- Optimum (exportación ONNX): https://github.com/huggingface/optimum
+- Organizacion Helsinki-NLP: https://huggingface.co/Helsinki-NLP
 - ONNX Runtime: https://onnxruntime.ai/

@@ -2,106 +2,88 @@
 
 ## Resumen
 
-PredActor_Artifacts es el repositorio de artefactos oficiales de evaluación de PredActor, un controlador de locomoción para el robot humanoide Unitree G1 basado en difusión predictiva de acciones (predictive action diffusion). Lo publica el usuario MasterYip en Hugging Face y su código fuente vive en el repositorio de GitHub del mismo nombre. No es un modelo de lenguaje: es una política de control robótico que genera acciones motoras condicionadas, pensada para su ejecución dentro de un bucle de simulación MuJoCo.
+PredActor Artifacts es el conjunto de checkpoints oficiales de PredActor, un controlador de locomocion para el robot humanoide Unitree G1 basado en difusion de acciones con prediccion de estados futuros. Lo desarrolla MasterYip junto con investigadores de la Harbin Institute of Technology, Shanghai Innovation Institute, RoboParty Lab, Tsinghua University, Shanghai Jiao Tong University, HexLab y SFTR. El problema que resuelve es el control text-condicionado y dirigible ("steerable") de un humanoide de 29 grados de libertad en tiempo de ejecucion, prediciendo de forma conjunta estados y acciones futuras en lugar de limitarse a imitar trayectorias.
 
-El repositorio contiene únicamente dos artefactos aprendidos: la política PDP051 (49.212.894 bytes) y el codificador MotionCLIP para G1 (542.749.069 bytes), que actúa como componente de condicionamiento de movimiento. No incluye datasets, resultados de experimentos, bundles de despliegue ni checkpoints adicionales; el directorio `dataset/` está reservado para futuras publicaciones y actualmente está vacío.
+El repositorio no contiene un modelo de lenguaje, sino artefactos de robotica: una politica PDP051 de difusion condicionada por texto, un encoder MotionCLIP afinado para G1 que produce el condicionamiento semantico de 512 dimensiones, un teacher RLTracker usado para recolectar el dataset de 152 movimientos y un bundle de despliegue exportado para MuJoCo y uso onboard. La relevancia actual reside en que la prediccion de estados internos actua como objetivo diferenciable para classifier guidance, lo que permite guiar la accion sin un modelo de recompensa externo.
 
-Su relevancia actual es acotada y muy específica: sirve como material reproducible para investigar control de locomoción humanoide direccionable (steerable) con políticas de difusión, y como punto de partida para comparar este paradigma frente a controladores basados en aprendizaje por refuerzo. El repositorio tiene 0 descargas y 0 "likes", y se distribuye bajo licencia `other` por la imposibilidad de otorgar una licencia única sobre componentes transitivos de terceros.
+El repositorio ocupa 0,8 GB y la politica principal pesa apenas 49,2 MB, lo que la hace ligera para inferencia en el propio robot. La licencia es MIT y la libreria es PyTorch, con evaluacion local mediante MuJoCo a traves de una interfaz web.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Política de difusión de acciones (diffusion policy) para control de locomoción, con codificador MotionCLIP (basado en CLIP) como componente de condicionamiento de movimiento |
-| Parámetros totales | No disponible. Estimación derivada del tamaño de fichero asumiendo fp32: ~12,3 M para la política PDP051 y ~135,7 M para el codificador MotionCLIP |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible. No aplica en el sentido de ventana de tokens; el horizonte de predicción de acciones y el historial de observaciones no se declaran |
-| Tipos de cuantización | No disponible. Se distribuyen checkpoints PyTorch sin variantes GGUF, GPTQ, AWQ ni similares |
-| Idiomas soportados | No disponible. No es un modelo de lenguaje y no procesa texto |
-| Licencia | other |
-| Formato de pesos | PyTorch: `latest.ckpt` (política) y `checkpoint_0100.pth.tar` (codificador MotionCLIP) |
-| Tamaño del repositorio | 0,6 GB |
-| Pipeline declarado | robotics |
-| Librería | pytorch |
-| Fecha de creación / actualización | 2026-10-03 / 2026-10-03 |
+| Arquitectura | Politica de difusion de acciones (diffusion policy) con prediccion conjunta de estados y acciones; encoder MotionCLIP para condicionamiento semantico |
+| Parametros totales | no disponible (la politica PDP051 pesa 49.212.894 bytes; el encoder MotionCLIP 542.749.069 bytes; el RLTracker 87.408.687 bytes) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (usa historial de observaciones propioceptivas; longitud no especificada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | MIT |
+| Formato de pesos | .ckpt (PyTorch), .pth.tar (PyTorch), .pt (PyTorch), bundle de despliegue exportado |
+| Robot objetivo | Unitree G1 con 29 grados de libertad actuados |
+| Entrada | historial de observaciones propioceptivas, condicion semantica de 512 dimensiones, comandos opcionales de guiado de cuerpo completo |
+| Salida | trayectoria de accion desruidificada; se selecciona la accion de la articulacion actual para ejecucion directa |
+| Runtime publico | evaluacion local en MuJoCo via PredActor Web UI (http://127.0.0.1:8765/) |
+| Inferencia | false segun la model card (no es un modelo de inferencia de texto) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una política de difusión de acciones aplicada a control motor: en lugar de predecir directamente la acción, el modelo aprende a generar trayectorias de acción mediante un proceso de difusión, lo que permite representar distribuciones multimodales de comportamiento. Sobre esta base, PredActor añade condicionamiento de movimiento a través de un codificador MotionCLIP específico para el G1, derivado de la familia CLIP, que alinea representaciones de movimiento con un espacio semántico. El resultado es un controlador direccionable (steerable), es decir, capaz de seguir comandos de dirección durante la locomoción del humanoide.
+PredActor emplea una politica de difusion que modela conjuntamente estados futuros y acciones: durante el proceso de difusion predice la trayectoria de estado interna y la utiliza como guia, de modo que los estados futuros permanecen internos a la politica y sirven como objetivo diferenciable para classifier guidance. La accion final se obtiene desruidificando una trayectoria de la que se selecciona el paso actual para ejecucion directa en el G1. El condicionamiento semantico proviene de un encoder MotionCLIP afinado especificamente para el G1 (checkpoint_0100.pth.tar), que transforma instrucciones de texto en un vector de 512 dimensiones.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento: la model card no indica número de tokens, número de trayectorias, composición del dataset, ni si se emplearon etapas de ajuste tipo RLHF o DPO. Tampoco se documenta el número de pasos de difusión, el esquema de ruido ni la frecuencia de control. El repositorio declara explícitamente que los datasets y las salidas de experimentos no están incluidos. Como innovaciones destacables, la model card menciona el carácter predictivo de la difusión de acciones y la direccionabilidad del control; además, el flujo de descarga verifica tamaño en bytes y SHA-256 antes de dar por válida la descarga, y el evaluador `predactor_eval.py` rechaza pesos almacenados dentro del checkout del código fuente.
+El entrenamiento se apoya en un teacher RLTracker (model_75000.pt) usado para recolectar un dataset de 152 movimientos retargeteados al G1, publicados como 152 ficheros motion.npz (87 MB) bajo motions/g1_152fk/. El flujo publico cubre recoleccion, "dyeing" con MotionCLIP y entrenamiento estilo PDP051 (behavior cloning sobre las trayectorias recolectadas). No se especifican en la informacion disponible el numero de tokens ni la composicion exacta del dataset, ni si hubo RLHF o DPO (no aplica a este dominio). El bundle de despliegue mas reciente es pdp067_standard2_full_jp5_ddim2 (13 MB), exportado para MuJoCo, cableado y uso onboard.
 
 ## Capacidades
 
-- Generación de acciones de locomoción para el robot humanoide Unitree G1 mediante una política de difusión (PDP051).
-- Control direccionable (steerable): la política acepta condicionamiento de dirección para modular la marcha.
-- Codificación de movimiento con MotionCLIP, que aporta representaciones de movimiento alineadas semánticamente como entrada de condicionamiento.
-- Evaluación reproducible en MuJoCo, con verificación de integridad por SHA-256 de cada artefacto.
-- No genera texto ni código.
-- No soporta tool calling ni function calling.
-- No implementa agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües.
-- No dispone de modo "thinking", visión general, audio ni procesamiento multimodal fuera del propio codificador de movimiento.
-- No se documentan capacidades de manipulación, navegación autónoma de alto nivel ni planificación de tareas.
+- Control de locomocion text-condicionado para el Unitree G1 con 29 DoF.
+- Prediccion conjunta de estados futuros y acciones, con guiado interno por trayectoria de estado.
+- Condicionamiento semantico mediante encoder MotionCLIP afinado (vectores de 512 dimensiones).
+- Comandos opcionales de guiado de cuerpo completo ("whole-body guidance").
+- Ejecucion directa de la accion seleccionada a partir de la trayectoria desruidificada.
+- Evaluacion en simulacion MuJoCo con interfaz web local y fallback a CPU si no hay CUDA.
+- Recoleccion de datos y entrenamiento BC reproducibles a partir de los 152 movimientos publicados.
+- Despliegue exportado para simulacion, conexion cableada y uso onboard en el robot.
+- No incluye capacidades de generacion de texto, vision, audio ni tool calling.
 
 ## Casos de uso
 
-- Reproducción de resultados de investigación: descargar los dos artefactos mediante `scripts/hf_artifacts.py`, verificar los hashes y ejecutar `PredActor/predactor_eval.py` para replicar la evaluación publicada en MuJoCo con exactamente los mismos pesos.
-- Comparativa de paradigmas de control: usar la política PDP051 como referencia de política de difusión frente a controladores de locomoción entrenados con aprendizaje por refuerzo, manteniendo el mismo robot y simulador para aislar la diferencia metodológica.
-- Estudio del condicionamiento de movimiento: emplear el codificador MotionCLIP del G1 para analizar cómo representaciones de movimiento condicionan las trayectorias generadas, o como extractor de características en experimentos propios de análisis de marcha.
-- Punto de partida para ajuste fino: dado que los pesos están separados del código y verificados por hash, sirven como inicialización reproducible para reentrenamientos o destilación hacia controladores más ligeros.
-- Docencia y laboratorios de robótica: el par de artefactos (49,2 MB + 542,7 MB) es lo bastante pequeño para distribuirlo en aulas y ejecutarlo en estaciones de trabajo convencionales con MuJoCo instalado.
-- Generación de datos sintéticos de locomoción: ejecutar la política en simulación para producir trayectorias de referencia que alimenten otros entrenamientos o validen restricciones cinemáticas del G1.
-- Validación de infraestructura sim-to-real: usar la evaluación MuJoCo como banco de pruebas previo a cualquier intento de despliegue en hardware, comprobando primero la estabilidad de la marcha y la respuesta a comandos de dirección en simulación.
+- Evaluacion local en simulacion: ejecutar `predactor-eval` sobre el checkpoint PDP051 en MuJoCo para reproducir los resultados publicos del paper antes de desplegar en hardware.
+- Investigacion en diffusion policies para humanoides: usar la politica y el teacher RLTracker como linea base para comparar variantes de prediccion de estados frente a imitacion pura.
+- Recoleccion de nuevos datasets de movimiento: partir de los 152 ficheros motion.npz y del RLTracker para generar trayectorias adicionales retargeteadas al G1 y ampliar el corpus de entrenamiento.
+- Entrenamiento de controladores text-condicionados: reutilizar el encoder MotionCLIP afinado para etiquetar datasets y producir condiciones semanticas de 512 dimensiones en pipelines de BC.
+- Guiado de cuerpo completo en el G1: emplear los comandos opcionales de whole-body guidance para dirigir la locomocion en tareas de manipulacion o navegacion donde se requiere control fino de la postura.
+- Despliegue onboard: exportar el bundle pdp067_standard2_full_jp5_ddim2 y ejecutarlo en el robot para validar latencia y estabilidad del controlador en hardware real.
+- Docencia y prototipado en robotica: al ser ligero (49 MB la politica) y con licencia MIT, sirve para cursos y laboratorios que necesiten un controlador de difusion funcional sin infraestructura pesada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de métricas (recompensa media, error de seguimiento de trayectoria, velocidad de marcha, tasa de caídas), y la búsqueda web realizada no devolvió resultados relacionados con PredActor, MotionCLIP aplicado al G1 ni con este repositorio. Los únicos datos cuantitativos verificables son los tamaños de los artefactos y sus hashes SHA-256:
-
-| Artefacto | Tamaño (bytes) | SHA-256 |
-|---|---:|---|
-| PredActor PDP051 policy | 49.212.894 | `2d963b32786f2989c6472726df9fcfe6b385590127e12e1f549a4b7d77488b2e` |
-| G1 MotionCLIP encoder | 542.749.069 | `66a127df4958b346089b2020f2705c7456d9db0ee8b4bd9518608b708b35fc3c` |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: la política PDP051 ocupa 49,2 MB, por lo que en fp32 requiere menos de 1 GB de VRAM incluyendo activaciones. El codificador MotionCLIP ocupa 542,7 MB de pesos, lo que supone en torno a 1,1 GB solo en pesos y, como estimación, 2-3 GB con activaciones y buffers.
-- GPU recomendadas: no declaradas por el autor. Por tamaño, cualquier GPU con 4 GB o más de VRAM es suficiente (por ejemplo, GTX 1650, RTX 3050, RTX 4060, RTX 4090, A100 o H100); la elección no viene impuesta por el modelo sino por el simulador.
-- Viabilidad en GPU de consumo: sí. El conjunto completo cabe holgadamente en cualquier GPU de consumo actual e incluso podría ejecutarse en CPU, dado el reducido tamaño de la política.
-- Carga principal: la simulación MuJoCo del G1 es la parte dominante del coste computacional y está limitada por CPU, no por GPU.
-- Opciones de despliegue: no aplican los servidores de inferencia de texto (vLLM, TGI, Ollama, llama.cpp). El despliegue previsto es mediante el script de evaluación `PredActor/predactor_eval.py` sobre MuJoCo, con los pesos descargados por `scripts/hf_artifacts.py` y verificados por SHA-256.
-- Latencia y throughput: no disponibles. No se declara la frecuencia de control objetivo, el número de pasos de difusión por acción ni el rendimiento en pasos de simulación por segundo.
-- Requisitos adicionales: es necesario disponer del código fuente de PredActor y de los activos del robot Unitree G1, que no se incluyen en este repositorio.
+- VRAM estimada para inferencia: no disponible; la politica PDP051 pesa 49,2 MB y el encoder MotionCLIP 542,7 MB, por lo que el conjunto es muy ligero y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con CUDA; el evaluador usa CUDA cuando esta disponible y cae a CPU en caso contrario. No se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU moderna por el tamano de los checkpoints, aunque no se detalla el consumo exacto.
+- Opciones de despliegue: evaluador web local del repositorio PredActor (MuJoCo), bundle de despliegue exportado para MuJoCo, conexion cableada y uso onboard en el Unitree G1.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-La información disponible no permite una comparación cuantitativa: no hay métricas publicadas para PredActor ni especificaciones detalladas de alternativas. La tabla siguiente recoge solo lo verificable y marca como no disponible todo lo que no se ha podido confirmar.
-
-| Modelo | Categoría | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PredActor (PDP051 + MotionCLIP G1) | Política de difusión para locomoción humanoide | No declarados; ~12,3 M y ~135,7 M estimados por tamaño de fichero | No aplica | other | Hugging Face, 0 descargas, 0 likes |
-| Diffusion Policy (referencia académica del paradigma) | Política de difusión para manipulación robótica | No disponible en la información consultada | No aplica | No verificada en esta búsqueda | Repositorio público de investigación |
-| MotionCLIP (obra original) | Codificador de movimiento alineado con texto | No disponible en la información consultada | No aplica | No verificada en esta búsqueda | Repositorio público de investigación |
-| Controladores de locomoción humanoide basados en RL | Políticas de control por refuerzo | No disponible | No aplica | Variable según implementación | Múltiples repositorios públicos |
+No disponible. La informacion proporcionada no incluye modelos comparables de control de humanoides con difusion y condicionamiento de texto.
 
 ## Limitaciones y advertencias
 
-- Licencia `other`: la model card indica explícitamente que los artefactos y sus componentes transitivos no comparten una única concesión de licencia. El usuario es responsable de cumplir los términos del código fuente de PredActor, de las dependencias MotionCLIP / OpenAI CLIP, de los activos de Unitree y de cualquier software de terceros.
-- Alcance restringido a evaluación de investigación: los checkpoints se proporcionan para "research evaluation", sin garantía de aptitud para uso comercial ni de producción.
-- Ausencia de validación comunitaria: 0 descargas y 0 likes, con creación y última actualización en la misma fecha (2026-10-03), lo que implica que no hay evidencia externa de funcionamiento.
-- Repositorio incompleto por diseño: no incluye datasets (el directorio `dataset/` está vacío), salidas de experimentos, bundles de despliegue ni checkpoints adicionales, lo que limita la reproducibilidad completa del entrenamiento.
-- Dependencia de componentes externos: se requieren el código fuente de PredActor, los activos del robot Unitree G1 y MuJoCo; nada de ello está incluido en el repositorio.
-- Sin datos de rendimiento: no hay benchmarks, métricas de seguimiento de comandos, tasas de caída ni comparaciones publicadas, por lo que no es posible evaluar la calidad de la política antes de ejecutarla.
-- Riesgo en sim-to-real no cuantificado: no se documentan pruebas en hardware físico, latencias de control ni robustez frente a perturbaciones, imperfecciones del modelo dinámico o condiciones del mundo real.
-- Idiomas: no aplica, pero conviene subrayar que no debe tratarse como un modelo de lenguaje pese a que el codificador derive de CLIP; no procesa instrucciones en lenguaje natural como entrada de control directa.
-- Restricción operativa del evaluador: el script de evaluación rechaza pesos almacenados dentro del checkout del código, de modo que hay que respetar la disposición de directorios prevista.
-- Sin información sobre sesgos: al no ser un modelo de lenguaje ni usar datos textuales etiquetados, el concepto habitual de sesgo no aplica; no se documentan sesgos de comportamiento motor ni cobertura limitada de terrenos o velocidades.
+- La model card marca `inference: false`: no es un modelo de inferencia de texto y no debe usarse fuera del dominio de control robotic.
+- Los artefactos solo cubren evaluacion en simulacion y reproduccion del dataset publico de 152 movimientos; no incluyen datasets de entrenamiento completos ni checkpoints adicionales.
+- El idioma declarado es unicamente ingles (`en`); el condicionamiento textual en otros idiomas no esta soportado segun la informacion disponible.
+- No se documentan sesgos, tasas de alucinacion ni limites de contexto; al ser un controlador fisico, el riesgo principal es la inestabilidad o el fallo de locomocion en hardware real.
+- El despliegue onboard requiere validacion previa en MuJoCo; no se aportan metricas de seguridad ni de robustez ante perturbaciones.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte; verificar los SHA-256 publicados antes de usar los checkpoints.
+- El repositorio no incluye el codigo fuente ni los assets del robot, que se mantienen en el repositorio publico PredActor de GitHub.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MasterYip/PredActor_Artifacts
-- Repositorio de código fuente PredActor: https://github.com/MasterYip/PredActor
-- Fichero de verificación de integridad: https://huggingface.co/MasterYip/PredActor_Artifacts/blob/main/SHA256SUMS
-- Descarga de artefactos: `python scripts/hf_artifacts.py download` (desde el repositorio de código)
-- Evaluación: `PredActor/predactor_eval.py` (desde el repositorio de código)
-- Resultados de la búsqueda web: no se han encontrado enlaces relevantes. Las entradas devueltas por el buscador corresponden a temas ajenos (ChatGPT y complementos asociados) y no guardan relación con PredActor, Unitree G1, MotionCLIP aplicado a este robot ni con el repositorio de artefactos.
+- Hugging Face: https://huggingface.co/MasterYip/PredActor_Artifacts
+- Paper arXiv: https://arxiv.org/abs/2609.24840
+- Web del proyecto: https://masteryip.github.io/predactor.github.io/
+- Repositorio de codigo de evaluacion: https://github.com/MasterYip/PredActor
+- Licencia: https://github.com/MasterYip/PredActor/blob/master/LICENSE

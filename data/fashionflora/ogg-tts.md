@@ -2,91 +2,91 @@
 
 ## Resumen
 
-OGG TTS es un modelo de sintetizacion de voz (text-to-speech) zero-shot de 0,8 mil millones de parametros desarrollado por FashionFlora, inicializado a partir del modelo base OmniVoice de k2-fsa (backbone Qwen3-0.6B con difusion discreta enmascarada). Su rasgo distintivo es el uso de **block diffusion** para generar tokens discretos del codec Fish Audio a 44,1 kHz: cada bloque de 0,74 segundos se produce en paralelo mediante des-enmascarado iterativo, mientras que los bloques se suceden de izquierda a derecha, lo que permite streaming del audio tan pronto como el primer bloque esta listo.
+OGG TTS es un modelo de síntesis de voz (text-to-speech) zero-shot de 0,75 mil millones de parámetros desarrollado por FashionFlora, entrenado sobre aproximadamente 8.200 horas de audio de estudio en ocho idiomas. Su propuesta diferencial es el uso de **block diffusion**: en lugar de generar el audio de forma autorregresiva token a token, produce bloques de 0,74 segundos en paralelo mediante desenmascaramiento iterativo, lo que permite streaming inmediato desde el primer bloque.
 
-El modelo se ha entrenado con unas 8.000 horas de habla interpretada profesionalmente (producciones de audiolibros con reparto completo de voces y dialogo de videojuegos AAA) en ocho idiomas: ingles, polaco, espanol, aleman, ruso, frances, portugues e italiano. Esto le dota de expresividad emocional natural de serie, con soporte opcional de 24 etiquetas en linea para emocion, entonacion y eventos vocales (risas, suspiros, susurros, etc.).
+El backbone se inicializa a partir de OmniVoice (Qwen3-0.6B con difusión discreta enmascarada) y se complementa con un decodificador acústico axial de predicción multi-token (MTP) de 110M parámetros que rellena los 9 codebooks residuales del códec Fish Audio a 44,1 kHz. El modelo está pensado para voz expresiva: infiere emoción del contexto por defecto y admite 24 etiquetas inline de emoción, entrega y eventos vocales.
 
-Es relevante ahora porque combina clonacion de voz zero-shot, escenas multi-hablante en una sola pasada y streaming de baja latencia en un modelo relativamente pequeno (0,81B de parametros, sin contar el codec), una combinacion poco habitual en TTS open source. Hay que senalar que se trata de un **preview release** (checkpoint 40k de un preentrenamiento de 400k pasos aun en curso), por lo que el control por etiquetas y la similitud de voz siguen mejorando.
+Es relevante ahora porque ocupa un nicho poco poblado: TTS multilingüe con clonación de voz zero-shot, control expresivo fino y streaming de baja latencia en un tamaño (0,75B) que cabe en GPU de consumo. No obstante, se trata de una **preview release** (checkpoint 430k de un entrenamiento que terminó en 440k pasos) y su licencia es la Fish Audio Community License, no una licencia open source estándar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Block diffusion sobre backbone OmniVoice (Qwen3-0.6B, difusion discreta enmascarada) + decodificador acustico MTP |
-| Parametros totales | ~0,81B (815.092.736 segun safetensors, codec excluido) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (la duracion del audio se predice con token de fin de habla) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles, polaco, espanol, aleman, ruso, frances, portugues, italiano (8) |
-| Licencia | fish-audio-community-license (other) |
+| Arquitectura | Backbone OmniVoice/Qwen3-0.6B (28 capas, d=1024, difusión discreta enmascarada) + decodificador acústico axial MTP (110M) |
+| Parámetros totales | 753.403.136 (~0,75B, códec excluido) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (block size de 16 frames / 0,74 s; longitud predicha por token de fin de habla) |
+| Tipos de cuantización | no disponible (pesos en safetensors; repo de 12,5 GB) |
+| Idiomas soportados | en, pl, es, de, ru, fr, pt, it |
+| Licencia | fish-audio-community-license (etiquetada como "other") |
 | Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es OmniVoice, basado en Qwen3-0.6B con 28 capas y dimension oculta 1024, entrenado con difusion discreta enmascarada. La atencion es bidireccional dentro de cada bloque y causal entre bloques: los bloques anteriores se ven con los 10 codebooks completos. Sobre este backbone se anade un decodificador acustico de prediccion multi-token (MTP) con 164M de parametros: 9 capas transformer encadenadas, una por codebook residual, que des-enmascaran sus codes sobre los frames del bloque mediante prediccion enmascarada, viendo los codes ya decididos.
+El modelo combina dos componentes. El backbone es OmniVoice/Qwen3-0.6B con 28 capas y dimensión 1024, que aplica atención bidireccional dentro de cada bloque y causal entre bloques; los bloques anteriores se ven con los 10 codebooks completos. El decodificador acústico axial MTP (110M parámetros) opera sobre una rejilla (frame × codebook) con 6 capas, cada una con atención causal a través de los codebooks de un frame y a través de los frames de un codebook (prompt, bloques anteriores y bloque actual).
 
-El codec es Fish Audio Drama 3 / S2 a 44,1 kHz, con 21,5 frames/s, 1 codebook semantico (4096 entradas) y 9 codebooks residuales (1024 entradas). El tamano de bloque es de 16 frames (0,74 s). En inferencia se realizan 6 iteraciones de des-enmascarado ordenadas por confianza con classifier-free guidance por bloque, y el MTP des-enmascara los 9 codebooks residuales en 4 rondas cada uno, con KV cache y un factor de tiempo real de ~0,17 en una sola GPU.
-
-El entrenamiento uso unas 8.000 horas de habla interpretada profesionalmente. Para las etiquetas de expresividad, se realizo una pasada con un modelo audio-lenguaje sobre 502.668 frases (audio mas transcripcion) bajo una lista cerrada de 24 etiquetas, instruyendolo para etiquetar solo lo audible. 57.016 frases (11 %) recibieron al menos una etiqueta; el resto llevan transcripcion verificada sin etiquetas, de modo que el modelo tambien aprende cuando no anadir efectos. Las etiquetas se eliminan de parte de las muestras de entrenamiento, lo que las mantiene opcionales en inferencia. El nombre procede de los troles de The Witcher; OGG es la primera de tres arquitecturas (OGG, ROGG, POGG) que se compararan en un report tecnico proximo.
+La decodificación usa 6 iteraciones de desenmascaramiento ordenadas por confianza por bloque con classifier-free guidance, seguidas de 9 pasos axiales MTP (uno por codebook residual), con KV cache. El códec es Fish Audio Drama 3 / S2 a 44,1 kHz, 21,5 frames/s, con 1 codebook semántico (4096) y 9 residuales (1024). El entrenamiento se realizó sobre ~8.200 horas de voz de estudio en 8 idiomas; las etiquetas de expresión provienen de un pase de un modelo audio-lenguaje sobre 502.668 frases con una lista cerrada de 24 etiquetas, de las cuales 57.016 frases (11 %) recibieron al menos una. Las etiquetas se eliminan de parte de las muestras de entrenamiento para mantenerlas opcionales en inferencia. No se especifica en la información disponible si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de voz multilingue en 8 idiomas (en, pl, es, de, ru, fr, pt, it) con locucion inteligible ya en checkpoints tempranos.
-- Expresividad emocional por defecto, inferida del texto y su contexto, gracias al entrenamiento con audiolibros y dialogo de videojuegos.
-- Control opcional mediante 24 etiquetas en linea agrupadas en emocion (`[angry]`, `[excited]`, `[sad]`, `[shouting]`...), entonacion (`[whispering]`, `[singing]`, `[pause]`, `[slowly]`...) y eventos vocales (`[laughing]`, `[sighing]`, `[coughing]`, `[humming]`...), colocadas exactamente donde deben surtir efecto.
-- Clonacion de voz zero-shot a partir de unos segundos de audio de referencia, o uso de identidades de hablante integradas sin prompt.
-- Escenas multi-hablante: un dialogo completo se genera en una sola pasada, con turnos naturales y pausas.
-- Streaming: los bloques terminados nunca cambian y pueden reproducirse de inmediato.
-- Prediccion automatica de la duracion del audio mediante token de fin de habla.
-- Decodificacion eficiente: ~0,17 de factor de tiempo real en una GPU, con KV cache.
+- Síntesis de voz expresiva multilingüe en 8 idiomas (en, pl, es, de, ru, fr, pt, it).
+- Clonación de voz zero-shot a partir de unos segundos de audio de referencia.
+- Identidades de hablante integradas sin necesidad de prompt.
+- Control inline mediante 24 etiquetas de emoción (`[angry]`, `[sad]`, `[excited]`...), entrega (`[whispering]`, `[singing]`, `[pause]`...) y eventos vocales (`[laughing]`, `[sighing]`, `[coughing]`...).
+- Inferencia de emoción a partir del texto y su contexto cuando no se usan etiquetas.
+- Entrega consciente del contexto: se pueden pasar líneas vecinas como contexto textual para ajustar el tono de una línea de diálogo o narración.
+- Streaming: los bloques terminados no cambian y pueden reproducirse de inmediato.
+- Longitud de audio predicha por el modelo mediante token de fin de habla.
+- No se documentan en la información disponible capacidades de tool calling, agentes ni visión/audio de entrada.
 
 ## Casos de uso
 
-- Produccion de audiolibros multi-voz: el entrenamiento con producciones de audiolibros con reparto completo permite generar narraciones con distintos personajes y emociones coherentes con el contexto, reduciendo costes de estudio.
-- Dialogo para videojuegos: entrenado con dialogo AAA, puede generar lineas de personajes con emociones especificas (`[scared]`, `[shouting]`) y eventos vocales (`[panting]`, `[gasping]`), util para prototipado y relleno de dialogo secundario.
-- Escenas de dialogo multi-hablante en una sola pasada: genera conversaciones completas con turnos y pausas naturales, util para podcasts ficticios, dramatizaciones o contenido narrativo.
-- Clonacion de voz para personalizacion: con unos segundos de audio de referencia se puede crear una voz consistente para marcas, asistentes virtuales o contenido personalizado.
-- Streaming de voz en tiempo casi real: con un factor de tiempo real de ~0,17, el primer bloque de 0,74 s esta disponible rapidamente y el audio puede reproducirse mientras se genera, adecuado para agentes de voz y lectores de pantalla interactivos.
-- Localizacion de contenido en 8 idiomas: un mismo sistema cubre espanol, ingles, aleman, frances, portugues, italiano, polaco y ruso, lo que simplifica pipelines de doblaje o localizacion multilingue.
-- Generacion de voz expresiva para accesibilidad: la entonacion natural y el control de ritmo (`[slowly]`, `[pause]`) mejoran la experiencia de textos leidos en voz alta frente a TTS plano.
+- **Audiolibros y narración multilingüe**: el modelo puede narrar capítulos completos pasando líneas vecinas como contexto, de modo que cada frase de diálogo adopte el tono adecuado a la escena, con etiquetas de emoción puntuales donde el texto lo requiera.
+- **Doblaje y localización**: al cubrir 8 idiomas y permitir clonación zero-shot, se puede generar una pista de voz en español, alemán o polaco manteniendo la identidad vocal del actor original a partir de unos segundos de referencia.
+- **Asistentes de voz y atención al cliente**: el streaming por bloques de 0,74 s permite iniciar la reproducción antes de terminar la síntesis, reduciendo la latencia percibida en respuestas conversacionales.
+- **Videojuegos y personajes interactivos**: las 24 etiquetas inline permiten dirigir emociones y eventos vocales (suspiros, risas, gritos) en el punto exacto del guion, lo que encaja con diálogos ramificados y regeneración dinámica.
+- **Accesibilidad y lectura de pantalla**: la inferencia automática de emoción a partir del texto permite una lectura menos monótona de artículos y documentos sin necesidad de etiquetado manual.
+- **Generación de contenido para pódcast y redes**: un único modelo de 0,75B puede producir voces expresivas en varios idiomas desde una GPU de consumo, útil para prototipado rápido de episodios o locuciones.
+- **Investigación en TTS expresivo**: al ser una preview con arquitectura documentada (block diffusion + MTP axial) y puntos de control intermedios publicados, sirve como base para experimentos de decodificación paralela y control de emoción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el control por etiquetas y la similitud de voz siguen mejorando en este preview release, y que se prepara un report tecnico comparando las arquitecturas OGG, ROGG y POGG.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible explicitamente; con ~0,81B de parametros en fp16, el modelo ocupa en torno a 1,6-2 GB de pesos, mas el codec y la KV cache, por lo que una GPU con 6-8 GB de VRAM deberia ser suficiente (estimacion, no dato oficial).
-- GPU recomendadas: no disponible; el autor indica un factor de tiempo real de ~0,17 "en una GPU" sin especificar modelo.
-- Consumer GPU: dada la necesidad de ~2 GB de VRAM para pesos fp16, deberia funcionar en GPUs consumer modernas (RTX 3060, RTX 4060 o superiores); dato no confirmado oficialmente.
-- Despliegue: requiere el codigo del repositorio de GitHub, los pesos de OmniVoice (k2-fsa/OmniVoice) y el codec Fish Audio; no se mencionan soportes para vLLM, llama.cpp, Ollama o TGI. Existe un playground en Hugging Face Spaces para probarlo sin instalacion.
-- Latencia y throughput: ~0,17 de factor de tiempo real (una GPU), con bloques de 0,74 s emitidos en streaming; el resto de metricas no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con ~0,75B parámetros en safetensors, los pesos en fp32 rondan 3 GB y en fp16/bf16 unos 1,5 GB, a lo que hay que sumar el códec y las cachés KV (estimación propia, no confirmada por el autor).
+- GPU recomendadas: no disponible; por tamaño, cabría en GPU de consumo con suficiente VRAM, pero el autor no publica requisitos oficiales.
+- Cabe en GPU de consumo: probablemente sí (modelo de 0,75B), aunque no se confirma en la información disponible.
+- Opciones de despliegue: el uso requiere el código de GitHub del proyecto, los pesos de OmniVoice (`k2-fsa/OmniVoice`) y el códec de Fish Audio; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible; el diseño por bloques de 0,74 s con 6 iteraciones de desenmascaramiento y 9 pasos MTP por bloque está orientado a streaming, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Idiomas | Clonación zero-shot | Licencia | Contexto/streaming |
 |---|---|---|---|---|---|
-| OGG TTS (FashionFlora) | ~0,81B | Block diffusion + codec Fish Audio 44,1 kHz | 8 | fish-audio-community-license | Preview (checkpoint 40k/400k), streaming, tags de emocion, multi-hablante |
-| Fish Speech (Fish Audio) | No disponible | TTS con codec propio Fish Audio | Multilingue | Licencia comunitaria Fish Audio | Familia de la que procede el codec usado por OGG TTS |
-| CosyVoice 2 (Alibaba) | No disponible | TTS zero-shot streaming | Multilingue (incluye chino) | Apache-2.0 / otros | Streaming por chunks, clonacion zero-shot |
-| XTTS v2 (Coqui) | ~0,75B | TTS zero-shot autoregresivo | 17 | Coqui Public Model License (no comercial sin acuerdo) | Clonacion zero-shot muy extendida, sin block diffusion |
+| OGG TTS (FashionFlora) | ~0,75B | 8 | Sí | Fish Audio Community License | Block diffusion, streaming por bloques de 0,74 s |
+| OmniVoice (k2-fsa) | no disponible | no disponible | no disponible | no disponible | Modelo base del que se inicializa OGG TTS |
+| Fish Audio (modelos base) | no disponible | no disponible | no disponible | Fish Audio Community License | Códec Drama 3 / S2 reutilizado por OGG TTS |
 
-La comparacion es orientativa: OGG TTS se distingue por su decodificacion por block diffusion (paralela dentro del bloque, streaming entre bloques) y su control fino de expresividad por etiquetas, frente al enfoque autoregresivo de alternativas como XTTS v2 o CosyVoice.
+No se dispone en la información proporcionada de datos de benchmarks ni de especificaciones completas de los modelos comparables, por lo que la comparación cuantitativa de rendimiento no está disponible.
 
 ## Limitaciones y advertencias
 
-- Preview release: es el checkpoint 40k de un preentrenamiento de 400k pasos aun en curso; la calidad, la similitud de voz y el control por etiquetas mejoraran en revisiones posteriores.
-- Control por etiquetas debil en checkpoints tempranos, segun reconoce el propio autor; las etiquetas raras (`[singing]`, `[yawning]`, `[sniffling]`, con 46-95 ejemplos) no son fiables.
-- Riesgo de uso indebido por clonacion de voz: la clonacion zero-shot a partir de pocos segundos de audio plantea riesgos de suplantacion y deepfakes; verificar consentimiento y normativa aplicable (incluido el RGPD en Espana) antes de clonar voces reales.
-- Licencia fish-audio-community-license: no es una licencia estandar permisiva; revisar el texto en el enlace de la licencia antes de cualquier uso comercial.
-- Cuantizacion no documentada y ecosistema de despliegue limitado: requiere codigo propio de GitHub y pesos de OmniVoice, sin soporte aparente para runtimes estandar como llama.cpp u Ollama.
-- Solo 8 idiomas; no hay soporte para chino, japones ni otras lenguas principales.
-- Cero descargas registradas en Hugging Face en el momento de redactar la ficha: falta validacion comunitaria amplia.
+- **Preview release**: es el checkpoint 430k de un entrenamiento que terminó en 440k pasos; el autor advierte que el control de etiquetas es todavía débil en checkpoints tempranos.
+- **Etiquetas raras poco fiables**: `[singing]` (95 ejemplos), `[yawning]` (59) y `[sniffling]` (46) tienen muy pocos datos para un control consistente.
+- **Riesgo de alucinación acústica**: como todo TTS generativo, puede producir prosodia o eventos vocales no solicitados, especialmente cuando infiere emoción sin etiquetas.
+- **Licencia restrictiva**: la Fish Audio Community License no es una licencia open source estándar; es imprescindible revisar sus términos antes de cualquier uso comercial.
+- **Dependencias externas**: requiere código de GitHub, pesos de OmniVoice y el códec de Fish Audio, lo que complica el despliegue reproducible.
+- **Cobertura lingüística limitada a 8 idiomas**: no se documenta soporte para otras lenguas ni calidad por idioma.
+- **Sesgos**: no se documentan evaluaciones de sesgo demográfico, acento o género en la información disponible; la clonación de voz conlleva riesgos de suplantación y requiere consentimiento explícito de la voz de referencia.
+- **Sin benchmarks publicados**: no hay métricas objetivas (MOS, WER, similitud de hablante) que permitan evaluar su calidad frente a alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/FashionFlora/ogg-tts
-- Playground (Hugging Face Spaces): https://huggingface.co/spaces/FashionFlora/ogg-tts
-- Codigo en GitHub: https://github.com/FashionFlora/ogg-tts
+- Hugging Face: https://huggingface.co/FashionFlora/ogg-tts
+- Playground (Space): https://huggingface.co/spaces/FashionFlora/ogg-tts
+- GitHub: https://github.com/FashionFlora/ogg-tts
+- Página del proyecto (muestras y arquitectura): https://fashionflora.github.io/ogg-tts/
 - Licencia: https://huggingface.co/FashionFlora/ogg-tts/blob/main/LICENSE-FISH-AUDIO.md
 - Modelo base: https://huggingface.co/k2-fsa/OmniVoice

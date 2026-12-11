@@ -2,130 +2,123 @@
 
 ## Resumen
 
-qsh-finance-aml-gnn-compact es un modelo compacto de clasificación tabular orientado a la detección de blanqueo de capitales (AML, anti-money laundering) sobre transacciones financieras. Lo desarrolla Daemons-Q como parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, una demostración de orquestación "quantum-safe" que ejecuta el modelo bajo cifrado homomórfico CKKS para las capas lineales y circuitos garbled para las activaciones y el argmax. El modelo combina un canal GNN de paso de mensajes sobre un árbol fijo de 16 aristas vecinas por transacción con un canal MLP sobre 114 características, sumando 34.962 parámetros y 608 ReLU.
+qsh-finance-aml-gnn-compact es un modelo compacto de clasificación tabular para detección de blanqueo de capitales (AML, anti-money laundering) desarrollado por Daemons-Q, publicado en Hugging Face bajo la librería transformers. No es un modelo de lenguaje: es una red neuronal sobre grafos (GNN) de 34.962 parámetros que opera sobre transacciones financieras representadas como árboles fijos de vecindad, con 114 características por transacción y 16 aristas vecinas por transacción. Su relevancia radica en que está diseñado para ejecutarse bajo cifrado homomórfico CKKS (las capas lineales) y circuitos garbled (las 608 ReLU y el argmax), como parte de una demostración de orquestación quantum-safe del proyecto QSMPC-QKD-QHE-AI-Hybrid.
 
-El interés técnico reside en su planteamiento de privacidad: el modelo está diseñado para inferencia sobre datos cifrados, de modo que ni la entidad que ejecuta el cómputo ve las transacciones ni sus vecindades. Se entrena mediante destilación generalizada (Lopez-Paz et al., ICLR 2016) desde el profesor Multi-PNA+EU de IBM, con una mezcla de 0,7 veces la etiqueta real y 0,3 veces la probabilidad del profesor, y pesos de clase para compensar el fuerte desbalanceo del corpus.
+El modelo se entrena mediante destilación generalizada (Lopez-Paz et al., ICLR 2016) a partir de un profesor de gradient boosting y de la arquitectura Multi-PNA+EU de IBM, combinando la etiqueta real (peso 0,7) con la probabilidad del profesor (peso 0,3) sobre las mismas ventanas temporales. Alcanza una precisión de 0,999014 y un AUROC de 0,989631 sobre 1.523.504 transacciones de test, con un F1 de clase minoritaria de 0,658481.
 
-Se evalúa sobre IBM AMLworld HI-Small (5 millones de transacciones) con un protocolo propio: ajuste sobre el 56 % de las transacciones, validación sobre el 14 % y test sobre el último 30 %. Reporta un F1 de clase minoritaria de 0,6587 (mediana entre semillas 0,6460), AUPRC de 0,6676 y AUROC de 0,9896, frente a un baseline publicado de 0,6323 (GFP+XGBoost) y un techo publicado de 0,7581 (Multi-FraudGT).
+La ficha describe un artefacto muy especializado: no genera texto, no soporta tool calling ni agentes, y su interés es fundamentalmente académico y de privacidad. Los datos de rendimiento proceden de la model card del autor y de las referencias que cita (arXiv:2306.11586, arXiv:2604.02899, arXiv:2610.29667, arXiv:2412.00241).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: GNN de paso de mensajes sobre árbol fijo (2 endpoints, 4 slots vecinos por dirección) + MLP de 114 características |
-| Parámetros totales | 34.962 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (clasificación tabular por transacción; vecindad fija de 16 aristas) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo tabular, sin procesamiento de lenguaje) |
-| Licencia | CDLA-Sharing-1.0 |
-| Formato de pesos | weights.json (según la model card) |
+| Arquitectura | GNN de paso de mensajes sobre árbol fijo (2 endpoints y 4 slots vecinos por dirección, mapa compartido por slot sin sesgo, suma por dirección, segunda capa por endpoint) más canal MLP sobre 114 características |
+| Parametros totales | 34.962 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular; vecindad fija de 16 aristas por transacción) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | cdla-sharing-1.0 |
+| Formato de pesos | weights.json (JSON); eval_sample.json con filas de evaluación |
 | Pipeline | tabular-classification |
-| Características de entrada | 114 |
-| ReLU totales | 608 |
-| Slots por dirección | 4 |
-| Ventana de lote | 2.048 transacciones (alcance temporal de 17 minutos) |
+| Libreria | transformers |
+| Numero de caracteristicas | 114 |
+| Numero de ReLU | 608 |
+| Slots por direccion | 4 |
+| Ventana de batch | 2.048 transacciones |
+| Alcance temporal del batch | 17 minutos |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red neuronal gráfica compacta que opera sobre un árbol público y fijo de 16 aristas vecinas por transacción. Cada transacción tiene 2 endpoints y 4 slots vecinos por dirección; en cada slot se aplica un mapa compartido sin sesgo y se suma por dirección, seguido de una segunda capa por endpoint. En paralelo, un canal MLP procesa las mismas 114 características de entrada que usa el profesor de gradient boosting. La salida son dos logits (no blanqueo / blanqueo) con el umbral de operación plegado en el sesgo de la última capa.
+El modelo combina dos canales sobre las mismas 114 características de entrada: un canal GNN que realiza paso de mensajes sobre un árbol público y fijo de 16 aristas vecinas por transacción, y un canal MLP. La GNN usa un mapa compartido por slot sin sesgo y una suma por dirección, con una segunda capa por endpoint. Las operaciones lineales se ejecutan bajo CKKS y las 608 activaciones ReLU junto con el argmax en circuitos garbled, lo que permite inferencia cifrada de extremo a extremo. El umbral de decisión ajustado se pliega en el sesgo de la última capa, de modo que el punto de operación queda en q = 0,5.
 
-El entrenamiento usa IBM AMLworld HI-Small con pesos de clase y destilación generalizada: el objetivo es 0,7 veces la etiqueta más 0,3 veces la probabilidad que el profesor Multi-PNA+EU de IBM asigna a la transacción en las mismas ventanas. El peso de destilación se eligió sobre validación. Las vecindades del profesor incluyen transacciones posteriores de la ventana de entrenamiento, que llegan al estudiante solo a través de sus objetivos de entrenamiento. El escalado de endpoints y la semilla se seleccionaron sobre la ventana de validación. Se reportan cifras para todas las semillas evaluadas.
-
-La inferencia está pensada para ejecutarse bajo cifrado: las capas lineales bajo CKKS y las 608 ReLU más el argmax en circuitos garbled. Esto condiciona el diseño (mapas lineales simples, activaciones contadas) y explica el tamaño reducido del modelo.
+El entrenamiento usa pesos de clase y destilación generalizada: la etiqueta real pesa 0,7 y la probabilidad del profesor (Multi-PNA+EU de IBM, semilla 1, con estadísticas BatchNorm recalculadas sobre la ventana de ajuste) pesa 0,3, con el peso elegido sobre validación. Los vecinos y características ven transacciones hasta el final de su batch de 2.048. El escalado de endpoints y la semilla se eligieron sobre la ventana de validación. Conjuntos: 2.843.872 filas de entrenamiento, 710.969 de validación (801 positivas) y 1.523.504 de test (2.321 positivas).
 
 ## Capacidades
 
-- Clasificación binaria de transacciones financieras como sospechosas o no de blanqueo de capitales.
-- Procesamiento de grafos de vecindad fija: agrega información de hasta 16 transacciones vecinas por transacción objetivo.
-- Combinación de señales relacionales (GNN) y tabulares (MLP sobre 114 características).
-- Inferencia compatible con cifrado homomórfico CKKS y circuitos garbled, orientada a privacidad.
-- Calibración de probabilidades mediante mapa de Platt ajustado sobre validación (parámetros a = -2,1933, b = 0,7765).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un clasificador tabular, no un modelo de lenguaje.
-- No dispone de modo "thinking", visión ni audio.
+- Clasificación binaria de transacciones financieras como sospechosas o no sospechosas de blanqueo de capitales.
+- Clasificación tabular sobre 114 características por transacción, con integración de información de vecindad mediante paso de mensajes en grafo.
+- Inferencia bajo cifrado: capas lineales en CKKS y no linealidades en circuitos garbled, orientada a privacidad de los datos.
+- Calibración de probabilidades mediante mapa de Platt ajustado sobre validación (parámetros a = -2,0734, b = 0,7290).
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo thinking, visión ni audio.
+- Incluye 16 filas reservadas con sus vecindades en weights.json y eval_sample.json para verificación de reproducción.
 
 ## Casos de uso
 
-- Detección de blanqueo en tiempo casi real: con una ventana de lote de 2.048 transacciones y un alcance temporal de 17 minutos, el modelo puede puntuar lotes de transacciones y marcar las sospechosas para revisión, manteniendo el throughput necesario para un flujo de pagos.
-- Despliegue con privacidad reforzada: al ejecutarse bajo CKKS y circuitos garbled, permite que un proveedor externo compute la puntuación sin acceder a los datos de transacción ni a las vecindades, útil en entornos con requisitos regulatorios estrictos.
-- Triaje previo a investigación manual: el modelo ordena transacciones por probabilidad calibrada, de modo que los analistas de cumplimiento revisan primero los casos con mayor riesgo y reducen el volumen de falsos positivos frente a reglas heurísticas.
-- Enriquecimiento de sistemas existentes de gradient boosting: al destilarse desde Multi-PNA+EU, puede sustituir o complementar un pipeline de features gráficas con un modelo 20 veces menor (34.962 parámetros) y compatible con cifrado.
-- Evaluación de riesgo en lotes históricos: la calibración de Platt permite convertir logits en probabilidades con Brier score de 0,000776 y log-loss de 0,003887, adecuadas para informes de riesgo agregado.
-- Prototipado de arquitecturas quantum-safe en finanzas: sirve como componente de referencia en la demo QSMPC-QKD-QHE-AI-Hybrid para validar orquestación de cómputo cifrado extremo a extremo.
-- Investigación en destilación generalizada aplicada a AML: el modelo y sus pesos permiten reproducir el experimento de destilación desde un profesor PNA a un estudiante compacto y cifrable.
+- Detección de blanqueo en producción bancaria: el modelo clasifica transacciones con un umbral de 0,932849 ajustado sobre validación, adecuado para un entorno con fuerte desbalance de clases (tasa base de positivos en test de 2.321/1.523.504).
+- Análisis con privacidad preservada: al ejecutar las capas lineales bajo CKKS y las ReLU bajo circuitos garbled, permite puntuar transacciones sin que el operador vea los datos en claro, útil en entornos regulados o entre instituciones.
+- Triaje previo a revisión manual: con recall de 0,623869 y precisión de 0,697159, sirve para priorizar alertas en un equipo de cumplimiento que revisa manualmente el resto.
+- Investigación en GNN sobre grafos financieros: su tamaño de 34.962 parámetros y su ventana fija de 16 aristas lo hacen reproducible en entornos académicos con recursos limitados.
+- Destilación y comparación de arquitecturas: sirve como referencia compacta frente a Multi-PNA+EU y otros modelos de la literatura AML para estudiar el equilibrio entre coste y F1 de clase minoritaria.
+- Demostración de orquestación quantum-safe: forma parte del proyecto QSMPC-QKD-QHE-AI-Hybrid y se usa para validar pipelines de inferencia cifrada con QKD y cifrado post-cuántico.
+- Evaluación de calibración: el mapa de Platt incluido permite estudiar métricas de calibración (Brier, log-loss, MCB) sobre un modelo con umbral plegado en la última capa.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Accuracy | 0,99903 |
-| AUPRC | 0,667649 |
-| AUPRC baseline | 0,00152346 |
-| AUROC | 0,989573 |
-| F1 clase minoritaria | 0,658661 |
-| F1 minoritaria (mediana entre semillas) | 0,645966 |
-| F1 minoritaria (mínimo entre semillas) | 0,640242 |
-| F1 minoritaria (máximo entre semillas) | 0,658661 |
-| Precisión | 0,709806 |
-| Recall | 0,61439 |
-| Umbral sobre validación | 0,919443 |
-| Filas de test | 1.523.504 (2.321 positivas) |
-| Filas de validación | 710.969 (801 positivas) |
-| Filas de entrenamiento | 2.843.872 |
-| Brier score (crudo → calibrado) | 0,00210277 → 0,00077607 |
-| Log-loss (crudo → calibrado) | 0,01462592 → 0,00388651 |
-| Miscalibración CORP MCB (crudo → calibrado) | 0,00136497 → 0,00003826 |
-| Brier skill frente a la tasa base | 0,4898 |
-| Tiempo de pared | 242,8 s |
+| accuracy | 0,999014 |
+| auprc | 0,668699 |
+| auprc_baseline | 0,00152346 |
+| auroc | 0,989631 |
+| precision | 0,697159 |
+| recall | 0,623869 |
+| minority_class_f1 | 0,658481 |
+| median_of_seeds_minority_f1 | 0,651029 |
+| min_of_seeds_minority_f1 | 0,64177 |
+| max_of_seeds_minority_f1 | 0,658602 |
+| threshold_on_validation | 0,932849 |
+| n_test | 1.523.504 |
+| n_train | 2.843.872 |
+| n_val | 710.969 |
+| wall_clock_s | 262,9 |
+| Brier score (raw a calibrado) | 0,00181364 a 0,00079092 |
+| log-loss (raw a calibrado) | 0,01270609 a 0,00392862 |
+| CORP MCB (raw a calibrado) | 0,00107541 a 0,00005269 |
+| Brier skill frente a tasa base | 0,4800 |
 
-Comparación con referencias publicadas (misma métrica, F1 de clase minoritaria, corpus HI-Small, protocolo distinto):
-
-| Modelo | F1 minoritaria |
-|---|---|
-| Multi-FraudGT (techo publicado) | 0,7581 ± 0,0075 |
-| MEGA-GenAgg | 0,7448 ± 0,0084 |
-| MEGA-PNA | 0,7401 ± 0,0155 |
-| Multi-PNA | 0,6735 ± 0,0289 |
-| qsh-finance-aml-gnn-compact | 0,6587 |
-| GFP+XGBoost (baseline a batir) | 0,6323 ± 0,0017 |
+Referencias publicadas citadas por el autor: Multi-PNA+EU alcanza 0,6816 ± 0,0265 de F1 de clase minoritaria en AML Small HI (Egressy et al., AAAI 2024, arXiv:2306.11586); ExSTraQt reporta 0,7890 ± 0,0023 en HI-Small bajo el split de GFP (arXiv:2604.02899); TCEE-PNA reporta 0,7788 ± 0,0134 (arXiv:2610.29667); Multi-FraudGT reporta 0,7581 ± 0,0075 (MEGA, arXiv:2412.00241). Cada uno usa un protocolo distinto al de este proyecto, por lo que las cifras no son directamente comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa, dado el tamaño de 34.962 parámetros; el cuello de botella es el coste del cómputo cifrado, no la memoria.
-- GPU recomendadas: no disponible; el modelo es lo bastante pequeño para ejecutarse en CPU, aunque la inferencia bajo CKKS y circuitos garbled puede requerir aceleración específica según la implementación del proyecto.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU para inferencia en claro.
-- Opciones de despliegue: al ser un modelo de 34.962 parámetros con pesos en weights.json, puede cargarse con código propio; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje).
-- Latencia y throughput: no disponible; el tiempo de pared de 242,8 s corresponde al entrenamiento/evaluación reportado, no a inferencia.
+- VRAM estimada para inferencia: mínima, dado que el modelo tiene 34.962 parámetros (del orden de decenas de KB en precisión completa). No requiere GPU dedicada para la inferencia en claro.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100 para el modelo en sí. El coste real lo impone el runtime criptográfico (CKKS y circuitos garbled), no la red.
+- Cabe en cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: al ser un artefacto JSON con pesos y muestras de evaluación, se integra mediante código propio del proyecto QSMPC-QKD-QHE-AI-Hybrid; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo tabular de este tipo).
+- Latencia y throughput: wall_clock_s de 262,9 segundos para el entrenamiento reportado; no se publican cifras de latencia de inferencia en claro ni cifrada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / vecindad | F1 minoritaria (HI-Small) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / vecindad | F1 clase minoritaria | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qsh-finance-aml-gnn-compact | 34.962 | 16 aristas vecinas fijas | 0,6587 | CDLA-Sharing-1.0 | Hugging Face |
-| Multi-PNA | no disponible | vecindades PNA | 0,6735 ± 0,0289 | no disponible | referencia en paper |
-| MEGA-PNA | no disponible | multígrafo con atributos de arista | 0,7401 ± 0,0155 | no disponible | referencia en paper |
-| MEGA-GenAgg | no disponible | multígrafo con atributos de arista | 0,7448 ± 0,0084 | no disponible | referencia en paper |
-| Multi-FraudGT | no disponible | multígrafo | 0,7581 ± 0,0075 | no disponible | referencia en paper |
-| GFP+XGBoost | no disponible | features gráficas + boosting | 0,6323 ± 0,0017 | no disponible | referencia NeurIPS 2023 D&B |
+| qsh-finance-aml-gnn-compact | 34.962 | 16 aristas por transaccion | 0,658481 | cdla-sharing-1.0 | Hugging Face |
+| Multi-PNA+EU (IBM) | no disponible | muestra del grafo completo de test | 0,6816 ± 0,0265 | no disponible | codigo de IBM |
+| ExSTraQt | no disponible | grafo cuasi-temporal, features offline | 0,7890 ± 0,0023 | no disponible | preprint |
+| TCEE-PNA | no disponible | grafo con embeddings Chronos-2 congelados | 0,7788 ± 0,0134 | no disponible | arXiv:2610.29667 |
+| Multi-FraudGT (MEGA) | no disponible | grafo completo | 0,7581 ± 0,0075 | no disponible | arXiv:2412.00241 |
+
+Las cifras de los modelos comparados corresponden a protocolos y splits distintos al de este proyecto, según advierte el propio autor, por lo que la comparación es orientativa y no homogénea.
 
 ## Limitaciones y advertencias
 
-- El protocolo de evaluación difiere del de los baselines: el modelo se testea sobre el último 30 % de transacciones (ajuste 56 %, validación 14 %) con features gráficas propias, mientras que el baseline de 0,6323 usa un split 60/20/20 y actualiza las features sobre la ventana de test. Las cifras no son directamente comparables.
-- La clase positiva es extremadamente rara (2.321 de 1.523.504 en test); la accuracy de 0,99903 es engañosa y debe leerse junto con AUPRC y F1 minoritaria.
-- El F1 minoritaria (0,6587) queda por debajo del techo publicado (0,7581) y de MEGA-PNA (0,7401); el modelo no supera al estado del arte, solo al baseline XGBoost.
-- El umbral de operación (0,919443) está plegado en el sesgo de la última capa; la probabilidad cruda no es una probabilidad de riesgo hasta aplicar el mapa de Platt.
-- El modelo se destila desde Multi-PNA+EU, cuyas vecindades incluyen transacciones posteriores de la ventana de entrenamiento; existe riesgo de fuga de información a través de los objetivos de entrenamiento.
-- La licencia CDLA-Sharing-1.0 impone condiciones de compartición de datos derivados; debe revisarse antes de uso comercial.
-- No hay información sobre sesgos demográficos o geográficos; al entrenarse sobre datos sintéticos de IBM AMLworld, el rendimiento en datos reales de producción no está validado.
-- El modelo no procesa lenguaje natural ni texto libre; su entrada es exclusivamente tabular y relacional.
-- No se documentan tipos de cuantización ni formatos alternativos de pesos (GGUF, safetensors); solo weights.json.
-- El repositorio tiene 0 descargas y 0 likes, y no hay evidencia de mantenimiento o soporte por parte del autor.
+- El modelo no es un modelo de lenguaje: no genera texto, no responde preguntas y no admite instrucciones en lenguaje natural.
+- La ventana de vecindad está limitada a 16 aristas por transacción, frente a los modelos que leen el grafo completo de test; esto puede infraestimar relaciones de largo alcance.
+- Los vecinos y características solo ven transacciones hasta el final de su batch de 2.048 (17 minutos), lo que introduce un sesgo temporal acotado.
+- El umbral de operación (0,932849) está plegado en el sesgo de la última capa; la probabilidad mostrada por el modelo no es una probabilidad de riesgo calibrada, sino un sigmoide sin calibrar frente al umbral.
+- El mapa de calibración de Platt se ajusta sobre validación y se puntúa sobre test; su uso como probabilidad de riesgo requiere aplicar la transformación documentada.
+- Riesgo de alucinación no aplicable en el sentido habitual, pero sí de falsos positivos y falsos negativos: precisión de 0,697 y recall de 0,624 implican un volumen relevante de errores en producción.
+- La licencia cdla-sharing-1.0 impone condiciones de compartición de datos; conviene revisar los términos antes de un uso comercial.
+- El modelo está entrenado sobre ventanas concretas y un profesor específico (Multi-PNA+EU, semilla 1); su generalización a otros conjuntos o jurisdicciones no está documentada.
+- No se documentan sesgos demográficos ni geográficos, pero al operar sobre datos financieros reales puede heredar sesgos del conjunto de entrenamiento.
+- No se publican resultados de benchmarks en la información disponible más allá de las métricas de la model card y las referencias citadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Daemons-Q/qsh-finance-aml-gnn-compact
-- Repositorio del proyecto QSMPC-QKD-QHE-AI-Hybrid: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
-- Dataset IBM Transactions for Anti Money Laundering (AML): https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml
-- Paper de referencia del dataset (Altman et al., NeurIPS 2023 D&B): arXiv:2412.00241
-- Paper MEGA (Bilgi y Atasu, TMLR 2026): arXiv:2412.00241v3
-- Destilación generalizada (Lopez-Paz et al., ICLR 2016): no disponible enlace directo en la información proporcionada
+- Hugging Face: https://huggingface.co/Daemons-Q/qsh-finance-aml-gnn-compact
+- Repositorio del proyecto: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
+- Paper Multi-PNA+EU (Egressy et al., AAAI 2024): https://arxiv.org/abs/2306.11586
+- Paper ExSTraQt: https://arxiv.org/abs/2604.02899
+- Paper TCEE-PNA (Savvidi et al., ICAIF '26): https://arxiv.org/abs/2610.29667
+- Paper MEGA (TMLR 2026): https://arxiv.org/abs/2412.00241
+- Referencias adicionales citadas en los tags: arXiv:2507.08835, arXiv:2611.18914

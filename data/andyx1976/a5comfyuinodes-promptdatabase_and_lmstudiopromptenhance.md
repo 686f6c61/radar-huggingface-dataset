@@ -2,75 +2,89 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje, sino un conjunto de dos nodos personalizados para ComfyUI, desarrollados por Andyx1976. El primero, `A5Prompt Database`, permite almacenar y recuperar prompts (o cualquier texto) en un archivo JSON local, organizados en tres categorías. El segundo, `A5LMStudio Prompt Enhancer`, envía un prompt de sistema, un prompt de usuario y opcionalmente una imagen a un servidor LLM local (como LMStudio) que exponga una API compatible con OpenAI, y devuelve el prompt mejorado como una cadena de texto utilizable en cualquier campo de entrada de ComfyUI.
+El repositorio `Andyx1976/A5comfyuinodes-PromptDatabase_and_LMStudioPromptenhance` no contiene un modelo de IA en sentido estricto, sino un paquete de nodos personalizados para ComfyUI publicados por el usuario Andyx1976 (organización A5Projects). El paquete agrupa dos componentes principales: un nodo de base de datos de prompts (`A5Prompt_database`) que almacena textos con nombre en tres categorías y los persiste en un fichero JSON local, y un nodo de mejora de prompts (`A5lmstudio_prompt_enhancer`) que se conecta a un servidor local compatible con la API de LM Studio para reescribir o ampliar prompts antes de pasarlos a un pipeline de generación.
 
-La relevancia de este proyecto radica en que integra modelos de lenguaje locales en flujos de generación de imágenes, evitando depender de servicios en la nube y manteniendo el control sobre los datos. Incluye características como selección de modelo mediante desplegable, modos de bypass inteligente, descarga de modelos de ComfyUI de VRAM durante la ejecución del LLM, y soporte para modelos de visión. Está pensado para usuarios de ComfyUI que quieran automatizar la mejora de prompts sin salir de su entorno de trabajo.
+La relevancia del proyecto es práctica para flujos de trabajo de generación de imágenes: permite reutilizar prompts entre workflows y automatizar la mejora de los mismos mediante un LLM servido en local, sin depender de servicios en la nube. No obstante, el propio autor indica en la model card que el paquete está ahora integrado por completo en ComfyUI Manager y que ya no se actualizará en Hugging Face, remitiendo al repositorio de GitHub como fuente canónica.
+
+El repositorio pesa 0,0 GB y no incluye pesos de modelo, tokenizadores ni artefactos de inferencia. Por tanto, no procede evaluarlo como modelo de lenguaje: las secciones siguientes describen el software y, cuando un dato de modelo no existe, se indica explícitamente como "no disponible" o "no aplica".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (no es un modelo, es codigo de nodos para ComfyUI) |
+| Arquitectura | No aplica (paquete de nodos personalizados para ComfyUI; no es un modelo neuronal) |
 | Parametros totales | No aplica |
 | Parametros activos | No aplica |
-| Longitud de contexto | No aplica (depende del LLM externo) |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | No disponible (depende del LLM externo) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No aplica (codigo fuente Python y archivos de configuracion JSON) |
+| Longitud de contexto | No aplica (depende del LLM externo conectado vía LM Studio u otro servidor local) |
+| Tipos de cuantizacion | No aplica (la cuantización la determina el modelo servido por LM Studio) |
+| Idiomas soportados | No disponible (la interfaz y documentación están en inglés; los prompts admiten cualquier idioma) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No aplica (el repositorio contiene código de nodos, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado, sino de una implementacion de nodos personalizados para ComfyUI escritos en Python. El nodo `A5Prompt Database` gestiona un archivo JSON (`a5prompt_database.json`) en la carpeta local del nodo, donde almacena prompts con nombres y en tres categorias independientes. El nodo `A5LMStudio Prompt Enhancer` se comunica con un servidor LLM local a traves de una API compatible con OpenAI (por ejemplo, LMStudio), enviando peticiones HTTP con el prompt de sistema, el prompt de usuario y opcionalmente una imagen. No hay entrenamiento ni ajuste de pesos; la logica se basa en la orquestacion de llamadas a la API y en la gestion de estados (modos "Always run LLM", "Use last prompt" y "Bypass if unchanged").
+No hay arquitectura de red neuronal ni proceso de entrenamiento asociado a este repositorio. Se trata de código Python que define nodos para el grafo de ComfyUI: el nodo `A5Prompt_database` gestiona almacenamiento local en JSON con tres categorías de prompts y salida del prompt seleccionado al ejecutar el grafo; el nodo `A5lmstudio_prompt_enhancer` realiza peticiones HTTP a un servidor local (LM Studio u otros compatibles) para reescribir el prompt, con modos de carga y descarga inteligente del modelo en el servidor, modos de bypass automático, selector de modelo desde menú desplegable, botón de expulsión del LLM como parada de emergencia y ventana emergente de edición con historial de hasta 20 prompts por sesión y workflow.
 
-Entre las innovaciones tecnicas destacan: la deteccion de modelos con capacidad de vision mediante un algoritmo heuristico, la posibilidad de descargar modelos de ComfyUI de la VRAM antes de ejecutar el LLM para evitar agotamiento de memoria, y un editor emergente para revisar y editar los prompts mejorados, con almacenamiento de los ultimos cinco por flujo y sesion.
+Entre las innovaciones técnicas del paquete destacan la gestión del ciclo de vida del modelo en el servidor (carga y descarga bajo demanda, con requisito de autenticación por token en LM Studio), el almacenamiento persistente de prompts compartido entre todos los workflows de una instalación de ComfyUI, y la ordenación administrativa de la base de datos con menú desplegable y botones de uso reciente. El autor documenta problemas de compatibilidad con los nodos 2.0 de ComfyUI en Firefox y recomienda el modo de nodos clásico en ese navegador.
 
 ## Capacidades
 
-- Gestion de una base de datos local de prompts (o textos arbitrarios) con nombres y categorias, accesible desde cualquier flujo de ComfyUI.
-- Mejora de prompts mediante un LLM local (LMStudio u otro servidor OpenAI-compatible) usando un prompt de sistema y un prompt de usuario.
-- Envio opcional de imagenes al LLM para mejorar prompts basandose en contenido visual (requiere un modelo de vision cargado en el servidor).
-- Seleccion de modelo desde un desplegable que lista los modelos disponibles en el servidor, sin necesidad de copiar identificadores manualmente.
-- Modos de ejecucion flexibles: siempre ejecutar el LLM, reutilizar el ultimo prompt mejorado (con edicion manual posible), o omitir la ejecucion si la entrada no ha cambiado.
-- Descarga automatica de modelos de ComfyUI de la VRAM cuando se ejecuta el LLM, para evitar conflictos de memoria.
-- Almacenamiento de hasta cinco prompts mejorados recientes por flujo y sesion, con editor emergente para modificarlos.
-- Soporte para autenticacion mediante token API (opcional) para funciones de carga/descarga de modelos en LMStudio.
+- Almacenamiento de prompts o textos arbitrarios con nombre en tres categorías independientes, persistidos en JSON dentro de la carpeta del nodo.
+- Salida del prompt seleccionado como entrada de otros nodos del grafo de ComfyUI.
+- Mejora de prompts mediante un LLM servido en local (LM Studio y servidores compatibles con su API).
+- Carga y descarga automática del modelo en el servidor, con selector de modelo desde menú desplegable.
+- Modos de bypass automático y ejecución forzada del LLM ("Always run LLM").
+- Ventana emergente de edición del prompt mejorado con historial de hasta 20 entradas por workflow y sesión, que funciona también como deshacer.
+- Botón de expulsión del LLM como parada de emergencia durante la ejecución.
+- Integración con ComfyUI Manager para instalación automática.
+- No incluye capacidades de visión, audio, tool calling ni razonamiento multi-paso propias; dependen del LLM externo conectado.
 
 ## Casos de uso
 
-- Optimizacion de prompts para generacion de imagenes en ComfyUI: el nodo mejora automaticamente un prompt basico usando un LLM local, enriqueciendo descripciones y detalles antes de pasarlo al modelo de difusion.
-- Automatizacion de flujos de trabajo con variaciones de estilo: al cambiar la imagen de entrada o el prompt, el nodo regenera la mejora solo cuando es necesario, ahorrando tiempo y recursos.
-- Gestion centralizada de prompts reutilizables: el nodo de base de datos permite guardar prompts favoritos o plantillas en tres categorias, disponibles en todos los flujos de la instalacion de ComfyUI.
-- Integracion de LLMs de vision en pipelines de edicion: enviar una imagen generada o cargada al LLM para obtener sugerencias de mejora del prompt basadas en el contenido visual.
-- Uso como base de datos generica de texto: almacenar cualquier tipo de texto (notas, configuraciones, fragmentos) con nombres y categorias, accesible desde ComfyUI.
-- Pruebas de diferentes LLMs locales: el desplegable de modelos permite cambiar rapidamente entre modelos cargados en LMStudio para comparar la calidad de las mejoras de prompts sin reiniciar el servidor.
+- Reutilización de prompts en producción de imágenes: el nodo de base de datos permite guardar bibliotecas de prompts por categoría y reutilizarlas en cualquier workflow de la instalación, lo que reduce la duplicación y los errores de copia en pipelines con muchos grafos.
+- Mejora automática de prompts en local: el nodo enhancer envía el prompt del usuario a un LLM servido en LM Studio para ampliarlo con detalles de estilo, iluminación o composición antes de pasarlo al modelo de difusión, sin enviar datos a servicios externos.
+- Automatización por lotes con variaciones de prompt: combinando ambos nodos se pueden generar variantes de un prompt base y procesarlas en serie dentro de un mismo workflow, útil para exploración de estilos.
+- Entornos con requisitos de privacidad: al usar un servidor local (localhost), el texto de los prompts no sale de la máquina, lo que encaja en estudios o equipos con políticas estrictas de confidencialidad.
+- Prototipado rápido de interfaces de prompting: la ventana emergente con historial de 20 entradas facilita iterar sobre el texto mejorado sin perder versiones anteriores, útil en sesiones de diseño de prompts.
+- Estandarización de bibliotecas de prompts en equipos: el almacenamiento JSON compartido en la carpeta del nodo permite versionar y distribuir la base de prompts junto con la instalación de ComfyUI, simplificando la incorporación de nuevos miembros.
+- Integración en flujos de generación de imágenes con ComfyUI Manager: al estar integrado en el gestor, se puede desplegar en instalaciones nuevas con ajustes de seguridad por defecto, lo que reduce el tiempo de puesta en marcha.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El rendimiento depende enteramente del LLM local utilizado y del hardware donde se ejecute el servidor. Los nodos en si no introducen latencia significativa mas alla de la llamada HTTP a la API local.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Los nodos no requieren GPU propia; solo necesitan una instalacion funcional de ComfyUI y Python.
-- Para usar el nodo de mejora de prompts, se necesita un servidor LLM local (por ejemplo, LMStudio) con un modelo cargado. Los requisitos de VRAM y GPU dependen del modelo LLM elegido.
-- Si se utiliza la funcion de descarga de modelos de ComfyUI de VRAM, se recomienda una GPU con suficiente memoria para el modelo de difusion y el LLM (o gestionar la memoria de forma secuencial).
-- Opciones de despliegue: los nodos se instalan copiando las carpetas en `custom_nodes` de ComfyUI. No requieren herramientas adicionales.
-- Latencia: la latencia de la mejora de prompts es la de la llamada al LLM local, tipicamente de unos pocos segundos a decenas de segundos segun el modelo y hardware.
+- VRAM: no aplica al paquete de nodos; el consumo depende del LLM que se sirva en LM Studio (por ejemplo, un modelo de 7B en cuantización Q4 requiere del orden de 4-6 GB de VRAM, pero este dato no está confirmado en la información proporcionada).
+- GPU recomendadas: no disponibles para los nodos; para el LLM subyacente, cualquier GPU compatible con LM Studio (RTX 3060 en adelante, A100/H100 para modelos grandes) según el tamaño del modelo elegido.
+- GPU de consumo: los nodos en sí no requieren GPU; el LLM conectado puede ejecutarse en GPU de consumo si su tamaño y cuantización lo permiten.
+- Despliegue: ComfyUI con ComfyUI Manager (instalación recomendada) o clonación manual del repositorio de GitHub en `comfyui/custom_nodes`; servidor LM Studio en localhost con autenticación por token para las funciones de carga/descarga y expulsión del modelo.
+- Latencia y throughput: no disponibles; dependen del LLM y del hardware del servidor local.
 
 ## Comparativa con modelos similares
 
-No existen modelos comparables en el sentido tradicional, ya que no es un modelo de IA. Como nodos de ComfyUI, se pueden comparar con otros nodos de mejora de prompts existentes en la comunidad, aunque no se dispone de datos concretos de alternativas. La principal diferencia es que este repositorio combina base de datos de prompts y mejora via LLM local en un solo paquete, con soporte para vision y gestion de VRAM.
+| Proyecto | Tipo | Almacenamiento de prompts | Mejora con LLM local | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| A5comfyuinodes (este repo) | Nodos ComfyUI | Sí, JSON local con 3 categorías | Sí, vía LM Studio | Apache 2.0 | Hugging Face y GitHub (canónico) |
+| ComfyUI-Manager | Gestor de nodos | No | No | No disponible | GitHub |
+| Nodos de prompt nativos de ComfyUI | Nodos integrados | Limitado (texto en el grafo) | No | No disponible | Incluido en ComfyUI |
+
+La comparación con modelos de lenguaje no procede porque este repositorio no contiene pesos. Frente a alternativas de la misma categoría (utilidades de prompting para ComfyUI), destaca por combinar base de datos persistente y mejora con LLM local en un mismo paquete, aunque su desarrollo se ha trasladado a GitHub.
 
 ## Limitaciones y advertencias
 
-- Los prompts y textos guardados en el nodo de base de datos se almacenan en texto plano en un archivo JSON local, sin cifrado. No deben usarse para informacion sensible.
-- El token API del servidor LMStudio, si se configura, tambien se guarda en texto plano en el archivo JSON, lo que supone un riesgo de seguridad si el sistema es compartido.
-- La funcion de carga/descarga de modelos de LMStudio requiere que la autenticacion por token este habilitada en el servidor; de lo contrario, solo se puede usar el modelo cargado por defecto.
-- El nodo de mejora de prompts depende de la disponibilidad y correcta configuracion del servidor LLM local. Si el servidor no esta activo o la API no es compatible, el nodo fallara.
-- Los modos de bypass y reutilizacion de prompts pueden comportarse de forma inesperada si se editan manualmente los prompts mejorados, ya que las ediciones manuales se ignoran en la comprobacion de cambios.
-- No hay garantias de soporte a largo plazo ni mantenimiento activo, ya que el proyecto no esta en GitHub ni en el gestor de ComfyUI Manager.
+- El repositorio de Hugging Face ya no se actualiza; el autor remite a GitHub como fuente canónica, por lo que la versión de HF puede quedar desfasada.
+- No contiene pesos de modelo: cualquier evaluación de calidad de generación corresponde al LLM externo conectado, no a este paquete.
+- Las funciones de carga/descarga y expulsión del LLM requieren que LM Studio esté en modo de autenticación por token; es un requisito de LM Studio, no del nodo.
+- Problemas conocidos de compatibilidad con los nodos 2.0 de ComfyUI en Firefox; el autor recomienda el modo clásico en ese navegador.
+- El redimensionado de nodos en modo 2.0 puede fallar; la interfaz está optimizada para nodos clásicos.
+- La base de datos de prompts se guarda en JSON dentro de la carpeta del nodo, sin cifrado ni control de acceso; no es adecuada para datos sensibles.
+- Riesgo de dependencia de un servidor local mal configurado: timeouts elevados y botones de emergencia mitigan bloqueos, pero no los eliminan.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte formal.
+- No se han publicado datos de sesgos, alucinación o rendimiento multilingüe porque el paquete no es un modelo generativo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Andyx1976/A5comfyuinodes-PromptDatabase_and_LMStudioPromptenhance
-- No se proporcionan otros enlaces (paper, blog, repo de codigo) en la informacion disponible.
+- Hugging Face: https://huggingface.co/Andyx1976/A5comfyuinodes-PromptDatabase_and_LMStudioPromptenhance
+- GitHub (fuente canónica): https://github.com/A5Projects/ComfyUI-A5Nodes
+- Vídeo de YouTube: https://youtu.be/Hhowg7dzk-0

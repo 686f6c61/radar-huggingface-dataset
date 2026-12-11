@@ -29,7 +29,7 @@
   "trending_score": 0,
   "parameters": 27356728560,
   "parameters_human": "27.36B",
-  "storage_bytes": 16074531621,
+  "storage_bytes": 16087340941,
   "storage_human": "16.1 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3.8-27B",

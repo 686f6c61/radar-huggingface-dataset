@@ -2,88 +2,89 @@
 
 ## Resumen
 
-TOYOM_Spatial_Intelligence_Study es un repositorio publicado en Hugging Face por el usuario JOSEFSUSON bajo la etiqueta de pipeline `reinforcement-learning`. Segun la model card, se presenta como un "framework de leaderboard" para la evaluacion de un supuesto motor denominado TOYOM Spatial AI Engine, orientado a tareas de inteligencia espacial y deteccion de anomalias en series temporales. No se trata de un modelo de lenguaje: no hay pesos, tokenizador ni arquitectura de red neuronal descritos en la informacion disponible.
+TOYOM_Spatial_Intelligence_Study es un artefacto publicado en Hugging Face por el usuario JOSEFSUSON bajo la etiqueta de "framework de leaderboard" para un estudio de inteligencia espacial. No se trata de un modelo de lenguaje ni de un transformer generativo: la model card lo describe como un agente de refuerzo (PPO) entrenado sobre un entorno denominado "Spatial Environment v3", con un total de 1536 pasos de ejecucion y un reward medio declarado de 84,8217. El repositorio tiene un tamano de 0,0 GB, lo que sugiere que no contiene pesos de modelo descargables, sino documentacion y, presumiblemente, un video de replay.
 
-El contenido publicado consiste fundamentalmente en metadatos de evaluacion (un bloque `model-index` con dos metricas) y texto de caracter promocional en la model card. No se documentan parametros, arquitectura, datos de entrenamiento ni proceso de entrenamiento. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 3 de noviembre de 2026 con una diferencia de aproximadamente 25 minutos entre ambos eventos.
+El artefacto se presenta como una "nodo de evaluacion oficial" con enfasis en ciberseguridad de sistemas ciberfisicos, orquestacion en el edge y deteccion de anomalias en series temporales. La model card incluye metadatos de arquitectura de sistema (capas de inteligencia integradas, runtime bare-metal, guardrails de kernel basados en eBPF y LSM) que no corresponden a un modelo de aprendizaje automatico al uso, sino a una descripcion de infraestructura de despliegue.
 
-Por tanto, esta ficha debe interpretarse como una descripcion de un artefacto de evaluacion declarativo, no de un modelo entrenado verificable. La mayor parte de los campos tecnicos habituales (parametros, contexto, cuantizacion, idiomas) no estan disponibles.
+La relevancia actual es limitada desde el punto de vista de evaluacion de modelos: no hay pesos, no hay licencia declarada, no hay idiomas declarados y las metricas no estan verificadas (`verified: false`). Debe tratarse como un registro de experimento o una publicacion de resultados de un entorno simulado, no como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card menciona "TOYOM Spatial AI Engine" sin especificar arquitectura) |
+| Arquitectura | Agente de refuerzo PPO con vectorizacion NumPy (no es un transformer) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (no se listan archivos de pesos en la informacion proporcionada) |
+| Formato de pesos | no disponible (tamano del repo: 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del supuesto motor. La model card no describe capas, tipo de red (transformer, MoE, SSM, hibrida u otra), numero de parametros ni mecanismo de atencion. Las etiquetas del repositorio (`deep-reinforcement-learning`, `reinforcement-learning`, `time-series-anomaly-detection`, `spatial-intelligence`) sugieren un enfoque de aprendizaje por refuerzo aplicado a entornos espaciales y a la deteccion de anomalias en series temporales, pero no se aporta ningun detalle tecnico que permita confirmarlo.
+La model card describe un "PPO Reinforcement Agent with NumPy Vectorization" entrenado durante 1536 timesteps sobre el entorno "Spatial Environment v3". El pipeline de despliegue se describe como una combinacion de "vector layers, planar boundary enforcement y real-time path-correction tracking matrices", terminologia que sugiere un simulador de navegacion o control espacial mas que un corpus de texto. No se especifica el numero de parametros de la politica, la red del critico, la composicion del dataset ni si hubo fases de RLHF o DPO (no aplicables en este contexto).
 
-Tampoco se documentan datos de entrenamiento: no se indica volumen de tokens, composicion del dataset, uso de RLHF, DPO ni ninguna innovacion tecnica (decodificacion especulativa, atencion lineal, etc.). El unico dataset mencionado es "Spatial Environment v3", que aparece como conjunto de evaluacion en el `model-index`, no como corpus de entrenamiento. No hay informacion sobre el proceso de optimizacion ni sobre hiperparametros.
+El apartado de "integridad arquitectonica" menciona defensas de bajo nivel: filtro de paquetes extendido de Berkeley (eBPF), Linux Security Modules, ABI/FFI determinista, aislamiento de inferencia de politica respecto a rutinas de ejecucion y capas defensivas basadas en perfiles "white-hat". Estos elementos describen el entorno de ejecucion del agente, no innovaciones de modelado. No se documenta ninguna tecnica de decodificacion especulativa, atencion lineal ni arquitectura hibrida, porque el artefacto no es un modelo generativo de secuencias.
 
 ## Capacidades
 
-- No se documentan capacidades funcionales verificables del modelo.
-- Las etiquetas sugieren un posible uso en aprendizaje por refuerzo profundo y deteccion de anomalias en series temporales, sin especificacion adicional.
-- La etiqueta `spatial-intelligence` apunta a tareas de razonamiento espacial, pero no se describe ningun modulo, entrada o salida concreto.
-- No se menciona soporte de tool calling ni function calling.
-- No se menciona soporte de agentes ni razonamiento multi-paso.
-- No se menciona capacidad multilingue.
-- No se menciona vision, audio ni modo de razonamiento explicito (thinking mode).
-- No se especifica ningun tipo de interfaz de inferencia (API, `pipeline`, `generate`, etc.).
+- Control de politica mediante aprendizaje por refuerzo (PPO) en un entorno espacial simulado.
+- Deteccion de anomalias en series temporales, segun las etiquetas del repositorio.
+- Orquestacion en el edge y aislamiento determinista de inferencia, segun la model card.
+- Endurecimiento de seguridad ciberfisica descrito a nivel de infraestructura (eBPF, LSM).
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes multi-paso en el sentido de LLM.
+- No se documentan capacidades multilingues.
+- No se documenta modo thinking, vision ni audio.
 
 ## Casos de uso
 
-Dado que no se documentan pesos ni una interfaz de inferencia, los casos de uso solo pueden plantearse de forma hipotetica a partir de las etiquetas del repositorio. Se indican a continuacion como escenarios plausibles, no como aplicaciones soportadas de forma verificable.
-
-- Deteccion de anomalias en series temporales: el modelo podria emplearse para identificar patrones anomalos en datos secuenciales (sensores, metricas de infraestructura, telemetria), aprovechando la etiqueta `time-series-anomaly-detection`. No obstante, no se especifica el formato de entrada ni el procedimiento de inferencia.
-- Investigacion en aprendizaje por refuerzo: el repositorio podria servir como referencia para reproducir la evaluacion declarada en "Spatial Environment v3", aunque no se publican entornos, recompensas ni politicas.
-- Navegacion y razonamiento espacial simulado: la etiqueta `spatial-intelligence` sugiere aplicaciones en entornos simulados de agentes que deben desplazarse o manipular objetos, sin que se detalle el entorno.
-- Evaluacion comparativa de agentes RL: el artefacto se presenta como un "leaderboard framework", por lo que podria usarse como plantilla de metadatos para registrar resultados de evaluacion de otros agentes.
-- Prototipado de metricas de estabilidad: la metrica "Precision Stability Ratio" (99,71 %) podria inspirar metricas de estabilidad en sistemas de deteccion, aunque no se define su formula.
-- Docencia y divulgacion: el repositorio puede utilizarse como ejemplo de como estructurar un `model-index` en una model card de Hugging Face, no como modelo funcional.
+- Simulacion de navegacion espacial: el agente PPO podria emplearse para aprender politicas de movimiento en entornos 2D/3D discretos, usando el reward medio de 84,8217 como referencia de convergencia en el entorno v3.
+- Deteccion de anomalias en telemetria industrial: las etiquetas de time-series-anomaly-detection sugieren su uso para monitorizar sensores y detectar desviaciones, aunque no se aportan detalles del pipeline de inferencia.
+- Investigacion en seguridad ciberfisica: la model card describe defensas contra inyeccion de vectores y manipulacion de estado, utiles como base para estudiar robustez de agentes en entornos adversarios.
+- Orquestacion en dispositivos edge: el enfasis en runtime bare-metal y aislamiento determinista lo orienta a despliegues con latencia acotada, aunque no se publican mediciones de latencia.
+- Reproduccion de experimentos de RL: los 1536 timesteps y el reward declarado permiten usar el artefacto como referencia para comparar configuraciones de PPO, siempre que se disponga del entorno original.
+- Docencia y divulgacion: el video `replay.mp4` y los logs de entrenamiento pueden servir como material ilustrativo de un ciclo completo de entrenamiento por refuerzo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` del repositorio. Ninguno de ellos aparece marcado como verificado (`verified: false`).
+Datos declarados por el autor en el model-index (no verificados):
 
-| Tarea | Dataset | Metrica | Valor | Verificado |
-|---|---|---|---|---|
-| Reinforcement Learning | Spatial Environment v3 | Mean Reward (Rank #1 Target) | -150,1437 | No |
-| Reinforcement Learning | Spatial Environment v3 | Precision Stability Ratio | 99,71 % | No |
+| Metrica | Valor | Conjunto | Verificado |
+|---|---|---|---|
+| Mean Reward (Rank #1 Target) | 84,8217 | Spatial Environment v3 | No |
+| Precision Stability Ratio | 99,71 | Spatial Environment v3 | No |
+| Total Timesteps | 1536 | Spatial Environment v3 | No |
 
-No se han publicado otros resultados de benchmarks en la informacion disponible. No se aportan comparaciones con lineas base ni desviaciones estandar, y el valor de recompensa media es negativo, lo que impide interpretarlo como un rendimiento positivo sin conocer la escala y el rango de recompensas del entorno.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el artefacto no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se publican pesos ni tamano del modelo).
-- GPU recomendadas: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio no contiene pesos (0,0 GB).
+- GPU recomendadas: no disponible; no se documenta requisito de acelerador.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se documenta ningun formato de pesos compatible con estos motores.
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue: la model card menciona runtime bare-metal agnostico, eBPF y Linux Security Modules, pero no frameworks como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, y el repositorio no publica parametros, contexto ni pesos que permitan una comparacion objetiva con alternativas de aprendizaje por refuerzo o deteccion de anomalias.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (agentes PPO sobre entornos espaciales) con parametros, contexto o licencia documentados.
 
 ## Limitaciones y advertencias
 
-- Ausencia de pesos y de arquitectura documentada: no es posible ejecutar el modelo ni reproducir los resultados declarados.
-- Metricas no verificadas: ambas entradas del `model-index` tienen `verified: false`; los valores (-150,1437 de recompensa media y 99,71 % de estabilidad de precision) no cuentan con respaldo independiente.
-- Model card de caracter promocional: expresiones como "EXCELLENT SCORE PROFILE CONFIRMED", "Top #1 Position" y "complies with global open-source AI registry verification standards" no constituyen evidencia tecnica y no deben interpretarse como validacion externa.
-- Licencia no disponible: no se especifican condiciones de uso comercial, redistribucion ni modificacion; en ausencia de licencia explicita debe asumirse reserva de derechos por defecto.
-- Idiomas no disponibles: no se puede garantizar soporte de castellano ni de ningun otro idioma.
-- Actividad nula: 0 descargas y 0 likes, con una unica actualizacion pocos minutos despues de la creacion, lo que sugiere un artefacto de prueba o publicacion preliminar.
-- Riesgo de sobreinterpretacion: las etiquetas de Hugging Face no equivalen a capacidades implementadas; conviene tratar el repositorio como metadatos de evaluacion, no como un sistema desplegable.
-- Sin informacion sobre sesgos, alucinacion o robustez: al no existir modelo ejecutable documentado, no es posible evaluar estos riesgos.
+- No hay pesos descargables en el repositorio (0,0 GB), por lo que el artefacto no es ejecutable tal cual.
+- Las metricas del model-index estan marcadas como no verificadas (`verified: false`).
+- La licencia no esta declarada, lo que impide determinar si el uso comercial esta permitido.
+- No se declaran idiomas soportados.
+- El numero de timesteps (1536) es muy bajo para un entrenamiento PPO estable; el reward declarado no puede validarse sin el entorno.
+- La terminologia de la model card mezcla conceptos de RL, seguridad de sistemas y marketing ("Global Record Peak", "Rank #1 Bracket") sin evidencia reproducible.
+- Riesgo de alucinacion: no aplica en el sentido de LLM, pero la documentacion puede inducir a error si se interpreta como un modelo generativo.
+- No se documentan sesgos, pero tampoco se documenta la composicion del dataset de entrenamiento.
+- Para produccion: no recomendable sin acceso al entorno, a los pesos y a una licencia clara.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/JOSEFSUSON/TOYOM_Spatial_Intelligence_Study
-- No se han encontrado en la informacion proporcionada papers, blogs, repositorios de codigo ni demos adicionales asociados al modelo.
+- Hugging Face: https://huggingface.co/JOSEFSUSON/TOYOM_Spatial_Intelligence_Study
+- Video de replay referenciado en la model card: `replay.mp4` (no se proporciona URL directa en la informacion disponible)
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la busqueda web.

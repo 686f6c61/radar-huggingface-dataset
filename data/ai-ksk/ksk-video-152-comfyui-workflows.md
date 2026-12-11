@@ -2,89 +2,99 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-152-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados como material complementario del episodio 152 del canal AI-KSK. El contenido son ficheros JSON que describen grafos de nodos para ComfyUI, la interfaz visual de nodos para pipelines de difusion, y no pesos de un modelo entrenado. El repositorio no contiene ningun checkpoint, no define arquitectura de red neuronal ni incluye tokenizer o config de inferencia.
+`AI-KSK/ksk-video-152-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados como complemento del episodio 152 del canal AI-KSK. El paquete contiene 22 ficheros JSON que implementan dos pipelines de generacion de video: uno para generar storyboards de 2511 imagenes y otro para encadenar segmentos de video Wan2.2 con primer y ultimo fotograma compartidos, junto con utilidades de fusion de segmentos y manifiestos multilingues (japones, coreano, portugues y espanol).
 
-El material cubre dos pipelines diferenciados: por un lado, un workflow de generacion de storyboards ("Edit2511分镜生成") y un workflow de generacion de video con Wan2.2 usando tres imagenes como fotogramas de inicio y fin para crear bucles sin costura ("Wan2.2三图首尾帧无缝循环"). Por otro lado, incluye un conjunto de workflows auxiliares para fusionar segmentos de video y para gestionar manifiestos de segmentos, traducciones y colas de sintesis de voz (TTS) en japones, coreano, portugues y espanol.
+El repositorio no incluye pesos de ningun modelo: los JSON son exportaciones de grafos de ComfyUI que referencian modelos (Wan2.2, LTXVideo 2.0, modelos TTS y de traduccion) que deben existir previamente en el entorno del usuario. Por tanto, no tiene parametros, contexto, licencia de modelo ni capacidades de inferencia propias; su valor es como material didactico y plantilla reproducible para pipelines de generacion de video por segmentos con continuidad visual.
 
-Su relevancia es practica y educativa: sirve como referencia reproducible para quien quiera montar en ComfyUI un pipeline de video con Wan2.2 o un sistema de segmentacion, traduccion y doblaje multi-idioma. No obstante, el repositorio tiene 0 GB de tamano, 0 descargas y 0 likes, y su model card advierte explicitamente de que son "tutorial workflows, not packaged products" y que referencian modelos que deben existir previamente en el entorno del usuario.
+Es relevante ahora porque documenta una tecnica concreta de continuidad entre clips (solapamiento de un unico fotograma entre segmentos adyacentes) y porque incluye variantes de los scripts de fusion y de los manifiestos de segmentos para cuatro idiomas, lo que facilita adaptar el pipeline a produccion de video narrado multilingue. El tamano del repositorio es de 0,0 GB, sin descargas ni likes registrados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; son workflows JSON de ComfyUI) |
+| Arquitectura | no disponible (repositorio de workflows ComfyUI en JSON, no un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (los workflows auxiliares cubren japones, coreano, portugues y espanol) |
+| Idiomas soportados | japones, coreano, portugues y espanol en los manifiestos y scripts de fusion; el resto de workflows sin idioma declarado |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene ficheros `.json` de workflow, no pesos) |
+| Formato de pesos | no aplica; los ficheros son JSON de grafos ComfyUI (`.json`) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no contiene un modelo entrenado ni define una arquitectura de red. Se compone de exports de grafos de ComfyUI en formato JSON, que describen la topologia de nodos, las conexiones entre ellos y los parametros de cada nodo. Los modelos a los que hacen referencia estos grafos (Wan2.2, Edit2511 y los modelos de TTS y traduccion implicados) no se distribuyen en este repositorio y deben estar instalados en el entorno local del usuario.
+No hay arquitectura de red neuronal ni proceso de entrenamiento asociado a este repositorio. Se trata de un conjunto de 22 ficheros JSON exportados desde ComfyUI que describen grafos de nodos. Los dos flujos principales son `2511分镜.json`, orientado a la generacion de un numero impar de imagenes de storyboard, y `Wan2.2 3图首尾帧循环.json`, que construye un bucle de segmentos Wan2.2 donde cada segmento comparte su fotograma final con el inicial del siguiente. El resto de ficheros son utilidades: `merge_segments*.json` para unir segmentos (con variantes por idioma), `segment_manifest_*.json` para describir los cortes, `source_segments_from_srt.json` y `source_segments_from_translation_source_text.json` para derivar segmentos desde subtitulos o texto traducido, y `tts_pending_*.json` para encolar la sintesis de voz en cada idioma.
 
-El contenido se organiza en tres bloques funcionales. El primero son los workflows de generacion: `2511分镜.json` para storyboards y `Wan2.2 3图首尾帧循环.json` para video con tres imagenes clave (inicio, intermedio y fin) orientado a bucles sin costura. El segundo bloque son los `merge_segments*.json`, que fusionan segmentos de video y existen en variantes para japones, coreano, portugues y espanol. El tercer bloque son los ficheros de datos auxiliares: manifiestos de segmentos (`segment_manifest_*`), segmentos fuente desde SRT o desde texto de traduccion, segmentos traducidos y colas TTS pendientes por idioma. No se documenta ningun proceso de entrenamiento, dataset ni tecnica de alineacion.
+La innovacion tecnica documentada es el procedimiento de continuidad: se prepara un numero impar de imagenes de storyboard en 2511, cada segmento Wan comparte punto final con su vecino, se omite la union en el primer segmento y se recorta el unico fotograma solapado al combinar los segmentos posteriores. Los workflows dependen de modelos externos (Wan2.2, LTXVideo 2.0, TTS y traduccion) que deben estar instalados en el entorno de ComfyUI; el repositorio no los empaqueta.
 
 ## Capacidades
 
-- Orquestacion de generacion de storyboards mediante el workflow `2511分镜.json` en ComfyUI.
-- Generacion de video con Wan2.2 a partir de tres imagenes clave para producir bucles de inicio a fin sin costura.
-- Fusion de segmentos de video mediante los workflows `merge_segments` con variantes de idioma.
-- Gestion de manifiestos de segmentos para pipelines de video largos divididos en fragmentos.
-- Extraccion de segmentos fuente desde subtitulos SRT (`source_segments_from_srt.json`).
-- Extraccion de segmentos fuente desde texto de traduccion (`source_segments_from_translation_source_text.json`).
-- Gestion de colas de sintesis de voz pendientes para japones, coreano, portugues y espanol.
-- Soporte multi-idioma en la capa de segmentacion y doblaje (japones, coreano, portugues, espanol).
-- No incluye capacidades de razonamiento, codigo, matematicas, vision o tool calling propias de un LLM: esas capacidades dependerian de los modelos referenciados, no de este repositorio.
+- Generacion de storyboards de 2511 imagenes mediante el grafo `2511分镜.json`.
+- Generacion de video por segmentos con Wan2.2 usando primer y ultimo fotograma (three-image first/last frame loop).
+- Encadenado de segmentos con continuidad visual mediante solapamiento de un fotograma y recorte posterior.
+- Fusion de segmentos de video con scripts dedicados (`merge_segments.json` y variantes por idioma).
+- Derivacion de segmentos a partir de subtitulos SRT (`source_segments_from_srt.json`).
+- Derivacion de segmentos a partir de texto fuente traducido (`source_segments_from_translation_source_text.json`).
+- Gestion de manifiestos de segmentos en japones, coreano, portugues y espanol.
+- Encolado de sintesis de voz (TTS) por idioma mediante ficheros `tts_pending_*`.
+- No incluye tool calling, agentes, razonamiento multi-paso ni modo thinking: son grafos de generacion multimedia.
 
 ## Casos de uso
 
-- Prototipado de pipelines de video con Wan2.2: cargar `Wan2.2 3图首尾帧循环.json` en ComfyUI para reproducir la configuracion del episodio y experimentar con bucles de tres fotogramas clave.
-- Generacion de storyboards para preproduccion audiovisual: usar `2511分镜.json` como plantilla para generar secuencias de planos antes de rodar o animar.
-- Doblaje automatizado multi-idioma: emplear los manifiestos, los segmentos traducidos y las colas TTS en japones, coreano, portugues o espanol para construir un pipeline de traduccion y sintesis de voz por segmentos.
-- Segmentacion de video largo para procesamiento por lotes: usar `merge_segments` junto con los manifiestos para dividir, procesar y recomponer videos de larga duracion.
-- Extraccion de segmentos desde subtitulos: partir de un SRT existente con `source_segments_from_srt.json` para alinear texto y video antes de traducir o doblar.
-- Material docente y reproduccion de tutoriales: seguir el episodio 152 de AI-KSK (YouTube o Bilibili) con los mismos ficheros para aprender el montaje completo del grafo en ComfyUI.
-- Base para pipelines de localizacion: adaptar los workflows de manifiesto y TTS a nuevos idiomas modificando los JSON de referencia.
+- Produccion de video narrado multilingue: usar `source_segments_from_srt.json` para trocear un guion por subtitulos, generar los clips con el workflow Wan2.2 y encolar la voz con `tts_pending_spanish.json` u homonimos para obtener versiones en cuatro idiomas.
+- Storyboarding rapido para preproduccion: ejecutar `2511分镜.json` para obtener un numero impar de imagenes que sirvan de base a los segmentos de video posteriores.
+- Creacion de clips con continuidad visual: emplear `Wan2.2 3图首尾帧循环.json` cuando se necesita que el ultimo fotograma de un clip sea el primero del siguiente, evitando saltos en la union.
+- Montaje automatizado de secuencias largas: combinar los segmentos con `merge_segments.json` aplicando el recorte del fotograma solapado para obtener un video continuo sin duplicados.
+- Localizacion de contenido audiovisual: reutilizar los manifiestos y scripts de fusion en japones, coreano, portugues y espanol para mantener sincronizados audio y video por idioma.
+- Docencia y formacion en ComfyUI: los JSON sirven como plantilla reproducible para explicar grafos de nodos, dependencias de modelos y tecnicas de continuidad entre clips.
+- Prototipado de pipelines de video generativo: usar los workflows como esqueleto e integrarlos en un entorno ComfyUI propio, sustituyendo los modelos referenciados por los disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable y la model card no incluye metricas de calidad, latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en el repositorio; dependera de los modelos referenciados (Wan2.2, Edit2511, modelos TTS y de traduccion) que el usuario instale en su entorno ComfyUI.
-- GPU recomendadas: no disponible; condicionadas por los modelos subyacentes, no por los workflows.
-- Compatibilidad con GPU de consumo: no disponible por la misma razon; los workflows en si son ficheros JSON y no consumen VRAM.
-- Opciones de despliegue: ComfyUI es el unico entorno contemplado por los ficheros. No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- VRAM estimada: no disponible para el repositorio en si; dependera de los modelos referenciados (Wan2.2, LTXVideo 2.0, TTS y traduccion) que se carguen en ComfyUI.
+- GPU recomendadas: no disponibles; la generacion de video con Wan2.2 suele requerir GPUs de gama alta, pero el repositorio no especifica minimos.
+- Compatibilidad con GPU de consumo: no disponible; depende de los modelos externos y de sus cuantizaciones.
+- Despliegue: ComfyUI es el unico entorno soportado, ya que los ficheros son exportaciones de grafos de nodos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo | Contenido | Licencia | Descargas |
+| Repositorio | Tipo | Contenido | Idiomas | Licencia |
 |---|---|---|---|---|
-| AI-KSK/ksk-video-152-comfyui-workflows | Workflows ComfyUI | 22 ficheros JSON de grafos y datos auxiliares | no disponible | 0 |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| AI-KSK/ksk-video-152-comfyui-workflows | Workflows ComfyUI | 22 JSON (storyboard, Wan2.2, fusion, TTS) | ja, ko, pt, es en manifiestos | no disponible |
+| Sunjian520/ksk-video-152-comfyui-workflows (ModelScope) | Espejo de workflows | Mismo contenido en ModelScope | idem | no disponible |
+| Civitai 2511分镜 | Workflow publicado | Grafo de storyboard | no declarado | no disponible |
+| Civitai Wan2.2 3图首尾帧循环 | Workflow publicado | Grafo de bucle Wan2.2 | no declarado | no disponible |
 
-No se dispone de informacion sobre repositorios equivalentes de workflows de ComfyUI para comparar parametros, contexto o rendimiento, ya que la comparacion entre modelos no aplica a este artefacto.
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con otros repositorios de workflows.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, tokenizer ni configuracion de inferencia; no puede ejecutarse por si mismo.
-- Los workflows referencian modelos que deben existir en el entorno local; sin ellos, los grafos fallaran al ejecutarse.
-- La model card advierte de que son "tutorial workflows, not packaged products": no hay garantia de mantenimiento, versionado ni soporte.
-- El repositorio tiene 0 GB de tamano declarado, 0 descargas y 0 likes; no hay evidencia de uso ni de validacion por parte de la comunidad.
-- La licencia no esta declarada, lo que impide determinar si el uso comercial es posible; hay que contactar con el autor antes de usarlo en produccion.
-- Varios ficheros aparecen duplicados con el mismo nombre (`translated_segments.json` repetido cinco veces en la tabla), lo que puede generar ambiguedad al descargar o referenciar.
-- El autor declara ser una publicacion independiente de AI-KSK, sin afiliacion con los autores de los modelos referenciados ni con RunningHub.
-- No se documentan sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma porque no hay modelo evaluable; esos riesgos recaerian sobre los modelos subyacentes.
+- No es un modelo: no contiene pesos, tokenizador ni configuracion de inferencia; no puede evaluarse con MMLU, HumanEval ni metricas similares.
+- Dependencia de modelos externos: los grafos referencian modelos que deben existir en el entorno de ComfyUI; sin ellos los workflows fallan.
+- Licencia no declarada: no se especifican terminos de uso comercial; conviene contactar con el autor antes de reutilizarlos en produccion.
+- Contenido promocional: la model card incluye enlaces de afiliado (RunningHub y 88API) y aclara que el autor puede recibir una comision; no son parte funcional del repositorio.
+- Ausencia de validacion externa: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso por terceros.
+- Ficheros duplicados: `translated_segments.json` aparece cinco veces en la tabla de workflows, lo que sugiere un listado sin deduplicar y posibles ambiguedades al descargar.
+- Idiomas limitados en los manifiestos: solo japones, coreano, portugues y espanol; no hay variantes para otros idiomas.
+- Sin soporte de agentes, tool calling ni razonamiento: no es adecuado para tareas de texto o codigo.
+- Fechas de creacion y actualizacion (2026) posteriores a la consulta: conviene verificar la vigencia de los enlaces antes de usarlos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-152-comfyui-workflows
-- Video en YouTube: https://youtu.be/EE5IelYpw_Q
-- Video en Bilibili: https://www.bilibili.com/video/BV1Hci4BPERj/
-- RunningHub (post 1): https://www.runninghub.cn/post/2007869415899013122/?inviteCode=rh-v1111
-- RunningHub (post 2): https://www.runninghub.cn/post/2007695996830097409/?inviteCode=rh-v1111
+- Video original en Bilibili: https://www.bilibili.com/video/BV1Hci4BPERj/
+- Video original en YouTube: https://youtu.be/EE5IelYpw_Q
+- Workflow 2511 en RunningHub: https://www.runninghub.ai/post/2072999312155779072?inviteCode=rh-v1111
+- Workflow Wan2.2 3图首尾帧循环 en RunningHub: https://www.runninghub.ai/post/2072999311501467648?inviteCode=rh-v1111
+- Recursos del video (Quark): https://pan.quark.cn/s/20c6f6f8d87b
+- RunningHub post 1: https://www.runninghub.cn/post/2007869415899013122/?inviteCode=rh-v1111
+- RunningHub post 2: https://www.runninghub.cn/post/2007695996830097409/?inviteCode=rh-v1111
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-152-comfyui-workflows
+- Civitai 2511分镜: https://civitai.com/models/3066134
+- Civitai Wan2.2 3图首尾帧循环: https://civitai.com/models/3066135
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

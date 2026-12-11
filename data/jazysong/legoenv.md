@@ -2,97 +2,99 @@
 
 ## Resumen
 
-LegoEnv es una familia de checkpoints de ajuste fino orientados a agentes y uso de herramientas, publicados por JazySong junto al trabajo *LegoEnv: Self-Evolving Agentic Environments via Modular Recombination* (arXiv pendiente de identificador). No se trata de un modelo base nuevo, sino de tres checkpoints de parametros completos derivados de la familia Qwen3.5/3.6/3.8-27B, entrenados sobre entornos agénticos generados de forma automatica mediante recombinacion modular de componentes. El objetivo es mejorar la fiabilidad de los modelos en tareas de tool calling multi-turno y en la resolucion de tareas dentro de entornos con verificador programatico.
+LegoEnv es una familia de tres checkpoints de ajuste fino construidos sobre la serie Qwen3 de 27B (Qwen3.5-27B, Qwen3.6-27B y Qwen3.8-27B), desarrollados por JazySong en el marco del trabajo *LegoEnv: Self-Evolving Agentic Environments via Modular Recombination* (arXiv:2611.01834). El objetivo no es un modelo de proposito general, sino especializar modelos densos de 27B en el uso de herramientas y la operacion de entornos agénticos: llamadas a funciones, razonamiento multi-paso y ejecucion de tareas con verificacion programatica.
 
-Los tres checkpoints cubren un espectro de entrenamiento: dos SFT (sobre Qwen3.5-27B y Qwen3.6-27B, con 5.229 y 6.110 trayectorias respectivamente) y uno de GRPO (sobre Qwen3.8-27B, con 1.516 entornos y recompensa binaria de verificador, sin modelo de recompensa ni juez). La propuesta es relevante porque demuestra que el entrenamiento sobre entornos sinteticos auto-evolutivos produce ganancias sustanciales en benchmarks de agentes (por ejemplo, AutomationBench pasa de 3,2 a 23,2 en el checkpoint SFT de Qwen3.5-27B) sin degradar el rendimiento en tool calling estandar (BFCL v4 se mantiene o mejora).
+La relevancia del artefacto esta en la receta: entornos generados de forma auto-evolutiva mediante recombinacion modular, sobre los que se entrena con SFT (hasta 6.110 trayectorias) y GRPO con recompensa binaria de un verificador del propio entorno, sin modelo de recompensa ni juez externo. Los tres checkpoints son de parametros completos en safetensors, conservan el tokenizer y la plantilla de chat del modelo base y heredan su licencia Apache-2.0.
 
-Los checkpoints son de 27B parametros, con contexto de entrenamiento de 64K tokens, licencia Apache-2.0 heredada de las bases Qwen3 y pesos en safetensors compatibles con `transformers`. El repositorio ocupa 273,6 GB, lo que refleja que se distribuyen los tres checkpoints completos en precision de entrenamiento.
+El checkpoint mas capaz es `qwen3.8-27b-grpo`, que sube AutomationBench de 37,6 a 40,3, MCP-Mark de 73,2 a 77,6 y BFCL v4 de 71,0 a 72,0 respecto a su base. El salto mas espectacular, sin embargo, es el de `qwen3.5-27b-sft` en AutomationBench: de 3,2 a 23,2. El repositorio ocupa 273,6 GB, coherente con tres checkpoints completos de 27B en precision de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3.5/3.6/3.8-27B; detalles internos no disponibles) |
-| Parametros totales | 27B (por checkpoint) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 64K tokens en entrenamiento; contexto maximo de inferencia no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en precision completa) |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (checkpoints de parametros completos) |
+| Arquitectura | Transformer denso (derivada de Qwen3.5/3.6/3.8-27B); detalles internos no disponibles |
+| Parametros totales | 27B por checkpoint (3 checkpoints en el repositorio) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 64K tokens (longitud de secuencia de entrenamiento); contexto nativo del base no disponible |
+| Tipos de cuantizacion | no disponible (solo se publican pesos completos en safetensors) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 (heredada de los modelos base Qwen3) |
+| Formato de pesos | safetensors (parametros completos, con tokenizer y plantilla de chat del base) |
 
 ## Arquitectura y entrenamiento
 
-Los checkpoints heredan la arquitectura de las bases Qwen3.5-27B, Qwen3.6-27B y Qwen3.8-27B, sin modificaciones estructurales: son ajustes de parametros completos con el tokenizer y la plantilla de chat originales. El entrenamiento se realizo sobre entornos construidos por LegoEnv, un marco que genera entornos agénticos mediante recombinacion modular de componentes y evolucion automatica, y que constituye la innovacion central del trabajo. El corpus de SFT incluye el corpus de la ronda 1 mas una extraccion de 3.000 trayectorias (5.229 en total) para el checkpoint de Qwen3.5-27B, y el corpus de la ronda 2 (6.110 trayectorias) para el de Qwen3.6-27B.
+Los checkpoints parten de tres modelos densos Qwen3 de 27B y se entrenan con parametros completos. La receta SFT usa batch global 32, learning rate pico 1e-5 con decaimiento coseno, secuencias de 64K tokens y tres epocas. Un detalle poco habitual: se conserva el razonamiento del profesor a lo largo de los turnos y se excluyen de la loss los turnos del asistente que recibieron una respuesta de herramienta 4xx, de modo que el modelo no aprende de interacciones fallidas. `qwen3.5-27b-sft` se entrena sobre el corpus de la ronda 1 mas una muestra de 3.000 (5.229 trayectorias, paso 489); `qwen3.6-27b-sft` sobre el corpus de la ronda 2 (6.110 trayectorias, paso 570).
 
-La receta de SFT usa batch global de 32, learning rate pico de 1e-5 con decaimiento coseno, longitud de secuencia de 64K y 3 epocas (paso 489 y paso 570 respectivamente). Se conserva el razonamiento del profesor a lo largo de los turnos y se excluyen de la perdida los turnos del asistente que recibieron una respuesta de herramienta 4xx, un detalle relevante para no penalizar al modelo por errores de la herramienta. El checkpoint de GRPO parte de la base sin modificar (Qwen3.8-27B), con tamano de grupo 8, temperatura 1.0, 2 epocas sobre 1.516 prompts y recompensa binaria del verificador programatico del entorno, sin modelo de recompensa ni juez LLM; el entrenamiento alcanzo el paso 200.
+El tercer checkpoint, `qwen3.8-27b-grpo`, se obtiene por GRPO desde el base sin modificar: tamano de grupo 8, temperatura 1.0, dos epocas sobre 1.516 prompts y recompensa puramente programatica del verificador del entorno (sin reward model ni LLM juez), hasta el paso 200. La innovacion metodologica esta en los entornos: LegoEnv los genera de forma auto-evolutiva mediante recombinacion modular, lo que permite escalar el numero de tareas verificables sin anotacion humana. No se documentan en la informacion disponible innovaciones de inferencia como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con preservacion del razonamiento de turnos anteriores (`reasoning_content` en mensajes del asistente).
-- Tool calling en formato OpenAI function-calling, con soporte para toolsets tipo `api` en entornos de automatizacion.
-- Ejecucion de tareas agénticas de varios pasos dentro de entornos con verificador programatico (hasta 50 pasos en el protocolo de evaluacion).
-- Manejo de respuestas de error de herramientas (4xx) sin colapso del razonamiento, gracias a la exclusion de esos turnos en la perdida durante el SFT.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se documentan capacidades de vision, audio ni modos de pensamiento extendido mas alla del razonamiento multi-turno.
+- Uso de herramientas en formato OpenAI function calling, con la plantilla de chat incluida.
+- Razonamiento multi-paso y ejecucion de tareas agénticas de hasta 50 pasos (protocolo de evaluacion AutomationBench).
+- Interaccion con servidores MCP (evaluado en MCP-Mark, 127 tareas).
+- Llamadas a funciones y seleccion de herramientas (BFCL v4).
+- Replay del razonamiento de turnos anteriores: el modelo espera `reasoning_content` en los mensajes del asistente, tal como durante el entrenamiento.
+- Entrenamiento especifico para no imitar trayectorias con errores 4xx de herramientas.
+- Capacidades multilingues: solo ingles declarado.
+- Vision, audio y otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Automatizacion de flujos de trabajo empresariales: el checkpoint GRPO alcanza 40,3 en AutomationBench con toolset `api` y 50 pasos, lo que lo hace adecuado para pipelines donde el agente debe encadenar llamadas a APIs internas y verificar el resultado contra un criterio programatico.
-- Integracion con servidores MCP: con 77,6 en MCP-Mark (checkpoint GRPO), el modelo puede actuar como cliente de herramientas MCP en asistentes de desarrollo y operaciones, gestionando 127 tareas de referencia con razonamiento reutilizado entre turnos.
-- Agentes de codigo y CI/CD: el soporte de function calling en formato OpenAI permite conectarlo a herramientas de compilacion, tests y despliegue; el contexto de 64K admite historiales largos de ejecucion y logs.
-- Evaluacion y benchmarking de entornos agénticos: los tres checkpoints sirven como linea base reproducible para comparar marcos de entornos, ya que el paper reporta resultados con protocolo fijo (AutomationBench 1.0.6, MCP-Mark, BFCL v4).
-- Investigacion en RL para agentes: el checkpoint GRPO con recompensa de verificador programatico es un punto de partida para estudiar senales de recompensa sin juez LLM y para reproducir la receta con otros entornos.
-- Asistentes de operaciones con verificacion: en tareas donde existe un verificador binario (por ejemplo, comprobacion de estado de un sistema tras una secuencia de acciones), el modelo puede operar en bucle de intento y correccion guiado por el resultado del verificador.
-- Despliegue en ingles para soporte tecnico multi-turno: la ventana de 64K y la conservacion del razonamiento entre turnos permiten conversaciones largas con historial de herramientas, aunque el soporte linguistico se limita al ingles.
+- Agentes de automatizacion de flujos de trabajo: `qwen3.8-27b-grpo` esta entrenado contra verificadores programaticos y obtiene 40,3 en AutomationBench, por lo que encaja en pipelines donde cada accion se valida automaticamente antes de continuar.
+- Integracion con servidores MCP: con 77,6 en MCP-Mark, el checkpoint GRPO es adecuado para asistentes que descubren y ejecutan herramientas expuestas por servidores MCP en produccion.
+- Orquestacion de APIs empresariales: el formato OpenAI function calling y la ventana de 64K permiten mantener historiales largos de llamadas y resultados sin truncar el contexto.
+- Generacion de trayectorias sinteticas para entrenamiento: los checkpoints SFT, entrenados sobre corpus de entornos auto-evolutivos, pueden usarse como generadores de datos agénticos para destilar modelos menores.
+- Evaluacion de entornos y verificadores: sirven como referencia para medir la calidad de un entorno agéntico nuevo comparando la tasa de exito del modelo contra los numeros publicados.
+- Investigacion en RL para agentes: la receta GRPO con recompensa binaria de verificador y sin juez es reproducible y sirve de linea base para experimentos de refuerzo sobre uso de herramientas.
+- Asistentes de operaciones con herramientas internas: el ajuste para excluir respuestas 4xx de la loss reduce la tendencia a imitar errores de API, util en entornos con APIs inestables.
 
 ## Benchmarks y rendimiento
 
-Protocolo: AutomationBench 1.0.6 con toolset `api`, 50 pasos, una rollout por tarea y razonamiento de turnos anteriores reproducido; MCP-Mark con 127 tareas; BFCL v4 con media ponderada oficial. Los valores de AutomationBench son la media de una a cuatro evaluaciones de 600 tareas; MCP-Mark y BFCL v4, media de cuatro evaluaciones.
+Protocolo: AutomationBench 1.0.6, toolset `api`, 50 pasos, un rollout por tarea con replay del razonamiento de turnos previos; MCP-Mark con 127 tareas; BFCL v4 media ponderada oficial. Medias de una a cuatro evaluaciones (600 tareas en AutomationBench) segun la Tabla 1 del paper.
 
 | Checkpoint | AutomationBench | MCP-Mark | BFCL v4 |
 |---|---|---|---|
 | Qwen3.5-27B base | 3,2 | 44,9 | 67,6 |
-| `qwen3.5-27b-sft` | 23,2 | 60,0 | 67,6 |
+| qwen3.5-27b-sft | 23,2 | 60,0 | 67,6 |
 | Qwen3.6-27B base | 16,0 | 42,5 | 63,0 |
-| `qwen3.6-27b-sft` | 32,0 | 68,5 | 72,4 |
+| qwen3.6-27b-sft | 32,0 | 68,5 | 72,4 |
 | Qwen3.8-27B base | 37,6 | 73,2 | 71,0 |
-| `qwen3.8-27b-grpo` | 40,3 | 77,6 | 72,0 |
+| qwen3.8-27b-grpo | 40,3 | 77,6 | 72,0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (bf16/fp16): aproximadamente 54 GB solo para pesos de un checkpoint de 27B, mas KV cache y activaciones; en la practica se requieren 80 GB o mas por GPU para contexto largo.
-- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para inferencia en precision completa con contexto de 64K; multiples GPU con tensor parallelism para mayor throughput.
-- GPU consumer: no cabe en RTX 4090 (24 GB) en precision completa; se requieren cuantizaciones (no publicadas oficialmente) para intentar desplegar en 2x RTX 4090 o 4x RTX 3090/4090, con perdida de calidad no evaluada.
-- Opciones de despliegue: `transformers` es la via documentada; vLLM o TGI son viables si se convierten los pesos y se valida la plantilla de chat, aunque no se documentan en la model card. llama.cpp/Ollama requeririan conversion a GGUF no publicada.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia de orden de magnitud para un denso de 27B: unos 54 GB en BF16, unos 27 GB en FP8 y unos 14-16 GB en cuantizacion de 4 bits, aunque no se han publicado pesos cuantizados para estos checkpoints.
+- GPU recomendadas: A100 80 GB o H100 para BF16; L40S o RTX 6000 Ada para FP8; no disponible confirmacion del autor.
+- GPU de consumo: posible en RTX 4090 (24 GB) solo con cuantizacion de 4 bits, que no se distribuye en el repositorio; en BF16 no cabe.
+- Despliegue: carga estandar con `transformers`; vLLM, TGI, llama.cpp u Ollama no estan documentados para estos checkpoints.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: 273,6 GB para el repositorio completo con los tres checkpoints.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | AutomationBench | MCP-Mark | BFCL v4 | Licencia |
 |---|---|---|---|---|---|---|
-| `qwen3.8-27b-grpo` (LegoEnv) | 27B | 64K (entrenamiento) | 40,3 | 77,6 | 72,0 | Apache-2.0 |
-| Qwen3.8-27B base | 27B | no disponible | 37,6 | 73,2 | 71,0 | Apache-2.0 |
-| `qwen3.6-27b-sft` (LegoEnv) | 27B | 64K (entrenamiento) | 32,0 | 68,5 | 72,4 | Apache-2.0 |
-| Qwen3.6-27B base | 27B | no disponible | 16,0 | 42,5 | 63,0 | Apache-2.0 |
+| qwen3.8-27b-grpo (LegoEnv) | 27B | 64K (entrenamiento) | 40,3 | 77,6 | 72,0 | Apache-2.0 |
+| Qwen3.8-27B (base) | 27B | no disponible | 37,6 | 73,2 | 71,0 | Apache-2.0 |
+| qwen3.6-27b-sft (LegoEnv) | 27B | 64K (entrenamiento) | 32,0 | 68,5 | 72,4 | Apache-2.0 |
+| Qwen3.5-27B (base) | 27B | no disponible | 3,2 | 44,9 | 67,6 | Apache-2.0 |
 
-La comparativa natural son las propias bases Qwen3 de las que derivan, ya que la model card no reporta comparaciones con otras familias. Frente a sus bases, el checkpoint GRPO mejora AutomationBench en 2,7 puntos, MCP-Mark en 4,4 y BFCL v4 en 1,0; el checkpoint SFT de Qwen3.6-27B duplica AutomationBench (16,0 a 32,0) y sube BFCL v4 en 9,4 puntos.
+La comparacion mas informativa es contra los propios bases: el ajuste aporta entre +2,7 y +20 puntos en AutomationBench y entre +4,4 y +26 puntos en MCP-Mark. No se dispone de datos de otros modelos agénticos de tamano comparable en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta evaluado.
-- Riesgo de alucinacion en tool calling: aunque el entrenamiento excluye turnos con respuesta 4xx de la perdida, no se documenta una evaluacion especifica de tasas de llamadas invalidas o argumentos erroneos.
-- Sesgos: no se documenta ninguna evaluacion de sesgos, toxicidad o robustez fuera de los benchmarks agénticos.
-- La licencia Apache-2.0 cubre los checkpoints, pero los datos de entrenamiento y el codigo tienen licencias separadas; hay que revisarlas antes de uso comercial del pipeline completo.
-- El repositorio de 273,6 GB contiene los tres checkpoints completos; el despliegue en produccion exige planificar almacenamiento y, previsiblemente, conversion a formatos cuantizados no publicados.
-- El modelo espera que el razonamiento de turnos anteriores se conserve en la conversacion (`reasoning_content`); omitirlo puede degradar el rendimiento respecto a los numeros reportados.
-- Los resultados de benchmarks son los del paper (Table 1) con un protocolo concreto; no hay evaluaciones independientes y el modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta.
-- El identificador arXiv del paper figura como "TODO" en la model card, por lo que la referencia bibliografica no es verificable aun.
+- Solo se declara ingles; el rendimiento en castellano no esta evaluado y probablemente sea inferior al de los bases multilingues.
+- Riesgo de alucinacion en llamadas a herramientas no visto en entrenamiento: los entornos LegoEnv son sinteticos y pueden no cubrir APIs reales.
+- Requiere conservar `reasoning_content` de turnos anteriores; omitirlo degrada el comportamiento respecto al protocolo de evaluacion.
+- El repositorio no incluye pesos cuantizados ni scripts de despliegue para vLLM, TGI o llama.cpp.
+- La recompensa GRPO es un verificador programatico: el modelo puede sobreajustar a los patrones de verificacion de los 1.516 entornos usados.
+- La licencia Apache-2.0 cubre los checkpoints, pero los datos de entrenamiento y el codigo tienen licencias separadas que deben revisarse antes de uso comercial.
+- 273,6 GB de repositorio y 27B de parametros implican costes de inferencia y almacenamiento considerables.
+- Sin descargas ni likes en el momento de la consulta: ecosistema de validacion externa practicamente inexistente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/JazySong/LegoEnv
 - Dataset: https://huggingface.co/datasets/JazySong/LegoEnv
 - Codigo: https://github.com/JazyJiang/LegoEnv
-- Paper: arXiv pendiente (identificador no disponible en la model card)
-- Modelos base: https://huggingface.co/Qwen/Qwen3.5-27B · https://huggingface.co/Qwen/Qwen3.6-27B · https://huggingface.co/Qwen/Qwen3.8-27B
+- Paper: https://arxiv.org/abs/2611.01834

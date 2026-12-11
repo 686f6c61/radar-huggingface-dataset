@@ -2,96 +2,91 @@
 
 ## Resumen
 
-EXEL_Classifier_XLM-R es un clasificador multilingüe de calidad documental desarrollado por Yigit-Karaman, diseñado específicamente para la curación de datos de preentrenamiento. Se construye sobre el encoder FacebookAI/xlm-roberta-base afinado y añade quince cabezas de predicción sobre una representación compartida, cubriendo desde regresores de valor educativo hasta taxonomías categóricas y calidad superficial del turco. El modelo produce un veredicto de filtrado KEEP / REVIEW / REJECT.
+EXEL_Classifier_XLM-R es un clasificador multilingüe de calidad documental orientado a la curación de datos de preentrenamiento. Lo desarrolla Yigit-Karaman como parte del proyecto de curación de datos Oğuz, y se construye finetuneando el encoder `FacebookAI/xlm-roberta-base`. Su función no es generar texto, sino puntuar documentos para decidir si se conservan, se revisan o se descartan en un pipeline de filtrado de corpus.
 
-La relevancia del modelo reside en su enfoque multi-tarea y multi-fuente: en lugar de un único score de calidad, expone dimensiones separadas (densidad informativa, profundidad de razonamiento, cuidado epistémico, spam/SEO, boilerplate, toxicidad, tema, formato) que permiten construir pipelines de filtrado más finos. Está entrenado sobre 250.000 documentos (125.000 en inglés y 125.000 en turco) y procesa documentos largos mediante ventanas solapadas con agregación a nivel de documento.
+El modelo resuelve un problema concreto: decidir qué documentos de web abierta (inglés y turco) merecen formar parte de un dataset de preentrenamiento. Para ello añade quince cabezas de predicción sobre un encoder compartido: cinco regresores de valor educativo específicos por fuente, siete dimensiones de calidad, dos taxonomías categóricas y una medida de calidad superficial del turco. El resultado agregado es un veredicto KEEP / REVIEW / REJECT.
 
-Con 278 millones de parámetros totales y una licencia MIT, el modelo se posiciona como una alternativa ligera y desplegable en hardware modesto para equipos que necesitan filtrar corpus web antes del preentrenamiento. No obstante, el propio autor advierte que reproduce las rúbricas de sus modelos profesor y que debe usarse como señal de ranking y filtrado, no como oráculo de calidad absoluta.
+Es relevante porque aborda la curación de datos como un problema multi-tarea y multi-fuente, en lugar de entrenar un único clasificador binario. Con 278 millones de parámetros y un repo de 2,2 GB, es un modelo de tamaño medio pensado para ejecutarse en lote sobre corpus grandes. La model card es explícita sobre sus límites: reproduce las rúbricas de los modelos profesores con los que se entrenó, y su acuerdo con jueces independientes es notablemente menor, por lo que debe usarse como señal de ranking y filtrado, no como oráculo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder XLM-RoBERTa base con 15 cabezas de predicción multi-tarea y attention pooling específico por tarea |
-| Parámetros totales | 278.083.621 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana de 384 tokens de contenido con solapamiento de 96 tokens (stride 288); sin límite de ventanas por documento |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base) con 15 cabezas de predicción y attention pooling específico por tarea |
+| Parametros totales | 278.083.621 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventanas deslizantes con solapamiento de 96 tokens; sin número máximo de ventanas por documento (longitud efectiva no especificada) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, tr |
 | Licencia | MIT |
-| Formato de pesos | safetensors (con código personalizado) |
+| Formato de pesos | safetensors, con código personalizado (`oguz_preprocess.py`, `modeling_oguz.py`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de XLM-RoBERTa base (hidden 768) y lo afina con un esquema multi-cabeza. Los documentos largos se dividen en ventanas solapadas de 384 tokens de contenido con 96 tokens de solapamiento (stride 288), se codifican con pesos compartidos y se agregan a una representación única a nivel de documento. Cada cabeza aplica attention pooling específico para ponderar las ventanas de forma distinta, produciendo una predicción por documento y cabeza, nunca por ventana. La cobertura es completa: el generador de ventanas emite todas las posiciones deslizantes hasta alcanzar el final del documento, sin límite máximo de ventanas.
+El modelo parte del encoder `FacebookAI/xlm-roberta-base` finetuneado (checkpoint seleccionado: época 3). Los documentos largos se dividen en ventanas solapadas que se codifican con pesos compartidos y se agregan a una representación única a nivel de documento. Un attention pooling específico por tarea permite que cada cabeza pondere las ventanas de forma distinta. Se produce una predicción por documento y cabeza, nunca una por ventana. En el split de test bloqueado se midieron 52.183 ventanas para 12.434 documentos (4,20 ventanas por documento de media), con cobertura completa y sin muestreo.
 
-El entrenamiento utilizó el Oguz Training Manifest v1.0.1 con 250.000 documentos (100.000 de FineWeb-Edu Llama-3, 49.999 de TurkWeb-Edu V3, 50.001 de JQL LLM, 25.000 de FineWeb sample-10BT y 25.000 de FineWeb-2 tur_Latn), divididos en 225.133 de entrenamiento, 12.433 de validación y 12.434 de test por grupo de documento. Se entrenaron 3 épocas con AdamW, learning rate de 3e-05 para el encoder y 0.0003 para las cabezas, batch efectivo de 32 documentos, precisión bf16 para cómputo y float32 para parámetros y optimizador, gradient checkpointing y 21.108 pasos totales. La pérdida está balanceada por grupo (educación en 1.0, educación tr 1.0, calidad source1 0.5, calidad superficial tr 0.25, detección especialista 0.0) para que el número de cabezas no determine su influencia. Las etiquetas ausentes producen máscaras falsas, nunca objetivos negativos. La pérdida de validación descendió de 0.3245 en época 1 a 0.2962 en época 3, checkpoint seleccionado.
+El entrenamiento usa el Oguz Training Manifest v1.0.1: 250.000 documentos (125.000 en inglés y 125.000 en turco), con split 225.133 / 12.433 / 12.434 por grupo de documento. Las fuentes son FineWeb-Edu Llama-3 (100.000 en), TurkWeb-Edu V3 (49.999 tr), JQL LLM annotations (50.001 tr), FineWeb sample-10BT (25.000 en) y FineWeb-2 tur_Latn (25.000 tr). Los 50.000 documentos de web general se añadieron para reducir el sesgo de selección de fuentes educativas y no llevan etiqueta de valor educativo (esos objetivos quedan enmascarados, nunca rellenados con cero). Los profesores son Source-1 v1.0.0 para las dimensiones de calidad, `ff112/web_quality_classifier` para la calidad superficial del turco y las anotaciones originales de cada dataset para el valor educativo. La pérdida está balanceada por grupo (education_en 1.0, education_tr 1.0, source1_quality 0.5, surface_quality_tr 0.25, specialist_det...). No se menciona RLHF ni DPO; es un modelo de regresión y clasificación supervisada.
 
 ## Capacidades
 
-- Clasificación de calidad documental con veredicto KEEP / REVIEW / REJECT para curación de datos de preentrenamiento.
-- Regresión de valor educativo con cinco cabezas específicas por fuente y profesor: FineWeb-Edu Llama-3 (inglés), TurkWeb-Edu Qwen (turco) y JQL Gemma/Llama/Mistral (turco), todas en escala 0-5.
-- Siete dimensiones de calidad en escala 0-5: writing_quality, information_density, reasoning_depth, epistemic_care, spam_seo, boilerplate y toxicity (esta última marcada como no fiable).
-- Taxonomía de tema en 15 clases y taxonomía de formato en 9 clases.
-- Calidad superficial del turco en escala 0-5, específica para ese idioma.
-- Procesamiento de documentos largos sin límite de ventanas, con cobertura completa por solapamiento.
-- Capacidades multilingües limitadas a inglés y turco.
-- No soporta tool calling ni function calling: es un modelo de clasificación, no generativo.
-- No soporta agentes ni razonamiento multi-paso en el sentido generativo; el multi-paso se limita a la agregación de ventanas por documento.
-- Cabezas deshabilitadas y no entrenadas: source1.content_type, contains_code y contains_math, por escasez de positivos.
+- Puntuación de valor educativo por fuente: cabezas `edu.fineweb_edu_llama3` (solo inglés), `edu.turkweb_qwen` y `edu.jql_gemma`/`llama`/`mistral` (solo turco), en escala 0-5.
+- Evaluación de dimensiones de calidad: `writing_quality`, `information_density`, `reasoning_depth` y `epistemic_care` (más alto es mejor); `spam_seo`, `boilerplate` y `toxicity` (más alto es peor).
+- Clasificación categórica: `source1.topic` (15 clases) y `source1.format` (9 clases).
+- Calidad superficial del turco: `turkish_surface_quality` (solo turco).
+- Veredicto de filtrado agregado KEEP / REVIEW / REJECT por documento.
+- Procesamiento de documentos largos mediante ventanas solapadas sin límite de número de ventanas.
+- Multilingüe limitado a inglés y turco; el idioma se pasa como metadato por el llamador, no se detecta automáticamente.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Curación de corpus de preentrenamiento en inglés: el modelo puntúa cada documento con las cabezas de valor educativo de FineWeb-Edu y las dimensiones de calidad, permitiendo filtrar por umbral antes de incluir documentos en un dataset de entrenamiento. Es adecuado porque reproduce las rúbricas de los profesores usados en la industria para este fin.
-- Curación de corpus en turco: las cabezas TurkWeb-Edu y JQL, junto con la calidad superficial del turco, permiten construir pipelines de filtrado específicos para turco, un idioma con menos herramientas de curación disponibles que el inglés.
-- Detección de spam y contenido SEO: la cabeza spam_seo en escala 0-5 permite descartar páginas generadas para posicionamiento antes de que contaminen un corpus, combinada con la cabeza boilerplate para eliminar texto repetitivo de plantilla.
-- Filtrado de toxicidad preliminar: la cabeza toxicity, aunque el autor la marca como no fiable, puede usarse como primera pasada de descarte en combinación con un clasificador específico de toxicidad para las decisiones finales.
-- Etiquetado temático y de formato para enriquecer metadatos: las taxonomías de 15 temas y 9 formatos permiten organizar corpus por dominio y tipo de documento, útil para construir mezclas de datos balanceadas por tema.
-- Evaluación de la profundidad de razonamiento en corpus científicos y técnicos: la cabeza reasoning_depth permite priorizar documentos con argumentación compleja para datasets orientados a razonamiento, aunque el autor advierte que la concordancia con jueces independientes es menor que la concordancia relativa al profesor.
-- Construcción de pipelines de anotación asistida: dado que el modelo produce 15 predicciones por documento con pooling específico por tarea, puede usarse para preetiquetar grandes volúmenes y que anotadores humanos revisen solo los casos en zona REVIEW.
+- Curación de corpus de preentrenamiento: el modelo puntúa cada documento y permite descartar los que caen por debajo de umbrales en `writing_quality`, `information_density` o `spam_seo`, reduciendo el ruido antes de entrenar un LLM propio.
+- Filtrado de datos educativos en inglés: la cabeza `edu.fineweb_edu_llama3` permite seleccionar documentos con alto valor educativo dentro de un crawl de web abierta, replicando el criterio de FineWeb-Edu sin depender de un LLM profesor en línea.
+- Curación de corpus turcos: las cabezas `edu.turkweb_qwen`, `edu.jql_*` y `turkish_surface_quality` permiten filtrar y ordenar documentos en turco, un idioma con menos herramientas de curación disponibles.
+- Detección de spam y boilerplate: la cabeza `spam_seo` y la de `boilerplate` sirven para eliminar páginas de afiliación, plantillas de navegación y contenido repetitivo en pipelines de limpieza de datos.
+- Enrutado y etiquetado de documentos: las cabezas `topic` (15 clases) y `format` (9 clases) permiten clasificar documentos por temática y formato para construir subconjuntos equilibrados de entrenamiento.
+- Investigación sobre curación de datos: sirve como baseline reproducible y multi-tarea para estudiar el impacto de distintos criterios de calidad en el rendimiento de modelos entrenados sobre corpus filtrados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card reporta únicamente pérdidas de entrenamiento y validación: época 1 con 0.5433 de train y 0.3245 de validación, época 2 con 0.2899 y 0.3234, y época 3 con 0.2250 y 0.2962. El autor indica que la generalización relativa al profesor está confirmada sobre 12.434 documentos no vistos, pero que la concordancia con jueces independientes es materialmente menor en varias dimensiones de calidad.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que la generalización relativa a los profesores está confirmada sobre 12.434 documentos no vistos y que el acuerdo con jueces independientes es materialmente menor en varias dimensiones, pero no se aportan cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB solo para pesos (278 millones de parámetros × 4 bytes), más activaciones y buffers de ventanas.
-- VRAM estimada en bf16/fp16: aproximadamente 0,56 GB para pesos, más activaciones.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 0,28 GB para pesos.
-- GPU recomendadas: cualquier GPU consumer con al menos 4-8 GB de VRAM es suficiente para inferencia en fp16; una RTX 3060, RTX 4060 o superior cubre el caso con holgura. Para procesar lotes grandes de documentos con muchas ventanas, se recomienda RTX 4090, A100 o H100.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU consumer modernas con 4 GB o más de VRAM.
-- Opciones de despliegue: PyTorch con transformers y código personalizado (el repo requiere custom_code), exportación a ONNX, o conversión a GGUF para llama.cpp si se resuelve la compatibilidad del pooling multi-cabeza. vLLM y TGI no son adecuados de forma nativa para este modelo de clasificación multi-cabeza.
-- Latencia y throughput: no disponibles en la información proporcionada. El coste por documento escala con el número de ventanas (4,20 ventanas por documento de media en el split de test), sin límite máximo.
+- Inferencia en FP32: aproximadamente 1,1 GB de pesos (278 M de parámetros), más overhead de activaciones y del preprocesador de ventanas.
+- Inferencia en FP16/BF16: aproximadamente 0,6 GB de pesos.
+- Cabe en GPU de consumo: cualquier GPU con 4 GB o más de VRAM (RTX 3050, RTX 4060, RTX 4090, etc.), así como en CPU para lotes pequeños.
+- GPU recomendadas para procesar corpus grandes: A100, H100 o L4 para throughput alto en lote; RTX 4090 para experimentación.
+- Despliegue: al ser un modelo multi-cabeza con código personalizado, requiere `trust_remote_code` y el preprocesador incluido (`oguz_preprocess.py`). No es compatible con `pipeline("text-classification")` estándar. Para servir en producción conviene envolverlo en un servicio propio (FastAPI, Ray Serve) o usar el `forward` directamente con lotes de ventanas.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EXEL_Classifier_XLM-R | 278 M | Ventanas de 384 tokens sin límite de ventanas | Clasificación multi-tarea de calidad documental (en, tr) | MIT | Hugging Face |
-| FineWeb-Edu classifier (HuggingFaceFW) | ~1.500 M (basado en Snowflake Arctic Embed) | 512 tokens | Score educativo único en inglés | Apache 2.0 / ODC-BY según variante | Hugging Face |
-| ff112/web_quality_classifier | no disponible | no disponible | Calidad superficial del turco | no disponible | Hugging Face |
-| Source-1 v1.0.0 (profesor del modelo) | no disponible | no disponible | Dimensiones de calidad y valor educativo | no disponible | no disponible |
-
-La comparación directa con los profesores no es posible porque el autor no publica sus especificaciones completas. Frente a FineWeb-Edu, EXEL_Classifier ofrece más dimensiones y cobertura de turco, pero menor tamaño de encoder y ventanas más cortas (384 frente a 512 tokens).
+| EXEL_Classifier_XLM-R | 278 M | Ventanas sin límite | Curación multi-tarea (15 cabezas) | MIT | Hugging Face |
+| `ff112/web_quality_classifier` | no disponible | no disponible | Calidad de web (profesor de este modelo) | no disponible | Hugging Face |
+| Source-1 v1.0.0 | no disponible | no disponible | Dimensiones de calidad (profesor de este modelo) | no disponible | no disponible |
+| XLM-RoBERTa base | 278 M | 512 tokens | Encoder multilingüe genérico | MIT | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo reproduce las rúbricas de sus profesores; no mide calidad absoluta. La concordancia con jueces independientes es materialmente menor que la concordancia relativa al profesor en varias dimensiones.
-- La cabeza toxicity está marcada explícitamente como no fiable por el autor.
-- Las cabezas educativas no son intercambiables ni promediables: usan rúbricas y distribuciones de puntuación distintas según el profesor y el idioma.
+- Reproduce las rúbricas de sus profesores: el acuerdo con jueces independientes es materialmente menor que el acuerdo relativo a los profesores en varias dimensiones de calidad. No debe usarse como medida absoluta de calidad.
+- La cabeza `source1.toxicity` está marcada como no fiable por el propio autor.
+- El campo de fiabilidad del profesor Source-1 se reasigna a `epistemic_care` y no constituye verificación de hechos.
+- Las cabezas educativas no son intercambiables ni promediables: cada una usa una rúbrica y una distribución de puntuaciones distintas.
+- Las cabezas específicas de turco devuelven valores para entradas en inglés que deben ignorarse; el idioma debe pasarse como metadato y no se detecta.
+- Las cabezas `source1.content_type`, `contains_code` y `contains_math` están desactivadas y no entrenadas por escasez de supervisión positiva.
 - Solo cubre inglés y turco; no hay soporte para otros idiomas.
-- Las cabezas source1.content_type, contains_code y contains_math están deshabilitadas y no entrenadas por escasez de positivos, por lo que no deben usarse.
-- El campo reliability de Source-1 se aliasa a epistemic_care y no constituye verificación factual.
-- La cobertura de ventanas es completa y sin límite máximo, lo que puede encarecer la inferencia en documentos muy largos.
-- El modelo requiere custom_code para cargarse correctamente; no es un checkpoint estándar de transformers sin código adicional.
-- Licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios distintos a los del entrenamiento.
-- Riesgo de sesgo de selección de fuente educativa, mitigado parcialmente con 50.000 documentos de web general sin etiqueta educativa, pero no eliminado.
-- No es un modelo generativo: no puede usarse para tool calling, agentes ni generación de texto.
+- El corpus de entrenamiento (250.000 documentos) no se publica, lo que limita la reproducibilidad completa.
+- El modelo no es un pipeline estándar: requiere `trust_remote_code` y ejecutar código del autor, lo que implica revisar `oguz_preprocess.py` y `modeling_oguz.py` antes de usarlo en producción.
+- Licencia MIT: permite uso comercial, pero conviene verificar las licencias de los datasets de origen (FineWeb, TurkWeb-Edu, JQL) si se redistribuyen datos derivados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Yigit-Karaman/EXEL_Classifier_XLM-R
-- Dataset de benchmark: https://huggingface.co/datasets/Yigit-Karaman/oguz-judge-benchmark
+- Dataset de evaluación: https://huggingface.co/datasets/Yigit-Karaman/oguz-judge-benchmark
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
 - Profesor de calidad superficial del turco: https://huggingface.co/ff112/web_quality_classifier
+- FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2

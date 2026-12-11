@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "HMSOFT/gemma-4-E2B-it-qat-q4_0-gguf",
+  "slug": "hmsoft-gemma-4-e2b-it-qat-q4_0-gguf",
+  "author": "HMSOFT",
+  "url": "https://huggingface.co/HMSOFT/gemma-4-E2B-it-qat-q4_0-gguf",
+  "created_at": "2026-12-11T08:19:17.000Z",
+  "updated_at": "2026-12-11T08:19:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "gguf",
+    "gemma4",
+    "llama.cpp",
+    "on-device",
+    "ko",
+    "base_model:google/gemma-4-E2B-it-qat-q4_0-gguf",
+    "base_model:quantized:google/gemma-4-E2B-it-qat-q4_0-gguf",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4628569635,
+  "parameters_human": "4.63B",
+  "storage_bytes": 3349516256,
+  "storage_human": "3.3 GB",
+  "context_length": 131072,
+  "base_model": "google/gemma-4-E2B-it-qat-q4_0-gguf",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

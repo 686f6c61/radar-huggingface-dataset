@@ -2,99 +2,96 @@
 
 ## Resumen
 
-El modelo `Ananya009/surface-defect-seg-exp2-t32026` es un conjunto de tres modelos de segmentación de imágenes orientados a la detección de defectos superficiales. Lo publica el usuario Ananya009 en Hugging Face como parte de un trabajo denominado "DL GenAI T3 2026" (experimento 2). El objetivo es predecir máscaras de segmentación para cuatro tipos de defectos sobre imágenes en escala de grises de 128 x 800 píxeles, un formato alargado típico de inspección industrial de superficies continuas.
+El modelo `surface-defect-seg-exp2-t32026` es un conjunto de tres modelos de segmentación de imágenes orientados a la detección de defectos superficiales, publicado por el usuario Ananya009 en Hugging Face. Forma parte de un trabajo práctico de un curso (identificado como "DL GenAI T3 2026") y no constituye un modelo de lenguaje, sino un sistema de visión por computador para segmentación semántica binaria de defectos sobre imágenes en escala de grises de 128 x 800 píxeles. El repositorio contiene tres variantes entrenadas con enfoques distintos: una ResUNet desde cero, una U-Net con encoder ResNet50 preentrenado y una FPN con encoder ConvNeXtV2-Tiny preentrenado.
 
-El repositorio contiene tres variantes entrenadas en paralelo: un ResUNet desde cero, un U-Net con encoder ResNet-50 preentrenado y una FPN con encoder ConvNeXtV2-Tiny preentrenado. El autor identifica la variante FPN + ConvNeXtV2-Tiny como la mejor, con un score de validación de 0,7238 según una métrica compuesta que pondera un 70 % el Dice sobre defectos y un 30 % la exactitud en imágenes vacías (sin defecto).
+El objetivo del modelo es predecir máscaras para cuatro tipos de defectos superficiales, presumiblemente en un contexto de inspección industrial o control de calidad. La variante con mejor rendimiento según la validación del autor es `exp2_model3_fpn_convnextv2_tiny`, con un score compuesto de 0,768 (que pondera 0,7 el Dice sobre defectos y 0,3 la precisión sobre imágenes vacías). El repositorio ocupa 1,8 GB y cada modelo se distribuye como un state dict de PyTorch (`.pth`) acompañado de un fichero JSON de configuración con los hiperparámetros ajustados por clase de defecto.
 
-Se trata de un modelo de nicho, de propósito muy específico (inspección visual automatizada), sin licencia declarada ni idiomas especificados, y con cero descargas en el momento de la consulta. Su interés es principalmente práctico para quien necesite una referencia de segmentación de defectos en imágenes de alta relación de aspecto y pueda reutilizar los pesos o la configuración de entrenamiento.
+La relevancia de este modelo es limitada fuera del contexto académico del que procede: no hay información sobre licencia, idiomas, datos de entrenamiento ni publicación de benchmarks formales más allá de las métricas de validación internas. Se trata, por tanto, de un artefacto de experimentación que puede servir como referencia para pipelines de segmentación de defectos, pero no de un modelo listo para producción sin una evaluación adicional.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Tres variantes: ResUNet desde cero, U-Net con encoder ResNet-50 y FPN con encoder ConvNeXtV2-Tiny |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Tres variantes: ResUNet (desde cero), U-Net con encoder ResNet50, FPN con encoder ConvNeXtV2-Tiny |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de visión; entrada 128 x 800 píxeles en escala de grises) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no aplica; tarea de visión) |
+| Tipos de cuantizacion | no disponible (pesos en precisión original, presumiblemente FP32) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | `state dict` de PyTorch (`.pth`) más un JSON de configuración por clase de defecto |
-| Tarea | Segmentación de imágenes (`image-segmentation`) |
-| Dominio | Detección de defectos superficiales (`defect-detection`) |
-| Resolución de entrada | 128 x 800, escala de grises |
-| Clases de salida | 4 tipos de defecto |
-| Tamaño del repositorio | 0,3 GB |
+| Formato de pesos | `.pth` (state dict de PyTorch) + JSON de configuración |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa tres arquitecturas de segmentación semántica con enfoques de entrenamiento distintos. La primera, `exp2_model1_resunet`, es una ResUNet implementada desde cero (el autor la ubica en el fichero `scratch_resunet.py`) y entrenada sin pesos preentrenados. La segunda, `exp2_model2_unet_resnet50`, emplea una U-Net con encoder ResNet-50 preentrenado. La tercera, `exp2_model3_fpn_convnextv2_tiny`, combina una Feature Pyramid Network con un encoder ConvNeXtV2-Tiny preentrenado, y es la que obtiene el mejor resultado de validación.
+El repositorio agrupa tres arquitecturas de segmentación semántica. La primera, `exp2_model1_resunet`, es una ResUNet implementada desde cero (el autor indica que la clase está en `scratch_resunet.py`). La segunda, `exp2_model2_unet_resnet50`, emplea una U-Net con encoder ResNet50 preentrenado. La tercera, `exp2_model3_fpn_convnextv2_tiny`, combina una Feature Pyramid Network con un encoder ConvNeXtV2-Tiny preentrenado, y es la que obtiene mejores métricas de validación. Las tres trabajan sobre imágenes de 128 x 800 píxeles en un único canal (escala de grises) y predicen máscaras para cuatro clases de defecto.
 
-No se detalla en la información disponible el número de tokens ni de imágenes de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de aumento de datos, funciones de pérdida específicas o ajuste fino en varias fases. Tampoco se documenta ninguna innovación técnica más allá del uso de encoders preentrenados frente al entrenamiento desde cero. Cada modelo incluye un JSON de configuración con los hiperparámetros ajustados por clase de defecto, lo que sugiere una búsqueda de umbrales o pesos específicos para cada tipo de defecto.
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, el número de épocas, la función de pérdida exacta ni si se aplicaron técnicas de aumento de datos. Tampoco se documenta si hubo ajuste fino de hiperparámetros más allá de los "números ajustados por clase de defecto" que se guardan en los JSON de configuración. No se menciona el uso de RLHF, DPO ni ninguna innovación técnica destacable (decodificación especulativa, atención lineal, etc.), lo cual es esperable al tratarse de un modelo de visión y no de lenguaje.
 
 ## Capacidades
 
-- Segmentación de imágenes en escala de grises con resolución de entrada de 128 x 800 píxeles.
-- Predicción de máscaras para cuatro tipos distintos de defecto superficial.
-- Detección de imágenes sin defecto (clase vacía), evaluada mediante la métrica `empty_acc`.
-- Tres variantes con distinto equilibrio entre coste de entrenamiento y rendimiento, útil para comparar enfoques.
-- Configuración por clase de defecto incluida en formato JSON.
-- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No se documentan capacidades de visión general (detección de objetos, clasificación, VQA); el modelo está especializado exclusivamente en segmentación de defectos.
+- Segmentación semántica de imágenes en escala de grises de 128 x 800 píxeles.
+- Predicción de máscaras para cuatro tipos de defectos superficiales.
+- Detección de imágenes sin defecto (la métrica `empty_acc` mide la precisión sobre casos vacíos).
+- Tres variantes con distinto equilibrio entre coste computacional y precisión.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta razonamiento multi-paso ni agentes.
+- No tiene capacidades multilingües (no procesa texto).
+- No dispone de modo "thinking", visión general, audio ni otras capacidades especiales más allá de la segmentación.
 
 ## Casos de uso
 
-- Inspección visual en línea de producción: el modelo recibe imágenes de 128 x 800 píxeles procedentes de una cámara lineal y devuelve máscaras de los cuatro tipos de defecto, lo que permite señalizar piezas defectuosas en tiempo real dentro de una línea de fabricación.
-- Control de calidad en superficies continuas: su formato de entrada alargado encaja con tiras de material (textiles, papel, laminados, bandas metálicas) donde los defectos aparecen como regiones localizadas a lo largo de la longitud de la tira.
-- Clasificación binaria de lote: usando la exactitud sobre imágenes vacías (`empty_acc`) como referencia, el modelo puede emplearse para descartar automáticamente imágenes sin defecto antes de pasar a una revisión humana más costosa.
-- Reentrenamiento y transferencia: las variantes con encoder preentrenado (ResNet-50 y ConvNeXtV2-Tiny) sirven como punto de partida para ajustar el modelo a nuevos tipos de defectos o a otras resoluciones, reutilizando los `state dict` publicados.
-- Comparación de arquitecturas en un pipeline de MLOps: los tres modelos permiten evaluar el compromiso entre entrenamiento desde cero y transferencia, útil para decidir la arquitectura base de un sistema de inspección a mayor escala.
-- Investigación en segmentación de alta relación de aspecto: el repositorio documenta una configuración concreta (128 x 800, cuatro clases, métrica compuesta) que puede reproducirse como línea base en experimentos académicos de detección de anomalías superficiales.
+- Inspección visual automatizada en líneas de fabricación: el modelo puede segmentar defectos superficiales en imágenes de 128 x 800 píxeles capturadas por cámaras industriales, permitiendo clasificar y localizar anomalías en piezas metálicas, textiles o cerámicas.
+- Control de calidad en producción de superficies planas: útil para detectar rayones, manchas o grietas sobre materiales laminares, donde la ventana de 128 x 800 se ajusta a tiras o bandas estrechas.
+- Preprocesado para sistemas de clasificación de defectos: las máscaras generadas pueden alimentar un segundo modelo que decida la severidad del defecto o la acción correctiva.
+- Análisis de imágenes médicas o microscópicas en escala de grises: aunque el modelo está entrenado para defectos industriales, su arquitectura de segmentación puede adaptarse mediante fine-tuning a otros dominios con imágenes de proporciones similares.
+- Investigación académica y reproducción de experimentos: el repositorio incluye tres variantes y configuraciones, lo que facilita comparar el impacto de encoders preentrenados frente a entrenamiento desde cero.
+- Prototipado rápido de pipelines de segmentación: al estar los pesos en `.pth` y las configuraciones en JSON, se puede integrar en scripts de PyTorch para validar la viabilidad de un caso de uso antes de invertir en un modelo mayor.
+- Docencia y formación en visión por computador: sirve como ejemplo práctico de comparación entre ResUNet, U-Net con ResNet50 y FPN con ConvNeXtV2-Tiny en una tarea de segmentación real.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación publicados en la model card. La métrica `val_score` se define como `0,7 * dice sobre defectos + 0,3 * exactitud en imágenes vacías`.
+El autor publica métricas de validación internas para las tres variantes. El score compuesto se define como `0,7 * dice sobre defectos + 0,3 * precisión sobre imágenes vacías`.
 
 | Modelo | val_score | val_f1 | val_acc | val_dice | val_empty_acc |
 |---|---|---|---|---|---|
-| exp2_model3_fpn_convnextv2_tiny | 0,723755 | 0,738670 | 0,909251 | 0,641841 | 0,914886 |
-| exp2_model2_unet_resnet50 | 0,637161 | 0,658866 | 0,923595 | 0,502800 | 0,950669 |
-| exp2_model1_resunet | 0,475250 | 0,291153 | 0,686183 | 0,388375 | 0,677957 |
+| exp2_model3_fpn_convnextv2_tiny | 0,768168 | 0,785580 | 0,947453 | 0,687794 | 0,955706 |
+| exp2_model2_unet_resnet50 | 0,732249 | 0,745896 | 0,925790 | 0,645564 | 0,934515 |
+| exp2_model1_resunet | 0,687789 | 0,663958 | 0,876610 | 0,604978 | 0,881014 |
 
-No se han publicado comparaciones con modelos externos ni resultados en conjuntos de test independientes en la información disponible.
+No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) porque no aplican a este tipo de modelo. Tampoco se ofrecen comparaciones con otros modelos de segmentación de defectos de la literatura.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (0,3 GB para tres modelos) y las arquitecturas empleadas (ConvNeXtV2-Tiny, ResNet-50, ResUNet), la inferencia cabe holgadamente en GPUs de consumo con 4-8 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para las variantes con encoder preentrenado; una RTX 3060, RTX 4060 o superior es suficiente para inferencia por lotes.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPUs modernas con 4 GB o más de VRAM.
-- Opciones de despliegue: los pesos están en formato `state dict` de PyTorch (`.pth`), por lo que requieren cargar la definición de arquitectura correspondiente (`scratch_resunet.py` o el código equivalente para las variantes preentrenadas) en PyTorch. No se publican pesos en GGUF, ONNX ni safetensors, lo que limita el uso directo con llama.cpp, Ollama o vLLM. Para producción sería necesario exportar a ONNX o TorchScript.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible con precisión; el repositorio pesa 1,8 GB e incluye tres modelos, por lo que cada variante individual probablemente ocupa entre 100 y 500 MB en FP32, lo que sugiere que cabe en GPUs consumer modestas.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM debería ser suficiente para inferencia en FP32; una RTX 3060, RTX 4060 o superior es más que adecuada.
+- Cabe en GPU consumer: sí, previsiblemente en la mayoría de tarjetas modernas (GTX 1650, RTX 3050, etc.).
+- Opciones de despliegue: al ser pesos `.pth` de PyTorch, el despliegue natural es mediante scripts de PyTorch/TorchScript; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de visión de este tipo). Se podría exportar a ONNX o TensorRT manualmente.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia cualitativa, dentro del propio repositorio la comparativa entre las tres variantes es la siguiente:
+| Modelo | Tipo | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| surface-defect-seg-exp2-t32026 | Segmentación de defectos (3 variantes) | no disponible | 128 x 800 px, escala de grises | no disponible | Hugging Face |
+| Segment Anything (SAM) | Segmentación general | ~600 M (ViT-H) | 1024 x 1024 px, RGB | Apache 2.0 | Pública |
+| Mask R-CNN (torchvision) | Segmentación de instancias | ~44 M (ResNet50-FPN) | Variable, RGB | BSD-3 | Pública |
+| U-Net clásica (implementaciones varias) | Segmentación semántica | ~7-30 M según variante | Variable | Variable | Pública |
 
-| Modelo | Encoder | Preentrenado | val_score | val_dice |
-|---|---|---|---|---|
-| exp2_model3_fpn_convnextv2_tiny | ConvNeXtV2-Tiny | Sí | 0,723755 | 0,641841 |
-| exp2_model2_unet_resnet50 | ResNet-50 | Sí | 0,637161 | 0,502800 |
-| exp2_model1_resunet | ResUNet | No | 0,475250 | 0,388375 |
-
-No se dispone de comparación con alternativas externas (por ejemplo, modelos de segmentación de propósito general o detectores de anomalías industriales) en la información disponible.
+La comparación es orientativa: SAM y Mask R-CNN son modelos generales no especializados en defectos superficiales, mientras que este repositorio está ajustado a una tarea concreta con imágenes en escala de grises de proporciones muy específicas. No se dispone de benchmarks comunes para una comparación cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifica ninguna licencia, lo que impide determinar si el uso comercial está permitido. Es un riesgo legal relevante para producción.
-- Modelo de nicho: entrenado exclusivamente para cuatro tipos de defecto sobre imágenes de 128 x 800 en escala de grises; no generaliza a otras resoluciones, dominios o tipos de defecto sin reentrenamiento.
-- Rendimiento moderado: el mejor modelo alcanza un Dice de 0,6418 sobre defectos, lo que deja margen de error considerable en la localización precisa de las máscaras.
-- Sin información sobre sesgos: no se documenta la composición del dataset de entrenamiento ni posibles sesgos de dominio (tipo de material, iluminación, cámara).
-- Riesgo de alucinación en sentido amplio: como cualquier segmentador, puede producir máscaras espurias en imágenes sin defecto o pasar por alto defectos poco representados en el entrenamiento.
-- Sin información sobre el conjunto de test: los resultados publicados son de validación, no de un conjunto de test independiente, por lo que pueden estar optimizados respecto a esos datos.
-- Sin pesos en formatos estándar de despliegue (ONNX, GGUF, safetensors): requiere código Python y PyTorch para cargar los modelos, lo que añade fricción a la integración en producción.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni validación externa del modelo.
+- Licencia no especificada: no se puede garantizar el uso comercial sin consultar al autor.
+- Sin información sobre el dataset de entrenamiento: se desconoce la procedencia de las imágenes, el equilibrio entre clases de defecto y posibles sesgos.
+- Riesgo de sobreajuste al dominio: las imágenes de 128 x 800 en escala de grises limitan la generalización a otros formatos, resoluciones o imágenes en color.
+- Métricas de validación internas únicamente: no hay evaluación en test independiente ni comparación con líneas base externas.
+- El score compuesto pondera artificialmente la precisión sobre imágenes vacías (0,3), lo que puede inflar el rendimiento aparente en datasets con muchos casos sin defecto.
+- Sin documentación sobre robustez frente a ruido, iluminación variable o defectos no vistos durante el entrenamiento.
+- Alucinaciones: en segmentación, el equivalente sería predecir máscaras en regiones sin defecto; la métrica `empty_acc` sugiere que este riesgo existe y debe monitorizarse.
+- No apto para producción sin validación adicional en el dominio objetivo.
+- Repositorio con 0 descargas y 0 likes: sin evidencia de uso o validación por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Ananya009/surface-defect-seg-exp2-t32026
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.
+- Hugging Face: https://huggingface.co/Ananya009/surface-defect-seg-exp2-t32026
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

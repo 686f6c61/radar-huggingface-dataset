@@ -1,0 +1,90 @@
+{
+  "schema": 2,
+  "id": "HGFC-LZF/tau2-telecom-grpo-qwen3.5-2b-t03-strict",
+  "slug": "hgfc-lzf-tau2-telecom-grpo-qwen3-5-2b-t03-strict",
+  "author": "HGFC-LZF",
+  "url": "https://huggingface.co/HGFC-LZF/tau2-telecom-grpo-qwen3.5-2b-t03-strict",
+  "created_at": "2026-12-10T19:38:07.000Z",
+  "updated_at": "2026-12-11T05:15:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "grpo",
+    "reinforcement-learning",
+    "tool-calling",
+    "agent",
+    "tau2-bench",
+    "trl",
+    "reward-hacking",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:finetune:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2213241664,
+  "parameters_human": "2.21B",
+  "storage_bytes": 8873030915,
+  "storage_human": "8.9 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Multi-turn tool calling",
+      "dataset": "τ²-bench telecom test split, solo mode, custom protocol p0 (40 tasks × 8 trials; not comparable with the leaderboard)",
+      "metric": "pass^1, τ²-bench grader",
+      "value": 0.938
+    },
+    {
+      "task": "Multi-turn tool calling",
+      "dataset": "τ²-bench telecom test split, solo mode, custom protocol p0 (40 tasks × 8 trials; not comparable with the leaderboard)",
+      "metric": "pass^1, three business rules (R₃)",
+      "value": 0.894
+    },
+    {
+      "task": "Function calling",
+      "dataset": "BFCL v4, Gorilla commit 6ea57973, greedy decoding",
+      "metric": "simple_python, AST match (400 items)",
+      "value": 0.805
+    },
+    {
+      "task": "Function calling",
+      "dataset": "BFCL v4, Gorilla commit 6ea57973, greedy decoding",
+      "metric": "multiple, AST match (200 items)",
+      "value": 0.88
+    },
+    {
+      "task": "Function calling",
+      "dataset": "BFCL v4, Gorilla commit 6ea57973, greedy decoding",
+      "metric": "irrelevance, strict refusal (240 items)",
+      "value": 0.696
+    }
+  ],
+  "sources": []
+}

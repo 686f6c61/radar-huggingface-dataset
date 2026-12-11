@@ -2,86 +2,93 @@
 
 ## Resumen
 
-MENDR (Manifold-Embedded Neural Data Representations) es un modelo fundacional para electroencefalografía (EEG) desarrollado por Matthew Chen y colaboradores, presentado en NeurIPS 2026. Aborda el problema de la heterogeneidad de canales en datos EEG: los montajes de electrodos varían entre dispositivos, sujetos y estudios, lo que dificulta el preentrenamiento y la transferencia entre conjuntos de datos. La propuesta integra geometría riemanniana sobre la variedad de matrices definidas positivas simétricas (SPD) para construir representaciones invariantes al conjunto de canales.
+MENDR (Manifold-Embedded Neural Data Representations) es un modelo fundacional para electroencefalografía (EEG) desarrollado por Matthew Chen y colaboradores, presentado en NeurIPS 2026. Su aportación principal es el modelado agnóstico al canal: el modelo puede procesar señales EEG con configuraciones de electrodos distintas sin necesidad de remuestrear ni seleccionar un subconjunto fijo de canales, algo habitual en los pipelines clásicos de EEG y que limita la generalización entre dispositivos y montajes.
 
-El repositorio de Hugging Face distribuye únicamente pesos: un encoder preentrenado sobre el TUH EEG Corpus durante 30 épocas (`encoder_ep29.pth`) y clasificadores afinados para seis tareas downstream (`tuab`, `tuev`, `physio`, `seedv`, `chbmit`, `isruc`), con cinco semillas por tarea y validación cruzada de cinco folds en PhysioMI. No se publican en esta información datos de arquitectura, número de parámetros ni longitud de contexto, ya que no se trata de un modelo de lenguaje sino de un encoder de señales.
+La innovación técnica reside en la incorporación de geometría riemanniana sobre la variedad de matrices simétricas definidas positivas (SPD). Las representaciones de covarianza de la señal EEG se tratan como puntos en esta variedad, y el encoder aprende sobre esa estructura en lugar de sobre vectores euclídeos planos. El repositorio de Hugging Face distribuye únicamente pesos en formato PyTorch (`.pth`): un encoder preentrenado de forma auto-supervisada sobre el corpus TUH EEG y clasificadores afinados para seis tareas clínicas y cognitivas.
 
-La relevancia actual reside en el creciente interés por modelos fundacionales en neurofisiología clínica, donde la transferencia entre corpus y montajes es un cuello de botella práctico. MENDR se posiciona como una alternativa channel-agnostic, con licencia MIT y pesos verificables mediante SHA256.
+El modelo es relevante para investigadores que trabajan en interfaces cerebro-computador, detección de anomalías y clasificación de estados fisiológicos, porque ofrece un punto de partida preentrenado con verificación de integridad (checksums SHA256) y resultados por semilla publicados en un manifiesto. La licencia MIT facilita su reutilización, aunque los datasets subyacentes mantienen sus propias condiciones de uso.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (encoder para EEG; el título indica integración sobre variedad SPD con geometría riemanniana) |
+| Arquitectura | Encoder neuronal con geometría riemanniana sobre variedad SPD; detalles de capas no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de señales EEG, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pth`) |
-| Idiomas soportados | no aplica (entrada de señales EEG, no texto) |
+| Longitud de contexto | no disponible (señales EEG, no texto) |
+| Tipos de cuantizacion | no disponible (pesos en punto flotante PyTorch) |
+| Idiomas soportados | no aplica (modelo de señales EEG) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `.pth` (checkpoints), más `MANIFEST.json` y `SHA256SUMS` |
+| Formato de pesos | `.pth` (PyTorch), con `MANIFEST.json` y `SHA256SUMS` |
+| Tamano del repositorio | 0,3 GB |
+| Preentrenamiento | TUH EEG Corpus, 30 épocas, auto-supervisado |
+| Tareas afinadas | Tuab, Tuev, Seedv, Chbmit, Isruc, Physio (motor imagery) |
+| Semillas publicadas | 789, 1024, 31, 64, 99 (5 por tarea; Physio con 5 folds por semilla) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna (número de capas, dimensión de embedding, mecanismo de atención o bloques convolucionales). El título y las etiquetas indican que el modelo opera sobre la variedad de matrices SPD mediante geometría riemanniana, lo que sugiere el uso de matrices de covarianza de señales EEG como representación de entrada y capas que respetan la estructura de la variedad (por ejemplo, mapas tangentes, capas bilineales o atención adaptada a SPD). El objetivo declarado es la invariancia al conjunto de canales, de modo que el encoder procese montajes distintos sin reentrenamiento específico por configuración de electrodos.
+MENDR se apoya en el formalismo de la variedad SPD: las matrices de covarianza extraídas de ventanas de EEG son simétricas y definidas positivas, y por tanto viven en una variedad riemanniana con una métrica natural (típicamente la métrica afín invariante). El encoder opera sobre estas representaciones geométricas, lo que permite mantener coherencia entre montajes con distinto número y disposición de electrodos, es decir, un diseño agnóstico al canal. La model card no detalla el número de capas, dimensiones ocultas ni el mecanismo exacto de agregación entre canales.
 
-El preentrenamiento se realizó sobre el TUH EEG Corpus durante 30 épocas, según el nombre del checkpoint (`encoder_ep29.pth`). No se especifican el número de tokens o ventanas de entrenamiento, la composición exacta del corpus, ni si se emplearon objetivos autoregresivos, contrastivos o de enmascaramiento. Tampoco se documenta el uso de RLHF o DPO, algo esperable en un encoder de señales y no en un modelo generativo de lenguaje. El ajuste fino se realizó por tarea y semilla, con validación cruzada de cinco folds en PhysioMI, lo que indica una evaluación orientada a robustez estadística más que a un único punto de operación.
+El preentrenamiento es auto-supervisado sobre el TUH EEG Corpus durante 30 épocas, sin cabeza de tarea. Sobre ese encoder se afinan clasificadores supervisados para seis tareas: detección de EEG anormal (Tuab), clasificación de eventos EEG (Tuev), reconocimiento de emociones (Seedv), detección de crisis epilépticas (Chbmit), estadificación del sueño (Isruc) e imaginación motora (PhysioMI). Cada clasificador se entrena con cinco semillas independientes; PhysioMI emplea además validación cruzada de 5 folds por semilla. No se especifica en la información disponible si hubo RLHF, DPO u otras fases de alineamiento, algo esperable en un modelo de señales y no de lenguaje.
 
 ## Capacidades
 
-- Extracción de representaciones latentes a partir de señales EEG en crudo o preprocesadas, con independencia del montaje de canales.
-- Clasificación downstream mediante ajuste fino en seis tareas: `tuab` (detección de anomalías en EEG), `tuev` (eventos), `physio` (imaginación motora, PhysioMI), `seedv` (reconocimiento de emociones), `chbmit` (detección de crisis epilépticas) e `isruc` (estadios de sueño).
-- Transferencia entre corpus: el encoder preentrenado en TUH se ajusta a conjuntos con distribuciones y montajes distintos.
-- Soporte de evaluación reproducible: cada checkpoint incluye semilla, fold y métricas de validación y test en `MANIFEST.json`, con verificación de integridad por SHA256.
-- No dispone de tool calling, function calling, razonamiento multi-paso ni capacidades de agente: no es un modelo de lenguaje.
-- No soporta visión, audio ni generación de texto.
-- Capacidades multilingües: no aplica.
+- Clasificación de EEG agnóstica al canal: procesa montajes con distinto número y disposición de electrodos sin remuestreo manual.
+- Detección de anomalías en EEG (tarea Tuab).
+- Clasificación de eventos EEG (tarea Tuev).
+- Reconocimiento de emociones a partir de señal cerebral (tarea Seedv).
+- Detección de crisis epilépticas (tarea Chbmit).
+- Estadificación del sueño (tarea Isruc).
+- Imaginación motora para interfaces cerebro-computador (tarea PhysioMI).
+- Extracción de representaciones preentrenadas reutilizables para nuevas tareas mediante fine-tuning.
+- Verificación de integridad de pesos mediante SHA256 y manifiesto con métricas por fichero.
+
+No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-paso; el modelo es un encoder discriminativo, no un modelo generativo.
 
 ## Casos de uso
 
-- Detección de anomalías en EEG clínico (`tuab`): usar el clasificador afinado o reajustar el encoder sobre datos propios de un hospital para triaje de registros con actividad anormal, aprovechando la invariancia de canal para trabajar con montajes distintos entre servicios.
-- Detección de crisis epilépticas (`chbmit`): desplegar el clasificador afinado sobre registros continuos de monitorización para señalar segmentos candidatos a revisión por neurólogos, reduciendo el volumen de lectura manual.
-- Clasificación de estadios de sueño (`isruc`): integrar el encoder en un pipeline de polisomnografía para segmentar noches completas en estadios, con la ventaja de tolerar configuraciones de electrodos variables entre laboratorios.
-- Imaginación motora en interfaces cerebro-computador (`physio`): emplear los clasificadores por fold como línea base reproducible para decodificación de intención motora en sistemas BCI de investigación.
-- Reconocimiento de estados afectivos (`seedv`): usar el modelo como extractor de características para experimentos de neurociencia afectiva, sustituyendo pipelines artesanales de ingeniería de características.
-- Investigación en modelos fundacionales de EEG: servir como línea base channel-agnostic para comparar con otros encoders (por ejemplo, arquitecturas basadas en transformers sobre parches temporales) en condiciones controladas de semilla y fold.
-- Validación metodológica: reutilizar la estructura de cinco semillas y cinco folds como plantilla para evaluar la estabilidad de resultados en tareas con pocos sujetos.
+- Detección de anomalías en EEG clínico: el clasificador Tuab afinado puede integrarse en un pipeline de triaje que marque registros sospechosos para revisión por un neurólogo, reduciendo el volumen de lectura manual.
+- Monitorización de crisis epilépticas: el modelo Chbmit permite desplegar un detector de crisis sobre registros continuos, con la ventaja de que el encoder preentrenado se adapta a distintos montajes de electrodos presentes en unidades de cuidados intensivos.
+- Estadificación automática del sueño: el clasificador Isruc puede sustituir o asistir en la puntuación manual de polisomnografías, agilizando estudios del sueño con múltiples canales.
+- Interfaces cerebro-computador: el modelo PhysioMI, con validación cruzada de 5 folds, sirve como base para decodificar imaginación motora en sistemas de control asistivo, aprovechando el preentrenamiento para reducir datos etiquetados necesarios.
+- Investigación en afectividad: el clasificador Seedv permite estudiar correlatos EEG de estados emocionales en experimentos de neurociencia afectiva.
+- Transferencia a nuevas tareas con pocos datos: el encoder `pretrained.pth` puede afinarse sobre un dataset propio de EEG con etiquetas limitadas, usando el script `finetune.py` del repositorio de código.
+- Reproducibilidad de resultados académicos: los pesos por semilla y fold, junto con `MANIFEST.json`, permiten reproducir las cifras de la Tabla 1 del paper y auditar experimentos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio indica que `MANIFEST.json` contiene las puntuaciones de validación y test de cada ejecución, pero esas cifras no se incluyen en los datos proporcionados.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a la Tabla 1 del paper para las métricas por tarea y semilla, y el fichero `MANIFEST.json` contiene las puntuaciones de validación y test por fichero, pero los valores numéricos no se incluyen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamaño del repositorio es de 0,3 GB, lo que acota el orden de magnitud de los pesos (encoder más clasificadores), pero no se especifica el número de parámetros ni el consumo en inferencia.
-- GPU recomendadas: no disponibles. Por el tamaño del artefacto, es plausible que la inferencia quepa en GPUs de consumo, pero no hay confirmación en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: PyTorch nativo; el autor remite al repositorio de GitHub para el código de carga, ajuste fino y evaluación (`evaluate.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible con precisión; el repositorio completo ocupa 0,3 GB, lo que sugiere que el encoder es ligero y probablemente quepa en GPUs de consumo, pero no se confirma en la documentación.
+- GPU recomendadas: no disponible. Por el tamaño del artefacto, una GPU de consumo media podría ser suficiente para inferencia; para fine-tuning se recomienda una GPU con al menos 8-16 GB, aunque es una estimación no verificada.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño del repositorio, pero no confirmado.
+- Opciones de despliegue: PyTorch nativo mediante los scripts `finetune.py` y `evaluate.py` del repositorio de código. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Categoría | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MENDR | Encoder EEG channel-agnostic sobre variedad SPD | no disponible | no aplica | MIT | Pesos en Hugging Face, código en GitHub |
-| Alternativas de modelo fundacional EEG | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MENDR | Encoder EEG fundacional | Geometría riemanniana SPD, agnóstico al canal | MIT | Pesos en Hugging Face |
+| Alternativas de EEG fundacional | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de datos sobre modelos comparables (por ejemplo, otros encoders EEG preentrenados) que permitan una comparación cuantitativa de parámetros, contexto o rendimiento.
+No se dispone de información sobre modelos comparables en la documentación proporcionada; no se inventan cifras ni nombres.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no responde a prompts y no admite tool calling; cualquier uso debe plantearse como encoder de señales con cabeza de clasificación.
-- La información pública no documenta arquitectura, número de parámetros ni detalles del preentrenamiento, lo que dificulta la reproducibilidad completa más allá de los pesos y el código.
-- El preentrenamiento se limita al TUH EEG Corpus; el comportamiento fuera de la distribución de ese corpus (otros dispositivos, poblaciones pediátricas, registros ambulatorios) no está caracterizado en la información disponible.
-- Los clasificadores afinados están atados a las etiquetas y protocolos de cada conjunto (`tuab`, `tuev`, `physio`, `seedv`, `chbmit`, `isruc`); no son clasificadores generales.
-- Riesgo de sesgo poblacional y de centro: los corpus de EEG clínicos sobrerrepresentan determinadas patologías y condiciones de adquisición.
-- Riesgo de sobreajuste en tareas con pocos sujetos, mitigado parcialmente por el esquema de múltiples semillas y folds, pero no eliminado.
-- Uso clínico: el modelo no está presentado como dispositivo médico; cualquier aplicación diagnóstica requiere validación regulatoria independiente.
-- Licencia MIT para los pesos, pero los conjuntos de datos no se redistribuyen y quedan sujetos a los términos de sus proveedores; el uso comercial sobre esos datos debe verificarse por separado.
-- No se especifican limitaciones de idioma porque la entrada no es textual.
+- No es un modelo de lenguaje: no genera texto ni soporta tool calling, agentes o razonamiento multi-paso.
+- El rendimiento está acotado a las tareas y datasets de afinamiento publicados; la generalización a otros dispositivos, poblaciones o patologías no está documentada.
+- El preentrenamiento se realizó sobre TUH EEG Corpus, por lo que pueden existir sesgos demográficos y de adquisición propios de ese corpus.
+- Riesgo de falsos negativos y positivos en contextos clínicos: no debe usarse como sustituto del diagnóstico médico sin validación prospectiva.
+- La licencia MIT cubre los pesos, pero los datasets (TUH, CHB-MIT, SEED, ISRUC, PhysioNet) no se redistribuyen y mantienen sus propias condiciones; su uso comercial puede estar restringido.
+- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar despliegues en producción.
+- La fecha de creación del repositorio (2026) y la referencia a NeurIPS 2026 deben verificarse contra la publicación oficial.
+- No se especifican limitaciones de contexto porque el modelo no opera sobre texto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MatthewChen37/MENDR-Manifold-Embedded-Neural-Data-Representations
-- Repositorio de código, datos y uso: https://github.com/MatthewChen37/MENDR-Manifold-Embedded-Neural-Data-Representations
-- Paper: "MENDR: Manifold-Embedded Neural Data Representations for Channel-Agnostic EEG Foundation Modeling", NeurIPS 2026 (sin URL directa en la información disponible)
+- Repositorio de código: https://github.com/MatthewChen37/MENDR-Manifold-Embedded-Neural-Data-Representations
+- Paper: MENDR: Manifold-Embedded Neural Data Representations for Channel-Agnostic EEG Foundation Modeling, NeurIPS 2026 (enlace directo no disponible)

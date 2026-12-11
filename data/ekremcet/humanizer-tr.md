@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Humanizer TR es un modelo de generacion de texto especializado en la reescritura editorial de textos en turco para eliminar marcas de estilo tipicas de la IA (encabezados markdown, negritas, listas, guiones largos y cliches) y devolver un texto natural, conservando integramente hechos, cifras, fechas, nombres propios y negaciones. Lo desarrolla el autor independiente ekremcet y se construye sobre el modelo base Qwen/Qwen3-1.7B, un transformer denso de 1.700 millones de parametros con capacidad de razonamiento desactivable.
+Humanizer TR (`ekremcet/humanizer-tr`) es un modelo compacto de reescritura editorial en turco construido sobre Qwen3-1.7B y publicado por el desarrollador ekremcet. Su proposito es transformar texto generado por IA o con formato excesivamente rigido (markdown, vinetas, cursivas, guiones largos, cliches) en prosa turca natural y fluida, preservando integramente los hechos, cifras, fechas, nombres propios y negaciones del original. No es un modelo de proposito general, sino un especialista de "humanizacion" estilistica con un contrato de fidelidad estricto.
 
-Su rasgo diferencial es el formato de distribucion: se publica como un unico grafo ONNX cuantizado en 4 bits (block-32 simetrico, MatMulNBits) de 1,52 GB, con cache KV en FP16 y logits en FP32, pensado para inferencia 100% local en el navegador mediante Transformers.js v3 y WebGPU, ademas de ONNX Runtime en CPU/GPU. Esto permite integrar el modelo en aplicaciones web sin enviar el texto del usuario a ningun servidor.
+La variante publicada bajo este ID esta pensada para inferencia 100% en el navegador: se distribuye como un unico fichero ONNX cuantizado en 4 bits (`onnx/model_q4f16.onnx`, 1,52 GB) que funciona con Transformers.js v3 sobre WebGPU, de modo que el texto nunca abandona el dispositivo del usuario. El repositorio completo ocupa 3,2 GB e incluye tambien pesos en otros formatos.
 
-Es relevante para equipos que necesitan un corrector de estilo o editor de textos en turco con privacidad estricta, baja latencia en cliente y un tamano manejable. El modelo esta orientado a una unica tarea (reescritura estilistica) y esta entrenado y evaluado exclusivamente en turco; no es un modelo de proposito general.
+Es relevante ahora porque cubre un nicho poco atendido (edicion de estilo en turco de bajos recursos) con un enfoque de despliegue en el borde (edge): un modelo de 1.700 millones de parametros que cabe en un navegador y ofrece una calidad de reescritura medida con evaluacion automatica por LLM juez. El autor mantiene ademas una variante de mayor capacidad, `humanizer-tr-8b`, dentro de una coleccion dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), exportado a ONNX |
-| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only (Qwen3), exportado a ONNX |
+| Parametros totales | 1.700 millones (base Qwen3-1.7B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX 4 bits block-32 simetrico (MatMulNBits), cache KV FP16, logits FP32; artefacto q4f16 |
-| Idiomas soportados | Turco (tr) |
+| Tipos de cuantizacion | 4 bits block-32 simetrica (`MatMulNBits`), KV-cache en FP16, logits en FP32 |
+| Idiomas soportados | turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`onnx/model_q4f16.onnx`, 1,52 GB) |
+| Formato de pesos | ONNX (fichero unico `model_q4f16.onnx`); repo de 3,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-1.7B, un transformer denso con atencion causal estandar y modo de razonamiento configurable (en este caso se usa con el modo de razonamiento desactivado mediante el parametro `enable_thinking=False` del chat template). La exportacion a ONNX emplea cuantizacion de 4 bits por bloques de 32 con esquema simetrico (MatMulNBits), cache KV en FP16 y calculo de logits en FP32, un compromiso orientado a ejecucion en WebGPU del navegador.
+El modelo parte de Qwen3-1.7B, un transformer decoder-only de la familia Qwen3, y se ha afinado para una tarea concreta de transferencia de estilo y edicion de texto. La exportacion a ONNX emplea cuantizacion de 4 bits por bloques de 32 (`MatMulNBits` simetrica), con cache KV en FP16 y logits en FP32; el resultado es un unico fichero de 1,52 GB optimizado para ejecucion en WebGPU mediante Transformers.js v3, y tambien compatible con ONNX Runtime en CPU y GPU.
 
-La informacion disponible no detalla el volumen de tokens de entrenamiento, la composicion del dataset de ajuste ni si se aplicaron tecnicas de RLHF o DPO; la model card solo describe el objetivo de la tarea (eliminar formato markdown, cliches y transiciones artificiales preservando el contenido factual) y los parametros de evaluacion usados (60 muestras por split, `max_new_tokens=1200`, `temperature=0.40`, evaluador Qwen3.5-35B-A3B). El detalle de los datos de ajuste y del procedimiento de entrenamiento no esta disponible.
+La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El comportamiento se define principalmente mediante un system prompt en turco que instruye al modelo a conservar el 100% de hechos, numeros, fechas, nombres propios y negaciones, eliminar patrones de IA (encabezados markdown, negritas, listas, guiones largos, transiciones cliche) y devolver unicamente el texto reescrito, sin anadir informacion ni explicaciones. La evaluacion se realiza con un LLM juez (Qwen3.5-35B-A3B) sobre conjuntos retenidos de 60 muestras, con `max_new_tokens=1200` y `temperature=0.40`.
 
 ## Capacidades
 
-- Reescritura editorial de textos en turco: elimina encabezados markdown, negritas, listas con vinetas, guiones largos y cliches de IA.
-- Preservacion de contenido factual: mantiene hechos, cifras, fechas, nombres propios y negaciones (retencion de numeros del 97,7-100% en los benchmarks publicados).
-- Generacion de texto conversacional con plantilla de chat (roles system/user/assistant).
-- Funcionamiento con el modo de razonamiento desactivado, lo que reduce la verbosidad de la salida.
-- Inferencia 100% en cliente: WebGPU en navegador via Transformers.js v3 y ONNX Runtime en CPU/GPU.
-- Soporte de streaming de tokens mediante `TextStreamer`.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni capacidades multilingues.
+- Reescritura editorial de texto turco: convierte vinetas y markdown en prosa continua y natural.
+- Eliminacion de patrones de IA: encabezados, negritas, listas, guiones largos, emojis, hashtags y transiciones cliche.
+- Preservacion estricta de fidelidad: mantiene cifras, fechas, nombres propios y negaciones (retencion de numeros del 99,3% en el split de desarrollo).
+- Limpieza de formato: elimina markdown y emojis de publicaciones sociales sin alterar el contenido.
+- Conversacional: soporta interaccion mediante prompt de sistema y generacion por streaming.
+- Inferencia local en navegador con WebGPU (texto que no sale del dispositivo) y en servidor con ONNX Runtime.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Edicion de textos en el navegador: una extension o web app que reescriba articulos y notas del usuario en local con WebGPU, sin que el contenido salga del dispositivo; el modelo de 1,52 GB en 4 bits encaja en este escenario por su tamano y su formato ONNX.
-- Publicacion de contenido: normalizar borradores generados por IA antes de publicarlos en blogs o medios turcos, eliminando formato markdown residual y cliches sin alterar cifras ni citas.
-- Herramientas de productividad para redaccion: boton de "humanizar" dentro de un editor de texto que reescriba parrafos seleccionados manteniendo fechas y datos, aprovechando la alta retencion de numeros medida.
-- Correccion de estilo en documentacion tecnica: limpiar guiones largos, listas y encabezados de borradores asistidos por IA para adaptarlos a una guia de estilo editorial.
-- Procesamiento por lotes en servidor: ejecutar el grafo ONNX con ONNX Runtime sobre lotes de textos para normalizar corpus turcos antes de su publicacion o analisis.
-- Aplicaciones con requisitos de privacidad: entornos donde el texto no puede enviarse a APIs externas (sanidad, legal, sector publico) y se necesita una reescritura estilistica local.
-- Filtro previo en pipelines de contenido: deteccion y eliminacion de marcas de generacion automatica en textos entrantes antes de revision humana.
+- Edicion de articulos generados por IA en redacciones turcas: el modelo reescribe borradores con formato markdown a prosa periodistica natural conservando cifras y nombres, ideal para publicar sin retoques manuales.
+- Herramienta de escritura en el navegador: al ejecutarse en WebGPU del lado del cliente, permite integrar un boton de "humanizar" en editores web sin enviar el texto a un servidor, lo que facilita el cumplimiento de privacidad.
+- Normalizacion de notas de prensa y comunicados: convierte listas de hechos y vinetas en parrafos fluidos manteniendo fechas, importes y negaciones, util para departamentos de comunicacion.
+- Limpieza de publicaciones en redes sociales: elimina emojis, hashtags y formato excesivo de posts, devolviendo texto plano listo para otros canales o boletines.
+- Preprocesado en pipelines de datos: como paso previo a la publicacion o al entrenamiento de otros modelos, estandariza el estilo de corpus turcos generados automaticamente.
+- Prototipado rapido sin infraestructura GPU: al caber en un fichero ONNX de 1,52 GB, permite demos y pruebas de concepto en portatiles y entornos sin servidor dedicado.
+- Localizacion editorial asistida: ayuda a equipos que producen contenido en turco a mantener un tono humano y coherente en textos derivados de plantillas.
 
 ## Benchmarks y rendimiento
 
 Resultados publicados en la model card (60 muestras por split, `max_new_tokens=1200`, `temperature=0.40`, juez Qwen3.5-35B-A3B):
 
-| Split (n=60) | Fidelidad | Turco | Naturalidad | all >= 4 | Fuga markdown | Puntuacion defectuosa | Bucles | Similitud E5 | Retencion numeros |
+| Split (n=60) | Fidelidad | Turco | Humano | `all >= 4` | Fuga markdown | Puntuacion defectuosa | Bucles | Sim. E5 | Retencion numeros |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Held-out AI Dev | 4,88 | 4,58 | 4,40 | 80,0% | 0,0% | 0,0% | 0,0% | 0,980 | 99,3% |
 | Trendyol LLM (no visto) | 4,72 | 4,48 | 4,33 | 78,3% | 0,0% | 0,0% | 1,7% | 0,987 | 97,7% |
-| Ensayos largos con markdown (no visto) | 4,20 | 3,78 | 3,55 | 41,7% | 1,7% | 0,0% | 0,0% | 0,973 | 85,0% |
-| Turco humano (n=40, identidad) | no disponible | no disponible | no disponible | no disponible | 0,0% | 0,0% | no disponible | 0,998 | 100,0% |
+| Ensayos markdown largos (no vistos) | 4,20 | 3,78 | 3,55 | 41,7% | 1,7% | 0,0% | 0,0% | 0,973 | 85,0% |
+| Turco humano (n=40, identidad) | — | — | — | — | 0,0% | 0,0% | — | 0,998 | 100,0% |
 
-No se han publicado comparaciones con otros modelos humanizadores en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB para el artefacto q4f16 (pesos de 1,52 GB mas cache KV en FP16 y activaciones).
-- GPU recomendadas: cualquier GPU con soporte WebGPU en navegador (integrada o dedicada) para el modo cliente; para servidor, GPU NVIDIA con ONNX Runtime (CUDA) o CPU con ONNX Runtime.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo reciente y en muchas integradas, gracias al formato de 4 bits.
-- Opciones de despliegue: Transformers.js v3 con WebGPU, ONNX Runtime (CPU/CUDA), y cualquier runtime compatible con grafos ONNX.
-- Latencia y throughput: no disponible; depende del dispositivo y del backend (WebGPU frente a CPU).
+- VRAM estimada para inferencia: aproximadamente 1,5-2 GB con la cuantizacion 4-bit ONNX; el fichero pesa 1,52 GB.
+- GPU recomendadas: cualquier GPU con soporte WebGPU para navegador (integrada moderna o dedicada); en servidor, GPU con ONNX Runtime (por ejemplo T4, L4, A10, RTX 4090).
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo reciente, e incluso en equipos integrados con WebGPU.
+- Opciones de despliegue: Transformers.js v3 con WebGPU en navegador, ONNX Runtime (CPU/GPU) en servidor; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ekremcet/humanizer-tr | 1,7 B | no disponible | ONNX 4 bits (1,52 GB) | Apache 2.0 | Humanizacion de turco, en navegador |
-| Qwen/Qwen3-1.7B | 1,7 B | no disponible | safetensors | Apache 2.0 | Modelo base de proposito general |
-| Trendyol LLM | no disponible | no disponible | no disponible | no disponible | Modelo turco citado como referencia de evaluacion |
+| `ekremcet/humanizer-tr` | 1,7 B | no disponible | Humanizacion de turco, ONNX 4-bit | Apache 2.0 | Hugging Face |
+| `ekremcet/humanizer-tr-8b` | 8 B (base no detallada) | no disponible | Humanizacion de turco de mayor capacidad | no disponible | Hugging Face |
+| Qwen/Qwen3-1.7B (base) | 1,7 B | no disponible | Modelo generalista multilingue | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a parametros, formato y licencia.
+No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo monoidioma: entrenado y evaluado solo en turco; su uso en otros idiomas no esta soportado ni evaluado.
-- Tarea estrecha: esta disenado para reescritura estilistica; no es fiable como modelo de proposito general, generacion de codigo o razonamiento.
-- Riesgo de alucinacion: aunque los benchmarks reportan alta fidelidad y retencion de numeros, la reescritura generativa puede introducir cambios sutiles de matiz o de cifras en textos largos; la fidelidad baja en ensayos largos con markdown (4,20 frente a 4,88).
-- Rendimiento degradado en entradas largas con mucho markdown (41,7% de muestras con todas las notas >= 4 y 85,0% de retencion de numeros en ese split).
-- Riesgo de bucles de generacion: 1,7% en el split Trendyol LLM; conviene fijar `repetition_penalty` y limites de tokens.
-- Sesgos: no se documentan analisis de sesgo; al derivar de Qwen3-1.7B puede heredar sesgos del modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-1.7B y de los datos de ajuste, no detallados.
-- Requiere WebGPU para el mejor rendimiento en navegador; el fallback a CPU puede ser lento.
-- La fecha de creacion del repositorio (2026-11-27) figura en los metadatos; verificar la vigencia del artefacto antes de integrarlo en produccion.
+- Especializado exclusivamente en turco; no se ha validado su comportamiento en otros idiomas.
+- Disenado para reescritura, no como asistente general: puede degradar tareas de razonamiento, codigo o matematicas.
+- Riesgo de alucinacion o de alterar matices: aunque los benchmarks reportan alta fidelidad, en textos largos con markdown la retencion de numeros baja al 85% y solo el 41,7% de las muestras alcanzan `all >= 4`.
+- El rendimiento se ha medido con un LLM juez (Qwen3.5-35B-A3B) y muestras limitadas (60 por split), por lo que las metricas deben tomarse como indicativas.
+- Depende de un system prompt concreto; usarlo sin ese prompt puede degradar la calidad y la fidelidad.
+- No se documentan sesgos especificos, pero al derivar de Qwen3-1.7B puede heredar sesgos del modelo base.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-1.7B.
+- La inferencia en navegador requiere WebGPU; en equipos sin soporte habria que recurrir a ONNX Runtime en CPU, con mayor latencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ekremcet/humanizer-tr
+- Variante de mayor capacidad: https://huggingface.co/ekremcet/humanizer-tr-8b
+- Coleccion Turkish Humanizer: https://huggingface.co/collections/ekremcet/turkish-humanizer-6b179d7305ad3ac5f23b8cc0
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
 - Documentacion de Transformers.js: https://huggingface.co/docs/transformers.js
-- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales.

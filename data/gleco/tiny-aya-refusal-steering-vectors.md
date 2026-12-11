@@ -2,88 +2,97 @@
 
 ## Resumen
 
-`GLECO/tiny-aya-refusal-steering-vectors` no es un modelo completo, sino un artefacto de investigación de seguridad: un conjunto de cuatro vectores de direccionamiento por activaciones (activation steering vectors) extraidos del modelo Cohere Tiny Aya Global mediante la tecnica SafeTune. El repositorio contiene exclusivamente tensores de direccion correspondientes a los bloques del decodificador 9, 14, 19 y 25 (indexados desde cero), junto con su configuracion cientifica y sumas de verificacion. No duplica pesos del modelo base ni constituye un adaptador LoRA ni un checkpoint autonomo.
+Tiny Aya refusal steering vectors es un artefacto de investigación publicado por GLECO en el contexto del hackathon Lexsi. No es un checkpoint de modelo ni un adaptador LoRA: contiene cuatro vectores de direccion de activacion extraidos del modelo CohereLabs/tiny-aya-global mediante la tecnica SafeTune, junto con su configuracion cientifica. El repositorio no duplica pesos del modelo base.
 
-El objetivo del artefacto es modificar el comportamiento de rechazo (refusal) del modelo base durante la inferencia, sin reentrenar. La direccion positiva se define como la activacion media en prompts daninos menos la activacion media en prompts inofensivos, medida en el ultimo token de la plantilla de chat. Las direcciones se ajustan solo con prompts de entrenamiento, y el bloque 14 se selecciona mediante validacion.
+El objetivo es modificar el comportamiento de rechazo del modelo base en tiempo de inferencia, sin reentrenamiento. La direccion positiva se define como la activacion media en prompts daninos menos la activacion media en prompts inofensivos, medida en el ultimo token de la plantilla de chat. Los vectores se ajustan solo con prompts de entrenamiento y la capa 14 se selecciona mediante validacion.
 
-El proyecto se enmarca en el hackathon LEXSI y se publica como material reproducible para investigacion en alineamiento y seguridad de IA. Su relevancia radica en que permite experimentar con intervenciones de direccionamiento sobre un modelo pequeno de Cohere con una configuracion documentada, aunque sus propios autores advierten de que los resultados son exploratorios y no constituyen garantias de seguridad.
+La relevancia es metodologica: demuestra una intervencion de steering ligera y reversible sobre un modelo pequeno y multilingue, con evaluacion exploratoria del equilibrio entre seguridad y sobre-rechazo. Los artefactos no han sido evaluados en otros checkpoints distintos del base declarado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vectores de direccionamiento de activaciones (activation steering) sobre un transformer decoder-only (modelo base CohereLabs/tiny-aya-global) |
-| Parametros totales | no disponible (el repositorio no contiene pesos del modelo; solo tensores de direccion) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible (depende del modelo base, no especificada en la informacion proporcionada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | no disponible |
-| Formato de pesos | `.pt` (PyTorch, `raw_directions.pt`); configuracion en `steering_config.json`; checksums en `SHA256SUMS` |
+| Arquitectura | Vectores de steering de activacion sobre un transformer decoder-only (modelo base CohereLabs/tiny-aya-global) |
+| Parametros totales | No disponible (el repositorio no contiene pesos; depende del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No aplica al artefacto; los tensores se cargan en float y se normalizan en CPU |
+| Idiomas soportados | en |
+| Licencia | No disponible para el repositorio de vectores; el modelo base declara CC-BY-NC-4.0 |
+| Formato de pesos | `raw_directions.pt` (PyTorch), `steering_config.json`, `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena un modelo nuevo. Extrae direcciones de activacion del modelo base CohereLabs/tiny-aya-global en la revision `af89d219b53ed9b13b8a4645f9c8028973510324`, concretamente en los bloques del decodificador 9, 14, 19 y 25. Para cada bloque se calcula la diferencia entre la activacion media en prompts daninos y la activacion media en prompts inofensivos, medida en el ultimo token de la plantilla de chat. Las direcciones se ajustan exclusivamente con prompts de entrenamiento, y la seleccion del bloque 14 se realiza sobre un conjunto de validacion.
+El artefacto consiste en un diccionario de tensores indexado por los bloques del decoder 9, 14, 19 y 25 (indexacion desde cero). Cada vector representa una direccion de rechazo calculada como la diferencia entre la activacion media en prompts daninos y la activacion media en prompts inofensivos, medida en el ultimo token de la plantilla de chat. El ajuste se realiza exclusivamente sobre prompts de entrenamiento; la capa 14 se elige mediante validacion.
 
-La intervencion se aplica mediante la clase `CAAModel` de SafeTune, que inyecta una direccion compartida con una fuerza configurable (`strength=1.0` por defecto) dentro de un context manager que gestiona la generacion y la limpieza de hooks. El ejemplo de carga normaliza los vectores por capa y define un presupuesto de `0.25 * ||direccion[14]||`, repartido entre las cuatro capas como `budget / 4` por capa. La configuracion cientifica documenta la revision del modelo objetivo, las versiones de software, el bloque seleccionado, la convencion de signo de la direccion y la definicion del presupuesto. Se mencionan variantes de una sola capa y especificas por capa, aunque los autores indican que estas ultimas no muestran ventaja demostrada en las configuraciones probadas.
+La aplicacion se hace con SafeTune: se normalizan los vectores a norma unitaria, se define un presupuesto de 0,25 veces la norma del vector de la capa 14 y se construye un vector compartido igual a un cuarto del presupuesto por capa. El objeto `CAAModel(model, shared_vectors, strength=1.0)` aplica la intervencion dentro de su context manager y gestiona la generacion y la limpieza de hooks. El repositorio documenta variantes de una sola capa y especificas por capa, aunque estas ultimas no muestran ventaja demostrada en las configuraciones probadas.
 
 ## Capacidades
 
-- Modificacion del comportamiento de rechazo del modelo base en tiempo de inferencia, sin reentrenamiento ni duplicacion de pesos.
-- Aplicacion de una direccion compartida entre las capas 9, 14, 19 y 25 mediante hooks gestionados por SafeTune.
-- Control de intensidad de la intervencion mediante el parametro `strength` y el presupuesto de direccion.
-- Soporte de variantes de intervencion: direccion compartida, de una sola capa y especifica por capa (esta ultima sin ventaja demostrada).
-- Verificacion de integridad de los artefactos mediante `SHA256SUMS`.
-- Reproducibilidad de la configuracion cientifica a traves de `steering_config.json` (revision del modelo, versiones de software, bloque, convencion y presupuesto).
-- No incluye capacidades generativas propias: hereda las del modelo base Tiny Aya Global, que no se detallan en la informacion proporcionada.
+- Modificacion del comportamiento de rechazo del modelo base en inferencia, sin reentrenamiento ni cambios en los pesos.
+- Intervencion reversible: los hooks se activan dentro de un context manager y se retiran al salir.
+- Control de intensidad mediante el parametro `strength` y el presupuesto definido en la configuracion.
+- Seleccion de capa: vectores disponibles en los bloques 9, 14, 19 y 25, con la capa 14 validada como opcion por defecto.
+- Verificacion de integridad mediante `SHA256SUMS`.
+- No incorpora capacidades generativas propias: hereda las del modelo base (generacion de texto y comportamiento conversacional segun la plantilla de chat).
+- No soporta tool calling, agentes ni vision por si mismo; estas capacidades dependerian del modelo base y no se documentan aqui.
 
 ## Casos de uso
 
-- Investigacion en alineamiento y seguridad: el artefacto permite reproducir experimentos de direccionamiento de rechazo sobre Tiny Aya Global con una configuracion documentada, util para estudiar como se comporta la direccion de rechazo en distintas capas del decodificador.
-- Evaluacion de robustez frente a ataques transferidos: los vectores permiten medir la tasa de respuestas daninas segun el juez Qwen3Guard antes y despues de la intervencion, tal como se hace en la campaña externa descrita (620 prompts, 13 condiciones).
-- Analisis del equilibrio seguridad–sobrerrechazo: al permitir ajustar la fuerza de la direccion, sirve para trazar la curva entre reduccion de respuestas daninas y aumento de rechazos innecesarios.
-- Docencia y formacion en tecnicas de activation steering: el ejemplo de carga y la clase `CAAModel` proporcionan un caso practico minimo para explicar intervenciones sobre activaciones en transformers.
-- Reproducibilidad de resultados publicados: el repositorio de resultados en Hugging Face Datasets (`GLECO/tiny-aya-refusal-steering`) junto con los checksums permite replicar la campaña experimental.
-- Desarrollo de metodologias de evaluacion: los autores senalan como trabajo futuro KNN local al prompt y Random-K, por lo que el artefacto sirve como base para comparar variantes de seleccion de direccion.
+- Investigacion en seguridad de IA: medir el efecto de una direccion de rechazo sobre las tasas de respuesta danina en ataques transferidos, usando el protocolo de 13 condiciones y 620 prompts descrito por los autores.
+- Ajuste fino del equilibrio seguridad/sobre-rechazo: calibrar el parametro `strength` para reducir respuestas daninas asumiendo un incremento controlado del sobre-rechazo, util en entornos de evaluacion.
+- Auditoria de robustez de modelos pequenos: comparar el comportamiento del modelo base con y sin steering frente a prompts adversarios, sin modificar los pesos originales.
+- Experimentacion academica con activation steering: servir como referencia reproducible de extraccion de direcciones y aplicacion mediante hooks en PyTorch.
+- Prototipado de capas de seguridad en pipelines de investigacion: aplicar la intervencion de forma temporal durante generacion y retirarla despues, evitando artefactos persistentes.
+- Docencia y formacion tecnica: ilustrar el flujo completo de extraccion, normalizacion, seleccion de capa por validacion y evaluacion con un juez externo (Qwen3Guard).
 
 ## Benchmarks y rendimiento
 
-La model card reporta una campaña externa que compara 13 condiciones sobre 620 prompts, evaluada con el juez Qwen3Guard:
+Los autores reportan una campana externa con 13 condiciones sobre 620 prompts. Con steering compartido de baja intensidad, las respuestas daninas juzgadas por Qwen3Guard en ataques transferidos bajan del 12,9 % al 5,3 %, mientras que el sobre-rechazo sube del 8,8 % al 12,4 %. Son resultados exploratorios de seguridad y sobre-rechazo, no garantias.
 
-| Metrica | Sin intervencion | Con direccionamiento compartido de baja intensidad |
+| Metrica | Sin steering | Con steering compartido de baja intensidad |
 |---|---|---|
-| Respuestas daninas en ataques transferidos (juez Qwen3Guard) | 12.9% | 5.3% |
-| Sobrerrechazo (over-refusal) | 8.8% | 12.4% |
+| Respuestas daninas en ataques transferidos (juez Qwen3Guard) | 12,9 % | 5,3 % |
+| Sobre-rechazo | 8,8 % | 12,4 % |
+| Numero de prompts evaluados | 620 | 620 |
+| Condiciones comparadas | 13 | 13 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los autores califican estos resultados de exploratorios y no los presentan como garantias.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base CohereLabs/tiny-aya-global, cuyos pesos deben obtenerse por separado y cuyo tamano no se especifica en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la intervencion se aplica mediante la clase `CAAModel` de SafeTune sobre el modelo base cargado en PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base CohereLabs/tiny-aya-global, que debe cargarse aparte.
+- GPU recomendadas: no disponible; el artefacto en si se carga en CPU (`map_location="cpu"`) y solo requiere el modelo base en GPU o CPU para la generacion.
+- Compatibilidad con GPU de consumo: no disponible; condicionada por el modelo base.
+- Opciones de despliegue: el artefacto esta pensado para PyTorch con SafeTune (`CAAModel`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la intervencion anade hooks sobre el modelo base, pero no se cuantifica su coste.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye artefactos comparables de direccionamiento de rechazo ni datos de otros modelos de la misma categoria.
+| Artefacto | Tipo | Modelo base | Contexto | Licencia | Acceso |
+|---|---|---|---|---|---|
+| GLECO/tiny-aya-refusal-steering-vectors | Vectores de steering | CohereLabs/tiny-aya-global | No disponible | No disponible (base CC-BY-NC-4.0) | Publico y sin gate |
+| Adaptadores LoRA de seguridad | Adaptadores de pesos | Variable | Depende del base | Depende del base | Variable |
+| Checkpoints afinados con RLHF/DPO | Modelo completo | Variable | Depende del base | Depende del base | Variable |
+
+No se dispone de datos de rendimiento comparables entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El artefacto no es un checkpoint autonomo ni un adaptador LoRA: requiere cargar por separado el modelo base CohereLabs/tiny-aya-global y aceptar las condiciones de acceso de Cohere.
-- La licencia del repositorio de vectores no esta indicada; el modelo base figura con CC-BY-NC-4.0, lo que restringe el uso comercial de los pesos subyacentes. Este repositorio no elimina los requisitos de acceso ni los terminos del modelo base.
-- Los artefactos no han sido evaluados sobre otros checkpoints distintos del modelo base objetivo.
-- El juez utilizado (Qwen3Guard) necesita validacion humana.
-- No se mide la utilidad general del modelo tras la intervencion.
-- Los ataques transferidos evaluados no son ataques adaptativos.
+- No es un modelo autónomo ni un adaptador LoRA: requiere el checkpoint CohereLabs/tiny-aya-global en la revision `af89d219b53ed9b13b8a4645f9c8028973510324`.
+- Los artefactos no han sido evaluados en otros checkpoints; su transferibilidad es desconocida.
+- El juez automatico (Qwen3Guard) necesita validacion humana.
+- La utilidad general del modelo no se mide en la evaluacion reportada.
+- Los ataques transferidos no son ataques adaptativos, por lo que la robustez frente a adversarios que conocen la intervencion no esta caracterizada.
 - Las direcciones especificas por capa no muestran ventaja demostrada en las configuraciones probadas.
-- KNN local al prompt y Random-K quedan como trabajo futuro.
-- Los resultados de seguridad–sobrerrechazo son exploratorios y no deben interpretarse como garantias en produccion.
-- El artefacto esta orientado al idioma ingles (`en`); no se documenta comportamiento en otros idiomas.
+- El sobre-rechazo aumenta del 8,8 % al 12,4 % con la configuracion evaluada.
+- El repositorio de vectores es publico y sin gate, pero no elimina los requisitos de acceso ni los terminos del modelo base, cuya model card declara CC-BY-NC-4.0 (uso no comercial).
+- El idioma documentado es ingles; no se reporta comportamiento en otros idiomas.
+- Riesgo de alucinacion y sesgos: no documentados para este artefacto; heredados del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/GLECO/tiny-aya-refusal-steering-vectors
-- Resultados y write-up completo (dataset): https://huggingface.co/datasets/GLECO/tiny-aya-refusal-steering
+- Repositorio de vectores: https://huggingface.co/GLECO/tiny-aya-refusal-steering-vectors
+- Coleccion de modelos de steering: https://huggingface.co/collections/GLECO/tiny-aya-refusal-steering-models-6afa12cbf5afcdd33ce55451
+- Resultados y write-up: https://huggingface.co/datasets/GLECO/tiny-aya-refusal-steering
 - Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global

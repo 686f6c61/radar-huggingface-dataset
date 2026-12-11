@@ -2,99 +2,109 @@
 
 ## Resumen
 
-Este repositorio distribuye un pack de pesos cuantizados en formato `.basalt` del modelo Qwen3.8-Flash-Next, un checkpoint de la familia Qwen4-Exp (arquitectura `qwen4exp`) publicado por Qwen. El pack ha sido construido por el usuario koldfrontier aplicando dos LoRA publicadas por terceros —Swift-1.5 y Abliterated— sobre el checkpoint base y cuantizando el resultado una sola vez con una receta derivada de Q5_K_M.
+Este repositorio no contiene un modelo entrenado desde cero, sino un empaquetado cuantizado en formato `.basalt` del checkpoint Qwen3.8-Flash-Next al que se le han aplicado dos LoRA publicadas por terceros: una LoRA de ajuste fino denominada Swift-1.5 y una LoRA de "abliteración" que elimina la dirección de rechazo. El autor del empaquetado es el usuario de Hugging Face koldfrontier, y el resultado se distribuye para el motor Basalt y su port para V100 llamado Lapilli, no para llama.cpp ni para el ecosistema GGUF estándar.
 
-La particularidad tecnica del release no es el modelo en si, sino el proceso de cuantizacion: el Q5_K_M estandar de llama.cpp rechaza los K-quants en filas cuya anchura no es multiplo de 256, lo que en este modelo afecta a `ffn_down_exps` y `ffn_down_shexp` (640 columnas) y a `per_layer_token_embd` (160 columnas). El autor sobrescribe explicitamente esos tensores (q5_1 para los down experts, iq4_nl para el embedding por capa) y publica mediciones de perplejidad y divergencia KL contra una referencia F16 generada a partir de los propios pesos del modelo.
+El interés técnico del paquete está en la receta de cuantización, no en el modelo base. El Q5_K_M estándar de llama.cpp rechaza los K-quants en filas cuyo ancho no es múltiplo de 256, lo que en esta arquitectura afecta a `ffn_down_exps` y `ffn_down_shexp` (640 columnas) y a `per_layer_token_embd` (160 columnas). El autor publica una receta con overrides explícitos (`q5_1` para las down experts, `iq4_nl` para el embedding por capa) y documenta métricas de perplejidad y divergencia KL medidas contra una referencia F16 del propio modelo.
 
-El resultado es un artefacto de 122.228.152.221 bytes (unos 122 GB) legible unicamente por el motor Basalt y su port para V100, Lapilli. Para llama.cpp, LM Studio u Ollama el autor publica los mismos pesos en un repositorio GGUF separado. Es relevante para quienes operan hardware V100 antiguo y necesitan un modelo grande cuantizado con mediciones de calidad explicitas, no para despliegues convencionales.
+La relevancia es acotada pero real: es uno de los pocos paquetes que documenta con cifras el efecto de distintas precisiones sobre las capas down de una arquitectura Qwen4-Exp, y muestra que el brazo de mayor precisión (q8_0) no fue el mejor en KLD. El pack ocupa 122,2 GB y solo es legible por el motor Basalt/Lapilli.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4-Exp (`qwen4exp`), con tensores `ffn_down_exps`, `ffn_down_shexp` y `ssm_out` (componente SSM) |
-| Parametros totales | no disponible (el tamano del repo es de 240,4 GB, pero no se declara el numero de parametros) |
+| Arquitectura | Qwen4-Exp (`qwen4exp`), con tensores `ffn_down_exps`, `ffn_down_shexp`, `ssm_out` y `per_layer_token_embd` |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mezcla: q5_K en gate/up, q6_K en atencion, q5_1 en `ffn_down_exps` y `ffn_down_shexp`, iq4_nl en `per_layer_token_embd` |
+| Tipos de cuantizacion | Q5_K_M con overrides: `q5_1` en down experts, `iq4_nl` en `per_layer_token_embd`, `q5_K` en gate/up, `q6_K` en atención |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | `.basalt` (122.228.152.221 bytes); GGUF equivalente en repositorio separado |
+| Licencia | qwen-community-1.0 (licencia del modelo base; las LoRA mantienen las suyas) |
+| Formato de pesos | `.basalt` (122.228.152.221 bytes); GGUF equivalente publicado en repositorio aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-Flash-Next, de Qwen, con arquitectura etiquetada como `qwen4exp`. Los tensores mencionados en la model card (`ffn_down_exps`, `ffn_down_shexp`, `ssm_out`) apuntan a una arquitectura hibrida con componentes de mezcla de expertos y de espacio de estados, aunque la informacion disponible no detalla la configuracion exacta de capas, el numero de expertos ni el reparto entre atencion y SSM.
+El modelo base es Qwen3.8-Flash-Next, un checkpoint de Qwen con arquitectura etiquetada como `qwen4exp`. Los tensores citados en la model card (`ffn_down_exps`, `ffn_down_shexp`, `ssm_out`, `per_layer_token_embd`) apuntan a una arquitectura híbrida con componentes de mezcla de expertos y de space-state model, aunque la información disponible no detalla la proporción ni el número de expertos. El paquete final tiene 48 bloques (`blk.0` a `blk.47`).
 
-Sobre el checkpoint base se aplican dos LoRA mediante `llama-export-lora`. La primera, Swift-1.5, es un fine-tune publicado por nchapman. La segunda, Abliterated, de nazeshinjite, aplica una direccion de rechazo de rango 1 en F32 con alpha 1.0 sobre 192 tensores repartidos entre `ffn_down_shexp` y `ssm_out`. Despues se cuantiza una sola vez con la receta descrita. No se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+Sobre ese base se aplicaron dos LoRA con `llama-export-lora`: primero Swift-1.5 (ajuste fino de nchapman) y después la LoRA de abliteración de nazeshinjite, que consiste en una dirección de rechazo de rango 1 en F32 con alpha 1.0 sobre 192 tensores repartidos entre `ffn_down_shexp` y `ssm_out`. No hay información sobre el volumen de tokens de entrenamiento del base ni sobre el proceso de alineación (RLHF/DPO) empleado.
+
+La innovación documentada es la receta de cuantización: se fuerza `q5_1` en las capas down porque llama.cpp rechaza K-quants en filas de 640 columnas, y se fuerza `iq4_nl` en `per_layer_token_embd` porque el motor Basalt solo acepta IQ4_NL, Q5_0, Q8_0 o BF16 en ese tensor, y este viaja en crudo en la sección GGUF sin pasar por `dense.index`, por lo que `--compat-bf16` no lo rescata. El resto conserva las elecciones de Q5_K_M.
 
 ## Capacidades
 
-- Generacion de texto: es la tarea declarada en el pipeline (`text-generation`).
-- Razonamiento y codigo: no hay evidencia documentada en la informacion disponible; el autor no publica evaluaciones de estas capacidades.
-- Tool calling y function calling: no disponible.
+- Generación de texto autoregresiva, según el pipeline declarado `text-generation`.
+- Razonamiento y código: heredados del modelo base Qwen3.8-Flash-Next, sin evaluación específica en este paquete.
+- Respuesta directa sin rechazos: la LoRA de abliteración elimina la dirección de rechazo; el autor reporta cuatro sondeos puntuales sin negativas, sin batería formal.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling y function calling: no disponibles.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas no esta relleno.
-- Modo thinking: la model card no menciona etiquetas think ni modo de razonamiento explicito.
-- Comportamiento tras abliteration: el autor reporta cuatro pruebas puntuales que respondieron directamente sin rechazos, sin bateria formal detras.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Despliegue en hardware V100 heredado: el pack esta pensado para el motor Lapilli, el port de Basalt para V100, y el autor lo valida en 2x V100-SXM2 de 32 GB. Es el escenario natural de este artefacto.
-- Investigacion sobre cuantizacion: las mediciones de perplejidad y KLD por variante de down experts permiten reproducir y comparar recetas de cuantizacion sobre arquitecturas con filas no multiplas de 256.
-- Experimentacion con abliteration: util para estudiar el efecto de una direccion de rechazo de rango 1 sobre un modelo grande, con la cautela de que no hay evaluacion de comportamiento publicada.
-- Evaluacion de motores alternativos: sirve para comparar el rendimiento de Basalt/Lapilli frente a llama.cpp sobre los mismos pesos, ya que el autor publica ambos formatos.
-- Pruebas de calidad de cuantizacion en produccion interna: el informe de KLD y top-1 agreement permite decidir si la perdida de calidad es aceptable antes de adoptar el pack en un pipeline.
-- Base para fine-tunes posteriores en entornos con GPU de 32 GB: al estar ya cuantizado y empaquetado, reduce el coste de iteracion sobre hardware limitado.
+- Investigación sobre cuantización de arquitecturas híbridas: el paquete sirve para reproducir el harness `basalt-bench --quality 16` y comparar el efecto de `q5_1`, `q8_0` e `iq4_nl` sobre las capas down, con la referencia F16 del propio modelo como base de KL.
+- Despliegue en hardware V100: es uno de los pocos packs validados explícitamente en 2x V100-SXM2 de 32 GB con el fork Lapilli, lo que lo hace adecuado para clústeres con GPU Volta que no pueden usar llama.cpp estándar.
+- Estudio de alineación y seguridad: permite analizar el comportamiento de un modelo con la dirección de rechazo suprimida mediante una LoRA de rango 1, útil para investigación sobre mecanismos de negativa.
+- Evaluación de motores alternativos: sirve como caso de prueba para el motor Basalt y su conversor `tools/convert/convert.py`, dado que ejercita rutas de compatibilidad (`--compat-bf16`, secciones crudas) poco habituales.
+- Comparación de linajes de ajuste fino: junto al pack hermano Tinfield-1-Swift-Ablit, permite comparar el mismo par de LoRA sobre dos bases distintas con el mismo harness de 16 chunks.
+- Reproducción de métricas de compresión: los valores de PPL, KLD y top-1 publicados permiten validar implementaciones propias de cuantización contra un resultado de referencia documentado byte a byte.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de calidad de cuantizacion con `basalt-bench --quality 16` contra una base de divergencia KL generada desde los pesos F16 del propio modelo (`out-ablit.gguf`, 354.029.929.664 bytes), sobre un conjunto de test de wikitext-2 de 16 fragmentos.
+Mediciones del autor con `basalt-bench --quality 16` sobre wikitext-2 (16 chunks), referencia F16 del propio modelo (354.029.929.664 bytes):
 
-| Pack | PPL | ln(PPL/base) | KLD mean | Same top-1 | Bytes |
+| Pack | PPL | ln(PPL/base) | KLD mean | Mismo top-1 | Bytes |
 |---|---|---|---|---|---|
-| Este release (down experts q5_1) | 2,1877 | 0,03224 | 0,11384 | 91,52% | 122.228.152.221 |
-| Mismo modelo, down experts q8_0 | 2,1984 | 0,03712 | 0,11562 | 91,35% | 128.532.190.671 |
-| Mismo modelo, down experts iq4_nl | 2,2040 | 0,03966 | 0,12574 | 91,27% | 114.663.725.515 |
+| Este release (down experts q5_1) | 2,1877 | 0,03224 | 0,11384 | 91,52 % | 122.228.152.221 |
+| Mismo modelo, down experts q8_0 | 2,1984 | 0,03712 | 0,11562 | 91,35 % | 128.532.190.671 |
+| Mismo modelo, down experts iq4_nl | 2,2040 | 0,03966 | 0,12574 | 91,27 % | 114.663.725.515 |
 | Referencia F16 | 2,1183 | — | — | — | 354.029.929.664 |
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Comparación con el pack hermano sobre Tinfield-1 (mismo harness, referencias KL distintas):
+
+| Pack | PPL | KLD mean | Top-1 |
+|---|---|---|---|
+| Este pack (base Qwen3.8-Flash-Next) | 2,1877 | 0,11384 | 3734 / 4080 |
+| Tinfield-1-Swift-Ablit-Q5_K_M | 2,1147 | 0,09644 | 3752 / 4080 |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack pesa 122 GB; con overhead de contexto y estados intermedios, el autor lo ejecuta en 2x V100-SXM2 de 32 GB (64 GB en total), lo que sugiere que el motor mantiene parte de los pesos fuera de VRAM o que el reparto no requiere residente completo. No se detalla la politica exacta.
-- GPU recomendadas: V100-SXM2 de 32 GB en configuracion doble, unico hardware en el que el autor declara validacion.
-- Consumer GPU: no cabe en ninguna GPU de consumo actual por tamano del artefacto.
-- Opciones de despliegue: motor Basalt y su port Lapilli para V100. Para llama.cpp, LM Studio u Ollama hay que usar el repositorio GGUF separado.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el pack pesa 122,2 GB; en inferencia con el motor Basalt/Lapilli se reparte entre GPU, y el autor lo valida en 2x V100-SXM2 de 32 GB (64 GB totales), por lo que el reparto requiere offload o paralelismo entre las dos GPU.
+- GPU recomendadas: V100-SXM2 32 GB (única configuración validada); no hay validación publicada en A100, H100 ni RTX 4090.
+- Consumer GPU: no cabe en ninguna GPU de consumo actual con 24 GB o menos.
+- Opciones de despliegue: motor Basalt y fork Lapilli para V100 exclusivamente para el formato `.basalt`; para llama.cpp, LM Studio u Ollama hay que usar el repositorio GGUF equivalente.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este pack (Qwen3.8-Flash-Next + LoRA, Q5_K_M Basalt) | no disponible | no disponible | `.basalt` | qwen-community-1.0 | Solo Basalt/Lapilli; mediciones de KLD publicadas |
-| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | safetensors | qwen-community-1.0 | Sin LoRA aplicadas; sin abliteration |
-| `koldfrontier/qwen38-flash-next-swift15-abliterated-q5km-gguf` | mismos pesos | no disponible | GGUF | qwen-community-1.0 | Mismos pesos para llama.cpp, LM Studio y Ollama |
-
-No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
+| Este pack (Qwen3.8-Flash-Next + Swift-1.5 + abliterated) | no disponible | no disponible | `.basalt` | qwen-community-1.0 | Solo Basalt/Lapilli; validado en 2x V100 |
+| koldfrontier/tinfield-1-swift-ablit-q5km-basalt | no disponible | no disponible | `.basalt` | según base Tinfield-1 | Mismo par de LoRA sobre otra base; PPL 2,1147 / KLD 0,09644 |
+| koldfrontier/qwen38-flash-next-swift15-abliterated-q5km-gguf | no disponible | no disponible | GGUF | qwen-community-1.0 | Mismos pesos para llama.cpp, LM Studio y Ollama |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | safetensors | qwen-community-1.0 | Sin LoRA ni cuantizar; checkpoint original |
 
 ## Limitaciones y advertencias
 
-- La abliteration no esta evaluada con baterias formales (HarmBench, XSTest); la evidencia son cuatro pruebas puntuales del autor.
-- Solo esta validado en 2x V100-SXM2 de 32 GB con el fork Lapilli; no hay validacion en otro hardware.
-- El formato `.basalt` es propietario del motor Basalt y no es legible por herramientas estandar.
-- El pack no es de 16 bits: el GGUF F16 de referencia (354 GB) no se publica en este repositorio.
-- La licencia qwen-community-1.0 permite redistribuir derivados con atribucion; hay que revisar sus terminos para uso comercial y conservar la atribucion en el campo `base_model` y el `NOTICE`.
-- Las dos LoRA conservan sus propias licencias, que pueden imponer condiciones adicionales.
-- No hay informacion sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni longitud de contexto, por lo que no pueden evaluarse con los datos disponibles.
-- El uso de un modelo abliterated puede degradar la utilidad en tareas que dependen de rechazos de seguridad; conviene tratarlo como experimental.
+- La abliteración no está evaluada con baterías formales: el autor solo reporta cuatro sondeos puntuales sin rechazos y declara explícitamente que no hay HarmBench ni XSTest detrás de la afirmación.
+- El pack solo se ha validado en 2x V100-SXM2 32 GB con el fork Lapilli; no hay pruebas en otra hardware ni en otras versiones del motor.
+- El formato `.basalt` no es legible por llama.cpp, LM Studio ni Ollama; para esos entornos hay que usar el repositorio GGUF separado.
+- El F16 de referencia (354 GB) no se publica, por lo que la reproducibilidad exacta de las métricas de KL requiere regenerar la referencia desde los pesos originales.
+- La comparación de KLD y top-1 con el pack Tinfield-1 no es directamente comparable: cada uno se midió contra la referencia F16 de su propio modelo base.
+- La licencia qwen-community-1.0 impone condiciones de atribución y posibles restricciones de uso comercial; hay que revisar el texto completo antes de desplegar en producción. Las dos LoRA conservan licencias propias que también aplican.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; la supresión de la dirección de rechazo puede aumentar la probabilidad de respuestas dañinas o no filtradas.
+- Idiomas soportados no documentados; no se debe asumir cobertura multilingüe sin verificación.
+- El repositorio pesa 240,4 GB y contiene un único archivo de 122,2 GB, lo que complica la descarga y el almacenamiento en entornos con cuotas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/koldfrontier/qwen38-flash-next-swift15-abliterated-q5km-basalt
-- Repositorio GGUF equivalente: https://huggingface.co/koldfrontier/qwen38-flash-next-swift15-abliterated-q5km-gguf
+- GGUF equivalente: https://huggingface.co/koldfrontier/qwen38-flash-next-swift15-abliterated-q5km-gguf
+- Pack hermano Tinfield-1: https://huggingface.co/koldfrontier/tinfield-1-swift-ablit-q5km-basalt
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Licencia del base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
 - LoRA Swift-1.5: https://huggingface.co/nchapman/Qwen3.8-Flash-Next-Swift-1.5-LoRA
-- LoRA Abliterated: https://huggingface.co/nazeshinjite/Qwen3.8-Flash-Next-Abliterated-LoRA
+- LoRA abliterated: https://huggingface.co/nazeshinjite/Qwen3.8-Flash-Next-Abliterated-LoRA
 - Motor Basalt: https://github.com/jesdga95/basalt
 - Port Lapilli para V100: https://github.com/chris83-dev/lapilli-v100

@@ -2,48 +2,48 @@
 
 ## Resumen
 
-`affordable-frontier-architectures` es un repositorio de Hugging Face publicado por el usuario `MarxistLeninist` bajo la etiqueta `research`. Segun la propia model card, se trata de un estudio experimental de un modelo de lenguaje a nivel de byte ("byte-language-model") de muy pequeno tamano, disenado para ejecutarse en CPU. El autor indica explicitamente que la publicacion esta "en proceso de ensamblaje" y que no se reclama ninguna version lista para inferencia.
+`affordable-frontier-architectures` es un repositorio alojado en Hugging Face por el usuario MarxistLeninist, etiquetado como `research`. Segun su propia model card, se trata de un estudio experimental de un "byte-language-model" de tamano minusculo, pensado para ejecutarse en CPU, y no de un modelo frontera ni de una reproduccion de un paper existente. El autor indica explicitamente que la publicacion esta "siendo ensamblada" y que no se reclama ninguna release lista para inferencia.
 
-No se trata de un modelo frontera ni de una reproduccion de un paper existente, a pesar del nombre del repositorio. La model card aclara que es un experimento educativo o de investigacion preliminar. No hay informacion sobre arquitectura concreta, numero de parametros, contexto, dataset de entrenamiento ni resultados.
+Por tanto, no estamos ante un modelo entrenado y publicado con pesos utilizables, sino ante un espacio de investigacion en construccion. No hay informacion sobre arquitectura concreta, numero de parametros, contexto, datos de entrenamiento ni resultados. Cualquier uso en produccion es inviable con la informacion disponible.
 
-En el momento de redactar esta ficha (actualizacion del repositorio: 2026-11-08), el repositorio acumula 0 descargas y 0 likes, no tiene pipeline declarado, no especifica licencia ni idiomas soportados, y no incluye pesos publicados. Cualquier evaluacion practica es, por tanto, imposible con la informacion disponible.
+La relevancia actual de este repositorio es, por tanto, documental: sirve para rastrear experimentos tempranos de modelado a nivel de byte en CPU, pero no constituye una alternativa evaluable frente a modelos open source consolidados. La ficha se completa con los datos disponibles y se marca "no disponible" en todo aquello que la model card no especifica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (descrito como "byte-language-model" de estudio, sin detalle) |
-| Parametros totales | no disponible (descrito como "tiny", sin cifra) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (la model card solo indica "byte-language-model") |
+| Parametros totales | no disponible (descrito como "tiny") |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (no hay release de inferencia) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion tecnica aportada por el autor es que se trata de un "tiny CPU byte-language-model study". Esto sugiere un modelo que opera directamente sobre bytes en lugar de tokens subword, y que esta pensado para ejecutarse en CPU, lo que implica un tamano muy reducido. No se especifica si la arquitectura es un transformer, un modelo recurrente, un SSM o un hibrido.
+La unica informacion tecnica aportada por el autor es que se trata de un "tiny CPU byte-language-model study". Esto sugiere un modelo que opera directamente sobre bytes en lugar de tokens subword, disenado para entrenamiento e inferencia en CPU, presumiblemente con un numero de parametros muy reducido. No se especifica si la arquitectura es un transformer, un modelo recurrente o cualquier otra familia.
 
-No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) ni innovaciones tecnicas. La model card indica que la publicacion esta siendo ensamblada, por lo que esta informacion podria aparecer en el futuro, pero no esta disponible en la fecha de esta ficha.
+No hay datos sobre volumen de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas. La model card indica que la publicacion "esta siendo ensamblada", por lo que se trata de un trabajo en curso sin documentacion tecnica publicada.
 
 ## Capacidades
 
-- Generacion de texto a nivel de byte: el enfoque byte-level permitiria, en teoria, procesar cualquier secuencia de bytes sin vocabulario fijo, aunque no hay evidencia publicada de calidad.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades de agente ni razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking, vision, audio).
-- No se reclama ninguna version lista para inferencia, por lo que no se puede confirmar ninguna capacidad practica.
+- Generacion de texto a nivel de byte: es la unica capacidad implicita en la descripcion del autor.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues.
+- No se documentan capacidades especiales (modo thinking, vision, audio).
+- No se reclama ninguna release lista para inferencia, por lo que no se puede verificar ninguna capacidad en la practica.
 
 ## Casos de uso
 
-- Estudio academico de modelos byte-level: el repositorio puede servir como referencia para investigar tokenizacion a nivel de byte en entornos de recursos limitados, aunque sin pesos publicados su utilidad practica es nula por ahora.
-- Experimentacion educativa en CPU: un investigador podria replicar el planteamiento si el autor publica el codigo y los pesos, para entender el comportamiento de modelos minimos.
-- Analisis de repositorios de investigacion preliminar: util para estudiar como se estructuran publicaciones de investigacion en Hugging Face antes de tener resultados.
-- No se pueden proponer casos de uso productivos (atencion al cliente, generacion de codigo, RAG, etc.) porque no hay modelo inferible ni especificaciones que lo respalden.
-- No es adecuado para despliegue en produccion, evaluacion comparativa ni integracion en pipelines.
-- Su unico uso realista hoy es como marcador de un trabajo en curso.
+- Estudio academico de modelado a nivel de byte: el repositorio puede servir como referencia para quien investigue tokenizacion a nivel de byte en entornos con recursos limitados, aunque sin pesos publicados su utilidad practica es limitada.
+- Reproduccion de experimentos en CPU: por su naturaleza "tiny" y orientada a CPU, podria emplearse en entornos sin GPU para pruebas de concepto, siempre que el autor publique finalmente el codigo y los pesos.
+- Docencia sobre pipelines de entrenamiento: como ejemplo de repositorio de investigacion en fase temprana, puede usarse para ilustrar el ciclo de vida de un experimento antes de su publicacion formal.
+- Seguimiento de lineas de investigacion: util para investigadores que rastreen experimentos de modelado de bajo coste publicados en Hugging Face.
+- No se recomienda ningun caso de uso en produccion, atencion al cliente, generacion de codigo ni agentes, dado que no existe un modelo inferible publicado.
+- No se recomienda su uso para evaluacion comparativa frente a modelos consolidados, al no haber benchmarks ni pesos.
 
 ## Benchmarks y rendimiento
 
@@ -51,26 +51,26 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al ser un estudio "tiny" para CPU, probablemente no requiere GPU, pero no hay cifras.
-- GPU recomendadas: no aplica segun la informacion disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles, no hay pesos publicados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el autor indica que el estudio esta orientado a CPU.
+- GPU recomendadas: no aplica segun la informacion disponible; el diseno declarado es para CPU.
+- Compatibilidad con GPU consumer: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no hay pesos publicados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables porque no hay especificaciones tecnicas (parametros, contexto, licencia) que permitan establecer una comparacion rigurosa. Cualquier comparacion seria especulativa.
+No disponible. No se conocen modelos comparables dado que no hay arquitectura, tamano ni resultados publicados que permitan establecer una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- No hay pesos publicados ni version lista para inferencia; el autor lo indica explicitamente.
-- No hay licencia declarada, lo que impide cualquier uso comercial o redistribucion con seguridad juridica.
-- No hay informacion sobre sesgos, alucinacion o limitaciones de contexto porque no hay modelo evaluable.
-- El nombre del repositorio ("affordable-frontier-architectures") puede inducir a error: no es un modelo frontera ni una reproduccion de paper.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado en la misma fecha, lo que sugiere un estado muy preliminar.
-- No debe citarse como referencia tecnica ni usarse en produccion bajo ninguna circunstancia con la informacion actual.
+- El autor declara explicitamente que no se reclama ninguna release lista para inferencia; no hay pesos utilizables.
+- La publicacion esta en fase de ensamblaje, por lo que el contenido puede cambiar sin aviso.
+- No hay licencia declarada, lo que impide determinar si el uso comercial esta permitido.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma, al no existir evaluacion publicada.
+- No debe citarse como modelo frontera ni como reproduccion de un paper; el propio autor lo desmiente.
+- Cualquier integracion en produccion es inviable con la informacion actual.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MarxistLeninist/affordable-frontier-architectures
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/MarxistLeninist/affordable-frontier-architectures
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

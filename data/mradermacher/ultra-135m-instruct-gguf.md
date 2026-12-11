@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Ultra-135M-Instruct-GGUF es la version cuantizada en formato GGUF del modelo Ultra-135M-Instruct, desarrollado originalmente por ultra-labs y convertido a GGUF por mradermacher. Se trata de un modelo de lenguaje de tipo transformer con 134.515.008 parametros totales (aproximadamente 135 millones), disenado para tareas conversacionales en ingles. Su reducido tamano lo posiciona en la categoria de modelos ultraligeros, pensados para despliegue en entornos con recursos muy limitados.
+Ultra-135M-Instruct es un modelo de lenguaje compacto de tipo instructivo desarrollado por ultra-labs, con 134,5 millones de parámetros totales. Esta ficha concreta corresponde a la versión cuantizada en formato GGUF publicada por mradermacher, que facilita su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles. El modelo base se distribuye bajo licencia Apache 2.0 y está orientado a generación de texto conversacional en inglés.
 
-La relevancia de esta publicacion radica en que facilita el uso del modelo base mediante el ecosistema llama.cpp y derivados, ofreciendo un abanico de cuantizaciones que van desde Q2_K (0,2 GB) hasta f16 (0,4 GB). Esto permite ejecutar el modelo en CPU, en dispositivos de bajos recursos o incluso en moviles, algo inviable con modelos de mayor tamano.
+Su principal atractivo es el tamaño reducido: con menos de 140 millones de parámetros, el modelo completo en cuantización Q4_K_M ocupa alrededor de 0,2 GB, lo que permite ejecutarlo en CPU, en dispositivos de borde o en GPUs de consumo muy modestas. Esto lo sitúa en la categoría de modelos "compact-lm", pensados para tareas de generación ligera, prototipado rápido y experimentación con pipelines de inferencia de bajo coste.
 
-No obstante, la informacion disponible sobre el modelo base es muy escasa: no se detallan la arquitectura exacta, el contexto maximo, la composicion del dataset de entrenamiento ni los resultados de benchmarks. La model card del repositorio GGUF se limita a listar las cuantizaciones generadas y a remitir al modelo original.
+La información pública disponible sobre el modelo base es limitada: la model card del repositorio GGUF no detalla arquitectura interna, datos de entrenamiento ni resultados de benchmarks. Esta ficha refleja únicamente los datos verificables extraídos de la información proporcionada, indicando explícitamente cuando un dato no está disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalle no disponible) |
-| Parametros totales | 134.515.008 (aproximadamente 135M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | ingles (en) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Arquitectura | No disponible (etiquetado como "llama" y "compact-lm" en los tags) |
+| Parametros totales | 134.515.008 (134,5 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no especifica la arquitectura interna del modelo base Ultra-135M-Instruct mas alla de que se trata de un transformer de aproximadamente 135 millones de parametros. No se detalla el numero de capas, dimensiones ocultas, cabezas de atencion ni si emplea tecnicas como atencion lineal o decodificacion especulativa.
+No se dispone de información detallada sobre la arquitectura interna del modelo base ultra-labs/Ultra-135M-Instruct en la documentación proporcionada. Los tags del repositorio lo clasifican como "llama" y "compact-lm", lo que sugiere una arquitectura transformer de tipo decoder-only con influencias de la familia Llama, pero no se confirma en la información disponible. Tampoco se especifican el número de capas, la dimensión de los embeddings, el número de cabezas de atención ni la longitud de contexto nativa.
 
-Tampoco se dispone de datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) ni innovaciones tecnicas destacables. El repositorio GGUF unicamente documenta el proceso de cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf) realizado por mradermacher sobre los pesos del modelo base. No se han generado cuantizaciones con imatrix/weighted por parte de este autor.
+Respecto al entrenamiento, no se han publicado en la información disponible datos sobre el número de tokens utilizados, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card del repositorio GGUF es una plantilla estándar de mradermacher centrada en la generación de cuantizaciones estáticas, sin detalles técnicos del modelo original. Las cuantizaciones se han generado con quantize_version 2 y output_tensor_quantised 1, sin versiones ponderadas/imatrix disponibles en el momento de la publicación.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun la etiqueta "conversational" del repositorio.
-- Instruccion y seguimiento de dialogos multi-turno (presumible por el sufijo "Instruct", aunque no se detalla el formato de prompt).
-- Compatibilidad con endpoints (tag "endpoints_compatible").
-- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, matematicas, codigo, vision, audio ni modo thinking.
-- Capacidad multilingue limitada al ingles segun los metadatos.
+- Generación de texto conversacional en inglés, con formato instructivo.
+- Razonamiento básico y respuesta a instrucciones de complejidad baja o media, coherente con su tamaño de 135 M de parámetros.
+- No se documenta soporte de tool calling ni function calling en la información disponible.
+- No se documenta soporte de agentes ni razonamiento multi-paso en la información disponible.
+- Capacidades multilingües limitadas al inglés según el campo `language` de la model card.
+- No se documenta modo thinking, visión ni audio en la información disponible.
+- Compatible con endpoints de inferencia estándar (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Prototipado rapido y pruebas de concepto: gracias a su tamano de 0,2 GB en cuantizaciones Q4, permite validar pipelines de generacion de texto en local sin necesidad de GPU dedicada.
-- Despliegue en dispositivos de borde: el modelo puede ejecutarse en Raspberry Pi, moviles o navegadores mediante llama.cpp o WebLLM, habilitando asistentes conversacionales offline en ingles.
-- Filtrado y clasificacion de texto ligera: con 135M de parametros, es adecuado para tareas de etiquetado, moderacion o enrutamiento de consultas en entornos con latencia estricta.
-- Educacion e investigacion: sirve como modelo de referencia para estudiar el comportamiento de LLM pequenos, tecnicas de cuantizacion y el impacto de la compresion en la calidad.
-- Generacion de respuestas cortas en chatbots embebidos: integrable en aplicaciones de escritorio o plugins que requieran un modelo local sin conexion.
-- Pruebas de regresion en pipelines de CI: su rapida carga y bajo consumo permiten usarlo como modelo de sustitucion en tests automatizados de infraestructura de inferencia (vLLM, llama.cpp, Ollama).
-- No se recomienda para tareas que exijan alta precision factual, razonamiento complejo o soporte multilingue, dada la ausencia de benchmarks y su reducido tamano.
+- Prototipado rápido de chatbots conversacionales: el modelo puede generar respuestas multi-turno en inglés con un coste computacional mínimo, adecuado para validar flujos de conversación antes de escalar a modelos mayores.
+- Inferencia en dispositivos de borde y sistemas embebidos: con cuantizaciones de 0,2 GB (Q4_K_M), cabe en placas como Raspberry Pi o dispositivos móviles con llama.cpp, permitiendo asistentes locales sin conexión.
+- Generación de texto en pipelines de bajo coste: útil para tareas de completado, resumen breve o reformulación donde no se requiere alta precisión y el volumen de peticiones es elevado.
+- Filtrado y clasificación ligera de texto: puede emplearse como primer paso en cascadas de modelos, derivando casos complejos a modelos mayores.
+- Educación y experimentación: sirve para estudiar el comportamiento de modelos instructivos pequeños, comparar cuantizaciones GGUF y medir el impacto de la compresión en la calidad.
+- Pruebas de integración con llama.cpp, Ollama u otros runners GGUF: el abanico de cuantizaciones disponibles (de Q2_K a f16) permite evaluar el equilibrio entre tamaño, velocidad y calidad en un mismo modelo.
+- Generación de datos sintéticos a pequeña escala: para aumentar datasets en tareas específicas donde la calidad del texto no es crítica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en todas las cuantizaciones; Q4_K_M ocupa aproximadamente 0,2 GB en disco y una cantidad similar en memoria.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; tambien funciona en CPU.
-- Cabe en cualquier GPU consumer (GTX 1050, RTX 2060, RTX 4090, etc.) e incluso en GPUs integradas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y potencialmente vLLM o TGI si se convierte el GGUF a safetensors (no verificado).
-- Latencia y throughput estimados: no disponibles; por el tamano, se espera un throughput muy alto en CPU y practicamente instantaneo en GPU, aunque no hay mediciones publicadas.
+- VRAM estimada para inferencia: entre 0,2 GB (Q2_K–Q4_K_M) y 0,4 GB (f16) para los pesos; el consumo real de memoria incluye el contexto KV y el overhead del runtime.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre; funciona también en CPU sin GPU dedicada.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna (GTX 1050, RTX 2060, RTX 4090, etc.) e incluso en iGPU y dispositivos de borde.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; el modelo base puede usarse con transformers.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño, se espera inferencia en tiempo real incluso en CPU, pero no se han publicado cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Ultra-135M-Instruct-GGUF | 135M | no disponible | no disponible | GGUF | Conversacional en ingles |
-| SmolLM-135M-Instruct | 135M | 2.048 tokens (segun model card publica) | Apache 2.0 | safetensors, GGUF | Alternativa de HuggingFaceTB con benchmarks publicos |
-| Qwen2.5-0.5B-Instruct | 494M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Mayor tamano y contexto, multilingue |
-| TinyLlama-1.1B-Chat | 1.1B | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Mayor capacidad pero mas recursos |
+| Ultra-135M-Instruct (esta ficha) | 134,5 M | No disponible | Apache 2.0 | GGUF, safetensors | Modelo compacto instructivo en inglés |
+| SmolLM-135M-Instruct | 135 M | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Alternativa de tamaño casi idéntico de Hugging Face |
+| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Mayor tamaño y contexto, multilingüe |
+| TinyLlama-1.1B-Chat | 1,1 B | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Mayor capacidad, más recursos |
 
-La comparativa se ofrece como referencia de categoria; los datos de los modelos alternativos provienen de sus model cards publicas y no de la informacion proporcionada para este modelo.
+Los datos de SmolLM, Qwen2.5 y TinyLlama se incluyen como referencia de categoría; no se dispone de comparaciones de rendimiento publicadas para Ultra-135M-Instruct en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicos: no es posible evaluar su calidad real frente a alternativas.
-- Tamano muy reducido (135M): alta probabilidad de alucinaciones, errores factuales y razonamiento limitado.
-- Solo soporta ingles; no se recomienda para castellano ni otros idiomas.
-- Licencia no disponible: riesgo legal para uso comercial hasta confirmar los terminos del modelo base.
-- Contexto maximo desconocido: no se puede planificar su uso en conversaciones largas o documentos extensos.
-- Formato de prompt no documentado en el repositorio GGUF: requiere consultar el modelo base para conocer la plantilla de chat.
-- No se han generado cuantizaciones imatrix/weighted, que suelen ofrecer mejor calidad a igual tamano; las cuantizaciones Q2 y Q3 pueden degradar notablemente la calidad.
-- Sin informacion sobre sesgos, datos de entrenamiento ni medidas de seguridad.
+- Tamaño muy reducido (135 M de parámetros): capacidad de razonamiento, conocimiento factual y coherencia limitadas en comparación con modelos de miles de millones de parámetros.
+- Riesgo elevado de alucinación y de respuestas incoherentes en tareas complejas o con contexto largo.
+- Solo soporta inglés; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Longitud de contexto no documentada; se desconoce el límite práctico de la ventana de atención.
+- Ausencia de benchmarks publicados: no es posible validar su calidad frente a alternativas de forma objetiva.
+- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) degradan notablemente la calidad; se recomienda Q4_K_M o superior para uso real.
+- No se documentan capacidades de tool calling ni de agentes; no debe asumirse su disponibilidad en producción.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar el cumplimiento de las condiciones del modelo base original.
+- La model card del repositorio GGUF no aporta información sobre sesgos; se recomienda auditoría propia antes de desplegar en aplicaciones sensibles.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Ultra-135M-Instruct-GGUF
 - Modelo base: https://huggingface.co/ultra-labs/Ultra-135M-Instruct
-- Pagina de descargas del autor: https://hf.tst.eu/model#Ultra-135M-Instruct-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Ultra-135M-Instruct-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests

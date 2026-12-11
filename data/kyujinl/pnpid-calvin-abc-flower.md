@@ -2,90 +2,91 @@
 
 ## Resumen
 
-PnPID FLOWER CALVIN ABC→D es un conjunto de checkpoints de un modelo de visión-lenguaje-acción (VLA) para robótica, desarrollado por el usuario KyujinL. Se trata de un fine-tuning del modelo base `mbreuss/flower_vla_pret` sobre el benchmark CALVIN, concretamente en la partición ABC→D (entrenamiento con las tareas A, B y C, evaluación en la tarea D). El objetivo es comparar el efecto de distintas funciones de pérdida auxiliares sobre el rendimiento del modelo en manipulación robótica guiada por instrucciones en lenguaje natural.
+PnPID FLOWER CALVIN ABC→D es una colección de checkpoints de un modelo de vision-language-action (VLA) para robótica, publicada por el usuario KyujinL en Hugging Face. Los checkpoints parten del modelo preentrenado `mbreuss/flower_vla_pret` (concretamente de `360000_model_weights.pt`) y se ajustan finamente sobre el benchmark CALVIN en su partición ABC→D, es decir, entrenamiento con las tareas A, B y C y evaluación sobre la tarea D no vista. El objetivo del autor es comparar variantes de entrenamiento auxiliar: un baseline vanilla con rectified flow y varias alternativas que añaden una pérdida auxiliar de estado, de behavior cloning o de dinámica inversa, con distintos pesos.
 
-El modelo se enmarca en la familia FLOWER, una arquitectura VLA que combina un codificador visual basado en Florence-2-large con un transformer de políticas y un decodificador de flujo rectificado (rectified flow) para generar trayectorias de acción. Los checkpoints publicados corresponden a la variante `vanilla` (paso 40k, semilla 242), mientras que las variantes con pérdidas auxiliares (`aux_state_diff` y `aux_bc`) estaban aún en entrenamiento en el momento de la publicación.
+El modelo se apoya en el backbone visual `microsoft/Florence-2-large` como codificador de imagen y en un decodificador de flujo rectificado para generar trayectorias de acción. La relevancia de esta publicación es metodológica más que de producto: ofrece seis variantes entrenadas bajo el mismo presupuesto (40 000 pasos, 4 GPUs, batch global 32, semilla 242) para aislar el efecto de la función de pérdida auxiliar en el rendimiento de manipulación robótica.
 
-Es relevante para investigadores en robótica y aprendizaje por imitación que trabajen con CALVIN o con modelos VLA, ya que proporciona pesos reproducibles con configuración Hydra completa y un pipeline de evaluación documentado. El repositorio ocupa 7,8 GB y no cuenta con descargas ni likes en el momento de redactar esta ficha.
+No se trata de un modelo de lenguaje generalista ni de un chatbot: es un artefacto de investigación con pesos en formato `.ckpt` de PyTorch Lightning, sin cuantizaciones publicadas ni pipeline de inferencia estándar de Hugging Face más allá de la etiqueta `robotics`. El repositorio ocupa 57,3 GB y no declara licencia, idiomas ni descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-language-action); codificador visual Florence-2-large + política con decodificación por rectified flow |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | VLA (vision-language-action) basada en Florence-2-large como encoder visual y decodificador de flujo rectificado (rectified flow) |
+| Parametros totales | no disponible (depende del backbone Florence-2-large; el autor no publica el recuento) |
+| Parametros activos | no aplica (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoints en precisión de entrenamiento bf16-mixed) |
-| Idiomas soportados | no disponible (instrucciones en lenguaje natural del dataset CALVIN, presumiblemente inglés) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos en precisión de entrenamiento bf16-mixed) |
+| Idiomas soportados | no disponible (las instrucciones de CALVIN están en inglés) |
 | Licencia | no disponible |
-| Formato de pesos | `model.ckpt` (checkpoint Lightning sin `optimizer_states`), con pesos del modelo y pesos EMA |
+| Formato de pesos | `.ckpt` (checkpoint de PyTorch Lightning sin `optimizer_states`), con pesos del modelo y pesos EMA en `callbacks.EMA.ema_weights`; configuración Hydra en `.hydra/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `mbreuss/flower_vla_pret` (concretamente `360000_model_weights.pt`) y se fine-tunea sobre CALVIN ABC→D. La arquitectura FLOWER emplea un backbone visual Florence-2-large cargado con `trust_remote_code` (revisión `21a599d`) y una política que genera acciones mediante flujo rectificado (L_FM). La evaluación usa los pesos EMA (`callbacks.EMA.ema_weights`), que son idénticos a los del checkpoint original.
+La arquitectura es un VLA que combina un codificador visual-language (`microsoft/Florence-2-large`, cargado con `trust_remote_code`, revisión `21a599d`) con un decodificador de acciones entrenado mediante rectified flow, una variante de modelos de difusión con trayectorias rectas que permite muestrear en pocos pasos (la evaluación usa `num_sampling_steps=4` y `multistep=10`). El punto de partida es el checkpoint preentrenado `mbreuss/flower_vla_pret` (`360000_model_weights.pt`), sobre el que se aplica un fine-tuning supervisado en CALVIN ABC→D.
 
-El entrenamiento se realizó con 4 GPUs, batch global de 32, 40.000 pasos de optimizador (40 épocas × 1000 pasos), AdamW con learning rate 2e-5, decaimiento EMA de 0,999, precisión bf16-mixed y semilla 242. Se comparan tres objetivos: `vanilla` (solo L_FM), `aux_state_diff` (L_FM + 0,3 · L_aux con diferencia de estado) y `aux_bc` (L_FM + 0,3 · L_aux con behavior cloning). La variante `aux_state_diff` usa batch por GPU de 2 con acumulación de gradiente 4 en lugar de batch 4 con acumulación 2, manteniendo el mismo batch efectivo. No se ejecutó evaluación con rollouts durante el entrenamiento.
+El entrenamiento es idéntico en las seis variantes salvo por la función de pérdida y el desglose de batch: 4 GPUs, batch global 32, 40 000 pasos de optimizador (40 épocas × 1000 pasos), AdamW con learning rate 2e-5, decaimiento EMA 0.999, precisión mixta bf16 y semilla 242. La pérdida base es `L_FM` (flujo rectificado); las variantes auxiliares añaden `α · L_aux` con `α` de 0,15, 0,3 o 0,6, y `L_aux` puede ser diferencia de estado (`state_diff`), behavior cloning (`bc`) o dinámica inversa (por defecto, `ours`). El batch por GPU y la acumulación de gradientes varían entre variantes (4×2, 2×4 u 8×1) manteniendo el mismo batch efectivo. No se ejecutó evaluación con rollouts durante el entrenamiento; el autor indica explícitamente que los checkpoints deben evaluarse offline.
 
 ## Capacidades
 
-- Generación de trayectorias de acción robótica a partir de instrucciones en lenguaje natural e imágenes de entrada.
-- Manipulación robótica guiada por lenguaje en el entorno CALVIN (tareas de pick-and-place, apertura de cajones, giro de perillas, etc.).
-- Control visomotor de horizonte largo con evaluación multi-paso (`multistep=10`, `ep_len=360`).
-- Decodificación por rectified flow con número configurable de pasos de muestreo (`num_sampling_steps=4` por defecto en la evaluación).
-- Capacidad multimodal implícita: procesa observaciones visuales y texto de instrucción.
-- No se documentan capacidades de tool calling, agentes de propósito general, matemáticas ni código.
+- Generación de trayectorias de acción robótica a partir de observaciones visuales e instrucciones en lenguaje natural, en el entorno de manipulación de CALVIN.
+- Ejecución de tareas de manipulación de horizonte largo (hasta 360 pasos por episodio en la configuración de evaluación).
+- Condicionamiento por instrucciones de lenguaje: el pipeline lee `validation/lang_annotations/embeddings.npy`, por lo que acepta anotaciones lingüísticas precomputadas.
+- Muestreo eficiente mediante rectified flow con 4 pasos de muestreo y 10 pasos multistep.
+- Comparación controlada de objetivos auxiliares: las seis variantes permiten estudiar el efecto de `state_diff`, `bc` e dinámica inversa con distintos pesos.
+- No soporta tool calling, function calling, agentes multi-paso ni capacidades de audio o visión general más allá del encoder Florence-2.
+- Capacidades multilingües: no disponibles; el benchmark CALVIN está en inglés.
 
 ## Casos de uso
 
-- Investigación en modelos VLA: servir como punto de partida reproducible para comparar objetivos auxiliares de entrenamiento sobre CALVIN ABC→D, con configuración Hydra y semilla fijadas.
-- Evaluación comparativa de pérdidas auxiliares: el repositorio está diseñado explícitamente para contrastar `vanilla`, `aux_state_diff` y `aux_bc` bajo el mismo presupuesto de cómputo y batch efectivo.
-- Reproducción de experimentos de manipulación robótica: permite replicar el pipeline de evaluación offline con 1000 secuencias y 360 pasos por episodio sobre el split de validación de CALVIN.
-- Baseline para fine-tuning en nuevos entornos: los pesos pueden reutilizarse como inicialización para otras tareas de manipulación con instrucciones en lenguaje.
-- Estudio de estabilidad del entrenamiento: los checkpoints EMA y la configuración de 40k pasos permiten analizar la convergencia de la política con flujo rectificado.
-- Desarrollo de pipelines de evaluación offline: el script `flower_evaluate.py` y la estructura de checkpoints sirven como referencia para montar evaluaciones sin rollouts durante el entrenamiento.
+- Investigación en aprendizaje por imitación para robótica: usar las seis variantes como ablación controlada del efecto de la pérdida auxiliar (estado, BC, dinámica inversa) sobre el éxito en CALVIN D, manteniendo constante el resto del setup.
+- Reproducción de experimentos de VLA: el repositorio incluye la configuración Hydra de cada run (`.hydra/config.yaml`, `hydra.yaml`, `overrides.yaml`), lo que permite reentrenar o auditar exactamente las condiciones de cada variante.
+- Evaluación offline de políticas de manipulación: el script `flower/evaluation/flower_evaluate.py` permite lanzar 1000 secuencias de 360 pasos con 4 pasos de muestreo para medir tasas de éxito por tarea.
+- Estudio de decodificadores de flujo rectificado en robótica: la configuración con `num_sampling_steps=4` y `multistep=10` sirve para analizar el compromiso entre calidad de trayectoria y coste de muestreo.
+- Base para fine-tuning en dominios propios: al partir de `mbreuss/flower_vla_pret`, los checkpoints pueden reutilizarse como inicialización para otros datasets de manipulación con instrucciones en lenguaje.
+- Docencia y divulgación: el layout por variante, semilla y paso (`<variant>/seed<N>/step<K>k/`) facilita explicar cómo se estructura un experimento de VLA reproducible con pesos EMA y checkpoints de Lightning.
+- Análisis de estabilidad de entrenamiento: comparar `ours` (entrenado en otro servidor y con un commit previo) frente a las variantes con commit `4f539b6` permite estudiar la sensibilidad a cambios menores en el código.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se ejecutó evaluación con rollouts durante el entrenamiento y que los checkpoints deben evaluarse offline; no se incluyen cifras de éxito en CALVIN ni comparaciones numéricas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de éxito en CALVIN D ni métricas de ningún otro benchmark, y el autor indica que no se ejecutó evaluación con rollouts durante el entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 7,8 GB, lo que da una cota inferior del espacio en disco necesario; la VRAM depende del backbone Florence-2-large y de la política, no documentada.
-- GPU recomendadas: el entrenamiento usó 4 GPUs (modelo no especificado); la evaluación se lanza con `CUDA_VISIBLE_DEVICES=0`, es decir, una sola GPU.
-- Compatibilidad con GPU de consumo: no confirmada. Florence-2-large y la política podrían caber en GPUs de 24 GB, pero no hay datos que lo verifiquen.
-- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo VLA). El despliegue previsto es mediante el código `PnPID_flower` con el submódulo `calvin_env`.
+- VRAM estimada para inferencia: no disponible en la model card; el backbone Florence-2-large y el decodificador de flujo requieren al menos una GPU con memoria suficiente para cargar ambos módulos, pero no se publica una cifra.
+- GPU recomendadas: el entrenamiento se realizó con 4 GPUs (modelo no especificado); la evaluación se lanza con `CUDA_VISIBLE_DEVICES=0`, es decir, una sola GPU.
+- ¿Cabe en GPU de consumo? No disponible; el tamaño del repositorio (57,3 GB) sugiere que el conjunto completo de checkpoints no cabe en una GPU de consumo, aunque un único checkpoint podría ser viable según el recuento de parámetros, que no se publica.
+- Opciones de despliegue: no hay soporte para vLLM, llama.cpp, Ollama ni TGI; el único camino documentado es el script `flower/evaluation/flower_evaluate.py` del repositorio PnPID_flower, con `calvin_env` inicializado y el dataset CALVIN `task_ABC_D`.
 - Dependencias de software: torch 2.2.2, pytorch-lightning 2.0.8, transformers 4.49.0, hydra-core 1.1.1.
-- Latencia y throughput: no disponibles.
+- Latencia y throughput: no disponibles; solo se documenta la configuración de muestreo (4 pasos, multistep 10) y el número de secuencias de evaluación (1000 secuencias de 360 pasos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrenamiento | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Benchmark | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PnPID FLOWER CALVIN ABC→D | VLA (Florence-2-large + rectified flow) | Fine-tuning sobre `mbreuss/flower_vla_pret`, CALVIN ABC→D | no disponible | no disponible | Hugging Face (0 descargas) |
-| `mbreuss/flower_vla_pret` | VLA (FLOWER) | Preentrenamiento | no disponible | no disponible | Hugging Face |
-| Modelos VLA sobre CALVIN (p. ej. variantes de RT-1, Robo-Flamingo) | VLA | Distintos | no disponible | no disponible | no disponible |
+| PnPID FLOWER CALVIN ABC→D (este) | no disponible | no disponible | sin resultados publicados en CALVIN D | no disponible | Hugging Face, pesos `.ckpt` |
+| `mbreuss/flower_vla_pret` | no disponible | no disponible | no disponible | no disponible | Hugging Face (checkpoint base) |
+| `microsoft/Florence-2-large` | no disponible | no disponible | no disponible | no disponible | Hugging Face (backbone visual) |
 
-No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones suficientes para establecer una comparación cuantitativa con otras políticas VLA del ecosistema CALVIN (por ejemplo, variantes de RT-2, OpenVLA o Diffusion Policy); la información proporcionada no incluye métricas ni recuentos de parámetros de este modelo.
 
 ## Limitaciones y advertencias
 
-- Solo está publicado el checkpoint `vanilla/seed242/step40k/`; las variantes `aux_state_diff` y `aux_bc` estaban aún en entrenamiento y no se incluyen.
-- El checkpoint `vanilla` se generó con un commit de código (`6e95f9b`) más cambios sin commitear en el momento del lanzamiento, lo que puede afectar a la reproducibilidad exacta.
-- No se ejecutó evaluación con rollouts durante el entrenamiento; el rendimiento real en CALVIN D no está verificado en la model card.
-- La licencia no está especificada, por lo que el uso comercial queda sin garantías legales.
-- El modelo está especializado en CALVIN ABC→D; no se documenta generalización a otros entornos o robots.
-- Requiere el submódulo `calvin_env`, el dataset `task_ABC_D` (incluida `validation/lang_annotations/embeddings.npy`) y `microsoft/Florence-2-large` con `trust_remote_code`, lo que añade dependencias externas y superficie de riesgo.
-- La carpeta `.hydra/` es oculta y debe verificarse tras la descarga, ya que el loader de evaluación lee `.hydra/config.yaml`.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas específicas; al ser un modelo de acción, el riesgo principal es la ejecución de trayectorias incorrectas en entornos reales.
-- Los valores por defecto de `conf/eval_calvin.yaml` apuntan a la máquina original y deben sobrescribirse en línea de comandos.
+- No hay licencia declarada: el uso comercial queda sin autorización explícita y requiere contactar con el autor.
+- Los checkpoints están pensados para evaluación offline; no se validaron con rollouts durante el entrenamiento.
+- El modelo está especializado en CALVIN ABC→D; no es un modelo de lenguaje general ni un asistente conversacional.
+- No se publican recuentos de parámetros, contexto, idiomas ni cuantizaciones, lo que dificulta estimar requisitos de despliegue.
+- El checkpoint `ours` se entrenó en otro servidor y con un commit previo (`6e95f9b` más cambios sin commitear), mientras que las demás variantes usan `4f539b6`; esto introduce una fuente de variabilidad no controlada en la comparación.
+- La variante `vanilla` también se lanzó con cambios sin commitear, lo que reduce la reproducibilidad exacta de esa run.
+- La evaluación requiere dependencias antiguas y específicas (torch 2.2.2, pytorch-lightning 2.0.8, transformers 4.49.0, hydra-core 1.1.1) y la carga de Florence-2 con `trust_remote_code`, lo que implica ejecutar código remoto.
+- El repositorio ocupa 57,3 GB y no incluye pesos en safetensors ni GGUF, lo que complica su integración en stacks de inferencia estándar.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al tratarse de una política de acción, el fallo se manifiesta como trayectorias incorrectas o tareas no completadas, no como texto inventado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/KyujinL/pnpid-calvin-abc-flower
 - Modelo base: https://huggingface.co/mbreuss/flower_vla_pret
-- Codificador visual: https://huggingface.co/microsoft/Florence-2-large
-- Dataset CALVIN (task_ABC_D): no disponible en la información proporcionada
-- Repositorio de código `PnPID_flower`: no disponible en la información proporcionada
-- Paper de FLOWER: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada
+- Backbone visual: https://huggingface.co/microsoft/Florence-2-large
+- Repositorio de código PnPID_flower: no disponible como enlace en la información proporcionada
+- Dataset CALVIN: no disponible como enlace en la información proporcionada
+- Paper o blog del método: no disponible en la información proporcionada

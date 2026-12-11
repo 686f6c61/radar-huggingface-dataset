@@ -2,90 +2,96 @@
 
 ## Resumen
 
-`AI-KSK/qwen-image-21-visual-prompt-reconstruction-310` es un repositorio de Hugging Face publicado por el usuario AI-KSK que no contiene pesos de un modelo en sentido estricto, sino un paquete de recursos para ComfyUI: un grafo de 18 nodos y 24 enlaces que orquesta reconstruccion de imagen asistida por prompt visual. El flujo combina un modelo de lenguaje multimodal (etiquetado como `qwen3vl_8b_fp8_scaled.safetensors`) que genera una descripcion textual de la imagen de entrada, un prompt fijo de preservacion de identidad, geometria, iluminacion y estilo, y un modelo de generacion de imagen (`qwen_image_2.1_bf16.safetensors`) con su VAE (`qwen_image_2.1_vae_bf16.safetensors`) y un LoRA de detalle (`elusarcas-qwen2-1-detailer-v1.safetensors`).
+El repositorio AI-KSK/qwen-image-21-visual-prompt-reconstruction-310 no contiene pesos de un modelo entrenado, sino un paquete de trabajo (workflow) para ComfyUI que orquesta varios modelos preexistentes de Qwen para reconstruccion de imagenes asistida por prompt. El grafo combina un modelo de lenguaje multimodal (Qwen3-VL 8B) que describe la imagen de entrada, un modelo de generacion de imagen (Qwen Image 2.1 en bf16) y un LoRA de detalle, todo ello con un VAE propio para la decodificacion final. El autor lo publica bajo el paraguas de AI-KSK y lo distribuye a traves de RunningHub y ModelScope.
 
-El objetivo declarado es la "reconstruccion" generativa de una imagen a partir de un latent vacio condicionado por la imagen original y por el prompt reconstruido por el LLM. No se trata de un img2img clasico de bajo denoise ni de una recuperacion pixel a pixel: el sampler parte de `EmptyLatentImage` con 25 pasos, CFG 1, sampler Euler/simple y denoise 1. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, con un tamano de 0.0 GB, lo que indica que los pesos referenciados no estan incluidos en el paquete.
+El problema que aborda es el de la reconstruccion generativa: a partir de una imagen fuente y una descripcion textual generada automaticamente, se vuelve a sintetizar una imagen desde un latente vacio con el sampler Euler/simple a 25 pasos y CFG 1. No es un image-to-image de bajo denoise ni una recuperacion pixel a pixel, sino una regeneracion condicionada por la imagen y el prompt. La model card insiste en que la fidelidad no esta garantizada y que hay que revisar manualmente detalles como textos, logotipos, caras y patrones repetidos.
 
-La relevancia es limitada y fundamentalmente practica: sirve como ejemplo reproducible de un pipeline de "prompt-assisted reconstruction" en ComfyUI que integra un VLM para captioning, un LLM remoto (selecciona `google/gemini-3.1-flash-lite-preview` mediante un nodo RHLLM) y un modelo de difusion Qwen Image 2.1. La propia model card advierte de que no se ha realizado ninguna peticion externa al modelo durante la preparacion del paquete, de que no hay muestras de inferencia verificadas y de que no se incluye aceptacion visual, de rendimiento ni de licencia.
+La relevancia es acotada: se trata de un artefacto de automatizacion reproducible (18 nodos, 24 enlaces) mas que de un modelo con benchmarks o licencia clara. El repositorio pesa 0.0 GB, no incluye pesos ni imagenes de entrada, y no declara licencia, idiomas ni pipeline. Cualquier uso en produccion exige verificar por separado los derechos del workflow, de los modelos base, del LoRA y de las imagenes de origen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Grafo de ComfyUI (18 nodos, 24 enlaces) sobre Qwen Image 2.1 (difusion) + Qwen3-VL 8B (VLM) + LoRA de detalle |
-| Parametros totales | no disponible (el repo no incluye pesos; el VLM referenciado es de 8B) |
-| Parametros activos | no disponible (no se declara que sea MoE) |
+| Arquitectura | Grafo ComfyUI de 18 nodos que orquesta Qwen Image 2.1 (generacion) y Qwen3-VL 8B (descripcion visual) |
+| Parametros totales | no disponible (el repo no incluye pesos; Qwen3-VL 8B como componente de vision-lenguaje) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (modelo base y VAE), fp8_scaled (VLM), LoRA sin cuantizacion declarada |
+| Tipos de cuantizacion | bf16 para el modelo de imagen y el VAE; fp8_scaled para el encoder Qwen3-VL |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (referenciados, no incluidos en el repo) |
+| Formato de pesos | safetensors (qwen_image_2.1_bf16, qwen3vl_8b_fp8_scaled, qwen_image_2.1_vae_bf16, LoRA elusarcas-qwen2-1-detailer-v1) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ningun modelo: es un workflow de inferencia. La generacion la realiza Qwen Image 2.1 en su variante bf16, un modelo de difusion para sintesis de imagen, alimentado por un VAE bf16 independiente y modulado por un LoRA de detalle aplicado a fuerza aproximada de 0.5. El condicionamiento textual proviene de un encoder que recibe la imagen de entrada (nodo 512) y de un prompt construido por concatenacion (nodo 545) entre la respuesta de un VLM remoto y una instruccion fija (nodo 544). El VLM seleccionado en el grafo es Qwen3-VL 8B en fp8_scaled, aunque el nodo RHLLM apunta a `google/gemini-3.1-flash-lite-preview` como servicio de lenguaje, lo que introduce una dependencia externa no verificada en el paquete.
+El paquete no entrena ningun modelo: es un workflow de ComfyUI que encadena componentes. El nodo LoadImage alimenta simultaneamente al modulo RHLLM (que invoca google/gemini-3.1-flash-lite-preview como servicio externo de descripcion), al encoder de imagen (nodo 512) y a la rama de calculo de tamano. La respuesta del LLM se concatena con una instruccion fija (nodo 544) y sobrescribe el prompt almacenado del encoder. El sampler (nodo 507) recibe un EmptyLatentImage (nodo 506), no el latente del VAE, de modo que la generacion parte de ruido y la imagen solo actua como condicionamiento.
 
-El sampler (nodo 507) opera sobre `EmptyLatentImage` (nodo 506) con 25 pasos, CFG 1, Euler/simple, denoise 1 y semilla aleatorizada. El encoder recibe imagen pero su socket VAE esta desenlazado y su salida latente no se utiliza; la model card pide validar el comportamiento de VAE opcional contra la implementacion correspondiente en lugar de asumir un `VAEEncode` que no existe en el grafo. El calculo de tamano usa la formula `s = min(4, sqrt(2048*2048/(a*b)))`, con dimensiones objetivo `a*s` y `b*s`, limitando el aumento por eje a x4 y apuntando a un maximo de 2048² pixeles; los ejemplos aritmeticos de la card (1024²→2048², 256²→1024², 4096²→2048², 1920x1080→~2730.67x1536) no son dimensiones renderizadas. No se documenta numero de tokens de entrenamiento, composicion del dataset ni etapas de RLHF/DPO para ninguno de los componentes.
+El calculo de resolucion usa la formula s = min(4, sqrt(2048*2048/(a*b))) con dimensiones objetivo a*s y b*s, lo que limita la ampliacion por eje a x4 y apunta a un maximo de 2048x2048 pixeles, aunque puede reducir imagenes grandes o superar 2048 en el lado largo. El sampler guarda 25 pasos, CFG 1, Euler/simple, denoise 1 y semilla aleatoria. El LoRA de detalle se aplica a fuerza aproximada de 0.5. No hay segunda ruta de modelo ni upscale posterior a la generacion; la salida decodificada va a SaveImage y al lado reconstruido del comparador.
 
 ## Capacidades
 
-- Reconstruccion generativa de imagen condicionada por una imagen de entrada y un prompt derivado por VLM.
-- Generacion de descripciones visuales mediante un VLM de 8B (Qwen3-VL) para alimentar el condicionamiento.
-- Aplicacion de un prompt fijo de preservacion de identidad, geometria, iluminacion y estilo (sin garantia de fidelidad).
-- Ajuste fino de detalle mediante LoRA a fuerza ~0.5.
-- Redimensionado automatico con limite de x4 por eje y presupuesto objetivo de 2048² pixeles.
-- Comparacion lado a lado de original y reconstruccion mediante nodo comparador (513).
-- Integracion con servicio LLM remoto a traves de nodo RHLLM (dependencia externa).
-- No se declaran capacidades de tool calling, agentes, audio, thinking mode ni multilingues mas alla de las del VLM subyacente, que no se documentan en este repositorio.
+- Reconstruccion generativa de imagenes a partir de una imagen fuente y un prompt generado por un LLM multimodal.
+- Descripcion visual automatica mediante Qwen3-VL 8B y el servicio RHLLM (google/gemini-3.1-flash-lite-preview).
+- Preservacion declarada de identidad, geometria, iluminacion y estilo mediante instruccion fija en el prompt.
+- Calculo automatico de resolucion de destino con limite de ampliacion x4 y presupuesto de 2048x2048.
+- Aplicacion opcional de un LoRA de detalle (elusarcas-qwen2-1-detailer-v1) a fuerza 0.5.
+- Salida comparativa lado a lado entre imagen original y reconstruida.
+- No soporta tool calling, agentes multi-paso ni thinking mode; no es un modelo de lenguaje conversacional.
 
 ## Casos de uso
 
-- Reconstruccion asistida de material grafico para restauracion visual: el flujo toma una imagen, genera una descripcion con el VLM y regenera con Qwen Image 2.1; util para obtener una version limpia de una imagen deteriorada, aceptando que el resultado es generativo y no una recuperacion fiel.
-- Prototipado de pipelines de captioning + difusion en ComfyUI: el grafo sirve como plantilla para experimentar con la sustitucion del VLM o del servicio LLM por alternativas locales, dado que el nodo RHLLM es intercambiable.
-- Generacion de variantes controladas de una imagen manteniendo instrucciones de estilo: el prompt fijo de preservacion permite explorar reconstrucciones con distinta semilla sin cambiar la composicion declarada.
-- Evaluacion de fidelidad de reconstruccion: el nodo comparador (513) y el guardado en `SaveImage14553` permiten montar un banco de pruebas para medir cuanto detalle nuevo introduce el modelo frente al original.
-- Docencia y demostracion de flujos multimodales: el grafo ilustra la concatenacion de un VLM con un modelo de difusion y el uso de LoRA de detalle en un caso concreto y acotado.
-- Integracion en herramientas de diseno que requieran regenerar assets con instrucciones de conservacion: adecuado cuando se acepta supervision humana del prompt y de la salida, no como sustituto de un editor de imagen determinista.
+- Restauracion asistida de material grafico: se usa para regenerar una imagen deteriorada o de baja resolucion partiendo de una descripcion generada por el LLM, aceptando que la fidelidad no esta garantizada y que requiere revision humana.
+- Prototipado de variaciones visuales: dado un diseno base, el workflow produce una version regenerada que sirve como punto de partida para explorar estilos manteniendo la composicion general.
+- Generacion de material de referencia para ilustracion: el prompt automatico del LLM y la imagen condicionante permiten obtener bocetos coherentes con una referencia sin escribir prompts manualmente.
+- Automatizacion de pipelines de contenido en ComfyUI: el grafo se puede encadenar con otros nodos para procesar lotes de imagenes con una instruccion fija de preservacion.
+- Evaluacion comparativa de modelos de imagen: el nodo comparador integrado permite contrastar original y reconstruccion para decidir que configuracion (LoRA, pasos, resolucion) se ajusta mejor.
+- Docencia y demostracion de flujos multimodales: sirve para ilustrar como se combina un VLM con un modelo de difusion en ComfyUI, con la advertencia de que las cubiertas seleccionadas no son muestras de inferencia verificadas.
+- Reconstruccion de material con derechos verificados: unicamente cuando se dispone de autorizacion explicita sobre la imagen de entrada, el workflow puede regenerar copias de trabajo sin reclamar propiedad sobre el resultado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se incluye aceptacion visual, de rendimiento ni de licencia, y que las portadas seleccionadas no son muestras de inferencia verificadas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no incluye aceptacion visual, de runtime, de rendimiento ni de licencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia, el paquete referencia Qwen Image 2.1 en bf16, Qwen3-VL 8B en fp8_scaled y un VAE bf16, lo que en conjunto supera con holgura los 16 GB; no se documenta el consumo real.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por los formatos bf16/fp8 referenciados, se requeririan GPU con soporte bf16 y fp8 (gama profesional tipo A100/H100 o consumer de gama alta con suficiente VRAM), sin confirmacion por parte del autor.
-- Cabe en GPU consumer: no confirmado; el VLM de 8B en fp8 y el modelo de difusion en bf16 hacen improbable un despliegue comodo en GPU de 8-12 GB.
-- Opciones de despliegue: ComfyUI (el paquete es un workflow JSON para este entorno). No se documentan vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- VRAM estimada: no disponible de forma explicita; el modelo de imagen se distribuye en bf16 y el encoder Qwen3-VL en fp8_scaled, lo que sugiere que se necesita una GPU con memoria suficiente para cargar ambos componentes, aunque el autor no publica cifras.
+- GPU recomendadas: no disponible. El workflow se publica en RunningHub y CompShare, lo que indica despliegue en infraestructura en la nube.
+- Compatibilidad con GPU de consumo: no confirmada; no hay datos de VRAM ni de pruebas en RTX 4090 u otras tarjetas consumer.
+- Opciones de despliegue: ComfyUI (formato nativo del workflow), con integracion RHLLM para el servicio de descripcion; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AI-KSK/qwen-image-21-visual-prompt-reconstruction-310 | Workflow ComfyUI (Qwen Image 2.1 + Qwen3-VL 8B) | no disponible (VLM de 8B referenciado) | no disponible | no disponible | Repo Hugging Face, 0 descargas, pesos no incluidos |
-| Qwen Image 2.1 (modelo base referenciado) | Difusion texto-a-imagen | no disponible | no disponible | no disponible | Referenciado como `qwen_image_2.1_bf16.safetensors`, no incluido |
-| Qwen3-VL 8B (VLM referenciado) | Vision-language | 8B | no disponible | no disponible | Referenciado como `qwen3vl_8b_fp8_scaled.safetensors`, no incluido |
-| LoRA `elusarcas-qwen2-1-detailer-v1` | Adaptador de detalle | no disponible | no disponible | no disponible | Referenciado, no incluido |
+| AI-KSK/qwen-image-21-visual-prompt-reconstruction-310 | no disponible (workflow) | no disponible | Workflow ComfyUI sobre Qwen Image 2.1 + Qwen3-VL 8B | no disponible | Hugging Face, ModelScope, RunningHub |
+| Qwen Image 2.1 (modelo base) | no disponible en esta ficha | no disponible | Modelo de generacion de imagen | no disponible en esta ficha | Referenciado como dependencia del workflow |
+| Qwen3-VL 8B (componente) | 8B | no disponible en esta ficha | Vision-lenguaje | no disponible en esta ficha | Referenciado como dependencia del workflow |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+No se dispone de datos de rendimiento ni de parametros de los modelos base en la informacion proporcionada, por lo que la comparativa cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye pesos: el tamano es 0.0 GB y los safetensors referenciados deben obtenerse por separado; hay que verificar los derechos de cada componente (modelo base, VLM, VAE, LoRA, nodos y servicio) de forma independiente.
-- La reconstruccion es generativa desde un latent vacio: no garantiza recuperacion pixel a pixel ni es un img2img de bajo denoise; el prompt fijo de preservacion no impone fidelidad.
-- Riesgo alto de alucinacion de detalle: la model card advierte de que el detalle plausible no es prueba de informacion recuperada y recomienda revisar texto, logotipos, caras, patrones repetidos y bordes en las salidas reales.
-- El nodo RHLLM apunta a un servicio externo (`google/gemini-3.1-flash-lite-preview`); no se ha realizado ninguna peticion externa durante la preparacion del paquete y deben confirmarse enrutamiento, transmision de imagen, cuenta, costes y terminos de datos.
-- El encoder recibe imagen pero su VAE esta desenlazado y su salida latente no se usa; el comportamiento de VAE opcional debe validarse contra la implementacion concreta y no asumirse.
-- El socket `api_config` sin conectar no prueba que la configuracion a nivel de cuenta este ausente.
-- La galeria historica de comparacion se elimina en las copias distribuidas; las portadas seleccionadas no son muestras de inferencia verificadas.
-- No se incluye aceptacion de licencia: la reconstruccion no otorga propiedad ni licencia comercial global sobre imagenes de entrada, pesos, LoRA, nodos, servicio, artwork ni portadas.
-- El calculo de tamano puede reducir imagenes grandes, quedarse por debajo del presupuesto en entradas pequenas y superar 2048 en el lado largo; los ejemplos de la card no son dimensiones renderizadas.
-- No se documentan sesgos, idiomas soportados ni limitaciones de contexto; no disponibles.
+- No es un modelo entrenado ni un checkpoint: es un workflow que depende de pesos externos no incluidos en el repositorio (0.0 GB).
+- No hay licencia declarada; el autor advierte que los derechos del workflow, modelos, LoRA, nodos, servicio, imagenes y cubiertas deben verificarse por separado.
+- La reconstruccion no garantiza recuperacion pixel a pixel ni fidelidad de identidad, geometria, iluminacion o estilo, pese a que el prompt fijo las exija.
+- Riesgo de alucinacion en la descripcion generada por el LLM: la model card pide inspeccionar la respuesta real antes de aceptar el prompt y no confiar en el texto cacheado en pantalla.
+- El sampler parte de un latente vacio, no del latente del VAE, por lo que no es un image-to-image de bajo denoise convencional.
+- El nodo RHLLM realiza una llamada a un servicio externo (google/gemini-3.1-flash-lite-preview); hay que confirmar enrutamiento, transmision de imagen, cuenta, costes y terminos de datos.
+- El socket api_config aparece desconectado, lo que no demuestra que la configuracion a nivel de cuenta este ausente.
+- El encoder recibe imagen pero su socket VAE esta desvinculado y su salida latente no se usa; conviene validar el comportamiento opcional del VAE contra la implementacion correspondiente.
+- Las cubiertas seleccionadas no son muestras de inferencia verificadas y la galeria comparativa historica se borra en las copias distribuidas.
+- La formula de resolucion puede reducir imagenes grandes, quedarse por debajo del presupuesto en entradas pequenas o superar 2048 en el lado largo; los ejemplos aritmeticos no son dimensiones renderizadas.
+- No se incluyen imagenes de entrada ni pesos; el uso comercial requiere autorizacion explicita sobre todos los componentes y sobre las imagenes fuente.
+- Los enlaces de RunningHub y 88API son de referido y pueden generar beneficio al creador.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AI-KSK/qwen-image-21-visual-prompt-reconstruction-310
-- Workflow JSON referenciado en la model card: `workflows/QwenImage2.1洗图.json` (ruta interna del repo)
-- Portada seleccionada referenciada: `covers/decb16a4-757f-4596-a7ae-52895691c209.png` (ruta interna del repo)
-- Tutorial indicado por el autor (no verificado en vivo): https://www.youtube.com/watch?v=-80Jf67eOF8
+- Hugging Face: https://huggingface.co/AI-KSK/qwen-image-21-visual-prompt-reconstruction-310
+- ModelScope mirror: https://www.modelscope.cn/models/Sunjian520/qwen-image-21-visual-prompt-reconstruction-310
+- RunningHub (sitio internacional): https://www.runninghub.ai/post/2103123291263606786?inviteCode=rh-v1111
+- RunningHub (China continental): https://www.runninghub.cn/post/2102985000311418882/?inviteCode=rh-v1111
+- Tutorial en YouTube: https://www.youtube.com/watch?v=-80Jf67eOF8
+- Tutorial en Bilibili: https://www.bilibili.com/video/BV1SxaT6nEvk
+- ComfyUI en CompShare: https://www.compshare.cn/images/ZJKkR4K2CSMI?referral_code=A7fTQUYY9lCDFJwA6MMvoq
+- Coleccion de recursos del creador en Quark: https://pan.quark.cn/s/9ec095b95838
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

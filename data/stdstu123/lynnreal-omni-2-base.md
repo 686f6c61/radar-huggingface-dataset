@@ -2,46 +2,56 @@
 
 ## Resumen
 
-LynnReal-Omni-2-base es un modelo de generación de vídeo publicado en Hugging Face por el usuario stdstu123 bajo el identificador `stdstu123/LynnReal-Omni-2-base`. Por sus etiquetas (`diffusers`, `ref-to-video`, `minimax-h3`), se trata de un modelo de difusión orientado a la síntesis de vídeo a partir de una imagen de referencia, empaquetado en el formato propio de la librería diffusers y distribuido en pesos safetensors. El repositorio tiene acceso restringido (gated), por lo que es necesario aceptar las condiciones de uso en la plataforma antes de descargar los pesos.
+LynnReal-Omni-2-base es un modelo de difusión de vídeo audiovisual desarrollado por el usuario stdstu123 (organización LynnReal-AI) y construido sobre la arquitectura MiniMax H3. Se trata de un diffusion transformer (DiT) nativo que unifica en un único conjunto de pesos la generación texto-a-audiovisual, el acondicionamiento multimodal (múltiples imágenes, vídeos y referencias de audio o voz), el control de pose corporal y de manos, el renderizado 3D de malla sin textura (white-box), la edición de vídeo por instrucciones, la restauración (superresolución, denoising y deblurring) y la generación en streaming bidireccional.
 
-El modelo se distribuye bajo la licencia comunitaria `minimax-h3-community-license`, lo que sugiere una vinculación con la familia de modelos MiniMax H3, si bien no se proporciona documentación técnica oficial en la información disponible. En el momento de la consulta el repositorio registra 0 descargas y 0 likes, y las fechas de creación y actualización son del 8 de diciembre de 2026, lo que indica una publicación muy reciente y sin tracción comunitaria todavía.
+El modelo cuenta con 33.122.992.896 parámetros (aproximadamente 33,1 mil millones) almacenados en BF16, con un repositorio de 144 GB. Trabaja sobre un lienzo nativo de 1344×768 a 24 fps con audio estéreo, y puede alcanzar 1920×1080 mediante un bundle hermano de regeneración. Su ventana de streaming mantiene 136 fotogramas con un solapamiento de 34, lo que permite generar clips largos manteniendo la coherencia entre fragmentos.
 
-No se dispone de información sobre arquitectura interna, número de parámetros, longitud de contexto, idiomas soportados ni proceso de entrenamiento. La ficha se completa con los datos verificables del repositorio y se marcan explícitamente como "no disponible" aquellos campos que no figuran en la información proporcionada.
+Es relevante porque concentra en un solo modelo tareas que habitualmente requieren pipelines separados (generación, edición, restauración y control de movimiento), y porque está diseñado para producción cinematográfica a 1080p y para interacción con mundos. La versión base se muestrea con 30 pasos del denoiser en BF16 y sirve de tronco para adaptadores de destilación de 8 pasos, variantes cuantizadas W8A8 y el bundle de regeneración a 1080p.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `ref-to-video`; presumiblemente difusión, sin confirmar) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Diffusion transformer (DiT) audiovisual nativo sobre arquitectura MiniMax H3 |
+| Parámetros totales | 33.122.992.896 (33,1 mil millones) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de streaming de 136 fotogramas con solapamiento de 34) |
+| Tipos de cuantización | BF16 (esta versión base); W8A8 en la variante flash |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license |
+| Licencia | MiniMax H3 Community License Agreement (license: other) |
 | Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo en la información disponible. Las etiquetas del repositorio (`diffusers`, `ref-to-video`) apuntan a un modelo de difusión para generación de vídeo condicionada por una imagen de referencia, pero no se confirma el tipo de backbone (UNet, transformer de difusión, DiT u otro), el número de parámetros ni la resolución o duración de los vídeos generados.
+LynnReal-Omni-2-base es un diffusion transformer audiovisual que genera vídeo y banda sonora estéreo en la misma pasada de muestreo. La arquitectura se apoya en MiniMax H3 e incorpora un condicionador Qwen, según se menciona en la model card. Un único conjunto de pesos cubre todas las tareas mediante el mismo sampler, seleccionando la tarea a través de nombres de tarea específicos (`t2v`, `ti2v`, `ref2v`, `audio-ref`, `body-pose`, `hand-pose`, `white-without-image`, `white-with-image`, `image-edit`, `video-edit`, `stream`).
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento (número de tokens o clips de vídeo, composición del dataset), ni sobre si se aplicaron técnicas de ajuste fino como RLHF, DPO o destilación. La etiqueta `minimax-h3` sugiere relación con la familia MiniMax H3, pero no se aporta documentación que lo confirme.
+El modelo se distribuye en BF16 y se muestrea con 30 pasos del denoiser. La familia incluye un adaptador de destilación LoRA de 8 pasos, una variante flash en W8A8 a 30 pasos, una variante flash con destilación a 3 pasos y un bundle de regeneración a 1080p que realiza una pasada de reconstrucción más tres pasos de regeneración. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. La generación en streaming mantiene latentes y audio entre fragmentos solapados, lo que constituye una innovación técnica destacable para vídeo largo.
 
 ## Capacidades
 
-- Generación de vídeo condicionada por imagen de referencia (ref-to-video), según la etiqueta del repositorio.
-- Integración con la librería diffusers, lo que permite cargar el pipeline mediante las utilidades estándar de dicha librería.
-- Distribución en pesos safetensors, compatible con los flujos de carga habituales de diffusers.
-- Capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio o multilingüismo: no disponible en la información proporcionada.
+- Generación texto-a-audiovisual: produce vídeo y pista de audio estéreo en una sola pasada de muestreo.
+- Condicionamiento por primer fotograma o por pareja de primer y último fotograma (`ti2v`).
+- Multi-referencia: mezcla varias imágenes de apariencia, vídeos de referencia y referencias de audio en un mismo prompt.
+- Referencia de voz o audio: toma la voz o el paisaje sonoro de un clip de referencia.
+- Control de pose corporal: dirige el movimiento a partir de una secuencia de pose, opcionalmente con imagen de apariencia.
+- Control de pose de manos: dirige interacciones finas a partir de una secuencia de pose de manos.
+- Control 3D white-box: convierte el render de una malla sin textura en una toma sombreada y texturizada conservando geometría, cámara y movimiento.
+- Edición de vídeo e imagen guiada por instrucciones sobre metraje existente.
+- Restauración nativa: superresolución, denoising y deblurring con los mismos pesos.
+- Streaming bidireccional: continúa un clip fragmento a fragmento, una pasada de muestreo por fragmento, transportando latentes y audio entre solapamientos.
+- Salida a 1080p (1920×1080) mediante el bundle de regeneración.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (la model card menciona un Director LLM en el paper, pero no se detalla su integración en este bundle).
 
 ## Casos de uso
 
-- Prototipado de pipelines de vídeo generativo: al estar empaquetado para diffusers, puede integrarse en un script de inferencia para validar la generación de clips a partir de una imagen de referencia antes de escalar a producción.
-- Investigación en modelos ref-to-video: sirve como punto de partida para estudiar el comportamiento de la familia MiniMax H3 en tareas de animación de imágenes fijas.
-- Generación de vídeo para previsualización de contenidos: a partir de un fotograma clave, el modelo podría producir un clip corto para validar guiones o storyboards, siempre que se acepte la licencia comunitaria.
-- Experimentación académica con licencias restringidas: útil en entornos donde la licencia `minimax-h3-community-license` sea aceptable y se requiera un modelo gated para controlar el acceso.
-- Integración en herramientas de creación audiovisual: como componente de un pipeline mayor que reciba una imagen de referencia y devuelva un vídeo, sujeto a los términos de la licencia.
-- Evaluación comparativa de modelos de vídeo: permite medir calidad y coherencia temporal frente a otras alternativas ref-to-video, aunque sin benchmarks publicados la comparación sería puramente cualitativa.
+- Producción cinematográfica a 1080p: el modelo genera tomas audiovisuales nativas a 1344×768 y 24 fps, y mediante el bundle de regeneración entrega 1920×1080, lo que permite integrarlo en flujos de previsualización y posproducción de planos.
+- Generación de vídeo con sonido sincronizado: al producir vídeo y audio estéreo en la misma pasada, resulta adecuado para crear clips promocionales o secuencias narrativas con banda sonora coherente sin pipelines separados.
+- Control de movimiento por pose: con secuencias de pose corporal o de manos se pueden dirigir animaciones o doblajes de personajes manteniendo la apariencia de una imagen de referencia, útil en animación y efectos visuales.
+- Renderizado 3D white-box: a partir de un render de malla sin textura, el modelo genera una toma sombreada y texturizada conservando geometría, cámara y movimiento, lo que sirve para previsualización de assets 3D y sustitución de materiales.
+- Edición y restauración de metraje: la edición guiada por instrucciones y las capacidades de superresolución, denoising y deblurring permiten reparar y actualizar material de archivo o footage de baja calidad con los mismos pesos.
+- Vídeo largo en streaming: la ventana de 136 fotogramas con solapamiento de 34 permite generar clips extensos manteniendo la coherencia entre fragmentos, adecuado para secuencias continuas o retransmisiones generadas.
+- Publicidad y contenido multi-referencia: la mezcla de imágenes de apariencia, vídeos y referencias de audio en un solo prompt facilita crear piezas donde varios elementos visuales y sonoros deben convivir de forma consistente.
 
 ## Benchmarks y rendimiento
 
@@ -49,34 +59,28 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la librería declarada es diffusers; no se confirman integraciones con vLLM, llama.cpp, Ollama o TGI (estas herramientas están orientadas a modelos de lenguaje, no a difusión de vídeo).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 33,1 mil millones de parámetros en BF16, los pesos ocupan aproximadamente 66 GB, a los que hay que sumar latentes, condicionador y kernels, por lo que se requiere una GPU de gran capacidad.
+- GPU recomendadas: la model card exige una única GPU de clase Hopper (H100 o H200).
+- Cabe en GPU de consumo: no disponible; por el tamaño en BF16 y los requisitos declarados, no se indica compatibilidad con GPU de consumo.
+- Opciones de despliegue: la inferencia se realiza con el repositorio LynnReal-AI/LynnReal, con PyTorch compilado para CUDA 12.6 y FlashAttention 3; la librería declarada es diffusers.
+- Latencia y throughput estimados: no disponibles; la versión base emplea 30 pasos del denoiser, frente a los 8 pasos de la variante destilada y los 3 pasos de la variante flash destilada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable con alternativas de la misma categoría (modelos ref-to-video o de difusión de vídeo). Los campos de parámetros, contexto, rendimiento y disponibilidad del modelo no están publicados, por lo que cualquier comparación sería especulativa.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LynnReal-Omni-2-base | no disponible | no disponible | minimax-h3-community-license | gated en Hugging Face |
-| Alternativas ref-to-video | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Licencia comunitaria: `minimax-h3-community-license` impone condiciones específicas que deben revisarse antes de cualquier uso comercial; no se trata de una licencia de código abierto permisiva.
-- Ausencia de documentación técnica: no hay model card con detalles de arquitectura, entrenamiento o evaluación, lo que dificulta la reproducibilidad y la evaluación rigurosa.
-- Sin benchmarks publicados: no es posible verificar la calidad del modelo frente a alternativas.
-- Riesgo de sesgos y alucinaciones visuales: al no haber información sobre el dataset de entrenamiento, no se pueden evaluar sesgos demográficos, culturales o de contenido.
-- Idiomas y contexto: no disponibles; no se puede garantizar soporte multilingüe ni una ventana de contexto concreta.
-- Madurez del repositorio: 0 descargas y 0 likes en la fecha de consulta, sin evidencia de uso comunitario ni mantenimiento.
-- Fechas de creación y actualización en 2026: conviene verificar la vigencia del repositorio antes de integrarlo en producción.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no disponible; al ser un modelo generativo de vídeo, existe riesgo de artefactos y de inconsistencias visuales o sonoras, aunque no se documenta de forma específica.
+- Limitaciones de contexto o idioma: no se especifican idiomas soportados; la ventana de streaming está limitada a 136 fotogramas con solapamiento de 34.
+- Restricciones de licencia: se distribuye bajo la MiniMax H3 Community License Agreement; los pesos H3, el condicionador Qwen, Diffusers y los kernels incluidos conservan sus licencias y avisos originales, por lo que debe revisarse el uso comercial antes de desplegarlo en producción.
+- Requisitos de hardware estrictos: exige una GPU Hopper (H100/H200), BF16, CUDA 12.6 y FlashAttention 3, lo que limita su despliegue a infraestructura de gama alta.
+- Dependencia de bundles: la salida a 1080p requiere el bundle hermano de regeneración, y las variantes rápidas requieren adaptadores de destilación o cuantización W8A8.
+- Madurez: el repositorio tiene pocas descargas y likes, y la información pública sobre entrenamiento y evaluación es escasa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/stdstu123/LynnReal-Omni-2-base
-- Licencia comunitaria MiniMax H3: no disponible en la información proporcionada.
-- Paper, blog o demo oficial: no disponible en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/stdstu123/LynnReal-Omni-2-base
+- Paper: https://huggingface.co/papers/2612.11071
+- Repositorio de inferencia: https://github.com/LynnReal-AI/LynnReal

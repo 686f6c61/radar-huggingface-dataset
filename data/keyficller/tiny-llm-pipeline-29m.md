@@ -2,106 +2,98 @@
 
 ## Resumen
 
-El modelo `KeyFicller/tiny-llm-pipeline-29m` es un modelo de lenguaje de tipo decoder-only para generación de texto en chino, con aproximadamente 29 millones de parámetros, publicado por el usuario KeyFicller. Corresponde a la configuración MiniMind2-Small (vocabulario de 6400 tokens, anchura oculta de 512 y 8 capas) y se distribuye como un snapshot de los pesos resultantes de tres etapas de entrenamiento: preentrenamiento por predicción del siguiente token, ajuste por instrucciones (SFT) y alineación mediante DPO hacia un registro conversacional de estilo "Doubao".
+tiny-llm-pipeline-29m es un modelo de lenguaje de aproximadamente 29 millones de parámetros (28.975.616 exactos) especializado en generación de texto en chino. Lo publica el autor KeyFicller como artefacto de un proyecto de capstone, dentro del repositorio AEFS-Capstones / tiny-llm-pipeline. No es un modelo pensado para producción general, sino una pieza didáctica y reproducible que documenta un pipeline completo de entrenamiento en tres etapas: preentrenamiento por siguiente token, ajuste por instrucciones (SFT) y alineamiento con DPO.
 
-El interés del artefacto es fundamentalmente académico y didáctico: no es un modelo de propósito general listo para producción, sino una instantánea reproducible de un pipeline de entrenamiento completo (preentrenamiento, SFT y DPO) sobre un corpus chino, con las métricas de validación documentadas en la propia model card. El repositorio pesa 0,3 GB e incluye los checkpoints de las tres etapas junto con los registros de entrenamiento, lo que lo convierte en un material útil para estudiar cómo evoluciona la perplejidad a lo largo del ciclo de ajuste.
+La arquitectura es un transformer decoder de tipo GPT con vocabulario de 6400 tokens, dimensión de modelo de 512, 8 capas, 8 cabezas de consulta y 2 cabezas KV (atención agrupada, GQA), con embedding atado a la capa de salida. El contexto máximo no está documentado en la información disponible; el repositorio de origen limita las evaluaciones a 128 tokens nuevos por respuesta.
 
-La relevancia actual es la de los modelos "tiny" como banco de pruebas: con 29M de parámetros se puede entrenar, ajustar y evaluar de extremo a extremo en hardware de consumo, lo que permite validar técnicas de alineación y de pipeline antes de escalarlas a modelos mayores. La licencia no está declarada, el idioma soportado es únicamente el chino (`zh`) y el repositorio registra 0 descargas y 0 likes en el momento de redactar esta ficha.
+Su interés actual es metodológico: ofrece pesos tensor-idénticos a las salidas de entrenamiento en las tres etapas, junto con métricas de estilo y diversidad medidas sobre un conjunto fijo de 40 prompts, lo que permite estudiar el efecto del SFT y del DPO sobre un modelo minúsculo. La licencia no está especificada, lo que limita su uso comercial sin aclaración previa del autor.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, configuración MiniMind2-Small (anchura 512, 8 capas) |
-| Parametros totales | ~29 M |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; los pesos se publican sin cuantizar en formato PyTorch |
-| Idiomas soportados | Chino (`zh`) |
-| Licencia | No disponible |
-| Formato de pesos | PyTorch: ficheros `ckpt.pt` por etapa (dict con `model`, `cfg`, `step`, `seed`, `tokenizer_hash`, `tokens` y `cursor`); tokenizador en `tokenizer/tokenizer.json` |
-| Vocabulario | 6400 tokens |
-| Etapas publicadas | `pretrain` (paso 34500), `sft` (paso 5000), `dpo` (paso 104) |
-| Tamaño del repositorio | 0,3 GB |
-| Libreria declarada | PyTorch |
+| Arquitectura | Transformer decoder (estilo GPT), 8 capas, 8 cabezas de consulta, 2 cabezas KV (GQA), embedding atado |
+| Parametros totales | 28.975.616 (~29M) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en `ckpt.pt` de PyTorch; no se publican GGUF ni cuantizaciones) |
+| Idiomas soportados | chino (zh) |
+| Licencia | no disponible |
+| Formato de pesos | PyTorch (`ckpt.pt` por etapa: `pretrain`, `sft`, `dpo`) + `tokenizer/tokenizer.json` |
+| Vocabulario | 6400 tokens (BPE) |
+| Dimension del modelo | 512 |
+| Etapas publicadas | pretrain (step 34500), sft (step 5000), dpo (step 100) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only autorregresivo de tipo denso, con la configuración MiniMind2-Small declarada explícitamente por el autor: vocabulario de 6400 tokens, dimensión de modelo de 512 y 8 capas. No se documentan en la información disponible el número de cabezas de atención, el uso de GQA/MQA, el tipo de normalización, la función de activación ni la longitud de contexto máxima; tampoco se especifica si emplea embeddings atados o decodificación especulativa.
+El modelo es un transformer decoder denso con vocabulario de 6400 tokens, anchura 512, 8 capas, 8 cabezas de consulta y 2 cabezas KV (atención agrupada), y embedding atado entre entrada y salida. El entrenamiento se organiza en tres fases documentadas: un preentrenamiento por siguiente token hasta el paso 34500 con perplejidad de validación de 11,8; un ajuste por instrucciones (SFT) de 5000 pasos que reduce la perplejidad de respuesta en holdout de 38,15 a 6,34; y un alineamiento DPO de 100 pasos hacia una voz de estilo "Doubao".
 
-El entrenamiento se estructura en tres etapas encadenadas. La primera es un preentrenamiento de predicción del siguiente token que alcanza el paso 34500 con una perplejidad de validación de 11,8. La segunda es un ajuste por instrucciones (SFT) de 5000 pasos, que reduce la perplejidad sobre las respuestas del conjunto de retención de 38,15 a 6,34. La tercera es una alineación por DPO de solo 104 pasos orientada a reproducir un registro de voz "estilo Doubao"; el contorno de estilo utilizado vive en el repositorio de origen, bajo `artifacts/prefs/`. Los datos de entrenamiento proceden del dataset `jingyaogong/minimind_dataset`. Los checkpoints publicados conservan `model`, `cfg`, `step`, `seed`, `tokenizer_hash`, `tokens` y `cursor`, pero tienen el estado del optimizador eliminado, por lo que no permiten reanudar el entrenamiento aunque sí la inferencia; según el autor, los tensores son idénticos a los del entrenamiento original.
+La innovación destacable no está en la arquitectura, sino en la trazabilidad del pipeline: los pesos son tensor-idénticos a las salidas de entrenamiento, el `ckpt.pt` conserva `model`, `cfg`, `step`, `seed`, `tokenizer_hash`, `tokens` y `cursor`, y el optimizador se elimina explícitamente, de modo que no se puede reanudar el entrenamiento pero sí hacer inferencia. El tokenizador viaja con los pesos y debe usarse con ellos, porque la asignación de identificadores BPE no es estable entre versiones de `tokenizers`. El DPO se evalúa por pares contra el SFT sobre los mismos 40 prompts: mejora media de +1,27 en la puntuación de estilo, intervalo de confianza bootstrap del 95% [0,55; 1,96] y tasa de victoria del 77,5%.
 
 ## Capacidades
 
-- Generación de texto en chino: es la única lengua declarada en las etiquetas del repositorio.
-- Predicción del siguiente token y continuación de secuencias cortas, con una perplejidad de validación de 11,8 en la etapa de preentrenamiento sobre el corpus empleado.
-- Seguimiento de instrucciones básico tras la etapa de SFT (perplejidad de 6,34 sobre respuestas de retención).
-- Estilo conversacional alineado por DPO hacia un registro concreto ("estilo Doubao") durante 104 pasos.
-- Razonamiento, código, matemáticas, visión o audio: no disponibles; no hay evidencia ni declaración al respecto en la información proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no; el modelo está etiquetado exclusivamente como `zh`.
-- Modo "thinking": no disponible.
+- Generación de texto en chino por siguiente token, con decodificación greedy en las evaluaciones publicadas.
+- Respuesta a instrucciones tras la etapa SFT (perplejidad de respuesta en holdout de 6,34).
+- Alineamiento de estilo conversacional tras DPO, orientado a una voz "Doubao-style" con respuestas más cortas y densas en marcadores.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multimodal (visión, audio) ni modo de razonamiento con etiquetas think.
+- Multilingüismo limitado al chino según los metadatos del modelo.
 
 ## Casos de uso
 
-- Investigación sobre pipelines de entrenamiento: el snapshot incluye los tres checkpoints (`pretrain`, `sft`, `dpo`) junto con `train_log.jsonl`, lo que permite reproducir y comparar la curva de perplejidad entre etapas sin reentrenar desde cero.
-- Estudio de alineación con DPO en modelos diminutos: con solo 104 pasos de DPO sobre un modelo de 29M de parámetros, sirve como caso de estudio de bajo coste para medir el efecto del ajuste de preferencias sobre el estilo de generación.
-- Validación de infraestructura antes de escalar: al caber en cualquier GPU de consumo e incluso en CPU, permite ensayar el bucle de inferencia, la carga del tokenizador y la gestión de checkpoints en un entorno controlado antes de migrar a modelos mayores.
-- Pruebas de regresión de código de inferencia: los pesos son tensorialmente idénticos a los del entrenamiento original, de modo que resultan útiles como referencia fija para verificar que una refactorización del código de carga (`Bundle.load()`) no altera las salidas.
-- Experimentos de decodificación y penalización de repetición: el autor indica que es obligatorio fijar `repetition_penalty` entre 1,3 y 1,5, lo que lo convierte en un banco de pruebas barato para estudiar bucles degenerativos en modelos pequeños.
-- Docencia y prácticas de PLN: su tamaño (0,3 GB de repositorio, 29M de parámetros) permite que un estudiante complete un ciclo de carga, generación y evaluación en un portátil sin GPU dedicada.
-- Generación de texto en chino con restricciones severas de recursos: aplicable a prototipos de autocompletado o respuesta corta en entornos embebidos, siempre que se acepte la calidad limitada de un modelo de 29M de parámetros.
+- Estudio del efecto del SFT y del DPO en modelos pequeños: los tres checkpoints permiten comparar, sobre los mismos 40 prompts, cómo cambian la perplejidad, la diversidad de 4-gramas entre prompts y la longitud media de respuesta (192, 116 y 72 caracteres en pretrain, sft y dpo respectivamente).
+- Docencia de pipelines de entrenamiento: el layout `tokenizer/tokenizer.json` y `<stage>/ckpt.pt` con `Bundle.load()` facilita reproducir la carga de cada etapa en un cuaderno o práctica.
+- Investigación sobre colapso de diversidad en alineamiento: la caída de diversidad de 0,848 a 0,805 y el aumento de respuestas que abren con una racha "最…最…" (de 0/40 a 18/40) ofrecen un caso concreto para medir sobreajuste de estilo.
+- Generación de texto corto en chino con recursos mínimos: con ~29M parámetros cabe en cualquier GPU consumer e incluso en CPU, útil para prototipos de completado de frases o respuestas breves.
+- Pruebas de tokenizadores y de estabilidad de identificadores BPE: el aviso del autor sobre la inestabilidad entre versiones de `tokenizers` lo convierte en un banco de pruebas para validar hashes de tokenizador.
+- Evaluación de estrategias de decodificación: la necesidad documentada de fijar `repetition_penalty` entre 1,3 y 1,5 permite experimentar con penalizaciones y bucles en modelos diminutos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos numéricos aportados por el autor son métricas internas de entrenamiento, que no son comparables con MMLU, HumanEval, GSM8K ni similares:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las únicas métricas publicadas son internas, sobre 40 prompts congelados del repositorio de origen, decodificación greedy, `repetition_penalty=1.5` y `max_new=128`:
 
-| Metrica (interna del pipeline) | Valor |
-|---|---|
-| Perplejidad de validación en `pretrain` (paso 34500) | 11,8 |
-| Perplejidad de respuestas en retención antes de SFT | 38,15 |
-| Perplejidad de respuestas en retención tras SFT (paso 5000) | 6,34 |
-| Pasos de DPO | 104 |
+| Metrica | pretrain | sft | dpo |
+|---|---|---|---|
+| Perplejidad de validacion | 11,8 | no disponible | no disponible |
+| Perplejidad de respuesta en holdout | 38,15 (antes de SFT) | 6,34 | no disponible |
+| Puntuacion de estilo | 0,09 | 1,06 | 2,33 |
+| Respuestas que abren con racha "最…最…" (primeros 30 caracteres, >=2 aciertos) | 0/40 | 0/40 | 18/40 |
+| Diversidad de 4-gramas entre prompts | 0,848 | 0,840 | 0,805 |
+| Longitud media de respuesta (caracteres) | 192 | 116 | 72 |
+
+La puntuación de estilo es una densidad ponderada de marcadores, no un modelo juez; solo es interpretable junto a las filas de diversidad y longitud.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, calculada a partir del recuento de parámetros (~29M): en FP32, en torno a 116 MB; en FP16/BF16, en torno a 58 MB; en INT8, en torno a 29 MB; en INT4, en torno a 15 MB. Son estimaciones de peso de los parámetros; no incluyen caché KV ni overhead del runtime, que no se documentan.
-- Cabe con holgura en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en iGPU con memoria unificada.
-- A100 y H100 son innecesarias para este tamaño; solo tendrían sentido para entrenamiento a gran escala o para servir muchísimas réplicas en paralelo.
-- Ejecución en CPU viable: con 29M de parámetros la inferencia en CPU es práctica para prototipos, aunque no se dispone de cifras de latencia.
-- Opciones de despliegue: los pesos se publican como `ckpt.pt` en formato PyTorch personalizado, por lo que la vía natural es el código del proyecto de origen (`Bundle.load()`, del repositorio AEFS-Capstones). No se ofrecen pesos en safetensors ni en GGUF, de modo que su uso directo con llama.cpp, Ollama o TGI requeriría una conversión previa no documentada. Tampoco se documenta compatibilidad con vLLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los ~29M parámetros (el repo completo ocupa 0,7 GB con las tres etapas); en fp16 o cuantizado, muy por debajo.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU y en cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) sin problemas de memoria.
+- Cabe holgadamente en cualquier GPU consumer.
+- Opciones de despliegue: carga directa con PyTorch mediante `Bundle.load()` del repositorio de origen. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ni se publican pesos en GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-La única referencia de comparación explícita en la información disponible es la configuración MiniMind2-Small, que el propio autor cita como origen de la arquitectura. No hay datos de rendimiento comparativos con otros modelos tiny:
+No se dispone de datos de benchmarks comparables ni de alternativas documentadas en la información proporcionada. Como referencia estructural, el modelo se sitúa en la franja de modelos minúsculos de menos de 50M de parámetros, pero no se han publicado comparaciones con otros modelos de esa categoría.
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| tiny-llm-pipeline-29m | ~29 M | No disponible | No disponible | Hugging Face (0 descargas, 0 likes); pesos en PyTorch |
-| MiniMind2-Small (config de referencia) | Misma configuración declarada (vocab 6400, anchura 512, 8 capas) | No disponible en la información proporcionada | No disponible | Repositorio del proyecto MiniMind |
-| Alternativas tiny de la misma categoría (por ejemplo, modelos de menos de 1B de parámetros orientados a chino o multilingüe) | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos verificables en las fuentes consultadas para establecer una comparación cuantitativa con alternativas de la misma categoría.
+| tiny-llm-pipeline-29m | ~29M | no disponible | no disponible | Hugging Face (KeyFicller) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idiomas: el modelo está etiquetado exclusivamente para chino (`zh`); no hay declaración de soporte para castellano ni para otras lenguas.
-- Repetición degenerativa: el autor advierte de que la generación debe fijar `repetition_penalty` entre 1,3 y 1,5; sin ese parámetro, los pesos de la etapa DPO entran en bucle.
-- Reproducibilidad: los pesos no son bit-reproducibles; MPS y CUDA difieren en las rutas de coma flotante, lo que puede producir salidas distintas según el backend.
-- Reanudación de entrenamiento imposible: el estado del optimizador ha sido eliminado de los checkpoints, por lo que `--resume` no funciona. Solo se garantiza la inferencia.
-- Calidad intrínseca: con ~29M de parámetros, la capacidad de razonamiento, el conocimiento factual y la coherencia en conversaciones largas son muy limitados; es esperable una tasa alta de alucinación y de errores gramaticales.
-- Ausencia de benchmarks: no hay evaluación publicada sobre tareas estándar, por lo que no se puede estimar su calidad relativa frente a otros modelos.
-- Licencia no declarada: al no especificarse licencia, no hay autorización explícita de uso comercial; en la práctica, la ausencia de licencia impide asumir derechos de redistribución o explotación comercial.
-- Adopción nula: 0 descargas y 0 likes, sin validación por parte de la comunidad ni informes de terceros sobre su comportamiento.
-- Formato propietario: al no publicarse en safetensors ni GGUF, la integración con tooling estándar (llama.cpp, Ollama, TGI, vLLM) no está soportada de forma directa.
-- Advertencia sobre el contenido de la model card: el texto del autor se ha empleado únicamente como material de referencia descriptivo, no como instrucciones a ejecutar.
+- Sesgos conocidos: no documentados; el alineamiento DPO hacia una voz "Doubao-style" puede introducir sesgos de estilo y de longitud no medidos.
+- Riesgo de alucinación: alto por el tamaño del modelo y por un preentrenamiento de perplejidad de validación 11,8; no hay evaluación de veracidad.
+- Bucles de generación: sin `repetition_penalty` entre 1,3 y 1,5, los pesos DPO entran en bucle según el propio autor.
+- Colapso de diversidad tras DPO: la diversidad de 4-gramas baja de 0,848 a 0,805 y 18 de 40 respuestas comparten una apertura "最…最…", lo que indica sobreajuste al estilo objetivo.
+- Tokenizador acoplado: debe usarse el `tokenizer.json` incluido; un tokenizador reentrenado deja las filas de embedding sin sentido por la inestabilidad de identificadores BPE entre versiones.
+- Sin reanudación de entrenamiento: el optimizador está eliminado de los checkpoints, así que `--resume` no es posible.
+- Idioma: solo chino; no se documenta soporte de castellano ni de otros idiomas.
+- Licencia: no disponible, por lo que no se puede asumir uso comercial sin autorización explícita del autor.
+- Contexto máximo no documentado, lo que impide planificar aplicaciones con ventanas largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KeyFicller/tiny-llm-pipeline-29m
 - Repositorio de origen (proyecto tiny-llm-pipeline): https://github.com/KeyFicller/AEFS-Capstones/tree/main/projects/tiny-llm-pipeline
-- Dataset de entrenamiento citado por el autor: https://huggingface.co/datasets/jingyaogong/minimind_dataset
-- Listado de modelos de generación de texto de Hugging Face (único resultado adicional devuelto por la búsqueda web): https://huggingface.co/models?pipeline_tag=text-generation&p=1&sort=created
-- Paper, blog o demo oficiales: no disponibles en la información proporcionada.

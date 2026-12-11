@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MIUProject/VNCCS_v3.0 · Hugging Face",
-      "url": "https://huggingface.co/MIUProject/VNCCS_v3.0",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "MIUProject/VNCCS_v3.0 at main - Hugging Face",
-      "url": "https://huggingface.co/MIUProject/VNCCS_v3.0/tree/main/models",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - AHEKOT/ComfyUI_VNCCS: Visual Novel Character Creation Suite is ...",
-      "url": "https://github.com/AHEKOT/ComfyUI_VNCCS",
-      "snippet": "Visual Novel Character Creation Suite is a comprehensive tool for creating character sprites for visual novels. It allows you to create unique characters with a consistent appearance across all images, which was previously a challenging task when using neural networks. - AHEKOT/ComfyUI_VNCCS"
-    },
-    {
-      "title": "ComfyUI VNCCS Utils - GitHub",
-      "url": "https://github.com/AHEKOT/ComfyUI_VNCCS_Utils",
-      "snippet": "ComfyUI VNCCS Utils A collection of utility nodes from the VNCCS project for everyday ComfyUI workflows, including VNCCS 3D Factory, VNCCS UniCanvas, VNCCS Pose Studio, and supporting generation utilities."
-    },
-    {
-      "title": "Visual Novel Character Creation Suite - Learn AI",
-      "url": "https://ai.miraheze.org/wiki/Visual_Novel_Character_Creation_Suite",
-      "snippet": "Visual Novel Character Creation Suite, commonly abbreviated as VNCCS, is an open-source ComfyUI extension that provides a complete pipeline for generating consistent character sprites intended for visual novels and other narrative game formats. Developed by AHEKOT, a software developer based in Uzbekistan who operates under the name MiuProject, VNCCS addresses one of the most persistent ..."
-    }
-  ]
+  "sources": []
 }

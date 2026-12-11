@@ -2,122 +2,94 @@
 
 ## Resumen
 
-D-FINE es un detector de objetos en tiempo real de tipo end-to-end desarrollado por Peng et al. (USTC, 2025). Sigue la estela de RT-DETR: emplea un backbone HGNetV2, un encoder híbrido y un decoder con atención deformable sobre 300 consultas seleccionadas, eliminando por completo la necesidad de NMS (Non-Maximum Suppression) en el postprocesado. Su innovación principal es el refinamiento fino de distribuciones (fine-grained distribution refinement): cada capa del decoder refina cada borde de la caja como una distribución sobre distancias, lo que mejora la localización progresivamente capa a capa.
+D-FINE es un modelo de deteccion de objetos en tiempo real desarrollado por Peng et al. (USTC, 2025) que sigue la estela de RT-DETR: un detector end-to-end sin supresion de no maximos (NMS) que combina un backbone HGNetV2, un encoder hibrido y un decodificador con atencion deformable sobre 300 consultas seleccionadas. Su innovacion principal es el refinamiento fino de distribuciones (fine-grained distribution refinement), por el que cada capa del decodificador refina cada borde de la caja como una distribucion sobre distancias en lugar de predecir un unico valor. El modelo se publica en cinco variantes (N, S, M, L, X) y ademas incluye variantes DEIM y RT-DETRv4.
 
-El repositorio `fastforks/dfine` no contiene pesos: es una model card que actúa como manifiesto. La librería fastforks descarga los pesos originales de los repositorios del autor (`ustc-community/dfine-*-coco`) y los verifica contra hashes SHA-256. Se ofrecen cinco variantes (N, S, M, L, X) entrenadas sobre COCO 2017, todas bajo licencia Apache-2.0 y con uso comercial permitido.
+Este repositorio concreto, `fastforks/dfine`, no contiene pesos: es unicamente una model card que actua como manifiesto para la libreria fastforks. La libreria descarga los pesos originales de los repositorios del autor en Hugging Face (ustc-community) o de Google Drive, y verifica su integridad mediante hashes SHA-256. El objetivo es ofrecer un punto de entrada estable y verificable para ejecutar D-FINE con los backends `portable` y `kernels` de fastforks.
 
-La relevancia de esta ficha radica en que fastforks proporciona backends optimizados (`portable` y `kernels`) que aceleran la inferencia entre 1,3x y 3,8x respecto al código original en fp16, con reducciones notables de memoria. Los benchmarks publicados en la model card permiten evaluar el coste real en una GPU de consumo (RTX 5060 Ti, 16 GB).
+La relevancia actual del modelo radica en su combinacion de deteccion end-to-end sin NMS con un coste computacional contenido: segun la model card, las variantes probadas en fp16 sobre una RTX 5060 Ti de 16 GB procesan imagenes de hasta 3000x4000 con un pico de memoria de tan solo 0,5-0,6 GiB. Esto lo hace atractivo para despliegues en hardware de consumo y para pipelines de vision por computador que requieren baja latencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | D-FINE: backbone HGNetV2, encoder híbrido, decoder con atención deformable sobre 300 consultas; sin NMS |
-| Parametros totales | no disponible (cinco variantes: N, S, M, L, X; cifras por variante no publicadas en la informacion) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión); entrada de cualquier H x W >= 32, con padding a múltiplo de 32 |
-| Tipos de cuantizacion | fp16 y fp32 en los benchmarks; TensorRT fp16; no se documentan otras cuantizaciones (int8, GGUF) |
-| Idiomas soportados | no disponible (modelo de detección de objetos, sin capacidades lingüísticas) |
-| Licencia | Apache-2.0 (código y pesos) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer de deteccion end-to-end (backbone HGNetV2, encoder hibrido, decodificador con atencion deformable y refinamiento de distribuciones) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de cualquier H x W >= 32, multiple de 32) |
+| Tipos de cuantizacion | no disponible (probado en fp16 segun la model card) |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Licencia | Apache-2.0 (codigo y pesos; las variantes DEIM y RT-DETRv4 con licencia "asumida del codigo") |
+| Formato de pesos | safetensors (variantes dfine-*) y .pth (variantes deim-* y rtdetrv4-*) |
 
 ## Arquitectura y entrenamiento
 
-D-FINE es un transformer de detección end-to-end. El backbone HGNetV2 parte de preentrenamiento en ImageNet-1k (ILSVRC 2012) y alimenta un encoder híbrido que combina atención y convolución para extraer características multiescala. El decoder aplica atención deformable sobre 300 consultas seleccionadas y refina iterativamente las cajas: cada capa modela cada borde como una distribución sobre distancias, lo que constituye la innovación técnica central del trabajo. La salida son logits de clase y cajas normalizadas, sin necesidad de NMS.
+D-FINE es un detector end-to-end construido sobre el paradigma de RT-DETR. El backbone es HGNetV2, preentrenado en ImageNet-1k (ILSVRC 2012), seguido de un encoder hibrido y un decodificador con atencion deformable que opera sobre 300 consultas seleccionadas, eliminando la necesidad de NMS en postprocesado. La innovacion central es el refinamiento fino de distribuciones: cada capa del decodificador no predice directamente las coordenadas de la caja, sino que refina cada borde como una distribucion sobre distancias, lo que mejora la localizacion progresiva a lo largo de las capas.
 
-El entrenamiento se realizó sobre COCO 2017 (split de train, anotaciones de instancia). La model card no detalla el número de tokens, la composición exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables en un detector). Tampoco se documentan técnicas como decodificación especulativa, al no ser un modelo generativo. Las variantes N, S, M, L y X corresponden a distintos tamaños del backbone HGNetV2.
+El entrenamiento se realiza sobre COCO 2017 (split de train con anotaciones de instancia), con los backbones HGNetV2 partiendo de pesos de ImageNet-1k. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables a un detector). El repositorio incluye variantes adicionales de DEIM y RT-DETRv4, que son trabajos relacionados del mismo ecosistema. La libreria fastforks proporciona dos backends: `portable` (implementacion completa del modulo a 640x640 con logits de clase y cajas normalizadas) y `kernels` (kernels optimizados publicados en el repositorio fastforks/kernels).
 
 ## Capacidades
 
-- Detección de objetos end-to-end: devuelve cajas, etiquetas de clase y puntuaciones en una sola pasada, sin NMS.
-- Segmentación de instancias: la model card indica que la salida incluye máscaras de instancia, aunque el pipeline principal es object-detection.
-- Clasificación COCO: 80 clases del dataset COCO 2017.
-- Entrada de resolución variable: cualquier H x W >= 32, con padding a múltiplo de 32; probado hasta 3000x4000.
-- Backends de inferencia: `portable` (PyTorch) y `kernels` (kernels optimizados publicados en `fastforks/kernels`).
-- Compatibilidad con torch.compile y exportación a TensorRT fp16 / ONNX.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- Deteccion de objetos: genera cajas delimitadoras, etiquetas de clase y puntuaciones de confianza para las 80 clases de COCO.
+- Segmentacion de instancias: la model card menciona `instance-segmentation` entre las capacidades y la salida incluye mascaras de instancia.
+- Deteccion end-to-end sin NMS: el decodificador produce directamente las detecciones finales, simplificando el postprocesado.
+- Entrada de imagen unica en RGB con resolucion arbitraria (H x W >= 32, multiple de 32), lo que permite procesar imagenes de alta resolucion sin redimensionado forzado.
+- Inferencia en fp16 con bajo consumo de memoria (0,5-0,6 GiB de pico en las pruebas documentadas).
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling, capacidades de agente ni soporte multilingue, al ser un modelo puramente de vision.
 
 ## Casos de uso
 
-- Vigilancia y videovigilancia en tiempo real: con latencias de 2,72 ms (variante N, backend kernels, 800x1344) permite procesar flujos de vídeo a alta frecuencia sin cuello de botella en postprocesado al no requerir NMS.
-- Detección en imágenes de alta resolución: probado hasta 3000x4000 con picos de 0,5-0,6 GiB en fp16, adecuado para inspección de imágenes satelitales, médicas o de documentos donde los objetos son pequeños.
-- Automatización industrial y control de calidad: la variante X ofrece mayor capacidad de detección para defectos en líneas de producción; la variante N cubre casos donde prima la latencia.
-- Sistemas embebidos y edge computing: la variante N con 88 MiB de memoria pico (portable) y 1,4 ms con TensorRT fp16 cabe en GPUs de gama baja y permite despliegue en dispositivos con recursos limitados.
-- Análisis de imágenes en pipelines de datos: integración en procesos batch para etiquetado automático, moderación de contenido visual o extracción de regiones de interés antes de un OCR.
-- Investigación en detección de objetos: al ser Apache-2.0 y estar verificado contra el código original, sirve como baseline reproducible para comparar nuevas arquitecturas end-to-end sin NMS.
-- Robótica y vehículos autónomos (prototipado): la combinación de baja latencia y salida directa de cajas sin NMS simplifica la integración en bucles de percepción en tiempo real.
+- Vigilancia y videovigilancia: el modelo puede detectar personas y objetos en flujos de video en tiempo real gracias a su diseno end-to-end sin NMS y a su bajo coste de inferencia, adecuado para despliegue en GPUs de consumo.
+- Analisis de imagenes de satelite o dron: al aceptar entradas de hasta 3000x4000 con solo 0,5 GiB de pico en fp16, permite detectar objetos en imagenes de alta resolucion sin dividirlas en mosaicos.
+- Automocion y ADAS: deteccion de peatones, vehiculos y senales de trafico en imagenes de camara, con latencia compatible con sistemas de asistencia a la conduccion.
+- Control de calidad industrial: deteccion de defectos o piezas en lineas de produccion, donde la inferencia rapida y la salida directa de cajas y puntuaciones facilitan la integracion en sistemas de vision artificial.
+- Comercio minorista y analitica de estanterias: deteccion y segmentacion de productos en imagenes de estanterias para gestion de inventario automatizada.
+- Robótica y manipulacion: deteccion de objetos para tareas de agarre y navegacion, aprovechando la salida de cajas y mascaras de instancia.
+- Procesamiento de documentos e imagenes medicas: deteccion de regiones de interes (campos, lesiones, organos) en imagenes de alta resolucion, donde la ventana de entrada flexible evita perdida de detalle.
 
 ## Benchmarks y rendimiento
 
-Detección sobre entrada sintética de 800x1344, RTX 5060 Ti 16 GB (sm_120). Tiempos en ms; memoria pico en MiB (allocated / reserved).
-
-| Modelo | Original fp32 (ms) | Original fp16 (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria portable | Memoria kernels |
-|---|---|---|---|---|---|---|---|
-| dfine-l-coco | 37,1 | 44,9 | 16,2 | 8,70 | 4,3x | 152 / 172 | 179 / 300 |
-| dfine-m-coco | 30,8 | 38,2 | 13,5 | 5,97 | 5,2x | 126 / 142 | 156 / 252 |
-| dfine-n-coco | 24,3 | 29,1 | 10,3 | 2,72 | 8,9x | 88 / 116 | 124 / 202 |
-| dfine-s-coco | 25,7 | 31,9 | 11,1 | 4,04 | 6,4x | 105 / 128 | 138 / 212 |
-| dfine-x-coco | 44,9 | 54,6 | 18,5 | 14,1 | 3,2x | 227 / 258 | 237 / 364 |
-
-Aceleración adicional con torch.compile y TensorRT (variante N, 800x1344):
-
-| Modelo | Portable (ms) | torch.compile (ms) | TensorRT fp16 (ms) | Kernels (ms) | Memoria TensorRT (MiB) |
-|---|---|---|---|---|---|
-| dfine-n-coco | 10,3 | 5,4 | 1,4 | 2,72 | 94 |
-
-Tiempos de carga y primera llamada (segundos):
-
-| Modelo | Carga original | Carga portable | Carga kernels | Primera llamada original | Primera llamada portable | Primera llamada kernels |
-|---|---|---|---|---|---|---|
-| dfine-l-coco | 3,68 | 1,09 | 1,46 | 1,41 | 0,67 | 0,47 |
-| dfine-m-coco | 3,63 | 1,04 | 1,20 | 1,55 | 0,69 | 0,56 |
-| dfine-n-coco | 5,24 | 1,25 | 1,21 | 4,07 | 0,85 | 0,62 |
-| dfine-s-coco | 2,99 | 1,05 | 1,16 | 1,44 | 0,71 | 0,52 |
-| dfine-x-coco | 3,88 | 1,39 | 1,41 | 1,45 | 0,65 | 0,45 |
-
-No se han publicado en la información disponible resultados de benchmarks de precisión (mAP en COCO, AP50, AP75) ni comparaciones numéricas con otros detectores. La model card menciona verificación de paridad con el código original, pero sin cifras.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 88 MiB (variante N, portable, 800x1344) y 258 MiB (variante X, portable) en memoria pico reservada; en entradas de 3000x4000 los picos suben a 0,6-0,7 GiB reservados.
-- GPU recomendadas: cualquier GPU con soporte CUDA y al menos 1-2 GB de VRAM libre; los benchmarks se realizaron en una RTX 5060 Ti de 16 GB (sm_120). Para producción a gran escala se recomiendan A100, H100 o L40S por throughput agregado, aunque no se aportan cifras en esas GPUs.
-- Cabe en GPU de consumo: sí, todas las variantes caben en GPUs de consumo (RTX 3060, 4060, 4090, etc.), incluso en modelos con 8 GB o menos.
-- Opciones de despliegue: librería fastforks (backends `portable` y `kernels`), PyTorch nativo con torch.compile, exportación a ONNX y TensorRT fp16. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: según los benchmarks, la variante N alcanza 2,72 ms por imagen (800x1344, kernels) y 1,4 ms con TensorRT fp16; la variante X, 14,1 ms con kernels. El throughput no se reporta explícitamente, pero a 2,72 ms/imagen equivale a unas 368 imágenes por segundo en la variante N en la GPU de prueba.
+- VRAM estimada: 0,5-0,6 GiB de pico asignado en fp16 para las variantes probadas (N, S, M, L, X) con imagenes de 3000x4000 sobre una RTX 5060 Ti de 16 GB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; probado en RTX 5060 Ti 16 GB. Las variantes N y S son adecuadas para GPUs de gama baja; L y X requieren algo mas de memoria pero siguen siendo ligeras.
+- Cabe en GPU de consumo: si, en todas las variantes probadas (RTX 5060 Ti y superiores; previsiblemente tambien en GTX/RTX de gama media con suficiente VRAM).
+- Opciones de despliegue: libreria fastforks con backends `portable` y `kernels`; los pesos originales son compatibles con el codigo de Peterande/D-FINE (PyTorch).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| D-FINE (N/S/M/L/X) | Detector end-to-end sin NMS | no disponible | H x W >= 32, probado hasta 3000x4000 | Apache-2.0 | Pesos en ustc-community; manifiesto en fastforks |
-| RT-DETR | Detector end-to-end sin NMS | no disponible | resolución variable | Apache-2.0 (según repo original) | Disponible en Hugging Face y GitHub |
-| YOLOv8 / YOLOv11 | Detector con NMS | no disponible | resolución variable | AGPL-3.0 (Ultralytics) | Disponible en Ultralytics |
-| DETR | Detector end-to-end sin NMS | no disponible | resolución fija | Apache-2.0 | Disponible en Facebook Research |
+| D-FINE (este) | no disponible | H x W >= 32, multiple de 32 | no disponible | Apache-2.0 | Pesos en ustc-community (HF) y Google Drive |
+| RT-DETR | no disponible | no disponible | no disponible | Apache-2.0 (codigo) | Repositorio oficial |
+| DEIM | no disponible | no disponible | no disponible | Apache-2.0 (asumida) | Pesos en Google Drive (via este repo) |
+| RT-DETRv4 | no disponible | no disponible | no disponible | Apache-2.0 (asumida) | Pesos en Google Drive (via este repo) |
 
-No se dispone en la información proporcionada de cifras de parámetros, mAP ni latencia de los modelos comparables, por lo que la comparación cuantitativa no está disponible. La ventaja diferencial de D-FINE frente a YOLO es la eliminación de NMS y la licencia Apache-2.0 (frente a AGPL-3.0 de Ultralytics); frente a DETR, la arquitectura en tiempo real con refinamiento distribucional de cajas.
+No se dispone de datos de parametros ni de rendimiento de los modelos comparables en la informacion proporcionada; la comparativa se limita a la disponibilidad y licencia.
 
 ## Limitaciones y advertencias
 
-- El repositorio `fastforks/dfine` no aloja pesos: es solo una model card. La descarga depende de los repositorios de `ustc-community`, lo que introduce una dependencia externa y un paso de verificación SHA-256.
-- No se han publicado cifras de precisión (mAP) en la información disponible; no es posible evaluar la calidad de detección frente a alternativas sin consultar el paper original.
-- Modelo entrenado exclusivamente sobre COCO 2017 (80 clases): el rendimiento en dominios fuera de distribución (imágenes médicas, satelitales, industriales) no está documentado y requerirá fine-tuning.
-- Riesgo de sesgo: el dataset COCO tiene sesgos conocidos de representación geográfica y demográfica; el modelo hereda esos sesgos en las clases y contextos que detecta.
-- No es un modelo generativo: no soporta texto, tool calling, agentes ni razonamiento multi-paso; cualquier caso de uso que requiera esas capacidades necesita un modelo adicional.
-- La licencia Apache-2.0 permite uso comercial, pero la model card advierte que el paquete original es "research-use" y recomienda revisar las cadenas de licencia antes de otros usos.
-- Los benchmarks se realizaron en una única GPU (RTX 5060 Ti, sm_120); el rendimiento en otras arquitecturas (A100, H100) puede diferir y no está medido.
-- La cuantización a int8 no está documentada; solo se validan fp16, fp32 y TensorRT fp16.
-- El backend `kernels` consume más memoria reservada que `portable` en todas las variantes (por ejemplo, 300 MiB frente a 172 MiB en la variante L), lo que puede ser relevante en entornos con VRAM muy ajustada.
+- Este repositorio no contiene pesos: es solo una model card manifiesto; la libreria fastforks descarga los pesos de terceros y verifica su hash SHA-256.
+- La licencia de las variantes DEIM y RT-DETRv4 se describe como "Apache-2.0 (asumida del codigo)", no verificada explicitamente; conviene revisar los ficheros LICENSE-DEIM y LICENSE-RTDETRv4 antes de uso comercial.
+- El modelo esta entrenado unicamente en COCO 2017 (80 clases); no detecta clases fuera de ese conjunto sin reentrenamiento.
+- No se han publicado resultados de benchmarks en la informacion disponible, por lo que no es posible validar su precision frente a alternativas.
+- Al ser un detector de vision, no soporta texto, codigo, razonamiento ni capacidades multilingues.
+- Riesgo de falsos positivos y negativos inherente a la deteccion de objetos; la model card no documenta sesgos especificos ni evaluaciones de robustez.
+- La entrada debe ser una unica imagen RGB; no se documenta soporte para video por lotes ni para mascaras de instancia en todas las variantes.
+- El modelo se distribuye como paquete de investigacion ("research-use package"); verificar las condiciones antes de cualquier otro uso.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/dfine
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original D-FINE: https://github.com/Peterande/D-FINE
-- Pesos dfine-large-coco: https://huggingface.co/ustc-community/dfine-large-coco
-- Pesos dfine-medium-coco: https://huggingface.co/ustc-community/dfine-medium-coco
-- Pesos dfine-nano-coco: https://huggingface.co/ustc-community/dfine-nano-coco
-- Pesos dfine-small-coco: https://huggingface.co/ustc-community/dfine-small-coco
-- Pesos dfine-xlarge-coco: https://huggingface.co/ustc-community/dfine-xlarge-coco
-- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Fichero de configuración card.toml: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/detection/models/dfine/card.toml
+- Repositorio Hugging Face: https://huggingface.co/fastforks/dfine
+- Codigo de la libreria fastforks: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Codigo original de D-FINE: https://github.com/Peterande/D-FINE (commit 956d1709314c)
+- Pesos D-FINE large: https://huggingface.co/ustc-community/dfine-large-coco
+- Pesos D-FINE medium: https://huggingface.co/ustc-community/dfine-medium-coco
+- Pesos D-FINE nano: https://huggingface.co/ustc-community/dfine-nano-coco
+- Pesos D-FINE small: https://huggingface.co/ustc-community/dfine-small-coco
+- Pesos D-FINE xlarge: https://huggingface.co/ustc-community/dfine-xlarge-coco
+- Fichero de hashes card.toml: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/detection/models/dfine/card.toml
+- Licencia del codigo original: https://github.com/Peterande/D-FINE/blob/956d1709314c2c6a4df6f34de232054578a7449f/LICENSE

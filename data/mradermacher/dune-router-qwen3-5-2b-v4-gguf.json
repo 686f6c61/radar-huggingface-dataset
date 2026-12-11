@@ -22,8 +22,6 @@
     "qwen3_5",
     "safetensors",
     "en",
-    "base_model:Dune-Research/Dune-Router-Qwen3.5-2B-v4",
-    "base_model:quantized:Dune-Research/Dune-Router-Qwen3.5-2B-v4",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",

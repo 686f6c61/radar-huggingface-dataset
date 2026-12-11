@@ -2,68 +2,63 @@
 
 ## Resumen
 
-Book Page Cropper es un modelo experimental de vision por computador desarrollado por Aananda-giri que predice las esquinas de las paginas en una fotografia completa de un libro abierto. A diferencia de un modelo de lenguaje, se trata de un modelo de regresion geometrica especializado en el preprocesado de imagenes de documentos: recibe una foto sin recortar y devuelve cuatro pares de coordenadas por cada una de las dos paginas detectadas, junto con una puntuacion de presencia por ranura. Su proposito es automatizar el recorte (cropping) de paginas de libros fotografeados, una tarea previa habitual en pipelines de digitalizacion y OCR.
+Book Page Cropper es un modelo experimental de vision por computador desarrollado por Aananda-giri que detecta las esquinas de las dos paginas de un libro abierto a partir de una fotografia sin recortar. El modelo no genera texto ni responde a instrucciones: su unica funcion es predecir la geometria de recorte (cuatro pares de coordenadas por pagina) y una puntuacion de presencia por ranura, devolviendo todo en un objeto JSON con esquema `pageprep-spread-crop-v1`.
 
-El modelo emplea una arquitectura MobileNetV3 con un cuello FPN (Feature Pyramid Network) y ocho mapas de calor de 96x96 pixeles, lo que lo situa en la categoria de modelos ligeros de deteccion de puntos clave orientados a documentos. El checkpoint publico se entreno con solo 184 fotografias y 700 pasos sobre una Tesla T4, lo que refleja su caracter marcadamente experimental y de prototipo.
+Tecnicamente se trata de una red MobileNetV3 combinada con un Feature Pyramid Network (FPN) que produce ocho mapas de calor de 96x96 pixeles, uno por cada esquina de las dos paginas candidatas. El checkpoint se entreno sobre 906 fotografias con 74 reservadas para validacion, durante 800 pasos en una Tesla T4 con PyTorch 2.11.0+cu130. El repositorio ocupa aproximadamente 0,1 GB e incluye pesos en formato PyTorch (`.pt`) y una version ONNX equivalente para inferencia en CPU sin dependencias de PyTorch.
 
-Es relevante ahora porque aborda un problema practico y poco cubierto por los modelos generalistas: la deteccion de geometria de pagina en fotos de libros reales, con soporte para orientacion EXIF, multiples ranuras de pagina y validacion geometrica basica. No obstante, el propio autor advierte de que es un modelo de recorte experimental que requiere revision humana de cada propuesta.
+Su relevancia es acotada y muy especifica: cubre el paso de preprocesado geometrico en pipelines de digitalizacion de libros, escaneo movil o aplicaciones de captura documental. No es un modelo de lenguaje ni un OCR; es una pieza de vision que propone recortes y que, por diseno, exige revision humana en cada prediccion (`requires_review` siempre es `true`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MobileNetV3 + FPN con ocho mapas de calor de 96x96 |
+| Arquitectura | MobileNetV3 como backbone con Feature Pyramid Network (FPN) y cabecera de mapas de calor (ocho mapas de 96x96) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada de 384x384) |
-| Tipos de cuantizacion | no disponible (pesos en formato PyTorch `.pt`) |
-| Idiomas soportados | no aplica (modelo de vision, sin procesamiento de texto) |
+| Longitud de contexto | no aplica (modelo de vision, entrada fija de 384x384 con padding) |
+| Tipos de cuantizacion | no disponible (se distribuye checkpoint PyTorch y ONNX; no se documentan cuantizaciones) |
+| Idiomas soportados | no aplica (no procesa texto) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`.pt`, archivo `pageprep-spread.pt`) |
+| Formato de pesos | `.pt` (PyTorch) y ONNX (`predict_onnx.py`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un extractor de caracteristicas MobileNetV3 con un cuello FPN que produce ocho mapas de calor de 96x96 pixeles. Sobre esa representacion se predicen las esquinas de las paginas y las puntuaciones de presencia por ranura. El pipeline de inferencia aplica la orientacion EXIF, ajusta la foto completa dentro de un marco de 384x384 con relleno (padding), predice las esquinas y las reproyecta a las coordenadas de la foto original ya transpuesta segun EXIF. El checkpoint supervisa la geometria del recorte y la presencia de pagina, e ignora cabezas heredadas no entrenadas presentes en el archivo.
+El modelo emplea un backbone MobileNetV3 (disenado para eficiencia en dispositivos con recursos limitados) acoplado a un FPN que agrega caracteristicas multiescala. La cabeza de prediccion genera ocho mapas de calor de 96x96 pixeles, correspondientes a las cuatro esquinas de cada una de las dos ranuras de pagina. El runner redimensiona la foto original a un marco de 384x384 con padding, aplica la orientacion EXIF antes de la inferencia y vuelve a proyectar las coordenadas al espacio de pixeles de la foto original.
 
-El entrenamiento uso 184 fotografias con 53 reservadas para el split propio del autor, durante 700 pasos, con PyTorch 2.11.0+cu130 sobre una GPU Tesla T4. Las etiquetas proceden de correcciones humanas de recorte guardadas. Las anotaciones de paginas desconocidas se enmascararon en lugar de tratarse como paginas ausentes, y los splits se agruparon a nivel de libro para evitar fugas entre alias de directorio del mismo libro. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, algo esperable en un modelo de vision de este tipo.
+El entrenamiento se realizo sobre 906 fotografias de libros, con 74 reservadas para el split de validacion propio del autor, durante 800 pasos en una GPU Tesla T4 usando PyTorch 2.11.0+cu130. El checkpoint supervisa unicamente geometria de recorte y presencia de pagina; no se entreno para predecir rotacion de texto, desenfoque, estado en blanco, necesidad de repetir la captura ni paginas duplicadas. El autor indica que las anotaciones de libros no contienen objetivos confirmados de pagina ausente, por lo que la cabeza de presencia no es un detector validado para fotos de una sola pagina o paginas faltantes. Existe un `initial_checkpoint_sha256` en `model-info.json` que identifica los pesos padre del ultimo stage de entrenamiento (warm start).
 
 ## Capacidades
 
-- Prediccion de esquinas de pagina: devuelve cuatro pares `[x, y]` por ranura, en orden horario desde el punto de minimo x+y.
-- Deteccion de dos ranuras de pagina por foto, ordenadas de izquierda a derecha o de arriba a abajo segun el eje dominante del pliego.
-- Puntuacion de presencia por ranura (`presence`), sin calibrar, con umbral sugerido de 0.5 para identificar ranuras candidatas.
-- Validacion geometrica (`valid`) que comprueba convexidad, limites y area del poligono propuesto.
-- Normalizacion de orientacion EXIF y reproyeccion de coordenadas al espacio de pixeles de la foto original.
-- Inferencia autonoma mediante `predict.py`, sin dependencia de aplicacion de libro, base de datos, servicio OCR ni API remota.
-- Soporte de ejecucion en CPU y en GPU CUDA.
+- Deteccion de esquinas de pagina: predice cuatro pares `[x, y]` por cada una de las dos ranuras de pagina de un libro abierto.
+- Puntuacion de presencia por ranura: valor bruto entre 0 y 1, no calibrado, que indica si la ranura contiene una pagina candidata (umbral sugerido `>= 0.5`).
+- Validacion geometrica: el campo `valid` comprueba convexidad, que las esquinas esten dentro del marco y que el area firmada supere el 2 % del area de la foto. No certifica que el recorte sea correcto.
+- Manejo de orientacion EXIF: el runner aplica la transposicion EXIF antes de la inferencia y devuelve coordenadas en el espacio de la foto ya transpuesta.
+- Orden geometrico determinista: esquinas en sentido horario empezando por el vertice con menor `x + y`; ranuras ordenadas de izquierda a derecha o de arriba abajo segun el eje dominante del pliego.
+- Inferencia en CPU sin PyTorch: la version ONNX (`predict_onnx.py`) devuelve el mismo esquema JSON y no requiere torch, torchvision, la app de libros ni una API remota.
+- Salida JSON estructurada: un unico objeto por imagen con esquema versionado, tamano de imagen, espacio de coordenadas, ranuras, `requires_review` y `review_reasons`.
+- No soporta: tool calling, agentes, razonamiento multi-paso, generacion de texto, OCR, vision general, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Digitalizacion de libros: el modelo recorta automaticamente las paginas de fotos de libros abiertos antes de pasarlas a un pipeline de OCR, reduciendo el trabajo manual de recorte previo.
-- Preprocesado en aplicaciones de escaneo movil: integrado como paso previo en una app que captura fotos de libros, el modelo propone las esquinas de cada pagina para que el usuario las confirme o corrija.
-- Generacion de datasets de documentos: permite procesar lotes de fotografias y generar recortes candidatos de pagina que luego se revisan y etiquetan, acelerando la creacion de corpus de imagenes de documentos.
-- Automatizacion de archivo y bibliotecas digitales: para fondos con fotografias de libros, el modelo puede proponer recortes en lote y marcar los casos dudosos (`requires_review`) para revision humana.
-- Control de calidad geometrica: la validacion de convexidad, limites y area permite descartar propuestas degeneradas antes de enviarlas a etapas posteriores del pipeline.
-- Prototipado e investigacion en vision de documentos: al ser un modelo ligero (MobileNetV3 + FPN) y ejecutable en CPU o GPU consumer, sirve como base para experimentar con deteccion de esquinas y segmentacion de paginas.
-- Integracion en herramientas de escritorio: el script `predict.py` funciona de forma autonoma con una sola imagen, lo que facilita su inclusion en utilidades locales de recorte sin infraestructura de servidor.
+- Digitalizacion de libros con movil: el modelo propone el recorte de las dos paginas de una foto de libro abierto; una app de captura puede mostrar la propuesta al usuario y pedir confirmacion antes de aplicar la transformacion de perspectiva.
+- Preprocesado en pipelines de OCR: las coordenadas de esquina permiten enderezar y recortar cada pagina antes de pasarla a un motor OCR, reduciendo el area de imagen procesada y eliminando fondo irrelevante.
+- Revision asistida en escaneo masivo: el campo `requires_review` y `review_reasons` permiten encolar automaticamente las propuestas dudosas (`no-page-detected`, `invalid-corners-slot-0/1`) para inspeccion humana, mientras las validas siguen el flujo automatico.
+- Herramienta de escritorio sin GPU: gracias al runner ONNX, un equipo sin CUDA puede generar predicciones JSON en local sin instalar PyTorch ni depender de servicios remotos.
+- Etiquetado y control de calidad de datasets documentales: las predicciones de esquinas sirven como propuesta inicial para anotadores humanos que corrigen la geometria, acelerando la creacion de datasets de recorte de pagina.
+- Integracion en backend de captura documental: el JSON con esquema versionado (`pageprep-spread-crop-v1`) se puede consumir directamente por un servicio que aplique la deformacion de perspectiva y valide el resultado antes de almacenar la imagen.
+- Filtro previo en fotografias de una o dos paginas: la puntuacion de presencia por ranura permite distinguir heuristicamente entre un pliego completo y una sola pagina, siempre con la advertencia de que esa cabeza no esta validada para ausencia de pagina.
 
 ## Benchmarks y rendimiento
 
-| Protocolo | Fotos | Paginas anotadas | IoU de poligono medio | IoU de poligono mediano |
-|---|---:|---:|---:|---:|
-| photo-holdout | 53 | 96 | 0.9465 | 0.9520 |
-| holdout-book-e316dfe5f9c2 | 208 | 395 | 0.7764 | 0.8274 |
-| holdout-book-f747c1969009 | 29 | 42 | 0.7561 | 0.8824 |
-
-Cada protocolo usa su propio checkpoint entrenado por separado. El checkpoint raiz usa el photo-holdout salvo que `model-info.json` indique lo contrario. Los numeros de holdout por libro evaluan la transferencia mediante modelos separados que excluyeron el libro indicado, y no son puntuaciones de libros no vistos para un checkpoint entrenado con ambos libros. El autor advierte de que los datos reales contienen solo dos libros fisicos y que estas comparaciones son benchmarks de desarrollo, no un conjunto de test final intacto. El solapamiento de poligonos no mide la legibilidad del texto ni demuestra que no se haya perdido contenido.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un fichero `onnx-validation.json` con comprobaciones de paridad entre los runners PyTorch y ONNX y con tiempos de ejecucion en CPU en caliente, pero no se proporcionan las cifras en la informacion disponible. Los tiempos citados cubren solo la ejecucion del modelo en caliente y no miden latencia en telefono.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; por la arquitectura (MobileNetV3 + FPN, entrada de 384x384) es un modelo muy ligero, apto para GPUs de gama baja y CPU.
-- GPU recomendadas: el autor entreno en una Tesla T4; cualquier GPU CUDA moderna (T4, RTX 3060 en adelante) es suficiente. Se desconoce el consumo exacto.
-- GPU consumer: si, cabe con holgura en cualquier GPU consumer con soporte CUDA; tambien puede ejecutarse en CPU (`python predict.py --image ...`).
-- Opciones de despliegue: ejecucion directa con `predict.py` (PyTorch), con `--device cuda` para GPU y `--checkpoint PATH` para seleccionar otro checkpoint compatible. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles; el autor no reclama latencia en telefono ni rendimiento de produccion.
+- VRAM estimada para inferencia: no disponible. Con backbone MobileNetV3 y entrada de 384x384, la huella deberia ser reducida, pero no se publican cifras.
+- GPU recomendadas: el autor entreno en una Tesla T4; para inferencia basta una GPU CUDA compatible con PyTorch. No se documentan requisitos minimos.
+- GPU de consumo: no se confirma explicitamente, pero el tamano del modelo (repo de 0,1 GB, backbone MobileNetV3) sugiere que cabe en GPU de consumo; no hay datos publicados que lo verifiquen.
+- Despliegue: `predict.py` con PyTorch (CPU o CUDA via `--device cuda`) y `predict_onnx.py` con ONNX Runtime en CPU. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles. `onnx-validation.json` contiene mediciones de ejecucion en caliente en CPU, pero las cifras no se incluyen en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
@@ -71,16 +66,19 @@ No disponible. La informacion proporcionada no incluye modelos comparables de de
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el autor indica explicitamente que es un modelo de recorte experimental y que debe revisarse cada propuesta (`requires_review` permanece siempre verdadero).
-- La puntuacion `presence` no esta calibrada y no mide la precision de las esquinas; el campo `valid` comprueba convexidad, limites y area, pero no certifica un recorte correcto.
-- No predice rotacion de texto, desenfoque, estado en blanco, necesidad de repetir la foto ni paginas duplicadas.
-- Datos de entrenamiento muy limitados: solo 184 fotos y 700 pasos, con dos libros fisicos en los datos reales; los benchmarks son de desarrollo, no un test final intacto.
-- Riesgo de generalizacion limitado a libros y condiciones de captura distintos de los del entrenamiento; las puntuaciones de holdout por libro (IoU medio 0.75-0.78) sugieren degradacion en transferencia.
-- El solapamiento de poligonos no garantiza texto legible ni ausencia de perdida de contenido.
+- Modelo experimental: `requires_review` es siempre `true` y `review_reasons` incluye siempre `experimental-crop-only-model`. Toda propuesta debe revisarse.
+- La puntuacion `presence` es un valor bruto no calibrado; no mide la precision de las esquinas y no debe usarse para eliminar paginas.
+- La cabeza de presencia no esta validada para fotos de una sola pagina ni para paginas ausentes, porque las anotaciones de entrenamiento no contenian objetivos confirmados de ausencia.
+- `valid: true` solo garantiza convexidad, esquinas dentro del marco y area superior al 2 %; puede ser cierto aunque el modelo haya seleccionado la region equivocada.
+- No predice rotacion de texto, desenfoque, estado en blanco, necesidad de repetir la captura ni paginas duplicadas.
+- La salida contiene solo propuestas de recorte: no genera ficheros de imagen recortados, texto extraido ni decisiones de calidad.
+- El orden de esquinas y ranuras sigue la geometria de la foto y no establece el orden de lectura del texto.
+- Entrenamiento limitado: 906 fotos y 800 pasos; no se documenta la composicion del dataset ni sesgos demograficos o de dominio (tipos de libro, iluminacion, angulos).
 - Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
-- No se incluyen fotos de origen en el repositorio del modelo; el checkpoint raiz usa el photo-holdout salvo indicacion contraria en `model-info.json`.
-- Algunas selecciones humanas guardadas han cambiado respecto a la exportacion congelada historica; deben mantenerse distintas las anotaciones congeladas y las activas actuales.
+- Riesgo de alucinacion geometrica: el modelo puede proponer poligonos con `valid: true` sobre regiones incorrectas; no se debe deformar una propuesta con geometria invalida.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Aananda-giri/book-page-cropper
+- Ficheros de inferencia incluidos en el repo: `predict.py`, `predict_onnx.py`, `requirements.txt`, `requirements-onnx.txt`, `model-info.json`, `onnx-validation.json`
+- Paper, blog, repositorio de codigo independiente o demo: no disponible en la informacion proporcionada.

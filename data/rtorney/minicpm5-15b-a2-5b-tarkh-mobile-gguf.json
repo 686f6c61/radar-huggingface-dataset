@@ -5,7 +5,7 @@
   "author": "RTorney",
   "url": "https://huggingface.co/RTorney/MiniCPM5-15B-A2.5B-Tarkh-Mobile-GGUF",
   "created_at": "2026-12-07T10:48:30.000Z",
-  "updated_at": "2026-12-10T05:21:12.000Z",
+  "updated_at": "2026-12-10T08:55:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 2822,
+  "downloads_30d": 4222,
   "trending_score": 0,
   "parameters": 15002556640,
   "parameters_human": "15.00B",

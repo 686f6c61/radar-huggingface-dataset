@@ -2,103 +2,103 @@
 
 ## Resumen
 
-NB-Whisper Large MLX fp16 es una conversión al formato MLX (Apple Silicon) del modelo NbAiLab/nb-whisper-large, un sistema de reconocimiento automático del habla (ASR) especializado en noruego. El modelo original lo desarrolla la Biblioteca Nacional de Noruega (National Library of Norway) dentro del proyecto NoSTram, y esta conversión la publica el organismo Riksrevisjonen (Auditoría General de Noruega), que no está afiliado al equipo original. El objetivo de la conversión es permitir una inferencia más rápida en hardware Apple Silicon sin alterar los pesos entrenados.
+NB-Whisper Large MLX (float16) es una conversión de formato del modelo `NbAiLab/nb-whisper-large` realizada por Riksrevisjonen (la Oficina del Auditor General de Noruega) para su ejecución eficiente en hardware Apple Silicon mediante el framework MLX. El modelo original es un Whisper large-v3 afinado por la Biblioteca Nacional de Noruega sobre aproximadamente 66.000 horas de audio en noruego, lo que reduce la tasa de error de palabras (WER) en bokmål del 10,4% de whisper-large al 6,6%.
 
-Se trata de un transformer encoder-decoder de tipo Whisper con 1,55 mil millones de parámetros, derivado de openai/whisper-large-v3 y afinado sobre aproximadamente 66.000 horas de habla noruega. Mantiene la arquitectura original intacta: `d_model` de 1280, 32 capas de encoder y 32 de decoder, 20 cabezas de atención, FFN de 5120, 128 bins mel, ventana de audio de 30 segundos y vocabulario multilingüe de 51.866 tokens.
+La relevancia de esta ficha concreta reside en su formato: no aporta pesos nuevos ni cambios en el entrenamiento, sino una conversión a float16 compatible con las librerías `mlx-whisper` y `mlx-beamwhisper`, que permiten inferencia local en Macs con chip M-series sin depender de CUDA ni de servicios en la nube. Es, por tanto, una opción práctica para transcripción de audio noruego en entornos de desarrollo sobre macOS.
 
-Su relevancia actual radica en que ofrece una alternativa de despliegue local en Mac para transcripción de alta calidad en noruego (bokmål y nynorsk), con una tasa de error de palabra reportada de 6,6 en bokmål frente al 10,4 de whisper-large. Al ser una conversión de formato, no introduce cambios en el comportamiento del modelo base.
+Arquitectónicamente hereda intacto el encoder-decoder de Whisper large-v3: 1.550 millones de parámetros, `d_model` de 1280, 32 capas de encoder y 32 de decoder, 20 cabezas de atención, ventana de audio de 30 segundos y vocabulario multilingüe de 51.866 tokens. Soporta bokmål, nynorsk y inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (transformer encoder-decoder) |
-| Parámetros totales | 1,55 mil millones |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 30 s de audio; 448 tokens de texto |
-| Tipos de cuantización | fp16 (este repositorio); el formato MLX admite otras cuantizaciones, no disponibles en este repo |
-| Idiomas soportados | noruego (no), bokmål (nb), nynorsk (nn), inglés (en) |
+| Arquitectura | Whisper encoder-decoder (transformer) |
+| Parametros totales | 1.550 millones (1.55B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 30 s de audio de entrada; 448 tokens de texto de salida |
+| Tipos de cuantizacion | float16 (esta version); el modelo base admite otras conversiones no incluidas aqui |
+| Idiomas soportados | noruego bokmål (no/nb), noruego nynorsk (nn), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (fp16); no incluye safetensors ni GGUF |
-| Tamaño del repositorio | 6,2 GB |
-| Biblioteca | mlx |
-| Modelo base | NbAiLab/nb-whisper-large |
-| Pipeline | automatic-speech-recognition |
+| Formato de pesos | MLX (float16), libreria `mlx` |
+| Tamano del repo | 6,2 GB |
+| Dimension del modelo | d_model 1280, 32 + 32 capas, 20 cabezas, FFN 5120, 128 bins mel |
+| Vocabulario | 51.866 tokens |
+| Modelo base | NbAiLab/nb-whisper-large (a su vez fine-tune de openai/whisper-large-v3) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper large-v3 sin modificaciones: un encoder que procesa ventanas de 30 segundos de audio convertidas a 128 bins mel, y un decoder autorregresivo con contexto de texto de 448 tokens y vocabulario de 51.866 tokens. El modelo base se afinó desde openai/whisper-large-v3 sobre unas 66.000 horas de habla noruega procedente de NST, discursos del Stortinget, subtítulos de NRK y audiolibros de NLN, según la model card.
+Esta publicacion no entrena ni modifica el modelo: es una conversion de pesos del checkpoint `NbAiLab/nb-whisper-large` al formato MLX en precision float16, realizada con la herramienta `mlx-beamwhisper`, cuyo conversor deriva de los ejemplos oficiales de Apple en `mlx-examples`. La arquitectura es la de Whisper large-v3 sin alteraciones: encoder-decoder transformer con atencion multi-cabeza, 128 bins mel de entrada y contexto de audio fijo de 30 segundos.
 
-Esta publicación concreta no entrena ni modifica pesos: es únicamente una conversión de formato a MLX en precisión fp16, realizada con la herramienta mlx-beamwhisper, cuyo conversor deriva de mlx-examples de Apple. El pipeline de entrenamiento original (datos, ajuste fino y evaluación) corresponde al proyecto NbAiLab/nb-whisper y se documenta en arXiv:2402.01917. La conversión permite decodificación greedy con `mlx-whisper` y búsqueda por haces (beam search) con `mlx-beamwhisper`, opción que según la model card mejora la precisión en noruego, especialmente en audio largo, a costa de mayor tiempo de procesamiento.
+El entrenamiento original, documentado en arXiv:2402.01917, parte de `openai/whisper-large-v3` y lo afina sobre unas 66.000 horas de habla noruega procedente de los corpus NST, grabaciones del Stortinget (parlamento noruego), subtitulos de NRK y audiolibros de NLN. No se detalla en la informacion disponible si hubo etapas de RLHF o DPO; se trata de un fine-tune supervisado de ASR evaluado con WER y CER. La innovacion practica de esta version es exclusivamente de despliegue: permite decodificacion greedy con `mlx-whisper` o decodificacion por haz (beam search, `beam_size=3`) con `mlx-beamwhisper`, esta ultima con mayor precision en noruego a costa de mas tiempo de proceso.
 
 ## Capacidades
 
-- Transcripción de voz a texto (ASR) en noruego bokmål, nynorsk e inglés.
-- Detección automática de idioma si no se especifica el parámetro `language`.
-- Procesamiento de audio en ventanas de 30 segundos con contexto de texto de 448 tokens.
-- Decodificación greedy mediante `mlx-whisper` y decodificación con beam search mediante `mlx-beamwhisper`.
-- Ejecución local en Apple Silicon gracias al backend MLX.
-- Interfaz de línea de comandos y API de Python.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
-- No tiene capacidades de visión, audio generativo ni modo de razonamiento extendido.
+- Transcripcion de voz a texto (ASR) en noruego bokmål, noruego nynorsk e ingles.
+- Deteccion automatica de idioma cuando no se especifica el parametro `language`.
+- Manejo de audio en segmentos de 30 segundos con contexto de texto de 448 tokens.
+- Decodificacion greedy (mlx-whisper) o beam search (mlx-beamwhisper) para mejorar precision en audio largo.
+- Ejecucion local en Apple Silicon mediante MLX, sin GPU NVIDIA.
+- Interfaz de linea de comandos y API Python.
+- No soporta tool calling, agentes, vision ni audio mas alla de la transcripcion; es un modelo puramente ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones y actas administrativas en noruego: el modelo procesa audio de hasta 30 segundos por ventana y mantiene buena calidad en bokmål, adecuado para digitalizar documentación interna de organismos públicos.
-- Subtitulado de contenido audiovisual noruego: con beam search activado se reduce el error en audio largo, útil para generar subtítulos de vídeos de NRK u otras fuentes.
-- Accesibilidad y dictado local en Mac: al ejecutarse con MLX en Apple Silicon, permite dictado por voz sin enviar audio a la nube, relevante para entornos con requisitos de privacidad.
-- Investigación lingüística en nynorsk: el soporte explícito de nynorsk permite crear corpus transcritos de esta variante, menos cubierta por modelos ASR generalistas.
-- Archivado y búsqueda de fondos sonoros: transcripción por lotes de archivos de audio históricos para indexación y búsqueda textual posterior.
-- Prototipado rápido en equipos con portátiles Apple: la conversión MLX evita depender de GPU NVIDIA, lo que facilita pruebas de concepto de ASR noruego en estaciones de trabajo locales.
-- Evaluación comparativa de ASR: sirve como referencia para medir la calidad de otros sistemas en noruego usando WER y CER sobre los mismos conjuntos de datos.
+- Transcripcion de actas parlamentarias o reuniones institucionales: el afinado sobre el corpus del Stortinget lo hace especialmente adecuado para discurso formal noruego y sesiones largas divididas en segmentos de 30 s.
+- Subtitulado de contenido audiovisual noruego: partiendo de subtitulos de NRK en el entrenamiento, encaja en pipelines de generacion de subtitulos para bokmål y nynorsk.
+- Prototipado local en macOS: desarrolladores que trabajan en Mac pueden transcribir audio sin infraestructura CUDA usando `mlx-whisper`, reduciendo coste y dependencia de la nube.
+- Investigacion en linguistica noruega: permite procesar corpus de audio a escala en una maquina de sobremesa para analisis lexico o fonetico.
+- Accesibilidad: generacion de transcripciones para personas con discapacidad auditiva en entornos noruegos, con la ventaja de ejecucion offline.
+- Verificacion y auditoria de audio: al ser una conversion hecha por una institucion auditora, sirve como ejemplo reproducible de despliegue de ASR en entornos con requisitos de soberania de datos.
+- Transcripcion bilingue noruego-ingles en contextos academicos o corporativos donde se mezclan ambos idiomas.
 
 ## Benchmarks y rendimiento
 
-La model card reporta únicamente la tasa de error de palabra (WER) en bokmål para el modelo base, sin tabla completa de benchmarks en esta conversión.
+Los unicos datos publicados en la informacion disponible corresponden al modelo base, no a esta conversion MLX (que deberia mantener cifras equivalentes en float16, aunque no se han medido formalmente aqui).
 
-| Métrica | nb-whisper-large | whisper-large (referencia) |
+| Metrica | nb-whisper-large | whisper-large (referencia) |
 |---|---|---|
 | WER bokmål | 6,6 | 10,4 |
+| WER nynorsk | no disponible | no disponible |
+| CER | no disponible (metrica declarada, sin valor) | no disponible |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo ASR y no de un modelo de lenguaje general.
+No se han publicado resultados de benchmarks especificos de la version MLX float16 en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/ memoria unificada estimada: el repositorio pesa 6,2 GB en fp16, por lo que se necesita al menos ese espacio de memoria unificada para cargar los pesos.
-- Hardware objetivo: Apple Silicon (M1, M2, M3 y posteriores) con memoria unificada suficiente; no está pensado para GPU NVIDIA.
-- En Mac con 16 GB de memoria unificada debería caber con margen; en equipos de 8 GB el margen es ajustado.
-- Opciones de despliegue: `mlx-whisper` (decodificación greedy) y `mlx-beamwhisper` (beam search), ambas con API de Python y CLI.
-- No es compatible con vLLM, llama.cpp, Ollama ni TGI, al ser un formato MLX específico para ASR.
-- Latencia y throughput: no disponibles en la información proporcionada; el beam search incrementa el tiempo de procesamiento respecto a la decodificación greedy.
+- VRAM/unified memory estimada: el repo ocupa 6,2 GB en float16; se recomienda al menos 8 GB de memoria unificada libre para inferencia comoda.
+- Hardware objetivo: Apple Silicon (chips M1, M2, M3, M4 y variantes Pro/Max/Ultra). No esta pensado para GPU NVIDIA ni CUDA.
+- Cabe en Macs consumer con 16 GB de memoria unificada o superior; en equipos de 8 GB puede ser ajustado.
+- Despliegue mediante `mlx-whisper` (greedy) o `mlx-beamwhisper` (beam search), ambas con CLI y API Python.
+- No es compatible con vLLM, llama.cpp, Ollama ni TGI, que no soportan el formato MLX de Whisper.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el beam search incrementa el tiempo de proceso frente a la decodificacion greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto audio | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Riksrevisjonen/nb-whisper-large-mlx-fp16 | 1,55 B | 30 s | no, nb, nn, en | Apache 2.0 | MLX fp16 |
-| NbAiLab/nb-whisper-large | 1,55 B | 30 s | no, nb, nn, en | Apache 2.0 | safetensors (transformers) |
-| openai/whisper-large-v3 | 1,55 B | 30 s | multilingüe (99 idiomas) | Apache 2.0 | safetensors, GGUF, etc. |
+| Riksrevisjonen/nb-whisper-large-mlx-fp16 | 1.55B | 30 s | no, nb, nn, en | Apache 2.0 | MLX fp16 |
+| NbAiLab/nb-whisper-large | 1.55B | 30 s | no, nb, nn, en | Apache 2.0 | safetensors (PyTorch) |
+| openai/whisper-large-v3 | 1.55B | 30 s | multilingue (99 idiomas) | Apache 2.0 | safetensors (PyTorch) |
 
-La diferencia principal frente a NbAiLab/nb-whisper-large es el formato: este último usa pesos en safetensors para transformers, mientras que la conversión MLX está optimizada para Apple Silicon. Frente a whisper-large-v3, el modelo noruego ofrece mejor WER en bokmål (6,6 frente a 10,4) pero menor cobertura de idiomas.
+La diferencia frente al modelo base es unicamente el formato y el runtime (MLX vs PyTorch); frente a whisper-large-v3, el afinado noruego mejora el WER en bokmål de 10,4 a 6,6 a costa de un soporte multilingue mucho mas reducido. No se dispone de datos para comparar con otros modelos ASR noruegos como NB-Whisper medium o variantes de wav2vec en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los modelos Whisper pueden alucinar o perder fragmentos de la transcripción, según advierte la propia model card.
-- Los sesgos del modelo base se heredan sin cambios; el despliegue requiere evaluación de riesgos y cumplimiento de la normativa de IA aplicable.
-- Cobertura lingüística limitada a noruego (bokmål y nynorsk) e inglés; no es un modelo multilingüe general.
-- Ventana de audio fija de 30 segundos; audios más largos requieren segmentación.
-- Solo funciona en el ecosistema MLX (Apple Silicon); no es portable a otras plataformas sin reconversión.
-- Es una conversión de formato no oficial respecto al equipo original: el autor de la conversión no está afiliado a NB AI-Lab.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, los derechos del modelo original pertenecen a la Biblioteca Nacional de Noruega.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción.
+- Los modelos Whisper pueden alucinar o perder fragmentos de la transcripcion, especialmente en audio ruidoso o silencios largos.
+- Hereda los sesgos del modelo base y de los corpus de entrenamiento (NST, Stortinget, NRK, NLN), lo que puede infrarepresentar variedades dialectales o habla informal.
+- Cobertura linguistica limitada a bokmål, nynorsk e ingles; no es un modelo multilingue general pese a derivar de whisper-large-v3.
+- Contexto de audio fijo de 30 segundos: audios mas largos requieren segmentacion, con riesgo de cortes en fronteras.
+- Licencia Apache 2.0 permite uso comercial, pero el despliegue debe cumplir la normativa de IA aplicable; los autores delegan la evaluacion de riesgos en el desplegante.
+- Esta conversion no esta afiliada a NB AI-Lab; para produccion conviene validar la equivalencia numerica frente al checkpoint original en PyTorch.
+- Solo funciona en ecosistema MLX/Apple Silicon; no hay soporte para CUDA, ROCm ni CPU generica en este formato.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Riksrevisjonen/nb-whisper-large-mlx-fp16
+- Modelo en Hugging Face: https://huggingface.co/Riksrevisjonen/nb-whisper-large-mlx-fp16
 - Modelo base: https://huggingface.co/NbAiLab/nb-whisper-large
 - Modelo original de OpenAI: https://huggingface.co/openai/whisper-large-v3
 - Paper: https://arxiv.org/abs/2402.01917
-- Repositorio del proyecto NbAiLab: https://github.com/NbAiLab/nb-whisper
-- Herramienta de conversión mlx-beamwhisper: https://github.com/benediktgoodman/mlx-beamwhisper
-- mlx-examples de Apple: https://github.com/ml-explore/mlx-examples
+- Repositorio NB-Whisper: https://github.com/NbAiLab/nb-whisper
+- Herramienta de conversion mlx-beamwhisper: https://github.com/benediktgoodman/mlx-beamwhisper
+- Ejemplos MLX de Apple: https://github.com/ml-explore/mlx-examples
 - Licencia del modelo base: https://huggingface.co/NbAiLab/nb-whisper-large/blob/main/LICENSE

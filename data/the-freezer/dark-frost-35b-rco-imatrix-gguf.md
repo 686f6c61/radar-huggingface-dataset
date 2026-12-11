@@ -2,93 +2,95 @@
 
 ## Resumen
 
-Dark-Frost-35B-RCO-Imatrix-GGUF es una colección de cuantizaciones GGUF de precisión mixta del checkpoint experimental Dark-Frost-35B, publicado por Blackfrost AI y cuantizado por el usuario The-freezer. El modelo base es un MoE de 35B parámetros totales con 3B activos, derivado de Qwen/Qwen4-35B-A3B y afinado (PLE-tuned) para investigación en seguridad autorizada, OSINT y flujos forenses, con menor fricción de rechazo que el checkpoint original. Esta ficha cubre específicamente los archivos GGUF del repositorio de cuantización, no el modelo BF16 maestro.
+Dark-Frost-35B RCO-Imatrix GGUF es un conjunto de cuantizaciones de precisión mixta publicadas por el usuario The-freezer sobre el checkpoint experimental Blackfrost-AI/Dark-Frost-35B, un modelo de arquitectura MoE (mezcla de expertos) construido a partir de Qwen/Qwen4-35B-A3B. El modelo base está afinado para investigación de seguridad autorizada, OSINT y flujos forenses, con un sesgo declarado hacia menor fricción de rechazo en contextos legítimos. Esta ficha describe la versión cuantizada en formato GGUF, pensada para su ejecución en llama.cpp.
 
-El interés de esta publicación reside en su enfoque de cuantización: reproduce el mapa de precisión por tensor (911 asignaciones) publicado por ISTA-DASLab mediante optimización Riemannian Constrained Optimization (RCO, arXiv:2605.00649), pero aplicando después cuantización escalar con `llama-imatrix` específico del modelo, ya que el refinador GSQ de ISTA-DASLab no está disponible públicamente. Se ofrecen cuatro niveles entre 2,75 y 3,50 bpw, pensados para GPUs de consumo de 12-24 GB y Apple Silicon, preservando la arquitectura MoE completa, el contexto nativo de 1M tokens, el proyector de visión multimodal y la cabeza de Multi-Token Prediction actualizada el 7 de diciembre de 2026.
+El interés de esta publicación reside en el método de cuantización: reproduce el mapa de precisión por tensor de 911 tensores publicado por ISTA-DASLab mediante optimización restringida de Riemann (RCO), y aplica después una cuantización escalar guiada por una matriz de importancia (imatrix) específica del modelo, calculada sobre 515 fragmentos. El resultado son cuatro niveles entre 2,75 y 3,50 bits por peso, con una huella en GPU de entre 11,87 y 15,10 GB, lo que permite ejecutar un modelo de 35B totales y 3B activos en GPUs de consumo de 16 a 24 GB.
 
-En el momento de redactar esta ficha, el repositorio está en construcción: los shards GGUF, las métricas de perplejidad WikiText-2 y los archivos SHA256SUMS aún no se han subido, y el tamaño del repositorio figura como 0.0 GB. Por tanto, los datos de rendimiento y los pesos finales deben considerarse pendientes de verificación.
+La relevancia actual es doble: por un lado, demuestra que las técnicas de asignación no uniforme de bits por sensibilidad pueden llevar modelos MoE grandes a hardware asequible sin colapso en 2 bits; por otro, conserva el contexto nativo de 1M tokens, el proyector de visión multimodal y la cabeza de predicción multi-token (MTP) actualizada el 7 de diciembre de 2026, lo que la convierte en una opción poco habitual para despliegue local de un modelo multimodal de contexto largo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (Qwen4-35B-A3B) con MTP (Multi-Token Prediction) y proyector de visión |
-| Parametros totales | 35B (modelo base); tabla n-gram de 20,5B almacenada aparte en `ngram/` |
-| Parametros activos | 3B (MoE) |
-| Longitud de contexto | 1M tokens nativos |
-| Tipos de cuantizacion | IQ2_S (2,75 bpw), Q2_K_XL (3,00 bpw), IQ3_XXS (3,25 bpw), IQ3_S (3,50 bpw); mezcla de precisión por tensor (Q8_0, BF16, Q5_K, Q6_K en tensores sensibles) |
+| Arquitectura | Transformer MoE (qwen4_moe) con atención densa, expertos compartidos, hyper-connections, proyector de visión y cabeza MTP |
+| Parametros totales | 20.480.458.752 según safetensors del repo; la model card declara 35B totales (discrepancia no resuelta) |
+| Parametros activos | 3B (según la model card, arquitectura 35B-A3B) |
+| Longitud de contexto | 1M tokens nativo |
+| Tipos de cuantizacion | IQ2_S, y niveles intermedios hasta 3,4983 bpw; mapa RCO de 911 tensores con Q8_0 en atención densa, expertos compartidos y hyper-connections, BF16 en token_embd, Q5_K/Q6_K en output, Q4_K/BF16/F32 en blk.40 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), layout nativo Qwen4 en 2 shards; `mmproj-BF16` para visión; tabla n-gram en BF16 o Q8_0 |
-| Pipeline | image-text-to-text |
-| Modelo base | Blackfrost-AI/Dark-Frost-35B (BF16 maestro) |
-| Fecha de creación del repo | 2026-12-08 |
+| Formato de pesos | GGUF (llama.cpp), con mmproj BF16 separado para visión y tabla n-gram en directorio ngram/ |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Dark-Frost-35B es un transformer con mezcla de expertos (MoE) construido sobre Qwen/Qwen4-35B-A3B: 35B parámetros totales con 3B activos por token, lo que permite un coste de inferencia comparable a un modelo denso de 3B pese a la capacidad total. Incorpora un proyector de visión (`mmproj-BF16`) que lo habilita para tareas image-text-to-text, y una cabeza de Multi-Token Prediction (`mtp.*` / `blk.40`) actualizada el 7 de diciembre de 2026 (commit `e45bb95`), que permite decodificación especulativa nativa. El contexto nativo es de 1M tokens. Según la model card, se trata de un checkpoint "Layer-1 PLE-tuned" hermano de Cyber-Frost-35B, afinado con menor fricción de rechazo para investigación en seguridad autorizada y OSINT.
+El modelo base es un MoE de tipo qwen4_moe con 35B parámetros totales y 3B activos, atención densa, expertos compartidos y hyper-connections. Incorpora un proyector de visión multimodal (mmproj-Dark-Frost-35B-BF16.gguf) y una cabeza de predicción multi-token (mtp.* / blk.40) que el modelo base ya integra en la actualización de pesos del 7 de diciembre de 2026 (commit e45bb95). La model card lo describe como un checkpoint de investigación «Layer-1 PLE-tuned», hermano de Cyber-Frost-35B, afinado para reducir la fricción de rechazo en investigación de seguridad autorizada, OSINT y análisis forense. No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-El proceso de cuantización de este repositorio combina dos etapas. Primero, se replica el mapa de precisión por tensor de ISTA-DASLab (911 asignaciones GGML) obtenido mediante RCO (arXiv:2605.00649): atención densa, expertos compartidos, hiperconexiones y `token_embd.weight` (BF16) permanecen fuertemente protegidos, mientras que las proyecciones de expertos enrutados (`ffn_gate_exps`, `ffn_up_exps`, `ffn_down_exps`) se asignan de forma no uniforme por sensibilidad. Segundo, como el refinador GSQ de ISTA-DASLab no está liberado (issue `IST-DASLab/GSQ#9`), cada tensor se cuantiza con `llama-quantize` guiado por una matriz de importancia `llama-imatrix` calculada específicamente sobre Dark-Frost-35B, incluyendo cobertura `--nextn` de la capa MTP `blk.40`. La model card advierte que si algún tier de 2 bits degrada materialmente respecto a GSQ, se señalará explícitamente.
+La innovación de esta publicación está en la cuantización. Primero se replica el mapa de precisión por tensor de 911 asignaciones GGML publicado por ISTA-DASLab mediante RCO (arXiv:2605.00649), con cero discrepancias verificadas contra los metadatos de cabecera: las proyecciones de expertos enrutados (ffn_gate_exps, ffn_up_exps, ffn_down_exps) reciben asignaciones de bits no uniformes por capa según sensibilidad, mientras que las partes críticas quedan protegidas en precisión alta. Como ISTA-DASLab no ha liberado su refinador IQuant, cada tensor se cuantiza con llama-quantize guiado por una imatrix específica del modelo de 515 fragmentos (con --nextn --parse-special, cubriendo los 652 tensores cuantizables incluido blk.40). La tabla de embeddings n-gram de 20,5B parámetros se almacena una sola vez en ngram/ y se mapea en memoria desde SSD, sin ocupar VRAM.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de razonamiento (tag "reasoning").
-- Procesamiento multimodal image-text-to-text mediante el proyector de visión `mmproj-BF16`.
-- Contexto largo de hasta 1M tokens nativos, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
-- Decodificación especulativa mediante la cabeza MTP (`blk.40`), que acelera la generación.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Capacidades de agentes: no confirmadas explícitamente, aunque el contexto de 1M y el MTP son compatibles con flujos agénticos.
-- Capacidades multilingües: no disponible.
-- Orientación a investigación en seguridad, OSINT y forense digital (PLE-tuned, menor fricción de rechazo para uso autorizado).
+- Generación de texto y razonamiento multi-paso, con modo de razonamiento (etiquetas think) según las etiquetas del repo.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector de visión BF16.
+- Contexto largo de hasta 1M tokens nativo, útil para análisis de documentos extensos y correlación de evidencias.
+- Decodificación especulativa mediante la cabeza MTP (blk.40), ignorada por defecto por llama.cpp salvo que se active.
+- Capacidades orientadas a OSINT, investigación de seguridad autorizada y análisis forense digital.
+- Soporte de tool calling y function calling: no confirmado en la información disponible.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Investigación en seguridad autorizada: el modelo está afinado para reducir la fricción de rechazo en consultas legítimas de análisis de vulnerabilidades, lo que permite triage de informes y correlación de indicadores sin bloqueos espurios.
-- OSINT y forense digital: con 1M de contexto puede ingerir grandes volúmenes de registros, correos o artefactos y resumir cronologías y entidades relevantes en una sola pasada.
-- Análisis de documentos extensos con imágenes: el pipeline image-text-to-text permite procesar capturas, diagramas y PDF escaneados junto con texto en un mismo contexto.
-- Asistencia en respuesta a incidentes: integrado en pipelines locales con llama.cpp, puede resumir logs y proponer hipótesis de compromiso manteniendo los datos en infraestructura propia (relevante para entornos sensibles).
-- Despliegue en estaciones de trabajo con GPU de consumo: los tiers de 2,75-3,50 bpw caben en 12-24 GB de VRAM, lo que permite ejecutar un MoE de 35B en una RTX 4090 o en Apple Silicon sin servidores dedicados.
-- Evaluación de modelos de razonamiento con contexto largo: útil como banco de pruebas para medir degradación de cuantizaciones agresivas frente al maestro BF16 en tareas de razonamiento y recuperación de información.
-- Generación asistida con decodificación especulativa: la cabeza MTP permite acelerar la inferencia en llama.cpp para aplicaciones interactivas de análisis.
+- Análisis forense de documentos extensos: con 1M tokens de contexto, el modelo puede ingerir informes, registros y transcripciones completas en una sola ventana y correlacionar entidades sin fragmentación.
+- Investigación OSINT asistida: agregación y resumen de fuentes abiertas heterogéneas, con menor fricción de rechazo en consultas legítimas de investigación, siempre bajo revisión humana.
+- Triaje de imágenes en flujos de seguridad: el proyector de visión permite describir y clasificar capturas o documentos escaneados dentro de un pipeline de análisis.
+- Despliegue local en estación de trabajo: las cuantizaciones de 11,87 a 15,10 GB caben en GPUs de consumo de 16 a 24 GB, lo que facilita entornos air-gapped para datos sensibles.
+- Evaluación de técnicas de cuantización: útil como referencia práctica para estudiar el impacto de RCO e imatrix en perplejidad y calidad de generación sobre arquitecturas MoE.
+- Prototipado de asistentes con contexto largo: la ventana de 1M y la decodificación especulativa opcional permiten experimentar con agentes que mantienen estado extenso, con la salvedad de que es un checkpoint experimental.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las mediciones de perplejidad WikiText-2 frente al maestro BF16 y las comprobaciones de coherencia en vivo están pendientes ("Pending" / "Building") y se publicarán antes de finalizar los pesos.
+La model card publica mediciones de perplejidad en WikiText-2 (580 fragmentos, n_ctx=512, batch_size=512) y velocidad de decodificación en llama-server con -ngl 99 y -c 16384. La tabla siguiente recoge los datos disponibles; el resto de niveles no aparece completo en la información proporcionada.
+
+| Modelo / fichero | bpw | Pesos en GPU | Tamano de fichero | PPL WikiText-2 | VRAM medida (-c 16384) |
+|---|---:|---:|---:|---:|---:|
+| BF16 maestro (Dark-Frost-35B) | 16,00 | 69,06 GB | no disponible | 7,7354 ± 0,0550 | no disponible |
+| IQ2_S RCO-Imatrix | 2,7505 | 11,87 GB | 13,39 GB | 8,6158 ± 0,0616 (+11,38 %) | 12,55 GiB |
+
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de capacidad para estos ficheros.
 
 ## Requisitos de hardware
 
-- VRAM estimada con `-ngl 99` (todo en GPU): IQ2_S ~11,88 GB; Q2_K_XL ~12,96 GB; IQ3_XXS ~14,03 GB; IQ3_S ~15,11 GB. La tabla de embeddings de tokens ocupa ~1,02 GB en RAM (BF16).
-- La tabla n-gram de 20,5B parámetros se almacena una sola vez en `ngram/` y se mapea desde SSD (0 GB de VRAM); requiere ~40,96 GB en BF16 o ~21,76 GB en Q8_0 de espacio en disco.
-- GPUs recomendadas: RTX 4090 (24 GB) para los cuatro tiers; GPUs de 16 GB para IQ2_S y Q2_K_XL; GPUs de 12 GB solo para IQ2_S con margen ajustado. A100/H100 no son necesarias para estos tamaños, aunque permiten mayor throughput y contexto.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 4080/4070 Ti Super (16 GB) para los tiers bajos, y en Apple Silicon con memoria unificada de 16-24 GB.
-- Opciones de despliegue: llama.cpp (formato nativo), con soporte de `mmproj` para visión y MTP para decodificación especulativa; Ollama y otros runners basados en llama.cpp son compatibles en principio, aunque no se confirman explícitamente en la información disponible.
-- Latencia y throughput: no disponibles; dependen del hardware y del tier de cuantización.
+- VRAM estimada: 12,55 GiB medidos para IQ2_S con contexto de 16K; el rango declarado de pesos en GPU va de 11,87 a 15,10 GB según nivel de cuantización.
+- GPUs recomendadas: tarjetas de consumo de 16 a 24 GB (por ejemplo, RTX 4080/4090 o equivalentes) y Apple Silicon; también GPUs de 8 a 12 GB si se descargan expertos MoE a CPU.
+- Cabe en GPU de consumo: sí, en el rango de 16 a 24 GB con -ngl 99; en 8-12 GB requiere offload de expertos a CPU.
+- Despliegue: llama.cpp (llama-server, llama-quantize, llama-perplexity); compatible con endpoints según las etiquetas del repo. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: la model card incluye una columna de velocidad de decodificación, pero los valores no están completos en la información disponible.
+- Almacenamiento: el repo ocupa 123,6 GB; conviene reservar espacio para la tabla n-gram mapeada desde SSD.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Dark-Frost-35B-RCO-Imatrix (esta ficha) | 35B | 3B | 1M | Apache 2.0 | GGUF 2,75-3,50 bpw | Cuantización comunitaria RCO+imatrix, visión, MTP |
-| Qwen4-35B-A3B (modelo original) | 35B | 3B | no disponible | no disponible | safetensors (BF16) | Base del modelo; sin afinado de seguridad |
-| ISTA-DASLab Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B | 3B | no disponible | no disponible | GGUF GSQ-RCO | Referencia del mapa de precisión por tensor; sin refinador GSQ público |
-| Cyber-Frost-35B | 35B | 3B | no disponible | no disponible | no disponible | Hermano del modelo base, orientado a ciberseguridad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Dark-Frost-35B RCO-Imatrix (esta ficha) | 35B totales / 3B activos | 1M | Apache 2.0 | GGUF | Cuantización RCO + imatrix, visión y MTP |
+| Qwen/Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | no disponible | safetensors | Modelo original sin el afinado PLE |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B / 3B activos | no disponible | no disponible | GGUF | Mapa RCO de referencia; sin refinador IQuant público |
+| Blackfrost-AI/Dark-Frost-35B (BF16 maestro) | 35B / 3B activos | 1M | Apache 2.0 | safetensors | Checkpoint experimental PLE-tuned, 69,06 GB |
 
 ## Limitaciones y advertencias
 
-- Checkpoint 100% experimental: la model card lo califica explícitamente como research checkpoint, no apto para producción sin evaluación previa.
-- Menor fricción de rechazo: el afinado PLE reduce los rechazos para uso autorizado, lo que implica un riesgo mayor de generar contenido sensible si se usa fuera de contextos legítimos; requiere salvaguardas adicionales en despliegue.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; los modelos afinados para dominios específicos pueden fabricar detalles plausibles en informes de seguridad.
-- Repositorio incompleto: en el momento de la ficha los pesos, métricas de perplejidad y sumas SHA256 no están subidos; el tamaño del repo figura como 0.0 GB.
-- Degradación por cuantización: los tiers de 2,75-3,00 bpw son agresivos; la propia model card advierte que si la cuantización imatrix-only degrada materialmente frente a GSQ, se señalará, lo que aún no se ha verificado.
-- Idiomas soportados no disponibles: no se puede garantizar un rendimiento multilingüe uniforme.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales no detalladas; conviene revisar la licencia del checkpoint original.
-- Dependencia de llama.cpp: el uso de visión y MTP requiere versiones recientes de llama.cpp con soporte para `mmproj` y `--nextn`; runners alternativos pueden no soportar estas funciones.
+- Checkpoint 100 % experimental: el propio autor advierte de que el modelo base es un research checkpoint y debe evaluarse con cuidado antes de producción.
+- Sesgo de rechazo reducido: el afinado PLE busca menor fricción de rechazo para investigación autorizada; en usos no previstos puede producir respuestas que requieran filtrado y supervisión adicional.
+- Riesgo de alucinación: no se han publicado evaluaciones de veracidad; la perplejidad no mide factualidad.
+- Discrepancia de parámetros: el repo safetensors declara 20,48B parámetros frente a los 35B de la model card; conviene verificar el conteo real antes de dimensionar el despliegue.
+- Idiomas soportados no documentados: no hay garantía de calidad fuera de los idiomas del modelo base.
+- Dependencia de llama.cpp: el formato GGUF y la tabla n-gram requieren el layout específico de dos shards; otros runtimes no están soportados según la información disponible.
+- La cabeza MTP solo aporta velocidad si se activa la decodificación especulativa; por defecto se ignora.
+- Licencia Apache 2.0 permite uso comercial, pero la naturaleza experimental y el dominio de seguridad aconsejan revisión legal y de cumplimiento propia.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/The-freezer/Dark-Frost-35B-RCO-Imatrix-GGUF
 - Modelo base: https://huggingface.co/Blackfrost-AI/Dark-Frost-35B
-- Modelo Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizaciones GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantizaciones de referencia ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
 - Paper RCO: https://arxiv.org/abs/2605.00649
-- Issue GSQ de ISTA-DASLab: https://github.com/IST-DASLab/GSQ/issues/9
+- Issue del refinador IQuant en GSQ: https://github.com/IST-DASLab/GSQ/issues/9

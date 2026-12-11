@@ -2,55 +2,46 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-267-comfyui-workflows` no es un modelo de pesos, sino un repositorio de tipo tutorial publicado en Hugging Face por el usuario AI-KSK. Su contenido gira en torno a flujos de trabajo de ComfyUI para la generacion de video con la familia de modelos LTX (Lightricks), en versiones que la model card denomina "2.3/3.5". El repositorio se presenta como una "production suite" con ocho rutas verificadas: bloqueo multi-imagen MSR, RetalkPro, director de storyboard, tablero de seis cuadriculas, avatar, expansion de fotogramas, eliminacion de marcas de agua y coincidencia de primer fotograma.
+`AI-KSK/ksk-video-267-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de tipo tutorial publicado en Hugging Face por el usuario AI-KSK. Contiene la documentacion asociada al episodio 267 de una serie de tutoriales sobre generacion de video con ComfyUI y la familia de modelos LTX (Lightricks). El repositorio esta etiquetado con la libreria `ltx` y los tags `comfyui`, `video-generation` y `storyboard`, pero su tamano es de 0.0 GB, lo que indica que no aloja pesos de modelo.
 
-El dato mas relevante para quien evalue el repositorio es que **no se distribuye ningun workflow JSON**. La model card lo indica de forma explicita ("No workflow JSON shipped") y el tamano del repositorio es de 0.0 GB, lo que confirma que no contiene artefactos descargables. Los enlaces incluidos apuntan a publicaciones en runninghub.ai, una plataforma externa de pago con codigo de invitacion, donde presumiblemente residen los flujos y la documentacion real.
+El contenido se limita a enlaces externos: el tutorial original en Bilibili y YouTube, una coleccion de posts en RunningHub (con enlaces de invitacion que, segun el propio autor, pueden reportarle beneficios) y mirrors de workflows en ModelScope y Civitai. La model card menciona ocho rutas de produccion verificadas (MSR multi-image lock, RetalkPro, storyboard director, six-grid board, avatar, frame expansion, watermark removal y first-frame match), pero advierte explicitamente que **no se incluye ningun JSON de workflow**.
 
-Por tanto, este repositorio no debe tratarse como un modelo evaluable en terminos de arquitectura, parametros o benchmarks, sino como un indice promocional de recursos externos. La ficha que sigue refleja esa naturaleza y marca como "no disponible" todo aquello que la informacion proporcionada no cubre.
+Por tanto, este repositorio no debe evaluarse como un modelo desplegable: es material divulgativo y de promocion. Cualquier evaluacion tecnica de capacidades, rendimiento o hardware debe dirigirse al modelo LTX subyacente (desarrollado por Lightricks), no a este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene pesos; referencia a modelos LTX de Lightricks para generacion de video) |
+| Arquitectura | no disponible (repositorio de tutoriales, no contiene pesos) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun la model card) |
-| Licencia | other (sin terminos detallados en la informacion disponible) |
-| Formato de pesos | no disponible (no se distribuyen pesos ni workflows JSON) |
+| Idiomas soportados | en |
+| Licencia | other |
+| Formato de pesos | no disponible (el repositorio no incluye pesos ni JSON de workflows) |
 
 ## Arquitectura y entrenamiento
 
-No se describe ninguna arquitectura propia. El repositorio es una coleccion de rutas de trabajo sobre ComfyUI que orquestan modelos LTX de generacion de video. La model card menciona funcionalidades como "MSR multi-image lock", "RetalkPro", "storyboard director", "six-grid board", "avatar", "frame expansion", "watermark removal" y "first-frame match", pero no aporta detalles sobre los modelos subyacentes, los datos de entrenamiento, el numero de tokens, el uso de RLHF/DPO ni innovaciones tecnicas concretas.
+No disponible. El repositorio no contiene ningun modelo entrenado ni informacion sobre arquitectura, dataset o proceso de entrenamiento. La etiqueta `ltx` y la mencion a "LTX 2.3/3.5" en el titulo de la model card remiten a la familia de modelos de generacion de video de Lightricks, pero este repositorio no documenta sus caracteristicas tecnicas.
 
-No hay informacion sobre si los flujos emplean decodificacion especulativa, atencion lineal u otras optimizaciones. Tampoco se documenta la version exacta de LTX utilizada ni la procedencia de los checkpoints.
+La unica informacion estructural es la lista de rutas de produccion que el autor afirma haber verificado: MSR multi-image lock, RetalkPro, storyboard director, six-grid board, avatar, frame expansion, watermark removal y first-frame match. Se trata de flujos de trabajo en ComfyUI, no de componentes del modelo.
 
 ## Capacidades
 
-- Generacion de video a partir de flujos de ComfyUI basados en LTX, segun la descripcion de la model card.
-- Bloqueo multi-imagen (MSR) para mantener consistencia entre fotogramas o referencias.
-- RetalkPro, presumiblemente orientado a animacion de retratos o sincronizacion labial (no se detalla).
-- Direccion de storyboard y tablero de seis cuadriculas para planificacion visual.
-- Generacion de avatares.
-- Expansion de fotogramas (frame expansion).
-- Eliminacion de marcas de agua (watermark removal).
-- Coincidencia de primer fotograma (first-frame match).
-- Soporte de tool calling, function calling, agentes, razonamiento multi-paso, matematicas, codigo o vision: no disponible (no es un modelo de lenguaje).
-- Capacidades multilingues: solo se declara ingles.
+- El repositorio en si no expone capacidades de inferencia: no incluye pesos, pipeline ni workflows ejecutables.
+- Segun la model card, el material cubre flujos de generacion de video con LTX en ComfyUI: bloqueo multi-imagen (MSR), retalk, direccion de storyboard, tablero de seis cuadriculas, avatar, expansion de fotogramas, eliminacion de marca de agua y coincidencia de primer fotograma.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingue mas alla del ingles.
+- No hay evidencia de modos especiales (thinking, vision, audio) en el repositorio.
 
 ## Casos de uso
 
-- Evaluacion de flujos de generacion de video en ComfyUI: un equipo puede revisar las ocho rutas descritas en la model card para decidir si le interesa replicarlas, aunque debera obtener los JSON desde los enlaces externos de runninghub.ai.
-- Produccion de storyboards: la ruta "storyboard director" y el "six-grid board" permiten planificar secuencias visuales antes de generar video, util para preproduccion de anuncios o cortos.
-- Creacion de avatares animados: la ruta "avatar" y "RetalkPro" se orientan a generar presentadores o personajes con movimiento a partir de una imagen de referencia.
-- Consistencia de personajes entre planos: el bloqueo multi-imagen MSR ayudaria a mantener la identidad visual de un sujeto a lo largo de varias tomas.
-- Extension de clips existentes: la expansion de fotogramas permite alargar secuencias generadas o grabadas sin cortes abruptos.
-- Limpieza de material de archivo: la ruta de eliminacion de marcas de agua puede usarse para preparar metraje antes de reutilizarlo en un montaje.
-- Alineacion de primer fotograma: util para empalmar clips generados con metraje real garantizando continuidad en el punto de corte.
-
-En todos los casos, el repositorio solo sirve como indice; la ejecucion real requiere acceso a los recursos de runninghub.ai o a los modelos LTX originales.
+- Estudio de flujos de generacion de video con LTX: el material sirve como referencia para entender como se estructuran pipelines de storyboard en ComfyUI, aunque sin los JSON no es directamente reproducible.
+- Formacion y divulgacion: util para creadores que quieran seguir el tutorial original en Bilibili o YouTube y reconstruir los flujos por su cuenta.
+- Evaluacion de la familia LTX: los enlaces a RunningHub permiten probar los flujos en la nube sin montar infraestructura local.
+- Referencia de tecnicas de postprocesado de video: la ruta de eliminacion de subtitulos y marcas de agua puede orientar a quien disene pipelines propios.
+- Exploracion de coincidencia de primer fotograma: util para experimentar con continuidad entre clips en proyectos de video generativo.
+- Punto de partida para integraciones en ComfyUI: quien ya tenga ComfyUI puede usar los mirrors de Civitai y ModelScope para localizar recursos relacionados.
 
 ## Benchmarks y rendimiento
 
@@ -58,42 +49,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende de los modelos LTX subyacentes, no documentados aqui).
+- VRAM estimada: no disponible (el repositorio no incluye modelo).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI es el entorno mencionado; no se detallan versiones, nodos personalizados ni dependencias.
+- Opciones de despliegue: los flujos descritos se ejecutan en ComfyUI; el autor ofrece acceso en la nube via RunningHub.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Aspecto | AI-KSK/ksk-video-267-comfyui-workflows | Repositorios de workflows ComfyUI tipicos | Modelos LTX oficiales (Lightricks) |
-|---|---|---|---|
-| Tipo de artefacto | Indice/tutorial sin pesos ni JSON | JSON de workflows descargables | Pesos del modelo |
-| Parametros | no disponible | no aplica | no disponible en esta informacion |
-| Contexto | no disponible | no aplica | no disponible |
-| Licencia | other | variable | no disponible |
-| Disponibilidad | Enlaces externos de pago (runninghub.ai) | Descarga directa en HF | Descarga directa en HF |
-
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
+No disponible. Este repositorio no es comparable con modelos de IA; es material de tutorial. Para comparaciones reales habria que acudir a los modelos LTX de Lightricks y a alternativas de generacion de video como los modelos de Runway, Pika o los disponibles en ComfyUI.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos, workflows JSON ni documentacion tecnica descargable; su valor practico depende de plataformas externas.
-- Los enlaces de la model card apuntan a runninghub.ai con codigo de invitacion, lo que sugiere un modelo de negocio promocional o de pago; conviene verificar condiciones antes de usarlos.
-- La licencia "other" no especifica terminos de uso comercial, redistribucion ni atribucion; es necesario contactar con el autor o revisar la plataforma externa.
-- No hay informacion sobre sesgos, alucinacion, calidad de los videos generados ni limitaciones de contexto o idioma mas alla del ingles declarado.
-- La denominacion "LTX 2.3/3.5" no se corresponde con versiones oficiales verificables en la informacion proporcionada; puede tratarse de una nomenclatura propia del autor.
-- Al no haber benchmarks ni ejemplos de salida en el repositorio, no es posible validar la calidad de las rutas descritas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que limita la evidencia de uso por parte de la comunidad.
+- El repositorio no contiene pesos ni workflows JSON, pese a lo que sugiere el nombre `comfyui-workflows`; el autor lo indica explicitamente en la model card.
+- Tamano de 0.0 GB y cero descargas/likes: no hay evidencia de uso ni validacion por parte de la comunidad.
+- La licencia es "other" sin texto visible; no se puede confirmar si permite uso comercial.
+- Los enlaces a RunningHub incluyen codigos de invitacion que, segun el autor, pueden generarle comisiones; los enlaces a 88API son de afiliacion declarada.
+- El contenido esta en ingles y remite a plataformas externas (Bilibili, YouTube, RunningHub, Quark) cuya disponibilidad y condiciones pueden cambiar.
+- Riesgo de confusion: el nombre del repositorio puede llevar a pensar que se trata de un modelo o de un pack de workflows listos para usar.
+- Fecha de creacion futura (2026-11-09) en los metadatos, lo que resulta anomalo y conviene verificar.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-267-comfyui-workflows
-- https://www.runninghub.ai/post/2068718418597081089/?inviteCode=rh-v1111
-- https://www.runninghub.ai/post/2068718437811179522/?inviteCode=rh-v1111
-- https://www.runninghub.ai/post/2068718478793728001/?inviteCode=rh-v1111
-- https://www.runninghub.ai/post/2068718977450340353/?inviteCode=rh-v1111
-- https://www.runninghub.ai/post/2068714653911445505/?inviteCode=rh-v1111
-- https://www.runninghub.ai/post/2067822318637895681/?inviteCode=rh-v1111
-- https://www.runninghub.ai/post/2067822291773378561/?inviteCode=rh-v1111
-- https://www.runninghub.ai/post/2067652016737968129/?inviteCode=rh-v1111
+- Tutorial original en Bilibili: https://www.bilibili.com/video/BV1xw7F6XE7K/
+- Tutorial original en YouTube: https://youtu.be/sRS4Z5Kj59Y
+- RunningHub (China): https://www.runninghub.cn/post/2068718977450340353/?inviteCode=rh-v1111
+- RunningHub (internacional): https://www.runninghub.ai/post/2072998819211812864?inviteCode=rh-v1111
+- Coleccion Quark del autor: https://pan.quark.cn/s/20c6f6f8d87b
+- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-267-comfyui-workflows
+- Civitai (One-Click Video Control): https://civitai.com/models/3051784
+- Civitai (Subtitle and Watermark Removal): https://civitai.com/models/3051790
+- Civitai (High-Similarity First-Frame Video): https://civitai.com/models/3051796
+- Plataforma 88API (enlace de afiliacion): https://88api.ai/sign-up?aff=usx3

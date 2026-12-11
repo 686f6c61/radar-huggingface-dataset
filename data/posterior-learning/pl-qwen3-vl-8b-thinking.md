@@ -2,55 +2,50 @@
 
 ## Resumen
 
-pl-qwen3-vl-8b-thinking es un modelo multimodal de tipo image-text-to-text publicado por posterior-learning, un proyecto de investigacion asociado al laboratorio DECLARE-Lab. Se trata de un fine-tuning del modelo Qwen/Qwen3-VL-8B-Thinking, sobre el que se ha entrenado un adaptador LoRA y posteriormente se ha fusionado en los pesos base, generando un modelo completo de 8.767.123.696 parametros. El resultado es un checkpoint que conserva la arquitectura, el tokenizador y la configuracion del modelo original, con 252 modulos de pesos modificados respecto a la base.
+pl-qwen3-vl-8b-thinking es un ajuste fino del modelo multimodal Qwen3-VL-8B-Thinking de Alibaba Qwen, publicado por el usuario posterior-learning. Se distribuye como un modelo completo (no como adaptador) en el que se ha fusionado un LoRA de rango 16 entrenado sobre el modelo base. El resultado es un checkpoint de 8.767 millones de parametros orientado a tareas de image-text-to-text, es decir, generacion de texto condicionada por imagenes con modo de razonamiento extendido.
 
-El modelo forma parte del trabajo de investigacion "Lazy Agents Answer Against Their Own Beliefs: Reinforcement Learning with Verifiable Beliefs Teaches Them to Act on What They Believe" (arXiv:2611.32884), que propone un metodo de aprendizaje por refuerzo con recompensas verificables (RLVB) orientado a que los agentes actuen segun sus propias creencias verificadas en lugar de responder de forma inconsistente. El entrenamiento se realizo mediante un procedimiento denominado Posterior Learning (PL), con un conjunto de 8 juegos, 50 actualizaciones, learning rate 1e-5, temperatura 1.0 y penalizacion de presencia 1.5.
+El modelo hereda del base Qwen3-VL-8B-Thinking la arquitectura transformer multimodal con torre de vision y la capacidad de emitir cadenas de razonamiento antes de la respuesta final (etiquetas think). El ajuste LoRA se aplico sobre 252 modulos con r=16 y alpha=32, fusionado en fp32 y almacenado en bf16, lo que sugiere un entrenamiento de especializacion (la nomenclatura RLVB-EM del titulo apunta a un dominio concreto, aunque la model card no lo detalla).
 
-Su relevancia es doble: por un lado, demuestra una tecnica de fusion de LoRA limpia y reproducible (merge en fp32, almacenamiento en bf16, verificacion byte a byte de los tensores no modificados); por otro, explora el alineamiento de agentes con razonamiento multi-paso mediante senales de recompensa verificables, un area activa de investigacion en 2026. El modelo hereda las capacidades multimodales y de razonamiento del Qwen3-VL-8B-Thinking base, incluyendo modo thinking con un limite de 8.192 tokens.
+Su relevancia es limitada pero concreta: es un ejemplo de publicacion de pesos fusionados que permite reproducir exactamente el comportamiento del adaptador sin necesidad de cargar LoRA por separado, algo util para despliegues en produccion con vLLM o TGI. La informacion publica es muy escasa: no hay datos de benchmarks, licencia declarada ni idiomas soportados en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3-VL), vision-language con modo thinking |
+| Arquitectura | Transformer multimodal (Qwen3-VL), vision + lenguaje, con modo thinking |
 | Parametros totales | 8.767.123.696 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen3-VL-8B-Thinking) |
-| Tipos de cuantizacion | no disponible en la model card; el repo contiene pesos en safetensors bf16 |
-| Idiomas soportados | no disponibles (heredados del base, no documentados en esta ficha) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (bf16); repo de 17,5 GB |
-| Modelo base | Qwen/Qwen3-VL-8B-Thinking |
-| Tipo de ajuste | LoRA fusionado (r=16, lora_alpha=32, escala 2.0) |
-| Modulos fusionados | 252 |
-| Metodo de entrenamiento | Posterior Learning (PL) con recompensas verificables (RLVB) |
+| Formato de pesos | safetensors (transformers), repo de 35,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura Qwen3-VL, un transformer multimodal que procesa imagenes y texto y que en su variante Thinking incorpora un modo de razonamiento extendido con etiquetas think y un limite de 8.192 tokens de pensamiento. Sobre esta base se entreno un adaptador LoRA de rango 16 y alpha 32, aplicado a 252 modulos del modelo. La fusion se realizo con la regla W <- W + (lora_alpha / r) * B @ A (escala 2.0), calculada en fp32 y almacenada en bf16. El resto de tensores (498) son byte-identicos al modelo base, y los ficheros no relacionados con pesos (config, tokenizer, chat template, processor configs, generation config) se mantienen sin cambios.
+El modelo es un ajuste fino del Qwen3-VL-8B-Thinking, un transformer multimodal que combina un codificador de vision con un modelo de lenguaje de 8B parametros y soporte de razonamiento explicito mediante etiquetas think. Sobre ese base se entreno un adaptador LoRA con rango 16, alpha 32 y 252 modulos objetivo, que posteriormente se fusiono en los pesos completos aplicando la regla W <- W + (lora_alpha / r) * B @ A con escala 2, calculada en fp32 y almacenada en bf16. El hash sha256 del adaptador original es ca07e09a3e1638652d7a105ba79926b5b78929adfbfa3a4a2f559ab32421b9e1.
 
-El entrenamiento sigue el procedimiento Posterior Learning descrito en el paper arXiv:2611.32884. La configuracion del run (suite_qwen3vl_8b_thinking.yaml) emplea 8 juegos, 50 actualizaciones, learning rate 1e-5, temperatura 1.0, penalizacion de presencia 1.5 y una variante de evidencia con orden ff4132a (pack-v64-ff4132a). El objetivo del metodo es que el agente actue de forma consistente con sus creencias verificables, corrigiendo el fenomeno de "lazy agents" que responden en contra de lo que creen. No se documentan en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO adicionales mas alla del esquema RLVB.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos ni si hubo etapas de RLHF o DPO especificas para este ajuste. Tampoco se documentan innovaciones tecnicas propias mas alla de la fusion del LoRA; las capacidades de decodificacion y atencion son las heredadas del modelo base Qwen3-VL.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (imagen + texto) heredados del Qwen3-VL-8B-Thinking.
-- Modo thinking con limite de 8.192 tokens de razonamiento interno (etiquetas think).
-- Procesamiento de imagenes y texto de forma conjunta (pipeline image-text-to-text).
-- Razonamiento multi-paso orientado a agentes, con entrenamiento especifico para actuar segun creencias verificadas.
-- Soporte de tool calling y function calling: no documentado explicitamente en la informacion proporcionada; se asume heredado del base, pero no confirmado.
-- Capacidades multilingues: no documentadas en esta ficha (heredadas del base).
-- Capacidades de codigo y matematicas: no documentadas especificamente; heredadas del base Qwen3-VL-8B-Thinking.
-- Capacidades de vision (descripcion de imagenes, VQA): heredadas del base.
+- Generacion de texto condicionada por imagen (image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales y extraccion de informacion.
+- Razonamiento multimodal con modo thinking heredado del base, util para tareas que requieren varios pasos de analisis visual.
+- Comprension de documentos, graficos y capturas de pantalla, segun las capacidades del Qwen3-VL base.
+- Generacion de codigo y matematicas a partir de contenido visual (por ejemplo, resolver ecuaciones en una imagen).
+- Conversacion multi-turno con historial de imagenes y texto.
+- Soporte de tool calling y function calling heredado del modelo base (no verificado especificamente para este ajuste).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Agentes con razonamiento verificable: el modelo esta entrenado para actuar segun creencias verificadas, por lo que encaja en pipelines de agentes donde la consistencia entre lo que el modelo "cree" y lo que responde es critica (por ejemplo, sistemas de decision con trazas auditables).
-- Analisis de documentos con imagenes: al ser image-text-to-text, puede procesar capturas, diagramas o formularios junto con texto, util para extraccion de informacion en entornos documentales.
-- Investigacion en alineamiento de agentes: sirve como checkpoint de referencia para reproducir y comparar el metodo RLVB/Posterior Learning frente al modelo base.
-- Asistencia multimodal en soporte tecnico: puede interpretar imagenes de errores o pantallas y razonar en modo thinking antes de responder, adecuado para diagnostico de incidencias.
-- Evaluacion de tecnicas de fusion LoRA: el modelo incluye verificaciones de merge (MERGE-REPORT.json) que lo hacen util como ejemplo reproducible de fusion limpia para experimentos.
-- Prototipado de asistentes con vision y razonamiento: al ser un modelo de 8,7B parametros, puede desplegarse en entornos de desarrollo con GPUs de gama alta para validar flujos multimodales antes de escalar.
-- Generacion de explicaciones razonadas sobre imagenes: el modo thinking permite producir cadenas de razonamiento antes de la respuesta final, util en educacion o analisis visual asistido.
+- Extraccion de datos de documentos escaneados: el modelo recibe facturas o formularios como imagen y devuelve campos estructurados, aprovechando el modo thinking para verificar la coherencia de los valores extraidos.
+- Atencion al cliente con soporte visual: un usuario envia una captura de pantalla de un error y el modelo razona sobre la imagen y el historial de la conversacion para proponer una solucion paso a paso.
+- Analisis de graficos y dashboards: interpretar tendencias en una imagen de un panel de control y redactar un resumen ejecutivo con cifras concretas.
+- Asistencia en educacion STEM: resolver problemas de matematicas o fisica fotografados, mostrando el razonamiento intermedio gracias al modo thinking.
+- Moderacion de contenido visual: clasificar imagenes enviadas por usuarios y justificar la decision con texto, integrable en un pipeline de revision.
+- Automatizacion de QA visual en CI/CD: comparar capturas de pantalla de una interfaz tras cada despliegue y detectar regresiones visuales describiendo la diferencia.
+- Accesibilidad: generar descripciones alternativas detalladas de imagenes para lectores de pantalla, con nivel de detalle ajustable mediante el prompt.
 
 ## Benchmarks y rendimiento
 
@@ -58,38 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 17,5 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda al menos 24 GB para contexto corto.
-- Cuantizacion: no se documentan GGUF ni otras cuantizaciones en el repo; el modelo se distribuye en safetensors bf16. Para reducir VRAM seria necesario convertir a formatos como GGUF o AWQ por cuenta propia, sin garantia de soporte oficial.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16 con contexto moderado; en GPUs de 16 GB no cabe en bf16.
-- Cabe en consumer GPU: si, en RTX 4090 (24 GB) en bf16 con contexto limitado; en GPUs de 16 GB requeriria cuantizacion no oficial.
-- Opciones de despliegue: transformers (libreria declarada); vLLM, TGI, llama.cpp u Ollama no estan confirmados en la informacion disponible, aunque al ser arquitectura Qwen3-VL podrian requerir versiones especificas con soporte para dicha arquitectura.
+- VRAM estimada en bf16: aproximadamente 17,5 GB solo para pesos (8,77B parametros x 2 bytes), mas overhead de activaciones y KV cache; se recomienda al menos 24 GB para inferencia comoda.
+- Cuantizacion a 8 bits: unos 9-10 GB de pesos; a 4 bits: unos 5-6 GB, aunque el autor no publica versiones cuantizadas.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para bf16 sin compromisos; RTX 4090 (24 GB) puede ejecutar el modelo en bf16 con contexto moderado.
+- Consumer GPU: cabe en RTX 4090 y, con cuantizacion, en GPUs de 12-16 GB como RTX 4070 Ti o RTX 4080, siempre que se genere la cuantizacion por cuenta propia.
+- Despliegue: transformers (formato nativo), vLLM y TGI para servidores; llama.cpp u Ollama requeririan conversion a GGUF, no publicada por el autor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| posterior-learning/pl-qwen3-vl-8b-thinking | 8,77B | no disponible | imagen + texto | no disponible | Hugging Face |
-| Qwen/Qwen3-VL-8B-Thinking (base) | ~8B | no disponible | imagen + texto | no disponible en esta ficha | Hugging Face |
-| Otros fine-tunes de Qwen3-VL-8B | ~8B | no disponible | imagen + texto | variable | Hugging Face |
+| pl-qwen3-vl-8b-thinking | 8,77B | no disponible | imagen + texto | no disponible | Hugging Face (102 descargas) |
+| Qwen/Qwen3-VL-8B-Thinking (base) | ~8B | no disponible en esta ficha | imagen + texto | la del modelo Qwen original | Hugging Face, ampliamente distribuido |
+| Qwen2.5-VL-7B-Instruct | ~7B | no disponible en esta ficha | imagen + texto | Apache 2.0 (segun publicacion de Qwen) | Hugging Face |
+| Llama 3.2 11B Vision Instruct | ~11B | no disponible en esta ficha | imagen + texto | licencia Llama | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La comparativa se limita a datos publicos de cada familia; no se dispone de resultados de benchmarks de este ajuste que permitan una comparacion cuantitativa con las alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar el uso comercial; es imprescindible verificar la licencia del modelo base Qwen3-VL-8B-Thinking antes de cualquier despliegue en produccion.
-- El modelo es un fine-tune de investigacion con solo 84 descargas y 2 likes en el momento de la consulta; no hay evidencia de validacion externa ni de uso en produccion.
-- La fusion en bf16 puede producir diferencias numericas ligeras respecto a la inferencia base + adaptador en tiempo de ejecucion, segun advierte la propia model card.
-- Riesgo de alucinacion: no se documentan evaluaciones de factualidad ni de tasas de alucinacion; al ser un modelo de 8,7B, el riesgo es comparable al del base y debe mitigarse con verificacion externa.
-- Sesgos: no se documentan analisis de sesgo en la informacion disponible.
-- Idiomas: no se especifican los idiomas soportados en esta ficha; se heredan del base pero no estan confirmados.
-- Longitud de contexto: no documentada en la informacion proporcionada; debe consultarse la model card del base.
-- El entrenamiento con 50 actualizaciones y 8 juegos es acotado; el ajuste puede ser limitado y no necesariamente generaliza a dominios fuera del esquema RLVB.
-- No se documentan cuantizaciones oficiales; el uso en hardware limitado requiere conversion manual sin soporte del autor.
+- La model card no declara licencia, lo que impide confirmar si el uso comercial esta permitido; hay que consultar la licencia del modelo base Qwen3-VL-8B-Thinking y asumir que este ajuste hereda sus restricciones.
+- No se documentan los datos de entrenamiento del LoRA, por lo que se desconocen sesgos introducidos por el ajuste y el dominio exacto para el que fue entrenado (la sigla RLVB-EM no se explica).
+- Riesgo de alucinacion inherente a los modelos de 8B con modo thinking: puede generar razonamientos plausibles pero incorrectos sobre imagenes ambiguas o de baja calidad.
+- Idiomas soportados no declarados; el comportamiento fuera del ingles o el chino no esta verificado.
+- Longitud de contexto no documentada en esta ficha; para entradas con muchas imagenes o documentos largos hay que verificar los limites del modelo base.
+- El repo ocupa 35,1 GB, lo que incluye posiblemente pesos duplicados o en multiples formatos; conviene revisar los archivos antes de descargar.
+- Solo 102 descargas y 2 likes: es un ajuste de nicho sin validacion comunitaria amplia, por lo que no se recomienda para produccion sin evaluacion propia.
+- El soporte de tool calling y agentes no esta verificado especificamente para este checkpoint.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/posterior-learning/pl-qwen3-vl-8b-thinking
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Thinking
-- Paper (arXiv:2611.32884): https://arxiv.org/abs/2611.32884
-- Project page RLVB: https://declare-lab.github.io/RLVB/
+- Repositorio de Qwen en Hugging Face: https://huggingface.co/Qwen

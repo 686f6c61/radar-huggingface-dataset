@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "noshin-nawar/policylens-classifier",
+  "slug": "noshin-nawar-policylens-classifier",
+  "author": "noshin-nawar",
+  "url": "https://huggingface.co/noshin-nawar/policylens-classifier",
+  "created_at": "2026-12-11T09:18:50.000Z",
+  "updated_at": "2026-12-11T09:21:37.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "roberta",
+    "text-classification",
+    "compliance",
+    "policy",
+    "en",
+    "base_model:cross-encoder/nli-MiniLM2-L6-H768",
+    "base_model:finetune:cross-encoder/nli-MiniLM2-L6-H768",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 82120707,
+  "parameters_human": "82.1M",
+  "storage_bytes": 328495356,
+  "storage_human": "328 MB",
+  "context_length": null,
+  "base_model": "cross-encoder/nli-MiniLM2-L6-H768",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

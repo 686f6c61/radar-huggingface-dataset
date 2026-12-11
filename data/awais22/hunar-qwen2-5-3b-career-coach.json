@@ -46,7 +46,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-07T06:52:18.263Z",
-  "removal_pattern": "short_lived",
+  "removal_pattern": "account_gone",
   "renamed_to": "awais22/hunar-qwen2.5-3b-career",
   "renamed_at": "2026-12-06T06:31:45.261Z",
   "benchmarks": [],

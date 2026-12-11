@@ -2,95 +2,101 @@
 
 ## Resumen
 
-Mini DeepSeek V4 control run es un conjunto de checkpoints de investigación publicados por Prince Osei Aboagye (paboagye) como parte de la serie divulgativa "Mini DeepSeek V4: Building an LLM From Scratch". No se trata de un modelo nuevo entrenado desde cero, sino del resultado de aplicar el pipeline de aprendizaje por refuerzo (RL) diseñado para un modelo mixto de expertos propio sobre el modelo denso Qwen2.5-Math-1.5B, con el objetivo de validar dicho pipeline contra un resultado publicado (PocketRL).
+Akontabu es un ajuste fino por aprendizaje por refuerzo de Qwen2.5-Math-1.5B, publicado por el desarrollador independiente paboagye como parte de su serie divulgativa "Mini DeepSeek V4: Building an LLM From Scratch". Se trata del checkpoint de control (actualización 100) de un pipeline de RL construido originalmente para un modelo MoE desde cero, que en este caso se ejecuta sobre un modelo denso ya publicado para verificar que la infraestructura reproduce resultados conocidos. El modelo conserva la arquitectura transformer densa de Qwen2.5 (1.543.714.304 parametros, contexto nativo de 32.768 tokens en la familia Qwen2.5) y solo modifica los pesos mediante optimizacion GSPO sobre datos, prompt, grader y forma de batch de PocketRL.
 
-El modelo parte de Qwen2.5-Math-1.5B, un transformer denso de 1.500 millones de parámetros especializado en matemáticas, y lo somete a 100 actualizaciones de GSPO (una variante de la familia GRPO con ratio de importancia a nivel de secuencia) usando 8.552 problemas de MATH de niveles 3 a 5. El resultado son checkpoints en formato Megatron-LM que elevan la precisión en MATH-500 avg@8 del 21,77 % al 53,95 %, un incremento de 32,17 puntos.
+Su relevancia es fundamentalmente metodologica y educativa: demuestra que un pipeline de RL con Megatron-LM, tasa de aprendizaje, penalizacion KL y clipping propios puede replicar aproximadamente la curva publicada de PocketRL (53,95% frente a ~53,5% en MATH-500 avg@8). No es un modelo pensado para produccion general, sino un artefacto reproducible de investigacion sobre razonamiento matematico. La licencia Apache 2.0 y el formato estandar Qwen2 facilitan su inspeccion y reutilizacion.
 
-Su relevancia es metodológica y de reproducibilidad: demuestra que el pipeline RL del autor reproduce la curva de entrenamiento de PocketRL en su variante densa (aproximadamente 53,5 % en MATH-500 y 23 % en la media de seis conjuntos de test). Es un artefacto de investigación, no un modelo listo para producción ni para conversación general.
+El modelo esta especializado en matematicas y solo declara soporte de ingles. Se distribuye en safetensors bf16 (3,1 GB de pesos) y en formato Megatron-LM, con scripts de exportacion y verificacion de paridad incluidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen2.5-Math-1.5B); checkpoints en formato Megatron-LM |
-| Parametros totales | 1.500 millones (1.5B) |
+| Arquitectura | Transformer denso decoder-only (Qwen2) |
+| Parametros totales | 1.543.714.304 |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible; los pesos se distribuyen en bf16 (`.pt` de Megatron-LM) |
-| Idiomas soportados | ingles (segun la model card) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch pickles de Megatron-LM (`model_optim_rng.pt`), bf16; no se distribuye en safetensors ni GGUF |
+| Longitud de contexto | no disponible en la informacion proporcionada (la familia Qwen2.5 declara 32.768 tokens) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos publicados en bf16; el layout Qwen2 es compatible con cuantizacion GGUF/AWQ mediante herramientas externas) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bf16) y Megatron-LM torch (`model_optim_rng.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-Math-1.5B, un transformer denso decoder-only de 1.5B parámetros especializado en razonamiento matemático. Sobre esa base, el autor aplica GSPO (Group Sequence Policy Optimization), un método de la familia GRPO que emplea un ratio de importancia a nivel de secuencia en lugar de a nivel de token, dentro del bucle de RL síncrono de Megatron-LM (commit `d6316eb45` con un parche propio). El entrenamiento consistió en 100 actualizaciones con lotes de 16 prompts × 8 respuestas, sobre una única GPU H100, con learning rate de 1e-6 y peso KL de 0.01.
+La arquitectura es la de Qwen2.5-Math-1.5B sin cambios estructurales: transformer denso decoder-only con atencion causal estandar, config.json identico al del modelo base. El entrenamiento consistio en 100 actualizaciones de RL con el algoritmo GSPO (Group Sequence Policy Optimization, una variante de GRPO) implementado sobre Megatron-LM (commit `d6316eb45` con un parche propio), usando los datos, prompt, grader y forma de batch de PocketRL. El prompt de sistema de entrenamiento es "Please reason step by step, and put your final answer within \boxed{}", y la decodificacion de entrenamiento y evaluacion usa temperatura 1.0 sin top-k ni top-p, con un maximo de 3.584 tokens.
 
-Los datos de entrenamiento son 8.552 problemas de MATH de niveles de dificultad 3 a 5, seleccionados por PocketRL y preparados con el script `prepare_control_data.py`; MATH tiene licencia MIT. El prompt, el grader y la forma de los lotes también provienen de PocketRL. No hay datos publicados sobre número total de tokens procesados, composición completa del dataset ni fases de SFT o DPO previas. La innovación destacable es la validación cruzada del pipeline RL del autor contra una referencia externa publicada.
+El proceso modifico el 9,69% de los pesos respecto al modelo base. La exportacion a Hugging Face se valido con tres comprobaciones: mapeo inverso bit a bit de los 198 tensores entrenados, paridad de log-probabilidades entre `transformers` y el motor de Megatron sobre 29.307 tokens (diferencia media de 0,0052 nats por token, ningun token por encima de 0,5), y verificacion de que los pesos difieren efectivamente del base. El vocabulario se relleno de 151.936 a 151.680 filas en el layout de Megatron, con 256 filas sin token que se conservan del base.
 
 ## Capacidades
 
-- Razonamiento matemático: resolución de problemas de competición (MATH niveles 3-5, AIME, AMC, OlympiadBench) mediante generación de cadenas de razonamiento y respuesta final.
-- Generación de texto en inglés orientada a matemáticas; no es un modelo de chat general.
-- Muestreo múltiple (avg@k): el modelo está pensado para evaluarse con promedios de k muestras a temperatura 1, no con decodificación greedy.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso más allá de la cadena de razonamiento matemática.
-- Capacidades multilingües: solo inglés según la model card.
-- No se documentan capacidades de visión, audio ni modo thinking explícito.
+- Razonamiento matematico paso a paso con respuesta final en formato `\boxed{}`.
+- Generacion de texto en ingles con estilo de cadena de pensamiento.
+- Escritura espontanea de codigo Python como apoyo al razonamiento, seguida de bloques `output` simulados (el codigo no se ejecuta; la salida es una prediccion del modelo).
+- Soporte de plantilla de chat conversacional (`apply_chat_template`).
+- Compatibilidad con text-generation-inference y endpoints compatibles.
+- No se declara soporte de tool calling ni function calling.
+- No se declara soporte de agentes ni razonamiento multi-paso orquestado.
+- No dispone de vision, audio ni modo thinking explicito con etiquetas think.
+- Multilingue: no, solo ingles declarado.
 
 ## Casos de uso
 
-- Reproducción de experimentos de RL: cargar los checkpoints con los scripts de `mini-deepseek-v4-public` para verificar la curva de MATH-500 avg@8 y comparar con PocketRL; es el uso principal declarado por el autor.
-- Investigación en GSPO/GRPO: estudiar el efecto de 50 frente a 100 actualizaciones sobre la precisión matemática, usando los dos checkpoints publicados como puntos de control.
-- Desarrollo de pipelines de RL en Megatron-LM: servir como caso de referencia para validar la integración de un bucle RL síncrono con un modelo denso de 1.5B antes de escalar a un MoE.
-- Evaluación de métodos de decodificación: analizar la variabilidad de la decodificación greedy con dynamic batching frente a promedios muestreados (avg@k).
-- Benchmarking de infraestructura: medir throughput y latencia de un modelo de 1.5B en bf16 sobre una H100 en el contexto del bucle RL del autor.
-- Docencia y divulgación: ilustrar paso a paso cómo se aplica RL a un modelo matemático preentrenado, con datos y configuración completos en el repositorio.
+- Investigacion en RL para LLM: reproducir y auditar la curva de entrenamiento de PocketRL sobre un modelo denso, usando los checkpoints de las actualizaciones 50 y 100 incluidos en el repositorio.
+- Evaluacion de pipelines de RL: comparar la implementacion propia de GSPO sobre Megatron-LM con resultados publicados, gracias a los scripts de paridad de log-probabilidades y de exportacion.
+- Generacion de soluciones matematicas verificables: el formato `\boxed{}` permite extraer y validar automaticamente la respuesta final en tareas tipo MATH-500, AIME o AMC.
+- Docencia y divulgacion: el modelo sirve como ejemplo tangible de como el RL modifica un modelo base, con un 9,69% de pesos alterados y checkpoints intermedios para inspeccion.
+- Prototipado de tutores matematicos en ingles: con 3,1 GB en bf16 cabe en GPUs de consumo y permite desplegar un asistente de resolucion de problemas paso a paso en local.
+- Pruebas de regresion de infraestructura: validar que un stack de entrenamiento (Megatron-LM, exportacion a safetensors, paridad con transformers y vLLM) funciona de extremo a extremo antes de escalar a modelos mayores.
+- Experimentos de decodificacion: comparar muestreo a temperatura 1.0 frente a decodificacion greedy (`do_sample=False`) para medir la varianza en exactitud matematica.
 
 ## Benchmarks y rendimiento
 
 | Checkpoint | MATH-500 avg@8 | Media de seis conjuntos de test |
 |---|---|---|
-| base (Qwen2.5-Math-1.5B) | 21,77 % | 9,67 % |
-| update 50 (`iter_0000050`) | 41,4 % (+19,65 puntos) | no medido |
-| update 100 (`iter_0000100`) | 53,95 % (+32,17 puntos; SE 1,41; t pareada 22,9) | 23,21 % (+13,54 puntos; t 15,2) |
+| Base (Qwen2.5-Math-1.5B) | 21,77% | 9,67% |
+| Actualizacion 50 (`iter_0000050`) | 41,4% (+19,65 puntos) | no medido |
+| Actualizacion 100 (`iter_0000100`, pesos HF) | 53,95% (+32,17 puntos; SE 1,41, t pareada 22,9) | 23,21% (+13,54 puntos, t 15,2) |
 
-Los seis conjuntos de test son MATH-500, AIME 2024, AIME 2025, AMC 2023, Minerva Math y OlympiadBench. Referencia externa: PocketRL, variante densa, aproximadamente 53,5 % en MATH-500 y 23 % en la media de seis conjuntos. Ruido de evaluación: repetir la evaluación de los mismos pesos movió MATH-500 avg@8 en 0,33 puntos (SE 0,86; p 0,72). Advertencia del autor: un solo seed.
+Los seis conjuntos de test son MATH-500, AIME 2024, AIME 2025, AMC 2023, Minerva Math y OlympiadBench. Referencia externa citada por el autor: el brazo Dense de PocketRL en el mismo punto ronda el 53,5% en MATH-500 y el 23% en la media de seis conjuntos, leidos de sus figuras. Ruido de evaluacion: repetir la evaluacion de los mismos pesos movio MATH-500 avg@8 en 0,33 puntos (SE 0,86, p 0,72). Advertencia del autor: se trata de una sola semilla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16, aproximadamente 3 GB solo para pesos (1.5B × 2 bytes), más overhead de activaciones y contexto; en la práctica, entre 4 y 6 GB según longitud de secuencia.
-- GPU recomendadas: el entrenamiento se ejecutó en una única H100. Para inferencia basta una GPU con 8 GB o más.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, siempre que se conviertan los checkpoints a un formato estándar.
-- Opciones de despliegue: los checkpoints son de Megatron-LM (`model_optim_rng.pt`) y requieren los scripts de conversión del repositorio del autor; no se distribuyen en GGUF, por lo que llama.cpp u Ollama no los cargan directamente. vLLM o TGI serían viables tras convertir a safetensors, pero no se documenta el procedimiento en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: 3,1 GB para los pesos en bf16; en torno a 4-5 GB con overhead de activaciones y cache KV para respuestas de hasta 3.584 tokens.
+- Cabe en GPUs de consumo: el autor lo ejecuta en una RTX 3060 de 6 GB (una respuesta de 669 tokens tardo 11 s).
+- GPUs recomendadas: RTX 3060 o superior para inferencia local; A100/H100 no son necesarias para este tamano, pero aceleran el barrido de evaluacion.
+- Opciones de despliegue: `transformers` 4.57 o superior, vLLM, SGLang y text-generation-inference (el layout es el estandar de Qwen2). El repositorio incluye `generation_config.json` con temperatura 1.0, sin top-k ni top-p, y maximo de 3.584 tokens.
+- Latencia y throughput: 11 s por respuesta de 669 tokens en RTX 3060 segun el autor; no se publican cifras de throughput agregado.
+- Tambien se puede cargar en Megatron-LM con los scripts del repositorio publico del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MATH-500 | Licencia | Formato |
+| Modelo | Parametros | Contexto | MATH-500 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mini-deepseek-v4-control (este) | 1.5B | no disponible | 53,95 % avg@8 | Apache-2.0 | Megatron-LM `.pt` |
-| Qwen2.5-Math-1.5B (base) | 1.5B | no disponible | 21,77 % avg@8 | Apache-2.0 | safetensors |
-| PocketRL (variante densa) | no disponible | no disponible | ~53,5 % | no disponible | no disponible |
+| Akontabu (este modelo) | 1,54 B | no disponible (familia Qwen2.5: 32.768) | 53,95% avg@8 | Apache 2.0 | Hugging Face |
+| Qwen2.5-Math-1.5B (base) | 1,54 B | 32.768 (familia) | 21,77% avg@8 | Apache 2.0 | Hugging Face |
+| PocketRL brazo Dense (referencia citada) | no disponible | no disponible | ~53,5% avg@8 | no disponible | no disponible |
 
-La comparación con otros modelos matemáticos de 1.5B (por ejemplo, variantes de Qwen2.5-Math tras RL) no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks de otros modelos comparables en la informacion proporcionada; las cifras de PocketRL proceden de las figuras citadas por el autor y no de una evaluacion independiente.
 
 ## Limitaciones y advertencias
 
-- Un solo seed: los resultados no incluyen intervalos de confianza entre semillas, solo error estándar de evaluación.
-- Alcance limitado a matemáticas: no se evaluó en otras tareas ni en conversación general; no es un modelo de chat.
-- No evaluado para seguridad: no hay análisis de sesgos ni de contenido dañino.
-- Solo inglés, según la model card.
-- La decodificación greedy varía con el dynamic batching; el autor recomienda reportar promedios muestreados (avg@k), no ejecuciones greedy individuales.
-- Los archivos `.pt` son pickles de PyTorch: deben cargarse solo en entornos de confianza.
-- El uso requiere scripts externos de conversión y carga; no es un checkpoint plug-and-play en Hugging Face Transformers.
-- Licencia Apache-2.0, igual que el modelo base, sin restricciones adicionales documentadas para uso comercial, aunque el modelo no está pensado para producción.
+- Entrenado con una sola semilla; el autor advierte explicitamente de que no hay replicas.
+- Solo declara ingles; el rendimiento en castellano no esta evaluado.
+- Especializado en matematicas: degradara el rendimiento en tareas generales de texto respecto a un modelo de proposito general del mismo tamano.
+- Riesgo de alucinacion en los bloques `output` de codigo: el modelo escribe Python y una salida simulada que nunca se ejecuta; esa salida es una prediccion y puede ser incorrecta.
+- La evaluacion se hizo con el prompt de sistema exacto de PocketRL; usar otro prompt puede alterar sustancialmente los resultados.
+- El checkpoint de control esta pensado como verificacion metodologica, no como modelo de produccion; no hay garantias de robustez ni de seguridad.
+- Licencia Apache 2.0: permite uso comercial, pero se heredan las condiciones y avisos del modelo base Qwen2.5-Math-1.5B.
+- El repositorio ocupa 9,3 GB por incluir checkpoints Megatron ademas de los safetensors; conviene descargar solo los archivos necesarios.
+- La demo publica del autor solo esta en linea mientras su portatil esta encendido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b
-- Blog, punto de entrada de la serie: https://poaboagye.github.io/blog/00-start-here/
-- Blog, parte 14 (control run): https://poaboagye.github.io/blog/14-control-run/
-- Guía del control run: https://poaboagye.github.io/guide/control-run/
-- Guía de conversión de checkpoints: https://poaboagye.github.io/guide/converting-checkpoints/
-- Repositorio de código: https://github.com/poaboagye/mini-deepseek-v4-public
+- Modelo en Hugging Face: https://huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Math-1.5B
+- Serie de blog "Mini DeepSeek V4": https://poaboagye.github.io/blog/00-start-here/
+- Entrada de la ejecucion de control (Parte 14): https://poaboagye.github.io/blog/14-control-run/
+- Demo interactiva: https://poaboagye.github.io/demo/
+- Repositorio de codigo: https://github.com/poaboagye/mini-deepseek-v4-public
+- Guia de la ejecucion de control: https://poaboagye.github.io/guide/control-run/
+- Guia de conversion de checkpoints: https://poaboagye.github.io/guide/conv

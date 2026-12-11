@@ -2,109 +2,101 @@
 
 ## Resumen
 
-HaDeS-MOSS-Turbo es un conjunto de dos LoRAs de destilación few-step para el modelo de difusión texto-a-imagen MOSS-Image SFT, desarrollado por el usuario DeVilDoNia bajo el paraguas del proyecto HaDeS MOSS Suite. El objetivo es reducir el coste de inferencia de MOSS-Image de 25 pasos con CFG 2.5 a solo 4 pasos con CFG 1, manteniendo la calidad de composición y el seguimiento de instrucciones del modelo base. Cada adaptador pesa únicamente 3,4 MB, con rango 2 y aplicado exclusivamente a las capas 24 a 41 del modelo.
+HaDeS-MOSS-Turbo es una coleccion de LoRAs de destilacion few-step para la familia de modelos de generacion de imagenes MOSS-Image, desarrollada por el usuario DeVilDoNia. Su funcion es reducir el numero de pasos de inferencia necesarios para generar una imagen de calidad, pasando de los 25 pasos con CFG 2.5 que requiere MOSS-Image Base a 4 u 8 pasos con CFG 1 o 2, manteniendo una fidelidad visual cercana al modelo original. Se trata, por tanto, de un acelerador de inferencia y no de un modelo generativo autonomo: requiere cargar MOSS-Image Base o MOSS-Image SFT como modelo principal.
 
-La relevancia de esta publicación reside en su eficiencia extrema: se entrenó desde cero en una única RTX 5090 en aproximadamente 45 minutos (más 19 minutos para generar las imágenes de regresión), y produce una aceleración de más de 6x en el número de pasos de muestreo. Se distribuyen dos variantes con perfiles distintos: `Turbo` prioriza la robustez en el renderizado de texto y layouts, mientras que `Turbo Diverse` conserva mejor la diversidad de semillas del modelo SFT original en prompts abiertos.
+El repositorio incluye varias versiones de LoRA con propositos distintos: Turbo Faithful v0.1 (8 pasos, CFG 2, la mas fiel a Base), Turbo Fast v0.1 (4 pasos, CFG 1, con mas detalle que la version anterior), Turbo 8-steps v2.0 y v1.0 (8 pasos sobre Base), Turbo 8-steps SFT v1.0 (8 pasos sobre SFT) y tres LoRAs anteriores para SFT (v0.6, Diverse v0.6 y v0.7). Los ficheros DMD ocupan unos 3,5 MB (rank 2, capas 24-41) y los Faithful/Fast unos 31,9 MB (rank 18, mismas capas).
 
-El modelo se enmarca en el ecosistema ComfyUI, con integración tanto mediante nodos estándar (`LoraLoaderModelOnly` + `KSampler`) como a través de los nodos propios de la suite HaDeS MOSS. No se trata de un modelo autónomo, sino de un adaptador que requiere el checkpoint base MOSS-Image SFT, su text encoder y su VAE para funcionar.
+La relevancia de esta publicacion radica en que permite ejecutar MOSS-Image en configuraciones de hardware mas modestas y con menor latencia, algo critico para flujos de trabajo interactivos en ComfyUI. Todas las LoRAs se entrenaron desde cero en una unica RTX 5090 y sin dataset de imagenes, segun declara el autor. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA de destilación sobre modelo de difusión MOSS-Image SFT (text-to-image) |
-| Parametros totales | No disponible (LoRA de rango 2, 3,4 MB por archivo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo texto-a-imagen, no aplica ventana de contexto textual) |
-| Tipos de cuantizacion | No disponible (el LoRA se aplica sobre el modelo base en bf16) |
-| Idiomas soportados | No disponible |
+| Arquitectura | LoRA de destilacion few-step (DMD/PCM) sobre MOSS-Image (modelo base text-to-image) |
+| Parametros totales | no disponible (LoRA de rank 2 o 18 sobre capas 24-41) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo text-to-image; sin ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible (los pesos LoRA se distribuyen en safetensors; el modelo base admite bf16) |
+| Idiomas soportados | no disponible (el prompt textual depende del text encoder de MOSS-Image) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena mediante DMD (distribution matching distillation) con un término de regresión, implementado en `tools/moss_dmd_train.py` dentro de la suite HaDeS MOSS. El procedimiento mantiene una copia congelada en bf16 del modelo SFT y aplica dos LoRAs como hooks en fp32: el generador (rango 2, capas 24 a 41, inicializado desde cero) y un fake-score LoRA (rango 32, todas las capas). El profesor es el propio SFT a CFG 3, con el pase negativo saltando la capa 22, siguiendo la receta de akhaliq. El generador se entrena sobre el schedule euler/simple de 4 pasos con la simulación hacia atrás de DMD2.
+Las LoRAs se aplican sobre MOSS-Image, un modelo de difusion text-to-image de la familia MOSS. La tecnica de destilacion empleada combina DMD (Distribution Matching Distillation) y PCM, segun las etiquetas del repositorio, con el objetivo de colapsar el muestreo de 25 pasos a 4 u 8 pasos. Los adaptadores se insertan exclusivamente en las capas 24 a 41 del modelo base, con dos configuraciones de rango: rank 2 para los ficheros DMD (unos 3,5 MB) y rank 18 para Faithful y Fast (unos 31,9 MB). Esta restriccion a un subconjunto de capas reduce drasticamente el tamano del adaptador frente a LoRAs de rango completo como la de akhaliq (rank 128, todas las capas, 1,2 GB).
 
-El término de regresión, con peso 0,05, se aplica hacia 256 imágenes generadas por el SFT a 25 pasos desde ruidos fijos. Su función es preservar el mapeo semilla-a-imagen del profesor, ya que DMD por sí solo colapsa a una única composición por prompt. El entrenamiento se realizó exclusivamente a 512 x 512, con 1.024 prompts generados, batch 1, learning rate 5e-5 y 2.000 actualizaciones. La variante `Turbo` corresponde a la actualización 1.600 y `Turbo Diverse` a la 1.000 de la misma ejecución. No se utilizaron pesos del LoRA de akhaliq, solo su receta.
+El autor indica que todas las LoRAs se entrenaron desde cero en una unica RTX 5090 y sin dataset de imagenes, lo que sugiere un proceso de destilacion sobre las salidas del propio modelo base en lugar de un ajuste supervisado con pares imagen-texto. La version v2.0 se entreno con el doble de prompts que v1.0, y la variante SFT se entreno especificamente sobre MOSS-Image SFT con la receta de v1.0. No se detallan el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO, ya que no aplica a un adaptador de difusion.
 
 ## Capacidades
 
-- Aceleración de la inferencia de MOSS-Image SFT de 25 pasos a 4 pasos con CFG 1, manteniendo la calidad de composición.
-- Generación de texto-a-imagen con seguimiento de instrucciones de layout, incluyendo JSON de layout y carteles de varias líneas.
-- Renderizado de texto en imagen: carteles de tres líneas y letreros grandes funcionan de forma fiable; el texto pequeño es más frágil.
-- Generación a resoluciones altas (1024x1024, 1344x768, 2048x2048, 768x1344) sin fallos de composición reportados.
-- Preservación de la diversidad de semillas en prompts abiertos (variante `Turbo Diverse`).
-- Seguimiento de instrucciones de etnia cuando se especifican explícitamente en el prompt (18/18 en las pruebas del autor).
-- Compatible con nodos estándar de ComfyUI y con los nodos de la suite HaDeS MOSS.
-- No soporta tool calling, agentes, visión ni audio: es un adaptador de difusión texto-a-imagen.
+- Aceleracion de inferencia text-to-image: reduce el muestreo de 25 pasos a 4 u 8 pasos segun la variante.
+- Fidelidad al modelo base: Turbo Faithful v0.1 reproduce con 8 pasos y CFG 2 una imagen cercana a la que genera Base con 25 pasos para la misma semilla.
+- Generacion de texto en imagen: la variante v0.6 es la mas robusta en texto, con layout JSON 6/6 y poster a 16:9 de tres lineas 3/3 en las pruebas del autor.
+- Control de sesgo de apariencia: v1.0 y v2.0 se entrenaron contra el sesgo de apariencia de turbos anteriores, reduciendo la proporcion de rostros de Asia Oriental en prompts neutros (de 19-22 de 48 a 10-12 de 48 en v2.0).
+- Diversidad en prompts abiertos: Turbo Diverse v0.6 conserva mejor la variabilidad de SFT en rostros, poses y objetos.
+- Compatibilidad con ComfyUI: se integra mediante `LoraLoaderModelOnly` y `KSampler` estandar, o mediante el nodo `MOSS Turbo LoRA` del HaDeS MOSS Suite.
+- Soporte de negative prompt: Faithful v0.1 mantiene el funcionamiento del negative prompt como en Base.
+- No soporta tool calling, agentes ni razonamiento multi-step: es un adaptador de generacion de imagenes, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Generación de carteles y material promocional con texto integrado: el adaptador `Turbo` acierta 12/12 en carteles de tres líneas y 6/6 en layouts JSON en las pruebas del autor, lo que lo hace adecuado para prototipado rápido de piezas gráficas con titulares.
-- Iteración rápida de conceptos visuales en estudio de diseño: al reducir de 25 a 4 pasos, un artista puede generar y descartar decenas de variantes por minuto en una sola GPU de consumo, acelerando la exploración de direcciones creativas.
-- Producción de imágenes a alta resolución para impresión o web: el adaptador mantiene composiciones limpias a 2048x2048 y 1344x768, útil para fondos, ilustraciones y banners donde el texto pequeño no sea crítico.
-- Generación de variaciones controladas por semilla en pipelines de contenido: la variante `Turbo Diverse` conserva la dispersión de rostros, poses y objetos del SFT, lo que sirve para poblar catálogos o escenas con múltiples sujetos.
-- Integración en flujos ComfyUI existentes sin reentrenar: al ser un LoRA de 3,4 MB, se puede cargar con `LoraLoaderModelOnly` sobre el checkpoint MOSS-Image SFT y sustituir el KSampler por la configuración de 4 pasos/CFG 1.
-- Pruebas de concepto en hardware de consumo: el entrenamiento y la inferencia caben en una RTX 5090, lo que permite a desarrolladores individuales experimentar con destilación few-step sobre modelos de difusión sin infraestructura de datacenter.
-- Evaluación comparativa de recetas de destilación: el adaptador sirve como referencia reproducible (receta, scripts y resultados publicados) para investigadores que quieran replicar o mejorar DMD con término de regresión.
+- Prototipado rapido de imagenes en ComfyUI: con Turbo Fast v0.1 a 4 pasos y CFG 1 se obtiene una imagen en una fraccion del tiempo de Base a 25 pasos, lo que permite iterar sobre prompts y composiciones en segundos.
+- Generacion de posters con texto: la variante v0.6, robusta en layout JSON y posters de tres lineas, sirve para crear carteles con texto estructurado sin reentrenar el modelo base.
+- Produccion por lotes con restricciones de VRAM: al reducir pasos y mantener CFG 1, el consumo de computo baja y permite ejecutar MOSS-Image en GPUs de consumo como la RTX 5090 del autor.
+- Ilustracion editorial fiel a una referencia: Turbo Faithful v0.1 a 8 pasos y CFG 2 reproduce la composicion de Base para la misma semilla, util cuando se necesita consistencia entre borrador y version final.
+- Generacion de retratos de estudio: la variante SFT v1.0 ofrece sombras mas profundas y color mas saturado en pruebas de retrato, adecuada para avatares y fotografia sintetica.
+- Exploracion creativa con diversidad: Turbo Diverse v0.6 mantiene la variabilidad de SFT en rostros y poses, util para brainstorming visual y generacion de variantes.
+- Integracion en pipelines de automatizacion: mediante el HaDeS MOSS Suite se puede encadenar el nodo `MOSS Turbo LoRA` con `MOSS KSampler` para flujos reproducibles con ajustes predefinidos.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones del propio autor a 1024x1024 con `LoraLoaderModelOnly`, euler/simple, 4 pasos, CFG 1, comparando con el LoRA de 4 pasos v2.0 de akhaliq (rango 128, todas las capas, 1,2 GB). Los recuentos son visuales y los de etnia aproximados.
+El autor publica comparaciones cualitativas a 1024 x 1024 con euler/simple, 4 pasos y CFG 1, frente a la LoRA de 4 pasos v2.0 de akhaliq (rank 128, todas las capas, 1,2 GB):
 
 | Prueba | akhaliq 4-step v2.0 | Turbo v0.6 | Turbo Diverse v0.6 |
 |---|---|---|---|
-| Letrero y cartel de tres líneas, 6 semillas cada uno | 12/12 | 12/12 | 12/12 |
-| Layout JSON, 6 semillas: cadenas correctas | 5/6 | 6/6 | 5/6 |
-| Layout JSON: título de dos líneas según su `\n` | 0/6 | 4/6 | 1/6 |
-| Cartel de tres líneas a 1344x768, 3 semillas | 2/3 | 3/3 | 0/3 |
-| Letrero a 1344x768, 3 semillas | 2/3 | 2/3 | 3/3 |
-| "photograph of a woman sitting in a café", 16 semillas: asiática oriental | ~15/16 | ~14-15/16 | ~9-10/16 |
-| Prompts explícitos de etnia (3 x 6 semillas) | 18/18 | 18/18 | 18/18 |
-| 2048x2048 calle, pescador, letrero; 768x1344 pescador, letrero, zorro (3 semillas cada uno) | limpio | limpio | limpio |
-| 2048x2048 letrero: línea pequeña "open 7am - 3pm" correcta | 2/3 | 1/3 | 2/3 |
-| Segundos por imagen a 2048x2048 (RTX 5090, SageAttention, mediana de 9) | 7,2 | 6,9 | 7,2 |
+| Cartel y poster de tres lineas, 6 semillas cada uno | 12 / 12 | 12 / 12 | 12 / 12 |
+| Layout JSON, 6 semillas: cadenas correctas | 5 / 6 | 6 / 6 | 5 / 6 |
+| Layout JSON: titulo de dos lineas segun su `\n` | 0 / 6 | 4 / 6 | no disponible |
 
-El autor señala que en un prompt abierto el SFT a 25 pasos produce aproximadamente 10 mujeres asiáticas orientales en 16 semillas; `Turbo Diverse` mantiene esa mezcla, mientras que `Turbo` y el LoRA de akhaliq generan casi exclusivamente mujeres asiáticas orientales. No se han publicado resultados de benchmarks estándar (FID, CLIP score, etc.) en la información disponible.
+En la comparacion de color a 1024 x 1024 y superiores, Turbo y Turbo Diverse a 4 pasos dan entre un 6 y un 10 % menos de color (croma Lab, 20 prompts a 1024) y entre un 6 y un 14 % menos en 5 prompts a 2048, respecto a SFT a 25 pasos. A 8 pasos, Turbo alcanza 1,09 del color de SFT (1,03 a 2048) y Turbo Diverse 1,02 (0,91 a 2048). En revision ciega, v2.0 supero a v1.0 con menos errores. No se han publicado resultados de benchmarks estandar (FID, CLIP score, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 3,4 MB por archivo, pero requiere el checkpoint MOSS-Image SFT en bf16 (`moss_image_sft_bf16`), su text encoder y su VAE para funcionar.
-- Entrenamiento realizado en una única RTX 5090; no se especifica la VRAM utilizada.
-- Inferencia medida en RTX 5090 con SageAttention: 6,9 s (Turbo) y 7,2 s (Turbo Diverse y akhaliq) por imagen a 2048x2048, mediana de 9 ejecuciones.
-- VRAM estimada para inferencia: no disponible en la información proporcionada; dependerá del checkpoint base y de la resolución.
-- GPU recomendadas: RTX 5090 (medida por el autor). Otras GPU no han sido probadas según la información disponible.
-- Despliegue: ComfyUI con nodos estándar (`LoraLoaderModelOnly` + `KSampler`) o con los nodos HaDeS MOSS Suite (`MOSS Turbo LoRA` + `MOSS KSampler`).
-- No se reportan datos de throughput para otras GPU ni para otros backends (vLLM, TGI, llama.cpp no aplican a un modelo de difusión de este tipo).
+- VRAM estimada para inferencia: depende del modelo base MOSS-Image en bf16; las LoRAs anaden solo 3,5 MB (DMD) o 31,9 MB (Faithful/Fast), por lo que el requisito dominante es el del modelo base, no disponible en la informacion proporcionada.
+- GPU recomendadas: el autor entreno las LoRAs en una RTX 5090; para inferencia se recomienda una GPU con VRAM suficiente para MOSS-Image Base o SFT en bf16 (no se especifica la cifra exacta).
+- Cabe en GPU de consumo: si, segun el autor, que uso una RTX 5090 para el entrenamiento; la inferencia con LoRA de 4 u 8 pasos reduce el coste computacional frente a 25 pasos.
+- Opciones de despliegue: ComfyUI con nodos estandar (`LoraLoaderModelOnly` + `KSampler`) o con el HaDeS MOSS Suite (`MOSS Turbo LoRA` + `MOSS KSampler`).
+- Latencia y throughput estimados: no disponibles de forma numerica; cualitativamente, 4 pasos con CFG 1 ejecutan el modelo una vez por paso, mientras que CFG 2 ejecuta el modelo dos veces por paso, de modo que Turbo Fast a 4 pasos y CFG 1 es la configuracion mas rapida de la coleccion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| HaDeS-MOSS-Turbo v0.6 | LoRA few-step (rango 2, capas 24-41) | 3,4 MB | No aplica | 4 pasos/CFG 1; 6/6 en layout JSON; 4/6 en título de dos líneas | Apache 2.0 | Hugging Face |
-| HaDeS-MOSS-Turbo-Diverse v0.6 | LoRA few-step (rango 2, capas 24-41) | 3,4 MB | No aplica | 4 pasos/CFG 1; 5/6 en layout JSON; mayor diversidad de semillas | Apache 2.0 | Hugging Face |
-| akhaliq/MOSS-Image-SFT-4-steps | LoRA few-step (rango 128, todas las capas) | 1,2 GB | No aplica | 4 pasos/CFG 1; 5/6 en layout JSON; 0/6 en título de dos líneas | Apache 2.0 | Hugging Face |
-| MOSS-Image SFT (base) | Modelo de difusión completo | No disponible | No aplica | 25 pasos/CFG 2.5; ~10/16 mujeres asiáticas en prompt abierto | Apache 2.0 | Hugging Face (OpenMOSS-Team) |
+| Modelo | Tipo | Pasos | Rango / tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HaDeS-MOSS-Turbo (Faithful/Fast) | LoRA few-step para MOSS-Image Base | 4-8 | rank 18, 31,9 MB | Apache 2.0 | Hugging Face |
+| HaDeS-MOSS-Turbo (DMD v0.6/v0.7) | LoRA few-step para MOSS-Image SFT | 4-8 | rank 2, 3,5 MB | Apache 2.0 | Hugging Face |
+| akhaliq 4-step v2.0 | LoRA few-step para MOSS-Image | 4 | rank 128, todas las capas, 1,2 GB | no disponible | Hugging Face |
+| lodestones Base / Kromoss 8-step | LoRA few-step para MOSS-Image | 8 | no disponible | no disponible | Hugging Face |
 
-La comparativa se limita a los modelos mencionados en la información proporcionada; no se dispone de datos de otros adaptadores few-step para MOSS-Image ni de benchmarks estandarizados que permitan comparaciones más amplias.
+La comparativa se limita a las alternativas mencionadas en la model card; no se dispone de datos de otros adaptadores few-step para MOSS-Image.
 
 ## Limitaciones y advertencias
 
-- Sesgo demográfico: en prompts abiertos como "photograph of a woman sitting in a café", las variantes `Turbo` y el LoRA de akhaliq generan casi exclusivamente mujeres asiáticas orientales (~14-15/16), frente a ~10/16 del SFT. `Turbo Diverse` mitiga parcialmente este sesgo (~9-10/16).
-- El sesgo se corrige especificando la etnia en el prompt (18/18 en las pruebas), pero no de forma automática.
-- Texto pequeño en imágenes de alta resolución es frágil: a 2048x2048, la línea "open 7am - 3pm" solo acierta 1/3 en `Turbo` y 2/3 en las otras variantes.
-- Solo se han medido los ajustes indicados: 4 pasos, CFG 1, fuerza de LoRA 1.0, euler/simple, shift 5.0. Otros valores de fuerza, pasos, img2img con denoise inferior a 1.0 o edición no han sido evaluados en calidad, aunque funcionan.
-- No se han probado otros modelos base (Base, finetunes, merges) distintos de MOSS-Image SFT; el autor verificó que un finetune int8 y img2img a denoise 0.6 se ejecutan, pero sin evaluar calidad.
-- El adaptador depende del checkpoint base MOSS-Image SFT, el text encoder y el VAE; no es un modelo autónomo.
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribución a MOSS-Image SFT (OpenMOSS Team) y a la receta de akhaliq.
-- Los recuentos de benchmarks son visuales y aproximados, no mediciones automáticas; el autor lo advierte explícitamente.
-- No hay información sobre sesgos lingüísticos o culturales más allá del demográfico reportado, ni sobre robustez frente a prompts adversarios.
+- No es un modelo autonomo: requiere MOSS-Image Base o SFT como modelo principal; sin el, la LoRA no genera nada.
+- Sesgo de apariencia: versiones anteriores mostraban una sobrerrepresentacion de rostros de Asia Oriental en prompts neutros; v1.0 y v2.0 lo reducen pero no lo eliminan por completo.
+- Perdida de color a 4 pasos: entre un 6 y un 14 % menos de croma respecto a SFT a 25 pasos, especialmente a resoluciones de 2048; se recomienda subir a 8 pasos para compensar.
+- Fidelidad limitada: Turbo Faithful se aproxima a Base a 25 pasos, pero no es identico; para maxima fidelidad conviene usar el modelo base sin LoRA.
+- Dependencia de ajustes concretos: cada variante exige pasos, CFG y shift especificos (por ejemplo, Faithful: 8 pasos, CFG 2, shift 9); usar otros valores degrada el resultado.
+- Entrenamiento sin dataset de imagenes: el autor declara haber entrenado desde cero sin dataset, lo que limita la trazabilidad del proceso y la reproducibilidad.
+- Resultados medidos por el autor: las comparaciones son recuentos visuales, no benchmarks estandarizados; no hay FID ni CLIP score publicados.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia del modelo base MOSS-Image, que puede tener condiciones propias.
+- Repositorio con 0 descargas en el momento de la consulta: ecosistema muy reciente y poca validacion externa.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo
+- Hugging Face: https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo
+- Repositorio HaDeS MOSS Suite (resultados y herramientas): https://github.com/Devildonia/HaDeS-MOSS-Suite
+- Tabla completa de resultados: https://github.com/Devildonia/HaDeS-MOSS-Suite/blob/main/tools/RESULTS.md
+- Modelo base MOSS-Image Base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
 - Modelo base MOSS-Image SFT: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- LoRA de referencia de akhaliq: https://huggingface.co/akhaliq/MOSS-Image-SFT-4-steps
-- Repositorio HaDeS MOSS Suite (scripts y resultados): https://github.com/Devildonia/HaDeS-MOSS-Suite
-- Resultados completos de entrenamiento y evaluación: https://github.com/Devildonia/HaDeS-MOSS-Suite/blob/main/tools/RESULTS.md
-- Checkpoint ComfyUI de MOSS-Image: https://huggingface.co/Comfy-Org/MOSS-Image
+- Pesos bf16 para ComfyUI: https://huggingface.co/Comfy-Org/MOSS-Image
+- Paper de referencia DMD (arXiv:2405.18407): https://arxiv.org/abs/2405.18407

@@ -2,123 +2,114 @@
 
 ## Resumen
 
-El modelo `InfectV22/tunisia-temperature-downscaler` es un downscaler probabilístico de temperatura a 2 metros desarrollado por el usuario InfectV22. Su función es refinar campos de temperatura de baja resolución (0,25°, aproximadamente 28 km) procedentes de reanálisis o modelos de predicción, generando campos de alta resolución sobre la malla del reanálisis CERRA de Copernicus (5,5 km) restringidos a Túnez (32,0°N–38,0°N, 7,5°E–11,8°E). Resuelve el problema clásico de la pérdida de detalle espacial en predicciones meteorológicas de gran escala, especialmente en zonas de topografía compleja como la Dorsale tunecina.
+El modelo `InfectV22/tunisia-temperature-downscaler` es un downscaler probabilístico de temperatura a 2 m desarrollado por el usuario InfectV22. Su función es afinar campos de temperatura de baja resolución procedentes de modelos meteorológicos globales (rejilla de 0,25°, aproximadamente 28 km) hasta la rejilla de alta resolución de Copernicus CERRA de 5,5 km sobre Túnez. Emplea una arquitectura U-Net probabilística de múltiples escalas con unos 2,15 millones de parámetros y se entrena con una función de pérdida CRPS (*Continuous Ranked Probability Score*) calculada únicamente sobre celdas terrestres.
 
-Técnicamente se trata de una U-Net probabilística multi-escala de aproximadamente 2,15 millones de parámetros, entrenada con pérdida CRPS (Continuous Ranked Probability Score) sobre tierra y con un esquema de ensemble estocástico. Se entrenó exclusivamente con pares de reanálisis histórico ERA5 (0,25°) y CERRA (5,5 km) del periodo 2014–2019, lo que permite aplicarlo de forma zero-shot a predicciones operativas como ECMWF IFS-ENS o AIFS-ENS sin reentrenamiento.
+La relevancia del modelo reside en su enfoque de entrenamiento: se entrena exclusivamente con pares de reanálisis histórico (ERA5 a 0,25° como entrada y CERRA a 5,5 km como objetivo, período 2014-2019) y nunca ve pronósticos numéricos ni pronósticos generados por IA durante el entrenamiento. Esto permite aplicarlo de forma *zero-shot* a cualquier modelo de pronóstico de baja resolución en el momento de la inferencia, como los ensembles IFS-ENS o AIFS-ENS del ECMWF. La región cubierta es Túnez (32,0°N-38,0°N, 7,5°E-11,8°E), con una rejilla fina de 127 × 77 celdas.
 
-Su relevancia radica en que demuestra que un modelo de tamaño muy reducido puede mejorar sustancialmente métricas de predicción probabilística (CRPS, RMSE) y la resolución espacial efectiva en regiones con relieve, con un coste computacional mínimo. Es un caso de uso claro de superresolución climática aplicada y de ensembles estocásticos ligeros.
+El modelo está publicado en Hugging Face bajo licencia mixta (*mixed-see-card*) y el repositorio no contiene pesos visibles (tamaño de 0,0 GB). La model card documenta resultados de validación en el año 2020 y verificación contra 17 estaciones meteorológicas tunecinas de la red WMO/INM.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net probabilística multi-escala (image-to-image) |
-| Parametros totales | ~2,15 M (`base_channels=32`, `depth=3`) |
+| Arquitectura | U-Net probabilística de múltiples escalas (image-to-image) |
+| Parametros totales | ~2,15 millones (`base_channels=32`, `depth=3`) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo espacial; entrada de rejilla 127 × 77 sobre malla CERRA 5,5 km) |
+| Longitud de contexto | no aplica (modelo espacial, no de secuencia) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | `other` / `mixed-see-card` (ver fichero LICENSE del repositorio) |
+| Licencia | mixta, ver LICENSE (`license_name: mixed-see-card`) |
 | Formato de pesos | `model.pt` (PyTorch) |
-| Región de aplicación | Túnez (32,0°N–38,0°N, 7,5°E–11,8°E) |
-| Resolución de entrada | 0,25° (~28 km), ERA5 o equivalente |
-| Resolución de salida | 5,5 km (malla CERRA Lambert, 127 × 77) |
-| Canales de entrada | 11 físicos/espaciotemporales + 2 de ruido multi-escala |
-| Pérdida de entrenamiento | CRPS justa sobre tierra (`land_only=True`) |
-| Miembros de entrenamiento / evaluación | 4 / 8 |
-| Tamaño del repositorio | 0,0 GB |
+| Region | Túnez (32,0°N-38,0°N, 7,5°E-11,8°E), rejilla 127 × 77 |
+| Resolucion de entrada | 0,25° (~28 km) |
+| Resolucion de salida | 5,5 km (rejilla CERRA Lambert) |
+| Canales de entrada | 11 canales físicos y espaciotemporales + 2 canales de ruido multiescala (`coarse_factor=[8, 16]`) |
+| Funcion de perdida | CRPS justa sobre tierra (`land_only=True`, 4 miembros de entrenamiento / 8 de evaluación) |
+| Datos de entrenamiento | ERA5 0,25° -> CERRA 5,5 km, 2014-2019 (8.764 pasos de 6 horas) |
+| Validacion | Año 2020 retenido (1.464 pasos) |
+| Libreria | PyTorch |
+| Pipeline | image-to-image |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una U-Net probabilística multi-escala con 32 canales base y profundidad 3, lo que resulta en unos 2,15 millones de parámetros. La entrada combina 11 canales físicos y espaciotemporales (temperatura a 2 m interpolada bilinealmente, orografía fina y diferencia de elevación respecto a la superficie gruesa, máscara tierra-mar e influencia costera exponencial con escala de 25 km, latitud y longitud normalizadas, hora del día y día del año codificados como seno y coseno) junto con 2 canales de ruido gaussiano multi-escala (`coarse_factor=[8, 16]`) que introducen la estocasticidad necesaria para generar ensembles.
+La arquitectura es una U-Net probabilística de múltiples escalas con aproximadamente 2,15 millones de parámetros, configurada con `base_channels=32` y `depth=3`. Recibe 11 canales de entrada de naturaleza física y espaciotemporal (temperatura a 2 m interpolada bilinealmente, orografía fina a 5,5 km y diferencia de elevación respecto a la superficie gruesa, máscara tierra-mar fina, entre otros) más 2 canales de ruido multiescala con factores de engrosamiento 8 y 16. Esta inyección de ruido en múltiples escalas es lo que permite generar ensembles estocásticos en lugar de una única predicción determinista.
 
-El entrenamiento se realizó con pares de reanálisis ERA5 (0,25°) y CERRA (5,5 km) entre 2014 y 2019 (8.764 pasos cada 6 horas), con validación held-out en 2020 (1.464 pasos). La función de pérdida es CRPS justa restringida a celdas de tierra, con 4 miembros en entrenamiento y 8 en evaluación. Un aspecto destacable es que el modelo nunca ve predicciones numéricas ni de IA durante el entrenamiento, lo que habilita su aplicación zero-shot a ensembles operativos. Las estadísticas de normalización del periodo de entrenamiento están embebidas en `model.pt`.
+El entrenamiento se realizó exclusivamente sobre pares de reanálisis ERA5 (0,25°) y CERRA (5,5 km) para el período 2014-2019, con 8.764 pasos temporales de 6 horas. La función de pérdida es CRPS calculada únicamente sobre celdas terrestres, con 4 miembros durante el entrenamiento y 8 en la evaluación. La validación se realizó sobre el año 2020 completo (1.464 pasos), con datos nunca vistos durante el entrenamiento. Una innovación destacable es que el modelo nunca ve pronósticos numéricos ni pronósticos de IA durante el entrenamiento, lo que le permite aplicarse de forma *zero-shot* a ensembles como IFS-ENS o AIFS-ENS en inferencia. Las estadísticas de normalización del período de entrenamiento (2014-2019) están incluidas dentro del propio archivo `model.pt`.
 
 ## Capacidades
 
-- Downscaling probabilístico de temperatura a 2 m desde 0,25° a 5,5 km sobre la malla CERRA en Túnez.
-- Generación de ensembles estocásticos mediante canales de ruido multi-escala, con control del número de realizaciones en inferencia.
-- Mejora de la resolución espacial efectiva: de 227,5 km (entrada ERA5) a 13,8 km por miembro, un factor de 16,5×.
-- Aplicación zero-shot a ensembles de predicción operativa como ECMWF IFS-ENS o AIFS-ENS.
-- Integración de predictores estáticos de alta resolución (orografía, máscara tierra-mar, influencia costera).
-- Evaluación probabilística calibrada (spread-skill ratio cercano a 1 en validación).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de regresión espacial.
+- Downscaling probabilístico de temperatura a 2 m desde 0,25° (~28 km) hasta 5,5 km sobre Túnez.
+- Generación de ensembles estocásticos: cada miembro preserva varianza de escala fina en costas y topografía, a diferencia de la regresión MSE determinista que tiende a suavizar.
+- Aplicación *zero-shot* a cualquier modelo de pronóstico de baja resolución (IFS-ENS, AIFS-ENS, GEFS) sin reentrenamiento.
+- Producción de hasta 40 miembros de ensemble en rejilla fina (10 miembros gruesos × 4 realizaciones estocásticas).
+- Verificación integrada contra estaciones WMO/INM tunecinas mediante la aplicación de demostración asociada.
+- Capacidad de resolución espacial efectiva: reduce la longitud de onda efectiva de 227,5 km a 13,8 km (16,5× más fina).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente geoespacial y numérico.
 
 ## Casos de uso
 
-- Predicción operativa regional en Túnez: aplicar el modelo a los 10 miembros de IFS-ENS (0,25°) para generar 40 miembros finos a 5,5 km y alimentar avisos meteorológicos con mejor detección de extremos (hit rate de calor >35 °C del 75,0 % frente al 68,2 % del ensemble grueso).
-- Estudios de impacto en agricultura: refinar campos de temperatura para modelar heladas y estrés térmico en cultivos de zonas de montaña, donde la mejora de CRPS alcanza el 31,1 % en el rango 500–1000 m.
-- Análisis climático histórico: downscaling de reanálisis ERA5 a 5,5 km para construir series locales de temperatura con detalle topográfico en la Dorsale tunecina.
-- Verificación y calibración de ensembles: usar el modelo como referencia de alta resolución para evaluar la dispersión de ensembles operativos mediante SSR y CRPS.
-- Planificación energética: estimación de demanda de refrigeración con campos de temperatura finos en zonas costeras e interiores, aprovechando la mejora en la representación de gradientes costeros.
-- Investigación en superresolución climática: servir como baseline ligero (2,15 M de parámetros) para comparar arquitecturas de downscaling probabilístico en regiones con topografía compleja.
-- Evaluación de extremos térmicos: análisis de olas de calor con mejor calibración probabilística (reducción del error de Brier del 25 % en umbral >35 °C).
+- Predicción meteorológica operativa regional en Túnez: el modelo permite afinar pronósticos de ensemble del ECMWF (IFS-ENS o AIFS-ENS) de 10 días a 5,5 km, reduciendo el RMSE de 2,18 K a 1,69 K y el CRPS de 1,53 K a 0,95 K frente a CERRA.
+- Gestión de olas de calor: con una tasa de detección de calor extremo (>35 °C) que sube del 68,2% al 75,0% y un error de Brier reducido un 25%, es adecuado para sistemas de alerta temprana sanitaria.
+- Agricultura de precisión: la mejora del 31,1% en CRPS en zonas de 500-1000 m de altitud permite planificar riego y proteger cultivos en la Dorsale tunecina, donde la interpolación bilineal falla por la topografía.
+- Verificación y calibración de ensembles: la aplicación de demostración incluye verificación contra 17 estaciones WMO/INM y espectros de potencia espaciales, útil para evaluar la calidad de pronósticos operativos.
+- Investigación climática regional: el modelo sirve como componente de *downscaling* estadístico para estudios de impacto en resolución fina sobre el norte de África.
+- Energía renovable: la mejora en la representación de la variabilidad espacial de temperatura en zonas costeras e interiores puede alimentar modelos de demanda eléctrica y de rendimiento de paneles solares.
+- Docencia y prototipado: con solo 2,15 millones de parámetros y pesos en un único `model.pt`, es ligero para experimentación en entornos académicos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Validación held-out 2020 (1.464 pasos, 9.290.544 pares píxel-tiempo) frente a CERRA 5,5 km:
+Validación sobre el año 2020 retenido (1.464 pasos, 9.290.544 pares píxel-tiempo sobre tierra):
 
 | Subconjunto | RMSE interpolación bilineal (K) | RMSE U-Net CRPS (K) | CRPS interpolación (K) | CRPS U-Net (K) | SSR |
 |---|---|---|---|---|---|
-| Toda la tierra | 1,383 | 0,932 (-32,6 %) | 1,046 | 0,475 (-54,6 %) | 0,860 |
-| Tierras bajas (0–200 m) | 1,310 | 0,927 (-29,2 %) | 0,970 | 0,470 (-51,5 %) | 0,863 |
-| Colinas (200–500 m) | 1,377 | 0,941 (-31,7 %) | 1,057 | 0,482 (-54,4 %) | 0,847 |
-| Altiplanos (500–1000 m) | 1,554 | 0,934 (-39,9 %) | 1,212 | 0,478 (-60,6 %) | 0,865 |
-| Dorsale (1000–1500 m) | 1,731 | 0,933 (-46,1 %) | 1,403 | 0,477 (-66,0 %) | 0,899 |
+| Toda la tierra | 1,383 | 0,932 (-32,6%) | 1,046 | 0,475 (-54,6%) | 0,860 |
+| Tierras bajas (0-200 m) | 1,310 | 0,927 (-29,2%) | 0,970 | 0,470 (-51,5%) | 0,863 |
+| Colinas (200-500 m) | 1,377 | 0,941 (-31,7%) | 1,057 | 0,482 (-54,4%) | 0,847 |
+| Altiplanos (500-1000 m) | 1,554 | 0,934 (-39,9%) | 1,212 | 0,478 (-60,6%) | 0,865 |
+| Montañas de la Dorsale (1000-1500 m) | 1,731 | 0,933 (-46,1%) | 1,403 | 0,477 (-66,0%) | 0,899 |
 
-RMSE diurno: 00 UTC 0,920 K; 06 UTC 0,946 K; 12 UTC 0,910 K; 18 UTC 0,952 K.
+El RMSE diurno se mantiene estable en todas las horas sinópticas (00 UTC: 0,920 K; 06 UTC: 0,946 K; 12 UTC: 0,910 K; 18 UTC: 0,952 K).
 
-Inferencia zero-shot a 10 días con IFS-ENS (10 miembros × 4 realizaciones = 40 miembros finos):
+Inferencia de pronóstico a 10 días con IFS-ENS *zero-shot*:
 
-| Verificación | Métrica | Ensemble grueso | Downscaled |
+| Métrica | Antes | Después | Mejora |
 |---|---|---|---|
-| Frente a CERRA 5,5 km (tierra) | RMSE | 2,18 K | 1,69 K (-22,5 %) |
-| Frente a CERRA 5,5 km (tierra) | CRPS | 1,53 K | 0,95 K (-37,9 %) |
-| 17 estaciones WMO/INM | CRPS global | 1,173 K | 1,028 K (-12,4 %) |
-| 17 estaciones WMO/INM | RMSE | 1,856 K | 1,803 K (-2,8 %) |
-| 17 estaciones WMO/INM | Sesgo frío | -0,868 K | -0,693 K |
-| 17 estaciones WMO/INM | SSR | 0,465 | 0,644 |
-
-Mejoras por altitud en estaciones: +12,9 % CRPS en 200–500 m y +31,1 % en 500–1000 m; el 100 % de las estaciones interiores/montañosas (>200 m) mejoraron. Detección de calor extremo (>35 °C): hit rate 68,2 % → 75,0 %; error de Brier -25 %. Mejora de CRPS en estaciones de -38 % a +24 h y -32 % a +48 h.
+| RMSE vs CERRA | 2,18 K | 1,69 K | -22,5% |
+| CRPS vs CERRA | 1,53 K | 0,95 K | -37,9% |
+| CRPS vs 17 estaciones | 1,173 K | 1,028 K | -12,4% |
+| RMSE vs 17 estaciones | 1,856 K | 1,803 K | -2,8% |
+| Sesgo frío | -0,868 K | -0,693 K | reducido |
+| SSR (estaciones) | 0,465 | 0,644 | mejorado |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con ~2,15 M de parámetros, el modelo cabe holgadamente en cualquier GPU consumer (menos de 1 GB en FP32 para pesos y activaciones de una rejilla 127 × 77).
-- GPU recomendadas: cualquier GPU moderna; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema. El cuello de botella no es el modelo sino el preprocesado de datos ERA5/CERRA y la gestión de ensembles.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM; también es viable en CPU para inferencia puntual.
-- Opciones de despliegue: PyTorch nativo mediante el paquete `weather-forecast-model-downscaler` (clase `Downscaler`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera un throughput alto en GPU, pero no se han publicado cifras.
+- VRAM estimada para inferencia: muy baja. Con ~2,15 millones de parámetros en precisión completa (fp32), los pesos ocupan aproximadamente 8,6 MB; la memoria dominante será la de los tensores de activación de la U-Net sobre la rejilla 127 × 77, del orden de decenas de MB.
+- GPU recomendadas: cualquier GPU moderna es suficiente. Una NVIDIA RTX 4090, A100 o H100 están sobredimensionadas para este modelo; una GPU de gama media o incluso una GTX 1650 bastan.
+- Cabe en cualquier GPU de consumo e incluso es viable en CPU para inferencia por lotes.
+- Opciones de despliegue: PyTorch nativo (pesos en `model.pt`), exportación a TorchScript u ONNX para producción. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada. La aplicación de demostración en Hugging Face Spaces sugiere inferencia interactiva viable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Resolución entrada/salida | Región | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| InfectV22/tunisia-temperature-downscaler | U-Net probabilística CRPS | ~2,15 M | 0,25° → 5,5 km | Túnez | other (mixed-see-card) | Hugging Face |
-| Interpolación bilineal (baseline) | Método determinista | 0 | 0,25° → 5,5 km | Cualquiera | no aplica | Estándar |
-| Downscalers deterministas tipo MSE | CNN/U-Net | variable | 0,25° → 5,5 km | Variable | variable | Variable |
-
-No se dispone en la información proporcionada de otros modelos comparables publicados con métricas verificables en la misma región y tarea. La comparación principal disponible es frente a la interpolación bilineal, incluida en la tabla de benchmarks.
+No se dispone de información sobre modelos comparables de downscaling probabilístico de temperatura para Túnez en la documentación proporcionada. Como referencia metodológica, el modelo se compara internamente contra la interpolación bilineal (línea base), frente a la cual mejora el RMSE un 32,6% y el CRPS un 54,6% en toda la tierra. No se han publicado comparaciones con otros downscalers neuronales (por ejemplo, variantes de U-Net deterministas o modelos de difusión) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Cobertura geográfica restringida a Túnez (32,0°N–38,0°N, 7,5°E–11,8°E); no debe aplicarse fuera de esa región sin reentrenamiento.
-- Entrenado solo con pares ERA5–CERRA de 2014–2019; puede degradarse ante regímenes climáticos no representados en ese periodo.
-- La validación held-out se limita a 2020; no hay evidencia publicada de robustez en años posteriores.
-- Riesgo de alucinación en el sentido de generar estructuras espaciales plausibles pero no observadas, especialmente en zonas con pocas estaciones de verificación.
-- Sesgo frío residual en estaciones (-0,693 K tras downscaling), aunque reducido respecto al ensemble grueso.
-- Calibración imperfecta del ensemble: SSR de 0,644 en estaciones (por debajo de 1, lo que indica subdispersión) y 0,860 en validación frente a CERRA.
-- La licencia `other` / `mixed-see-card` exige revisar el fichero LICENSE del repositorio antes de cualquier uso comercial; no se especifican términos concretos en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso comunitario ni mantenimiento.
-- Dependencia de la disponibilidad y calidad de los datos de entrada ERA5, CERRA e IFS-ENS, sujetos a sus propias licencias (Copernicus, ECMWF).
-- No es un modelo de lenguaje: no soporta instrucciones en lenguaje natural, tool calling ni agentes.
+- Cobertura geográfica restringida exclusivamente a Túnez (32,0°N-38,0°N, 7,5°E-11,8°E); no es aplicable a otras regiones sin reentrenamiento.
+- Entrenado solo con pares ERA5-CERRA de 2014-2019; puede degradarse ante regímenes climáticos no representados en ese período.
+- La validación *zero-shot* se documenta con IFS-ENS; el comportamiento con otros ensembles (GEFS, AIFS-ENS) se menciona pero los resultados cuantitativos detallados corresponden a IFS-ENS.
+- Sesgo frío residual de -0,693 K frente a estaciones, aunque reducido respecto a la interpolación.
+- El repositorio tiene 0,0 GB y no se confirma la disponibilidad efectiva de los pesos `model.pt`; verificar antes de usar en producción.
+- Licencia mixta (*mixed-see-card*) con archivo LICENSE no incluido en el texto de la model card: es imprescindible revisar las condiciones antes de cualquier uso comercial.
+- Riesgo de alucinación no aplica en el sentido de modelos de lenguaje, pero sí existe riesgo de generar estructuras espaciales plausibles no observadas en los miembros estocásticos; el SSR de 0,860 en validación indica una dispersión ligeramente insuficiente (infradispersión).
+- No es un modelo de lenguaje: no soporta texto, código, tool calling ni agentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/InfectV22/tunisia-temperature-downscaler
-- Paquete de inferencia (GitHub): https://github.com/EmmaScharfmann/weather-forecast-model-downscaler
-- Repositorio de pesos: `model.pt` en el propio repositorio de Hugging Face
-- Figuras de evaluación: `reports/1_overview_grid.png`, `reports/val_maps.png`, `reports/curves.png`, `reports/spectrum.png`, `reports/2_coarse_cerra_downscaled.png`, `reports/3_error_vs_cerra.png`, `reports/4_station_plume.png`, `reports/scorecard.png`, `reports/improvement.png`, `reports/summary.json` (rutas dentro del repositorio)
-- ERA5 (Copernicus C3S): https://cds.climate.copernicus.eu/
-- CERRA (Copernicus C3S): https://climate.copernicus.eu/
-- ECMWF IFS-ENS: https://www.ecmwf.int/
-- NOAA Integrated Surface Database (ISD): https://www.ncei.noaa.gov/products/land-based-station/integrated-surface-database
+- Modelo en Hugging Face: https://huggingface.co/InfectV22/tunisia-temperature-downscaler
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/InfectV22/tunisia-downscaling-demo
+- Aplicación completa (fullscreen): https://infectv22-tunisia-downscaling-demo.static.hf.space
+- Copernicus CERRA (rejilla de referencia): no disponible en la información proporcionada
+- ERA5 (reanálisis de entrada): no disponible en la información proporcionada
+- ECMWF IFS-ENS / AIFS-ENS: no disponible en la información proporcionada
+- NOAA Integrated Surface Database (ISD): no disponible en la información proporcionada

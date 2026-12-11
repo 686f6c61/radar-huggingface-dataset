@@ -2,97 +2,98 @@
 
 ## Resumen
 
-Mage-VL-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo multimodal microsoft/Mage-VL, un vision-language model de tipo "Codec-Native" desarrollado por Microsoft Research. Esta publicacion concreta la mantiene el usuario independiente Enochxyn y no constituye una version oficial de Microsoft ni de ggml-org. El modelo base combina una torre de vision (Mage-ViT) con un backbone de texto Qwen3-4B, lo que da un total de 4.411.424.256 parametros.
+Mage-VL es un modelo de lenguaje y visión (video-language model) desarrollado por Microsoft, presentado como un modelo "codec-native" para comprensión conjunta de imágenes y vídeo. La versión aquí descrita es la cuantización GGUF del modelo base (no la variante `Mage-VL-Cowork` orientada a uso de ordenador), publicada por el usuario Enochxyn en Hugging Face. El modelo combina una torre de visión propia, Mage-ViT, con el backbone de texto Qwen3-4B-Instruct-2507, que se mantiene congelado durante el entrenamiento.
 
-El objetivo de esta publicacion es hacer accesible el modelo original a traves de llama.cpp, permitiendo inferencia local en CPU y GPU sin necesidad de infraestructura de servidor. Incluye tanto el backbone de texto cuantizado como el proyector multimodal (mmproj) necesario para procesar imagenes y video. El modelo base esta disenado para comprension de imagen y video, con un enfasis particular en el procesamiento de video mediante muestreo de fotogramas.
+La relevancia de esta publicación es doble: por un lado, permite ejecutar un modelo multimodal de 4.400 millones de parámetros en hardware de consumo mediante llama.cpp, algo imposible con los pesos originales en safetensors; por otro, incluye un parche de conversión de 10 líneas que extiende el soporte de llama.cpp a la arquitectura `MageVLForConditionalGeneration`, hasta ahora no registrada en el conversor oficial.
 
-La relevancia actual radica en que permite ejecutar un modelo vision-language de 4.4B parametros en hardware de consumo, algo poco habitual en modelos multimodales. La publicacion es reciente (diciembre de 2026) y aun no acumula descargas ni valoraciones, por lo que debe considerarse una conversion independiente sin validacion comunitaria extensa.
+El resultado es un paquete de cuantizaciones (BF16, Q8_0 y Q4_K_M) más el proyector multimodal `mmproj` necesario para el procesamiento de imagen y vídeo, con licencia Apache 2.0 y validación bit-exacta frente a los tensores originales. Con 518 descargas y creado en diciembre de 2026, es una opción práctica para prototipado local de tareas image-text-to-text y análisis de vídeo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language: torre de vision Mage-ViT + backbone de texto Qwen3 (transformer denso) |
-| Parametros totales | 4.411.424.256 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (el ejemplo de servidor usa -c 8192, pero no se confirma como maximo oficial) |
-| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M (texto); BF16 y Q8_0 para mmproj |
+| Arquitectura | Vision-language: torre de visión Mage-ViT (ViT-Large/16) + backbone de texto Qwen3-4B-Instruct-2507 |
+| Parametros totales | 4.411.424.256 (4,41 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el ejemplo de servidor usa 8192 tokens) |
+| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M (texto); BF16 y Q8_0 (mmproj) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base original) |
-
-Detalles adicionales del backbone de texto (metadatos GGUF): arquitectura `qwen3`, 36 capas, 2560 dimensiones ocultas, 32 cabezas de atencion con 8 cabezas KV, rope base 5e6. Detalles del mmproj: `clip.projector_type = magevl`, imagen 448, patch 16, 24 capas, 16 cabezas, merge espacial 2, pixeles minimos/maximos 3136/4000000.
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (texto y mmproj separados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base microsoft/Mage-VL es un vision-language model "Codec-Native" que combina una torre de vision denominada Mage-ViT con un backbone de texto Qwen3-4B. La torre de vision procesa imagenes a 448 pixeles con patches de 16, a traves de 24 capas y 16 cabezas, con un merge espacial de factor 2. El proyector multimodal (`magevl`) conecta las representaciones visuales con el espacio de embeddings del backbone de texto. El backbone Qwen3 tiene 36 capas, 2560 dimensiones ocultas y usa atencion con 32 cabezas y 8 cabezas KV (GQA).
+La arquitectura se compone de dos bloques. La torre de visión, Mage-ViT, es un ViT-Large/16 con 1024 dimensiones ocultas, 24 capas, 16 cabezas, parches de 16 píxeles, RoPE tridimensional con reparto 4:6:6 (t:h:w) y fusión espacial 2x2. Se construye sobre la arquitectura OneVision Encoder pero se entrena desde cero con aproximadamente 560 millones de imágenes sin etiquetar y 100 millones de fotogramas de vídeo sin etiquetar, alrededor de 1/20 de los pares imagen-texto que usa SigLIP2. Según el paper, alcanza paridad en representación de imagen con SigLIP2 (ImageNet 85,69 frente a 85,92 en sonda lineal) y mejoras claras en vídeo (HMDB-51 85,13 frente a 84,61; K400 84,83 frente a 83,93).
 
-La denominacion "Codec-Native" hace referencia a que el modelo original de Microsoft incorpora un codec neuronal (DCVC) y un mecanismo de streaming (`streammind`) para el procesamiento de video. Sin embargo, estas componentes no estan presentes en los archivos GGUF: en llama.cpp el video se decodifica con ffmpeg en fotogramas muestreados que se alimentan a la torre de vision. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada.
-
-La conversion a GGUF se realizo con llama.cpp b12977 y requirio un parche de 10 lineas en el conversor, ya que el conversor upstream solo registraba la arquitectura de la variante Mage-VL-Cowork (`LlavaOnevision2ForConditionalGeneration`) y no la de Mage-VL (`MageVLForConditionalGeneration`). El parche elimina el prefijo `model.` de los tensores visuales y registra la arquitectura en el backbone Qwen3. La validacion reportada incluye fidelidad de tensores bit-exacta en 21 tensores muestreados y paridad de metadatos con el GGUF oficial de la variante Cowork.
+El backbone de texto es Qwen3-4B-Instruct-2507 sin modificar: 36 capas, 2560 dimensiones ocultas, 32 cabezas de atención con 8 cabezas KV, vocabulario de 151936 tokens y base RoPE de 5e6. El paper mantiene el modelo de lenguaje congelado durante el entrenamiento de la compuerta de streaming, de modo que las contribuciones se concentran en la ruta de entrada (selección de parches codec-native), la receta de entrenamiento de la torre de visión y el diseño del sistema (compuerta de eventos "System 1" más decodificador "System 2" congelado). No se documentan en la información disponible detalles sobre RLHF o DPO ni el número total de tokens de entrenamiento del bloque de lenguaje.
 
 ## Capacidades
 
-- Generacion de texto y comprension de imagenes: descripcion detallada de fotografias, respuesta a preguntas visuales y analisis de contenido grafico.
-- Comprension de video mediante muestreo de fotogramas (extraidos con ffmpeg), con capacidad de resumir y describir el contenido de un clip.
-- Procesamiento multimodal image-text-to-text en un unico pipeline.
-- Conversacion multi-turno (tag `conversational` en el repo).
-- Compatibilidad con endpoints tipo OpenAI a traves de `llama-server` con flag `--jinja`.
-- Soporte de chat template preservado desde el modelo original (eos 151645, tokenizer gpt2/qwen2).
-- Capacidades de razonamiento y codigo heredadas del backbone Qwen3-4B (no confirmadas explicitamente en la informacion disponible).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Modo thinking (etiquetas think): no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento general, heredados del backbone Qwen3-4B-Instruct-2507.
+- Comprensión de imágenes: descripción detallada, respuesta a preguntas visuales y análisis de contenido fotográfico.
+- Comprensión de vídeo: resumen y descripción de clips mediante extracción de fotogramas con ffmpeg (el ejemplo usa `--video-fps 0.1`, 43 fotogramas muestreados).
+- Procesamiento multimodal conjunto imagen-texto con el proyector `mmproj` (obligatorio: el backbone solo no ve imágenes ni vídeo).
+- Soporte de plantilla de chat preservada (token EOS 151645, plantilla Qwen2) para conversaciones multi-turno.
+- Compatibilidad con servidor OpenAI-compatible mediante `llama-server` con `--jinja`.
+- Soporte de resolución variable en la torre de visión (píxeles mínimos 3136, máximos 4.000.000).
+- No se documentan en la información disponible capacidades de tool calling, agentes, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Descripcion automatizada de imagenes en catalogos de producto: el modelo puede generar descripciones detalladas de fotografias a 448 pixeles, adecuado para enriquecer fichas de e-commerce con texto generado a partir de imagenes.
-- Resumen de videos cortos en local: mediante muestreo de fotogramas con ffmpeg y el mmproj, se pueden generar resumenes de clips sin enviar datos a servicios en la nube, util para contenido sensible.
-- Asistencia a personas con discapacidad visual: el modelo puede describir el contenido de imagenes capturadas por camara en tiempo real, ejecutandose en hardware de consumo gracias a la cuantizacion Q4_K_M de 2.53 GiB.
-- Analisis de documentos escaneados y capturas de pantalla: al ser un modelo image-text-to-text, puede extraer y describir informacion de imagenes con texto, integrable en flujos de digitalizacion.
-- Prototipado de aplicaciones multimodales en local: desarrolladores que necesiten un VLM pequeno para pruebas sin GPU dedicada pueden usar Q4_K_M en CPU con llama.cpp, con latencia de aproximadamente 5 s por fotograma a 852x480 en un CPU de 6 nucleos.
-- Moderacion de contenido visual: clasificacion y descripcion de imagenes subidas por usuarios en un servidor compatible con OpenAI, desplegado con `llama-server` en una maquina con GPU de consumo.
-- Investigacion en vision-language: base para experimentos de evaluacion de modelos multimodales pequenos, con pesos abiertos y licencia Apache-2.0 que permite modificacion y redistribucion.
+- Descripción automática de imágenes en catálogos: el modelo puede generar descripciones detalladas de fotografías de producto con una sola instrucción, ejecutándose en local con Q4_K_M y el proyector BF16.
+- Resumen de vídeo para moderación o indexación: muestreando fotogramas con ffmpeg a baja tasa (por ejemplo 0,1 fps) y pasándolos con `--video`, permite generar resúmenes de clips sin subir contenido a servicios externos.
+- Accesibilidad: generación de texto alternativo y descripciones para vídeos e imágenes en aplicaciones de lectura de pantalla, aprovechando la ventana de contexto configurable del servidor.
+- Prototipado de asistentes visuales en estaciones de trabajo: con 2,53 GiB para Q4_K_M más 0,62 GiB de mmproj, cabe en GPU de consumo y permite iterar sobre prompts sin coste de API.
+- Análisis de contenido en entornos con requisitos de privacidad: al ejecutarse íntegramente en local mediante llama.cpp, es adecuado para procesar imágenes y vídeo sensibles que no pueden salir de la infraestructura propia.
+- Integración en pipelines de investigación en visión-lenguaje: la licencia Apache 2.0 y la validación bit-exacta de tensores facilitan reproducir experimentos y comparar contra SigLIP2 u otros encoders.
+- Servicio interno compatible con OpenAI: desplegado con `llama-server --jinja`, puede sustituir a APIs comerciales en herramientas que ya hablan el protocolo OpenAI para tareas image-text-to-text.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos numéricos disponibles en la información proporcionada son los del paper para la torre de visión, no para el modelo completo en tareas de generación:
 
-La unica validacion de rendimiento reportada es cualitativa: inferencia en CPU con Q4_K_M que describe correctamente una foto de un perro y resume un video musical a traves de 43 fotogramas muestreados. El throughput de video esta dominado por la codificacion por fotograma, aproximadamente 5 s por fotograma en un CPU de escritorio de 6 nucleos para entrada de 852x480.
+| Benchmark | Mage-ViT | SigLIP2 |
+|---|---|---|
+| ImageNet (sonda lineal) | 85,69 | 85,92 |
+| HMDB-51 | 85,13 | 84,61 |
+| K400 | 84,83 | 83,93 |
+
+No se han publicado resultados de benchmarks del modelo completo (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el backbone Q4_K_M ocupa 2.53 GiB y el mmproj BF16 0.62 GiB (total aproximado 3.15 GiB); con Q8_0 el backbone ocupa 4.37 GiB y el mmproj Q8_0 0.33 GiB (total aproximado 4.7 GiB); BF16 completo requiere 8.22 GiB mas 0.62 GiB (aproximadamente 8.84 GiB).
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para Q4_K_M (RTX 3060, RTX 4060, RTX 4090); para BF16 se recomienda al menos 12 GB (RTX 4070 Ti, RTX 4080, A100, H100).
-- Cabe en GPU de consumo: si, en Q4_K_M y Q8_0 en GPUs con 6-8 GB de VRAM; en BF16 en GPUs de gama alta con 12 GB o mas.
-- Opciones de despliegue: llama.cpp (llama-mtmd-cli para CLI, llama-server para servidor compatible con OpenAI), con builds a partir de b12192 (PR #31819 con soporte `magevl`). No se menciona compatibilidad con vLLM, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: aproximadamente 5 s por fotograma en CPU de 6 nucleos para video a 852x480; no se dispone de datos de throughput en GPU.
+- VRAM estimada: Q4_K_M (2,53 GiB) más mmproj BF16 (0,62 GiB) ronda los 3,2 GiB en pesos; con caché KV y contexto de 8192 tokens conviene reservar entre 5 y 7 GiB. La variante Q8_0 (4,37 GiB) más mmproj Q8_0 (0,33 GiB) requiere aproximadamente 5 GiB en pesos.
+- GPU recomendadas: cualquier GPU con 8 GiB o más (RTX 3060 Ti, RTX 4060, RTX 4070) para Q4_K_M; 12-16 GiB (RTX 4070 Ti, RTX 4080) para Q8_0; A100 o H100 solo si se busca throughput alto en servidor.
+- Cabe en GPU de consumo: sí, Q4_K_M en GPUs de 8 GiB y Q8_0 en GPUs de 12 GiB o más.
+- Opciones de despliegue: llama.cpp (CLI `llama-mtmd-cli` y servidor `llama-server`); requiere una build con soporte `magevl` (desde b12192, probado con b12977). No se documenta soporte en vLLM, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles. La validación se realizó en CPU con Q4_K_M, describiendo correctamente una foto de un perro y resumiendo un vídeo musical de 43 fotogramas, sin cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Vision/video | Licencia | Formato GGUF |
 |---|---|---|---|---|---|
-| Mage-VL-GGUF (esta ficha) | 4.41B | No disponible | Apache-2.0 | GGUF | VLM con vision y video, cuantizado para llama.cpp |
-| microsoft/Mage-VL (base) | 4.41B | No disponible | Apache-2.0 | Safetensors | Modelo original con codec neuronal DCVC y streammind |
-| ggml-org/Mage-VL-Cowork-GGUF | No disponible | No disponible | Apache-2.0 | GGUF | Variante oficial para uso de ordenador, misma arquitectura de vision y backbone |
+| Mage-VL (esta ficha) | 4,41 mil millones | No disponible | Imagen y vídeo | Apache 2.0 | Sí (Q4_K_M, Q8_0, BF16) |
+| Qwen3-4B-Instruct-2507 | 4 mil millones | No disponible en esta ficha | Solo texto | Apache 2.0 | Sí (ampliamente disponible) |
+| Mage-VL-Cowork | No disponible | No disponible | Imagen y vídeo (uso de ordenador) | No disponible | Sí (oficial ggml-org) |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada. La comparativa con modelos como Qwen2.5-VL, InternVL o LLaVA no puede realizarse sin datos verificables.
+La comparación con alternativas de la misma categoría (modelos vision-language de ~4B con soporte GGUF) no está disponible en la información proporcionada; los datos de Mage-VL-Cowork y Qwen3-4B se incluyen solo como referencia de linaje, no como benchmark comparativo.
 
 ## Limitaciones y advertencias
 
-- Ausencia del pipeline Codec-Native: el codec neuronal DCVC (`neural_codec/`) y el mecanismo de streaming (`streammind`) del modelo original no estan incluidos en los archivos GGUF; el video se procesa por muestreo de fotogramas con ffmpeg, lo que degrada la comprension temporal fina.
-- Coste lineal en video: el throughput de video esta dominado por la codificacion por fotograma (aproximadamente 5 s por fotograma en CPU de 6 nucleos), por lo que videos largos resultan costosos en tiempo.
-- Dependencia del mmproj: el backbone solo no puede procesar imagenes ni video; es obligatorio cargar el archivo `mmproj-*` correspondiente.
-- Requisito de build especifico: se necesita llama.cpp b12192 o superior (PR #31819); builds anteriores no cargaran el proyector `magevl`.
-- Publicacion no oficial: no es una release de Microsoft ni de ggml-org; es una conversion independiente sin validacion comunitaria (0 descargas, 0 likes en el momento de la ficha).
-- Idiomas soportados no especificados: no se confirma el soporte multilingue ni el rendimiento en castellano.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad factual en la informacion disponible.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Licencia Apache-2.0: permite uso comercial y modificacion, pero el autor de la conversion no ofrece garantias; conviene verificar la licencia del modelo base original.
-- Contexto maximo no confirmado: el ejemplo de servidor usa `-c 8192`, pero no se especifica si es el limite oficial del modelo.
+- El backbone por sí solo no procesa imágenes ni vídeo: es obligatorio cargar el archivo `mmproj` correspondiente.
+- Requiere una build de llama.cpp con soporte `magevl` (b12192 o posterior); versiones anteriores fallarán al cargar el proyector.
+- La conversión desde el modelo original necesita un parche de 10 líneas (`magevl-support.diff`) porque el conversor oficial no registra `MageVLForConditionalGeneration`; sin él no se pueden reproducir los GGUF.
+- El modelo base no está ajustado para uso de ordenador ni para tareas agénticas; para eso existe la variante Mage-VL-Cowork.
+- No se documentan idiomas soportados ni evaluación multilingüe; el comportamiento fuera del inglés es incierto.
+- No se publican benchmarks del modelo completo, por lo que el rendimiento en razonamiento, código o matemáticas no está verificado.
+- Riesgo de alucinación inherente a los modelos de lenguaje de 4B, especialmente en descripciones de imágenes ambiguas o vídeos con pocos fotogramas muestreados.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base subyacente y sus pesos originales deben verificarse por separado; esta ficha solo cubre la cuantización GGUF publicada.
+- El muestreo de vídeo a baja tasa de fotogramas puede perder eventos breves; ajustar `--video-fps` según el caso de uso.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta conversion: https://huggingface.co/Enochxyn/Mage-VL-GGUF
-- Modelo base original: https://huggingface.co/microsoft/Mage-VL
-- PR de soporte `magevl` en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/31819
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio GGUF: https://huggingface.co/Enochxyn/Mage-VL-GGUF
+- Modelo base: https://huggingface.co/microsoft/Mage-VL
+- GGUF oficial de la variante Cowork: https://huggingface.co/ggml-org/Mage-VL-Cowork-GGUF
+- PR de soporte Mage-VL en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/31819
+- Rama con el parche de conversión: https://github.com/EnochxynL/llama.cpp/compare/master...EnochxynL:llama.cpp:pr-magevl-base?expand=1

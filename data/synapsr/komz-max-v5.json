@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 21,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -140,57 +140,57 @@
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Public Gold Breton Dev (Full 2,725 segs / 600-seg v4 parity)",
+      "dataset": "Public Gold Breton Dev (Full 2,725 segs: 91.8% BSDB/CRBC + 7.7% Lingua Libre)",
       "metric": "WER (FP16, beam=5, Full 2,725)",
       "value": 37.4
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Public Gold Breton Dev (Full 2,725 segs / 600-seg v4 parity)",
+      "dataset": "Public Gold Breton Dev (Full 2,725 segs: 91.8% BSDB/CRBC + 7.7% Lingua Libre)",
       "metric": "CER (FP16, beam=5, Full 2,725)",
       "value": 20.09
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Public Gold Breton Dev (Full 2,725 segs / 600-seg v4 parity)",
+      "dataset": "Public Gold Breton Dev (Full 2,725 segs: 91.8% BSDB/CRBC + 7.7% Lingua Libre)",
       "metric": "WER (FP16, beam=5, 600-seg v4 parity)",
       "value": 39.15
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Public Gold Breton Dev (Full 2,725 segs / 600-seg v4 parity)",
+      "dataset": "Public Gold Breton Dev (Full 2,725 segs: 91.8% BSDB/CRBC + 7.7% Lingua Libre)",
       "metric": "WER (INT8, beam=5, Full 2,725)",
       "value": 37.48
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Public Gold Breton Dev (Full 2,725 segs / 600-seg v4 parity)",
+      "dataset": "Public Gold Breton Dev (Full 2,725 segs: 91.8% BSDB/CRBC + 7.7% Lingua Libre)",
       "metric": "CER (INT8, beam=5, Full 2,725)",
       "value": 20.23
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Mozilla Common Voice 22.0 Breton Test (Full 2,865 segs / 1,000-seg v4 parity)",
-      "metric": "WER (INT8, beam=1, Full 2,865)",
-      "value": 4.75
+      "dataset": "Mozilla Common Voice 22.0 Breton Test (Full 2,865 segs — see CV22 caveat)",
+      "metric": "WER (FP16, beam=5, Full 2,865)",
+      "value": 5.55
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Mozilla Common Voice 22.0 Breton Test (Full 2,865 segs / 1,000-seg v4 parity)",
-      "metric": "CER (INT8, beam=1, Full 2,865)",
-      "value": 1.19
+      "dataset": "Mozilla Common Voice 22.0 Breton Test (Full 2,865 segs — see CV22 caveat)",
+      "metric": "CER (FP16, beam=5, Full 2,865)",
+      "value": 1.34
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Mozilla Common Voice 22.0 Breton Test (Full 2,865 segs / 1,000-seg v4 parity)",
+      "dataset": "Mozilla Common Voice 22.0 Breton Test (Full 2,865 segs — see CV22 caveat)",
       "metric": "WER (INT8, beam=5, Full 2,865)",
       "value": 5.37
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Mozilla Common Voice 22.0 Breton Test (Full 2,865 segs / 1,000-seg v4 parity)",
-      "metric": "WER (FP16, beam=5, Full 2,865)",
-      "value": 5.55
+      "dataset": "Mozilla Common Voice 22.0 Breton Test (Full 2,865 segs — see CV22 caveat)",
+      "metric": "WER (INT8, beam=1, Full 2,865)",
+      "value": 4.75
     },
     {
       "task": "Automatic Speech Recognition",

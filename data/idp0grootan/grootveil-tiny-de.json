@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "IDP0grootan/GrootVeil-tiny-de",
+  "slug": "idp0grootan-grootveil-tiny-de",
+  "author": "IDP0grootan",
+  "url": "https://huggingface.co/IDP0grootan/GrootVeil-tiny-de",
+  "created_at": "2026-12-10T20:42:06.000Z",
+  "updated_at": "2026-12-10T22:24:14.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "safetensors",
+    "roberta",
+    "pii",
+    "ner",
+    "privacy",
+    "token-classification",
+    "de",
+    "base_model:GeistBERT/GeistBERT_base",
+    "base_model:finetune:GeistBERT/GeistBERT_base",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 82895653,
+  "parameters_human": "82.9M",
+  "storage_bytes": 333290029,
+  "storage_human": "333 MB",
+  "context_length": null,
+  "base_model": "GeistBERT/GeistBERT_base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

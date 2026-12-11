@@ -2,104 +2,108 @@
 
 ## Resumen
 
-Hy-Memory-30B-A3B-LibreChat-GGUF es una exportación cuantizada en formato GGUF (calibrada con imatrix) del modelo especializado Hy-Memory-30B-A3B-LibreChat, un fine-tune comunitario e independiente del modelo base tencent/Hy-Memory-30B-A3B. Lo publica el usuario arvedo bajo licencia Apache-2.0. No es un modelo de chat o generación de texto de propósito general: está entrenado específicamente para dos tareas dentro de LibreChat, las operaciones de memoria (set_memory, delete_memory y variantes multi-operación) y la generación de títulos de conversación en 28 idiomas, además de ofrecer niveles de esfuerzo de razonamiento controlables mediante etiquetas think.
+Hy-Memory-30B-A3B-LibreChat-GGUF es la exportacion a formato GGUF (Q4_K_M con imatrix CUDA) del modelo profesor de memoria y titulos para LibreChat desarrollado por el usuario arvedo. No es un asistente conversacional de proposito general: es un modelo especializado en dos tareas concretas dentro de la integracion con LibreChat, la actualizacion de memoria persistente (operaciones `set_memory` y `delete_memory`) y la generacion de titulos de conversacion en 28 idiomas.
 
-El modelo base es un MoE de 30.064.725.888 parámetros totales con 3B activos, 48 capas y 128 expertos con top-8, con una ventana de contexto nativa de 262.144 tokens y entrenamiento QAT a 32.768 tokens. Esta versión GGUF se distribuye en una única cuantización Q4_K_M calibrada con imatrix sobre 240 muestras de validación no vistas, con un tamaño de 18,47 GB, pensada para ejecutarse en llama.cpp/llama-server con soporte nativo del tipo de arquitectura hy_v3.
+El modelo es un MoE de 30.064.725.888 parametros totales con aproximadamente 3B activos, construido sobre la arquitectura Hy-V3 y entrenado con contexto nativo de 262.144 tokens, incluyendo QAT a 32.768 tokens y QAT-DPO on-policy. La version publicada corresponde al checkpoint `v2-clean-b4` con DPO aplicado (`b4-dpo`), cuantizada a partir del padre NVFP4.
 
-Su relevancia es acotada pero concreta: permite desplegar localmente un especialista de memoria y titulación para LibreChat en hardware de consumo o estaciones de trabajo con RAM suficiente, sin depender de APIs externas, y sirve además como generador de datos sintéticos para el dataset librememo-v2-synth-factory. El autor advierte explícitamente de que no debe usarse para conversación general, generación de texto libre, código o simulación de chat.
+Su relevancia practica es que permite a colaboradores con GPUs de 16 GB o Macs generar trazas de entrenamiento para el dataset sintetico `librememo-v2-synth-factory`, sirviendo como profesor en un pipeline de destilacion hacia un estudiante compacto LibreMemo de 1.8B con embeddings offloaded a RAM/NVMe. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (hy_v3), 48 capas, 128 expertos top-8 |
-| Parametros totales | 30.064.725.888 (30B) |
-| Parametros activos | 3B (A3B) |
-| Longitud de contexto | 262.144 tokens nativa; entrenamiento QAT a 32.768 tokens |
-| Tipos de cuantizacion | Q4_K_M calibrada con imatrix (unica incluida en el repo) |
-| Idiomas soportados | 28 idiomas (titulacion de conversaciones en escritura nativa); lista completa no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (con chat_template.jinja, imatrix_v2_b3.dat y hy_v3_v2_reasoning_parser.py) |
+| Arquitectura | Transformer MoE (Hy-V3, tag `hy_v3`) |
+| Parametros totales | 30.064.725.888 |
+| Parametros activos | ~3B (denominacion A3B) |
+| Longitud de contexto | 262.144 tokens nativos; QAT a 32.768 |
+| Tipos de cuantizacion | Q4_K_M con imatrix (CUDA SM120); padre en NVFP4 |
+| Idiomas soportados | 28: en, de, zh, fr, es, it, pt, nl, pl, ja, ko, ar, ru, uk, tr, vi, hi, id, sv, cs, el, hu, ro, da, fi, no, bg, sk |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); padre en NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de 48 capas y 128 expertos con enrutamiento top-8, con 30B parámetros totales y 3B activos por token. La ventana de contexto nativa es de 262.144 tokens, con entrenamiento QAT (quantization-aware training) a 32.768 tokens. El fine-tune v2-clean-b3 se ha especializado mediante entrenamiento supervisado para producir razonamiento envuelto en etiquetas think con niveles de esfuerzo (none, xlow, low, medium, high, xhigh), llamadas a herramientas de memoria de LibreChat (set_memory, delete_memory, DEL_PLUS_SET, PARTIAL_DELETE_SET, custom_valid_keys, disciplina de cero operaciones) y títulos de conversación estrictos en escritura nativa sin preámbulos. No se detalla en la información disponible el volumen de tokens de entrenamiento ni la composición exacta del dataset, aunque el autor referencia el dataset librememo-v2-synth-factory como destino de datos sintéticos.
+El modelo es un transformer con mezcla de expertos (MoE) de la familia Hy-V3, con 30B parametros totales y aproximadamente 3B activos por token. Soporta 262.144 tokens de contexto nativo y fue entrenado con QAT (quantization-aware training) a 32.768 tokens, seguido de QAT-DPO on-policy, lo que da lugar al checkpoint `b4-dpo` publicado. La cuantizacion GGUF Q4_K_M se genero con imatrix calibrado en CUDA SM120 a partir del padre NVFP4, con el fichero de calibracion `imatrix_v2_b4.dat`.
 
-La exportación GGUF emplea calibración imatrix sobre 240 muestras de validación no vistas de LibreMemo y se apoya en el soporte nativo del tipo hy_v3 en llama.cpp para el parseo de etiquetas tool_calls. El autor indica que el checkpoint padre se distribuye también en NVFP4 y MLX-4bit en repos separados, y que se ha eliminado la necesidad de fijar max_tokens para heredar el contexto nativo completo.
+El entrenamiento se centro en dos tareas especificas de LibreChat: operaciones de memoria (alta, borrado y disciplina de operacion cero) y generacion de titulos de conversacion multilingues. El dataset de entrenamiento auditado es `arvedo/librememo-v2-teacher-training-data`. El modelo forma parte de un pipeline de destilacion: este profesor de 30B se destila hacia el estudiante `LibreMemo_1.8B_E312.7M-642.0M`, un modelo `DDPLQwen4ExpForCausalLM` con Looped Per-Layer Embeddings que offloada ~1.47B parametros de embedding a RAM o NVMe y mantiene solo ~343.9M pesos activos en VRAM, repitiendo un nucleo compartido de 12 capas entre 1 y 3 veces por token.
 
 ## Capacidades
 
-- Operaciones de memoria de LibreChat: set_memory, delete_memory, combinaciones DEL_PLUS_SET y PARTIAL_DELETE_SET, y uso de custom_valid_keys.
-- Disciplina de cero operaciones: el modelo está entrenado para no emitir llamadas cuando no procede (gate 6a).
-- Titulación de conversaciones en 28 idiomas con salida en escritura nativa y sin preámbulos conversacionales.
-- Razonamiento con esfuerzo controlable mediante etiquetas think en seis niveles (none, xlow, low, medium, high, xhigh).
-- Soporte de tool calling nativo a través de la plantilla Jinja y el parser hy_v3 en llama.cpp.
-- Capacidad multilingüe limitada a las tareas de memoria y titulación; no se documenta generación libre multilingüe.
-- No soporta visión, audio ni generación de código como capacidades entrenadas.
+- Actualizacion de memoria persistente de LibreChat mediante operaciones estructuradas `set_memory` y `delete_memory`.
+- Disciplina de operacion cero (no emitir operaciones cuando no procede), con 87,50% en el gate 6a.
+- Generacion de titulos de conversacion en 28 idiomas (97,96% en gate 6d sobre 196 muestras).
+- Manejo de titulos con entradas cortas (100% en gate 6m sobre 8 sondas).
+- Razonamiento con esfuerzo configurable (reasoning effort), con 100% en gate 6c sobre 500 muestras.
+- Tool calling / function calling dentro del flujo de LibreChat (65,62% en gate 6b sobre 160 muestras).
+- Procesamiento de prompts largos en cuantizacion Q4 (69,05% en gate 6e sobre 126 muestras).
+- Capacidad multilingue no inglesa (84,52% en gate 6f sobre 465 muestras).
+- Soporte de etiquetas think mediante el parser `hy_v3_v2_reasoning_parser.py` incluido en el repo.
 
 ## Casos de uso
 
-- Memoria persistente en LibreChat: el modelo se conecta como endpoint compatible con OpenAI en librechat.yaml y gestiona set_memory y delete_memory para recordar preferencias del usuario entre sesiones, aprovechando su entrenamiento específico en estas operaciones.
-- Titulación automática de conversaciones: configurado como titleModel con titleMethod structured o completion, genera títulos cortos en el idioma del usuario (28 idiomas) sin preámbulos, lo que mejora la navegación del historial.
-- Generación de datos sintéticos: el modelo produce pares de operaciones de memoria y títulos para alimentar el dataset librememo-v2-synth-factory, útil para entrenar o evaluar otros modelos especializados.
-- Despliegue local en estaciones de trabajo: con Q4_K_M (18,47 GB) y llama-server con --jinja -fa on, se ejecuta en Mac Mini M4 de 64-256 GB o workstations de alta RAM manteniendo el contexto nativo de 262.144 tokens.
-- Evaluación de pipelines de memoria: sirve como referencia para medir la disciplina de cero operaciones y la precisión de tool calls en sistemas de memoria de agentes conversacionales.
-- Prototipado en GPUs de consumo: con offload de expertos MoE a CPU (-ot "\.ffn_.*_exps\.=CPU"), puede ejecutarse en GPUs de 15-16 GB como Colab T4 para pruebas de integración con LibreChat.
-- Investigación sobre control de esfuerzo de razonamiento: los seis niveles de esfuerzo permiten estudiar el compromiso entre latencia y precisión en tareas de extracción de memoria.
+- Generacion de trazas de entrenamiento para destilacion: el modelo actua como profesor para producir datos sinteticos del dataset `librememo-v2-synth-factory`, permitiendo a colaboradores con GPU de 16 GB contribuir al pipeline sin necesidad de infraestructura de 30B en produccion.
+- Gestion de memoria persistente en LibreChat: el modelo decide que hechos guardar, actualizar o borrar en las claves validas (`user_preferences`, `conversation_context`, `personal_information`, `learned_facts`) con un limite de 2000 tokens, manteniendo coherencia entre turnos.
+- Titulacion automatica de conversaciones multilingues: genera titulos estructurados o por completion en cualquiera de los 28 idiomas soportados, integrandose en `librechat.yaml` con `titleConvo: true` y `titleMethod: structured`.
+- Entorno de desarrollo local en GPU de consumo: con `-ngl 99 -ot ".ffn_.*_exps.=CPU"` y contexto de 32.768 tokens cabe en una RTX 4080 SUPER o 5060 Ti de 16 GB con al menos 32 GB de RAM del sistema.
+- Validacion de calidad de un estudiante compacto: sirve como referencia para comparar las salidas del LibreMemo 1.8B en las mismas tareas de memoria y titulos antes de desplegarlo en produccion.
+- Despliegue en Mac Studio o DGX Spark con contexto completo: usando `-c 0` se aprovechan los 262.144 tokens nativos para escenarios de memoria sobre conversaciones muy largas.
+- Servicio OpenAI-compatible local: expuesto via `llama-server` en el puerto 8010 con endpoint `/v1`, se integra como endpoint custom en LibreChat sin dependencias externas.
 
 ## Benchmarks y rendimiento
 
-Resultados del checkpoint padre v2-clean-b3 (NVFP4) sobre 500 muestras estratificadas no vistas del benchmark Gate-6, comparados con v2-clean-b2:
+Resultados del padre NVFP4 sobre 500 muestras no vistas (Gate-6) y Gate 6m, comparando checkpoints:
 
-| Gate | v2-clean-b2 (NVFP4) | v2-clean-b3 (NVFP4 padre) | Delta |
-|---|---|---|---|
-| 6a Disciplina cero operaciones | 93,06% (134/144) | 88,89% (128/144) | -4,17% |
-| 6b Tool calls | 63,12% (101/160) | 68,12% (109/160) | +5,00% |
-| 6c Esfuerzo de razonamiento | 99,40% (497/500) | 99,80% (499/500) | +0,40% |
-| 6d Títulos en 28 idiomas | 93,88% (184/196) | 97,96% (192/196) | +4,08% |
-| 6e Prompt largo (Q4) | 69,05% (87/126) | 73,02% (92/126) | +3,97% |
-| 6f Multilingüe (no inglés) | 83,66% (389/465) | 85,81% (399/465) | +2,15% |
+| Gate | `v2-clean-b2` | `v2-clean-b3` (b3-sft) | `v2-clean-b4` (b4-sft) | `v2-clean-b4` (b4-dpo, publicado) |
+|---|---|---|---|---|
+| 6a Disciplina de operacion cero | 93,06% (134/144) | 88,89% (128/144) | 75,00% | 87,50% (126/144) |
+| 6b Tool calls | 63,12% (101/160) | 68,12% (109/160) | 63,75% | 65,62% (105/160) |
+| 6c Reasoning effort | 99,40% (497/500) | 99,80% (499/500) | 100,00% | 100,00% (500/500) |
+| 6d Titulos en 28 idiomas | 93,88% (184/196) | 97,96% (192/196) | 97,96% | 97,96% (192/196) |
+| 6e Prompt largo (Q4) | 69,05% (87/126) | 73,02% (92/126) | 61,11% | 69,05% (87/126) |
+| 6f Multilingue (no ingles) | 83,66% (389/465) | 85,81% (399/465) | 80,00% | 84,52% (393/465) |
+| 6m Titulos de entrada corta (8 sondas) | — | — | 87,50% (7/8) | 100,00% (8/8) |
 
-Prueba de humo de la cuantización Q4_K_M en llama-server (20 tareas no vistas, sin límite de tokens): 0 errores, con 6c=100%, 6d=100%, 6f=80% y 6b=60%. El autor indica que el benchmark completo de equivalencia GGUF sobre las 500 muestras se añadirá en una próxima pasada de auditoría.
+El autor indica que el benchmark de paridad GGUF frente a NVFP4 sobre 500 muestras de `v2-b4` esta pendiente. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el archivo Q4_K_M ocupa 18,47 GB; con contexto nativo completo se requiere RAM/VRAM adicional para la caché KV (cuantizable a q8_0).
-- Mac Mini M4 (64-256 GB) y workstations de alta RAM: ejecución completa con contexto de 262.144 tokens mediante llama-server --jinja -fa on -c 0.
-- RTX 5090, RTX PRO Blackwell, DGX Spark GB10, B200, H100, A100, Jetson Orin 64 GB y RTX 4090 24 GB: el autor recomienda la variante NVFP4 con vLLM (CUTLASS en Blackwell, FP4 Marlin en Ampere, Ada y Hopper).
-- Colab L4 (22,5 GB): Q4_K_M con llama-server o NVFP4 con vLLM.
-- Colab T4 gratuita (15 GB) y GPUs de 16 GB: Q4_K_M con offload de expertos MoE a CPU (-ngl 99 -ot "\.ffn_.*_exps\.=CPU").
-- Opciones de despliegue: llama.cpp/llama-server (soporte nativo hy_v3), vLLM para NVFP4, MLX-4bit en Apple Silicon (repos separados).
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada: el fichero Q4_K_M ocupa 18,24 GB (16,98 GiB); con offload de expertos a CPU cabe en 16 GB de VRAM.
+- GPU de 16 GB: RTX 4080 SUPER o RTX 5060 Ti 16 GB, requieren al menos 32 GB de RAM del sistema y el flag `-ot ".ffn_.*_exps.=CPU"` con `-c 32768`.
+- GPU de 24 GB o mas: RTX 4090, RTX 5090, A100 o H100; el autor recomienda usar el padre NVFP4 en vLLM para throughput FP4 nativo.
+- Apple Silicon: Mac Studio con RAM alta para contexto completo; tambien Colab T4/L4 en modo hibrido CPU/GPU.
+- Contexto completo de 262.144 tokens: requiere Mac Studio de RAM alta, DGX Spark o estacion de trabajo; se activa con `-c 0`.
+- Opciones de despliegue: `llama-server` de llama.cpp con `--jinja -fa on`; el autor desaconseja fijar `max_tokens` en las peticiones. Compatible con endpoint OpenAI `/v1` para LibreChat. Para NVFP4, vLLM.
+- Cuantizacion de KV cache: `-ctk q8_0 -ctv q8_0` con `--kv-unified` para reducir huella de contexto.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy-Memory-30B-A3B-LibreChat-GGUF (este) | 30B totales / 3B activos | 262.144 | Memoria y titulación LibreChat | Apache-2.0 | GGUF Q4_K_M en HF |
-| tencent/Hy-Memory-30B-A3B (base) | 30B totales / 3B activos | 262.144 | Modelo base MoE | Apache-2.0 | Pesos originales en HF |
-| Hy-Memory-30B-A3B-LibreChat-NVFP4 | 30B totales / 3B activos | 262.144 | Mismo fine-tune en NVFP4 | Apache-2.0 | NVFP4 para vLLM |
-| Hy-Memory-30B-A3B-LibreChat-MLX-4bit | 30B totales / 3B activos | 262.144 | Mismo fine-tune en MLX | Apache-2.0 | Apple Silicon |
+| Hy-Memory-30B-A3B-LibreChat-GGUF | 30B totales / ~3B activos | 262.144 | Memoria y titulos LibreChat (profesor) | Apache 2.0 | GGUF en HF, NVFP4 en HF |
+| LibreMemo_1.8B_E312.7M-642.0M | 1.8B (343.9M activos en VRAM) | no disponible | Estudiante destilado para las mismas tareas | no disponible | Pendiente de publicacion segun model card |
+| Hy-Memory-30B-A3B-LibreChat-NVFP4 | 30B totales / ~3B activos | 262.144 | Mismo modelo en formato NVFP4 para vLLM | Apache 2.0 | HF |
 
-No se dispone de datos de benchmarks de modelos comparables de terceros en la información proporcionada.
+No se dispone de comparativas con modelos de proposito general comparables en la informacion proporcionada, dado que este modelo esta especializado en tareas concretas de LibreChat.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de propósito general: el autor prohíbe explícitamente su uso para conversación general, generación de texto, código o simulación de chat.
-- El modelo está entrenado para emitir etiquetas think y llamadas a herramientas de memoria; fuera de ese formato su comportamiento no está garantizado.
-- Riesgo de alucinación en las operaciones de memoria y en los títulos si el prompt no sigue el formato esperado; el gate 6b de tool calls se sitúa en 68,12%, lo que implica errores en aproximadamente un tercio de los casos.
-- La disciplina de cero operaciones retrocedió 4,17 puntos respecto a la versión anterior (b2), lo que puede provocar llamadas de memoria innecesarias.
-- El rendimiento en prompts largos (gate 6e) es del 73,02%, el más bajo del conjunto, por lo que el contexto muy largo degrada la precisión.
-- La lista completa de 28 idiomas no está disponible y la cobertura multilingüe se limita a las tareas de memoria y titulación.
-- El benchmark completo de equivalencia GGUF sobre 500 muestras aún no se ha publicado; solo hay una prueba de humo de 20 tareas.
-- Es un fine-tune comunitario no oficial, sin afiliación con Tencent, Alibaba ni el equipo Qwen, pese a usar componentes de estos.
-- La licencia Apache-2.0 permite uso comercial, pero la idoneidad para producción depende de validar el comportamiento en el dominio concreto.
-- Requiere pasar --jinja -fa on y no fijar max_tokens para heredar el contexto nativo; una configuración incorrecta puede romper el parseo de tool calls.
+- El modelo no es un asistente conversacional de proposito general; su uso esta restringido a operaciones de memoria y generacion de titulos de LibreChat.
+- El gate 6b (tool calls) se queda en 65,62%, y el gate 6e (prompt largo en Q4) en 69,05%, lo que indica margen de error relevante en produccion para esas tareas.
+- El gate 6a (disciplina de operacion cero) baja del 93,06% de `b2` al 87,50% en el checkpoint publicado; el autor mantiene `b3` como build legacy por reproducibilidad.
+- La paridad GGUF frente a NVFP4 no se ha validado aun sobre las 500 muestras de `v2-b4`; los resultados mostrados corresponden al padre NVFP4, no al GGUF.
+- El rendimiento en prompts largos cae en cuantizacion Q4 respecto al padre, segun el propio gate 6e.
+- No hay datos publicados de sesgos, tasas de alucinacion ni evaluaciones generales (MMLU, HumanEval, GSM8K).
+- La licencia Apache 2.0 permite uso comercial, pero el modelo esta pensado como profesor de destilacion y su uso directo en produccion no es el objetivo declarado por el autor.
+- El contexto completo de 262.144 tokens requiere hardware de gama alta (Mac Studio de RAM alta, DGX Spark o estacion de trabajo), no disponible en GPUs de consumo.
+- El repo incluye ficheros de soporte especificos (`imatrix_v2_b4.dat`, `chat_template.jinja`, `hy_v3_v2_reasoning_parser.py`) necesarios para el correcto funcionamiento; su omision puede degradar el comportamiento.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/arvedo/Hy-Memory-30B-A3B-LibreChat-GGUF
-- Modelo base: https://huggingface.co/tencent/Hy-Memory-30B-A3B
-- Variante NVFP4: https://huggingface.co/arvedo/Hy-Memory-30B-A3B-LibreChat-NVFP4
-- Variante MLX-4bit: https://huggingface.co/arvedo/Hy-Memory-30B-A3B-LibreChat-MLX-4bit
-- Dataset de datos sintéticos: https://huggingface.co/datasets/arvedo/librememo-v2-synth-factory
+- Modelo en Hugging Face: https://huggingface.co/arvedo/Hy-Memory-30B-A3B-LibreChat-GGUF
+- Modelo padre NVFP4: https://huggingface.co/arvedo/Hy-Memory-30B-A3B-LibreChat-NVFP4
+- Repositorio GitHub: https://github.com/Arvedo/librememo
+- Dataset de entrenamiento limpio: https://huggingface.co/datasets/arvedo/librememo-v2-training-data
+- Dataset de entrenamiento auditado del profesor: https://huggingface.co/datasets/arvedo/librememo-v2-teacher-training-data
+- Dataset sintetico de destilacion: https://huggingface.co/datasets/arvedo/librememo-v2-synth-factory
+- Tokenizer del estudiante: https://huggingface.co/arvedo/librememo-v2-tokenizer

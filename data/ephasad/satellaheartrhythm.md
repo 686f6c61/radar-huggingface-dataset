@@ -2,92 +2,96 @@
 
 ## Resumen
 
-SatellaHeartRhythm (publicado también como SatellaRhythm-Edge v0.3) es un modelo experimental de clasificación de ritmo cardiaco y calidad de señal a partir de electrocardiogramas (ECG) de una sola derivación. Lo desarrolla Zain Asad (EphraimAsad) y se distribuye en Hugging Face con pesos en ONNX y safetensors. No es un modelo de lenguaje: es una red convolucional 1D de aproximadamente 2,87 millones de parámetros, diseñada para inferencia en CPU y entornos de borde (edge).
+SatellaHeartRhythm (publicado también como SatellaRhythm-Edge) es un modelo experimental de clasificación de ritmo cardíaco a partir de electrocardiogramas (ECG) de una sola derivación. Lo desarrolla Zain Asad (EphraimAsad) y se distribuye en Hugging Face bajo el identificador EphAsad/SatellaHeartRhythm. No es un modelo de lenguaje: es una red convolucional residual 1D de doble cabeza, con 2.867.109 parámetros, diseñada para procesar ventanas de 10 segundos de señal ECG muestreada a 300 Hz (3.000 muestras float32) y emitir dos salidas independientes: una clasificación de ritmo (NORMAL, ATRIAL_FIBRILLATION, OTHER_RHYTHM) y una clasificación de calidad de señal (INTERPRETABLE, UNINTERPRETABLE).
 
-El modelo resuelve un problema acotado: dada una ventana de 10 segundos de señal ECG muestreada a 300 Hz (3.000 muestras float32), produce dos salidas independientes mediante dos cabezas. La cabeza de ritmo clasifica en `NORMAL`, `ATRIAL_FIBRILLATION` u `OTHER_RHYTHM`; la cabeza de calidad clasifica en `INTERPRETABLE` o `UNINTERPRETABLE`. Una política de posprocesado puede emitir `REVIEW_UNINTERPRETABLE` cuando el riesgo de calidad supera un umbral.
+El modelo se enmarca en la categoría de time-series classification aplicada a señal biomédica, con especial interés en la detección de fibrilación auricular en dispositivos portátiles de una derivación. Su relevancia radica en que ejemplifica el patrón de publicación de modelos de investigación clínica con advertencias explícitas de no uso diagnóstico, algo cada vez más común en el ecosistema open source sanitario. El autor declara explícitamente que la puerta de aceptación predefinida de investigación no se superó y que no existe validación clínica prospectiva ni independiente de paciente.
 
-Es relevante ahora por su enfoque de despliegue ligero (ONNX Runtime en CPU, sin GPU ni servicio API) y por su transparencia sobre limitaciones: el autor declara explícitamente que es de uso exclusivamente investigador, que la puerta de aceptación predefinida no se superó y que no existe validación clínica prospectiva ni independiente de paciente. Es, por tanto, un artefacto de investigación reproducible más que un componente listo para producción sanitaria.
+La arquitectura es una ResNet temporal de dos cabezas con pooling medio y máximo, exportada a ONNX para inferencia en CPU. El repositorio incluye pesos en safetensors y ONNX, un script de inferencia (`infer_onnx.py`) y un fichero de configuración (`config_research.json`). El tamaño del repo es de 0,0 GB según los metadatos de Hugging Face, coherente con un modelo de menos de 3 millones de parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN residual 1D temporal con doble cabeza (ritmo y calidad) y pooling medio y máximo |
-| Parametros totales | 2.873.573 (safetensors); la model card indica 2.867.109 |
+| Arquitectura | CNN residual 1D temporal de doble cabeza (rhythm + quality) con pooling medio y máximo |
+| Parametros totales | 2.867.109 (2.873.573 según safetensors) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; ventana de inferencia de 10 s, 1 derivación, 3.000 muestras a 300 Hz |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX float32 y safetensors) |
+| Longitud de contexto | no aplica; ventana de inferencia de 10 segundos (3.000 muestras a 300 Hz) |
+| Tipos de cuantizacion | no disponible (exportación ONNX para CPU; no se documentan cuantizaciones) |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`satellarhythm_edge_v03.onnx`) y safetensors |
+| Formato de pesos | safetensors y ONNX (`satellarhythm_edge_v03.onnx`) |
+| Entrada ONNX | `ecg`: `[batch, 1, 3000]` float32 |
+| Salidas ONNX | `rhythm_logits`: `[batch, 3]`; `quality_logits`: `[batch, 2]` |
+| Frecuencia nativa | 300 Hz |
+| Preprocesado | resta de mediana; división por percentil 90 del valor absoluto; clip a [-6, 6] |
+| Agregación | cinco ventanas por registro, promedio de probabilidades |
+| Umbral de rechazo por calidad | 0,45 (quality risk = 0,7 × prob. media no interpretable + 0,3 × prob. máxima por ventana) |
+| Umbral de confianza de ritmo | 0,00 (rechazo por confianza no activo en este checkpoint) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red convolucional residual 1D temporal con dos cabezas de clasificación independientes. La entrada nativa es una ventana de 10 segundos de una sola derivación a 300 Hz, con tensor ONNX de forma `[batch, 1, 3000]`. Las salidas son `rhythm_logits` de forma `[batch, 3]` y `quality_logits` de forma `[batch, 2]`. El preprocesado consiste en restar la mediana, dividir por el valor absoluto del percentil 90 y recortar a `[-6, 6]`. En inferencia se procesan cinco ventanas por registro y se promedian las probabilidades; el riesgo de calidad se calcula como `0,7 × probabilidad media de no interpretable + 0,3 × probabilidad máxima por ventana`, con umbral de rechazo de `0,45`. Los umbrales de confianza de ritmo y de normalidad quedaron fijados en `0,00`, por lo que el rechazo por confianza no está activo en este checkpoint.
+El modelo es una red convolucional residual 1D con dos cabezas de clasificación independientes sobre un tronco temporal compartido. La cabeza de ritmo produce tres logits (NORMAL, ATRIAL_FIBRILLATION, OTHER_RHYTHM) y la cabeza de calidad produce dos logits (INTERPRETABLE, UNINTERPRETABLE). El pooling combina media y máximo para agregar la información temporal antes de las capas densas finales. La entrada es una ventana de 10 segundos de una sola derivación a 300 Hz, normalizada mediante resta de mediana y división por el percentil 90 del valor absoluto, con recorte a [-6, 6].
 
-El entrenamiento usó dos corpus públicos de PhysioNet. Del PhysioNet/CinC Challenge 2017 se tomaron registros portátiles AliveCor de una derivación con etiquetas `N`, `A`, `O` y `~` (ritmo y calidad); los registros `~` no recibieron etiquetas de ritmo artificiales. Del PhysioNet/CinC Challenge 2011 Set A se extrajo la derivación I de registros de 12 derivaciones y se remuestreó como supervisión auxiliar de calidad, con la advertencia de que la etiqueta indica aceptabilidad del registro completo de 12 derivaciones, no necesariamente de su derivación I. No se usaron registros ruidosos sintéticos y la extensión de entrenamiento AFDB quedó desactivada. Los entrenamientos se hicieron en dos fases: un calentamiento solo de ritmo y un refinamiento conjunto de ritmo y calidad con pesos menores para la pérdida auxiliar de calidad; se compararon dos recetas en validación y se seleccionó `quality_moderate`.
+El entrenamiento se realizó en dos etapas: primero un calentamiento solo con la tarea de ritmo y después un refinamiento conjunto de ritmo y calidad con pesos menores para la pérdida auxiliar de calidad. Los datos provienen de dos fuentes de PhysioNet: el Challenge 2017 (registros portátiles AliveCor de una derivación con etiquetas N, A, O, ~) y el Challenge 2011 Set A (registros de 12 derivaciones de los que se extrajo la derivación I y se remuestreó para supervisión auxiliar de calidad). No se usaron grabaciones sintéticas ruidosas y la extensión de entrenamiento con AFDB quedó desactivada. Se deduplicaron formas de onda exactas antes de una partición estratificada disjunta por registro; el autor advierte que la separación disjunta por paciente no está verificada y que el mismo corpus se usó en experimentos previos de SatellaRhythm, por lo que la evaluación no es completamente independiente.
 
 ## Capacidades
 
-- Clasificación de ritmo cardiaco en tres clases (`NORMAL`, `ATRIAL_FIBRILLATION`, `OTHER_RHYTHM`) sobre ECG de una derivación.
-- Clasificación de calidad de señal en dos clases (`INTERPRETABLE`, `UNINTERPRETABLE`).
-- Emisión de una etiqueta de revisión (`REVIEW_UNINTERPRETABLE`) mediante política de posprocesado basada en riesgo de calidad.
-- Procesamiento de ventanas de 10 segundos a 300 Hz con remuestreo interno desde otras frecuencias soportadas por el wrapper.
-- Agregación de cinco ventanas por registro con promedio de probabilidades.
-- Inferencia en CPU mediante ONNX Runtime, sin necesidad de GPU, API ni Hub Space.
-- Validación básica de entradas (rechazo de señales planas, demasiado cortas o demasiado largas), aunque el autor advierte que no detecta de forma fiable todos los artefactos reales.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües; no es un modelo generativo.
+- Clasificación de ritmo cardíaco en tres clases: NORMAL, ATRIAL_FIBRILLATION y OTHER_RHYTHM.
+- Clasificación de calidad de señal en dos clases: INTERPRETABLE y UNINTERPRETABLE.
+- Procesamiento de ECG de una sola derivación (no acepta PPG, imágenes de ECG, cifras de frecuencia cardíaca ni picos R).
+- Inferencia sobre ventanas de 10 segundos a 300 Hz con remuestreo interno desde otras frecuencias soportadas por el wrapper.
+- Agregación de cinco ventanas por registro con promedio de probabilidades para estabilizar la predicción.
+- Política de posprocesado de investigación que puede emitir REVIEW_UNINTERPRETABLE cuando el riesgo de calidad supera 0,45.
+- Rechazo de entradas inválidas, planas, demasiado cortas o demasiado largas por parte del wrapper de inferencia.
+- Exportación ONNX para ejecución en CPU sin GPU ni servicio API.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en detección de fibrilación auricular: el modelo permite reproducir experimentos de clasificación binaria AF frente a ritmo normal sobre registros de una derivación, con la ventaja de que la cabeza de calidad ayuda a separar señales no interpretables antes de analizar el ritmo.
-- Filtrado previo de calidad en pipelines de investigación con wearables: puede usarse para descartar ventanas de ECG con baja calidad (`UNINTERPRETABLE`) antes de pasarlas a modelos de análisis más costosos, reduciendo cómputo y falsos positivos.
-- Evaluación comparativa de arquitecturas ligeras: con 2,87 millones de parámetros y formato ONNX, sirve como línea base de bajo coste frente a modelos más grandes en estudios de eficiencia en clasificación de series temporales biomédicas.
-- Docencia y formación técnica: su tamaño reducido y su API de inferencia simple (`RhythmEdge`) lo hacen útil para explicar preprocesado de ECG, ventaneo, agregación de probabilidades y calibración en cursos de aprendizaje automático aplicado a señales.
-- Pruebas de integración en dispositivos de borde: al ejecutarse en CPU con ONNX Runtime, permite prototipar el flujo completo (captura, preprocesado, inferencia, decisión de revisión) en hardware sin GPU antes de sustituir el modelo por uno validado.
-- Estudio de umbrales y políticas de rechazo: los parámetros de riesgo de calidad y los umbrales de confianza son configurables, lo que permite investigar el compromiso entre cobertura y fiabilidad en conjuntos de datos propios.
-- Reproducibilidad de resultados: al publicar pesos, script de inferencia y configuración, facilita la replicación de experimentos y la auditoría de metodología por parte de otros grupos.
+- Investigación en detección de fibrilación auricular con dispositivos portátiles de una derivación: el modelo permite reproducir experimentos sobre los conjuntos PhysioNet/CinC 2017 y 2011 Set A, con la ventaja de ser ejecutable en CPU y de tener un tamaño de menos de 3 millones de parámetros.
+- Prototipado de pipelines de preprocesado de ECG: el wrapper `RhythmEdge` implementa normalización por mediana y percentil 90, remuestreo a 300 Hz y agregación de ventanas, lo que sirve como referencia reproducible para construir etapas de acondicionamiento de señal.
+- Evaluación de modelos de calidad de señal en wearables: la cabeza de calidad permite estudiar la relación entre la clase UNINTERPRETABLE y artefactos reales de registro, útil para diseñar estrategias de rechazo en investigación.
+- Docencia y formación en procesado de señales biomédicas: el modelo es lo bastante pequeño para ejecutarse en portátiles y para inspeccionar su comportamiento con datos sintéticos o de dominio público sin infraestructura especial.
+- Benchmarking de clasificadores ligeros de series temporales: sirve como línea base convolucional de referencia frente a arquitecturas transformer o SSM en tareas de clasificación de ECG de una derivación.
+- Integración en entornos de investigación con restricciones de cómputo: al exportarse a ONNX y ejecutarse con `onnxruntime` en CPU, puede desplegarse en estaciones de trabajo sin GPU para experimentos de validación cruzada.
+- Estudio de calibración y umbrales de rechazo: el checkpoint fija umbrales de confianza a 0,00 y depende del umbral de riesgo de calidad de 0,45, lo que lo convierte en un caso de estudio sobre cómo seleccionar políticas de rechazo en validación.
 
 ## Benchmarks y rendimiento
 
-La información disponible no incluye la tabla de resultados de benchmarks completa: la model card se interrumpe en la sección de rendimiento medido. El autor indica que las métricas declaradas son de validación e investigación, que la puerta de aceptación predefinida no se superó y que las probabilidades no están calibradas. No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que existen métricas medidas de investigación (F1 entre ellas, según los tags del repositorio) y que la puerta de aceptación predefinida no se superó, pero el contenido disponible se interrumpe antes de presentar la tabla de resultados. No se deben inferir cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el modo previsto; la inferencia se ejecuta en CPU con ONNX Runtime. En GPU el modelo ocupa del orden de decenas de MB en float32 (2,87 millones de parámetros), aunque no se documentan cifras oficiales.
-- GPU recomendadas: no disponibles; el autor no requiere GPU para inferencia.
-- Cabe en GPU de consumo: sí, por tamaño, aunque el diseño apunta a CPU y entornos de borde.
-- Opciones de despliegue: ONNX Runtime con `CPUExecutionProvider`; el wrapper `RhythmEdge` gestiona preprocesado, remuestreo y agregación de ventanas. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no aplica en la práctica; el modelo se ejecuta en CPU con `onnxruntime` y requiere menos de 15 MB de memoria para los pesos en float32 (2,87 M de parámetros).
+- GPU recomendadas: no necesarias. Cualquier GPU moderna puede ejecutarlo, pero el diseño está orientado a CPU.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos embebidos; también funciona sin GPU.
+- Opciones de despliegue: `onnxruntime` con `CPUExecutionProvider` es la vía documentada; el wrapper `infer_onnx.py` gestiona preprocesado, remuestreo y agregación de ventanas. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponible. Por el tamaño del modelo y la ventana de 3.000 muestras, la inferencia en CPU es previsiblemente de milisegundos por ventana, pero no hay cifras publicadas en la información disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se puede señalar que, por categoría (clasificación de ECG de una derivación en formato ONNX), los competidores habituales serían modelos de la familia de clasificadores de PhysioNet/CinC 2017, pero no se aportan datos de parámetros, contexto ni rendimiento que permitan una comparación rigurosa.
-
-| Modelo | Parametros | Contexto/ventana | Licencia | Formato |
-|---|---|---|---|---|
-| SatellaHeartRhythm | 2.873.573 | 10 s, 1 derivacion, 300 Hz | no disponible | ONNX, safetensors |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de clasificación de ECG de una derivación, ni referencias a arquitecturas alternativas con las que contrastar parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente investigador: el autor declara explícitamente "NOT FOR CLINICAL USE"; no debe emplearse para diagnóstico, cribado, triaje, tratamiento, decisiones médicas ni para tranquilizar al usuario sobre un registro normal.
-- La puerta de aceptación predefinida de investigación no se superó y no se ha demostrado validación clínica prospectiva, independiente de paciente ni con dispositivos nuevos.
-- Incluso una predicción `NORMAL` no descarta un problema cardiaco.
-- Las probabilidades de salida no están calibradas y no deben interpretarse como probabilidades clínicas.
-- La separación por paciente no está verificada; el mismo corpus se usó en experimentos previos de SatellaRhythm, por lo que la partición de test no es una evaluación independiente completamente intacta.
-- La supervisión auxiliar de calidad procede de etiquetas de aceptabilidad del registro completo de 12 derivaciones, no necesariamente de su derivación I.
-- No se probaron cohortes pediátricas, poblaciones externas ni fabricantes de wearables distintos de los del corpus.
-- El rechazo por confianza de ritmo y de normalidad está desactivado (umbrales a 0,00); la política final depende solo del umbral de riesgo de calidad (0,45), que no constituye un mecanismo de seguridad clínica adecuado.
-- Las comprobaciones de validez de entrada no detectan de forma fiable todos los artefactos del mundo real.
+- No apto para uso clínico: el autor indica explícitamente que no debe usarse para diagnóstico, cribado, triaje, tratamiento, decisiones médicas ni para tranquilizar al usuario de que un registro es normal.
+- La puerta de aceptación predefinida de investigación no se superó.
+- No hay validación clínica prospectiva, independiente de paciente ni con dispositivos nuevos.
+- Una predicción NORMAL no descarta un problema cardíaco.
+- Las probabilidades predichas no están calibradas y no son probabilidades clínicas.
+- La separación disjunta por paciente no está verificada y el corpus ya se usó en experimentos previos del mismo autor, por lo que la evaluación no es completamente independiente.
+- No se probó con fabricantes de wearables externos, poblaciones pediátricas ni cohorts prospectivas.
+- Los umbrales de confianza de ritmo y de normalidad están fijados a 0,00, de modo que el rechazo por confianza no está activo; la política depende solo del umbral de riesgo de calidad de 0,45, que el autor califica como mecanismo de seguridad clínica inadecuado.
+- Las comprobaciones de validez del wrapper no detectan de forma fiable todos los artefactos del mundo real.
 - La configuración de validación no es un monitor continuo en streaming; para entradas de 10 segundos las ventanas pueden solaparse.
-- La licencia no está disponible, por lo que se desconoce si se permite uso comercial.
-- Riesgo de sesgo por la composición de los corpus de entrenamiento (dispositivos AliveCor y registros clínicos de 12 derivaciones), no caracterizado en la documentación.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido.
+- Riesgo de sesgo por la composición del corpus (registros AliveCor y derivación I de 12 derivaciones), no representativa de todas las poblaciones ni dispositivos.
+- Riesgo de alucinación no aplica en el sentido de modelos de lenguaje, pero sí de falsos negativos y falsos positivos con consecuencias potenciales si se usa fuera de investigación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/EphAsad/SatellaHeartRhythm
-- Hugging Face (checkpoint referenciado en la model card): https://huggingface.co/EphAsad/SatellaRhythm-Edge
+- Modelo en Hugging Face: https://huggingface.co/EphAsad/SatellaHeartRhythm
+- Modelo en Hugging Face (checkpoint Edge): https://huggingface.co/EphAsad/SatellaRhythm-Edge
 - Repositorio GitHub: https://github.com/EphraimAsad/SatellaRhythm
 - PhysioNet/CinC Challenge 2017: https://physionet.org/content/challenge-2017/1.0.0/
 - PhysioNet/CinC Challenge 2011 Set A: https://physionet.org/content/challenge-2011/1.0.0/

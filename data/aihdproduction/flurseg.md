@@ -2,95 +2,108 @@
 
 ## Resumen
 
-Flurseg es un modelo de segmentación semántica de imágenes en vista cenital (dron, ortofoto y fotografía móvil apuntando hacia abajo) que asigna a cada píxel una de 11 clases orientadas al mapeo de superficies urbanas y de obra: pavimento, suelo, vegetación, edificios, vehículos, objetos de construcción, bordillos, marcas viales y tapas de servicios. Lo desarrolla AIhdproduction y se distribuye en Hugging Face bajo la licencia DINOv3, con la librería `transformers` y el pipeline `image-segmentation`.
+Flurseg es un modelo de segmentación semántica de vista cenital (top-down) desarrollado por AIhdproduction para imaginería de dron, ortofoto y teléfono móvil. Asigna cada píxel a una de 11 clases orientadas a la cartografía de superficies urbanas y de obra: terreno, superficie pavimentada, vegetación baja, árbol, edificio, vehículo, construcción, bordillo, marca vial y tapa de servicios, además de una clase "otro". Se construye sobre el checkpoint `tue-mps/eomt-dinov3-ade-semantic-large-512`, un EoMT con backbone DINOv3-Large y cabeza preentrenada en ADE20K.
 
-Técnicamente es un estudiante destilado de SAM 3: el modelo profesor generó pseudo-etiquetas de forma automática (sin intervención humana) y sobre ellas se afinó un EoMT-DINOv3-Large, de modo que el estudiante resuelve la tarea con un único forward pass por tesela en lugar de múltiples pasadas con prompts de texto de SAM 3. El checkpoint base es `tue-mps/eomt-dinov3-ade-semantic-large-512`, que aporta un backbone DINOv3 y una cabeza preentrenada en ADE20K.
+El modelo se obtiene por destilación de conocimiento desde SAM 3: SAM 3 generó las pseudoetiquetas iniciales, que fueron revisadas, corregidas y refinadas manualmente antes de ajustar el estudiante EoMT-DINOv3. La ventaja operativa es que el estudiante requiere una sola pasada hacia delante por tesela, frente a las múltiples pasadas con prompt de texto de SAM 3, lo que se traduce en una inferencia aproximadamente 7,6 veces más rápida según la evaluación del autor.
 
-La relevancia actual reside en su enfoque de destilación con profesor fundacional para producir un segmentador especializado y ligero en inferencia, con un mIoU de validación de 0,6459 en la versión v1 (40.000 pasos) medida frente a las pseudo-etiquetas de SAM 3. El repositorio ocupa 1,3 GB y la versión v2 (ronda de autoentrenamiento) está anunciada como próxima.
+Es relevante para flujos de fotogrametría y clasificación de nubes de puntos, con integración documentada en Agisoft Metashape AI Classifier. El repositorio ocupa 2,5 GB y la licencia es la DINOv3 License, heredada del backbone.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EoMT (Encoder-only Mask Transformer) con backbone DINOv3-Large; segmentación semántica por píxel |
+| Arquitectura | EoMT (Encoder-only Mask Transformer) con backbone DINOv3-Large |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana deslizante de 768 px con stride de 384 px sobre la imagen de entrada |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (segmentación por ventana deslizante de 768 px con stride 384 px) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión; sin capacidades lingüísticas) |
-| Licencia | DINOv3 License (`license: other`, `license_name: dinov3-license`) |
-| Formato de pesos | safetensors (librería `transformers`) |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | DINOv3 License (license_name: dinov3-license, license: other) |
+| Formato de pesos | safetensors |
+| Clases de salida | 11 (other, ground, paved_surface, low_vegetation, tree, building, vehicle, construction, curb, road_marking, utility_cover) |
+| Resolución de entrada | ventana de 768 px, stride 384 px, sin reescalado de imágenes grandes |
+| Normalización | ImageNet mean [0.485, 0.456, 0.406], std [0.229, 0.224, 0.225], RGB escalado a 0-1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura EoMT (Kerssies et al., CVPR 2025), un transformer encoder-only que trata la segmentación como un problema de enmascaramiento sobre los tokens de un ViT, sin decodificador convolucional separado. El backbone es DINOv3-Large, preentrenado por Meta AI con auto-supervisión, y la cabeza parte del checkpoint `tue-mps/eomt-dinov3-ade-semantic-large-512`, entrenado en ADE20K. La resolución de trabajo del checkpoint base es 512, aunque la inferencia recomendada usa ventanas de 768 px.
+Flurseg es un transformer de segmentación EoMT (Encoder-only Mask Transformer, Kerssies et al., CVPR 2025) con backbone DINOv3-Large (Simeoni et al., Meta AI, 2025). El checkpoint base `tue-mps/eomt-dinov3-ade-semantic-large-512` incorpora una cabeza preentrenada en ADE20K, sobre la que se ajusta el modelo final para las 11 clases del dominio aéreo y urbano. La inferencia se realiza por ventana deslizante: ventana de 768 px con stride de 384 px, acumulando las puntuaciones por clase de las ventanas solapadas y tomando el argmax por píxel.
 
-El entrenamiento es un proceso de destilación de conocimiento desde SAM 3: el profesor generó pseudo-etiquetas automáticas sobre las imágenes (sin humano en el bucle), que después fueron revisadas y mejoradas manualmente para corregir errores de segmentación y elevar la calidad de las etiquetas. Sobre ese conjunto se afinó el estudiante durante 40.000 pasos (v1). No se especifica en la información disponible el número de tokens ni la composición exacta del dataset, más allá de que la imaginería de entrenamiento procede mayoritariamente de Suiza y otros países europeos (Noruega, Francia, Alemania, Países Bajos, España, Luxemburgo, Suecia), con una minoría de ortofotos de Nueva Zelanda, EE. UU. y otras regiones. No se documenta uso de RLHF ni DPO, algo esperable en un modelo puramente visual.
+El entrenamiento sigue un esquema de destilación desde SAM 3. SAM 3 actuó como profesor de etiquetas generando pseudoetiquetas iniciales con prompts de texto por clase; esas máscaras fueron revisadas, corregidas y refinadas manualmente para reducir el error del profesor. La versión v1 se entrenó durante 40.000 pasos sobre esas etiquetas refinadas. La versión v2 corresponde a una primera ronda de autoentrenamiento (self-training), con máscaras de la ronda 1 fusionadas a partir de las predicciones de v1 y de SAM 3; el autor la marca como experimental y no superior a v1 en el test independiente. Los pesos de SAM 3 no se distribuyen y los datos de entrenamiento tampoco.
 
 ## Capacidades
 
-- Segmentación semántica densa por píxel en 11 clases: `other`, `ground`, `paved_surface`, `low_vegetation`, `tree`, `building`, `vehicle`, `construction`, `curb`, `road_marking` y `utility_cover`.
-- Procesamiento de imágenes cenitales de dron, ortofotos y fotografía móvil orientada hacia abajo.
-- Inferencia en un único forward pass por tesela, frente a las múltiples pasadas con prompts de texto que requiere SAM 3.
-- Segmentación de imágenes de gran tamaño mediante ventana deslizante (768 px, stride 384 px) con acumulación de scores por clase y argmax por píxel, sin reescalado de la imagen.
-- Etiqueta de valor 255 reservada como "ignore" en las etiquetas de entrenamiento (nunca se predice).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modalidades de texto, audio o vídeo: es exclusivamente un modelo de visión.
-- Sin capacidades multilingües (no procesa lenguaje).
+- Segmentación semántica densa por píxel en 11 clases sobre imaginería cenital (dron, ortofoto, teléfono apuntando hacia abajo).
+- Inferencia en una sola pasada por tesela, sin necesidad de prompts de texto ni de múltiples pasadas, a diferencia de SAM 3.
+- Procesamiento de imágenes de gran tamaño mediante ventana deslizante con acumulación de puntuaciones por clase.
+- Distinción de clases finas y poco frecuentes: bordillo, marca vial y tapa de servicios.
+- Integración con Agisoft Metashape AI Classifier para clasificar nubes de puntos y exportar LAS 1.4 clasificado.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente visual de segmentación.
+- Sin capacidades multilingües ni de generación de texto.
 
 ## Casos de uso
 
-- Mapeo de superficies urbanas a partir de ortofotos: el modelo clasifica píxel a píxel pavimento, suelo, vegetación, edificios y vehículos, lo que permite generar cartografía de cobertura del suelo y actualizar bases de datos municipales con una sola pasada por tesela.
-- Monitorización de obras de construcción: la clase `construction` y la detección de objetos de obra permiten hacer seguimiento temporal de la evolución de un solar comparando segmentaciones entre vuelos de dron sucesivos.
-- Inventario de arbolado y vegetación: las clases `tree` y `low_vegetation` facilitan el recuento y la delimitación de copas y superficies verdes para planificación urbana o estudios de confort térmico.
-- Inspección de infraestructura viaria: `road_marking`, `curb` y `utility_cover` permiten localizar marcas viales, bordillos y tapas de servicios para mantenimiento predictivo, aunque con la advertencia de que son clases finas y minoritarias.
-- Análisis de ocupación de aparcamiento y tráfico: la clase `vehicle` sobre imágenes de dron u ortofoto permite estimar ocupación de plazas y flujos en recintos cerrados.
-- Automatización de pipelines de teledetección: al integrarse en `transformers` con pesos safetensors, puede desplegarse como etapa de preprocesado en flujos batch sobre mosaicos de ortofoto, aplicando ventana deslizante para imágenes de alta resolución.
-- Generación de capas SIG listas para GIS: la paleta de colores fija por clase y el `classes.yaml` de la v1 permiten exportar máscaras directamente a formatos de visualización o a sistemas de información geográfica.
+- Clasificación de nubes de puntos fotogramétricas: el modelo se ejecuta sobre las ortofotos generadas en Agisoft Metashape y las etiquetas resultantes se proyectan sobre la nube para exportar un LAS 1.4 clasificado, sustituyendo la clasificación manual de terreno, edificios y vegetación.
+- Cartografía de obra y seguimiento de avance: la clase `construction` junto con `vehicle` y `building` permite medir superficies de obra, acopios y maquinaria en vuelos periódicos de dron, con una sola pasada por tesela que abarata el procesamiento por campaña.
+- Inventario de superficies urbanas: las clases `paved_surface`, `ground`, `low_vegetation` y `tree` permiten calcular ratios de impermeabilización, cobertura vegetal y superficie pavimentada en municipios a partir de ortofotos.
+- Mantenimiento de infraestructuras viarias: las clases `road_marking` y `curb` permiten detectar y cuantificar señalización horizontal y bordillos, aunque el autor advierte que son clases finas con peor rendimiento que las frecuentes.
+- Inventario de mobiliario y servicios: la clase `utility_cover` permite localizar tapas de registro y alcantarillado en ortofotos de alta resolución para tareas de mantenimiento de redes.
+- Análisis con imágenes de teléfono: el modelo admite capturas cenitales con smartphone, útil para inspecciones puntuales de solares o cubiertas sin necesidad de vuelo de dron.
+- Preetiquetado para anotación humana: al ser un estudiante rápido (6,0 s por imagen frente a 45,6 s de SAM 3 en la evaluación del autor), sirve como generador de borradores en pipelines de anotación que luego se corrigen manualmente.
 
 ## Benchmarks y rendimiento
 
-| Version | mIoU de validacion | Notas |
-|---|---|---|
-| v1 | 0,6459 | Destilado de pseudo-etiquetas de SAM 3, 40.000 pasos |
-| v2 | no disponible | Autoentrenamiento, anunciada como "coming soon" |
+Evaluación independiente del autor sobre 9 imágenes nuevas con licencia libre (3 de dron, 3 de ortofoto, 3 de teléfono) no presentes en el entrenamiento. La verdad de referencia es la preetiqueta de SAM 3 corregida manualmente por el autor; se miden todos los píxeles con GT distinto de 255.
 
-La métrica se mide sobre teselas de validación frente a las pseudo-etiquetas de SAM 3, no frente a verdad de campo verificada de forma independiente. No se han publicado resultados de benchmarks estándar (ADE20K, Cityscapes u otros) en la información disponible.
+| Modelo | Pixel acc | mIoU | Tiempo por imagen |
+|---|---|---|---|
+| SAM 3 | 0,960 | 0,833 | 45,6 s |
+| Flurseg v1 | 0,913 | 0,732 | 6,0 s |
+| Flurseg v2 | 0,907 | 0,717 | 6,0 s |
+
+El autor advierte de dos caveats: la verdad de referencia deriva de máscaras de SAM 3 corregidas, por lo que favorece al profesor, y 9 imágenes son insuficientes para separar v1 de v2. En la partición de validación, v1 reporta un mIoU de 0,6459 medido contra las etiquetas refinadas de esa partición; el valor de 0,9792 de v2 no es comparable porque se mide contra máscaras fusionadas de la propia ronda 1. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) por tratarse de un modelo de segmentación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 1,3 GB en safetensors y el backbone es DINOv3-Large, por lo que se requiere una GPU con memoria suficiente para el modelo más las activaciones de ventanas de 768 px (no cuantificado en la información).
-- GPU recomendadas: no especificadas por el autor; por el tamaño del backbone, son razonables GPU de datacenter (A100, H100) o consumer de gama alta (RTX 4090), aunque no hay confirmación en la información disponible.
-- Compatibilidad con GPU consumer: no confirmada en la información disponible.
-- Opciones de despliegue: `transformers` con `EomtDinov3ForUniversalSegmentation` (carga con `subfolder="v1"`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio pesa 2,5 GB en safetensors, lo que da una cota inferior orientativa para los pesos en precisión original.
+- GPU recomendadas: no disponible de forma explícita; el ejemplo de la model card usa `.cuda()` sin especificar modelo de GPU.
+- Encaje en GPU de consumo: no confirmado por el autor; por tamaño de pesos (2,5 GB) es plausible en GPUs de consumo con suficiente VRAM para la ventana de 768 px, pero no hay dato publicado.
+- Opciones de despliegue: librería `transformers` con la clase `EomtDinov3ForUniversalSegmentation`; integración documentada con Agisoft Metashape AI Classifier. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 6,0 s por imagen en la evaluación del autor, frente a 45,6 s de SAM 3, es decir, aproximadamente 7,6 veces más rápido. No se especifica el hardware empleado en esa medición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Clases | Contexto / entrada | mIoU (test del autor) | Tiempo por imagen | Licencia |
 |---|---|---|---|---|---|---|
-| Flurseg (v1) | EoMT + DINOv3-Large, destilado de SAM 3 | no disponible | Ventana 768 px, stride 384 px | mIoU 0,6459 frente a pseudo-etiquetas SAM 3 | DINOv3 License | Hugging Face (`AIhdproduction/Flurseg`) |
-| SAM 3 (profesor) | Segmentación fundacional con prompts de texto | no disponible | Múltiples pasadas con prompt | No comparable directamente; mayor coste de inferencia | no disponible en la información | Meta AI, 2025 |
-| `tue-mps/eomt-dinov3-ade-semantic-large-512` (base) | EoMT + DINOv3-Large, ADE20K | no disponible | 512 px | Preentrenado en ADE20K; métricas no disponibles aquí | MIT (EoMT) según la model card | Hugging Face |
+| Flurseg v1 | EoMT + DINOv3-Large, destilado | 11 | ventana 768 px, stride 384 px | 0,732 | 6,0 s | DINOv3 License |
+| SAM 3 | Segmentación con prompts de texto | abierta por concepto | múltiples pasadas con prompt | 0,833 | 45,6 s | no distribuida en este repo |
+| EoMT-DINOv3-ADE-Large-512 (base) | EoMT + DINOv3-Large | 150 (ADE20K) | 512 px | no disponible | no disponible | MIT (EoMT) con backbone DINOv3 |
 
-La comparación con SAM 3 no es directa: Flurseg es un estudiante especializado de 11 clases, mientras que SAM 3 es un segmentador fundacional guiado por conceptos. El checkpoint base comparte arquitectura y backbone, pero está entrenado en ADE20K y no en las clases de obra y superficie urbana de Flurseg.
+La comparación con SAM 3 no es neutral: la verdad de referencia del test deriva de máscaras de SAM 3 corregidas, lo que favorece al profesor. El modelo base EoMT-DINOv3-ADE-Semantic-Large-512 se ofrece como referencia arquitectónica, pero no hay métricas publicadas en esta información para comparar directamente en el dominio aéreo.
 
 ## Limitaciones y advertencias
 
-- La métrica reportada mide concordancia con las pseudo-etiquetas de SAM 3, no con verdad de campo verificada independientemente; aunque las máscaras se revisaron y mejoraron manualmente, persiste el riesgo de heredar errores del profesor.
-- Las clases finas y raras (`curb`, `road_marking`, `utility_cover`) siguen siendo más difíciles que las frecuentes y pueden rendir peor que SAM 3 pese al refinado manual de máscaras.
-- La imaginería de entrenamiento es mayoritariamente europea (Suiza y otros países), con pocas muestras de Nueva Zelanda, EE. UU. y otras regiones; el rendimiento puede degradarse en otras zonas y sensores.
-- Está diseñado para vistas cenitales; no se garantiza su comportamiento en perspectivas oblicuas o imágenes no aéreas.
-- No debe reescalarse la imagen de entrada: hay que usar ventana deslizante de 768 px con stride 384 px y argmax por píxel sobre los scores acumulados.
-- La licencia es la DINOv3 License (no MIT ni Apache), derivada del backbone DINOv3; conviene revisar sus términos antes de un uso comercial. El checkpoint base EoMT es MIT según la model card, pero los pesos distribuidos aquí quedan bajo DINOv3 License.
-- No se distribuyen los pesos de SAM 3 ni los datos de entrenamiento; solo se distribuyen los pesos del estudiante.
-- No hay información sobre sesgos demográficos o geográficos más allá de la distribución de la imaginería de entrenamiento, ni sobre calibración de confianza por clase.
+- La métrica reportada mide acuerdo con pseudoetiquetas de SAM 3, no con verdad de referencia verificada de forma independiente; el autor indica que todas las máscaras se revisaron y mejoraron manualmente, lo que reduce pero no elimina el sesgo del profesor.
+- Las clases finas y poco frecuentes (`curb`, `road_marking`, `utility_cover`) siguen siendo más difíciles que las frecuentes y pueden rendir peor que SAM 3 pese al refinado manual.
+- La imaginería de entrenamiento procede mayoritariamente de Suiza y otros países europeos (Noruega, Francia, Alemania, Países Bajos, España, Luxemburgo, Suecia), con pocas ortofotos de Nueva Zelanda, EE. UU. y otras regiones; el rendimiento puede degradarse en otras geografías y sensores.
+- Diseñado para vistas cenitales (dron, ortofoto, teléfono mirando hacia abajo); no está pensado para vistas oblicuas o de calle.
+- Riesgo de alucinación entendido como asignación errónea de clase en píxeles ambiguos, especialmente en bordes entre clases y en objetos pequeños.
+- No se deben reescalar imágenes grandes: hay que usar ventana deslizante de 768 px con stride 384 px y acumular puntuaciones; ignorar esta recomendación degrada la calidad.
+- Licencia DINOv3 License (no MIT): conviene revisar sus términos antes de uso comercial, ya que el backbone DINOv3 impone condiciones. El checkpoint base EoMT es MIT, pero el modelo final hereda la licencia DINOv3.
+- Los pesos de SAM 3 y los datos de entrenamiento no se distribuyen; la reproducibilidad completa del pipeline no es posible solo con este repositorio.
+- v2 es experimental y no supera a v1 en el test independiente; el autor recomienda v1.
+- Solo 9 imágenes en el test independiente: insuficiente para conclusions robustas sobre diferencias entre versiones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AIhdproduction/Flurseg
-- Subcarpeta de la versión v1: https://huggingface.co/AIhdproduction/Flurseg/tree/main/v1
-- Checkpoint base: https://huggingface.co/tue-mps/eomt-dinov3-ade-semantic-large-512
-- Licencia DINOv3 (referencia): https://ai.meta.com/resources/models-and-libraries/dinov3-license/
-- Paper DINOv3 (Simeoni et al., Meta AI, 2025): no disponible en la información proporcionada
-- Paper EoMT "Your ViT is Secretly an Image Segmentation Model" (Kerssies et al., CVPR 2025): no disponible en la información proporcionada
-- Paper SAM 3 "Segment Anything with Concepts" (Meta AI, 2025): no disponible en la información proporcionada
+- Carpeta v1 (recomendada): https://huggingface.co/AIhdproduction/Flurseg/tree/main/v1
+- Carpeta v2 (experimental): https://huggingface.co/AIhdproduction/Flurseg/tree/main/v2
+- Evaluación y protocolo: https://huggingface.co/AIhdproduction/Flurseg/tree/main/evaluation
+- Configuración de SAM 3: https://huggingface.co/AIhdproduction/Flurseg/blob/main/evaluation/SAM3_SETUP.md
+- Avisos de terceros y atribución de datos: https://huggingface.co/AIhdproduction/Flurseg/blob/main/NOTICE.md
+- Licencia DINOv3: https://huggingface.co/AIhdproduction/Flurseg/blob/main/LICENSE
+- Metashape AI Classifier (quick start): https://github.com/AIhdproduction/Metashape-AI-Classifier#quick-start
+- Modelo base EoMT-DINOv3-ADE-Semantic-Large-512: https://huggingface.co/tue-mps/eomt-dinov3-ade-semantic-large-512
+- Paper DINOv3 (Simeoni et al., Meta AI, 2025): no disponible enlace directo en la información proporcionada
+- Paper EoMT (Kerssies et al., "Your ViT is Secretly an Image Segmentation Model", CVPR 2025): no disponible enlace directo en la información proporcionada
+- Paper SAM 3 (Meta AI, "SAM 3: Segment Anything with Concepts", 2025): no disponible enlace directo en la información proporcionada

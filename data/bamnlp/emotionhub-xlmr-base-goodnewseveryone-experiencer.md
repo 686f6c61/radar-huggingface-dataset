@@ -2,93 +2,98 @@
 
 ## Resumen
 
-GoodNewsEveryone (experiencer) es un clasificador de emociones multietiqueta desarrollado por BamNLP, el grupo de investigación en procesamiento del lenguaje natural de la Universidad de Bamberg, publicado bajo el paraguas del proyecto emotionanalysis.de. El modelo parte del encoder XLM-RoBERTa base de Facebook AI y se ha ajustado finamente para predecir, de forma independiente, nueve categorías emocionales sobre titulares de noticias en inglés. Resuelve la tarea de análisis emocional a nivel de documento corto: dado un texto, devuelve una probabilidad por emoción y aplica umbrales calibrados por clase para decidir qué emociones están presentes.
+EmotionHub XLM-R Base (GoodNewsEveryone, variante experiencer) es un clasificador de emociones multi-etiqueta desarrollado por BamNLP, el grupo de investigación en procesamiento de lenguaje natural de la Universidad de Bamberg. Se trata de un ajuste fino (fine-tuning) del modelo base FacebookAI/xlm-roberta-base sobre el corpus GoodNewsEveryone (Bostan, Kim y Klinger, 2020), un conjunto de titulares de noticias anotados con emociones, roles semánticos y percepción del lector. El modelo forma parte de la iniciativa EmotionHub, que unifica distintos corpus de emociones bajo un formato común y publica clasificadores reproducibles.
 
-La relevancia del modelo es acotada pero concreta: es un componente especializado de un ecosistema mayor de clasificadores EmotionHub, y su interés reside en la anotación con roles semánticos y percepción del lector del corpus GoodNewsEveryone (Bostan, Kim y Klinger, 2020), que va más allá del etiquetado emocional plano. Con 278 millones de parámetros y pesos en float16, es ligero y desplegable en hardware modesto. Su macro-F1 de validación es de 0,425, un valor moderado que refleja la dificultad del corpus.
+El modelo resuelve una tarea concreta: asignar una o varias de nueve etiquetas emocionales (anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust, none) a un texto en inglés. A diferencia de los clasificadores de etiqueta única, aplica una sigmoide sobre los logits y compara cada probabilidad con un umbral ajustado por etiqueta, lo que permite detectar emociones coexistentes en un mismo titular. La variante "experiencer" se refiere a la anotación centrada en la persona que experimenta la emoción.
 
-No es un modelo generativo ni un LLM: es un encoder de clasificación con licencia CC BY 4.0, orientado exclusivamente a inglés y con un uso muy específico en investigación de emociones y análisis de medios.
+Con 278 millones de parámetros y pesos en float16, es un modelo compacto orientado a inferencia eficiente y a servir como componente de análisis emocional dentro de pipelines de NLP. Su relevancia actual reside en la transparencia metodológica: publica umbrales por etiqueta, semilla de entrenamiento y métricas de validación, algo poco habitual en clasificadores de emociones.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabeza de clasificación multietiqueta |
-| Parámetros totales | 278.050.569 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (límite de XLM-RoBERTa base); el ejemplo de uso trunca a 256 |
-| Tipos de cuantización | Pesos publicados en float16; no se documentan otras cuantizaciones |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabeza de clasificación multi-etiqueta |
+| Parametros totales | 278.050.569 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (límite de XLM-R base); la model card recomienda truncar a 256 |
+| Tipos de cuantizacion | no disponible (pesos publicados en float16; compatible con cuantización estándar de transformers) |
+| Idiomas soportados | en (inglés) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors |
+| Etiquetas | anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust, none |
+| Umbrales ajustados | anger 0.30, disgust 0.40, fear 0.35, joy 0.65, sadness 0.65, surprise 0.35, shame_guilt 0.40, trust 0.35, none 0.50 |
+| Macro-F1 en validación | 0.425 |
+| Semilla de entrenamiento | 13 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de FacebookAI/xlm-roberta-base, un encoder transformer de 12 capas y 278 millones de parámetros. Sobre la representación del token de clasificación se aplica una cabeza lineal con nueve salidas, una por etiqueta (anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust, none). La inferencia es multietiqueta: se aplica una sigmoide sobre los logits para obtener una probabilidad independiente por emoción, en lugar de un softmax excluyente.
+El modelo es un ajuste fino supervisado de XLM-RoBERTa base, un transformer encoder con 12 capas, atención multi-cabeza y embeddings multilingües preentrenados sobre corpus masivos. Sobre la representación del token de clasificación se añade una cabeza lineal con nueve salidas, entrenada con pérdida de entropía cruzada binaria independiente por etiqueta (equivalente a una regresión logística multi-etiqueta con activación sigmoide en inferencia). Los pesos se distribuyen en float16.
 
-El ajuste se realizó sobre el corpus GoodNewsEveryone en su variante "experiencer" (Bostan, Kim y Klinger, 2020, LREC), que anota titulares de noticias con emociones, roles semánticos y la percepción del lector. La model card indica el uso de la semilla 13 para el entrenamiento. No se documentan en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO (no procede en un clasificador de este tipo). Los umbrales de decisión están calibrados por clase y se distribuyen en el fichero card.json: anger 0.30, disgust 0.40, fear 0.35, joy 0.65, sadness 0.65, surprise 0.35, shame_guilt 0.40, trust 0.35, none 0.50.
+El entrenamiento se realizó sobre la partición "experiencer" del corpus GoodNewsEveryone, compuesto por titulares de noticias en inglés anotados con emociones y roles semánticos. La model card indica la semilla utilizada (13) pero no detalla el número de tokens, la composición exacta del dataset ni si hubo técnicas de regularización adicionales. Los umbrales por etiqueta se ajustaron presumiblemente sobre el conjunto de validación, ya que la métrica reportada (macro-F1 0.425) corresponde a validación. No se documenta el uso de RLHF ni de datos sintéticos.
 
 ## Capacidades
 
-- Clasificación multietiqueta de emociones en textos cortos en inglés, con nueve categorías: anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust y none.
-- Salida de una probabilidad independiente por emoción mediante sigmoide sobre los logits.
-- Aplicación de umbrales calibrados por clase para la decisión final, con lógica de respaldo: si ninguna emoción supera su umbral, se devuelve la más probable.
-- Procesamiento por lotes con tokenizador y padding/truncation configurables (ejemplo a 256 tokens).
-- Integración con la librería transformers y con text-embeddings-inference / endpoints compatibles.
-- No soporta generación de texto, tool calling, razonamiento multi-paso, visión ni audio.
-- Capacidad multilingüe limitada: aunque el modelo base es multilingüe, el ajuste y la evaluación se han hecho solo en inglés.
+- Clasificación multi-etiqueta de emociones en texto inglés: devuelve una probabilidad independiente por cada una de las nueve etiquetas.
+- Detección de emociones coexistentes: varias etiquetas pueden superar su umbral simultáneamente en un mismo texto.
+- Fallback a la emoción más probable cuando ninguna supera su umbral, según la lógica de la model card.
+- Procesamiento de lotes (batching) con padding y truncamiento mediante el tokenizador de XLM-R.
+- Integración nativa con la librería transformers (`AutoModelForSequenceClassification`).
+- Compatibilidad con text-embeddings-inference y endpoints compatibles, según las etiquetas del repositorio.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio: es un clasificador, no un modelo generativo.
+- Capacidad multilingüe limitada: aunque el modelo base es multilingüe, el ajuste fino se realizó solo con datos en inglés y la model card declara únicamente en como idioma soportado.
 
 ## Casos de uso
 
-- Análisis de sentimiento emocional en titulares de prensa: el modelo clasifica titulares cortos en las nueve categorías, útil para estudios de framing mediático y para monitorizar la carga emocional de portadas a lo largo del tiempo.
-- Investigación en psicología y comunicación: al derivar del corpus GoodNewsEveryone con percepción del lector, sirve para replicar o extender estudios sobre cómo las emociones de los titulares afectan a la audiencia.
-- Moderación de contenido asistida: detección de carga emocional negativa (anger, fear, disgust) en comentarios o textos breves para priorizar revisión humana, usando los umbrales calibrados para reducir falsos positivos.
-- Enriquecimiento de datasets: etiquetado automático de grandes volúmenes de titulares o tuits cortos en inglés para construir corpus emocionales anotados que luego se revisan manualmente.
-- Análisis de reputación de marca: seguimiento de la mezcla emocional (trust, joy, shame_guilt) asociada a una entidad en noticias y redes, con agregación por ventanas temporales.
-- Componente en pipelines de NLP: al ser un encoder ligero de 278 M de parámetros, se puede desplegar como microservicio de clasificación junto a otros modelos del ecosistema EmotionHub para tareas de análisis documental.
-- Filtrado previo en sistemas de alerta: detección de sorpresa o miedo en textos entrantes como señal para escalar a un analista.
+- Análisis de sentimiento emocional en titulares de prensa: el modelo se entrenó exactamente sobre este dominio (GoodNewsEveryone), por lo que es adecuado para monitorizar la carga emocional de portadas y feeds de noticias, agregando las probabilidades por etiqueta a lo largo del tiempo.
+- Moderación de contenido y detección de toxicidad emocional: identificar titulares o mensajes con alta probabilidad de anger, disgust o fear para revisión humana, usando los umbrales ajustados como criterio de derivación.
+- Investigación en psicología y ciencias sociales: etiquetar corpus de textos en inglés con emociones para estudios cuantitativos, aprovechando que el modelo publica umbrales y métricas reproducibles.
+- Enriquecimiento de pipelines de analítica de marca: clasificar menciones o reseñas cortas en inglés y combinar la salida multi-etiqueta con agregaciones por producto o campaña.
+- Sistemas de alerta temprana en redes sociales: detectar mensajes con shame_guilt o fear en contextos de crisis, con la ventana de 256-512 tokens suficiente para publicaciones cortas.
+- Componente de preprocesado en arquitecturas mayores: usar el clasificador como señal auxiliar (features emocionales) para alimentar modelos generativos o sistemas de recomendación de contenido.
+- Etiquetado asistido de datasets: preanotar corpus en inglés con las nueve emociones y revisar manualmente solo los casos cercanos al umbral, reduciendo el coste de anotación.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Macro-F1 de validación | 0,425 |
-| Corpus de evaluación | GoodNewsEveryone (experiencer) |
-| Semilla de entrenamiento | 13 |
+| Macro-F1 (validación) | 0.425 |
 
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni comparativas numéricas con otros clasificadores de emociones. El único dato de rendimiento disponible es el macro-F1 de validación de 0,425.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. La única métrica reportada es el macro-F1 de validación, que refleja un rendimiento moderado y coherente con la dificultad de la anotación emocional multi-etiqueta sobre titulares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en float16 (278 M de parámetros × 2 bytes) más el overhead de activaciones y tokenizador; en float32, alrededor de 1,1 GB.
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, así como en GPUs de datacenter (A100, H100) con un uso marginal de memoria.
-- También puede ejecutarse en CPU para volúmenes moderados, dado su tamaño reducido.
-- Opciones de despliegue: transformers (PyTorch), text-embeddings-inference, endpoints compatibles; el formato safetensors es compatible con TGI y con frameworks de servicio estándar. No se documenta soporte GGUF ni Ollama en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera un throughput alto en GPU, pero no se aportan cifras.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en float16 (278 M de parámetros) y alrededor de 1,1 GB en float32, sin contar activaciones; con lotes grandes y secuencias de 512 tokens, la VRAM puede subir a 2-4 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior funciona sin problemas. Para alto throughput, A100 o H100 permiten lotes muy grandes.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1650 en adelante), e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: transformers con PyTorch, text-embeddings-inference (según las etiquetas del repo), endpoints compatibles, y exportación a ONNX o cuantización con las herramientas estándar de Hugging Face.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera latencia de milisegundos por lote en GPU moderna, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-xlmr-base-goodnewseveryone-experiencer | 278 M | 512 | Clasificación multietiqueta de emociones (en) | CC BY 4.0 | Hugging Face |
-| FacebookAI/xlm-roberta-base | 278 M | 512 | Encoder base multilingüe (sin ajuste emocional) | MIT | Hugging Face |
-| Clasificadores GoEmotions (p. ej. basados en RoBERTa) | ~125-355 M | 512 | Clasificación de emociones (en) | variable | Hugging Face |
+| bamnlp/emotionhub-xlmr-base-goodnewseveryone-experiencer | 278 M | 512 tokens | Clasificación multi-etiqueta de emociones (en) | CC BY 4.0 | Hugging Face |
+| bamnlp/emotionhub-xlmr-base (otras variantes del proyecto) | 278 M | 512 tokens | Clasificación de emociones sobre otros corpus unificados | CC BY 4.0 | Hugging Face |
+| FacebookAI/xlm-roberta-base | 278 M | 512 tokens | Modelo base multilingüe (sin cabeza de clasificación) | MIT | Hugging Face |
+| j-hartmann/emotion-english-distilroberta-base | ~82 M | 512 tokens | Clasificación de emociones (7 clases, etiqueta única) | MIT | Hugging Face |
 
-La comparación con alternativas concretas de la misma categoría no está disponible en la información proporcionada. El modelo base XLM-RoBERTa se incluye como referencia arquitectónica, no como competidor directo en la tarea emocional.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparativa se limita a parámetros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Rendimiento moderado: un macro-F1 de validación de 0,425 indica que la clasificación es ruidosa, especialmente en clases minoritarias; no es adecuado para decisiones automatizadas sin revisión humana.
-- Sesgos del corpus: entrenado sobre titulares de noticias en inglés, puede no generalizar a otros dominios (conversación, redes sociales, textos largos) ni a otras variedades del inglés.
-- Idioma: solo inglés; aunque el modelo base es multilingüe, el ajuste no se ha validado en otros idiomas.
-- Longitud: los textos se truncan (el ejemplo a 256 tokens; el máximo del encoder es 512), por lo que documentos largos pierden información.
-- Riesgo de falsos positivos y negativos por la naturaleza multietiqueta y los umbrales calibrados; la etiqueta "none" no garantiza ausencia real de emoción.
-- Licencia CC BY 4.0: permite uso comercial con atribución; es necesario citar los papers de los corpus de entrenamiento (GoodNewsEveryone, Bostan, Kim y Klinger, 2020).
-- No es un modelo generativo: no debe usarse para generar texto ni para tareas de razonamiento.
-- Sin datos publicados sobre robustez ante texto adversarial, jerga o sarcasmo.
+- Rendimiento moderado: un macro-F1 de 0.425 en validación indica que el modelo comete errores sustanciales, especialmente en clases minoritarias como shame_guilt o trust.
+- Entrenado solo con titulares de noticias en inglés: el dominio y el registro son estrechos; el rendimiento puede degradarse en textos largos, conversacionales o de otros géneros.
+- Sesgos potenciales: al derivar del corpus GoodNewsEveryone, puede heredar sesgos de anotación y de la cobertura mediática de la época; no se documentan análisis de sesgo.
+- Riesgo de falsos positivos y negativos por el uso de umbrales fijos: los umbrales están ajustados para un conjunto de validación concreto y pueden no transferirse a otros dominios.
+- Idioma: la model card declara únicamente inglés; no debe asumirse buen rendimiento en castellano pese al preentrenamiento multilingüe del modelo base.
+- Licencia CC BY 4.0: permite uso comercial con atribución, pero exige citar los papers de los corpus de entrenamiento según indica la model card.
+- Sin garantías de calibración: las probabilidades de la sigmoide no están necesariamente calibradas; para decisiones críticas se recomienda revisión humana.
+- Modelo de solo clasificación: no genera texto ni razona; no debe emplearse como sustituto de un LLM en tareas generativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-xlmr-base-goodnewseveryone-experiencer
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Proyecto EmotionHub / emotionanalysis.de: https://www.emotionanalysis.de/
-- Paper del corpus GoodNewsEveryone: Bostan, Kim y Klinger (2020), "GoodNewsEveryone: A Corpus of News Headlines Annotated with Emotions, Semantic Roles, and Reader Perception", LREC.
+- Paper del corpus GoodNewsEveryone (LREC 2020): https://aclanthology.org/2020.lrec-1.194/
+- Datos en formato unificado: https://www.emotionanalysis.de/datasets/#goodnewseveryone@experiencer
+- Portal del proyecto EmotionHub / emotionanalysis.de: https://www.emotionanalysis.de/

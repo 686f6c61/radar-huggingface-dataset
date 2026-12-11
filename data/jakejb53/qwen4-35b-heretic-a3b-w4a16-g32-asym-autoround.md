@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Qwen4-35B-heretic-A3B-W4A16-G32-asym-AutoRound es una cuantizacion de 4 bits del modelo jakejb53/Qwen4-35B-A3B-heretic, que a su vez es una version "decensored" (abliterated) del Qwen/Qwen4-35B-A3B del equipo Qwen. El autor, jakejb53, aplico la herramienta Heretic v2.2.0.dev0 para eliminar el comportamiento de rechazo (refusals) del modelo original y despues genero una cuantizacion weight-only de 4 bits con AutoRound, manteniendo las activaciones en BF16. El objetivo declarado es conseguir la maxima precision posible con contexto completo de 500K+ tokens y 4 peticiones concurrentes sobre 2xRTX 3090 con vLLM.
+Qwen4-35B-heretic-A3B-W4A16-G32-asym-AutoRound es una cuantización de 4 bits del modelo jakejb53/Qwen4-35B-A3B-heretic, que a su vez es una versión "decensored" (abliterated) del Qwen/Qwen4-35B-A3B del equipo Qwen. El autor, jakejb53, aplica una ablación de rangos arbitrarios (ARA) mediante la herramienta Heretic v2.2.0.dev0 para eliminar el comportamiento de rechazo del modelo original, y después cuantiza los expertos enrutados del MoE con AutoRound (SignRoundV2 con inicialización NeUQI) en formato W4A16 asimétrico con grupos de 32 pesos.
 
-El modelo es un MoE multimodal (image-text-to-text) con 28.911.376.275 parametros totales en safetensors, aunque la nomenclatura del tag indica A3B (aproximadamente 3.000 millones de parametros activos por token). Combina capas de atencion lineal (Gated DeltaNet) con capas de atencion dispersa, e incluye una tabla N-gram de 128 shards y 38 GiB en BF16, ademas de una torre de vision. Su relevancia actual reside en que demuestra un flujo reproducible de abliteracion + cuantizacion AutoRound sobre una arquitectura MoE hibrida, con un esquema de calibracion documentado y un despliegue vLLM listo para produccion.
+El modelo es un MoE multimodal de tipo image-text-to-text con 28.911.376.275 parámetros totales según los safetensors, arquitectura identificada como qwen4_moe, que combina capas de atención lineal (Gated DeltaNet) con capas de atención dispersa, además de una torre de visión y una cabeza MTP. El objetivo declarado de la cuantización es mantener la máxima precisión y soportar contextos de más de 500K tokens con 4 peticiones concurrentes sobre 2x RTX 3090 usando vLLM.
 
-La licencia es Apache 2.0 y el modelo esta etiquetado como not-for-all-anchors y NSFW, lo que implica que el contenido generado puede ser inapropiado sin las salvaguardas del modelo original. El repositorio ocupa 66,1 GB y se publico el 8 de diciembre de 2026.
+Es relevante porque demuestra un flujo reproducible de ablación de rechazos combinado con cuantización de precisión mixta muy agresiva (4,6 bits por peso cuantizado, 9,6 bits efectivos por parámetro), reduciendo el peso en disco de 106 GiB en BF16 a 63 GiB, lo que permite desplegar un MoE de casi 29B parámetros en hardware de consumo dual-GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida con atencion lineal (Gated DeltaNet) y atencion dispersa; vision tower; MTP head |
+| Arquitectura | qwen4_moe (MoE híbrido: atención lineal Gated DeltaNet + atención dispersa con indexador) |
 | Parametros totales | 28.911.376.275 |
-| Parametros activos | aproximadamente 3B (segun tag A3B; no confirmado en la model card) |
-| Longitud de contexto | 1.048.576 tokens en la configuracion vLLM indicada (objetivo declarado 500K+ con 4 concurrentes) |
-| Tipos de cuantizacion | W4A16 weight-only, 4-bit integer, grid asimetrica (zero point por grupo), group size 32, escalas fp16, ~4,6 bits por peso cuantizado |
+| Parametros activos | no disponible (A3B sugiere ~3B activos, no confirmado en la información) |
+| Longitud de contexto | 524.288 tokens (configurado en vLLM; el autor indica soporte de 500K+) |
+| Tipos de cuantizacion | W4A16 asimétrico, grupo 32, escalas FP16; ~4,6 bits por peso cuantizado; 9,6 bits efectivos por parámetro |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); metadata quant_method: auto-round, packing_format: auto_round:auto_awq |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (packing_format auto_round:auto_awq, quant_method auto-round) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 40 capas de expertos enrutados (40 x 256 x 3 modulos de proyeccion = 30.720 modulos), de las cuales 30 capas usan atencion lineal Gated DeltaNet y 10 capas usan atencion dispersa con indexer. Incluye un experto compartido, router mlp.gate, shared_expert_gate, mezcladores hyper-connection, proyecciones PLE y normas. Ademas incorpora una torre de vision para la modalidad image-text-to-text, una tabla N-gram de 128 shards (38 GiB en BF16) y una MTP head de 797 tensores (1,6 GB) almacenada en model_extra_tensors.safetensors. No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset del modelo original.
+El modelo base es un transformer MoE con arquitectura híbrida: 30 capas de atención lineal basada en Gated DeltaNet y 10 capas de atención dispersa con su propio indexador, más componentes de hyper-connection mixers, proyecciones PLE y normas. Incluye un experto compartido, router (mlp.gate) y shared_expert_gate, una tabla n-gram de 128 shards (38 GiB), torre de visión, embeddings, lm_head y una cabeza MTP (797 tensores, 1,6 GB) para decodificación especulativa multi-token. Los expertos enrutados suman 30.720 módulos de proyección (40 × 256 × 3: gate_proj, up_proj, down_proj).
 
-La modificacion "heretic" se realizo con Heretic v2.2.0.dev0 aplicando Arbitrary-Rank Ablation (ARA) entre las capas 19 y 36, con preserve_good_behavior_weight 0,8823, steer_bad_behavior_weight 0,0003, overcorrect_relative_weight 0,7945 y neighbor_count 9. El autor selecciono el mejor merge entre mas de 2.000 pruebas, priorizando la conformidad manual sobre la divergencia KL minima. La cuantizacion AutoRound uso el algoritmo SignRoundV2 con NeUQI, 600 iteraciones por bloque, batch size 8 y learning rate 1/600 con decaimiento lineal. Solo se cuantizaron los expertos enrutados (gate_proj, up_proj, down_proj); atencion lineal, atencion dispersa, experto compartido, router, hyper-connection mixers, PLE, normas, tabla N-gram, embeddings, lm_head, vision tower y MTP head permanecen en BF16. La calibracion empleo 512 secuencias de 2.048 tokens (256 de ultrachat_200k, 192 de OpenCodeInstruct, 64 de pile-10k), renderizadas con el tokenizador nativo Qwen4 a reasoning effort high.
+La cuantización se aplica únicamente a los expertos enrutados; el resto de componentes (atención lineal, atención dispersa, router, experto compartido, tabla n-gram, embeddings, lm_head, torre de visión y cabeza MTP) permanece en BF16. Se usaron 512 muestras de calibración de 2.048 tokens (256 de ultrachat_200k, 192 de OpenCodeInstruct y 64 de pile-10k), renderizadas con el tokenizador nativo de Qwen4 a reasoning effort high, con 600 iteraciones de ajuste por bloque, batch size 8 y learning rate 1/600 con decaimiento lineal. La ablación ARA se aplicó entre las capas 19 y 36 con neighbor_count 9 y pesos de preservación/steering especificados en la model card.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con contexto muy largo (hasta 1.048.576 tokens en la configuracion vLLM indicada).
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante la torre de vision en BF16.
-- Generacion de codigo, con calibracion especifica sobre OpenCodeInstruct.
-- Razonamiento matematico y de varios pasos (multi-step reasoning) con modo thinking configurable via reasoning_effort.
-- Tool calling y function calling: el despliegue vLLM habilita --enable-auto-tool-choice con parser qwen4.
-- Soporte de agentes y razonamiento multi-paso con preservacion de pensamiento (preserve_thinking).
-- Capacidades multilingues: no disponible (no se documentan idiomas).
-- Comportamiento sin rechazos (0/100 refusals medidos por el autor) y contenido sin censura, incluyendo NSFW.
+- Generación de texto y razonamiento multimodal (pipeline image-text-to-text): acepta imágenes y texto como entrada.
+- Razonamiento multi-paso con modo thinking, configurable mediante reasoning_effort (high en la configuración recomendada) y preserve_thinking.
+- Tool calling / function calling nativo, con parser dedicado (tool-call-parser qwen4) en vLLM.
+- Capacidades de agente: enable-auto-tool-choice y reasoning-parser qwen4 en el despliegue recomendado.
+- Generación de código (el calibrado incluye OpenCodeInstruct, lo que sugiere entrenamiento/ajuste en código).
+- Contexto largo: hasta 524.288 tokens configurados, con prefix caching habilitado.
+- Decodificación especulativa mediante cabeza MTP (multi-token prediction).
+- Comportamiento sin rechazos: 0/100 rechazos reportados frente a 50/100 del modelo original.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener historiales largos y documentos de referencia en la misma ventana sin truncar.
-- Generacion de codigo en produccion: la calibracion con OpenCodeInstruct y el soporte de tool calling permiten integrarlo en pipelines de CI/CD para autocompletado, revision de parches y generacion de tests.
-- Agentes autonomos multi-paso: con tool calling nativo y reasoning_effort configurable, es adecuado para orquestar tareas que requieren planificacion y llamadas a APIs externas.
-- Analisis de documentos e imagenes: la torre de vision en BF16 permite extraer informacion de capturas, diagramas o formularios junto con texto largo en una sola peticion.
-- Investigacion sobre alineacion y seguridad: al ser una version abliterated reproducible con parametros ARA documentados y script en el directorio reproduce, sirve para estudiar el efecto de la ablacion sobre el comportamiento y la divergencia KL.
-- Despliegue en hardware consumer de gama alta: con 63 GiB en disco y 4,6 bits por peso cuantizado, el autor lo disena para 2xRTX 3090 con vLLM y 4 peticiones concurrentes, lo que lo hace viable en estaciones de trabajo con 48 GB de VRAM agregada.
-- Generacion creativa sin restricciones: el modelo esta pensado para escritura de ficcion o contenido NSFW donde el modelo original rechazaria la peticion.
+- Procesamiento de documentos largos con imágenes: el modelo puede ingerir hasta 524.288 tokens de contexto, lo que permite analizar informes, contratos o expedientes completos junto con sus figuras y tablas en una sola pasada.
+- Agentes autónomos con tool calling: el soporte nativo de function calling y el parser qwen4 en vLLM permiten construir agentes que encadenan llamadas a APIs, búsqueda web y ejecución de código dentro de un bucle de razonamiento multi-paso.
+- Asistencia de código en producción: su calibración con OpenCodeInstruct y su capacidad de tool calling lo hacen adecuado para integrarse en pipelines de CI/CD como revisor de parches o generador de tests, con contexto suficiente para incluir el repositorio relevante.
+- Investigación sobre alineación y seguridad: al ser una versión abliterated con métricas de rechazo y divergencia KL documentadas, sirve como caso de estudio reproducible para analizar cómo la ablación afecta al comportamiento de rechazo y a la fidelidad respecto al modelo original.
+- Despliegue en hardware de consumo: con 63 GiB en disco y cuantización W4A16, es viable en configuraciones de 2x RTX 3090 con 4 peticiones concurrentes, útil para prototipado y demos locales sin clúster.
+- Generación de contenido creativo sin restricciones: el modelo está pensado para escenarios donde el filtrado de rechazo del modelo original resulta limitante (ficción, guiones, role-play), aunque con las advertencias de seguridad correspondientes.
+- Análisis de imágenes en flujos de atención al cliente: la torre de visión en BF16 permite describir capturas, tickets con imágenes o diagramas dentro de conversaciones multi-turno con contexto largo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Este modelo | Modelo original (Qwen/Qwen4-35B-A3B) |
+| Metrica | Este modelo | Qwen/Qwen4-35B-A3B (original) |
 |---|---|---|
-| Refusals | 0/100 | 50/100 |
-| Divergencia KL | 0,0440 | 0 (por definicion) |
+| Rechazos | 0/100 | 50/100 |
+| Divergencia KL | 0,0440 | 0 (por definición) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son los de la ablacion (refusals y KL) y el tamano en disco (63 GiB frente a 106 GiB en BF16).
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el autor declara un objetivo de 2xRTX 3090 (48 GB agregados) con contexto completo de 500K+ tokens y 4 peticiones concurrentes en vLLM; los pesos cuantizados ocupan 63 GiB en disco, por lo que se requiere offload o sharding entre GPUs.
-- GPU recomendadas: 2xRTX 3090 (configuracion objetivo del autor), A100 80 GB, H100 80 GB para contexto largo sin offload.
-- Cabe en consumer GPU: si, en configuracion multi-GPU con 2xRTX 3090 segun el autor; una sola GPU consumer de 24 GB no es suficiente para los 63 GiB de pesos.
-- Opciones de despliegue: vLLM (imagen vllm/vllm-openai:qwen4, con --trust-remote-code, --enable-prefix-caching, --enable-auto-tool-choice, --tool-call-parser qwen4, --reasoning-parser qwen4, --attention-config.indexer_kv_dtype fp8); compatible con transformers. No se documentan opciones llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- Peso en disco: 63 GiB (68 GB) frente a 106 GiB (113,7 GB) en BF16.
+- VRAM estimada para inferencia: no disponible de forma explícita; el objetivo declarado del autor es funcionar con 4 peticiones concurrentes sobre 2x RTX 3090 (48 GB de VRAM total), lo que sugiere un consumo en torno a esa cifra con caché KV en nvfp4 o fp8.
+- GPU recomendadas: 2x RTX 3090 como configuración objetivo; GPUs profesionales (A100, H100) no mencionadas en la información.
+- Cabe en GPU de consumo: sí, según el objetivo del autor (2x RTX 3090).
+- Opciones de despliegue: vLLM (imagen vllm/vllm-openai:qwen4) con --trust-remote-code, --max-model-len 524288, --enable-prefix-caching, --kv-cache-dtype nvfp4 (o fp8 en sistemas sin soporte nvfp4) y --attention-config.indexer_kv_dtype fp8. Otros motores (llama.cpp, Ollama, TGI) no se mencionan en la información.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rechazos | Licencia | Formato |
 |---|---|---|---|---|---|
-| Este modelo (Qwen4-35B-heretic-A3B-W4A16-G32-asym-AutoRound) | 28,9B totales, ~3B activos | 1.048.576 tokens (config vLLM) | Apache 2.0 | safetensors 4-bit AutoRound | Abliterated, 0/100 refusals, KL 0,0440 |
-| jakejb53/Qwen4-35B-A3B-heretic | no disponible | no disponible | Apache 2.0 | safetensors BF16 | Modelo base sin cuantizar, abliterated |
-| Qwen/Qwen4-35B-A3B | no disponible | no disponible | Apache 2.0 | safetensors BF16 | Modelo original, 50/100 refusals |
+| Este modelo (W4A16 AutoRound) | 28,9B | 524.288 | 0/100 | apache-2.0 | safetensors 4-bit |
+| jakejb53/Qwen4-35B-A3B-heretic (BF16) | no disponible | no disponible | no disponible | apache-2.0 | safetensors BF16 |
+| Qwen/Qwen4-35B-A3B (original) | no disponible | no disponible | 50/100 | no disponible en la información | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otras familias (Llama, Mistral, DeepSeek) en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated y etiquetado NSFW y not-for-all-audiences: no aplica las salvaguardas del modelo original y puede generar contenido inapropiado, ofensivo o danino sin filtros.
-- La abliteracion introduce una divergencia KL de 0,0440 respecto al original, lo que implica una degradacion medible en la distribucion de salidas y posible perdida de calidad en tareas sensibles.
-- Riesgo de alucinacion: no se documentan evaluaciones de factualidad; el modo thinking y el contexto largo pueden amplificar respuestas no verificadas.
-- Idiomas soportados no disponibles: no se puede garantizar un rendimiento multilingue sin evaluacion previa.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido generado sin censura puede incumplir politicas de plataformas o normativa aplicable; el responsable del despliegue asume el riesgo legal.
-- Requiere --trust-remote-code en vLLM, lo que implica ejecutar codigo del repositorio; auditar antes de desplegar en produccion.
-- La configuracion de contexto de 1.048.576 tokens exige hardware especifico (2xRTX 3090 minimo segun el autor) y puede degradar la latencia; no se publican mediciones de throughput.
-- El modelo se publico el 8 de diciembre de 2026 con 0 descargas y 1 like, por lo que carece de validacion independiente de la comunidad.
+- Modelo "decensored"/abliterated: la eliminación del comportamiento de rechazo implica que puede generar contenido NSFW o potencialmente dañino; el repositorio está marcado como not-for-all-audiences.
+- Divergencia KL de 0,0440 respecto al modelo base: existe una degradación medible de la distribución original, con posible pérdida de capacidades o aumento de alucinaciones en dominios sensibles.
+- La cuantización solo afecta a los expertos enrutados; el resto en BF16 eleva el peso total y puede limitar el ahorro de VRAM frente a cuantizaciones completas.
+- Idiomas soportados no documentados; no se garantiza cobertura multilingüe más allá del modelo base.
+- Riesgo de alucinación inherente a modelos de lenguaje, agravado por la ablación y por la cuantización de 4 bits.
+- La licencia apache-2.0 se hereda del modelo base, pero el uso comercial de una versión abliterated puede conllevar riesgos reputacionales y de cumplimiento según la jurisdicción.
+- Dependencia de vLLM con --trust-remote-code y de la imagen específica vllm/vllm-openai:qwen4; otros motores no están validados.
+- El contexto de 524.288 tokens requiere caché KV en nvfp4 o fp8 y hardware compatible; en sistemas sin nvfp4 el rendimiento puede degradarse.
+- El modelo tiene pocas descargas (105) y likes (2), por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
@@ -92,5 +95,7 @@ No se dispone de datos de benchmarks comparativos con otras familias (Llama, Mis
 - Modelo base (heretic): https://huggingface.co/jakejb53/Qwen4-35B-A3B-heretic
 - Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Heretic: https://heretic-project.org
-- Directorio de reproduccion: reproduce/README.md (dentro del repositorio)
-- Blog de Qwen citado: https://qwen.ai/blog?id=qwen3.8
+- Blog Qwen3.8 (citado en la model card): https://qwen.ai/blog?id=qwen3.8
+- Dataset de calibración: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Dataset de calibración: https://huggingface.co/datasets/nvidia/OpenCodeInstruct
+- Dataset de calibración: https://huggingface.co/datasets/NeelNanda/pile-10k

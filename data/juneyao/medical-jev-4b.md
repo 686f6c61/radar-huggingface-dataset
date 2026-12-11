@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Medical JEV v1 es un adaptador LoRA de puntuación de opciones (choice scoring) construido sobre el modelo base Qwen3.5-4B. Lo desarrolla el usuario JuneYao y está pensado para un problema muy concreto: dado un enunciado clínico, un conjunto de reglas de decisión y una lista de opciones candidatas, el modelo devuelve en una única pasada forward la clave semántica de la opción seleccionada junto con sus probabilidades. No genera explicaciones ni cadenas de pensamiento; es un clasificador de opciones, no un modelo conversacional.
+medical-jev-4b es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario JuneYao, especializado en responder preguntas médicas de tipo elección múltiple seleccionando una única opción entre un conjunto de candidatos. No es un modelo generativo de chat: su interfaz espera una estructura JSONL con un estado (material clínico), unas instrucciones de decisión y un mapa de criterios que relaciona claves semánticas con textos, y devuelve una respuesta junto con probabilidades normalizadas, sin explicación textual.
 
-El adaptador entrena las 32 capas del transformer con rango 16 y alpha 32, acumulando 32.464.896 parámetros entrenables sobre los aproximadamente 4.000 millones del modelo base. La longitud máxima de prompt es de 1.536 tokens y admite entre 2 y 26 opciones candidatas por pregunta. Está etiquetado como modelo de investigación en dominio médico y el autor advierte explícitamente de que no es un sistema clínico validado.
+El modelo resuelve el problema concreto de clasificar entre opciones en contextos médicos, orientado a bancos de preguntas docentes, evaluación de modelos y investigación offline. Con 44.347 muestras de entrenamiento y un adaptador de aproximadamente 130 MB, se distribuye bajo licencia Apache-2.0 y soporta chino e inglés. El autor advierte explícitamente que no debe emplearse para triaje ni para ninguna decisión clínica.
 
-Su relevancia actual reside en la evaluación externa publicada: sobre 1.514 preguntas médicas, mejora al Qwen3.5-4B sin adaptar en 7,60 puntos porcentuales (de 56,27% a 63,87%), aunque no supera a la versión archivada de JEV 1.13. Es un ejemplo de adaptación paramétrica eficiente para tareas de decisión estructurada, con un paquete de inferencia propio que no sigue el formato PEFT estándar.
+La relevancia actual del modelo es limitada y acotada: se trata de un artefacto de investigación con métricas declaradas sobre conjuntos no ciegos (el benchmark externo se reutilizó durante el desarrollo y se analizaron errores del conjunto de retención antes de publicar), lo que exige interpretar sus cifras con cautela. Su interés principal reside en el formato de evaluación estructurada y en la documentación de limitaciones, no en un uso productivo general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5-4B) con adaptador LoRA de puntuación de opciones |
-| Parámetros totales | Aproximadamente 4.000 millones (modelo base) + 32.464.896 entrenables en el adaptador |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.536 tokens de prompt completo (entrada); no se especifica ventana de generación |
-| Tipos de cuantización | No disponible (la inferencia validada usa FP16; CPU en FP32) |
+| Arquitectura | Transformer decoder-only (base Qwen3.5-4B) con adaptador LoRA de rango 16 / alpha 32 en todas las capas |
+| Parametros totales | No disponible para el adaptador; el modelo base es de 4B (dato del nombre del modelo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens en la interfaz de publicación |
+| Tipos de cuantizacion | No disponible (pesos en formato propio, no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
 | Idiomas soportados | Chino (zh) e inglés (en) |
-| Licencia | MIT para código y adaptador; Apache-2.0 para el modelo base |
-| Formato de pesos | `adapter.safetensors` (formato propietario `jev-lora-v1`, no PEFT) |
+| Licencia | Apache-2.0 (código, adaptador y base); datos sujetos a las licencias de sus fuentes |
+| Formato de pesos | Formato personalizado del paquete (no safetensors estándar ni GGUF); requiere `ChoicePredictor` o CLI incluidos |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-4B, un transformer denso de aproximadamente 4.000 millones de parámetros. El LoRA cubre las 32 capas del modelo con rango 16 y alpha 32, y se entrena con 44.847 muestras durante 2 épocas, seleccionando el step 5.500 según el conjunto de desarrollo. El autor indica que esta versión no emplea etiquetas blandas de profesor ni RSI (probablemente *rejection sampling iteration* o refuerzo con señal implícita, aunque el término no se desarrolla en la model card).
+El modelo es un adaptador LoRA aplicado sobre el transformer decoder-only Qwen3.5-4B. El adaptador emplea rango 16 y alpha 32 en todas las capas, con un tamaño aproximado de 130 MB. El entrenamiento se realizó sobre 44.347 muestras con label smoothing de 0,05, seleccionando el checkpoint del paso 5.000. El conjunto de entrenamiento completo no se distribuye con el modelo.
 
-La innovación principal no está en la arquitectura, sino en el paradigma de inferencia: en lugar de generar texto libre, el modelo puntúa cada opción candidata en una sola pasada forward y devuelve la clave semántica ganadora con sus probabilidades. El paquete incluye un cargador propio (`ChoicePredictor`) que descarga y verifica el modelo base por SHA-256, fija el commit `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` y expone una API de predicción por lotes. El formato `jev-lora-v1` no es compatible con PEFT ni con checkpoints de chat estándar, lo que obliga a usar el código adjunto. La inferencia validada se ejecutó en Linux con Python 3.12, CUDA 12.8, PyTorch 2.8.0 y Transformers 5.19.0 sobre una RTX 5090 de 32 GB en FP16 con SDPA; la ruta de CPU en FP32 no tiene validación de rendimiento completa.
+La innovación principal no está en la arquitectura sino en la interfaz: el modelo no genera texto libre, sino que produce una distribución de probabilidad sobre un conjunto de opciones definidas por el usuario mediante un mapa de criterios. La cobertura de entrenamiento abarca entre 2 y 26 candidatos por pregunta, mientras que la interfaz publicada admite hasta 52 candidatos y 8.192 tokens de contexto, aunque el propio autor señala que la evidencia de precisión médica para el rango de 27 a 52 candidatos es limitada. El paquete incluye verificación de hash del modelo base y permite especificar una copia local del mismo mediante `--base-model`.
 
 ## Capacidades
 
-- Puntuación de opciones múltiples en una sola pasada: devuelve la clave de la opción elegida y un vector de probabilidades sobre las candidatas.
-- Decisión clínica estructurada a partir de un enunciado, reglas y criterios explícitos (por ejemplo, comparar un valor con un umbral).
-- Manejo de entre 2 y 26 opciones candidatas por pregunta.
-- Rechazo controlado de entradas fuera de rango: si el prompt supera 1.536 tokens o el número de opciones no es válido, devuelve `status: unsupported` con el motivo, sin truncar ni eliminar opciones silenciosamente.
-- Procesamiento por lotes configurable (`--batch-size`, por defecto 8) para ajustar el uso de memoria.
-- Soporte bilingüe chino-inglés en los enunciados y opciones.
-- No soporta generación de texto libre, explicaciones, cadena de pensamiento, tool calling ni razonamiento multi-paso. No es un modelo de chat.
+- Selección de una única opción entre un conjunto de candidatos en contextos médicos, devolviendo la respuesta y probabilidades normalizadas.
+- Procesamiento de entradas estructuradas JSONL con estado clínico, instrucciones de decisión y criterios semánticos.
+- Cobertura de entre 2 y 26 candidatos en entrenamiento; la interfaz admite hasta 52.
+- Soporte de contexto de hasta 8.192 tokens por petición.
+- Funcionamiento en chino e inglés.
+- Salida sin explicación textual: no genera justificaciones ni razonamiento visible.
+- No soporta tool calling, function calling ni razonamiento multi-paso de agentes.
+- No dispone de modo thinking, visión ni audio.
+- No es una interfaz de chat generativa: no mantiene conversaciones multi-turno.
 
 ## Casos de uso
 
-- Triaje automatizado sobre protocolos cerrados: el modelo recibe el estado del paciente y las reglas de clasificación, y devuelve la categoría de triaje con su probabilidad; encaja porque la tarea es de elección entre opciones predefinidas y el autor reporta 40/100 en cobertura de triaje dentro del conjunto externo.
-- Verificación de criterios diagnósticos estructurados: dado un conjunto de hallazgos y una lista de criterios (por ejemplo, criterios de clasificación de una enfermedad), el modelo puntúa qué criterio se cumple; útil en pipelines de codificación clínica donde se necesita una decisión auditable con probabilidad asociada.
-- Enrutamiento de consultas médicas a especialidades: con una lista de especialidades como opciones, el modelo selecciona la más probable a partir del enunciado, lo que permite construir un clasificador de derivación sin generación de texto.
-- Extracción de decisiones en formularios clínicos: para cuestionarios con respuestas cerradas (sí/no, categorías), el modelo devuelve la opción más probable y su confianza, integrándose en sistemas de captura de datos.
-- Evaluación de sistemas de razonamiento médico: como componente de *readout* en pipelines de investigación que comparan modelos generativos, puntuando opciones sobre las que luego se mide acierto.
-- Filtrado y priorización de casos en investigación clínica: clasificar casos según criterios de inclusión/exclusión expresados como opciones, con probabilidades para umbralizar la revisión manual.
-- Docencia y simulación de exámenes tipo test: generar la respuesta seleccionada y la distribución de probabilidad sobre las opciones para analizar el comportamiento del modelo en preguntas de medicina.
+- Evaluación de modelos médicos: el adaptador puede emplearse como referencia de clasificación en bancos de preguntas de elección múltiple, comparando sus probabilidades con las de otros modelos sobre el mismo conjunto estructurado.
+- Investigación offline sobre calibración: dado que el autor advierte que las probabilidades no están calibradas, el modelo sirve para estudiar el comportamiento de la distribución de salida en tareas de clasificación médica, no para fijar umbrales clínicos.
+- Bancos de preguntas docentes: permite etiquetar o contrastar opciones en material formativo de medicina con candidatos acotados, siempre con revisión humana posterior.
+- Análisis de errores en pipelines de evaluación: su formato de salida con probabilidades normalizadas facilita el estudio de confusiones entre opciones semánticamente próximas.
+- Pruebas de integración de adaptadores LoRA: sirve como ejemplo reproducible de despliegue de un adaptador con interfaz propia sobre un modelo base fijo y verificado por hash.
+- Experimentos de sensibilidad al número de candidatos: permite medir cómo varía la precisión al pasar de 2 a 26 opciones, un rango con evidencia declarada, y contrastar con el rango extendido de 27 a 52.
+- Docencia sobre limitaciones de modelos médicos: el propio modelo documenta su caída en triaje (51/100 frente a 55/100 del base), lo que lo convierte en un caso de estudio sobre riesgos de desviación respecto al modelo original.
 
 ## Benchmarks y rendimiento
 
-Evaluación externa del 2 de noviembre de 2026 sobre 1.514 preguntas médicas, en vista única, con las opciones no soportadas contabilizadas como error:
+| Conjunto | Métrica | Resultado |
+|---|---|---|
+| Benchmark externo (1.514 preguntas) | Precisión con interfaz por defecto | 66,78 % |
+| Benchmark externo, subconjunto respondible (1.414 preguntas) | Precisión | 71,50 % |
+| Benchmark externo con eliminación por bloques para más de 52 opciones | Precisión | 68,56 % |
+| Conjunto de retención (1.557 preguntas) | Precisión | 80,92 % |
+| Conjunto de retención frente al 4B original | Mejora | +5,46 puntos porcentuales |
+| Triaje (100 casos) | Aciertos | 51/100 (frente a 55/100 del 4B original) |
 
-| Sistema | Todas (1.514) | Comunes (1.313) |
-|---|---:|---:|
-| Qwen3.5-4B sin adaptar (readout) | 852 / 1.514 · 56,27% | 852 / 1.313 · 64,89% |
-| **Medical JEV v1** | **967 / 1.514 · 63,87%** | **967 / 1.313 · 73,65%** |
-| JEV 1.13 (archivado) | 1.073 / 1.514 · 70,87% | 975 / 1.313 · 74,26% |
-
-La mejora sobre el modelo base es de +7,60 puntos en el total y +8,76 puntos en el subconjunto común (intervalo de confianza bootstrap del 95%: +5,85 a +11,79). Frente a JEV 1.13 la diferencia es de −0,61 puntos en el subconjunto común (IC 95%: −3,23 a +2,02), por lo que no se puede afirmar superioridad. Las 201 preguntas no soportadas incluyen 100 de diagnóstico con 49 candidatos, 100 de síndromes de medicina tradicional china con 148 candidatos y 1 que excede el límite de longitud. En la tarea de triaje cubierta, el modelo obtiene 40/100 frente a 66/100 de JEV. El conjunto de test sellado de 1.620 preguntas no se ha evaluado. El 83,81% del conjunto de desarrollo en cuatro vistas es una métrica de selección de modelo y no debe interpretarse como resultado externo.
+El autor advierte que ni el benchmark externo ni el conjunto de retención son pruebas ciegas: el primero se reutilizó durante el desarrollo y en el segundo se analizaron errores antes de la publicación. Las probabilidades no están calibradas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador ocupa 129.912.616 bytes (unos 124 MB); el modelo base en FP16 requiere aproximadamente 8 GB, y el autor indica que la descarga del base son unos 9,3 GB. En la práctica, con activaciones y el cargador, se necesita algo más de 8 GB.
-- GPU validadas: RTX 5090 de 32 GB (entorno de referencia del autor). No se documentan otras GPU validadas.
-- GPU consumer: cabe en tarjetas con 12 GB o más en FP16 (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090); en 8 GB el margen es ajustado y no está verificado. La ruta de CPU en FP32 funciona pero sin validación de rendimiento.
-- Despliegue: no se soporta vLLM, TGI, llama.cpp ni Ollama en esta versión; el autor indica explícitamente que no hay interfaz de chat ni Inference Provider de Hugging Face y que debe usarse el `ChoicePredictor` incluido. Dependencias: PyTorch 2.8.0, huggingface-hub 1.33.0 y Transformers 5.19.0.
-- Latencia y throughput: no disponibles. El autor señala que no hay evidencia de ventaja de velocidad entre plataformas y que los kernels optimizados (FLA y causal-conv1d) pueden producir diferencias numéricas leves frente a la ruta de referencia.
+- El adaptador ocupa aproximadamente 130 MB; el modelo base Qwen3.5-4B debe descargarse aparte y verificarse por hash.
+- VRAM estimada: no disponible de forma explícita; para un modelo base de 4B en precisión completa se requiere del orden de 8-10 GB, y menos con cuantización del base, aunque el paquete no documenta cuantizaciones.
+- GPU recomendadas: no disponibles en la información proporcionada. Un modelo de 4B es compatible con GPU de consumo de gama media-alta, pero el autor no especifica modelos concretos.
+- Despliegue: no se contemplan vLLM, llama.cpp, Ollama ni TGI; el paquete incluye su propio `ChoicePredictor` y el script `predict_choices.py`, con dependencias fijadas (torch 2.8.0 con CUDA 12.8, huggingface-hub 1.33.0).
+- Latencia y throughput: no disponibles. El CLI admite `--batch-size`, pero no se publican cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Medical JEV v1 (este) | ~4B + 32,5M adaptador | 1.536 tokens | Choice scoring médico | MIT (adaptador) / Apache-2.0 (base) | Hugging Face, paquete propio |
-| Qwen3.5-4B sin adaptar | ~4B | No disponible en la información | Generación general | Apache-2.0 | Hugging Face |
-| JEV 1.13 (archivado) | No disponible | No disponible | Choice scoring médico | No disponible | No disponible |
-| Modelos médicos basados en Qwen de 4B | No disponible | No disponible | Generación médica | Variable | No disponible |
+| medical-jev-4b | Base 4B + LoRA | 8.192 tokens | Elección múltiple médica estructurada | Apache-2.0 | Hugging Face (adaptador + base) |
+| Qwen3.5-4B (base) | 4B | No disponible en la información | Generación general | Apache-2.0 (según el autor) | Hugging Face |
+| Alternativas médicas de elección múltiple | No disponible | No disponible | Clasificación médica | No disponible | No disponible |
 
-La comparación directa más útil es con el propio Qwen3.5-4B sin adaptar, que sirve de línea base y sobre el que se mide la mejora. JEV 1.13 es la versión anterior del mismo proyecto y, según los datos publicados, supera a esta v1 en el total y en triaje. No se dispone de datos de otros modelos médicos comparables en la información proporcionada.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable más allá del contraste con el modelo base en triaje y en el conjunto de retención.
 
 ## Limitaciones y advertencias
 
-- No es un sistema clínico validado: el autor lo declara modelo de investigación y advierte de que no sustituye el juicio profesional médico.
-- Las etiquetas de entrenamiento no fueron revisadas por expertos clínicos y las probabilidades no están calibradas; la precisión con opciones dadas no implica buen rendimiento en pregunta abierta, consulta multi-turno ni práctica clínica real.
-- No genera explicaciones ni cadena de pensamiento, lo que limita su auditabilidad directa en entornos regulados.
-- Límite estricto de 1.536 tokens y de 26 opciones; las entradas que exceden devuelven `status: unsupported` en lugar de una respuesta parcial.
-- Solo chino e inglés; no hay soporte documentado de otros idiomas.
-- Riesgo de alucinación y de sesgo heredado del modelo base y del corpus de entrenamiento, no cuantificado en la model card.
-- No supera a la versión anterior JEV 1.13 en la evaluación externa publicada; la diferencia en el subconjunto común no es estadísticamente concluyente.
-- La evaluación externa no descarta duplicados semánticos ni exposición del modelo base durante el preentrenamiento; el conjunto de test sellado de 1.620 preguntas está pendiente.
-- El formato `jev-lora-v1` no es PEFT: no se puede cargar con `PeftModel` ni con herramientas estándar, y obliga a usar el paquete de inferencia adjunto.
-- Cambios de kernel, precisión o hardware pueden alterar predicciones cercanas al empate; no hay evidencia de ventaja de velocidad entre plataformas.
-- Uso comercial: el adaptador y el código son MIT, pero el modelo base está sujeto a Apache-2.0 y los datos de entrenamiento no se distribuyen, con condiciones de uso de las fuentes upstream que deben revisarse.
+- No debe usarse para triaje ni para ninguna decisión clínica: en triaje obtiene 51/100 frente a 55/100 del modelo base, y apenas formula preguntas de seguimiento en el primer turno.
+- Las probabilidades no están calibradas y no pueden emplearse como umbrales de riesgo clínico ni de revisión.
+- El benchmark externo y el conjunto de retención no son pruebas ciegas; las cifras publicadas pueden estar sobreestimadas.
+- La evidencia de precisión para 27-52 candidatos es limitada; la interfaz por defecto no admite preguntas de 148 candidatos sobre síndromes de medicina tradicional china.
+- El entrenamiento cubre 2-26 candidatos; fuera de ese rango el comportamiento no está validado.
+- Los datos de entrenamiento no fueron revisados uno a uno por expertos clínicos.
+- El conjunto de entrenamiento completo no se distribuye, lo que limita la reproducibilidad.
+- Los pesos usan un formato personalizado y no una interfaz de chat generativa; no es compatible con herramientas estándar de inferencia sin adaptación.
+- Riesgo de sesgos y alucinaciones no evaluado en la información disponible; al no generar explicaciones, los errores son difíciles de auditar cualitativamente.
+- Uso comercial permitido por Apache-2.0, pero las fuentes de datos conservan sus propias licencias, lo que puede restringir la redistribución derivada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/JuneYao/medical-jev-4b
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio de entrenamiento y evaluación: https://github.com/JuneYaooo/medical-jev-training
-- Benchmark de evaluación: https://github.com/JuneYaooo/jev-healthcare-lab
+- Informe de evaluación: https://huggingface.co/JuneYao/medical-jev-4b/blob/main/EVALUATION.md
+- Checksums de archivos: https://huggingface.co/JuneYao/medical-jev-4b/blob/main/manifest.json
+- Código y resultados de entrenamiento: https://github.com/JuneYaooo/medical-jev-train
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

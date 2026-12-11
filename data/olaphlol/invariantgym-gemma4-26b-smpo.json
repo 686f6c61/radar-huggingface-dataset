@@ -5,7 +5,7 @@
   "author": "olaphlol",
   "url": "https://huggingface.co/olaphlol/invariantgym-gemma4-26b-smpo",
   "created_at": "2026-12-08T16:31:57.000Z",
-  "updated_at": "2026-12-08T22:35:57.000Z",
+  "updated_at": "2026-12-10T13:45:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 26,
+  "downloads_30d": 42,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

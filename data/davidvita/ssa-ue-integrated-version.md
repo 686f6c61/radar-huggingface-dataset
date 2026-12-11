@@ -2,78 +2,79 @@
 
 ## Resumen
 
-SSA-UE-Integrated-version es un modelo de síntesis de voz (text-to-speech) publicado en Hugging Face por el usuario DavidVita (identificado en su perfil como ChunYoungJae). El modelo está etiquetado exclusivamente para el idioma coreano (`ko`) y se distribuye bajo una licencia personalizada denominada `ssa-voice-license-1.0`, con acceso restringido que requiere aceptar condiciones en la plataforma antes de su descarga. El repositorio no registra descargas ni interacciones en el momento de la consulta.
+SSA-UE-Integrated-version es un modelo de síntesis de voz (text-to-speech) publicado por el usuario DavidVita en Hugging Face bajo una licencia propia denominada `ssa-voice-license-1.0`. El modelo está etiquetado exclusivamente para el idioma coreano (`ko`) y se distribuye con acceso restringido (gated), lo que obliga a aceptar las condiciones del autor antes de descargar los pesos. El repositorio ocupa 0,7 GB, un tamaño compatible con un modelo TTS de rango medio, aunque la model card no detalla la arquitectura interna.
 
-No se dispone de información pública sobre la arquitectura interna, el tamaño en parámetros, la longitud de contexto ni el proceso de entrenamiento del modelo. La información disponible se limita a los metadatos de Hugging Face: pipeline `text-to-speech`, etiqueta `region:us` y fecha de creación en noviembre de 2026. Cualquier dato técnico adicional debe considerarse no disponible a partir de las fuentes consultadas.
+La información pública disponible es muy limitada: no se especifican parámetros, longitud de contexto, tipos de cuantización ni datos de entrenamiento. El nombre "Integrated" sugiere una integración de componentes (posiblemente un modelo acústico y un vocoder, o varios módulos de un pipeline TTS), pero se trata de una inferencia a partir del nombre y no de un dato confirmado. Con cero descargas y cero likes en el momento de la consulta, se trata de un artefacto reciente y sin validación comunitaria.
 
-La relevancia de esta ficha es limitada y de carácter descriptivo: se trata de un artefacto de acceso restringido, sin documentación técnica publicada y sin benchmarks. Los resultados de búsqueda web hacen referencia a VITA-1.5, un modelo multimodal distinto desarrollado por otro equipo, por lo que no deben atribuirse a este repositorio.
+Por tanto, esta ficha recoge únicamente lo verificable desde los metadatos de Hugging Face y marca explícitamente como "no disponible" todo aquello que la model card no documenta. Cualquier evaluación de calidad, latencia o idoneidad para producción requiere probar el modelo directamente tras aceptar la licencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se ha confirmado que sea MoE) |
+| Arquitectura | no disponible (modelo de text-to-speech; la model card no detalla la arquitectura) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | coreano (ko) |
-| Licencia | ssa-voice-license-1.0 (licencia personalizada, acceso restringido) |
-| Formato de pesos | no disponible |
+| Licencia | ssa-voice-license-1.0 (licencia propia; acceso gated) |
+| Formato de pesos | no disponible (repo de 0,7 GB; formato no documentado) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en los metadatos de Hugging Face ni en los resultados de búsqueda consultados. La etiqueta de pipeline `text-to-speech` indica que el artefacto está orientado a la conversión de texto en audio, pero se desconoce si emplea un esquema de dos etapas (modelo acústico más vocoder), un modelo de difusión, un transformer autorregresivo sobre tokens de audio o cualquier otra familia de arquitecturas TTS.
+No se ha publicado información sobre la arquitectura del modelo en los metadatos disponibles. La etiqueta de pipeline `text-to-speech` indica que se trata de un sistema de conversión de texto a audio, pero se desconoce si emplea un esquema de dos etapas (modelo acústico más vocoder), un modelo end-to-end tipo diffusion o flow matching, o una arquitectura autorregresiva. Tampoco se documenta el número de parámetros ni la organización de los módulos.
 
-Tampoco hay datos sobre el volumen de datos de entrenamiento, la composición del corpus, la presencia de etapas de ajuste fino supervisado o preferencias, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta sección debe considerarse no disponible.
+En cuanto al entrenamiento, no hay datos sobre volumen de tokens, composición del corpus, horas de audio utilizadas, hablantes, ni sobre si se aplicaron técnicas de ajuste fino supervisado, RLHF o preferencias. El único dato contextual es el idioma declarado (coreano), lo que implica que el corpus de entrenamiento sería presumiblemente en coreano, pero no se confirma ni su tamaño ni su procedencia. No se puede verificar ninguna innovación técnica (decodificación especulativa, atención lineal, etc.) a partir de la información disponible.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en coreano, según la etiqueta de pipeline del repositorio.
-- Generación de audio orientada a lectura de texto; no se documentan capacidades de clonación de voz, control de estilo ni emoción.
-- No se ha confirmado soporte de tool calling ni function calling.
-- No se ha confirmado soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles; el modelo declara únicamente coreano.
-- No se documentan modos especiales como thinking mode, visión o audio de entrada.
+- Síntesis de voz a partir de texto en coreano, según la etiqueta de pipeline `text-to-speech`.
+- Generación de audio hablado; se desconoce si permite control de hablante, estilo o prosodia.
+- Capacidades multilingües: no disponibles; el modelo solo declara coreano.
+- Soporte de tool calling o function calling: no aplicable a un modelo TTS y no documentado.
+- Soporte de agentes o razonamiento multi-paso: no aplicable y no documentado.
+- Modo de razonamiento (etiquetas think), visión o audio de entrada: no documentado.
+- Clonación de voz, control de emociones o marcas de tiempo: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Lectura de artículos y documentos en coreano: el modelo puede convertir texto plano en audio para aplicaciones de accesibilidad o consumo de contenido, siempre que se acepten las condiciones de la licencia y se verifique la calidad de la síntesis con pruebas propias.
-- Locución para vídeos y pódcast en coreano: generación de pistas de voz para producción de contenido, sujeta a revisión manual de prosodia y pronunciación al no existir benchmarks publicados.
-- Sistemas de aviso y megafonía en coreano: integración en flujos que requieran anuncios pregrabados o generados dinámicamente, con validación previa de inteligibilidad en el entorno de despliegue.
-- Prototipos de asistentes conversacionales en coreano: uso del componente TTS como capa de salida de voz dentro de una arquitectura mayor, asumiendo que el resto del pipeline (ASR, LLM) debe aportarse por separado.
-- Investigación en síntesis de voz coreana: evaluación comparativa de un artefacto de licencia personalizada frente a alternativas abiertas, con la cautela de que no hay métricas publicadas.
-- Aplicaciones educativas de aprendizaje de coreano: reproducción de material de estudio con voz sintética, verificando previamente la calidad de pronunciación en el dominio concreto.
+- Lectura de contenido en coreano: el modelo puede convertir artículos, documentación o textos de interfaz en audio para aplicaciones de accesibilidad o consumo pasivo, siempre que la calidad se valide tras la descarga.
+- Audiolibros y pódcast automatizados en coreano: generación por lotes de narraciones a partir de texto plano, adecuada si el modelo mantiene prosodia estable en pasajes largos (no verificado).
+- Asistentes de voz para aplicaciones locales: integración en un pipeline de TTS dentro de un asistente conversacional en coreano, previa comprobación de latencia y naturalidad.
+- Avisos y notificaciones habladas: síntesis de mensajes cortos en sistemas de megafonía, domótica o aplicaciones móviles para usuarios coreanohablantes.
+- Doblaje y preproducción de vídeo: generación de pistas de voz provisionales en coreano para maquetas o prototipos antes de la grabación con actores.
+- Investigación en TTS para coreano: uso como referencia o línea base en experimentos académicos, dado que el modelo es pequeño (0,7 GB) y de acceso restringido pero gratuito tras aceptar la licencia.
+- Prototipado de interfaces de voz: pruebas rápidas de experiencia de usuario en productos dirigidos al mercado coreano, sin necesidad de contratar un servicio TTS comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. No hay métricas de naturalidad (MOS), inteligibilidad (WER), latencia ni comparaciones con otros sistemas TTS en la model card ni en los metadatos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponibles; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con frameworks TTS específicos.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; con un repositorio de 0,7 GB, es plausible que quepa en GPUs de consumo, pero no se confirma.
+- GPU recomendadas: no disponible; no se documentan requisitos mínimos ni recomendados.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repositorio sugiere que podría ejecutarse en tarjetas con 4-8 GB de VRAM, pero es una estimación no verificada.
+- Opciones de despliegue: no disponible; no se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con frameworks TTS específicos.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos TTS comparables con datos verificables de parámetros, contexto, rendimiento o licencia. El resultado de búsqueda sobre VITA-1.5 corresponde a un modelo multimodal de otro equipo y no es comparable con este artefacto.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos TTS en coreano ni con sistemas multilingües, y no se dispone de datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: la descarga requiere aceptar las condiciones en Hugging Face, lo que impide su uso automatizado sin gestión previa de permisos.
-- Licencia personalizada `ssa-voice-license-1.0`: no se detallan en la información disponible las restricciones de uso comercial, por lo que debe revisarse el texto completo de la licencia antes de cualquier despliegue en producción.
-- Ausencia total de documentación técnica: no hay model card con arquitectura, datos de entrenamiento ni evaluación, lo que dificulta la reproducibilidad y la estimación de riesgos.
-- Cobertura lingüística limitada al coreano; no se ha verificado el comportamiento con otros idiomas ni con mezcla de idiomas.
-- Riesgo de alucinación no evaluable en el dominio TTS; sí existe riesgo de errores de pronunciación y prosodia al no haber métricas publicadas.
-- Sesgos conocidos: no disponibles; al no documentarse el corpus de entrenamiento, no puede evaluarse el sesgo de hablante, género o registro.
-- Sin descargas ni validación comunitaria: no hay evidencia de uso en producción ni informes de terceros.
-- Fecha de creación en noviembre de 2026 y actualización dos minutos después de la creación, lo que sugiere un artefacto reciente y sin ciclo de mantenimiento demostrado.
+- Información muy escasa: la model card no documenta arquitectura, parámetros, entrenamiento ni evaluación, lo que impide valorar su calidad antes de probarlo.
+- Acceso restringido: requiere aceptar la licencia `ssa-voice-license-1.0` en Hugging Face; las condiciones concretas (uso comercial, redistribución, atribución) no se detallan en los metadatos y deben revisarse en el repositorio.
+- Licencia no estándar: al no ser Apache 2.0, MIT ni una licencia OpenRAIL conocida, es imprescindible leer el texto completo antes de cualquier uso en producción.
+- Idioma único: solo declara coreano; no hay evidencia de soporte para otros idiomas ni de robustez ante texto mixto (coreano con términos en inglés, por ejemplo).
+- Sin validación comunitaria: cero descargas y cero likes en el momento de la consulta; no hay informes de terceros sobre calidad, alucinaciones acústicas o artefactos.
+- Riesgo de alucinación en TTS: como en cualquier sistema de síntesis, puede producir pronunciaciones incorrectas, omisiones o artefactos ante texto fuera de distribución; no se ha medido.
+- Sesgos: no documentados; se desconoce la distribución de hablantes, géneros y acentos del corpus de entrenamiento.
+- Sin garantías de mantenimiento: el repositorio se creó y actualizó en noviembre de 2026 según los metadatos, pero no hay información sobre soporte o actualizaciones futuras.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DavidVita/SSA-UE-Integrated-version
-- Perfil del autor: https://huggingface.co/DavidVita
-- Artículo sobre VITA-1.5 (modelo distinto, no relacionado): https://www.marktechpost.com/2025/01/05/vita-1-5-a-multimodal-large-language-model-that-integrates-vision-language-and-speech-through-a-carefully-designed-three-stage-training-methodology/
+- Hugging Face: https://huggingface.co/DavidVita/SSA-UE-Integrated-version
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

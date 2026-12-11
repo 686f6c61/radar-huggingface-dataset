@@ -2,58 +2,57 @@
 
 ## Resumen
 
-Qwen3.8-27B-Optimized-MTP-Heads-exl3 es un paquete de cabezales de prediccion multi-token (MTP) cuantizados en formato EXL3 por el usuario HermiHg, publicado como *sidecar* para servidores de decodificacion especulativa sobre el modelo base Qwen/Qwen3.8-27B. No es un modelo independiente: el repositorio contiene unicamente los tensores `mtp.*` (la proyeccion de caracteristicas `fc`, un bloque de atencion con `q`/`k`/`v`/`o`, un MLP SwiGLU con `gate`/`up`/`down` y 7 tensores de normalizacion), que sustituyen al cabezal MTP integrado en el modelo base.
+Qwen3.8-27B Optimized MTP Heads (EXL3) es un conjunto de cabezas MTP (multi-token prediction) cuantizadas en formato EXL3 con precisión mixta por tensor, publicadas por el usuario HermiHg. No es un modelo independiente: es un sidecar que sustituye la cabeza MTP integrada del modelo base Qwen3.8-27B cuando se ejecuta en exllamav3. La cabeza MTP actúa como modelo borrador en un esquema de decodificación especulativa: propone tokens que el modelo objetivo verifica, de modo que la salida aceptada es idéntica a la del objetivo (decodificación sin pérdida).
 
-El problema que resuelve es de eficiencia en inferencia: en decodificacion especulativa el cabezal MTP propone tokens y el modelo objetivo los verifica. Un cabezal mas pequeno y con mayor tasa de aceptacion implica mas tokens aceptados por ronda de verificacion, menos pasos de verificacion por token generado y menos VRAM dedicada al *drafter*. La decodificacion sigue siendo sin perdida: la salida aceptada es identica a la que produciria el modelo objetivo por si solo.
+El interés técnico reside en la asignación no uniforme de bits: la proyección de características `fc` recibe más precisión por ser la zona sensible de la cabeza, mientras que `q`, `k`, `v` y `gate` se cuantizan de forma más agresiva. El resultado son checkpoints más pequeños que una cuantización uniforme del mismo tamaño con una tasa de aceptación igual o superior, lo que se traduce en más tokens aceptados por ronda de verificación y menos VRAM para el borrador.
 
-La aportacion tecnica concreta es una cuantizacion EXL3 de precision mixta por tensor, que concentra bits en la proyeccion `fc` (la parte sensible del cabezal) y los reduce en `q`, `k`, `v` y `gate`. El repositorio ofrece seis checkpoints entre 158,4 MiB y 304,0 MiB, con licencia Apache 2.0 y compatibilidad declarada con cualquier derivado del base Qwen3.8-27B. El repositorio tiene 0 descargas y 1 *like*, y fue creado el 15 de octubre de 2026.
+El repositorio ocupa 0,6 GB e incluye seis checkpoints entre 3,13 y 6,01 bits por peso efectivos. La licencia es Apache 2.0 y la librería de referencia es exllamav3. No se dispone de información sobre idiomas soportados ni de benchmarks del modelo base en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Cabezal MTP (multi-token prediction) de tipo transformer: proyeccion de caracteristicas `fc`, un bloque de atencion (`q`/`k`/`v`/`o`), un MLP SwiGLU (`gate`/`up`/`down`) y 7 tensores de normalizacion; cuantizado con EXL3 (exllamav3) |
-| Parametros totales | no disponible (el repositorio solo publica tamanos en disco: entre 158,4 MiB y 304,0 MiB segun checkpoint) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.8-27B, no especificada en la informacion proporcionada) |
-| Tipos de cuantizacion | EXL3 con precision mixta por tensor: 3,13 bpw efectivos, 3,73 bpw efectivos y 4,43 bpw efectivos; ademas de referencias uniformes de 4,01, 5,01 y 6,01 bpw |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (EXL3, libreria exllamav3) |
+| Arquitectura | Cabeza MTP de Qwen3.8-27B: proyección de características `fc`, un bloque de atención (`q`/`k`/`v`/`o`), un MLP SwiGLU (`gate`/`up`/`down`) y 7 tensores de normalización |
+| Parámetros totales | No disponible (solo se publica el tamaño en disco de cada checkpoint) |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3.8-27B) |
+| Tipos de cuantización | EXL3 con precisión mixta por tensor; checkpoints a 3,13, 3,73, 4,43 bpw efectivos y referencias uniformes a 4,01, 5,01 y 6,01 bpw |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (EXL3, librería exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un modelo entrenado de forma autonoma, sino una recuantizacion de los pesos del cabezal MTP de Qwen3.8-27B. La topologia del cabezal es la del base: una proyeccion de caracteristicas, un unico bloque de atencion con las proyecciones `q`, `k`, `v` y `o`, un unico MLP SwiGLU con `gate`, `up` y `down`, y siete tensores de normalizacion. No hay informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion de su dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La cabeza MTP replica un bloque transformer compacto sobre las características del modelo objetivo: una proyección `fc`, un bloque de atención completo, un MLP SwiGLU y siete tensores de normalización. En el esquema de decodificación especulativa, la cabeza propone varios tokens y el modelo objetivo los verifica en paralelo; los tokens aceptados se conservan y el resto se descarta, manteniendo la distribución de salida del objetivo.
 
-La innovacion esta en el esquema de cuantizacion. Se aplica precision mixta por tensor en lugar de una cuantizacion uniforme: se asignan mas bits a la proyeccion `fc`, donde el cabezal es realmente sensible, y se reducen agresivamente en `q`, `k`, `v` y `gate`. El mecanismo de integracion aprovecha el orden alfabetico de carga de safetensors en exllamav3, de modo que los tensores de un fichero posterior sobrescriben a los anteriores; al nombrar el fichero `mtp-*.safetensors`, este se carga despues de los `model-*.safetensors` del base y sus tensores `mtp.*` sustituyen al cabezal MTP original. Como consecuencia, los pesos MTP del base quedan muertos y el autor sugiere eliminarlos del modelo base para recuperar su espacio sin cambio de comportamiento.
+La innovación del repositorio no está en el entrenamiento sino en la cuantización: se aplica precisión mixta por tensor concentrando bits en `fc` y reduciéndolos en `q`, `k`, `v` y `gate`. Los checkpoints resultantes se sitúan en la frontera de Pareto entre tamaño y aceptación. No se detalla en la información disponible el proceso de entrenamiento de la cabeza original (número de tokens, composición del dataset, RLHF/DPO), que corresponde al modelo base Qwen3.8-27B.
+
+El sidecar se carga aprovechando el orden alfabético de exllamav3: los tensores de un fichero posterior sombrean a los anteriores, y `mtp-*.safetensors` ordena después de `model-*.safetensors`. Por ello los tensores `mtp.*` del modelo base quedan inutilizados y pueden eliminarse para recuperar su espacio.
 
 ## Capacidades
 
-- Generacion de texto delegada: el sidecar no genera texto por si mismo, propone tokens candidatos que el modelo objetivo Qwen3.8-27B verifica y acepta o rechaza.
-- Decodificacion especulativa sin perdida: la salida aceptada es identica a la del modelo objetivo, segun declara el autor.
-- Prediccion multi-token: propone varios tokens por paso (la longitud media de aceptacion medida va de 1,43 a 5,29 tokens por ronda segun la carga de trabajo).
-- Perfilado por tipo de carga: el rendimiento difiere notablemente entre tareas; la aceptacion medida es muy alta en texto repetitivo y generacion de codigo con razonamiento, y mucho mas baja en prosa general.
-- Compatibilidad con derivados del base: segun el autor, funciona con cualquier modelo construido sobre Qwen3.8-27B, incluidos Qwen3.2-27B, Swift, ThinkingCap, AREX-2, variantes *abliterated* y otros derivados.
-- Tool calling, function calling, agentes, vision, audio o modo *thinking*: no disponible como capacidades del sidecar (dependerian del modelo objetivo, no de este repositorio).
+- Decodificación especulativa sin pérdida: la salida aceptada es idéntica a la del modelo objetivo.
+- Propuesta de tokens borrador para cuatro tipos de carga: repetitivo, prosa, prosa con razonamiento y código con razonamiento.
+- Compatibilidad con cualquier derivado de Qwen3.8-27B: Qwen3.8-27B, Swift, ThinkingCap, AREX-2 y variantes abliterated.
+- Sustitución de la cabeza MTP integrada mediante shadowing de tensores en exllamav3.
+- Reducción de VRAM del borrador frente a cuantizaciones uniformes de mayor tamaño.
+- No es un modelo autónomo: no genera texto por sí mismo ni soporta tool calling, agentes o capacidades multimodales de forma independiente.
 
 ## Casos de uso
 
-- Servicio de inferencia de alto rendimiento con Qwen3.8-27B: desplegar el checkpoint `mtp-4.4bpw` junto al modelo objetivo para maximizar tokens aceptados por ronda de verificacion (media geometrica de 2,94 tokens aceptados), reduciendo el numero de pasos de verificacion por token generado.
-- Despliegue con VRAM ajustada: usar `mtp-3.1bpw` (158,4 MiB) cuando la GPU tiene poco margen libre, ya que libera unos 145 MiB respecto al checkpoint de mayor calidad y mantiene un *geomean* de aceptacion de 0,403.
-- Generacion de codigo asistida por razonamiento: el checkpoint `mtp-3.7bpw` alcanza 0,839 de aceptacion y 5,89 tokens aceptados por ronda en la carga `code_thinking`, el escenario mas favorable medido, adecuado para asistentes de codigo con cadenas de razonamiento largas.
-- Salidas estructuradas y repetitivas (JSON, plantillas, listados, relleno de formularios): la carga `repetitive` registra la mejor aceptacion de todo el conjunto (hasta 0,747 y 5,29 tokens por ronda con `mtp-6bit`), lo que se traduce directamente en mayor velocidad en pipelines de generacion estructurada.
-- Ajuste fino del equilibrio tamano/aceptacion en produccion: comparar `mtp-3.7bpw` (188,7 MiB) frente a `mtp-4bit` (202,8 MiB) y quedarse con el primero, que segun el autor domina en las cuatro cargas siendo 14 MiB mas pequeno.
-- Razonamiento con cadenas largas de pensamiento: la carga `prose_thinking` muestra aceptaciones bajas en terminos absolutos (0,220-0,233) y longitudes medias de 1,54-1,64; aun asi, `mtp-4.4bpw` es el mejor checkpoint medido para este perfil, lo que lo hace preferible en agentes que razonan paso a paso.
-- Recuperacion de espacio en modelos base: eliminar los tensores `mtp.*` originales del modelo base al emparejarlo con este sidecar, ya que quedan anulados por el mecanismo de shadowing y solo ocupan memoria.
+- Servidor de inferencia con decodificación especulativa: se despliega junto al objetivo Qwen3.8-27B en exllamav3 para acelerar la generación; el checkpoint `mtp-3.7bpw` ofrece la mejor aceptación en código con razonamiento (0,839) con solo 188,7 MiB.
+- Generación de código asistida: con una longitud media de aceptación de 5,89 tokens por ronda en `code_thinking`, reduce el número de pasos de verificación en tareas de autocompletado y razonamiento sobre código.
+- Razonamiento de varios pasos: en `prose_thinking` el checkpoint `mtp-4.4bpw` alcanza 0,233 de aceptación y 1,64 tokens aceptados por ronda, adecuado para cadenas de razonamiento largas con etiquetas think.
+- Despliegue con VRAM ajustada: el checkpoint `mtp-3.1bpw` (158,4 MiB) minimiza la huella del borrador manteniendo una geomean de 0,403, útil en GPUs con poco margen tras cargar el objetivo.
+- Sustitución de la cabeza MTP nativa: cualquier instalación existente de Qwen3.8-27B en exllamav3 puede adoptar el sidecar sin cambios de comportamiento en la salida, solo con mejoras de velocidad y memoria.
+- Recuperación de espacio en disco: al sombrear los tensores `mtp.*` del base, estos pueden eliminarse del modelo objetivo, liberando su tamaño completo sin alterar el comportamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos medidos son metricas de aceptacion del *drafter*, con 50 ejecuciones por carga de trabajo contra el objetivo Qwen3.8-27B, sobre cuatro cargas: `repetitive`, `prose`, `prose_thinking` (razonamiento) y `code_thinking` (razonamiento).
+Tasa de aceptación del borrador (tokens aceptados / tokens propuestos), 50 ejecuciones por carga, contra el objetivo Qwen3.8-27B:
 
-Aceptacion del borrador (tokens aceptados / tokens propuestos):
-
-| Checkpoint | Tamano | repetitive | prose | prose_thinking | code_thinking | geomean |
-|---|---|---|---|---|---|---|
+| Checkpoint | Tamaño | repetitive | prose | prose_thinking | code_thinking | geomean |
+|---|---:|---:|---:|---:|---:|---:|
 | mtp-3.1bpw | 158,4 MiB | 0,705 | 0,203 | 0,226 | 0,818 | 0,403 |
 | mtp-3.7bpw | 188,7 MiB | 0,736 | 0,208 | 0,227 | 0,839 | 0,413 |
 | mtp-4bit | 202,8 MiB | 0,711 | 0,206 | 0,220 | 0,821 | 0,403 |
@@ -61,10 +60,10 @@ Aceptacion del borrador (tokens aceptados / tokens propuestos):
 | mtp-5bit | 253,4 MiB | 0,732 | 0,205 | 0,230 | 0,832 | 0,411 |
 | mtp-6bit | 304,0 MiB | 0,747 | 0,206 | 0,231 | 0,838 | 0,415 |
 
-Longitud media de aceptacion (tokens aceptados por ronda de verificacion):
+Longitud media de aceptación (tokens aceptados por ronda de verificación):
 
-| Checkpoint | Tamano | repetitive | prose | prose_thinking | code_thinking | geomean |
-|---|---|---|---|---|---|---|
+| Checkpoint | Tamaño | repetitive | prose | prose_thinking | code_thinking | geomean |
+|---|---:|---:|---:|---:|---:|---:|
 | mtp-3.1bpw | 158,4 MiB | 4,98 | 1,43 | 1,58 | 5,73 | 2,83 |
 | mtp-3.7bpw | 188,7 MiB | 5,20 | 1,46 | 1,59 | 5,89 | 2,90 |
 | mtp-4bit | 202,8 MiB | 5,03 | 1,45 | 1,54 | 5,76 | 2,84 |
@@ -72,49 +71,41 @@ Longitud media de aceptacion (tokens aceptados por ronda de verificacion):
 | mtp-5bit | 253,4 MiB | 5,18 | 1,44 | 1,61 | 5,84 | 2,89 |
 | mtp-6bit | 304,0 MiB | 5,29 | 1,45 | 1,62 | 5,88 | 2,92 |
 
-Comparaciones declaradas por el autor (frontera de Pareto):
-
-- `mtp-3.7bpw` (188,7 MiB) supera a `mtp-4bit` (202,8 MiB) en las cuatro cargas siendo 14 MiB mas pequeno (geomean 41,32 frente a 40,28, en la escala porcentual usada en el texto original).
-- `mtp-4.4bpw` (224,4 MiB) supera a `mtp-5bit` (253,4 MiB) en `repetitive`, `prose` y `prose_thinking`, siendo 29 MiB mas pequeno (geomean 41,81 frente a 41,12).
-- `mtp-4.4bpw` (224,4 MiB) supera a `mtp-6bit` (304,0 MiB) en geomean (41,81 frente a 41,54) siendo un 26 % mas pequeno.
+Comparaciones destacadas por el autor: `mtp-3.7bpw` supera a `mtp-4bit` en las cuatro cargas siendo 14 MiB menor; `mtp-4.4bpw` supera a `mtp-5bit` en tres cargas siendo 29 MiB menor; y `mtp-4.4bpw` supera en geomean a `mtp-6bit` (41,81 frente a 41,54) siendo un 26 % menor.
 
 ## Requisitos de hardware
 
-- VRAM adicional del sidecar: entre 0,15 GiB y 0,30 GiB (158,4-304,0 MiB) por encima de lo que consuma el modelo objetivo, segun el checkpoint elegido.
-- VRAM total del sistema: no disponible. Depende del modelo base Qwen3.8-27B y de la cuantizacion con la que se sirva, dato que no aparece en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible para el conjunto, aunque el sidecar por si solo ocupa una fraccion minima de VRAM y el cuello de botella sera siempre el modelo objetivo.
-- Opciones de despliegue: exllamav3, unica libreria declarada en el repositorio. Se requiere un servidor de decodificacion especulativa que cargue el sidecar junto al modelo objetivo; no se mencionan otras integraciones.
-- Latencia y throughput: no disponibles en terminos de tokens por segundo. El autor solo publica la longitud media de aceptacion, que es el factor que determina el numero de pasos de verificacion por token.
+- VRAM del borrador: entre 158,4 MiB (`mtp-3.1bpw`) y 304,0 MiB (`mtp-6bit`); debe sumarse a la VRAM del modelo objetivo Qwen3.8-27B, cuyo requisito no se detalla en la información disponible.
+- GPU recomendadas: no disponibles para el modelo base; el sidecar en sí no impone requisitos adicionales relevantes por su tamaño.
+- GPU de consumo: el sidecar cabe en cualquier GPU que pueda alojar el objetivo; no se especifican modelos concretos.
+- Despliegue: exclusivamente mediante exllamav3, colocando el fichero `mtp-*.safetensors` junto al modelo base para que sombree sus tensores MTP.
+- Latencia y throughput: no se publican cifras absolutas; la mejora depende de la longitud media de aceptación por carga (entre 1,43 y 5,89 tokens por ronda según checkpoint y tarea).
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican en la informacion proporcionada otros sidecars o cabezales MTP cuantizados comparables de terceros. La unica comparacion posible es entre los propios checkpoints del repositorio:
+| Modelo | Tipo | Tamaño | Aceptación | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| mtp-3.7bpw (este repo) | Cabeza MTP EXL3 mixta | 188,7 MiB | geomean 0,413 | Apache 2.0 | Hugging Face |
+| mtp-4bit (este repo) | Cabeza MTP EXL3 uniforme | 202,8 MiB | geomean 0,403 | Apache 2.0 | Hugging Face |
+| mtp-4.4bpw (este repo) | Cabeza MTP EXL3 mixta | 224,4 MiB | geomean 0,418 | Apache 2.0 | Hugging Face |
+| Cabeza MTP integrada en Qwen3.8-27B | Cabeza MTP original | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
-| Checkpoint | Tamano | bpw efectivos | Geomean aceptacion | Geomean longitud aceptada | Nota |
-|---|---|---|---|---|---|
-| mtp-3.1bpw | 158,4 MiB | 3,13 | 0,403 | 2,83 | El mas pequeno |
-| mtp-3.7bpw | 188,7 MiB | 3,73 | 0,413 | 2,90 | Supera a `mtp-4bit` siendo menor |
-| mtp-4.4bpw | 224,4 MiB | 4,43 | 0,418 | 2,94 | Mayor calidad y mejor geomean |
-| mtp-4bit | 202,8 MiB | 4,01 | 0,403 | 2,84 | Referencia uniforme, dominada |
-| mtp-5bit | 253,4 MiB | 5,01 | 0,411 | 2,89 | Referencia uniforme, dominada |
-| mtp-6bit | 304,0 MiB | 6,01 | 0,415 | 2,92 | Referencia uniforme, dominada en geomean por 4.4bpw |
+No se dispone de información sobre cabezas MTP de otros autores o modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: no puede generar texto por si solo. Requiere siempre el modelo objetivo Qwen3.8-27B o un derivado suyo.
-- Dependencia estricta de la libreria: el mecanismo de shadowing depende del orden alfabetico de carga de safetensors en exllamav3. Cualquier otro runtime puede ignorar el sidecar o comportarse de forma distinta.
-- Rango de mejora muy desigual: la aceptacion varia de 0,203 en `prose` a 0,839 en `code_thinking`. En prosa general la ganancia de velocidad sera marginal (longitud media aceptada de 1,43-1,49 tokens), mientras que en codigo y texto repetitivo es sustancial.
-- Decodificacion sin perdida solo si la verificacion es correcta: el autor afirma que la salida aceptada es identica a la del objetivo, pero esa garantia depende de la implementacion del servidor de decodificacion especulativa, no del sidecar.
-- Los checkpoints uniformes de 4, 5 y 6 bits no son la opcion recomendada segun el propio autor: en todos los casos existe un checkpoint optimizado igual o menor que rinde al menos igual.
-- Discrepancia de escala en la model card: las tablas de aceptacion usan valores en tanto por uno (por ejemplo, geomean 0,413) mientras que el texto de la seccion comparativa usa la misma cifra multiplicada por 100 (41,32). Conviene normalizar antes de tomar decisiones de despliegue.
-- Datos de adopcion muy limitados: 0 descargas y 1 *like* en el momento de la consulta. No hay validacion independiente de las mediciones del autor.
-- Sesgos, riesgo de alucinacion y limitaciones de idioma: no disponibles para el sidecar. Heredados en su caso del modelo objetivo.
-- Licencia: Apache 2.0, sin restricciones declaradas para uso comercial, pero conviene verificar la licencia del modelo base Qwen3.8-27B con el que se empareje.
-- Idiomas soportados: no disponible.
+- No es un modelo autónomo: requiere un modelo base Qwen3.8-27B o derivado y el runtime exllamav3; no funciona en vLLM, llama.cpp u otros motores.
+- La decodificación es sin pérdida solo respecto a la salida del objetivo; la calidad final depende del modelo objetivo, no de la cabeza.
+- La aceptación es baja en prosa (0,203-0,212) y prosa con razonamiento (0,220-0,233), por lo que la aceleración es modesta en esas cargas frente a código (hasta 0,839) o texto repetitivo (hasta 0,747).
+- El mecanismo de shadowing depende del orden alfabético de carga de exllamav3; cambios en el runtime podrían romper la sustitución.
+- Los tensores `mtp.*` originales del modelo base quedan inutilizados y deben eliminarse manualmente para recuperar espacio.
+- No se dispone de información sobre sesgos, riesgo de alucinación o limitaciones idiomáticas específicas de esta cabeza; corresponden al modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base con el que se combine.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/HermiHg/Qwen3.8-27B-Optimized-MTP-Heads-exl3
-- Modelo base citado: https://huggingface.co/Qwen/Qwen3.8-27B
-- Nota sobre la busqueda web: la busqueda realizada no devolvio ningun resultado relevante sobre este modelo, su autor o la decodificacion especulativa con cabezales MTP. Los enlaces devueltos no guardan relacion con el objeto de la ficha y se han descartado. No se dispone de papers, blogs, repositorios de codigo ni demos adicionales.
+- Hugging Face: https://huggingface.co/HermiHg/Qwen3.8-27B-Optimized-MTP-Heads-exl3
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Librería exllamav3: no disponible en la información proporcionada
+- Paper o blog del autor: no disponible en la información proporcionada
+- Repositorio de código: no disponible en la información proporcionada

@@ -5,7 +5,7 @@
   "author": "UraionLabs",
   "url": "https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ8e",
   "created_at": "2026-09-10T23:13:00.000Z",
-  "updated_at": "2026-09-10T23:33:08.000Z",
+  "updated_at": "2026-12-09T05:11:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -63,7 +63,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 17,
+  "downloads_30d": 49,
   "trending_score": 0,
   "parameters": 2516756480,
   "parameters_human": "2.52B",
@@ -84,31 +84,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Xiaomi TV F 32 2026",
-      "url": "https://www.mi.com/de/product/xiaomi-tv-f-32-2026/",
-      "snippet": "Erhalten Sie die wichtigsten Spezifikationen, Bewertungen und den besten Preis von Xiaomi TV F 32 2026 : Farbintensives und …"
-    },
-    {
-      "title": "Xiaomi TV F 32 2026 Spezifikationen, Funktionen | Xiaomi Deutschland",
-      "url": "https://www.mi.com/de/product/xiaomi-tv-f-32-2026/specs/",
-      "snippet": "Xiaomi TV F 32 2026 Spezifikationen: Farbintensives und helles, augenschonendes Display, Hochwertiges Metallfinish und …"
-    },
-    {
-      "title": "Xiaomi TV F 32, 32\" HD Smart TV Fire OS7 Triple Tuner L32MB-FAEU",
-      "url": "https://www.amazon.de/Xiaomi-Smart-Triple-Tuner-Virtual/dp/B0F4548TCQ",
-      "snippet": "Die modernen Audiotechnologie erzeugen mehrdimensionalen Surround-Sound, der Sie umgibt. Jedes Detail – von geflüsterten …"
-    },
-    {
-      "title": "XIAOMI TV F 32, 32 Zoll HD Smart TV, Fire TV, Dolby Audio - Amazon",
-      "url": "https://www.amazon.de/XIAOMI-Smart-Dolby-Audio-Virtual/dp/B0FCXRJ6V5",
-      "snippet": "Helles Display mit Motion-Smoothing Technologie; Elegantes Metall-Finish mit schlanker Lünette; Immersiver Sound mit Dolby Audio, …"
-    },
-    {
-      "title": "Xiaomi TV F 32: kompakter Streaming-TV mit HD-Grenzen",
-      "url": "https://1aus3.net/media/fernseher/xiaomi-tv-f-32-review-lohnt-sich-der-32-zoll-smart-tv/",
-      "snippet": "4 days ago · Der Xiaomi TV F 32 ist eine zweckmäßige Wahl für gelegentliches Fernsehen und Streaming im Nebenraum. Fire TV, …"
-    }
-  ]
+  "sources": []
 }

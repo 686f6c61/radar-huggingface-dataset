@@ -2,79 +2,95 @@
 
 ## Resumen
 
-`ChristianWang/maniskill-assets` no es un modelo de lenguaje, sino un repositorio de artefactos (pesos de políticas y modelos auxiliares) asociado a un estudio de adaptación fuera de distribución (OOD) sobre ManiSkill, denominado Q-VGM en la model card. Contiene políticas de imitación entrenadas con flow matching sobre representaciones DINO (vflow), modelos de dinámica latente sobre estado privilegiado y los datos de demostración preparados para su reproducción online, todo ello para dos tareas de manipulación: `PushCube-v1` y `PlaceSphere-v1`.
+`ChristianWang/maniskill-assets` no es un modelo de lenguaje, sino un repositorio de artefactos de investigacion (datasets, pesos de politicas y modelos latentes) para el entorno de simulacion robotica ManiSkill. Lo publica el usuario ChristianWang como soporte material del estudio "Q-VGM OOD adaptation", centrado en la adaptacion fuera de distribucion de politicas visomotoras entrenadas con planificacion de movimiento. El repositorio agrupa demostraciones de tareas de manipulacion (PegInHoleCarryW-v1, StackCubeLN-v1, PushCube-v1, PlaceSphere-v1), politicas de flujo DINO (vflow) afinadas con supervision (SFT) y modelos latentes de imagen y de dinamica.
 
-El repositorio ocupa 0,2 GB y se publica sin pipeline declarado, sin licencia explícita y sin idiomas indicados. Su relevancia es acotada: sirve como material reproducible para investigar generalización OOD en robótica de manipulación con el simulador ManiSkill, no como modelo desplegable para inferencia de propósito general.
+El contenido esta pensado para reproducir los experimentos del repositorio de codigo `qvgm`: las especificaciones en `configs/maniskill/` referencian estos ficheros mediante `$MS_HOME/<ruta>`. El repositorio pesa 6,0 GB y no declara licencia, idiomas ni pipeline. No contiene ningun modelo de lenguaje ni pesos en formato safetensors o GGUF; los pesos son ficheros `.pt` de PyTorch y los datos son episodios `.npz` y `.h5`.
 
-Al no tratarse de un modelo de lenguaje, varias de las filas de especificaciones estándar (contexto, cuantización, idiomas) no aplican y se marcan como no disponibles.
+Por tanto, esta ficha describe un conjunto de artefactos de investigacion en robotica, no un modelo generativo de texto. Muchas de las filas habituales de una ficha de modelo (parametros, contexto, cuantizacion, benchmarks de LLM) no aplican y se marcan como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Políticas de imitación con flow matching sobre features DINO (vflow); modelos de dinámica latente sobre estado privilegiado |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantización | no disponible (pesos en `policy.pt`, sin variantes GGUF/cuantizadas) |
+| Arquitectura | Politicas visomotoras de flujo (DINO flow, "vflow") y modelos latentes de imagen (CNN compartida a 64 px) y de dinamica; no es un transformer de lenguaje |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; las observaciones son secuencias de imagenes (T+1, 2 camaras, 224x224x3) mas propriocepcion (T+1, 9) y `native_obs` (T+1, 35) |
+| Tipos de cuantizacion | no disponible (pesos en punto flotante PyTorch, sin variantes cuantizadas publicadas) |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`policy.pt`) para políticas; directorios de modelos de dinámica latente; datos en formato nativo ManiSkill (`native_obs`, `proprio`, `action`, `reward`) |
+| Formato de pesos | `.pt` (PyTorch); datos en `.npz` y `.h5`; manifiestos en `.jsonl`/`.json`; checksums MD5 |
 
 ## Arquitectura y entrenamiento
 
-Las políticas `policies/{pushcube,placesphere}_wrist_sft50/policy.pt` son políticas de imitación supervisada (SFT) basadas en flow matching sobre representaciones visuales DINO, entrenadas con 50 demostraciones generadas por planificación de movimiento. El entorno emplea el robot `panda_wristcam` con cámara base y cámara de muñeca, y control `pd_ee_delta_pose`.
+El repositorio contiene tres tipos de artefactos. Primero, politicas SFT basadas en "DINO flow" (vflow): se entrenan con `python -m qvgm.vision_flow_policy train --data data/<task>_wrist210 --num-demos 200 --holdout 10 --seed 0 --obs-tokens patch`, es decir, sobre 200 demostraciones con 10 reservadas para validacion y observaciones tokenizadas por parches. Segundo, modelos latentes de imagen por tarea (`{task}_pixcnn64_wshift200`), con una CNN compartida a 64 px y aumento por desplazamiento de la camara de muneca; se cargan desde `model.pt` y `best.pt` guarda el mejor paso de validacion. Tercero, modelos de dinamica latente sobre estado privilegiado (`{pushcube,placesphere}_priv50`), de caracter diagnostico.
 
-El repositorio incluye además modelos de dinámica latente sobre el estado privilegiado del objeto (`models/{pushcube,placesphere}_priv50/`), descritos como diagnóstico, junto con los estados privilegiados preparados de las 50 demos ID usados para su replay online. También se incluyen 60 episodios de demostración ID (`data/{pushcube,placesphere}_wrist60_native/`) sin frames de cámara, empleados como filas de preentrenamiento del crítico de estado (`critic_id_dirs`). No se especifican en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF/DPO, extremos que no aplican a este tipo de artefacto.
+Los datos de entrenamiento son demostraciones generadas por planificacion de movimiento y replicadas en el entorno con la configuracion `panda_wristcam`, camara base mas camara de muneca y controlador `pd_ee_delta_pose`. Para las dos tareas de referencia hay 210 episodios exitosos por tarea (`data/{pegcarryW,stackcubeN}_wrist210/`), cada uno con imagenes de dos camaras a 224x224, propriocepcion, `native_obs`, accion de 7 dimensiones y recompensa. Existe una version sin imagenes (`*_native`) y una version reducida a 64 px con dos fotogramas y dos camaras mas 11 valores de propriocepcion por paso (`*_pixel200_r64`), que constituye el conjunto de entrenamiento del modelo latente y la replica ID de su adaptacion en linea. No se documentan tokens de entrenamiento, composicion de dataset a gran escala ni fases de RLHF/DPO, que no aplican a este dominio.
+
+Una innovacion destacable es el esquema de evaluacion de robustez: las politicas se evaluan en el ID (`target_shift` 0) y con desplazamientos de objetivo (`dx -0.03`, `-0.06`, `-0.07`, `-0.10`), 64 episodios por semilla con semillas 7 y 11. Las politicas de PegInHoleCarryW y StackCubeLN se reentrenaron el 2026-11-16 porque se perdieron los ficheros originales, y la model card documenta explicitamente las tasas de las politicas perdidas frente a las reentrenadas.
 
 ## Capacidades
 
-- Ejecución de políticas de manipulación robótica para `PushCube-v1` y `PlaceSphere-v1` en ManiSkill con robot `panda_wristcam`.
-- Control por delta de pose del efector final (`pd_ee_delta_pose`) a partir de observaciones visuales (cámara base y de muñeca).
-- Modelado de dinámica latente sobre estado privilegiado del objeto (uso diagnóstico).
-- Replay de estados privilegiados de las 50 demos ID.
-- Preentrenamiento de un crítico de estado a partir de 60 episodios ID en formato nativo.
-- No soporta tool calling, function calling, agentes multi-paso, generación de texto, código, matemáticas, visión general, audio ni modo de razonamiento: no es un modelo de lenguaje.
+- Manipulacion robotica visomotora: las politicas generan acciones de 7 dimensiones a partir de imagenes de camara base y de muneca mas propriocepcion.
+- Control de tareas concretas: PegInHoleCarryW-v1 (insercion y transporte de clavija), StackCubeLN-v1 (apilado de cubos), PushCube-v1 (empuje de cubo) y PlaceSphere-v1 (colocacion de esfera).
+- Generacion de datos de demostracion: planificacion de movimiento y replicacion a `pd_ee_delta_pose`, con trayectorias guardadas en HDF5 (`mp260.h5`).
+- Modelos latentes de imagen: codificacion de observaciones a 64 px con aumento por desplazamiento de camara de muneca.
+- Modelos de dinamica latente sobre estado privilegiado, para diagnostico.
+- Evaluacion de generalizacion OOD mediante desplazamiento del objetivo (`target_shift`).
+- No soporta tool calling, agentes multi-paso, capacidades multilingues, vision general, audio ni modo de razonamiento: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproducción de experimentos de generalización OOD: cargar `policy.pt` en ManiSkill y evaluar la política `pushcube_wrist_sft50` sobre variaciones de la tarea para estudiar la degradación fuera de distribución.
-- Estudio de imitación con pocos datos: usar las 50 demos de planificación de movimiento como referencia para comparar métodos de SFT con flow matching frente a alternativas.
-- Investigación en dinámica latente: emplear `models/{pushcube,placesphere}_priv50/` como línea base diagnóstica para analizar la calidad de la representación del estado privilegiado.
-- Preentrenamiento de críticos de estado: utilizar `data/*_wrist60_native/` como filas de preentrenamiento del crítico y validar la influencia del preentrenamiento en el rendimiento posterior.
-- Verificación de integridad de artefactos: comprobar cada fichero con `MD5SUMS` antes de lanzar runs, útil en pipelines de evaluación reproducibles.
-- Docencia y formación en robótica de manipulación: servir de ejemplo mínimo (0,2 GB) de estructura de artefactos (políticas, modelos, datos) para un curso práctico con ManiSkill.
-- Comparación de configuraciones de cámara: evaluar el efecto de usar cámara base y de muñeca frente a configuraciones alternativas sobre las mismas demos.
+- Reproduccion de experimentos de adaptacion OOD: cargar `data/{pegcarryW,stackcubeN}_wrist210/` y `policies/*_wrist_sft200/policy.pt` para replicar las tasas ID y con desplazamiento documentadas en la model card, usando las semillas 7 y 11.
+- Entrenamiento de politicas SFT desde cero: ejecutar el comando `qvgm.vision_flow_policy train` con 200 demostraciones y 10 de validacion para obtener una politica comparable a las publicadas.
+- Investigacion en modelos latentes de imagen: reutilizar `models/{task}_pixcnn64_wshift200/` como codificador de observaciones a 64 px en pipelines propios de aprendizaje por refuerzo o imitacion.
+- Estudio de robustez ante desplazamiento de objetivo: usar los conjuntos ID y las variantes `dx` para medir la caida de exito de una politica bajo perturbaciones controladas.
+- Preentrenamiento de criticos con datos ID: emplear `critic_id_dirs` y `critic_id_pretrain_steps` (1000 pasos) para inicializar un critico antes de la adaptacion en linea.
+- Benchmarking de planificadores de movimiento: reutilizar `demos/StackCubeLN-v1/motionplanning/mp260.h5` y su replicacion para comparar planificadores o controladores.
+- Docencia y prototipado en robotica de manipulacion: el repositorio ofrece un conjunto cerrado y verificable (checksums MD5) para practicas de imitacion visomotora sin necesidad de generar datos propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card proporciona tasas de exito de las politicas SFT reentrenadas (64 episodios por semilla, semillas 7 y 11). Entre parentesis figuran las tasas de las politicas originales perdidas, cuando se conocen.
+
+| Tarea y condicion | Politica reentrenada | Politica original (perdida) |
+|---|---|---|
+| PegInHoleCarryW ID (`target_shift` 0) | 63/64 | 64/64 |
+| PegInHoleCarryW `dx -0.07` | 30/128 | 38/128 |
+| PegInHoleCarryW `dx -0.10` | 0/128 | 0/128 |
+| StackCubeLN ID | 60/64 | no disponible |
+| StackCubeLN `dx -0.03` | 50/128 | 34 % |
+| StackCubeLN `dx -0.06` | 0/128 | 0/128 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no aplican a este tipo de artefacto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamaño del repositorio (0,2 GB) sugiere que los pesos caben holgadamente en cualquier GPU consumer, pero no se especifica el consumo en ejecución.
-- GPU recomendadas: no disponible. ManiSkill requiere GPU para simulación paralelizada; el repositorio no indica modelos concretos.
-- Compatibilidad con GPU consumer: probable por el tamaño de los artefactos, pero no confirmada en la información disponible.
-- Despliegue: pensado para ejecutarse dentro del ecosistema ManiSkill (SAPIEN); no se indica soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de pesos.
+- VRAM estimada: no disponible. El repositorio no documenta el tamano de los modelos; las politicas operan sobre imagenes de 224x224 y los modelos latentes a 64 px, lo que sugiere requisitos moderados, pero no hay cifras publicadas.
+- GPU recomendadas: no disponible. Al tratarse de entrenamiento e inferencia de politicas visomotoras con PyTorch, se espera una GPU con CUDA, pero no se especifica modelo.
+- Cabe en GPU de consumo: no confirmado; no hay datos publicados.
+- Opciones de despliegue: el codigo asociado es `qvgm` (entrenamiento de politicas y preparacion de datos) y `maniskill_task` (planificacion y replicacion); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa 6,0 GB.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (políticas de imitación para ManiSkill con artefactos publicados).
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (artefactos de investigacion para ManiSkill con politicas vflow y modelos latentes). No se dispone de datos de parametros, contexto ni rendimiento de alternativas para establecer una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no debe evaluarse con métricas tipo MMLU, HumanEval o GSM8K.
-- Licencia no declarada: no hay autorización explícita para uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
-- Entrenado únicamente con 50 demos ID por tarea; el rendimiento OOD no está cuantificado en la información disponible.
-- Los modelos de dinámica latente se describen como diagnósticos, no como componentes listos para producción.
-- Los datos `wrist60_native` carecen de frames de cámara, por lo que no sirven para entrenar políticas visuales directamente.
-- Riesgo de sobreajuste a las condiciones del simulador (cámaras, control `pd_ee_delta_pose`, robot `panda_wristcam`); la transferencia a hardware real no está documentada.
-- Sin pipeline ni idiomas declarados en Hugging Face; metadatos mínimos que dificultan su descubrimiento y reutilización.
-- No se documentan sesgos ni riesgos de alucinación en el sentido habitual; el riesgo relevante es el fallo silencioso de la política en escenarios OOD.
+- No es un modelo de lenguaje: no debe evaluarse con benchmarks de texto ni desplegarse como asistente conversacional.
+- Licencia no declarada: la ausencia de licencia impide asumir permisos de uso comercial; es necesario contactar con el autor antes de cualquier uso en produccion.
+- Pesos de politicas reentrenados: las politicas de PegInHoleCarryW y StackCubeLN se regeneraron el 2026-11-16 y difieren de las originales (por ejemplo, 63/64 frente a 64/64 en ID para PegInHoleCarryW), por lo que los resultados no son identicos a los de las ejecuciones registradas.
+- Datos incompletos: las trayectorias crudas de PegInHoleCarryW no se conservaron; deben regenerarse con `python -m maniskill_task.peg plan / replay`.
+- Dependencia de versiones: los artefactos estan ligados a las especificaciones de `configs/maniskill/` del repositorio `qvgm`; cambios en el codigo o en ManiSkill pueden romper la reproducibilidad.
+- Rendimiento fragil fuera de distribucion: el exito cae a 0/128 con `dx -0.10` en PegInHoleCarryW y con `dx -0.06` en StackCubeLN, lo que evidencia una generalizacion muy limitada.
+- Sin garantias de calidad ni mantenimiento: 0 descargas y 0 likes en el momento de la consulta; el repositorio es un material de investigacion puntual.
+- Verificar integridad: usar `MD5SUMS_pegcarryW_stackcubeN`, `MD5SUMS` y `MD5SUMS_native` antes de confiar en los ficheros.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ChristianWang/maniskill-assets
-- ManiSkill (sitio oficial): https://www.maniskill.ai/
-- Documentación de ManiSkill: https://maniskill.readthedocs.io/
+- Repositorio en Hugging Face: https://huggingface.co/ChristianWang/maniskill-assets
+- Repositorio de codigo `qvgm` (referenciado en la model card, sin URL directa): no disponible
+- Repositorio de codigo `maniskill_task` (referenciado en la model card, sin URL directa): no disponible
+- Paper, blog, demo o repositorio adicionales: no disponibles en la informacion proporcionada

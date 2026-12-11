@@ -2,72 +2,99 @@
 
 ## Resumen
 
-Lyse-336M es un modelo de lenguaje causal (decoder-only) entrenado desde cero por el usuario Marvideo, orientado al francés. Con aproximadamente 336 millones de parámetros y una arquitectura transformer clásica de 24 capas, está diseñado para generación de texto y tareas de modelado del lenguaje en francés. Su entrenamiento se realizó sobre el corpus completo de Wikipedia en francés e inglés, lo que le proporciona una base lingüística amplia aunque con un contexto limitado de 512 tokens.
+Lyse-336M es un modelo de lenguaje causal (decoder-only) entrenado desde cero por el desarrollador independiente Marvideo. Se trata de un modelo compacto de aproximadamente 336 millones de parámetros, con 24 capas, dimensión de modelo de 1024 y 16 cabezas de atención, diseñado principalmente para el idioma francés aunque con cierto soporte de inglés. Su relevancia radica en ser un ejercicio de entrenamiento from-scratch completamente abierto, con pesos publicados bajo licencia Apache 2.0, lo que permite su inspección, modificación y uso comercial sin restricciones.
 
-La relevancia de este modelo reside en su carácter didáctico y experimental: al ser entrenado desde cero, sirve como ejemplo de cómo construir un modelo de lenguaje pequeño con recursos modestos, sin depender de pesos preentrenados de otras arquitecturas. Sin embargo, su utilidad práctica se ve limitada por la ventana de contexto corta (512 tokens) y por no ser extrapolable a secuencias más largas, además de que su arquitectura personalizada dificulta su integración con las bibliotecas estándar del ecosistema Hugging Face.
+El modelo se distribuye en dos checkpoints: una versión base preentrenada sobre Wikipedia en francés e inglés, y una versión instruct ajustada con datasets de instrucciones en francés, conversación y código. Utiliza un tokenizador basado en camembert-base (SentencePiece Unigram, 32013 tokens) con tokens adicionales de ChatML, y una arquitectura personalizada implementada en `model.py` que no depende de las clases estándar de `transformers`.
+
+La ventana de contexto es de solo 512 tokens con posiciones aprendidas no extrapolables, lo que limita su uso a tareas de contexto corto. Es un modelo adecuado para experimentación, prototipado ligero y despliegue en hardware muy modesto, no para aplicaciones de producción que requieran razonamiento complejo o ventanas largas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, 24 capas, d_model=1024, 16 cabezas de atencion, feed-forward=4096 |
+| Arquitectura | Transformer causal decoder-only, implementación personalizada (`CausalTransformerModel`) |
 | Parametros totales | ~336M |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 512 tokens (posiciones aprendidas, no extrapolable) |
-| Tipos de cuantizacion | no disponible (solo se proporciona checkpoint en bf16) |
-| Idiomas soportados | Frances (principal), con exposicion al ingles durante el entrenamiento |
-| Licencia | other (no especificada) |
-| Formato de pesos | Checkpoint PyTorch (.pt) con arquitectura custom, no safetensors ni GGUF |
+| Tipos de cuantizacion | no disponible (solo se publican checkpoints en PyTorch) |
+| Idiomas soportados | Francés (principal), inglés |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (`causal_transformer.pt`, `causal_transformer_instruct.pt`) |
+
+Detalles adicionales de arquitectura: 24 capas, `d_model=1024`, 16 cabezas de atención, feed-forward de 4096, embeddings de entrada y salida ligados (weight tying). Tokenizador camembert-base (SentencePiece Unigram, 32013 tokens + tokens ChatML en la versión instruct; vocab=32005 en la base).
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer decoder-only convencional: 24 capas con d_model=1024, 16 cabezas de atencion y una capa feed-forward de dimension 4096. Los embeddings de entrada y salida estan ligados (tied embeddings), lo que reduce el numero de parametros. El tokenizer es el de camembert-base, basado en SentencePiece Unigram con un vocabulario de 32005 tokens. El contexto maximo es de 512 tokens con posiciones aprendidas, por lo que no es posible extrapolar a secuencias mas largas.
+Lyse-336M es un transformer causal decoder-only de tipo denso, con atención multi-cabeza estándar y posiciones aprendidas (no RoPE ni ALiBi), lo que explica que el contexto quede fijado en 512 tokens y no sea extrapolable a secuencias más largas. El modelo emplea weight tying entre los embeddings de entrada y la proyección de salida, una decisión habitual en modelos pequeños para reducir parámetros. La implementación es propia (`model.py` + `config.py`), no basada en `transformers`, lo que implica que no se puede cargar con `AutoModelForCausalLM`.
 
-El pre-entrenamiento se realizo sobre el texto completo de Wikipedia en frances e ingles (sin truncado de documentos), utilizando precision mixta bf16 y gradient checkpointing para optimizar el uso de memoria. No se menciona el numero exacto de tokens de entrenamiento ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El checkpoint disponible incluye el tokenizer y los pesos del modelo en un unico archivo .pt.
+El preentrenamiento se realizó sobre un corpus compuesto por Wikipedia en francés e inglés en texto completo sin truncar, con precisión mixta bf16 y gradient checkpointing. La model card no especifica el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO. La versión instruct se ajustó con datasets adicionales: `FreedomIntelligence/alpaca-gpt4-french`, `kloodia/alpaca_french`, `HuggingFaceH4/ultrachat_200k`, `iamtarun/python_code_instructions_18k_alpaca`, además de `HuggingFaceFW/fineweb-2` y `HuggingFaceFW/fineweb-edu`. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento explícitos.
 
 ## Capacidades
 
-- Generacion de texto en frances: el modelo es capaz de producir texto coherente en frances, dado que fue entrenado en un corpus extenso de Wikipedia en ese idioma.
-- Modelado del lenguaje causal: al ser decoder-only, puede predecir la siguiente palabra en una secuencia, lo que permite completar frases o generar texto continuo.
-- Exposicion al ingles: aunque el modelo esta orientado al frances, el corpus de entrenamiento incluye ingles, por lo que puede generar texto en ingles con menor calidad.
-- No se mencionan capacidades de tool calling, function calling, razonamiento multi-paso, vision, audio ni modo de pensamiento explicito. Estas capacidades no estan disponibles segun la informacion proporcionada.
+- Generación de texto causal en francés e inglés.
+- Conversación multi-turno mediante formato ChatML (versión instruct).
+- Seguimiento de instrucciones básicas, entrenado con datasets Alpaca en francés.
+- Generación de código sencillo, gracias al dataset de instrucciones de Python.
+- Capacidad limitada de razonamiento y matemáticas, sin datos publicados que la cuantifiquen.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multimodales (visión, audio): no disponibles.
+- Modo de razonamiento explícito (etiquetas think): no disponible.
+- Multilingüismo limitado a francés e inglés; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- Prototipado rapido de aplicaciones NLP en frances: al ser un modelo pequeno y entrenado desde cero, puede utilizarse para experimentar con generacion de texto o completado de frases en frances sin necesidad de grandes recursos computacionales.
-- Investigacion academica sobre arquitecturas transformer: su codigo y checkpoint permiten estudiar el comportamiento de modelos pequeños entrenados desde cero, analizar metricas internas o probar tecnicas de fine-tuning.
-- Generacion de contenido breve: puede emplearse para crear titulares, resumenes cortos o parrafos de ejemplo en frances, siempre que la longitud no supere los 512 tokens.
-- Sistema de autocompletado basico: integrado en un editor de texto, puede sugerir la continuacion de una frase en frances, aunque con limitaciones de contexto y sin garantias de coherencia a largo plazo.
-- Entrenamiento de modelos de clasificacion: mediante fine-tuning, podria adaptarse para tareas de clasificacion de texto en frances (sentimiento, tema, etc.), aunque no se proporcionan ejemplos ni garantias de rendimiento.
-- Ensenanza y formacion en deep learning: su arquitectura sencilla y su checkpoint accesible lo convierten en un recurso util para demostrar el ciclo completo de entrenamiento de un modelo de lenguaje en un curso o taller.
+- Prototipado de asistentes conversacionales en francés: la versión instruct puede mantener diálogos de pocos turnos usando el formato ChatML, adecuada para demos y pruebas de concepto con presupuesto de hardware mínimo.
+- Generación de texto de relleno o borradores en francés: útil para tareas de redacción asistida de párrafos cortos donde la ventana de 512 tokens sea suficiente.
+- Experimentación académica con entrenamiento from-scratch: al publicarse pesos, tokenizador y código de arquitectura, sirve como base para estudiar dinámicas de entrenamiento en modelos pequeños.
+- Fine-tuning ligero sobre dominios específicos: sus 336M de parámetros permiten ajuste completo o LoRA en una única GPU de consumo, por ejemplo para clasificación de texto o generación especializada en francés.
+- Generación de código elemental en Python: el ajuste con instrucciones de código permite autocompletar fragmentos simples, aunque no debe emplearse en pipelines de producción críticos.
+- Despliegue en entornos con recursos muy limitados: cabe en CPU o en GPUs de gama baja, lo que lo hace apto para aplicaciones embebidas o educativas donde el coste de inferencia es determinante.
+- Evaluación comparativa de tokenizadores: al usar camembert-base, permite estudiar el impacto del tokenizador francés en tareas downstream frente a modelos con tokenizadores multilingües más grandes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos sobre MMLU, HumanEval, GSM8K u otras metricas estandar para este modelo. Tampoco se proporcionan comparaciones con otros modelos similares.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 700 MB en bf16 (336M parametros × 2 bytes) y 1,3 GB en FP32. Con el contexto de 512 tokens, el uso de memoria adicional es minimo.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM, como una NVIDIA GTX 1650 o superior. Tambien puede ejecutarse en CPU, aunque con mayor latencia.
-- Cabe en GPUs de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM.
-- Opciones de despliegue: al ser una arquitectura custom, no es compatible con vLLM, llama.cpp, Ollama ni TGI. Solo puede cargarse mediante el codigo Python proporcionado en la model card, usando PyTorch y el tokenizer de camembert-base.
-- Latencia y throughput: no se han medido oficialmente. En una GPU como una RTX 3090, se espera una latencia de decenas de milisegundos por token, pero no hay datos confirmados.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 0,7 GB solo para pesos (336M × 2 bytes), más overhead de activaciones y caché KV; en la práctica, alrededor de 1-2 GB.
+- VRAM estimada en fp32: aproximadamente 1,4 GB para pesos, más overhead; en torno a 2-3 GB en total.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, T4, L4 o superiores son más que suficientes. A100/H100 no son necesarias.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1650 4 GB en adelante) e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: al usar una arquitectura personalizada no estándar, no es compatible directamente con vLLM, TGI, llama.cpp u Ollama sin conversión previa. El despliegue requiere cargar el `state_dict` con el código `model.py` del repositorio y ejecutar inferencia con PyTorch.
+- Latencia y throughput estimados: no disponibles; dependerán del hardware y de la implementación personalizada, pero por tamaño se espera un throughput alto en GPU moderna para secuencias de hasta 512 tokens.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables directamente. Como referencia general, existen otros modelos pequeños en frances como CamemBERT (110M, encoder-only) o FlauBERT (138M, encoder-only), pero son arquitecturas distintas y no se pueden comparar directamente en tareas generativas. Modelos decoder-only de tamano similar como GPT-2 pequeño (124M) estan entrenados principalmente en ingles y no comparten el mismo corpus ni tokenizer. Dado que Lyse-336M no tiene benchmarks publicados, una comparativa cuantitativa no es posible.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato / ecosistema |
+|---|---|---|---|---|---|
+| Lyse-336M | ~336M | 512 | fr, en | Apache 2.0 | PyTorch custom, no `transformers` |
+| SmolLM-360M | ~360M | 2048 | en (principalmente) | Apache 2.0 | `transformers`, GGUF, amplio soporte |
+| Qwen2.5-0.5B | ~500M | 32768 | multilingüe | Apache 2.0 | `transformers`, GGUF, vLLM, Ollama |
+| TinyLlama-1.1B | ~1,1B | 2048 | en (principalmente) | Apache 2.0 | `transformers`, GGUF, amplio soporte |
+
+Lyse-336M se diferencia por su enfoque explícito en francés y por su naturaleza from-scratch con código propio, lo que limita su interoperabilidad frente a alternativas integradas en el ecosistema `transformers`. Su contexto de 512 tokens es notablemente inferior al de SmolLM-360M (2048) o Qwen2.5-0.5B (32768). No se dispone de datos de rendimiento comparativo para Lyse-336M.
 
 ## Limitaciones y advertencias
 
-- Contexto muy limitado: la ventana de 512 tokens es corta para muchas aplicaciones reales, y las posiciones aprendidas impiden extrapolar a secuencias mas largas.
-- Sesgos del corpus: al entrenarse unicamente con Wikipedia, el modelo puede reflejar los sesgos de ese corpus (sesgo enciclopedico, falta de lenguaje coloquial o tecnico especializado) y no generalizar bien a otros dominios.
-- Riesgo de alucinacion: al ser un modelo pequeño sin fine-tuning adicional, puede generar texto incoherente o factualmente incorrecto, especialmente en temas fuera del ambito enciclopedico.
-- Licencia "other" no especificada: la licencia no esta claramente definida, lo que introduce incertidumbre legal para uso comercial o redistribucion. Se recomienda contactar al autor antes de utilizarlo en produccion.
-- Arquitectura custom: el modelo no se puede cargar con `transformers` estandar, lo que dificulta su integracion en pipelines existentes y limita el soporte de la comunidad.
-- Solo frances e ingles parcial: no es multilingue y su rendimiento en ingles es probablemente inferior al de modelos dedicados a ese idioma.
-- Sin garantias de calidad: no se proporcionan benchmarks ni evaluaciones, por lo que no hay evidencia objetiva de su rendimiento en tareas concretas.
+- Ventana de contexto muy corta (512 tokens) con posiciones aprendidas no extrapolables; no admite entradas más largas sin degradación severa.
+- Riesgo elevado de alucinación y de incoherencia en generaciones largas, propio de un modelo de 336M entrenado con un corpus limitado (Wikipedia).
+- Sesgos potenciales derivados del corpus de Wikipedia y de los datasets de instrucciones; no se documenta ninguna mitigación.
+- Idiomas limitados a francés e inglés; el rendimiento en castellano no está garantizado ni documentado.
+- Arquitectura personalizada no compatible con `transformers`, vLLM, TGI, llama.cpp u Ollama sin trabajo de conversión; esto complica el despliegue en producción.
+- No se documentan el número de tokens de entrenamiento, la composición exacta del dataset ni las fases de alineación (RLHF/DPO), lo que dificulta evaluar su calidad de forma rigurosa.
+- Aunque la licencia Apache 2.0 permite uso comercial, la ausencia de benchmarks y de garantías de calidad desaconseja su uso en producción sin una evaluación previa exhaustiva.
+- El repositorio ocupa 11,1 GB, lo que sugiere la presencia de múltiples checkpoints y artefactos; conviene revisar el contenido antes de descargarlo completo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: [Marvideo/Lyse-336M](https://huggingface.co/Marvideo/Lyse-336M)
-- No se encontraron otros enlaces relevantes (papers, repos, demos) en la busqueda web.
+- Modelo en Hugging Face: https://huggingface.co/Marvideo/Lyse-336M
+- Tokenizador de referencia camembert-base: https://huggingface.co/camembert-base
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset Alpaca GPT4 francés: https://huggingface.co/datasets/FreedomIntelligence/alpaca-gpt4-french
+- Dataset Alpaca francés: https://huggingface.co/datasets/kloodia/alpaca_french
+- Dataset UltraChat 200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Dataset instrucciones de código Python: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Quick Share - Free download and install on Windows | Microsoft Store",
-      "url": "https://apps.microsoft.com/detail/9pctgdfxvzlj",
-      "snippet": "Share files with your friends quickly, safely and easily with the Quick Share feature. Just a few taps and you’ll be sending photos, …"
-    },
-    {
-      "title": "Quick Share - Windows に無料でダウンロードしてインストールする",
-      "url": "https://apps.microsoft.com/detail/9pctgdfxvzlj?hl=ja-JP&gl=JP",
-      "snippet": "Share files with your friends quickly, safely and easily with the Quick Share feature. Just a few taps and you’ll be sending photos, …"
-    },
-    {
-      "title": "Quick Share - Windows’ta ücretsiz indir ve yükle | Microsoft Store",
-      "url": "https://apps.microsoft.com/detail/9pctgdfxvzlj?hl=tr-TR&gl=TR",
-      "snippet": "Share files with your friends quickly, safely and easily with the Quick Share feature. Just a few taps and you’ll be sending photos, …"
-    },
-    {
-      "title": "Quick Share: descarga e instalación gratuitas en Windows | Microsoft …",
-      "url": "https://apps.microsoft.com/detail/9pctgdfxvzlj?hl=es-ES&gl=ES",
-      "snippet": "Comparte archivos con tus amigos de forma rápida, segura y sencilla con la función Quick Share (Compartir rápido). Solo con pulsar …"
-    },
-    {
-      "title": "Quick Share – Kostenloser Download und Installation unter Windows ...",
-      "url": "https://apps.microsoft.com/detail/9pctgdfxvzlj?hl=de-DE&gl=DE",
-      "snippet": "Teile Dateien schnell, sicher und einfach mit deinen Freunden dank der Funktion Quick Share. Mit nur ein paarmal Tippen kannst du …"
-    }
-  ]
+  "sources": []
 }

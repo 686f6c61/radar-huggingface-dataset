@@ -1,114 +1,104 @@
 # Egzakta/Kvark-Sparkle-1.5-27B
 
 ## Resumen
+Kvark-Sparkle-1.5-27B es un ajuste fino de tipo instruct/razonamiento desarrollado por Egzakta AI Lab sobre el modelo base Qwen/Qwen3.8-27B. Está orientado a tres ejes concretos: razonamiento eficiente (reducción del número de tokens de pensamiento), capacidades multilingües en lenguas balcánicas (serbio, croata, bosnio, búlgaro, esloveno y macedonio, además del inglés) y uso agéntico (RAG documental y agentes de código). Mantiene intacto el codificador de visión del modelo base y la cabeza de decodificación especulativa MTP (multi-token prediction), y se distribuye como pesos estándar sin reglas de parada de prompt personalizadas.
 
-Kvark-Sparkle-1.5-27B es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.8-27B desarrollado por Egzakta AI Lab, orientado a razonamiento eficiente, soporte de lenguas balcanicas y cargas de trabajo agenticas. Se distribuye bajo licencia Apache 2.0 y conserva intactos tanto el codificador visual como la cabeza de decodificacion especulativa MTP (multi-token prediction) del modelo base, lo que permite acelerar la inferencia sin sacrificar capacidades multimodales.
+El modelo tiene 27.781.427.952 parámetros (aproximadamente 27,8 mil millones) y se publica bajo licencia Apache 2.0, lo que facilita su uso comercial. El repositorio principal en BF16 ocupa 55,6 GB, pero el autor ofrece variantes FP8 (30,9 GB) y GGUF cuantizadas (de 15,5 a 29,1 GB), lo que amplía el abanico de despliegues posibles, desde una sola GPU de 48 GB hasta equipos de consumo con llama.cpp u Ollama.
 
-El modelo parte de una arquitectura transformer de 27.781 millones de parametros (aproximadamente 27,8B) con pipeline image-text-to-text, es decir, admite entradas de imagen y texto. Su propuesta principal es reducir el consumo de tokens de razonamiento (un 31,0% en suites publicas y un 44,9% en seis lenguas balcanicas) manteniendo la precision agregada (83,5% frente a 83,4% del base), ademas de mejorar tareas especificas de recuperacion documental balcanica y de agentes de codigo.
-
-Es relevante ahora porque combina tres demandas actuales: eficiencia en el coste de razonamiento, cobertura de idiomas de bajos recursos (serbio, croata, bosnio, bulgaro, esloveno y macedonio) y capacidad agentica con tool calling, todo ello sobre pesos abiertos y una licencia permisiva que facilita su adopcion comercial.
+Su relevancia actual radica en que combina una ventana de contexto muy amplia (hasta 131.072 tokens en el ejemplo de servicio con vLLM) con una reducción declarada del 31 % en tokens de razonamiento en suites públicas y del 44,9 % en ítems balcánicos, manteniendo una precisión agrupada equivalente a la del modelo base (83,5 % frente a 83,4 %). Además, mejora de forma notable el RAG documental en lenguas balcánicas (+18,9 puntos porcentuales) y la resolución de tareas de agentes de código (+9,4 puntos).
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen3.8, con cabeza MTP de decodificacion especulativa |
-| Parametros totales | 27.781.427.952 (aproximadamente 27,8B) |
+| Arquitectura | Transformer multimodal (image-text-to-text) basado en Qwen3.8, con cabeza MTP de decodificación especulativa |
+| Parametros totales | 27.781.427.952 (≈27,8 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131.072 tokens (configuracion recomendada en vLLM `--max-model-len 131072`) |
-| Tipos de cuantizacion | BF16, FP8, GGUF (desde `Q8_0` hasta `IQ4_XS`) |
+| Longitud de contexto | hasta 131.072 tokens (configuración de servicio con vLLM; valor máximo no confirmado en la información disponible) |
+| Tipos de cuantizacion | BF16 (repo principal), FP8 (variante oficial), GGUF de Q8_0 a IQ4_XS (variante oficial) |
 | Idiomas soportados | en, sr, hr, bs, bg, sl, mk |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), FP8 y GGUF |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16), FP8, GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen3.8-27B, un transformer multimodal con pipeline image-text-to-text, y se distribuye como un ajuste fino (finetune) sobre él. Conserva el codificador de visión del modelo base y la cabeza de predicción multi-token (MTP), que permite decodificación especulativa con hasta 3 tokens especulativos (MTP=3) en vLLM y llama.cpp. El ajuste se orienta a razonamiento eficiente, dominio de lenguas balcánicas y comportamiento agéntico.
 
-El modelo es un fine-tune del Qwen3.8-27B, un transformer multimodal que integra un codificador visual para entradas de imagen y texto. La innovacion tecnica mas destacada es la conservacion de la cabeza MTP (multi-token prediction) del modelo base, que actua como mecanismo de decodificacion especulativa: en la configuracion de vLLM se emplea `{"method":"mtp","num_speculative_tokens":3}`, y en llama.cpp el equivalente `--spec-type draft-mtp --spec-draft-n-max 3`. Esto permite generar varios tokens por paso de verificacion y reducir la latencia.
-
-El autor no detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. Si se explicita que el ajuste se centra en razonamiento eficiente, lenguas balcanicas, RAG agentico y agentes de codigo, y que se elimino la regla de parada de prompt personalizada que tenia la version anterior (Kvark-Sparkle-1.1-27B), de modo que los pesos se comportan como pesos estandar. El modelo conserva el modo de pensamiento (thinking) activado por defecto, con etiquetas think, y permite desactivarlo mediante `enable_thinking: False`.
+La información disponible no detalla el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. El autor sí documenta que el modelo se entrega como pesos estándar sin regla de parada de prompt personalizada (a diferencia de la versión 1.1), lo que simplifica la integración con servidores compatibles con OpenAI. Las evaluaciones publicadas se realizaron en FP8 con vLLM v0.32.0, caché KV en FP8, MTP=3, modo pensamiento activado y muestreo con temperatura 1.0, top_p 0.95 y top_k 20.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento multi-paso con modo de pensamiento (thinking) activable o desactivable.
-- Razonamiento matematico y cientifico de nivel avanzado (resultados altos en AIME 2026 y GPQA Diamond).
-- Generacion y resolucion de codigo, incluyendo tareas de agentes de codigo multi-turno (LiveCodeBench, SWE-style).
-- Capacidades multimodales de imagen a texto (pipeline image-text-to-text, codificador visual intacto).
-- Soporte de tool calling / function calling mediante `--enable-auto-tool-choice --tool-call-parser qwen3_coder` en vLLM.
-- Capacidades agenticas y RAG agentico, con abstencion en consultas no respondibles (100% de abstencion declarada en el benchmark de RAG balcanico).
-- Multilingue con foco en seis lenguas balcanicas ademas del ingles.
-- Decodificacion especulativa MTP integrada para acelerar la generacion.
-- Razonamiento eficiente: menor numero de tokens de pensamiento manteniendo precision.
+- Generación de texto y razonamiento multi-paso con modo pensamiento activable o desactivable mediante etiquetas think y el parámetro `enable_thinking`.
+- Razonamiento matemático y resolución de problemas (AIME 2026, GPQA Diamond).
+- Generación y resolución de código, incluyendo tareas de agentes de programación multi-turno.
+- Comprensión de imágenes (pipeline image-text-to-text, codificador de visión heredado del modelo base).
+- Soporte de tool calling / function calling (parsers `qwen3_coder` y `qwen3` en vLLM).
+- Capacidades agénticas y RAG documental, con abstención del 100 % en consultas no respondibles según el autor.
+- Multilingüismo centrado en lenguas balcánicas: serbio, croata, bosnio, búlgaro, esloveno y macedonio, además de inglés.
+- Decodificación especulativa MTP para acelerar la inferencia.
+- Cumplimiento estricto de instrucciones (IFEval).
 
 ## Casos de uso
-
-- Atencion al cliente en lenguas balcanicas: el modelo puede gestionar conversaciones multi-turno en serbio, croata, bosnio, bulgaro, esloveno y macedonio con contexto de hasta 131.072 tokens, lo que permite incorporar historiales largos y documentacion de producto sin truncar.
-- RAG documental sobre corpus balcanicos: con una mejora declarada de 18,9 puntos porcentuales en recuperacion documental balcanica y 100% de abstencion ante preguntas sin respuesta, es adecuado para asistentes internos que deben citar fuentes y evitar alucinaciones.
-- Agentes de codigo en produccion: soporta tool calling y resolucion multi-turno de tareas de ingenieria (mejora declarada de 9,4 puntos porcentuales en resoluciones de agentes de codigo), integrable en pipelines de CI/CD o entornos de desarrollo asistido.
-- Asistencia matematica y cientifica: sus resultados en AIME 2026 (93,3%) y GPQA Diamond (89,1%) lo hacen util para tutoria, verificacion de derivaciones y resolucion de problemas de nivel avanzado.
-- Procesamiento de documentos con imagenes: al conservar el codificador visual, puede extraer y razonar sobre informacion de capturas, formularios escaneados o diagramas combinados con texto.
-- Despliegue en hardware de consumo: la variante GGUF (`Q4_K_M` o `IQ4_XS`) permite ejecutarlo con llama.cpp, Ollama o LM Studio en equipos con VRAM limitada, habilitando prototipos locales sin GPU de datacenter.
-- Servicio de inferencia de alto rendimiento: la variante FP8 con MTP=3 en vLLM o SGLang ofrece una ruta de produccion con menor coste por token gracias a la reduccion de tokens de razonamiento (31,0% en suites publicas).
+- Atención al cliente en lenguas balcánicas: el modelo puede gestionar conversaciones multi-turno en serbio, croata, bosnio, búlgaro, esloveno y macedonio con contexto amplio, lo que lo hace adecuado para mercados regionales donde los modelos generalistas rinden peor.
+- RAG documental sobre corpus legales o administrativos de los Balcanes: la mejora declarada de +18,9 puntos porcentuales y la abstención del 100 % en consultas sin respuesta lo hacen útil para asistentes documentales que deben evitar alucinaciones.
+- Agentes de código en producción: con soporte de tool calling y mejoras de +9,4 puntos en resolución de tareas multi-turno, puede integrarse en pipelines de CI/CD para revisión, corrección y generación de parches.
+- Asistentes de razonamiento eficiente: la reducción del 31 % en tokens de pensamiento abarata el coste por consulta en despliegues con facturación por token o con límites de latencia estrictos.
+- Procesamiento de documentos con imágenes: al conservar el codificador de visión, puede extraer y razonar sobre capturas, formularios escaneados o diagramas combinados con texto.
+- Análisis de matemáticas y ciencia: con resultados declarados de 93,3 % en AIME 2026 y 89,1 % en GPQA Diamond, sirve para tutoría técnica o verificación de cálculos.
+- Despliegue en hardware de consumo: la variante GGUF (desde IQ4_XS, 15,5 GB) permite ejecución local con llama.cpp, Ollama o LM Studio en equipos con GPU de gama alta.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor (FP8, MTP=3, modo pensamiento, temperatura 1.0, top_p 0.95, top_k 20, límite de 65.536 tokens de finalización). No verificados de forma independiente.
 
-Resultados declarados por el autor (no verificados de forma independiente), medidos en FP8 con MTP=3, pensamiento activo, temperatura 1.0, top_p 0.95, top_k 20 y limite de 65.536 tokens de completion:
-
-| Benchmark | Metrica | Resultado |
+| Benchmark | Métrica | Resultado |
 |---|---|---|
-| GPQA Diamond | Accuracy (4 semillas, FP8, MTP=3) | 89,1 |
-| LiveCodeBench | pass@1 (v6, 150 mas recientes, FP8, MTP=3) | 86,7 |
-| IFEval | Accuracy estricta de prompt (FP8, MTP=3) | 90,8 |
-| MMLU-Pro | Accuracy (subconjunto de 980 items, FP8, MTP=3) | 83,4 |
-| AIME 2026 | Accuracy (4 semillas, FP8, MTP=3) | 93,3 |
-| FRAMES | Accuracy con juez dual-LLM (821 items compartidos, FP8, MTP=3) | 69,8 |
+| GPQA Diamond | Accuracy (4 semillas) | 89,1 |
+| LiveCodeBench (v6, newest 150) | pass@1 | 86,7 |
+| IFEval | Strict prompt accuracy | 90,8 |
+| MMLU-Pro (subconjunto de 980 ítems) | Accuracy | 83,4 |
+| AIME 2026 | Accuracy (4 semillas) | 93,3 |
+| FRAMES (821 ítems compartidos) | Dual-LLM judge accuracy | 69,8 |
 
-Comparaciones declaradas frente a Qwen3.8-27B bajo el mismo servicio FP8 con MTP=3:
+Comparaciones declaradas frente a Qwen3.8-27B con servicio FP8 idéntico y MTP=3:
 
-| Metrica | Kvark-Sparkle-1.5-27B | Qwen3.8-27B |
+| Métrica | Kvark-Sparkle-1.5-27B | Qwen3.8-27B |
 |---|---|---|
-| RAG documental balcanico (132 casos) | 86,4% | 67,4% |
-| Abstencion en consultas no respondibles | 100% | no disponible |
-| Resolucion de agentes de codigo multi-turno (64 ejecuciones) | 43,8% | 34,4% |
-| Precision agrupada en suites publicas (3.656 items emparejados) | 83,5% | 83,4% |
-| Reduccion de tokens de razonamiento (suites publicas) | -31,0% | referencia |
-| Reduccion de tokens de razonamiento (8.250 items balcanicos, 6 idiomas) | -44,9% | referencia |
-| Truncamientos a 64k tokens | 41 | 87 (reduccion del 53%) |
+| RAG documental balcánico (132 casos) | 86,4 % | 67,4 % |
+| Abstención en consultas no respondibles | 100 % | no disponible |
+| Resolución en agentes de código multi-turno (64 ejecuciones) | 43,8 % | 34,4 % |
+| Precisión agrupada en suites públicas (3.656 ítems) | 83,5 % | 83,4 % |
+| Reducción de tokens de razonamiento (suites públicas) | −31,0 % | referencia |
+| Reducción de tokens de razonamiento (8.250 ítems balcánicos) | −44,9 % | referencia |
+| Truncamientos a 64k tokens | 41 | 87 (−53 %) |
 
 ## Requisitos de hardware
-
-- VRAM estimada para BF16: aproximadamente 55,6 GB de pesos, por lo que requiere una GPU de 80 GB (A100 80GB, H100 80GB) o varias GPUs con sharding.
-- VRAM estimada para FP8: 30,9 GB de pesos; el autor recomienda una GPU de 48 GB o superior (por ejemplo, L40S 48GB, A6000 48GB, A100 80GB).
-- VRAM estimada para GGUF: entre 15,5 GB (`IQ4_XS`) y 29,1 GB (`Q8_0`); la variante `Q4_K_M` es la recomendada para llama.cpp.
-- GPU de consumo: las variantes GGUF de 4 a 8 bits caben en GPUs consumer de 24 GB (RTX 3090, RTX 4090) y, en cuantizaciones agresivas, en tarjetas de 16 GB con contexto reducido.
-- Opciones de despliegue: vLLM (recomendado, con `--kv-cache-dtype fp8` y MTP=3), SGLang, llama.cpp / llama-server, Ollama, LM Studio y Transformers con `AutoModelForImageTextToText`.
-- Latencia y throughput: no se publican cifras concretas de latencia o tokens por segundo en la informacion disponible; el autor declara una reduccion del 31,0% en tokens de razonamiento y un 53% menos de truncamientos a 64k, lo que se traduce en menor coste computacional por consulta.
+- BF16 (repo principal, 55,6 GB): requiere al menos 2 GPU de 40-48 GB o una GPU de 80 GB (A100/H100) para inferencia cómoda con contexto largo.
+- FP8 (30,9 GB): recomendado por el autor; cabe en una sola GPU de 48 GB o superior (A6000, L40S, A100 80 GB, H100).
+- GGUF (15,5-29,1 GB): la variante IQ4_XS (15,5 GB) puede ejecutarse en GPU de consumo como RTX 4090 (24 GB) o RTX 3090; Q8_0 (29,1 GB) requiere más de 24 GB o descarga parcial a CPU.
+- Opciones de despliegue: vLLM y SGLang (FP8, con `--speculative-config` para MTP), llama.cpp, Ollama y LM Studio (GGUF), y Transformers con `AutoModelForImageTextToText` (BF16).
+- Decodificación especulativa MTP=3 compatible con vLLM (`--speculative-config '{"method":"mtp","num_speculative_tokens":3}'`) y llama.cpp (`--spec-type draft-mtp --spec-draft-n-max 3`).
+- Latencia y throughput: no disponibles de forma explícita; el autor solo reporta la reducción de tokens de razonamiento (−31 % en suites públicas, −44,9 % en balcánico), que se traduce directamente en menor coste de generación.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Kvark-Sparkle-1.5-27B | 27,8B | 131.072 tokens | Apache 2.0 | Razonamiento eficiente, balcanico, agentico, multimodal | HF (BF16, FP8, GGUF) |
-| Qwen/Qwen3.8-27B (base) | 27,8B | no disponible | no disponible en la informacion | Modelo generalista multimodal | HF |
-| Kvark-Sparkle-1.1-27B (version previa) | 27B (aproximado) | no disponible | Apache 2.0 (segun repositorio) | Version anterior con regla de parada personalizada | HF |
+| Kvark-Sparkle-1.5-27B | ≈27,8 B | hasta 131.072 (config. vLLM) | Apache 2.0 | HF (BF16, FP8, GGUF) | Ajuste balcánico y agéntico sobre Qwen3.8-27B |
+| Qwen/Qwen3.8-27B (base) | ≈27,8 B (según repo base) | no disponible | no disponible en la información | HF | Referencia de comparación del autor; sin las mejoras balcánicas ni de eficiencia |
+| Kvark-Sparkle-1.1-27B | ≈27,8 B (misma familia) | no disponible | Apache 2.0 (según repo) | HF | Versión anterior con regla de parada de prompt personalizada |
 
-La comparacion con modelos de otros laboratorios del mismo tamano o categoria no esta disponible en la informacion proporcionada. El autor unicamente ofrece comparaciones directas frente a Qwen3.8-27B y frente a su version anterior Kvark-Sparkle-1.1-27B.
+No se dispone de datos de benchmarks independientes de terceros ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Los resultados de benchmarks son declarados por el autor y estan marcados como no verificados (`verified: false`); deben interpretarse con cautela hasta que existan evaluaciones independientes.
-- El modelo tiene cero descargas y un unico like en el momento de la ficha, por lo que la validacion por parte de la comunidad es practicamente inexistente.
-- La cobertura linguistica se limita a ingles y seis lenguas balcanicas; el rendimiento en castellano u otros idiomas no esta documentado.
-- Persiste el riesgo de alucinacion inherente a los modelos generativos, aunque el autor declara un 100% de abstencion en el benchmark de RAG balcanico; esta cifra no debe extrapolarse a dominios no evaluados.
-- El modo de pensamiento esta activado por defecto y consume tokens adicionales; es necesario configurar `enable_thinking: False` para respuestas directas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.8-27B puede tener condiciones adicionales que conviene revisar antes de un despliegue en produccion.
-- No se detalla la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de alineacion (RLHF/DPO), lo que dificulta evaluar sesgos potenciales.
-- El rendimiento depende de la configuracion de decodificacion especulativa (MTP=3) y del backend; desviarse de la configuracion recomendada puede alterar los resultados declarados.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
+- El ajuste está fuertemente orientado a lenguas balcánicas; el rendimiento en otras lenguas distintas del inglés no está documentado.
+- Riesgo de alucinación inherente a los modelos generativos; el autor reporta abstención del 100 % en consultas no respondibles en su evaluación de RAG, pero no hay validación externa.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.8-27B, cuya licencia no se detalla en la información disponible.
+- El modo pensamiento está activado por defecto; en despliegues con latencia estricta debe desactivarse explícitamente (`enable_thinking: False` o `--reasoning off`).
+- El contexto máximo real no está confirmado más allá del ejemplo de configuración con 131.072 tokens en vLLM; el autor documenta truncamientos a 64k en sus evaluaciones.
+- No se detallan sesgos conocidos, composición del dataset de entrenamiento ni procesos de alineación (RLHF/DPO), lo que dificulta evaluar riesgos específicos.
+- El número de descargas (46) y likes (1) es muy bajo, lo que sugiere poca validación comunitaria hasta la fecha.
 
 ## Enlaces
-
 - Modelo en Hugging Face (BF16): https://huggingface.co/Egzakta/Kvark-Sparkle-1.5-27B
 - Variante FP8: https://huggingface.co/Egzakta/Kvark-Sparkle-1.5-27B-FP8
 - Variante GGUF: https://huggingface.co/Egzakta/Kvark-Sparkle-1.5-27B-GGUF
-- Version previa: https://huggingface.co/Egzakta/Kvark-Sparkle-1.1-27B
+- Versión anterior: https://huggingface.co/Egzakta/Kvark-Sparkle-1.1-27B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Sitio del autor (Egzakta AI Lab): https://egzakta.com
+- Sitio del autor: https://egzakta.com

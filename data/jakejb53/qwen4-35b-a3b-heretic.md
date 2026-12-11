@@ -2,100 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-heretic es una variante "decensored" (abliterated) del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario jakejb53 mediante la herramienta Heretic v2.2.0.dev0. El objetivo del autor es eliminar los comportamientos de rechazo del modelo original manteniendo al máximo sus capacidades generales, aplicando una tecnica de ablacion de rango arbitrario (Arbitrary-Rank Ablation, ARA) sobre un subconjunto de capas del transformer.
+Qwen4-35B-A3B-heretic es una variante "decensored" (abliterated) del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario jakejb53. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) desarrollado por el equipo Qwen, con 55.964.637.040 parámetros totales según los pesos en safetensors (el nombre comercial indica 35B activos sobre una arquitectura A3B). El pipeline declarado es image-text-to-text, por lo que conserva la capacidad de procesar imágenes y texto.
 
-El modelo base es un transformer causal con encoder de vision, arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos, mas 20.000 millones de parametros en embeddings n-gram y 2.000 millones en un modulo de prediccion multi-token (MTP). Incorpora una ventana de contexto nativa de 1.048.576 tokens gracias a una combinacion de atencion lineal (Gated DeltaNet) y atencion dispersa (Qwen Sparse Attention).
+La modificación consiste en una ablación de rangos arbitrarios (Arbitrary-Rank Ablation, ARA) aplicada mediante la herramienta Heretic v2.2.0.dev0, que elimina el comportamiento de rechazo (refusal) del modelo original. Según la model card, se evaluaron más de 2.000 variantes y se seleccionó la mejor combinación con 0/100 rechazos frente a 50/100 del original, manteniendo una divergencia KL de 0,0440 respecto al modelo base.
 
-La relevancia de esta ficha es doble: por un lado documenta un ejemplo de fine-tuning de desbloqueo reproducible sobre un modelo frontera abierto; por otro, permite entender el coste real de estas tecnicas en terminos de divergencia respecto al modelo original (KL de 0,0440) y la eliminacion casi total de rechazos (0/100 frente a 50/100 del original). El repositorio ocupa 111,9 GB y los pesos suman 55.964.637.040 parametros reales en safetensors.
+Es relevante para desarrolladores e investigadores interesados en estudiar el comportamiento de rechazo en modelos alineados, en la reproducibilidad de técnicas de ablación y en el despliegue de modelos MoE multimodales sin filtros de contenido. La licencia es Apache 2.0 y los pesos están en formato safetensors con soporte para transformers y vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con encoder de vision; hibrido de atencion lineal (Gated DeltaNet) y atencion dispersa (Qwen Sparse Attention); MoE con 256 expertos |
-| Parametros totales | 55.964.637.040 (pesos reales en safetensors); 35B en el LM + 20B en embeddings n-gram + 2B en MTP |
-| Parametros activos | 3B (8 expertos enrutados + 1 compartido por token) |
-| Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantizacion | no disponible (el repo solo publica safetensors en el formato original) |
-| Idiomas soportados | no disponible (la model card no los declara) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compatible con transformers, vLLM, SGLang y TokenSpeed) |
+| Arquitectura | Mixture-of-Experts (MoE) tipo transformer, pipeline image-text-to-text |
+| Parametros totales | 55.964.637.040 (según safetensors) |
+| Parametros activos | no disponible (el nombre indica A3B, ~3B activos, sin confirmación numérica en la información) |
+| Longitud de contexto | hasta 1.048.576 tokens (configuración de vLLM en la model card) |
+| Tipos de cuantizacion | W4A16-G32 asimétrica AutoRound (repo separado); bfloat16 en referencia; kv-cache fp8/nvfp4 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers); cuantización AutoRound disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una disposicion de capas de 10 bloques compuestos, cada uno formado por 3 subcapas de Gated DeltaNet seguidas de MoE y 1 subcapa de Qwen Sparse Attention seguida de MoE, hasta un total de 40 capas. La dimension oculta es 2048, el vocabulario tiene 248.320 entradas (con padding) y los embeddings n-gram alcanzan 10.000.000 de bigramas y trigramas insertados en la capa 2. La atencion lineal usa 32 cabezas para V y 16 para QK con dimension 128; la atencion dispersa usa 16 cabezas Q y 2 KV con dimension 256, presupuesto de 512 bloques o 2048 tokens y un indexador MQA de 4 cabezas de consulta y 1 compartida. El MoE tiene 256 expertos con dimension intermedia 512 y activa 8 enrutados mas 1 compartido. El modulo MTP consta de 1 capa entrenada con multiples pasos.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con atención por índice (indexer) y soporte de decodificación con razonamiento configurable (`reasoning_effort`). La model card del derivado no detalla la composición del dataset de entrenamiento original ni el número de tokens, por lo que esos datos no están disponibles en la información proporcionada. El modelo base fue entrenado por el equipo Qwen y publicado bajo el identificador Qwen/Qwen4-35B-A3B.
 
-El proceso de "decensoring" aplicado por jakejb53 usa Arbitrary-Rank Ablation con los siguientes hiperparametros: start_layer_index 19, end_layer_index 36, preserve_good_behavior_weight 0,8823, steer_bad_behavior_weight 0,0003, overcorrect_relative_weight 0,7945 y neighbor_count 9. Es decir, la intervencion se concentra en las capas 19 a 36 (18 capas de las 40 totales) y el autor documenta el procedimiento como reproducible en el directorio `reproduce/` del repositorio. No se especifican en la informacion disponible los volumenes de datos de preentrenamiento, postentrenamiento, RLHF o DPO del modelo base.
+La innovación técnica del derivado es la aplicación de Arbitrary-Rank Ablation (ARA) con Heretic v2.2.0.dev0, que modifica las representaciones internas en las capas 19 a 36 (start_layer_index 19, end_layer_index 36) con pesos específicos: `preserve_good_behavior_weight` 0,8823, `steer_bad_behavior_weight` 0,0003, `overcorrect_relative_weight` 0,7945 y `neighbor_count` 9. El proceso es reproducible y el autor incluye instrucciones en el directorio `reproduce`. La ablación busca eliminar la conducta de rechazo minimizando la divergencia KL respecto al modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo de pensamiento (thinking) y niveles de esfuerzo configurables, segun la model card del modelo base.
-- Procesamiento de imagen y texto (pipeline image-text-to-text): el modelo incluye encoder de vision y puede responder a entradas multimodales.
-- Generacion de codigo, incluyendo desarrollo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales, segun las notas del modelo base.
-- Soporte de tool calling y function calling, con herramientas integradas en la API oficial de Qwen Cloud.
-- Capacidades agenticas de horizonte largo: la model card del base menciona Terminal Bench, FrontierCode, AutomationBench y APEX-Agents como benchmarks objetivo.
-- Contexto extremadamente largo (1.048.576 tokens) gracias a la atencion lineal y dispersa, con menor huella de cache que un transformer denso equivalente.
-- Prediccion multi-token (MTP) para acelerar la generacion.
-- Capacidades multilingues: no declaradas explicitamente en la informacion disponible.
+- Generación de texto y razonamiento multimodal (image-text-to-text): procesa entradas de imagen y texto de forma conjunta.
+- Modo de razonamiento configurable mediante `reasoning_effort` (por ejemplo, "high") y preservación de trazas de pensamiento con `preserve_thinking`.
+- Tool calling / function calling: soportado en vLLM con `--enable-auto-tool-choice` y parser `qwen4`.
+- Razonamiento multi-paso y uso en agentes: el parser de razonamiento `qwen4` y la ventana de contexto de hasta 1.048.576 tokens permiten cadenas de razonamiento largas.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Comportamiento sin rechazos (0/100 en la evaluación del autor) y orientación a contenido NSFW/no filtrado.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y despliegue en vLLM.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada con historial largo: la ventana de 1.048.576 tokens permite mantener conversaciones multi-turno con documentos, correos y tickets previos sin truncar, algo inviable en modelos con contexto de 32K o 128K.
-- Agentes de automatizacion de escritorio y terminal: el modelo base esta disenado para tareas de horizonte largo (Terminal Bench, AutomationBench), por lo que esta variante puede integrarse en pipelines de agentes que ejecutan comandos y editan ficheros.
-- Generacion de codigo en produccion: soporta tool calling y puede conectarse a linters, compiladores y sistemas de CI/CD para iterar sobre errores de build dentro de un mismo contexto.
-- Analisis de documentacion tecnica extensa con imagenes: al ser image-text-to-text, puede procesar manuales, diagramas de arquitectura y capturas de pantalla junto con el texto asociado en una sola pasada.
-- Investigacion sobre alineacion y seguridad: la variante heretic sirve como caso de estudio reproducible de ablacion selectiva, permitiendo comparar el comportamiento del modelo original y el modificado con la misma arquitectura.
-- Desarrollo de videojuegos y contenido creativo: la model card del base menciona soporte para modelado 3D y desarrollo de juegos con herramientas profesionales, lo que encaja con prototipado rapido de logica y assets descriptivos.
-- Despliegue self-hosted en entornos con requisitos de privacidad: al publicarse en safetensors y ser compatible con vLLM y SGLang, puede ejecutarse en infraestructura propia sin depender de la API de Qwen Cloud.
+- Investigación sobre alineación y rechazo: el modelo permite estudiar cómo varía la conducta de rechazo tras una ablación ARA con parámetros documentados y reproducibles, comparando con el modelo base.
+- Despliegue de asistentes multimodales sin filtros: en entornos controlados de investigación, el modelo puede gestionar conversaciones multi-turno con imágenes y texto gracias a su ventana de contexto de hasta 1.048.576 tokens.
+- Generación de código en pipelines: el soporte de tool calling y el parser `qwen4` en vLLM permiten integrarlo en flujos de CI/CD para generación y revisión de código, con razonamiento multi-paso.
+- Análisis de documentos largos con imágenes: la combinación de contexto extendido y entrada image-text-to-text facilita la extracción de información de informes, capturas o diagramas.
+- Reproducción de experimentos de ablación: el directorio `reproduce` y los parámetros ARA publicados permiten replicar el proceso y validar la metodología Heretic.
+- Evaluación comparativa de cuantizaciones: la versión W4A16-G32 AutoRound permite medir el impacto de la cuantización en calidad y latencia frente a bfloat16 en el mismo modelo.
+- Despliegue en producción con vLLM: el comando documentado con `--kv-cache-dtype nvfp4` o `fp8`, prefix caching y `--max-model-len 1048576` sirve como base para servir el modelo a través de una API compatible con OpenAI.
 
 ## Benchmarks y rendimiento
 
-La model card del autor solo reporta dos metricas comparativas frente al modelo original:
-
-| Metrica | Este modelo | Modelo original (Qwen4-35B-A3B) |
+| Métrica | Este modelo | Modelo original (Qwen/Qwen4-35B-A3B) |
 |---|---|---|
-| Rechazos (Refusals) | 0/100 | 50/100 |
-| Divergencia KL | 0,0440 | 0 (por definicion) |
+| Rechazos | 0/100 | 50/100 |
+| Divergencia KL | 0,0440 | 0 (por definición) |
 
-La model card del modelo base referencia una imagen con resultados de benchmarks (Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1, AutomationBench-AA y APEX-Agents v1.1) citados de Artificial Analysis, pero los valores numericos no estan incluidos en la informacion proporcionada. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks clasicos en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 112 GB solo para pesos, mas cache KV y activaciones; requiere al menos 2 GPU de 80 GB (A100/H100) o 4 RTX 4090 de 24 GB con tensor parallelism.
-- Cuantizacion a 8 bits: en torno a 56 GB, cabe en una H100 80 GB o en 2 RTX 4090.
-- Cuantizacion a 4 bits: en torno a 28-30 GB, cabe en una RTX 5090 de 32 GB o en 2 RTX 4090; no cabe en una RTX 4090 individual de 24 GB.
-- GPU recomendadas: H100 80 GB, A100 80 GB, H200 para contexto completo; RTX 4090 o RTX 5090 para cuantizacion agresiva y contextos reducidos.
-- Opciones de despliegue: transformers, vLLM, SGLang y TokenSpeed, segun la model card del base. No se menciona soporte explicito de llama.cpp u Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles. La arquitectura incluye MTP y atencion dispersa para reducir coste, pero no se aportan cifras concretas.
+- VRAM estimada en bfloat16: los 55.964.637.040 parámetros requieren aproximadamente 112 GB solo para pesos, más memoria para KV-cache y activaciones; se necesitan múltiples GPU de alta gama.
+- VRAM estimada con cuantización W4A16-G32 AutoRound: aproximadamente 28-30 GB para pesos, más overhead de KV-cache; viable en una GPU de 40-48 GB.
+- GPU recomendadas: H100 (80 GB), A100 (80 GB) o múltiples GPU con tensor parallelism para bfloat16; para la versión cuantizada, A100 40 GB, L40S o RTX 6000 Ada.
+- GPU de consumo: no cabe en GPUs consumer de 24 GB en bfloat16; la versión W4A16 podría no caber completa en una RTX 4090 de 24 GB por el overhead de KV-cache con contexto largo, aunque con contexto reducido es posible.
+- Opciones de despliegue: vLLM (imagen `vllm/vllm-openai:qwen4`, con `--trust-remote-code`, `--enable-prefix-caching`, `--tool-call-parser qwen4`, `--reasoning-parser qwen4`); transformers como librería base. No se mencionan llama.cpp, Ollama ni TGI en la información proporcionada.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-heretic (este) | 55,96B reales / 3B activos | 1.048.576 | apache-2.0 | Variante abliterated; 0/100 rechazos; KL 0,0440 |
-| Qwen4-35B-A3B (original) | 35B + 20B n-gram + 2B MTP / 3B activos | 1.048.576 | apache-2.0 | Modelo base sin modificar; 50/100 rechazos |
-| Qwen4-Max | no disponible | no disponible | no disponible | Modelo insignia ultra-disperso de la serie Qwen4, orientado a agentes de horizonte largo |
-| Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | Version anterior de la arquitectura Qwen4 citada en la model card |
+| Modelo | Parámetros | Contexto | Rechazos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| jakejb53/Qwen4-35B-A3B-heretic | 55,96B totales (A3B) | 1.048.576 | 0/100 | Apache 2.0 | Hugging Face (89 descargas) |
+| Qwen/Qwen4-35B-A3B (base) | 55,96B totales (A3B) | 1.048.576 | 50/100 | Apache 2.0 | Hugging Face (oficial) |
+| jakejb53/Qwen4-35B-heretic-A3B-W4A16-G32-asym-AutoRound | 55,96B totales cuantizado | 1.048.576 | no disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada, por lo que la comparativa se limita a parametros, contexto y licencia.
+No se dispone de datos de benchmarks estándar para comparar el rendimiento en tareas (MMLU, HumanEval, etc.) con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La ablacion elimina rechazos, pero tambien puede degradar el comportamiento seguro del modelo: puede generar contenido que el original rechazaria, con implicaciones legales y de cumplimiento en produccion.
-- La divergencia KL de 0,0440 respecto al original indica un cambio medible en la distribucion de salida; el autor no documenta que capacidades concretas se ven afectadas.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad para esta variante; el proceso de ablacion no corrige este problema.
-- Idiomas soportados no declarados: no hay garantia documentada de calidad multilingue, especialmente fuera de ingles y chino.
-- La model card no especifica tipos de cuantizacion publicados; el repositorio solo contiene safetensors en BF16, lo que limita el despliegue en hardware de consumo sin conversion manual.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que no existe validacion comunitaria amplia del comportamiento del modelo.
-- Aunque la licencia es apache-2.0, el uso comercial de una variante abliterated puede entrar en conflicto con las politicas de aceptacion de proveedores cloud y con normativa sectorial (salud, finanzas, menores).
-- El contexto de 1.048.576 tokens es nativo, pero el coste de cache KV y la calidad en el extremo de la ventana no estan documentados para esta variante.
+- El modelo está diseñado explícitamente para eliminar rechazos, lo que implica riesgo de generar contenido NSFW, ofensivo o potencialmente dañino; requiere supervisión y filtros externos en producción.
+- La ablación ARA puede degradar capacidades del modelo original; el autor reporta una divergencia KL de 0,0440, pero no se han publicado evaluaciones exhaustivas de calidad.
+- Riesgo de alucinación: no se documentan evaluaciones de factualidad ni de calibración en la información disponible.
+- Idiomas soportados no disponibles; el comportamiento multilingüe puede diferir del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero el contenido generado puede incumplir políticas de plataformas o normativa aplicable; el autor marca el modelo como `not-for-all-audiences`.
+- El modelo base Qwen4-35B-A3B y su citación asociada (Qwen3.8-Max) no están verificados en la información proporcionada; conviene contrastar con la documentación oficial de Qwen.
+- El despliegue en bfloat16 exige hardware de gama alta (múltiples GPU de 80 GB); la cuantización W4A16 reduce requisitos pero puede afectar a la calidad.
+- El número de descargas (89) y likes (1) es bajo, por lo que la validación comunitaria es limitada.
+- No se han publicado benchmarks estándar que permitan comparar su rendimiento con alternativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jakejb53/Qwen4-35B-A3B-heretic
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Heretic (herramienta de ablacion): https://heretic-project.org
-- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Qwen Cloud, modelo qwen4-35b-a3b: https://www.qwencloud.com/models/qwen4-35b-a3b
-- Artificial Analysis (fuente de benchmarks citados): https://artificialanalysis.ai/
-- Directorio de reproduccion: `reproduce/README.md` dentro del repositorio de Hugging Face
+- Cuantización AutoRound: https://huggingface.co/jakejb53/Qwen4-35B-heretic-A3B-W4A16-G32-asym-AutoRound
+- Heretic: https://heretic-project.org
+- Blog de Qwen citado en la model card: https://qwen.ai/blog?id=qwen3.8

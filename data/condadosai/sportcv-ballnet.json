@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Nachhaltigkeit von Wasserstoff im H2Global-Mechanismus Eine …",
-      "url": "https://newclimate.org/sites/default/files/2025-03/Report_Nachhaltigkeit%20von%20Wasserstoff%20im%20H2Global-Mechanismus%20%E2%80%93%20Eine%20Bewertung_Mar20.pdf",
-      "snippet": "In dieser Studie wird untersucht, inwieweit die Gestaltung des H2Global-Instruments und der BMWK-Pilotausschreibung die mit der …"
-    },
-    {
-      "title": "Marktkonsultation zur gemeinsamen Deutsch-Australischen Ausschreibung …",
-      "url": "https://www.bundeswirtschaftsministerium.de/Redaktion/DE/Pressemitteilungen/2026/01/20260105-h2global-marktkonsultation-deutschland-australien-gestartet.html",
-      "snippet": "05.01.2026 Pressemitteilung Energiewende Marktkonsultation zur gemeinsamen Deutsch-Australischen Ausschreibung in H2Global …"
-    },
-    {
-      "title": "Auswertung der Marktkonsultation zur zweiten Auktion des ...",
-      "url": "https://www.bundeswirtschaftsministerium.de/Redaktion/DE/Downloads/A/auswertung-marktkonsultation-zur-zweiten-auktion-h2global.pdf?__blob=publicationFile&v=5",
-      "snippet": "Der H2Global-Mechanismus würde das Angebot an verfügbarem grünen Wasserstoff erhöhen und zur Schaffung eines …"
-    },
-    {
-      "title": "Nachhaltigkeit von Wasserstoff im H2Global-Mechanismus",
-      "url": "https://newclimate.org/resources/publications/nachhaltigkeit-von-wasserstoff-im-h2global-mechanismus",
-      "snippet": "Feb 11, 2025 · Dieser Bericht bewertet, inwieweit die Konzeption von H2Global und der BMWK-Pilotausschreibung Nachhaltigkeit …"
-    },
-    {
-      "title": "Pressestatement - dwv-info.de",
-      "url": "https://dwv-info.de/wp-content/uploads/2024/07/20240711-Pressestatement-zu-H2Global-1.pdf",
-      "snippet": "H2Global bietet die Chance, den Grundstein für den Hochlauf der deutschen Wasserstoffindustrie zu legen. Dieser Chance ist die …"
-    }
-  ]
+  "sources": []
 }

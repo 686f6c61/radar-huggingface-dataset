@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "smmahia/fake-news-bert",
+  "slug": "smmahia-fake-news-bert",
+  "author": "smmahia",
+  "url": "https://huggingface.co/smmahia/fake-news-bert",
+  "created_at": "2026-12-11T05:05:32.000Z",
+  "updated_at": "2026-12-11T05:05:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "fake-news",
+    "fakeddit",
+    "multimodal",
+    "clip",
+    "en",
+    "base_model:google-bert/bert-base-uncased",
+    "base_model:finetune:google-bert/bert-base-uncased",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109483778,
+  "parameters_human": "109.5M",
+  "storage_bytes": 437958624,
+  "storage_human": "438 MB",
+  "context_length": null,
+  "base_model": "bert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Chores with Roommates: How to Divide them Up | Zukin Realty",
+      "url": "https://zukinrealtyinc.com/news/roommate-chores-chart/",
+      "snippet": "Jul 28, 2026 · When you have roommates, taking care of your home is everyone’s responsibility. Assigning chores and working …Read more"
+    }
+  ]
+}

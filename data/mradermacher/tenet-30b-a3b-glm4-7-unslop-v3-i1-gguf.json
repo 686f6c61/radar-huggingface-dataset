@@ -64,5 +64,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "tenet-lab · PyPI",
+      "url": "http://go/v1/AYyg52CE66DZaxvX7AE3ouLWiZWK5asqT76yJ47ygwPx8qnkba5YEGxlc1Bhwi7klJYhuaQ5XsD-P3PIYziXd7eoKO6nnEqw86h673A1FW6xKJMCisGTKSnyeNbjrlmveyDzYEIfk8X3xLjbofkFz1l4UBYyWzXX2rfm3eB6IxsG8_Ti9dluua78mQ376sNmAYGprDJszpJt6zQD",
+      "snippet": "…· mr-andrey-isachenko/Tenet-30B-A3B-GLM4.7-Unslop-v3 (zai-org/GLM-4.7-Flash 30B-A3B MoE — 93.95% untouched experts, Slop -16.67 pp 50.0% ->…"
+    }
+  ]
 }

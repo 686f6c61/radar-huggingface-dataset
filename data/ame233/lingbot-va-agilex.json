@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ame233/lingbot-va-agilex · Hugging Face",
-      "url": "https://huggingface.co/Ame233/lingbot-va-agilex",
-      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "Ame233 (Nagasaki Ame) – Models - Hugging Face",
-      "url": "https://huggingface.co/Ame233/models",
-      "snippet": "Ame233's models1 Sort: Recently updated Ame233/lingbot-va-agilex Robotics •Updated about 15 hours ago"
-    }
-  ]
+  "sources": []
 }

@@ -2,110 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Pi-Agent es un ajuste fino del modelo MoE Qwen4-35B-A3B de Alibaba, especializado en tareas de agente de codigo y tool calling. Lo publica James Arslan bajo licencia Apache 2.0 en formato GGUF, con cuantizaciones generadas mediante imatrix de Unsloth y un layout de dos shards que separa los tensores de GPU de la tabla de embeddings por capa (Engram), offloadable a RAM de sistema. El modelo base declara 56.376 millones de parametros totales y una arquitectura MoE con 35B de parametros totales y 3B activos por token, segun la nomenclatura del ID.
+Qwen4-35B-A3B-Pi-Agent es un ajuste fino (finetune) del modelo base Qwen/Qwen4-35B-A3B, una arquitectura MoE (mixture of experts) de la familia Qwen4. El autor del ajuste es James Arslan (usuario jamesarslan), que lo publica en formato GGUF cuantizado con el objetivo de servir como agente de codigo y de tool calling en produccion sobre llama.cpp. El modelo resuelve el problema de desplegar un agente SWE (software engineering) capaz de razonamiento multi-paso y function calling en hardware de consumo, sin necesidad de cargar adaptadores LoRA en tiempo de ejecucion (runtime).
 
-La version v3.0 incorpora un ajuste fino de 310 tensores (atencion, DeltaNet y MLP de expertos compartidos) entrenado con RL on-policy sobre el agente Pi 1.8.0 y una variante de DPO con anclaje KL, empaquetado sin necesidad de cargar un adaptador LoRA en tiempo de ejecucion. El interes practico esta en que ofrece un agente de codigo y function calling en un rango de VRAM de 16 a 64 GB, con vision opcional via proyector multimodal y decodificacion especulativa MTP, lo que lo hace desplegable en estaciones de trabajo consumer de gama alta.
+La version v3.0 introduce una arquitectura de 310 tensores siempre activos (Shared-Expert MLP + Gated-DeltaNet + Full-Attention) y un entrenamiento de RL on-policy con el harness Pi 1.8.0 mediante DPOP (Direct Preference Optimization con anclaje KL). Se distribuye en seis niveles de cuantizacion GGUF de dos shards, con la tabla Engram `per_layer_token_embd.weight` offloadable a RAM de CPU, lo que permite ejecutar el modelo en GPUs de 16 a 64 GB de VRAM.
 
-La relevancia ahora mismo es doble: por un lado, valida el patron de publicar ajustes de agente sobre modelos MoE con cuantizaciones certificadas y evidencia de verificacion adjunta; por otro, la separacion shard 1 (GPU) / shard 2 (Engram en CPU) permite ejecutar un modelo de 35B activos 3B en GPUs de 24 GB sin degradar los tensores criticos, que se mantienen en Q8_0.
+El modelo declara 56.376.690.560 parametros totales segun safetensors, con 35B de parametros nominales y 3B activos por token (MoE). El contexto nativo es de 131.072 tokens y la licencia es Apache 2.0. Su relevancia actual radica en que combina capacidades de agente de codigo con un formato de despliegue listo para llama.cpp, incluyendo decodificacion especulativa MTP y soporte multimodal opcional via proyector de vision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrida con atencion completa, Gated-DeltaNet y Shared-Expert MLP; 911 tensores en GPU + tabla Engram por capa |
-| Parametros totales | 56.376.690.560 (~56,4B, segun safetensors del modelo base) |
-| Parametros activos | ~3B (segun nomenclatura A3B del modelo base) |
-| Longitud de contexto | 131.072 tokens (configuracion de referencia en llama-server con `-c 131072`) |
-| Tipos de cuantizacion | UD-IQ3_XXS, UD-IQ4_XS, UD-Q4_K_XL, UD-Q5_K_XL, Q6_K, Q8_0; proyector multimodal BF16 |
-| Idiomas soportados | Ingles (declarado en la model card) |
+| Arquitectura | MoE transformer hibrida: Shared-Expert MLP siempre activa + Gated-DeltaNet + Full-Attention |
+| Parametros totales | 56.376.690.560 (35B nominales, 3B activos por token) |
+| Parametros activos | 3B (aproximado, segun nomenclatura A3B) |
+| Longitud de contexto | 131.072 tokens (`-c 131072` en el quickstart) |
+| Tipos de cuantizacion | UD-IQ3_XXS, UD-IQ4_XS, UD-Q4_K_XL, UD-Q5_K_XL, Q6_K, Q8_0 (todas en formato de dos shards) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (2 shards + `mmproj-BF16.gguf`); LoRA PEFT separada en F16 GGUF |
+| Formato de pesos | GGUF (dos shards por cuantizacion) + `mmproj-BF16.gguf` para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE con atencion completa combinada con capas Gated-DeltaNet (atencion lineal con estado recurrente) y un MLP de expertos compartidos siempre activo. El ajuste Pi-Agent modifica 310 tensores: atencion, DeltaNet y shared-expert MLP, manteniendo intacta la tabla `per_layer_token_embd.weight` de 20,5B parametros, lo que permite offloadearla a CPU sin perdida de calidad en el resto de la red. El entrenamiento combina RL on-policy sobre el agente Pi 1.8.0 con DPOP y anclaje KL, orientado a trayectorias multi-paso de edicion de codigo y uso de herramientas.
+El modelo parte de Qwen4-35B-A3B, una arquitectura MoE que combina atencion completa con Gated-DeltaNet (un mecanismo de estado recurrente lineal) y una MLP de expertos compartidos siempre activa de 310 tensores. El ajuste fino v3.0 se realizo sobre esta base con PEFT sobre 310 tensores (atencion, DeltaNet y expertos compartidos), manteniendo intacta la tabla Engram `per_layer_token_embd.weight` de 20.5B parametros. El entrenamiento incluye RL on-policy con el harness Pi 1.8.0 mediante DPOP con anclaje KL, orientado a tareas de agente de codigo y tool calling.
 
-La publicacion incluye un LoRA PEFT de 108,42 MB fusionado en F16 GGUF, y el autor reporta que la fusion BF16 altera el 78,92% de los elementos en los 310 tensores, con una relacion senal-ruido KL de 10,76 entre Q8_0 e IQ4_XS en 8.192 posiciones de BFCL Tools. La decodificacion especulativa usa un draft head MTP actualizado el 7 de diciembre, con `--spec-draft-n-max 2`, y el tokenizer (248.320 tokens de vocabulario, 247.587 merges BPE) se mantiene byte a byte identico al del modelo base, con plantilla de chat Jinja incluida.
+La innovacion tecnica principal es el empaquetado en el layout Engram de dos shards de Unsloth: el primer shard contiene los 911 tensores de GPU (con los 310 tensores ajustados protegidos a Q8_0 sin perdida) y el segundo contiene solo la tabla Engram, que puede offloadearse a RAM de CPU con `-ot per_layer_token_embd=CPU` o combinarse via `llama.cpp --ple`. Ademas, incorpora una cabeza draft MTP (multi-token prediction) para decodificacion especulativa, con hasta `draft-n-max 3`, y un proyector de vision BF16 opcional. El autor declara que el merge en BF16 modifico el 78.92% de los elementos de peso en 310 tensores, y que la relacion senal-ruido KL entre Q8_0 e IQ4_XS en BFCL Tools a 8.192 posiciones es de 10.76.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo thinking configurable (`enable_thinking`).
-- Tool calling y function calling nativos, con soporte de esquemas JSON via plantilla Jinja.
-- Agentes de codigo (SWE-agent): edicion multi-archivo, parcheo de repositorios y ejecucion de comandos en bucle.
-- Capacidades multimodales de vision mediante el proyector `mmproj-BF16.gguf` (0,90 GB).
-- Decodificacion especulativa MTP para acelerar la generacion en llama.cpp.
-- Soporte de contexto largo (hasta 131.072 tokens) para repositorios y documentos extensos.
-- Compatibilidad con endpoints tipo OpenAI a traves de `llama-server`.
-- Multilingue limitado: la model card solo declara ingles.
+- Generacion de texto conversacional en ingles con contexto de hasta 131.072 tokens.
+- Razonamiento multi-paso y modo de pensamiento (thinking mode) segun el harness Pi 1.8.0.
+- Tool calling y function calling, certificado sobre las 7 splits de BFCL v3.
+- Agente de codigo SWE: resolucion de tareas multi-archivo en repositorios reales.
+- Generacion de codigo y matematicas (HumanEval+ evaluado).
+- Capacidades multimodales opcionales mediante el proyector `mmproj-BF16.gguf` (vision).
+- Decodificacion especulativa MTP para acelerar la inferencia.
+- Soporte de instrucciones estrictas (IFEval) y guardrails.
+- Compatible con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Agente de codigo en produccion: integrado en pipelines de CI/CD mediante `llama-server` con tool calling, puede leer errores de compilacion, proponer parches multi-archivo y ejecutar tests en bucle, aprovechando el contexto de 131K para mantener el estado del repositorio.
-- Asistente de refactorizacion en IDE: con el tier UD-IQ4_XS en una RTX 4090 (24 GB), el modelo cabe con la tabla Engram en RAM y permite autocompletado y reescritura de funciones con latencia interactiva.
-- Automatizacion de tareas de terminal: el ajuste sobre Pi 1.8.0 esta entrenado para emitir comandos shell y encadenar llamadas a herramientas, util para bots de operaciones que resuelven incidencias de infraestructura.
-- Atencion al cliente tecnica: con function calling para consultar APIs internas y contexto largo para historiales de ticket, el modelo puede gestionar conversaciones multi-turno con acceso a herramientas.
-- Analisis de documentacion con vision: usando `--mmproj` puede procesar capturas de pantalla de errores o diagramas de arquitectura junto a texto, util en soporte de desarrollo.
-- Evaluacion de agentes en investigacion: el layout con evidencia de verificacion adjunta y benchmarks de BFCL/IFEval permite reproducir experimentos de tool calling en hardware de 24 a 32 GB.
-- Despliegue en estacion de trabajo unica: el tier UD-IQ3_XXS (~27 GB totales) corre en GPUs de 16-20 GB con 24 GB de RAM, habilitando agentes de codigo locales sin dependencia de la nube.
+- Agente de codigo en produccion: el modelo resuelve tareas SWE multi-archivo con un pass rate declarado del 100% en los 8 repositorios mas dificiles del harness Pi 1.8.0, lo que lo hace adecuado para pipelines de CI/CD que requieran parcheo automatico de repositorios.
+- Automatizacion de tool calling: con un 88,63% de accuracy en las 7 splits de BFCL v3, puede integrarse como capa de orquestacion de funciones en asistentes que invocan APIs externas.
+- Atencion al cliente multi-turno: sus 131.072 tokens de contexto permiten mantener historiales largos y documentos de referencia en la misma ventana sin truncamiento.
+- Generacion de codigo asistida: con 88,41% de pass@1 en HumanEval+ en cuantizacion UD-IQ4_XS, es viable para autocompletado y generacion de funciones en entornos de desarrollo.
+- Agente de investigacion con vision: el proyector `mmproj-BF16.gguf` permite procesar capturas de pantalla o diagramas junto a texto para tareas de analisis de documentos tecnicos.
+- Despliegue en estaciones de trabajo de 24 GB: la cuantizacion UD-IQ4_XS (31,93 GB totales, con shard 2 offloadable a RAM) permite servir el modelo en una RTX 3090 o RTX 4090 con 24 GB de RAM de sistema.
+- Servicio de inferencia de baja latencia: con MTP y `-fa on` en una RTX 5090 de 32 GB, el autor declara aproximadamente 271 tok/s en la cuantizacion UD-Q4_K_XL.
+- Evaluacion de instrucciones estrictas: con 78,74% en IFEval-541 prompt-strict, sirve para validar cumplimiento de formatos en pipelines de generacion estructurada.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados de forma independiente), sobre la cuantizacion de referencia UD-IQ4_XS en modo standalone:
 
 | Benchmark | Metrica | Resultado |
 |---|---|---|
-| BFCL v3, 7 splits (1.820 tareas, UD-IQ4_XS standalone) | accuracy | 88,63 |
+| BFCL v3, 7 splits (1.820 tareas) | accuracy | 88,63 |
 | BFCL v3 + IFEval-541 combinado (2.361 tareas) | accuracy | 86,36 |
 | IFEval-541 prompt-strict (541 tareas) | accuracy | 78,74 |
 | HumanEval+ (164 tareas) | pass@1 | 88,41 |
-| Total 3.123 tareas publicas (UD-IQ4_XS) | accuracy | 84,12 |
-| Desplazamiento de pesos en fusion BF16 (310 tensores) | % elementos cambiados | 78,92 |
-| Relacion senal-ruido KL en BFCL Tools (Q8_0 vs IQ4_XS, 8.192 posiciones) | ratio | 10,76 |
-| Pi 1.8.0 SWE multi-archivo (8 repos mas dificiles, thinking medio) | pass rate | 100,00 |
-
-El autor reporta ademas un throughput de aproximadamente 271 tok/s en una RTX 5090 con el tier UD-Q4_K_XL y decodificacion especulativa MTP.
+| Total 3.123 tareas publicas | accuracy | 84,12 |
+| Desplazamiento de pesos en merge BF16 (310 tensores) | % elementos cambiados | 78,92 |
+| Relacion senal-ruido KL BFCL Tools a 8.192 posiciones (Q8_0 vs IQ4_XS) | ratio | 10,76 |
+| Pi 1.8.0 SWE multi-archivo (8 repos mas dificiles, thinking med) | pass rate | 100,00 |
 
 ## Requisitos de hardware
 
-- VRAM estimada por tier (shard 1 en GPU, shard 2 en RAM de sistema):
-  - UD-IQ3_XXS: ~15,6 GB VRAM + 11,52 GB RAM (16-20 GB VRAM + 24 GB RAM).
-  - UD-IQ4_XS: 20,41 GB VRAM + 11,52 GB RAM (RTX 3090/4090 de 24 GB + 24 GB RAM).
-  - UD-Q4_K_XL (recomendado): ~24,2 GB VRAM + 11,52 GB RAM (RTX 5090 de 32 GB, ~271 tok/s con MTP).
+- VRAM estimada por cuantizacion (shard 1 en GPU, shard 2 en RAM de CPU):
+  - UD-IQ3_XXS: ~15,6 GB VRAM + 24 GB RAM (16-20 GB VRAM recomendados).
+  - UD-IQ4_XS: 20,41 GB VRAM + 24 GB RAM (RTX 3090/4090 de 24 GB).
+  - UD-Q4_K_XL: ~24,2 GB VRAM + 24 GB RAM (RTX 5090 de 32 GB, ~271 tok/s con MTP).
   - UD-Q5_K_XL: ~26,9 GB VRAM + 15,36 GB RAM (32-48 GB VRAM o memoria unificada).
-  - Q6_K: ~29,7 GB VRAM + 21,76 GB RAM (48 GB VRAM o 64 GB unificada).
-  - Q8_0: 38,23 GB VRAM + 21,76 GB RAM (64-96 GB unificada o doble GPU).
-- GPU recomendadas: RTX 3090/4090 para IQ4_XS, RTX 5090 para Q4_K_XL, A100/H100 para Q6_K y Q8_0.
-- Cabe en GPU consumer: si, desde 16 GB con IQ3_XXS y desde 24 GB con IQ4_XS.
-- Opciones de despliegue: llama.cpp (b13043 o superior), `llama-server` con `--jinja`, `-fa on`, `-ctk q8_0 -ctv q8_0` y `-ot per_layer_token_embd=CPU`; compatible con endpoints tipo OpenAI.
-- Latencia y throughput: ~271 tok/s en RTX 5090 con UD-Q4_K_XL y MTP; el resto de tiers no reporta cifras.
+  - Q6_K: ~29,7 GB VRAM + 21,76 GB RAM (48 GB VRAM o 64 GB memoria unificada).
+  - Q8_0: 38,23 GB VRAM + 21,76 GB RAM (64-96 GB memoria unificada o doble GPU).
+- GPU recomendadas: RTX 3090/4090 (24 GB) para UD-IQ4_XS; RTX 5090 (32 GB) para UD-Q4_K_XL; A100/H100 o configuraciones multi-GPU para Q8_0.
+- Cabe en GPU de consumo: si, desde una RTX 3090/4090 (24 GB) con UD-IQ4_XS, o incluso en 16-20 GB con UD-IQ3_XXS.
+- Opciones de despliegue: llama.cpp b13043+ (`llama-server`) con `--jinja -ngl 99 -fa on -ctk q8_0 -ctv q8_0`; soporte de `--ple` para mezclar shards; decodificacion especulativa MTP con `--spec-type draft-mtp` o `-md mtp-Qwen4-35B-A3B-Q8_0.gguf`.
+- Latencia y throughput: el autor declara ~271 tok/s en RTX 5090 con UD-Q4_K_XL y MTP; no se proporcionan datos de latencia para otras configuraciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Pi-Agent (este) | ~56,4B totales / ~3B activos | 131.072 | Agente de codigo y tool calling | Apache 2.0 | GGUF (2 shards) |
-| Qwen4-35B-A3B (base) | ~56,4B totales / ~3B activos | no disponible | Modelo generalista MoE | Apache 2.0 | safetensors, GGUF |
-| Qwen4-35B-A3B-GGUF (Unsloth) | ~56,4B totales / ~3B activos | no disponible | Cuantizaciones del base | Apache 2.0 | GGUF |
-| Otros agentes de codigo de ~30-70B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-Pi-Agent (este) | 56,4B totales / 3B activos | 131.072 | Apache 2.0 | GGUF 2 shards | Finetune agente de codigo con DPOP y MTP |
+| Qwen/Qwen4-35B-A3B (base) | 35B nominales / 3B activos | no disponible | Apache 2.0 | safetensors | Modelo base sin ajuste de agente |
+| Qwen4-35B-A3B-Pi-Agent-LoRA (v4.0) | 35B / 3B activos | no disponible | Apache 2.0 | LoRA PEFT | Version LoRA del mismo autor, HumanEval+ 89,02% |
+| Qwen4-35B-A3B-FreeHand-LoRA | 35B / 3B activos | no disponible | Apache 2.0 | LoRA PEFT | Harness FreeHand, 2,16x mas rapido segun el autor |
 
-No se dispone de datos de benchmarks comparativos independientes frente a otros agentes de codigo de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparacion de rendimiento no puede establecerse numericamente.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente; el campo `verified` es `false` en todos los resultados.
-- La model card solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- El ajuste modifica 310 tensores y el autor reporta un desplazamiento del 78,92% de elementos en la fusion BF16, lo que puede introducir regresiones en capacidades generales no evaluadas.
-- La tabla Engram de 20,5B parametros debe residir en RAM de sistema; sin suficiente RAM el modelo no arranca o degrada.
-- Requiere llama.cpp b13043 o superior y el draft head MTP del 7 de diciembre; versiones anteriores pueden no cargar los shards correctamente.
-- Riesgo de alucinacion en tool calling: los esquemas de funciones deben validarse en el servidor antes de ejecutar acciones reales.
-- El repo pesa 931,3 GB por incluir todas las cuantizaciones; conviene descargar solo el tier necesario.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el ajuste ni sobre el modelo base.
-- No se han publicado evaluaciones de sesgo, seguridad o robustez adversarial en la informacion disponible.
+- Los benchmarks son declarados por el autor y estan marcados como `verified: false`; no han sido verificados de forma independiente.
+- El modelo solo declara soporte de ingles (`en`); el rendimiento en castellano u otros idiomas no esta documentado.
+- El autor declara que el merge en BF16 modifico el 78,92% de los elementos de peso en 310 tensores, lo que implica una divergencia significativa respecto al modelo base que debe considerarse al reproducir resultados.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones especificas de factualidad.
+- El modelo esta disenado para tool calling y agentes; el uso fuera de ese dominio (por ejemplo, chat general) no esta evaluado.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B debe cumplir su propia licencia.
+- Requiere llama.cpp b13043 o superior y flags especificos (`-fa on`, `-ctk q8_0`, `-ctv q8_0`); configuraciones distintas pueden degradar el rendimiento.
+- El shard 2 (tabla Engram) debe offloadearse a RAM de CPU o gestionarse via `--ple`; una configuracion incorrecta puede agotar la VRAM.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad o guardrails mas alla del conjunto declarado de 762 tareas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-GGUF
-- LoRA PEFT: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA
-- Write-up tecnico del autor: https://jamesarslan.com/qwen4-pi-agent
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizaciones Unsloth del base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- LoRA v4.0 del mismo autor: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA
+- LoRA FreeHand: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-FreeHand-LoRA
+- Write-up tecnico del autor: https://jamesarslan.com/qwen4-pi-agent

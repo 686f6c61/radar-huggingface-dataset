@@ -5,7 +5,7 @@
   "author": "carteeeltheboss",
   "url": "https://huggingface.co/carteeeltheboss/vericlaim-damage-segmentation",
   "created_at": "2026-12-10T23:22:23.000Z",
-  "updated_at": "2026-12-10T23:30:10.000Z",
+  "updated_at": "2026-12-11T06:44:07.000Z",
   "license": "agpl-3.0",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",
@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "carteeeltheboss/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge",
+  "renamed_at": "2026-12-11T07:30:32.770Z",
   "benchmarks": [],
   "sources": []
 }

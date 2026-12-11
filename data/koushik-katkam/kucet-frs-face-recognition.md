@@ -2,101 +2,92 @@
 
 ## Resumen
 
-KUCET FRS V7.1 es un modelo de reconocimiento facial desarrollado por Koushik-Katkam en el Kakatiya University College of Engineering & Technology (KUCET) de Warangal (India), orientado a extraccion de caracteristicas biometricas para control de asistencia. El modelo implementa aprendizaje metrico facial profundo sobre la hiperesfera S^127, es decir, proyecta cada rostro a un vector unitario de 128 dimensiones donde la distancia coseno refleja similitud de identidad. Se distribuye en formato ONNX con licencia MIT y un unico idioma declarado (ingles).
+KUCET K2 FRS es una suite de modelos ONNX para reconocimiento facial y deteccion de ataques de presentacion (PAD), desarrollada por el Kakatiya University College of Engineering & Technology (KUCET) de Warangal, India. No es un modelo generativo ni un LLM: es un conjunto de extractores de caracteristicas especializados en biometria facial, orientado a sistemas de control de asistencia y verificacion de identidad en entornos de produccion.
 
-La arquitectura combina un extractor convolucional de caracteristicas de alto rendimiento con una funcion de perdida ArcFace (Additive Angular Margin Loss) configurada con escala s=30.0 y margen angular m=0.35. La entrada es una imagen RGB de 112x112 normalizada al rango [-1.0, 1.0] y la salida es un embedding de 128 dimensiones con norma L2 unitaria. El entrenamiento se realizo durante 5000 pasos sobre dos GPUs Tesla T4 en Kaggle.
+La suite agrupa cuatro artefactos con roles diferenciados: SFace como reconocedor base, EdgeFace-Base como reconocedor de alta precision para dispositivos edge, GhostFaceNet como extractor de bajas FLOPs mediante cuellos de botella Ghost, y MiniFASNetV2 como detector de ataques de presentacion (deteccion de caras falsas o suplantaciones). Todos los reconocedores se entrenaron con perdida ArcFace (s=32.0, m=0.35) sobre alineamiento canonico de 5 puntos, y producen embeddings normalizados en la hiperesfera unidad (S^127 o S^511).
 
-El modelo resulta relevante para despliegues de biometria ligera y embebida: el formato ONNX, el tamano reducido del repositorio y la dimensionalidad compacta del embedding (128-D) permiten integrarlo en sistemas de control de acceso o asistencia sin infraestructura GPU dedicada. La model card declara conformidad con la DPDP Act 2023 de India en materia de retencion biometrica.
+Su relevancia actual radica en el diseno para despliegue dual: GPUs Tesla T4 para servidor (FastAPI) y movil edge (Flutter), con artefactos ONNX autocontenidos sin ficheros sidecar. La model card declara conformidad estricta con la ley india de proteccion de datos personales (DPDP Act 2023), procesando imagenes en RAM de forma efimera y almacenando unicamente los vectores matematicos resultantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Extractor convolucional de caracteristicas + ArcFace (aprendizaje metrico en S^127) |
+| Arquitectura | CNN con perdida ArcFace (SFace, EdgeFace-Base, GhostFaceNet); clasificador de 2 clases con focal cross-entropy (MiniFASNetV2) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 112x112 RGB) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | en |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (artefactos ONNX; se desconoce si se publican variantes INT8/FP16) |
+| Idiomas soportados | en (etiqueta de idioma del repositorio; el modelo procesa imagenes, no texto) |
 | Licencia | MIT |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (ficheros unicos con parametros embebidos, sin sidecars `.onnx.data`) |
+
+Especificaciones por submodelo:
+
+| Submodelo | Rol | Entrada | Salida | Metrica / perdida | Umbral calibrado (tau) |
+|---|---|---|---|---|---|
+| SFace | Reconocedor base / fine-tuned | 112x112 RGB | 128-D en S^127 | ArcFace (s=32.0, m=0.35) | 0.482 |
+| EdgeFace-Base | Reconocedor edge de alta precision | 112x112 RGB | 512-D en S^511 | ArcFace (s=32.0, m=0.35) | 0.464 |
+| GhostFaceNet | Extractor de bajas FLOPs (Ghost bottleneck) | 112x112 RGB | 128-D en S^127 | ArcFace (s=32.0, m=0.35) | 0.433 |
+| MiniFASNetV2 | Deteccion de ataques de presentacion (PAD) | 80x80 BGR | Logits de 2 clases | Focal cross-entropy | 0.500 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red neuronal convolucional que actua como extractor de caracteristicas faciales y se entrena con una cabeza de clasificacion supervisada mediante ArcFace. La perdida ArcFace aplica un margen angular aditivo (m=0.35) sobre el angulo entre el embedding y el centroide de clase, con un factor de escala s=30.0. El resultado es un espacio de embedding de 128 dimensiones sobre la hiperesfera unidad, donde rostros de la misma identidad quedan agrupados y rostros distintos separados por un margen angular. La resolucion de entrada es 112x112 RGB, un estandar habitual en pipelines de reconocimiento facial (compatible con el preprocesado tipico de modelos tipo ArcFace).
+La suite combina tres arquitecturas de reconocimiento facial con perdida ArcFace, que entrena el clasificador sobre una variedad angular con margen aditivo (m=0.35) y escala (s=32.0), forzando separacion angular entre identidades en el espacio de embeddings. SFace y GhostFaceNet generan embeddings de 128 dimensiones; EdgeFace-Base genera 512 dimensiones. GhostFaceNet emplea cuellos de botella Ghost para reducir el coste computacional (FLOPs) manteniendo capacidad de representacion, lo que lo hace adecuado para inferencia en movil. MiniFASNetV2 es un clasificador binario independiente que opera sobre recortes de 80x80 en BGR y detecta ataques de presentacion (fotos impresas, pantallas, mascaras).
 
-El entrenamiento se ejecuto durante 5000 pasos sobre dos GPUs Tesla T4 en Kaggle. La model card no detalla el volumen ni la composicion del dataset de entrenamiento, ni si se aplicaron tecnicas de aumento de datos, destilacion o refinamiento posterior. La verificacion reportada incluye una similitud media entre muestras genuinas de 1.0000, una similitud media entre impostores de 0.0560 y un margen de separacion (Delta s) de 0.9440, con un umbral calibrado (tau) de 0.363. Estos valores deben interpretarse con cautela: una similitud genuina de 1.0000 sugiere una evaluacion sobre un conjunto muy limitado o potencialmente solapado con el entrenamiento, y no se documenta el tamano del conjunto de validacion.
+El entrenamiento se realizo con alineamiento canonico de 5 puntos segun el esquema ArcFace, lo que garantiza paridad geometrica entre los distintos reconocedores. La model card declara invariantes de verificacion: todos los embeddings de reconocimiento satisfacen norma L2 unitaria con desviacion maxima inferior a 1e-4, y todos los artefactos ONNX son de fichero unico. No se especifican en la informacion disponible el numero de tokens ni la composicion del dataset de entrenamiento (para modelos de vision, el equivalente seria el numero de identidades e imagenes), ni si hubo etapas de refinamiento adicionales.
 
 ## Capacidades
 
-- Extraccion de embeddings faciales de 128 dimensiones con norma L2 unitaria a partir de imagenes RGB de 112x112.
-- Verificacion de identidad 1:1 mediante comparacion de similitud coseno entre embeddings, con umbral calibrado de 0.363.
-- Identificacion 1:N mediante busqueda de vecino mas cercano en el espacio de embeddings.
-- Aprendizaje metrico con separacion angular controlada (margen de 0.9440 reportado entre genuinos e impostores).
-- Inferencia via ONNX Runtime, compatible con despliegue en CPU y GPU sin dependencias de frameworks de deep learning pesados.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
-- No dispone de capacidades multimodales mas alla del procesamiento de imagen facial.
-- Sin soporte multilingue: el modelo no procesa lenguaje, solo imagenes.
+- Extraccion de embeddings faciales para verificacion 1:1 e identificacion 1:N.
+- Tres reconocedores con distinto compromiso precision/coste: SFace (base), EdgeFace-Base (alta precision, 512-D) y GhostFaceNet (bajas FLOPs).
+- Deteccion de ataques de presentacion mediante MiniFASNetV2, con umbral calibrado de 0.500 sobre logits.
+- Embeddings normalizados en la hiperesfera unidad, aptos para similitud coseno directa.
+- Artefactos ONNX autocontenidos, desplegables sin dependencias de ficheros externos.
+- Orientado a biometria de asistencia y control de acceso (biometric-attendance).
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es un modelo de vision para feature extraction.
 
 ## Casos de uso
 
-- Control de asistencia biometrica: el modelo genera un embedding por alumno o empleado y compara contra una base de vectores registrados; el umbral tau=0.363 permite decidir si la coincidencia es valida. Adecuado por su baja dimensionalidad y formato ONNX.
-- Verificacion de identidad en acceso a instalaciones: integrado en un lector de tarjeta o terminal con camara, el modelo compara en tiempo real el rostro capturado con el embedding almacenado en la credencial.
-- Autenticacion en aplicaciones de escritorio o moviles: el ONNX puede ejecutarse en CPU sin GPU, lo que permite validacion local sin enviar imagenes a un servidor.
-- Deduplicacion de registros biometricos: al proyectar rostros a un espacio metrico, se pueden detectar registros duplicados de la misma persona comparando similitudes por encima del umbral.
-- Kiosco de registro de personal: captura de imagen, extraccion de embedding y almacenamiento del vector en lugar de la fotografia, alineado con la politica de retencion de la DPDP Act 2023 declarada por el autor.
-- Pipeline de investigacion en biometria: servir como baseline ligero para experimentos de verificacion facial o para comparar estrategias de umbralizacion y calibracion en entornos academicos.
-- Integracion en sistemas de videovigilancia con post-procesado: extraccion por lotes de embeddings de fotogramas y comparacion contra una galeria de referencia, siempre que se cumplan los requisitos legales de consentimiento.
+- Control de asistencia biometrico en entornos universitarios: el flujo captura la cara, ejecuta MiniFASNetV2 para descartar suplantaciones y extrae el embedding con SFace o EdgeFace-Base para comparar contra el registro autoritativo; los umbrales calibrados (0.482 y 0.464) permiten fijar la politica de aceptacion.
+- Verificacion de identidad en acceso a recintos: EdgeFace-Base con embeddings de 512 dimensiones ofrece mayor separabilidad para decisiones 1:1 en puertas o tornos, con umbral de 0.464.
+- Despliegue en movil (Flutter): GhostFaceNet, con cuellos de botella Ghost y embeddings de 128 dimensiones, reduce FLOPs y permite inferencia en dispositivo sin enviar imagenes al servidor.
+- Servicio de reconocimiento en servidor con FastAPI sobre GPUs Tesla T4: la suite esta disenada explicitamente para el entorno `GPU T4 x 2`, lo que permite atender lotes de verificacion con los artefactos ONNX.
+- Deteccion de fraude en sistemas de fichaje: MiniFASNetV2 se intercala antes del reconocedor para bloquear fotos impresas o pantallas, con umbral de logits de 0.500.
+- Cumplimiento normativo en tratamiento biometrico: el diseno procesa la imagen en RAM de forma efimera y persiste solo los vectores en S^127/S^511, lo que facilita cumplir con minimizacion de datos bajo la DPDP Act 2023.
+- Deduplicacion de registros biometricos: comparacion de embeddings 1:N contra el ledger de vectores para detectar identidades duplicadas en el alta de usuarios.
 
 ## Benchmarks y rendimiento
 
-La model card no reporta resultados sobre benchmarks estandar de reconocimiento facial (LFW, CFP-FP, AgeDB, IJB-C, etc.). Los unicos datos de rendimiento publicados son las metricas de verificacion internas del autor:
-
-| Metrica | Valor reportado |
-|---|---|
-| Similitud media entre genuinos | 1.0000 |
-| Similitud media entre impostores | 0.0560 |
-| Margen de separacion (Delta s) | 0.9440 |
-| Umbral calibrado (tau) | 0.363 |
-
-No se especifica el tamano ni la composicion del conjunto de evaluacion, por lo que estos valores no son directamente comparables con resultados publicados en benchmarks academicos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el modelo es un extractor convolucional con salida de 128 dimensiones y entrada de 112x112, por lo que cabe holgadamente en cualquier GPU consumer. No se dispone del numero exacto de parametros.
-- GPU recomendadas: cualquier GPU con soporte ONNX Runtime (CUDA o TensorRT), incluidas Tesla T4, RTX 3060, RTX 4090, A100 o H100; el modelo no requiere GPU de gama alta.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en GPUs integradas.
-- Despliegue en CPU: viable mediante ONNX Runtime, lo que permite ejecucion en dispositivos edge, Raspberry Pi o servidores sin GPU.
-- Opciones de despliegue: ONNX Runtime (CPU/CUDA/TensorRT), OpenVINO, integracion en servicios Python via `onnxruntime` u `onnxruntime-gpu`. No se distribuyen pesos en formato GGUF ni safetensors, por lo que llama.cpp u Ollama no aplican.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; por el rol de los modelos (reconocedores faciales y PAD sobre entradas de 112x112 y 80x80), el consumo esperado es bajo, pero no se aportan cifras.
+- GPU recomendadas: el autor declara como entorno objetivo dual Tesla T4 (`GPU T4 x 2`) para servidor.
+- GPU de consumo: no se confirma compatibilidad con GPUs consumer en la informacion disponible.
+- Despliegue: artefactos ONNX, lo que permite ejecucion con ONNX Runtime en servidor (FastAPI) y en movil via Flutter; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension del embedding | Entrada | Licencia | Formato | Contexto/uso |
-|---|---|---|---|---|---|---|
-| KUCET FRS V7.1 | no disponible | 128-D | 112x112 RGB | MIT | ONNX | Reconocimiento facial biometrico |
-| ArcFace (InsightFace, referencia) | ~24M-65M segun backbone (no confirmado para este modelo) | 512-D | 112x112 RGB | MIT (InsightFace) | ONNX/PyTorch | Reconocimiento facial general |
-| FaceNet | ~23M (Inception-ResNet-v1, referencia) | 128-D / 512-D | 160x160 RGB | Apache 2.0 (implementaciones) | TensorFlow/ONNX | Verificacion facial |
-| Dlib face recognition | ~7M (ResNet-34, referencia) | 128-D | 150x150 RGB | Boost | C++/Python | Reconocimiento facial ligero |
+| Modelo | Tipo | Embedding | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| KUCET K2 FRS (SFace / EdgeFace-Base / GhostFaceNet) | Suite de reconocimiento facial + PAD en ONNX | 128-D y 512-D | MIT | Hugging Face (repo de 0.3 GB) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
-Nota: los datos de parametros y dimensiones de los modelos comparativos son valores de referencia de la literatura y no se han verificado contra las versiones concretas disponibles en el momento de redactar esta ficha. No se dispone de comparaciones de rendimiento directas entre KUCET FRS V7.1 y estos modelos.
+No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones de modelos alternativos que permitan una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- No se documenta el dataset de entrenamiento: se desconoce la demografia, el tamano y la diversidad, lo que impide evaluar sesgos por edad, genero, etnia o condiciones de iluminacion.
-- La similitud media entre genuinos de 1.0000 es sospechosamente alta y sugiere una evaluacion sobre un conjunto muy pequeno o con solapamiento respecto al entrenamiento; no debe tomarse como evidencia de rendimiento en produccion.
-- El umbral tau=0.363 esta calibrado sobre un conjunto no documentado; en produccion deberia recalibrarse con datos propios del dominio de despliegue.
-- El modelo solo declara soporte de ingles, aunque al ser un modelo de vision el idioma es practicamente irrelevante; la limitacion real es la ausencia de documentacion sobre condiciones de captura.
-- Riesgo de falsos positivos en identificacion 1:N con galerias grandes: la dimensionalidad de 128-D es mas compacta que los 512-D habituales en ArcFace, lo que puede reducir la discriminacion en poblaciones amplias.
-- Restricciones legales: el reconocimiento facial biometrico esta sujeto al RGPD en la UE y a la DPDP Act 2023 en India; se requiere base legal, consentimiento explicito y evaluacion de impacto. La licencia MIT cubre el codigo y los pesos, pero no exime del cumplimiento normativo.
-- No se especifican medidas de proteccion contra ataques de presentacion (foto impresa, pantalla, mascara); el modelo no incorpora deteccion de vivacidad.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de validacion independiente por parte de la comunidad.
-- La fecha de creacion indicada (2026-11-10) es futura respecto a la redaccion habitual de fichas; conviene verificar la vigencia del repositorio antes de usarlo.
+- No se han publicado benchmarks ni metricas de precision (por ejemplo, accuracy en LFW o similares); no es posible validar el rendimiento real antes de desplegar.
+- El repositorio registra 0 descargas y 0 likes, y fue creado y actualizado en noviembre de 2026; se trata de un artefacto reciente y sin validacion comunitaria.
+- Los umbrales calibrados (0.482, 0.464, 0.433, 0.500) son especificos de este entrenamiento; reutilizarlos con otros modelos o dominios de captura invalidaria la calibracion.
+- El modelo esta etiquetado solo para ingles, aunque al operar sobre imagenes el sesgo linguistico no aplica; no se documenta el sesgo demografico del dataset de entrenamiento (edad, etnia, genero), un riesgo conocido en biometria facial.
+- Riesgo de falsos positivos y negativos en la verificacion 1:N que crece con el tamano de la galeria; no se aportan curvas FAR/FRR.
+- La conformidad con la DPDP Act 2023 es una declaracion del autor en la model card; no se aporta auditoria independiente.
+- Licencia MIT: permite uso comercial, pero el tratamiento biometrico esta sujeto a normativa de proteccion de datos (RGPD en la UE, DPDP en India) que exige base legal, consentimiento y evaluacion de impacto, independientemente de la licencia del modelo.
+- No se documentan variantes cuantizadas ni requisitos minimos de hardware para movil.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Koushik-Katkam/kucet-frs-face-recognition
-- Paper de referencia ArcFace (Additive Angular Margin Loss): https://arxiv.org/abs/1801.07698
-- InsightFace (implementacion de referencia): https://github.com/deepinsight/insightface
-- ONNX Runtime: https://onnxruntime.ai/
-- DPDP Act 2023 (India): https://www.meity.gov.in/data-protection-framework

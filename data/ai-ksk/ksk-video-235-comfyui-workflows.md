@@ -1,90 +1,87 @@
 # AI-KSK/ksk-video-235-comfyui-workflows
 
 ## Resumen
+AI-KSK/ksk-video-235-comfyui-workflows no es un modelo de pesos, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados como complemento del episodio 235 del canal AI-KSK. Contiene tres grafos JSON: un flujo de realismo basado en UltraReal (un fine-tune de Anima Preview 1 orientado a convertir personajes de anime en fotografias), un flujo Turbo de 8 pasos a 512x512 y un grafo comparativo de 83 nodos entre Flux2 Klein, Qwen-Image-Edit-2509 y Qwen-Image-Edit-2511 con sus aceleradores.
 
-AI-KSK/ksk-video-235-comfyui-workflows es un repositorio de flujos de trabajo (workflows) para ComfyUI publicado por el usuario AI-KSK, no un modelo de pesos en sentido estricto. El repositorio acompaña a un episodio de video tutorial y contiene tres grafos JSON: un flujo de realismo UltraReal basado en un fine-tune de Anima Preview 1, un flujo Turbo de 8 pasos con un LoRA acelerador, y un grafo comparativo entre Flux2 Klein y Qwen-Image-Edit en sus versiones 2509 y 2511. El tamaño del repositorio es de 0.0 GB, lo que confirma que no incluye checkpoints ni pesos, solo la definición de los grafos.
+El interes del repositorio es practico: documenta con detalle los checkpoints, LoRAs, strengths y samplers empleados en cada grafo, e incorpora grupos de reparacion de cara, manos y pies mediante SAM y GroundingDino. Sirve como referencia reproducible para quien quiera montar un pipeline de anime-to-real en ComfyUI sin tener que reconstruir la cadena de nodos desde cero.
 
-El objetivo declarado es convertir personajes de anime en fotografías realistas (anime-to-real) mediante el fine-tune UltraReal, que incorpora grupos de reparación de cara, manos y pies construidos con SAM y GroundingDino. Adicionalmente, el flujo Turbo permite reducir la generación a 8 pasos, y el grafo comparativo sirve para evaluar tres modelos de edición de imagen con sus respectivos aceleradores en un mismo pipeline.
-
-Es relevante para desarrolladores que trabajan con ComfyUI y pipelines de text-to-image, ya que documenta de forma explícita cada checkpoint, nombre de LoRA, fuerza y valor de sampler extraídos del JSON. No obstante, la información disponible no permite caracterizar un modelo con parámetros, contexto o benchmarks propios, por lo que las secciones técnicas se limitan a lo que el autor declara.
+El repositorio no incluye pesos (tamano de 0.0 GB) y no aporta informacion sobre arquitectura, parametros o contexto de los modelos subyacentes. Los modelos que ejecutan los flujos (Anima Preview 1, UltraReal, Flux2 Klein, Qwen-Image-Edit) se distribuyen por separado y sus especificaciones no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene grafos de ComfyUI, no pesos; los flujos referencian Anima Preview 1, Flux2 Klein y Qwen-Image-Edit-2509/2511) |
+| Arquitectura | no disponible (repositorio de workflows de ComfyUI, no de pesos) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
+| Idiomas soportados | en (segun metadatos del repositorio) |
 | Licencia | other |
-| Formato de pesos | JSON (grafos de workflow de ComfyUI); no se distribuyen pesos en el repositorio |
+| Formato de pesos | JSON de grafos ComfyUI (no contiene pesos; los checkpoints y LoRAs se referencian por nombre) |
 
 ## Arquitectura y entrenamiento
+El repositorio no entrena ni publica ningun modelo. Su contenido son tres grafos de ComfyUI en JSON: un flujo UltraReal de 38 nodos con grupos de reparacion facial, de manos y de pies basados en SAM y GroundingDino; un flujo Turbo de 8 pasos de 18 nodos a 512x512 con el LoRA a strength 1.0; y un grafo comparativo de 83 nodos que enfrenta Flux2 Klein, Qwen-Image-Edit-2509 y Qwen-Image-Edit-2511 junto con sus aceleradores respectivos.
 
-El repositorio no contiene un modelo entrenado, sino tres grafos de ComfyUI en formato JSON. El primero, UltraReal, consta de 38 nodos e integra grupos de reparación facial, de manos y de pies mediante SAM y GroundingDino sobre un fine-tune de Anima Preview 1 sesgado hacia el realismo. El segundo, Turbo, consta de 18 nodos, opera a 512x512 y aplica un LoRA de 8 pasos con fuerza 1.0. El tercero, comparativo, consta de 83 nodos y enfrenta Flux2 Klein, Qwen-Image-Edit-2509 y Qwen-Image-Edit-2511 junto con sus aceleradores correspondientes.
-
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF o DPO en el fine-tune UltraReal. El autor sí señala un problema de datos: el fine-tune vio demasiados rostros no asiáticos, lo que degrada la calidad en caras asiáticas. La innovación técnica destacable es la orquestación de reparación por regiones (cara, manos, pies) dentro del grafo, más el uso de un LoRA Turbo para reducir la inferencia a 8 pasos.
+El modelo que da nombre al flujo principal, UltraReal, es descrito por el autor como un fine-tune de Anima Preview 1 con sesgo hacia el realismo, cuyo objetivo es renderizar personajes de anime como fotografias. No se detallan en la informacion disponible ni la arquitectura de Anima Preview 1, ni el volumen de datos de entrenamiento, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documenta la innovacion tecnica del LoRA Turbo de 8 pasos mas alla de su uso como acelerador.
 
 ## Capacidades
-
-- Generación text-to-image con sesgo realista mediante el flujo UltraReal sobre Anima Preview 1.
-- Conversión anime-to-real de personajes, con reparación específica de cara, manos y pies usando SAM y GroundingDino.
-- Generación acelerada en 8 pasos a 512x512 con el LoRA Turbo a fuerza 1.0.
-- Comparación multi-modelo en un único grafo entre Flux2 Klein, Qwen-Image-Edit-2509 y Qwen-Image-Edit-2511 con sus aceleradores.
-- Edición de imagen (los flujos comparativos emplean modelos de la familia Qwen-Image-Edit).
-- Ejecución en ComfyUI y en la plataforma RunningHub mediante los enlaces publicados.
-- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de audio.
+- Generacion de imagen texto-a-imagen (pipeline declarado: text-to-image).
+- Conversion anime-to-real: transformacion de personajes de anime en imagenes de aspecto fotografico mediante el fine-tune UltraReal.
+- Reparacion de regiones anatomicas concretas (cara, manos, pies) mediante segmentacion con SAM y deteccion con GroundingDino.
+- Generacion acelerada en 8 pasos con el LoRA Turbo a 512x512.
+- Edicion de imagen y comparacion multi-modelo con Flux2 Klein, Qwen-Image-Edit-2509 y Qwen-Image-Edit-2511.
+- Integracion en ComfyUI como grafos importables y ejecutables.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision o audio.
 
 ## Casos de uso
-
-- Reparación de rostros en retratos generados: el grafo UltraReal incorpora un grupo de nodos con SAM y GroundingDino que detecta y reprocesa la región facial, útil cuando la generación inicial produce caras deformadas.
-- Corrección de manos y pies en ilustraciones anime-to-real: los grupos de reparación dedicados permiten reinyectar detalle en extremidades, que suelen ser el punto débil de los modelos de difusión.
-- Prototipado rápido de imágenes a 512x512: el flujo Turbo de 8 pasos sirve para iterar sobre prompts con bajo coste computacional antes de lanzar una generación de mayor calidad.
-- Evaluación comparativa de modelos de edición: el grafo de 83 nodos permite ejecutar Flux2 Klein y Qwen-Image-Edit-2509/2511 con sus aceleradores sobre la misma entrada y comparar resultados de forma controlada.
-- Integración en pipelines de ComfyUI existentes: al ser JSON, los grafos se importan directamente y se pueden adaptar cambiando checkpoints, LoRAs y samplers documentados por el autor.
-- Reproducción de tutoriales: los enlaces a RunningHub y YouTube permiten ejecutar los flujos sin montar infraestructura local, útil para formación de equipos.
+- Prototipado de pipelines anime-to-real: importar el grafo UltraReal de 38 nodos en ComfyUI para obtener una cadena funcional de conversion de personajes de anime a fotografia sin disenar los nodos manualmente.
+- Reparacion automatizada de caras y manos: reutilizar los grupos SAM y GroundingDino del flujo para corregir las deformaciones tipicas de los modelos de difusion en rostros y extremidades, un problema recurrente en produccion.
+- Generacion rapida de bocetos: emplear el grafo Turbo de 8 pasos a 512x512 para iterar conceptos a bajo coste computacional antes de lanzar una generacion de mayor calidad.
+- Evaluacion comparativa de modelos de edicion: usar el grafo de 83 nodos para contrastar Flux2 Klein, Qwen-Image-Edit-2509 y Qwen-Image-Edit-2511 con sus aceleradores sobre un mismo conjunto de imagenes de entrada.
+- Documentacion y formacion: el repositorio explicita checkpoints, strengths y samplers de cada grafo, lo que lo hace util como material didactico sobre construccion de flujos en ComfyUI.
+- Base para automatizacion por lotes: los JSON pueden adaptarse para procesar carpetas de imagenes en un pipeline de conversion anime-to-real con reparacion incluida.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas cuantitativas (FID, CLIP score, SSIM ni comparativas numericas) de los flujos ni de los modelos que ejecutan.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible. El repositorio no distribuye pesos y no declara requisitos de memoria.
+- VRAM estimada para inferencia: no disponible. Depende enteramente de los modelos referenciados (Anima Preview 1, UltraReal, Flux2 Klein, Qwen-Image-Edit), cuyos requisitos no se detallan.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende de los checkpoints referenciados (Anima Preview 1, Flux2 Klein, Qwen-Image-Edit), cuyos requisitos no se detallan.
-- Opciones de despliegue: ComfyUI (formato nativo de los grafos) y la plataforma RunningHub mediante los enlaces publicados.
-- Latencia y throughput: no disponibles. El autor solo indica que el flujo Turbo reduce la generación a 8 pasos a 512x512.
+- Compatibilidad con GPU de consumo: no disponible; el grafo Turbo opera a 512x512, lo que sugiere un coste menor, pero no se confirma.
+- Opciones de despliegue: ComfyUI como entorno principal; los flujos tambien estan publicados en RunningHub como workflows alojados.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Este repositorio | Anima Preview 1 (base referenciada) | Flux2 Klein (referenciado en el grafo) | Qwen-Image-Edit-2509/2511 (referenciados) |
+| Repositorio | Tipo de contenido | Modelos incluidos | Licencia | Pesos incluidos |
 |---|---|---|---|---|
-| Tipo | Grafos ComfyUI (JSON) | Modelo de difusión | Modelo de difusión/edición | Modelo de edición de imagen |
-| Parametros | no disponible | no disponible | no disponible | no disponible |
-| Contexto | no disponible | no disponible | no disponible | no disponible |
-| Licencia | other | no disponible | no disponible | no disponible |
-| Pesos incluidos | No (0.0 GB) | No en este repo | No en este repo | No en este repo |
+| AI-KSK/ksk-video-235-comfyui-workflows | Workflows ComfyUI (JSON) | UltraReal, Anima Preview 1, Flux2 Klein, Qwen-Image-Edit-2509/2511 | other | No |
+| AI-KSK/ksk-video-235-comfyui-workflows (mirror ModelScope) | Workflows ComfyUI (JSON) | Los mismos | other | No |
+| Workflows individuales en Civitai (Anima 8 pasos, UltraReal, comparativa) | Workflows ComfyUI | Los mismos, por separado | no disponible | No |
 
-No se dispone de datos de rendimiento ni de especificaciones numéricas de los modelos referenciados en la información proporcionada, por lo que la comparación se limita a su papel dentro de los grafos.
+No se dispone de datos de parametros, contexto ni rendimiento de los modelos subyacentes para establecer una comparativa tecnica con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
-
-- El repositorio no contiene pesos: es un conjunto de workflows JSON, por lo que no puede evaluarse como modelo de forma aislada.
-- Sesgo documentado por el autor: el fine-tune UltraReal vio demasiados datos faciales no asiáticos, lo que produce resultados más débiles en caras asiáticas.
-- El flujo de 8 pasos sacrifica adherencia al prompt y detalle fino; el autor describe los resultados como inacabados aunque consistentes en estilo.
-- Anima Preview 1 sigue produciendo breakdowns, motivo por el que el flujo oficial incluye grupos de reparación.
-- Licencia "other": no se especifican términos de uso comercial; es necesario consultar las condiciones de los checkpoints y LoRAs referenciados antes de un despliegue en producción.
-- Idioma declarado únicamente "en"; no se garantiza soporte multilingüe en los prompts.
-- Sin descargas ni likes en el momento de la consulta, lo que limita la validación comunitaria del repositorio.
+- El repositorio no contiene pesos: es unicamente una coleccion de grafos JSON que referencian checkpoints y LoRAs alojados en otros lugares. Sin esos archivos los flujos no se ejecutan.
+- El autor senala que el fine-tune UltraReal vio demasiados datos faciales no asiaticos durante el entrenamiento, por lo que los rostros asiaticos salen peor resueltos. Es un sesgo de datos documentado explicitamente.
+- La generacion en 8 pasos sacrifica adherencia al prompt y detalle fino; el propio autor describe los resultados como inacabados aunque consistentes en estilo.
+- Anima Preview 1 sigue produciendo roturas en las imagenes, motivo por el cual el flujo oficial incorpora grupos de reparacion.
+- La licencia "other" no especifica condiciones de uso comercial; debe consultarse antes de emplear los flujos o los modelos referenciados en produccion.
+- El repositorio incluye enlaces de afiliado y de invitacion (88API, RunningHub) que pueden generar beneficio al autor; conviene tenerlo en cuenta al evaluar las recomendaciones.
+- Idioma documentado: solo ingles.
+- Sin descargas ni likes en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-235-comfyui-workflows
-- Workflow UltraReal (RunningHub): https://www.runninghub.ai/post/2052302245529694209/?inviteCode=rh-v1111
-- Workflow 8-step (RunningHub): https://www.runninghub.ai/post/2052343882582634497/?inviteCode=rh-v1111
-- Comparativa anime-to-real (RunningHub): https://www.runninghub.ai/post/2052281071861026818/?inviteCode=rh-v1111
-- Tutorial en video (YouTube): https://www.youtube.com/watch?v=23YfGpuLgLI
-- Original en chino (Bilibili): https://www.bilibili.com/video/BV1d8dPBCErN
+- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-235-comfyui-workflows
+- Workflow UltraReal en RunningHub: https://www.runninghub.ai/post/2072999012468563968?inviteCode=rh-v1111
+- Workflow 8 pasos en RunningHub: https://www.runninghub.ai/post/2072999014297280512?inviteCode=rh-v1111
+- Workflow comparativo en RunningHub: https://www.runninghub.ai/post/2072999013601026048?inviteCode=rh-v1111
+- Civitai, Anima 8 pasos: https://civitai.com/models/3066090
+- Civitai, Anima UltraReal: https://civitai.com/models/3066091
+- Civitai, comparativa anime-to-real: https://civitai.com/models/3066092
+- Video en YouTube: https://www.youtube.com/watch?v=23YfGpuLgLI
+- Video original en Bilibili: https://www.bilibili.com/video/BV1d8dPBCErN/
+- Recursos del creador en Quark: https://pan.quark.cn/s/f2b25509534c
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

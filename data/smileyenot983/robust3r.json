@@ -5,10 +5,10 @@
   "author": "smileyenot983",
   "url": "https://huggingface.co/smileyenot983/robust3r",
   "created_at": "2026-12-05T08:06:58.000Z",
-  "updated_at": "2026-12-05T20:14:42.000Z",
+  "updated_at": "2026-12-10T22:07:24.000Z",
   "license": "cc-by-nc-sa-4.0",
   "license_family": "non-commercial",
-  "pipeline_tag": "depth-estimation",
+  "pipeline_tag": "image-to-3d",
   "library": null,
   "languages": [],
   "tags": [
@@ -16,6 +16,8 @@
     "depth-estimation",
     "multimodal",
     "pytorch",
+    "image-to-3d",
+    "arxiv:2612.06591",
     "license:cc-by-nc-sa-4.0",
     "region:us"
   ],

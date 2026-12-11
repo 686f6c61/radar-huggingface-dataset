@@ -44,6 +44,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": []
+  "benchmarks": [
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania test (unseen generated) tracks",
+      "metric": "SWS",
+      "value": 0.0758
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania test (unseen generated) tracks",
+      "metric": "Finish rate",
+      "value": 0.0525
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania campaign (hand-made) tracks",
+      "metric": "SWS",
+      "value": 0.4237
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "RacingMania campaign (hand-made) tracks",
+      "metric": "Finish rate",
+      "value": 0.2
+    }
+  ],
+  "sources": [
+    {
+      "title": "Snapchat + Kargo Commerce: A Dynamic Duo for your Brand - LinkedIn",
+      "url": "https://www.linkedin.com/posts/monicalynnlove_snapchat-kargo-commerce-a-dynamic-duo-activity-7089745746870050816--ntL",
+      "snippet": "Check out how together Snap Inc. + Kargo Commerce help brands energize and expand social advertising campaigns. Combining …Read more"
+    }
+  ]
 }

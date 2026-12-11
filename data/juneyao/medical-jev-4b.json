@@ -47,5 +47,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Juneyao Air",
+      "url": "https://global.juneyaoair.com/",
+      "snippet": "Choose a Juneyao Air flight via Shanghai to your final destination. Turn your layover into an adventure—explore iconic landmarks …"
+    },
+    {
+      "title": "Juneyao Air - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Juneyao_Air",
+      "snippet": "Juneyao Air (Chinese: 吉祥航空; pinyin: Jíxiáng Hángkōng; lit. 'Auspicious Airlines'; formerly known as Juneyao Airlines) is an airline …"
+    },
+    {
+      "title": "Juneyaoair",
+      "url": "https://global.juneyaoair.com/passenger",
+      "snippet": "Juneyao Airlines is committed to providing you with thoughtful care, allowing you to enjoy every flight journey with peace of mind. If …"
+    },
+    {
+      "title": "Juneyao Air",
+      "url": "https://www.juneyaoair.com/",
+      "snippet": "上海吉祥航空有限公司是著名民营企业均瑶集团的全资子公司。吉祥航空以全新飞机、精确定位、标准服务享誉业界。吉祥航空官方 …"
+    },
+    {
+      "title": "Juneyao",
+      "url": "https://www.juneyao.com/en/",
+      "snippet": "Overview of air transportation. After more than 20 years of development, Juneyao Air has become one of the major industries of the …"
+    }
+  ]
 }

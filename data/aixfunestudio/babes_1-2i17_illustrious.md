@@ -2,102 +2,77 @@
 
 ## Resumen
 
-Babes_1.2i17_Illustrious es un punto de control (checkpoint) de generación de imágenes publicado por AIxFuneStudio en Hugging Face bajo acceso restringido (gated). El nombre del repositorio indica que deriva de la familia Illustrious, un modelo de ilustración de código abierto presentado en el artículo arXiv 2409.19946, que según sus autores alcanza rendimiento de referencia en estilo de animación e ilustración y permite personalización sobre una base abierta. No se especifica si se trata de un ajuste completo, un fine-tune parcial o un LoRA empaquetado.
+Babes_1.2i17_Illustrious es un modelo publicado en Hugging Face por AIxFuneStudio bajo acceso restringido (gated). El repositorio ocupa 7,9 GB y lleva la etiqueta de licencia `other`, sin que la informacion disponible detalle los terminos concretos. El nombre sugiere un checkpoint de la familia Illustrious, orientada a generacion de imagenes, aunque no se confirma en los metadatos.
 
-El desarrollador, AIxFuneStudio, se presenta en su página de Ko-fi como un estudio que ofrece servicios de entrenamiento de LoRA por encargo sobre Flux, SDXL, Pony, Illustrious y SD 1.5, lo que sitúa este repositorio en el ecosistema de fine-tunes de la comunidad más que en el de modelos fundacionales con documentación técnica publicada.
+No se dispone de informacion sobre arquitectura, numero de parametros, longitud de contexto ni datos de entrenamiento. Tampoco se indican idiomas soportados ni pipeline declarado. La ficha se limita a documentar lo verificable y marca como "no disponible" todo aquello que no aparece en la informacion proporcionada.
 
-La relevancia de la ficha es limitada pero concreta: el repositorio no incluye model card, no declara arquitectura, parámetros ni datos de entrenamiento, y acumula 0 descargas y 0 likes en la información disponible (creado el 23 de septiembre de 2026, actualizado el mismo día). Su interés principal es como ejemplo de checkpoint derivado de Illustrious distribuido con licencia "other" y acceso condicionado. El tamaño del repositorio es de 6,9 GB.
+Su relevancia actual es limitada desde el punto de vista de evaluacion tecnica: sin model card publica, sin benchmarks y con acceso condicionado, resulta dificil recomendar su uso en produccion sin una inspeccion directa del repositorio y de los pesos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible. El nombre indica derivación de Illustrious, familia de generación de imágenes por difusión (texto a imagen); no se detalla en el repositorio |
-| Parámetros totales | No disponible. El repositorio ocupa 6,9 GB, sin desglose de pesos |
-| Parámetros activos | No aplica: no hay indicios de que sea un modelo MoE |
-| Longitud de contexto | No aplica en el sentido de contexto de texto; no se documenta el límite de tokens del prompt |
-| Tipos de cuantización | No disponible. No se enumeran variantes fp16, fp8, GGUF u otras en la información proporcionada |
-| Idiomas soportados | No disponible |
-| Licencia | other (licencia no estándar, sin texto detallado en la información disponible) |
-| Formato de pesos | No disponible. No se confirma si el repositorio contiene safetensors, GGUF, ONNX u otro formato |
-| Autor | AIxFuneStudio |
-| Tarea declarada en el pipeline | No disponible |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Tamaño del repositorio | 6,9 GB |
-| Fecha de creación | 23 de septiembre de 2026 |
-| Última actualización | 23 de septiembre de 2026 |
-| Descargas / likes | 0 / 0 |
-| Tags declarados | license:other, region:us |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | other (terminos no detallados) |
+| Formato de pesos | no disponible (tamano del repo: 7,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna en el repositorio ni en los resultados de búsqueda disponibles. Por el identificador y por el contexto del estudio que lo publica, se trata de un modelo de generación de imágenes condicionado por prompt de texto, derivado de la línea Illustrious, que a su vez se enmarca en los modelos de difusión para ilustración. El artículo de Illustrious (arXiv 2409.19946) describe un modelo abierto orientado a estilo de animación con capacidad de personalización, pero no se indica en la información disponible qué variante concreta, qué técnica de ajuste ni qué receta de entrenamiento se ha aplicado en Babes_1.2i17_Illustrious.
+No se ha publicado informacion sobre la arquitectura del modelo en los metadatos disponibles. No se indica si se trata de un transformer, un modelo de difusion, un MoE o una arquitectura hibrida. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-Tampoco hay datos sobre volumen de datos de entrenamiento, composición del dataset, resolución nativa, uso de RLHF, DPO, ajuste por preferencia estética ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Cualquier afirmación al respecto sería especulativa y no se incluye en esta ficha.
+El unico dato estructural verificable es el tamano del repositorio (7,9 GB), que es compatible con checkpoints de pesos en precision completa o media para modelos de escala media, pero no permite inferir el numero de parametros con fiabilidad. Cualquier afirmacion adicional sobre innovaciones tecnicas (atencion lineal, decodificacion especulativa, etc.) seria especulativa y no se incluye.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts de texto, presumiblemente orientada a ilustración y estética de personaje, dado el linaje Illustrious indicado por el nombre.
-- Personalización y ajuste posterior: el estudio publica modelos para los ecosistemas Flux, SDXL, Pony, Illustrious y SD 1.5, lo que sugiere compatibilidad con flujos de trabajo de LoRA y fine-tuning sobre esta base.
-- No hay evidencia de soporte de tool calling ni de function calling: no es un modelo de lenguaje.
-- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
-- Capacidades multilingües: no documentadas.
-- Capacidades especiales (modo thinking, visión, audio, vídeo): no documentadas y no aplicables a un modelo de texto a imagen.
-- Control de composición, inpainting, ControlNet o IP-Adapter: no confirmado para este checkpoint concreto.
+- No se documentan capacidades especificas en la informacion disponible.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni razonamiento multi-paso.
+- No consta capacidad multilingue declarada.
+- No consta modo thinking, vision ni audio.
+- No hay pipeline declarado en Hugging Face, por lo que no se puede confirmar la tarea principal (texto, imagen u otra).
 
 ## Casos de uso
 
-- Ilustración de personajes para cómics o webcómic: el modelo, derivado de Illustrious, está orientado por nombre y familia a la generación de ilustración estilizada, lo que permite producir bocetos y láminas de personaje a partir de descripciones textuales.
-- Concept art para videojuegos y animación: generación rápida de variaciones de diseño de criaturas, entornos o vestuario antes de pasar a producción manual.
-- Creación de assets para prototipos de producto: avatares, ilustraciones para UI o material promocional en fase de exploración, donde la coherencia de estilo importa más que el fotorrealismo.
-- Entrenamiento de LoRA derivados: al proceder de un estudio que ofrece entrenamiento de LoRA por encargo, este checkpoint puede servir como base para ajustes específicos de personaje, estilo o vestuario.
-- Generación de imágenes para contenidos editoriales o redes sociales: producción de ilustraciones temáticas por lotes dentro de un flujo con ComfyUI o interfaces equivalentes.
-- Investigación sobre sesgos y estética en modelos de difusión: al ser un checkpoint de la comunidad sin documentación, resulta útil como caso de estudio sobre trazabilidad, licencias no estándar y reproducibilidad en modelos derivados.
-- Pruebas de pipelines de generación de imágenes en local: su tamaño de 6,9 GB lo hace manejable para validar flujos de trabajo con distintos samplers, schedulers y resoluciones.
+No es posible proponer casos de uso concretos y realistas sin conocer la modalidad, la arquitectura y las capacidades del modelo. Los siguientes escenarios son genericos y quedan condicionados a la verificacion previa del repositorio:
+
+- Evaluacion interna controlada: descargar el checkpoint tras aceptar las condiciones de acceso y ejecutar pruebas de calidad y latencia en un entorno aislado antes de considerar cualquier integracion.
+- Prototipado de experiencias creativas: si el modelo resulta ser de generacion de imagenes, emplearlo en pruebas de concepto de contenido visual con supervision humana.
+- Comparacion de checkpoints: usar el modelo como variante adicional en una matriz de evaluacion junto a otros checkpoints del mismo autor o familia.
+- Investigacion sobre fine-tunes comunitarios: analizar diferencias de comportamiento frente al modelo base del que derive, si se identifica.
+- Filtrado y moderacion previa: someter las salidas a revisión automatica y humana antes de cualquier publicacion, dado el desconocimiento de sesgos y filtros.
+- Despliegue experimental en local: probar el checkpoint en una GPU consumer para medir requisitos reales de VRAM y throughput antes de escalar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-No hay valores de FID, CLIP score, HPSv2, ImageReward ni comparativas humanas para este checkpoint, ni tampoco métricas de adherencia al prompt. Tampoco se dispone de datos de rendimiento del modelo base Illustrious en esta búsqueda más allá de la afirmación cualitativa del artículo sobre su rendimiento en estilo de animación.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no confirmada por el repositorio. Como referencia orientativa basada en el tamaño del repositorio (6,9 GB) y en el rango habitual de los checkpoints de la familia Illustrious, cabría esperar inferencia en fp16 con un mínimo del orden de 8 GB de VRAM, y menos si existen variantes cuantizadas, algo que no se detalla.
-- GPU recomendadas: no confirmadas. Para un modelo de este tamaño, las opciones habituales pasarían por RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090, A100 o H100 en función del volumen de generación; no hay datos específicos en la información disponible.
-- Cabe en GPU de consumo: probablemente sí en tarjetas con 8-12 GB o más, sujeto a confirmación con los pesos reales y la resolución objetivo.
-- Opciones de despliegue: no documentadas en el repositorio. Los entornos de referencia para modelos de esta familia son ComfyUI, AUTOMATIC1111, Forge y la librería diffusers; no se confirma compatibilidad con ninguno de ellos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamano del repo (7,9 GB) da una cota inferior orientativa para almacenamiento, no para VRAM en ejecucion.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU consumer: no confirmada; depende de la arquitectura y del formato de pesos, ambos desconocidos.
+- Opciones de despliegue: no disponible (no se confirma compatibilidad con vLLM, llama.cpp, Ollama, TGI ni Diffusers).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Familia | Tamaño del repositorio | Licencia | Disponibilidad | Datos verificados |
-|---|---|---|---|---|---|
-| Babes_1.2i17_Illustrious (AIxFuneStudio) | Illustrious (derivado) | 6,9 GB | other (no estándar) | Gated, requiere aceptación | 0 descargas, 0 likes, sin model card |
-| Babes_1.2i16_Illustrious (AIxFuneStudio) | Illustrious (derivado) | No disponible | No disponible | Repositorio público en Hugging Face | Versión inmediatamente anterior según el nombre |
-| Illustrious (modelo base) | Ilustración open source | No disponible | Código abierto según el artículo arXiv 2409.19946 (términos concretos no disponibles) | Público | Rendimiento de referencia en estilo de animación según sus autores |
-| SDXL / Pony Diffusion V6 XL | Difusión texto a imagen | No disponible | No disponible | Público | Mencionados por el estudio como ecosistemas sobre los que también entrena LoRA |
-
-La comparación cuantitativa de parámetros, contexto y rendimiento no es posible con los datos disponibles; la única diferencia verificable entre los elementos de la tabla es la licencia, el tamaño del repositorio de este checkpoint y el estado de acceso.
+No disponible. No se conocen con certeza la categoria ni el modelo base de Babes_1.2i17_Illustrious, por lo que no es posible establecer una comparacion rigurosa con alternativas de parametros, contexto, rendimiento y licencia comparables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan arquitectura, datos de entrenamiento, resolución nativa, sampler recomendado ni CFG sugerido, lo que dificulta la reproducibilidad.
-- Licencia "other": no se especifican los términos de uso comercial, redistribución ni obras derivadas. Es imprescindible revisar las condiciones asociadas al acceso restringido antes de cualquier uso en producción.
-- Acceso gated: el modelo requiere aceptar condiciones en Hugging Face, lo que puede impedir su uso en pipelines automatizados o en entornos sin cuenta verificada.
-- Sin validación comunitaria: 0 descargas y 0 likes en la información disponible implican ausencia de pruebas independientes de calidad, seguridad o estabilidad.
-- Riesgo de artefactos visuales: en modelos derivados de Illustrious es habitual encontrar errores anatómicos, manos deformadas, incoherencia entre elementos y pérdida de detalle en resoluciones altas; no hay datos específicos para confirmarlo o descartarlo aquí.
-- Sesgos potenciales: al tratarse de un fine-tune orientado a ilustración y personajes, es esperable un sesgo hacia determinados cánones estéticos, tipos corporales y tonos de piel, además de posibles sesgos de género y etnia heredados del dataset base, no documentados.
-- Posible contenido no apto para todos los públicos: los fine-tunes de la comunidad sobre familias de ilustración suelen incluir estilos y temáticas explícitas no declaradas; no hay información al respecto.
-- Idiomas: no hay datos sobre el idioma de los prompts; si el entrenamiento se hizo mayoritariamente en inglés, la adherencia caerá con prompts en castellano.
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes, y no debe evaluarse con benchmarks tipo MMLU o HumanEval.
-- Fecha de creación y actualización en 2026: conviene verificar la vigencia del repositorio antes de integrarlo en cualquier flujo de trabajo.
+- Ausencia de model card: no hay informacion sobre datos de entrenamiento, sesgos conocidos ni evaluaciones de seguridad.
+- Riesgo de alucinacion o de artefactos: no evaluado; sin benchmarks ni pruebas publicadas no puede descartarse.
+- Licencia `other`: los terminos no estan detallados en los metadatos, por lo que el uso comercial requiere revisar la licencia completa en el repositorio antes de cualquier despliegue.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que anade friccion a la reproducibilidad y a la integracion en pipelines automatizados.
+- Idiomas y contexto: sin declarar, no puede asumirse soporte multilingue ni ventanas de contexto amplias.
+- Repositorio con 0 descargas y 2 likes: senal de escasa validacion por parte de la comunidad; conviene tratar el checkpoint como no auditado.
+- Fechas de creacion y actualizacion (2026-09-23 y 2026-09-24): el modelo es muy reciente y puede cambiar sin aviso.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/AIxFuneStudio/Babes_1.2i17_Illustrious
-- Versión anterior de la misma serie: https://huggingface.co/AIxFuneStudio/Babes_1.2i16_Illustrious
-- Árbol de archivos de la versión anterior: https://huggingface.co/AIxFuneStudio/Babes_1.2i16_Illustrious/tree/main
-- Perfil y servicios del autor en Ko-fi: https://ko-fi.com/aixfunestudio/gallery
-- Artículo de Illustrious: https://arxiv.org/html/2409.19946v1
-- Ficha de Illustrious en AIBase: https://model.aibase.com/en/models/details/1915687025380114434
+- Hugging Face: https://huggingface.co/AIxFuneStudio/Babes_1.2i17_Illustrious

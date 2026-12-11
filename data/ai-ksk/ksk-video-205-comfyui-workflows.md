@@ -2,53 +2,49 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-205-comfyui-workflows` no es un modelo de pesos, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados por el usuario AI-KSK. En concreto, contiene las notas y el grafo JSON de una pipeline de generacion de video a partir de imagen (image-to-video) basada en el modelo LTX 2.3, con un esquema de muestreo en tres etapas que reaplica el condicionamiento de imagen despues de cada upscale latente. El objetivo declarado es mantener la identidad del sujeto hasta el final de un clip de diez segundos.
+AI-KSK/ksk-video-205-comfyui-workflows no es un modelo de pesos en sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI que documenta una tecnica de muestreo en tres etapas para la generacion de video a partir de imagen (image-to-video) con el modelo LTX 2.3. El autor, AI-KSK, publica las notas de un tutorial en video (Bilibili y YouTube) que describe como reaplicar el acondicionamiento de imagen despues de cada escalado latente para preservar la identidad a lo largo de un clip de diez segundos. El repositorio tiene un tamano de 0,0 GB y no contiene pesos de modelo, solo el grafo JSON y la documentacion asociada.
 
-El repositorio tiene un tamano de 0.0 GB, cero descargas y cero likes en el momento de la consulta, y su unico contenido es un `README.md` con notas de tutorial. No incluye pesos, checkpoints ni ficheros de modelo: el checkpoint `ltx-2.3-22b-dev.safetensors`, el LoRA de destilacion y el upscaler espacial se referencian como dependencias externas que el usuario debe aportar.
+La relevancia de esta ficha es limitada como modelo propiamente dicho: se trata de material de referencia sobre una tecnica de inferencia (three-stage sampling con latent upscale) aplicada a un checkpoint externo, `ltx-2.3-22b-dev.safetensors`, que no se distribuye en este repositorio. El interes tecnico reside en la mecanica del pipeline: 145 nodos, tres ensamblajes de muestreo duplicados, un LoRA de destilacion a 0,5 y una cadena de sigmas especifica por etapa.
 
-Por tanto, esta ficha documenta un artefacto de orquestacion (un grafo de ComfyUI) y no un modelo entrenado. La relevancia es practica para quien quiera reproducir una pipeline de image-to-video con coherencia de identidad y audio sincronizado sobre LTX 2.3, no como modelo evaluable de forma independiente.
+No se dispone de informacion sobre parametros, arquitectura interna ni datos de entrenamiento del modelo base LTX 2.3 mas alla de lo que el autor cita en las notas del flujo. Esta ficha documenta, por tanto, el workflow y las especificaciones que el autor declara, marcando como "no disponible" todo aquello que no se menciona.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio es un workflow de ComfyUI; el modelo subyacente es LTX 2.3, arquitectura no detallada en la informacion) |
-| Parametros totales | no disponible para el workflow; el checkpoint referenciado se denomina `ltx-2.3-22b-dev.safetensors` (22B segun el nombre del fichero) |
+| Arquitectura | no disponible (el workflow referencia el checkpoint externo LTX 2.3, sin detallar su arquitectura) |
+| Parametros totales | no disponible (el nombre del checkpoint sugiere 22B, `ltx-2.3-22b-dev`, dato no confirmado en la informacion) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el workflow referencia un checkpoint `.safetensors` sin especificar precision) |
+| Tipos de cuantizacion | no disponible (el workflow usa safetensors sin cuantizacion declarada) |
 | Idiomas soportados | en |
 | Licencia | other |
-| Formato de pesos | no aplica: el repositorio contiene un `README.md` y el grafo JSON de ComfyUI; los pesos son externos (`.safetensors`) |
+| Formato de pesos | safetensors (checkpoint `ltx-2.3-22b-dev.safetensors` referenciado, no incluido en el repo) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo. Lo que describe es una pipeline de inferencia en ComfyUI con 145 nodos construida sobre LTX 2.3. El esquema de muestreo es de tres pasadas: la primera usa `euler_ancestral_cfg_pp` con CFG 1 y una cadena de nueve valores sigma, y construye el movimiento sobre un latente de imagen de baja resolucion junto con un latente de audio correspondiente. Las pasadas segunda y tercera usan `euler_cfg_pp` con CFG 1 y la cadena de sigmas `0.85, 0.7250, 0.4219, 0.0`.
+El repositorio no contiene un modelo entrenado, sino un grafo de ComfyUI de 145 nodos que orquesta el checkpoint `ltx-2.3-22b-dev.safetensors` junto con un LoRA de destilacion (`distil-384` a escala 0,5) y un escalador espacial (`ltx-2.3-spatial-upscaler-x2-1.0.safetensors`). La tecnica documentada es un muestreo en tres etapas: la primera pasada construye el movimiento sobre un latente de imagen de baja resolucion (320x288x97) emparejado con un latente de audio de 97 fotogramas a 25 fps; tras cada pasada, el latente audiovisual se separa, el latente de video se duplica y ambos se vuelven a unir. El nodo de image-to-video aparece en cada pasada y re-referencia la misma imagen de 1536 aristas, lo que constituye el paso de "corregir mientras se escala".
 
-La innovacion tecnica descrita es el "correct as you upscale": tras cada pasada, el latente audiovisual se separa, el latente de video se duplica y la pareja se vuelve a unir; el nodo de image-to-video aparece en cada pasada y vuelve a referenciar la misma imagen de 1536 aristas. Se aplica un LoRA de destilacion (`distil-384`) con peso 0.5 y un upscaler espacial (`ltx-2.3-spatial-upscaler-x2-1.0.safetensors`, con recomendacion del autor de usar la version 1.1 en local). Los latentes de partida son 320x288x97 y el audio son 97 frames a 25 fps; la salida son 241 frames a 24 fps (diez segundos), con demo a 2048x1024.
-
-No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF o DPO, porque el repositorio no entrena modelos.
+Los parametros de muestreo declarados son: primera pasada con `euler_ancestral_cfg_pp`, CFG 1 y una cadena de nueve valores sigma; pasadas segunda y tercera con `euler_cfg_pp`, CFG 1 y sigmas `0.85, 0.7250, 0.4219, 0.0`. La salida de demostracion es de 2048x1024 y 241 fotogramas a 24 fps (diez segundos). No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO, ya que el autor no lo documenta en estas notas.
 
 ## Capacidades
 
-- Generacion de video a partir de imagen (image-to-video) con condicionamiento de identidad reaplicado en cada etapa de upscale.
-- Generacion audiovisual conjunta: latente de video y latente de audio emparejados desde la primera pasada.
-- Muestreo en tres etapas con upscale latente intermedio (x2).
-- Conmutacion a text-to-video mediante un booleano en el nodo de image-to-video.
-- Control del grado de desenfoque de la referencia mediante el valor `18`, que debe reajustarse si se reduce el numero de pasadas.
-- Salida de hasta 2048x1024 en la demo y clips de diez segundos (241 frames a 24 fps).
-- No soporta ruta de prompt negativo: el autor indica que a CFG 1 aun no hay camino para negative prompt.
-- Idioma: ingles (etiqueta `en`).
+- Generacion de video a partir de imagen (image-to-video) con acondicionamiento de identidad reaplicado en cada etapa de escalado.
+- Generacion audiovisual conjunta: el pipeline maneja latentes de video y de audio emparejados (97 fotogramas a 25 fps en la primera pasada).
+- Escalado latente espacial x2 entre pasadas mediante el escalador `ltx-2.3-spatial-upscaler-x2-1.0`.
+- Modo text-to-video conmutable mediante un booleano en el nodo de image-to-video.
+- Control de la fuerza de referencia de imagen mediante el valor `18` (desenfoque de la referencia), que debe reajustarse si se reduce el numero de pasadas.
+- Salida de hasta 2048x1024 y clips de diez segundos (241 fotogramas a 24 fps) segun la demostracion del autor.
+- Idioma de la documentacion y de los prompts: ingles.
 
 ## Casos de uso
 
-- Reproduccion de la pipeline LTX 2.3 en tres etapas: cargar el grafo JSON en ComfyUI, aportar el checkpoint `ltx-2.3-22b-dev.safetensors`, el LoRA `distil-384` a 0.5 y el upscaler espacial, y generar clips de diez segundos con identidad estable.
-- Prototipado de image-to-video con coherencia de personaje: util para animar retratos o productos donde la identidad debe mantenerse hasta el ultimo frame, gracias a la reaplicacion del condicionamiento tras cada upscale.
-- Generacion audiovisual sincronizada: la pareja de latentes de video y audio (97 frames a 25 fps) permite producir clips con pista de audio alineada desde la primera pasada.
-- Iteracion de parametros de muestreo: sirve como banco de pruebas para comparar cadenas de sigma y schedulers (`euler_ancestral_cfg_pp` frente a `euler_cfg_pp`) en un grafo de 145 nodos.
-- Base para reducir el numero de pasadas: el propio autor documenta que el valor `18` de desenfoque debe reajustarse si se baja el numero de etapas, lo que convierte el workflow en punto de partida para variantes de dos pasadas.
-- Material docente: las notas del README explican la mecanica de separacion, duplicado y reunion de latentes, utiles para quien aprenda a construir grafos audiovisuales en ComfyUI.
-- Conversion a text-to-video: el booleano del nodo de image-to-video permite reutilizar el mismo grafo sin imagen de referencia.
+- Prototipado de pipelines image-to-video en ComfyUI: el grafo sirve como plantilla reproducible para experimentar con muestreo en tres etapas y escalado latente, gracias a que el JSON esta disponible y documentado nodo a nodo.
+- Preservacion de identidad en clips largos: la reaplicacion del acondicionamiento de imagen tras cada escalado permite mantener rasgos del sujeto de referencia hasta el final de un clip de diez segundos, util en animacion de retratos o productos.
+- Generacion audiovisual sincronizada: al emparejar latentes de video y audio, el flujo es adecuado para clips cortos con banda sonora generada de forma conjunta.
+- Iteracion rapida de parametros de muestreo: la separacion explicita de las tres cadenas de sigmas y los schedulers (`euler_ancestral_cfg_pp` y `euler_cfg_pp`) facilita comparar variantes sin reescribir el grafo.
+- Educacion y divulgacion tecnica: las notas acompanan a un tutorial en video, por lo que el repositorio sirve como material de aprendizaje sobre latent upscale y acondicionamiento iterativo.
+- Integracion en entornos de generacion alojada: el autor enlaza una version del flujo en RunningHub, lo que permite ejecutarlo sin infraestructura local propia.
 
 ## Benchmarks y rendimiento
 
@@ -56,40 +52,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada. El checkpoint referenciado es de 22B parametros segun su nombre de fichero, lo que en `.safetensors` sin cuantizar implicaria un footprint elevado, pero no se aportan cifras.
-- GPU recomendadas: no disponibles.
+- VRAM estimada: no disponible. El checkpoint referenciado se nombra como 22B, pero el autor no declara requisitos de memoria ni cuantizaciones.
+- GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (entorno nativo del workflow). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a una pipeline de difusion de video.
-- Latencia y throughput: no disponibles. La salida de referencia es de 241 frames a 24 fps (diez segundos) a 2048x1024, sin tiempos medidos.
+- Opciones de despliegue: ComfyUI (formato nativo del grafo); el autor tambien enlaza una ejecucion alojada en RunningHub.
+- Latencia y throughput: no disponibles. La demostracion produce 241 fotogramas a 24 fps en 2048x1024, pero no se indica el tiempo de generacion ni la GPU empleada.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Este repositorio (workflow LTX 2.3) | Alternativas |
-|---|---|---|
-| Tipo de artefacto | Grafo ComfyUI de 145 nodos + notas | no disponible |
-| Parametros | no disponible (checkpoint referenciado de 22B) | no disponible |
-| Contexto | no disponible | no disponible |
-| Rendimiento | sin benchmarks publicados | no disponible |
-| Licencia | other | no disponible |
-| Disponibilidad | Repositorio en Hugging Face con 0 descargas; pesos externos | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AI-KSK/ksk-video-205-comfyui-workflows | no disponible | no disponible | Workflow ComfyUI sobre LTX 2.3 | other | Hugging Face, ModelScope, Civitai |
+| LTX 2.3 (`ltx-2.3-22b-dev`) | 22B segun nombre, no confirmado | no disponible | Modelo base image-to-video referenciado | no disponible | Referenciado, no incluido en este repo |
+| Alternativas de image-to-video open source | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada.
+No se dispone de datos suficientes para una comparativa cuantitativa con modelos alternativos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni checkpoints: solo un `README.md`. Sin el checkpoint LTX 2.3, el LoRA y el upscaler externos, el workflow no es funcional.
-- No hay ruta de prompt negativo a CFG 1, segun el propio autor.
-- El JSON referencia el upscaler 1.0 mientras el autor recomienda 1.1 en local: posible inconsistencia entre el grafo publicado y la configuracion recomendada.
-- El valor `18` de desenfoque de la referencia debe reajustarse si se reduce el numero de pasadas; de lo contrario la salida se vuelve mas estatica.
+- El repositorio no contiene pesos de modelo: es documentacion y un grafo JSON que depende de checkpoints externos (`ltx-2.3-22b-dev.safetensors`, LoRA `distil-384`, escalador `ltx-2.3-spatial-upscaler-x2-1.0`).
+- Ausencia de ruta de prompt negativo con CFG 1, segun reconoce el propio autor.
 - El grafo tiene 145 nodos porque duplica tres ensamblajes de muestreo, lo que complica su mantenimiento y edicion.
-- Licencia `other`: no se detallan terminos de uso comercial. Verificar la licencia del checkpoint LTX 2.3 y del upscaler por separado antes de un uso en produccion.
+- Inconsistencia declarada: el JSON referencia el escalador 1.0 mientras el autor recomienda el 1.1 en local.
+- El valor `18` de desenfoque de la referencia debe reajustarse si se reduce el numero de pasadas; de lo contrario la salida resulta mas estatica.
+- Licencia "other": no se especifican los terminos exactos, por lo que el uso comercial requiere verificar la licencia del checkpoint base y de los componentes externos.
 - Idioma documentado: solo ingles.
-- Sin descargas ni likes ni benchmarks: no hay evidencia de validacion por parte de la comunidad.
-- Riesgo de alucinacion y sesgos: no evaluables, al no ser un modelo de lenguaje con pesos publicados en este repositorio.
+- El repositorio incluye enlaces de afiliado y de invitacion (88API, RunningHub) que pueden generar beneficios al autor; no afectan a la funcionalidad pero conviene tenerlos en cuenta.
+- Riesgo de alucinacion y sesgos: no evaluables sin acceso al modelo base ni a su model card.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-205-comfyui-workflows
-- RunningHub: https://www.runninghub.ai/post/2033775150256103426/?inviteCode=rh-v1111
-- YouTube: https://www.youtube.com/watch?v=wzYUP2QeM6o
-- Bilibili: https://www.bilibili.com/video/BV1t9woz8Ev5
+- YouTube (tutorial): https://www.youtube.com/watch?v=wzYUP2QeM6o
+- Bilibili (video original): https://www.bilibili.com/video/BV1t9woz8Ev5
+- RunningHub (ejecucion alojada): https://www.runninghub.ai/post/2072999192257404928?inviteCode=rh-v1111
+- ModelScope (espejo): https://modelscope.cn/models/Sunjian520/ksk-video-205-comfyui-workflows
+- Civitai (workflow): https://civitai.com/models/2620366
+- Recursos del creador (Quark): https://pan.quark.cn/s/211fdd2355a7
+- 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

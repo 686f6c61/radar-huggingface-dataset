@@ -2,87 +2,74 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-202-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de artefactos auxiliares publicado por el canal AI-KSK en Hugging Face. Concretamente, contiene 21 ficheros JSON que son exportaciones de flujos de trabajo (workflows) de ComfyUI utilizados en el episodio 202 del canal, centrado en el entrenamiento de consistencia facial con un modelo denominado "Qwen 2512" mediante AI Toolkit en la nube.
+AI-KSK/ksk-video-202-comfyui-workflows no es un modelo de IA, sino un repositorio de materiales de acompanamiento de un tutorial en video sobre ComfyUI. Lo publica el usuario AI-KSK y documenta el uso del codificador de texto Z-Image Turbo (denominado Z-Image-Engineer-V4 en la model card) dentro de flujos de generacion de imagen. El repositorio tiene un tamano de 0.0 GB y no contiene pesos, checkpoints ni grafos de ComfyUI importables.
 
-El repositorio no aloja pesos de ningún modelo: los ficheros son grafos de nodos de ComfyUI que hacen referencia a modelos que deben existir previamente en el entorno del usuario. Su utilidad es reproducir el flujo de trabajo del tutorial, no ejecutar inferencia por sí mismo. El tamaño del repositorio es de 0,0 GB, lo que confirma que no contiene checkpoints ni tensores.
+El contenido real del repositorio son ficheros de subtitulos y segmentacion (merge_segments*.json, segment_manifest*.json, translated_segments*.json, tts_pending*.json) empleados en una cadena de produccion de subtitulos y doblaje en cinco idiomas. El autor advierte explicitamente de que el directorio workflows/ no contiene workflows de ComfyUI, sino estos intermedios de produccion, y que no se pueden importar como grafos.
 
-Dado que no hay pesos, arquitectura, tokenizador ni configuración de inferencia, la mayor parte de los campos técnicos habituales de una ficha de modelo no son aplicables y se indican como "no disponible". La ficha se limita a documentar qué contiene el repositorio, para qué sirve y qué limitaciones tiene como artefacto de tutorial.
+Por tanto, esta ficha no puede describir arquitectura, parametros ni capacidades de un modelo: no hay modelo. Es relevante unicamente como referencia documental del episodio 202 del canal, cuyo video esta enlazado en la model card. Cualquier evaluacion tecnica del codificador Z-Image Turbo deberia hacerse sobre el modelo real, no sobre este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; son workflows JSON de ComfyUI) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los nombres de fichero sugieren segmentacion en ingles, japones, coreano, portugues y espanol, pero no se documenta soporte linguistico del modelo) |
-| Licencia | no disponible |
-| Formato de pesos | no aplica; los artefactos son ficheros `.json` de grafos ComfyUI |
-| Tamano del repositorio | 0,0 GB |
-| Numero de ficheros de workflow | 21 |
-| Imagenes de portada | 2 |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-11-15 |
-| Fecha de actualizacion | 2026-11-15 |
+| Idiomas soportados | no disponible en el modelo; los materiales de subtitulos cubren cinco idiomas segun la model card |
+| Licencia | other |
+| Formato de pesos | no disponible (no hay pesos; solo ficheros JSON de subtitulos y segmentacion) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal en este repositorio. Los 21 ficheros JSON son exportaciones del grafo de nodos de ComfyUI, una herramienta de composicion visual de pipelines de difusion. Por los nombres se distinguen tres familias: `merge_segments_*` (5 ficheros, uno por idioma: ingles, japones, coreano, portugues y espanol), `segment_manifest_*` (5 ficheros, mismos idiomas), `tts_pending_*` (5 ficheros, mismos idiomas), y ficheros sueltos como `source_segments_backfill.json` y cinco copias de `translated_segments.json`. Esta estructura sugiere un pipeline de segmentacion de audio/video, traduccion por segmentos y sintesis de voz (TTS) multilingue, mas que un entrenamiento de modelo generativo de imagen.
+No aplica. El repositorio no incluye ningun modelo entrenado ni checkpoint. La model card describe un archivo de materiales de tutorial: imagenes de portada en covers/, ficheros JSON de segmentacion y traduccion en workflows/ y el propio README. No se documenta arquitectura de red, dataset de entrenamiento, numero de tokens ni proceso de alineacion (RLHF/DPO).
 
-El titulo de la model card menciona "Qwen 2512" y "entrenamiento de consistencia facial" con AI Toolkit en la nube, pero el repositorio no incluye scripts de entrenamiento, datasets, configuraciones de LoRA ni checkpoints. No se documenta numero de tokens, composicion del dataset ni uso de RLHF/DPO, porque no aplica a este tipo de artefacto.
+La unica referencia tecnica es externa al repositorio: el codificador de texto Z-Image Turbo (Z-Image-Engineer-V4) que se explica en el video, cuyas caracteristicas no se detallan en la informacion disponible.
 
 ## Capacidades
 
-- No ejecuta inferencia por si mismo: son grafos de ComfyUI que requieren que los modelos referenciados esten instalados en el entorno.
-- Organizacion multilingue por idioma en los flujos de segmentacion, manifiestos y TTS (ingles, japones, coreano, portugues, espanol).
-- Pipeline implicito de segmentacion, traduccion y sintesis de voz segun la nomenclatura de los ficheros.
-- Utilizables como plantilla reproducible del episodio 202 del canal AI-KSK.
-- No incluye tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
-- No incluye vision, audio ni modo thinking como capacidades del repositorio en si.
+- No hay capacidades de modelo que enumerar: el repositorio no contiene pesos ni pipeline de inferencia.
+- Los ficheros JSON sirven como material de produccion para una cadena de subtitulos y doblaje en cinco idiomas.
+- No soporta tool calling, function calling ni razonamiento multi-paso, al no ser un modelo.
+- No se puede cargar en ComfyUI: el autor confirma que no existe ningun JSON con campo nodes que funcione como grafo.
+- Utilidad documental: referencia de los nodos y parametros mostrados en el video del episodio 202.
 
 ## Casos de uso
 
-- Reproduccion del tutorial del episodio 202: cargar los JSON en ComfyUI para replicar el flujo exacto que se muestra en el video de YouTube o Bilibili, siempre que se disponga de los modelos referenciados.
-- Estudio de pipelines multilingues de segmentacion y TTS: los pares `segment_manifest_*` / `tts_pending_*` por idioma sirven como referencia de como estructurar un flujo de traduccion y doblaje en ComfyUI.
-- Punto de partida para flujos de consistencia facial: si se dispone del modelo "Qwen 2512" y de AI Toolkit, los grafos pueden adaptarse como base para experimentar con entrenamiento de identidad facial.
-- Formacion y docencia: util como material de ejemplo para explicar como se organiza un workflow de ComfyUI en ficheros JSON versionables.
-- Automatizacion de doblaje multilingue: la estructura por idioma (segmentacion, manifiesto, TTS pendiente) puede inspirar un pipeline propio de traduccion y sintesis de voz, aunque requerira reemplazar los nodos por los modelos propios.
-- Auditoria de dependencias: inspeccionar los JSON permite identificar que modelos y nodos personalizados exige el tutorial antes de instalarlos, util para planificar el entorno.
+- Consulta de material de tutorial: descargar el repositorio para revisar portadas y ficheros de segmentacion del episodio 202, sin esperar encontrar un workflow funcional.
+- Reconstruccion manual del flujo: usar el video enlazado como guia para montar a mano los nodos y parametros del codificador Z-Image Turbo en ComfyUI.
+- Referencia de pipeline de subtitulos: estudiar la estructura de merge_segments*.json y translated_segments*.json como ejemplo de cadena de segmentacion y traduccion multilingue.
+- Base para doblaje TTS: los ficheros tts_pending*.json ilustran como se encola texto para sintesis de voz en un flujo de produccion de video.
+- Documentacion de episodio: archivar los metadatos y enlaces del episodio para trazabilidad de la serie AI-KSK.
+- Punto de partida para localizar el modelo real: identificar el nombre Z-Image-Engineer-V4 y buscar su repositorio oficial de pesos, que no es este.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no tratarse de un modelo con pesos, no hay metricas de MMLU, HumanEval, GSM8K ni similares que reportar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el repositorio en si; dependera enteramente de los modelos que referencien los workflows (no incluidos).
-- GPU recomendadas: no disponible; el titulo menciona "AI Toolkit en la nube" y "150 yuanes de computo", lo que sugiere ejecucion en servicios cloud de alquiler de GPU, pero no se especifica hardware.
-- Compatibilidad con GPU de consumo: no disponible; depende de los modelos referenciados por los grafos.
-- Opciones de despliegue: ComfyUI es el unico entorno relevante para estos ficheros; no aplican vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible (no hay modelo que ejecutar).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no aplica.
+- Opciones de despliegue: no aplica; el repositorio no se carga en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen repositorios comparables en la informacion proporcionada, y al no ser un modelo con pesos la comparacion con otros modelos de IA no es significativa. Como referencia de categoria, podria compararse con otros repositorios de workflows de ComfyUI publicados por canales de tutoriales, pero no se dispone de datos concretos de esos repositorios.
+No disponible. Este repositorio no es un modelo y no existe una categoria de modelos comparable; los materiales de tutorial no se pueden contrastar en parametros, contexto ni rendimiento con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, tokenizador ni configuracion de inferencia; no puede ejecutarse de forma autonoma.
-- Los workflows referencian modelos externos que deben existir en el entorno; sin ellos los grafos fallan al cargar.
-- La model card indica explicitamente que son "tutorial workflows, not packaged products".
-- Licencia no especificada: no hay autorizacion explicita para uso comercial ni para redistribucion; conviene contactar con el autor antes de reutilizarlos en produccion.
-- El repositorio es "independent AI-KSK release; not affiliated with the model authors or RunningHub", segun la propia model card.
-- Cero descargas y cero likes en el momento de la consulta: sin validacion de la comunidad.
-- Fechas de creacion y actualizacion en 2026, posteriores a la mayoria de los datos de referencia habituales; conviene verificar la vigencia de los modelos referenciados.
-- Riesgo de alucinacion no aplica (no genera texto), pero si riesgo de fallo silencioso si faltan nodos personalizados de ComfyUI.
+- El repositorio no contiene workflows de ComfyUI pese a su nombre; el autor lo advierte de forma explicita.
+- No contiene pesos, checkpoints ni pipeline de inferencia: no es utilizable como modelo.
+- La licencia es "other", sin terminos comerciales detallados en la informacion disponible; conviene revisar las condiciones antes de reutilizar los materiales.
+- Los ficheros JSON son intermedios de produccion y pueden no tener sentido fuera de la cadena de subtitulos original.
+- Riesgo de confusion: el nombre del repositorio sugiere descarga de workflows, lo que puede provocar errores en automatizaciones que esperen grafos validos.
+- No se documentan sesgos ni alucinaciones porque no hay modelo generativo implicado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-202-comfyui-workflows
-- Video en YouTube: https://youtu.be/c2Tn3P3hldI
-- Video en Bilibili: https://www.bilibili.com/video/BV1XjcfzzEyh/
-- ComfyUI (entorno necesario para los workflows): no disponible en la informacion proporcionada
-- AI Toolkit (mencionado en la model card): no disponible en la informacion proporcionada
-- Modelo "Qwen 2512" (mencionado en la model card): no disponible en la informacion proporcionada
+- Video del episodio 202 en YouTube: https://youtu.be/6df_sR2dVBI

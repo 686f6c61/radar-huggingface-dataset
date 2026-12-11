@@ -2,56 +2,59 @@
 
 ## Resumen
 
-NanoReason-7B-SFT es un checkpoint de investigación publicado por el usuario independiente kowanietz, fruto de un ajuste fino supervisado (SFT) del modelo OLMo 3 7B de Ai2 sobre trazas de razonamiento del dataset Dolci-Think-SFT-7B. Constituye la primera etapa del pipeline de post-entrenamiento orientado a razonamiento de la serie NanoReason, que continúa con las variantes SFT-Refined y Think. El modelo no está afiliado a Ai2 y se distribuye bajo licencia Apache 2.0.
+NanoReason-7B-SFT es un checkpoint de investigación publicado por el desarrollador independiente kowanietz, construido mediante ajuste supervisado (SFT) sobre el modelo base OLMo 3 7B de Ai2. Forma parte de una serie de post-entrenamiento orientada al razonamiento que encadena cuatro etapas: OLMo 3 7B, SFT, SFT-Refined y Think. Este checkpoint corresponde únicamente a la primera etapa de SFT y no debe confundirse con las versiones posteriores, que obtienen resultados notablemente superiores en los benchmarks publicados.
 
-El objetivo es dotar a un modelo base de 7.298 millones de parámetros de capacidad de razonamiento paso a paso mediante SFT sobre 100.000 ejemplos muestreados, con secuencias empaquetadas de 16.384 tokens y 6.000 pasos de optimización a una tasa de aprendizaje de 1,5e-5. El entrenamiento se realizó en un único nodo de 4 GPU NVIDIA A100 de 40 GB, consumiendo aproximadamente 92 horas-GPU en esta etapa.
+El modelo resuelve el problema de dotar a un transformer denso de 7.298 millones de parámetros de trazas de razonamiento de tipo think, partiendo de un modelo base entrenado por Ai2. El ajuste se realizó sobre el dataset Dolci-Think-SFT-7B, con una ventana de secuencia de 16.384 tokens durante el entrenamiento y evaluado con 32.768 tokens de contexto. Requiere `transformers>=5.19.0` y se distribuye con licencia Apache 2.0, lo que facilita su uso comercial y su reproducción.
 
-Su relevancia radica en que demuestra que es posible obtener mejoras sustanciales en benchmarks de razonamiento (MATH-500 pasa de 63,00 a 88,40; AIME 2024 de 12,08 a 30,21) con un presupuesto de cómputo modesto sobre un modelo abierto. Es un artefacto de investigación reproducible, con código, configuraciones y resultados publicados en el repositorio GitHub del autor.
+Su relevancia actual radica en ser un ejemplo reproducible y de bajo coste (unas 92 GPU-horas en 4× A100 40 GB) de cómo el SFT sobre trazas de razonamiento mejora sustancialmente tareas matemáticas y de instrucciones respecto al modelo base, sirviendo como referencia para investigadores que quieran replicar o extender el pipeline NanoReason.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (OLMo 3) |
-| Parámetros totales | 7.298.011.136 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (evaluación); entrenamiento con secuencias de 16.384 tokens |
-| Tipos de cuantización | no disponible (pesos publicados en BF16/safetensors) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer denso (familia OLMo 3) |
+| Parametros totales | 7.298.011.136 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens en evaluacion; 16.384 tokens en entrenamiento (empaquetado) |
+| Tipos de cuantizacion | No disponible (el autor solo menciona BF16 para evaluacion) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del OLMo 3 7B de Ai2, un transformer decoder-only de 7.298 millones de parámetros. Los pesos preentrenados proceden de allenai/Olmo-3-1025-7B, mientras que el tokenizador y la plantilla de chat provienen de OLMo 3 Think-SFT. El ajuste se realizó sobre el dataset allenai/Dolci-Think-SFT-7B, del que se muestreó un pool de 100.000 ejemplos (104.528 turnos de usuario). El schedule consistió en 6.000 pasos de optimizador con learning rate de 1,5e-5 y secuencias empaquetadas de 16.384 tokens.
+El modelo es un transformer denso de la familia OLMo 3, con 7.298 millones de parametros heredados del modelo base allenai/Olmo-3-1025-7B. El tokenizador y la plantilla de chat provienen de OLMo 3 Think-SFT, lo que condiciona el formato de las conversaciones y las etiquetas think empleadas durante el ajuste. La innovacion tecnica del checkpoint no reside en la arquitectura, sino en el proceso de post-entrenamiento: SFT sobre trazas de razonamiento para inducir comportamiento de cadena de pensamiento.
 
-No se especifica en la información disponible si hubo fases de RLHF o DPO en esta etapa; se trata exclusivamente de SFT. Una auditoría del pool de origen encontró cero coincidencias exactas normalizadas con prompts de benchmark, aunque el propio autor advierte que las comprobaciones de coincidencia exacta no descartan paráfrasis ni solapamiento con el preentrenamiento. El entrenamiento se ejecutó en 4× NVIDIA A100 40 GB (un solo nodo) durante unas 92 horas-GPU.
+El entrenamiento se realizo sobre el dataset Dolci-Think-SFT-7B, con un pool de muestreo de 100.000 ejemplos, durante 6.000 pasos de optimizador con una tasa de aprendizaje de 1.5e-5 y secuencias empaquetadas de 16.384 tokens. Se emplearon 4× NVIDIA A100 de 40 GB en un unico nodo, con un coste aproximado de 92 GPU-horas. El autor indica que una auditoria del pool de origen encontro cero coincidencias exactas normalizadas con prompts de benchmark en los 100.000 ejemplos (104.528 turnos de usuario), aunque advierte que las comprobaciones de coincidencia exacta no descartan parafrasis ni solapamiento con el preentrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat compatible con `transformers`.
-- Razonamiento paso a paso (traza de pensamiento) inducido por SFT sobre trazas de razonamiento de Dolci.
-- Razonamiento matemático: mejoras notables en MATH-500, AIME 2024 y AIME 2025.
-- Razonamiento científico de nivel graduate (GPQA Main).
-- Instrucciones y seguimiento de formato (IFEval).
-- Razonamiento multi-paso general (BBH).
-- Capacidad multilingüe limitada al inglés según la model card.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generacion de texto conversacional en ingles con plantilla de chat compatible con `transformers`.
+- Razonamiento de tipo think: el modelo produce trazas de pensamiento antes de la respuesta final, aunque en esta etapa a menudo agota el presupuesto de tokens antes de concluir.
+- Razonamiento matematico: mejoras sustanciales en MATH-500 (88,40 %) y AIME 2024 (30,21 %) respecto al base.
+- Razonamiento cientifico de nivel graduado: GPQA Main alcanza 32,37 %.
+- Seguimiento de instrucciones: IFEval llega a 63,77 % frente al 34,57 % del base.
+- Razonamiento multi-paso general: BBH micro exact match de 60,34 %.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y multi-step reasoning: no documentadas de forma explicita; el comportamiento think sugiere razonamiento multi-paso, pero sin soporte declarado de agentes.
+- Capacidades multilingues: limitadas al ingles.
+- Capacidades especiales: modo think mediante etiquetas think; sin vision ni audio.
 
 ## Casos de uso
 
-- Investigación en post-entrenamiento: sirve como punto de partida reproducible para estudiar el efecto del SFT sobre razonamiento en modelos abiertos de 7B, con configuraciones y resultados publicados.
-- Evaluación comparativa de pipelines de razonamiento: al formar parte de una serie (Base → SFT → SFT-Refined → Think), permite aislar la contribución de cada etapa sobre los mismos benchmarks.
-- Generación de soluciones matemáticas paso a paso: adecuado para prototipos de tutores o asistentes que necesitan mostrar el desarrollo de un problema, dado su rendimiento en MATH-500 (88,40).
-- Experimentación académica con recursos limitados: entrenable y desplegable en un nodo de 4× A100 40 GB, lo que lo hace accesible para laboratorios con presupuesto moderado.
-- Base para ajustes posteriores: al estar bajo Apache 2.0 y en safetensors, puede servir como inicialización para SFT adicional o RLVR en dominios específicos.
-- Evaluación de robustez y alucinación en razonamiento: útil para estudiar el fenómeno de generaciones largas que agotan el presupuesto de tokens antes de emitir una respuesta final, documentado por el autor.
+- Investigacion en post-entrenamiento: sirve como punto de partida reproducible para estudiar el efecto del SFT sobre trazas de razonamiento, comparando directamente con el base OLMo 3 7B y con las etapas Refined y Think del mismo autor.
+- Generacion de soluciones matematicas paso a paso: adecuado para entornos educativos o de evaluacion donde se quiera mostrar el desarrollo del razonamiento, gracias a su mejora de 63,00 % a 88,40 % en MATH-500.
+- Evaluacion comparativa de pipelines de razonamiento: util como baseline intermedio en estudios que midan la contribucion de cada etapa (SFT, refinamiento, RL) al rendimiento final.
+- Generacion de texto en ingles con instrucciones: con un IFEval de 63,77 %, puede emplearse en tareas de seguimiento de instrucciones moderadamente complejas donde no se requiera el maximo rendimiento.
+- Reproduccion de experimentos a bajo coste: con 92 GPU-horas en 4× A100 40 GB, es viable replicar el entrenamiento en infraestructura academica o de un solo nodo.
+- Fine-tuning posterior: al estar bajo Apache 2.0 y en safetensors, puede servir como base para ajustes adicionales orientados a dominios concretos en ingles.
+- Analisis de fallos de razonamiento: su tendencia documentada a agotar el presupuesto de tokens antes de responder lo convierte en un caso de estudio util para investigar control de longitud en generaciones think.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (porcentajes; evaluados con OLMES/vLLM en BF16 y contexto de 32.768 tokens):
+Resultados publicados por el autor (porcentajes), evaluados con OLMES/vLLM en BF16 y contexto de 32.768 tokens:
 
-| Benchmark | Base | SFT | Refined | Think |
+| Benchmark | Base | SFT (este modelo) | Refined | Think |
 |---|---:|---:|---:|---:|
 | GPQA Main | 28,79 | 32,37 | 42,63 | 41,74 |
 | MATH-500 | 63,00 | 88,40 | 91,00 | 91,00 |
@@ -60,47 +63,51 @@ Resultados publicados en la model card (porcentajes; evaluados con OLMES/vLLM en
 | BBH | no disponible | 60,34 | 67,61 | 69,19 |
 | IFEval | 34,57 | 63,77 | 72,64 | 72,64 |
 
-Notas de evaluación: GPQA Main con exact match (448 preguntas), MATH-500 con flexible exact match, AIME con media pass@1 (30 problemas por año, 32 muestras cada uno), BBH con micro exact match e IFEval con prompt-level loose accuracy. La comparación con Base usa el tokenizador y la plantilla de chat de Think-SFT. El resultado de Base en BBH no se completó.
+Criterios de evaluacion segun el autor: GPQA Main con exact match (448 preguntas), MATH-500 con flexible exact match, AIME con media pass@1 (30 problemas por ano, 32 muestras cada uno), BBH con micro exact match e IFEval con prompt-level loose accuracy. El BBH del modelo base no fue completado.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: en torno a 14,6 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 24 GB para inferencia cómoda con contexto largo.
-- GPU recomendadas: A100 40 GB u 80 GB para evaluación con contexto de 32.768 tokens; H100 para mayor throughput.
-- GPU de consumo: cabe en RTX 3090/4090 (24 GB) en BF16 para contextos moderados; en cuantización de 8 bits o 4 bits podría caber en GPUs de 16 GB, aunque no se documentan cuantizaciones oficiales.
-- Opciones de despliegue: `transformers` (requiere `transformers>=5.19.0`, `torch` y `accelerate`), vLLM (usado en la evaluación con OLMES). No se documenta soporte explícito de llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 14,6 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda al menos 24 GB para contexto moderado.
+- GPU recomendadas: A100 40 GB u 80 GB, H100, o GPUs consumer de 24 GB o mas (RTX 3090, RTX 4090) para BF16 con contexto reducido.
+- Cabe en GPU consumer: si, en modelos con 24 GB o mas en BF16; con cuantizacion a 8 o 4 bits cabria en GPUs de 16 GB o menos, aunque el autor no publica pesos cuantizados.
+- Opciones de despliegue: `transformers` (requiere `transformers>=5.19.0`, `torch` y `accelerate`), vLLM (usado por el autor para evaluacion con OLMES). No se documentan integraciones con llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| NanoReason-7B-SFT | 7,298 B | 32.768 (eval) | Apache 2.0 | SFT sobre Dolci; foco en razonamiento |
-| OLMo 3 7B (base) | 7,298 B | no disponible | Apache 2.0 | Modelo base de Ai2; referencia de partida |
-| NanoReason-7B-SFT-Refined | no disponible | no disponible | Apache 2.0 | Etapa posterior de la misma serie |
-| NanoReason-7B-Think | no disponible | no disponible | Apache 2.0 | Etapa final de la serie |
+| Modelo | Parametros | Contexto | MATH-500 | AIME 2024 | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| NanoReason-7B-SFT | 7,30 B | 32.768 (eval) | 88,40 | 30,21 | Apache 2.0 | Hugging Face |
+| OLMo 3 7B (base) | 7,30 B | no disponible | 63,00 | 12,08 | Apache 2.0 (segun Ai2) | Hugging Face |
+| NanoReason-7B-Refined | 7,30 B (presumible) | no disponible | 91,00 | 45,83 | Apache 2.0 | Hugging Face |
+| NanoReason-7B-Think | 7,30 B (presumible) | no disponible | 91,00 | 45,31 | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos externos comparables en la información proporcionada para establecer una comparación cuantitativa adicional.
+La comparativa se limita a la propia familia NanoReason y al modelo base, ya que la informacion proporcionada no incluye datos de otros modelos de razonamiento de tamano similar. Las etapas Refined y Think superan claramente a este SFT en GPQA, AIME y BBH, por lo que este checkpoint debe considerarse un baseline intermedio y no el estado final del pipeline.
 
 ## Limitaciones y advertencias
 
-- Las generaciones largas a menudo agotan el presupuesto de tokens antes de producir la respuesta final; el autor indica que este comportamiento se reduce en etapas posteriores.
-- Solo soporta inglés según la model card; no se documentan capacidades multilingües.
-- Riesgo de alucinación inherente a modelos de 7B entrenados con SFT; no se han publicado evaluaciones específicas de factualidad.
-- La auditoría del pool de SFT encontró cero coincidencias exactas con prompts de benchmark, pero no descarta paráfrasis ni solapamiento con el preentrenamiento, por lo que los resultados podrían estar parcialmente contaminados.
-- Es un checkpoint de investigación, no un modelo afinado para producción; no se documentan garantías de robustez, seguridad ni alineación.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no está afiliado a Ai2 y no ofrece garantías; conviene revisar el archivo NOTICE del repositorio.
-- No se documentan cuantizaciones oficiales (GGUF, AWQ, GPTQ) ni soporte de tool calling o agentes.
+- Generaciones largas: el autor advierte que a menudo se agota el presupuesto de tokens antes de producir la respuesta final; este comportamiento se reduce en etapas posteriores.
+- Solo ingles: el modelo no declara soporte multilingue.
+- Rendimiento inferior a las etapas posteriores de la misma serie en GPQA, AIME, BBH e IFEval.
+- Riesgo de alucinacion: no se documentan evaluaciones especificas de veracidad ni de tasas de alucinacion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de OLMo 3 y Dolci-Think-SFT-7B, hereda los sesgos de esos datos.
+- Contaminacion de benchmarks: la auditoria solo verifica coincidencias exactas normalizadas y no descarta parafrasis ni solapamiento con el preentrenamiento.
+- Licencia Apache 2.0: permite uso comercial, pero se debe conservar el aviso NOTICE y la atribucion a Ai2 por los pesos preentrenados.
+- El autor no esta afiliado a Ai2; es un checkpoint de investigacion sin garantias de soporte ni mantenimiento.
+- No se publican pesos cuantizados ni integraciones con runtimes de inferencia ligeros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kowanietz/NanoReason-7B-SFT
-- Modelo base: https://huggingface.co/allenai/Olmo-3-1025-7B
-- Tokenizador y plantilla de chat: https://huggingface.co/allenai/Olmo-3-7B-Think-SFT
-- Dataset de SFT: https://huggingface.co/datasets/allenai/Dolci-Think-SFT-7B
-- Repositorio GitHub (código, configs, evaluación): https://github.com/kowanietz/nanoreason
-- Configuración de entrenamiento: https://github.com/kowanietz/nanoreason/blob/main/configs/sft/packed-6k.yaml
-- Resultados y ajustes de evaluación: https://github.com/kowanietz/nanoreason/tree/main/results
+- Modelo base OLMo 3 7B: https://huggingface.co/allenai/Olmo-3-1025-7B
+- Tokenizador y plantilla de chat (OLMo 3 Think-SFT): https://huggingface.co/allenai/Olmo-3-7B-Think-SFT
+- Dataset Dolci-Think-SFT-7B: https://huggingface.co/datasets/allenai/Dolci-Think-SFT-7B
 - Etapa SFT-Refined: https://huggingface.co/kowanietz/NanoReason-7B-SFT-Refined
 - Etapa Think: https://huggingface.co/kowanietz/NanoReason-7B-Think
+- Repositorio NanoReason (codigo, configuraciones y resultados): https://github.com/kowanietz/nanoreason
+- Configuracion de entrenamiento SFT: https://github.com/kowanietz/nanoreason/blob/main/configs/sft/packed-6k.yaml
+- Resultados y ajustes de evaluacion: https://github.com/kowanietz/nanoreason/tree/main/results
 - Licencia: https://huggingface.co/kowanietz/NanoReason-7B-SFT/blob/main/LICENSE
 - NOTICE: https://huggingface.co/kowanietz/NanoReason-7B-SFT/blob/main/NOTICE
+- John von Neumann Institute for Computing (NIC): https://www.john-von-neumann-institut.de/
+- Jülich Supercomputing Centre (JSC): https://www.fz-juelich.de/en/jsc

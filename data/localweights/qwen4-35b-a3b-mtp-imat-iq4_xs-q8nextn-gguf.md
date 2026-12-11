@@ -2,102 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MTP-IMAT-IQ4_XS-Q8nextn-GGUF es una cuantización GGUF de precisión mixta del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario localweights. Se trata de una variante MoE (Mixture of Experts) con capacidades de decodificación especulativa mediante MTP (Multi-Token Prediction), diseñada específicamente para ajustarse a 24 GB de VRAM manteniendo un contexto de 128k tokens. El objetivo declarado es igualar o superar en calidad a la cuantización UD-IQ4_XS de Unsloth en tareas de código, tool calling y matemáticas.
+Qwen4-35B-A3B-MTP-IMAT-IQ4_XS-Q8nextn-GGUF es una cuantizacion GGUF de precision mixta del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario localweights. No se trata de un modelo entrenado desde cero, sino de una distribucion de pesos optimizada para servir el modelo Qwen4-35B-A3B (una arquitectura MoE de 35B parametros con aproximadamente 3B activos) en una unica GPU de 24 GB con contexto largo y decodificacion especulativa MTP. El autor aplica su propio pipeline denominado localweights-quant, que combina GPTQ sobre la rejilla exacta de bloques GGML con un paso de refinamiento de escalas denominado QEP.
 
-La receta de cuantización combina capas del tronco siempre activas en Q8_0, Q5_K y Q6_K, mientras que los expertos MoE se asignan de forma asimétrica: IQ3_S en las capas menos sensibles y q4_K en las capas de salida de expertos. Incluye además una tabla PLE (per-layer embedding) aislada en un segundo shard en Q8_0 y un sidecar FP8 para descarga desde disco. El resultado son dos shards GGUF de 18,617 GiB y 20,276 GiB respectivamente.
+La relevancia de esta ficha reside en que el autor reporta cifras de precision y rendimiento medibles (perplejidad WikiText-2, GPQA Diamond, AIME 2025 y velocidad de decodificacion MTP) que superan, segun sus propias mediciones, a la cuantizacion de referencia Unsloth UD-IQ4_XS. El objetivo declarado es el servicio especulativo de contexto largo en una sola RTX 3090 Ti, con una longitud maxima de peticion de 131.072 tokens y una capacidad total de cache KV en FP8 de 190.909 tokens.
 
-El modelo es relevante para quienes necesitan ejecutar un MoE de gran tamaño con contexto largo en una única GPU de consumo o workstation de 24 GB, sacrificando algo de precisión en los expertos menos sensibles a cambio de mantener la calidad global. La licencia Apache 2.0 del modelo base facilita su uso comercial.
+El repositorio ocupa 68,7 GB e incluye dos shards GGUF principales (descarga por defecto de 31,51 GB) mas tablas opcionales de mayor precision en el directorio engram. La licencia es Apache 2.0, heredada del modelo base. No se dispone de informacion sobre los idiomas soportados ni de la model card del modelo base en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con MTP (Multi-Token Prediction) y componentes SSM/híbridos (según nombres de tensores: `ssm_out`, `ssm_beta_alpha`) |
-| Parametros totales | 99.759.009 (dato real de safetensors del modelo base) |
-| Parametros activos | no disponible (etiqueta "A3B" sugiere ~3B activos, sin confirmación numérica) |
-| Longitud de contexto | 131.072 tokens (configurado en el ejemplo de despliegue) |
-| Tipos de cuantizacion | IQ4_XS mixta: Q8_0, Q5_K, Q6_K, IQ3_S, q4_K en distintas capas; PLE en Q8_0 + sidecar FP8 (float8_e4m3fn) |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE (mezcla de expertos) con atencion hibrida y MTP (multi-token prediction); detalles completos del modelo base no disponibles |
+| Parametros totales | 99.759.009 (dato de safetensors del repo; el nombre comercial indica 35B, discrepancia no aclarada en la informacion disponible) |
+| Parametros activos | A3B segun el nombre del modelo (aproximadamente 3B activos); cifra exacta no disponible |
+| Longitud de contexto | 131.072 tokens de longitud maxima de peticion unica; capacidad de cache KV FP8 de 190.909 tokens |
+| Tipos de cuantizacion | IQ4_XS (mayoria de expertos), IQ3_S (expertos de capas 4-13), Q4_K/Q5_K (ffn_down_exps), Q5_K (attn_qkv_gate, token_embd, expertos MTP), Q6_K (output.weight, hc_*_up), Q8_0 (capas siempre activas, ssm_beta_alpha, MTP), BF16 (indexer, ple_*); PLE shard 2 en IQ4_NL con opciones Q5_0 y Q8_0 |
+| Idiomas soportados | no disponible (la calibracion uso 11 lenguajes de codigo, prosa, tool-calling y matematicas, pero no se detalla el conjunto final) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (2 shards) + mmproj F16 + imatrix + sidecar FP8 |
+| Formato de pesos | GGUF (dos shards principales; tablas PLE opcionales en engram/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con mecanismos híbridos: los nombres de tensores de la receta (`ssm_out`, `ssm_beta_alpha`, `hc_*_down_inject`, `hc_*_up`, `indexer.{q,k}_proj`) indican la presencia de componentes de espacio de estados (SSM) y capas de inyección/up-projection adicionales, además de un indexador para atención dispersa o selección de tokens. La arquitectura incluye MTP (Multi-Token Prediction) en el bloque `blk.40.*` con tensores `nextn.*`, lo que habilita decodificación especulativa nativa. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
+El modelo base Qwen4-35B-A3B es una arquitectura MoE con aproximadamente 3B parametros activos por token, segun el sufijo A3B del nombre. La model card del cuantizador menciona componentes propios de una arquitectura hibrida: capas SSM (ssm_out, ssm_beta_alpha), atencion con compuerta (attn_qkv_gate), cabezas de intercalado GDN, y un bloque MTP adicional (blk.40.*) con 256 expertos. Tambien aparecen tensores per_layer_token_embd (PLE) de gran tamano (160.003.584 x 128) y un indexer con proyecciones q/k, lo que sugiere mecanismos de atencion dispersa o indexada. No se dispone de la model card del modelo base ni de los detalles de su dataset de entrenamiento (numero de tokens, composicion, RLHF/DPO).
 
-La cuantización aplicada por localweights es una receta de precisión mixta guiada por un escaneo empírico de sensibilidad por capa (`eval_code_mix`). Las capas del tronco siempre activas se mantienen en Q8_0 (atención q/k/v/output, `ssm_out`, `ffn_*_shexp`, inyecciones `hc_*`), Q5_K (embeddings de token) y Q6_K (output). Los expertos MoE se asignan de forma Pareto: IQ3_S en las capas medias menos sensibles (4 a 13) y q4_K en las proyecciones down de expertos, con Q5_K adicional en capas finales. El bloque MTP se cuantiza en Q8_0 salvo los expertos (`ffn_*_exps` en Q5_K). La tabla PLE se aísla en un segundo shard en Q8_0 y se acompaña de un sidecar FP8 con error RMS relativo de 0,0264.
+El proceso de cuantizacion del autor es el elemento central de esta publicacion. Se describe un pipeline causal de cuatro brazos (arm_rtn, arm_swiglu, arm_gptq, arm_gptq_qep) evaluado sobre logits BF16 emparejados en dominios de prosa, codigo y heldout. El paso GPTQ redujo la divergencia KL frente a BF16 (-0,01083 en prosa, -0,00760 en codigo, -0,01076 en heldout), y el paso QEP aporto la mayor mejora de perplejidad (-0,1368 en prosa, -0,0114 en codigo, -0,1561 en heldout). La calibracion uso 1,95M tokens multidisciplinares y una matriz de importancia imatrix_v3 de 1,02M tokens. El injerto limpio del bloque MTP blk.40 combina los expertos ffn del brazo arm_gptq (256/256 en Q5_K) con las capas L00-L39 y output.weight del brazo arm_gptq_qep, lo que eleva la aceptacion MTP en vLLM del 75,92% al 81,71% con sidecar FP8 y al 83,69% con GGUF directo Q5_0.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con modo de predicción multi-token (MTP) para decodificación especulativa.
-- Generación de código y tareas de tool calling, evaluadas en el benchmark `eval_code_mix` del autor.
-- Razonamiento matemático (prueba de `127*43=5461` y `df_check` tool call superadas según la model card).
-- Capacidades multimodales: el repo incluye `mmproj-Qwen4-35B-A3B-F16.gguf` (858 MiB), lo que sugiere soporte de visión vía proyector multimodal.
-- Tool calling / function calling: validado con `df_check` en el entorno de pruebas.
-- Contexto largo: recuperación verbatim de aguja en 69.692 tokens de prompt.
-- Decodificación especulativa con MTP: tasas de aceptación de 85,60% (d=1) y 49,58% (d=3).
-- Idiomas: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento de proposito general, con resultados medidos en GPQA Diamond (88,38%) y AIME 2025 (100,0%).
+- Razonamiento matematico de competicion: AIME 2025 resuelto con 30/30 aciertos en modo adaptativo 32k-128k.
+- Modo de razonamiento con etiquetas think, segun la calibracion mencionada de matematicas con etiquetas think.
+- Tool calling: la calibracion incluye datos de Hermes tool-calling, lo que indica soporte entrenado para function calling.
+- Decodificacion especulativa MTP integrada (bloque blk.40 con 256 expertos), con tasas de aceptacion medidas del 81,71%-83,69%.
+- Contexto largo: hasta 131.072 tokens por peticion y 190.909 tokens de cache KV total en FP8.
+- Capacidades multilingues: la calibracion cubre 11 lenguajes de codigo, aunque no se detalla el conjunto final de idiomas soportados.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas explicitamente en la informacion disponible, aunque el soporte de tool calling y contexto largo son indicios.
+- Vision y audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de código en local: el modelo puede integrarse en un IDE o CLI para autocompletado y generación de funciones, aprovechando la cuantización IQ4_XS que cabe en 24 GB de VRAM y el tool calling validado.
-- Agente autónomo con tool calling: la tasa de aceptación MTP del 85,60% y el soporte de function calling permiten construir agentes multi-paso con latencia reducida en una sola GPU.
-- Análisis de repositorios largos: con 131.072 tokens de contexto y recuperación verbatim verificada a 69.692 tokens, es adecuado para revisar codebases completas o documentación extensa en una pasada.
-- Razonamiento matemático asistido: útil para resolución de problemas paso a paso y verificación de cálculos, con la ventaja de ejecución local sin dependencia de API.
-- Procesamiento multimodal local: el `mmproj` F16 incluido permite tareas de visión (descripción de imágenes, OCR, VQA) en el mismo despliegue GGUF.
-- Despliegue en workstation de 24 GB: con `vllm-gguf-plugin` y sidecar PLE descargado a disco, se logra contexto 128k con 1,46x concurrencia, apto para servicios internos de inferencia.
-- Evaluación e investigación de cuantizaciones: el repo incluye `imatrix.gguf` (381 MiB, 400 x 512 chunks con `--nextn --parse-special`), útil para reproducir o extender la receta de cuantización.
+- Servicio de razonamiento cientifico en una sola GPU de 24 GB: con GPQA Diamond al 88,38% y contexto adaptativo de hasta 128k, el modelo puede responder preguntas de nivel doctorado en fisica, quimica y biologia en una RTX 3090 Ti sin infraestructura multi-GPU.
+- Resolucion de problemas matematicos de competicion: AIME 2025 al 100% con ventana adaptativa 32k-128k lo hace adecuado para tutoria o generacion de soluciones paso a paso en entornos educativos, aunque requiere validacion humana por el riesgo de alucinacion.
+- Asistente de codigo con contexto de repositorio completo: la ventana de 131.072 tokens permite cargar archivos multiples y documentacion extensa; la calibracion incluye codigo en 11 lenguajes, lo que respalda la generacion y revision de codigo en pipelines de CI/CD con tool calling.
+- Agente con llamadas a herramientas en produccion: el soporte de Hermes tool-calling en la calibracion y la decodificacion MTP a ~195 tok/s en single-stream permiten integrar el modelo en flujos de agentes que necesitan latencia baja y multiples turnos.
+- Servicio de chat multi-turno con contexto largo: la cache KV FP8 de 190.909 tokens y la ventana de 131k permiten mantener conversaciones extensas o documentos de referencia largos en memoria en una sola GPU consumer.
+- Despliegue en estaciones de trabajo con RTX 3090 Ti para prototipado e investigacion: el shard principal de 18,617 GiB mas el shard PLE de 10,729 GiB caben en 24 GB de VRAM con la carga directa de PLE desde GGUF, sin necesidad de sidecar FP8 en disco.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio documenta un estudio de ablacion causal con cuatro brazos y metricas reproducibles (PPL, KLD, GPQA, AIME), util para investigadores que estudien el impacto de GPTQ e imatrix en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre `64 x 512` chunks disjuntos de `eval_code_mix.txt` (código + herramientas + GSM8K test):
+| Benchmark | Resultado | Referencia comparada |
+|---|---|---|
+| WikiText-2 PPL (580 x 512), PLE Q8_0 | 7,3983 ± 0,05162 | Q8_0 local 7,5171; UD-Q6_K 7,5058; Unsloth UD-IQ4_XS ~7,60 |
+| WikiText-2 PPL, PLE Q5_0 | 7,3912 ± 0,05153 | Igual que arriba |
+| WikiText-2 PPL, PLE IQ4_NL | 7,4010 ± 0,05163 | Igual que arriba |
+| GPQA Diamond (198 preguntas, vLLM + PLE FP8, adaptativo 32k-128k) | 88,38% (175/198) | BF16 publicado 86,9%; Unsloth UD-IQ4_XS 86,36% |
+| GPQA Diamond (limite uniforme 32k) | 84,85% (168/198) | No disponible |
+| AIME 2025 (30 preguntas, adaptativo 32k-128k) | 100,0% (30/30) | No disponible |
+| AIME 2025 (limite 32k) | 93,33% (28/30) | No disponible |
+| Velocidad MTP, single-stream (Q5_0 GGUF directo) | 195,21 tok/s, 83,69% aceptacion MTP | 195,20 tok/s, 81,71% (sidecar FP8) |
+| Velocidad MTP, single-stream (IQ4_NL GGUF directo) | 195,83 tok/s, 83,29% aceptacion MTP | 183,38 tok/s, 75,92% (iteracion previa) |
+| Velocidad MTP, concurrencia 4x | 348,56 tok/s | No disponible |
 
-| Quant | Shard 1 | Mean KLD | Same Top-1 | d=1 MTP Accept | d=3 MTP Accept |
-|---|---:|---:|---:|---:|---:|
-| v2_A | 18,60 GiB | 0,0431 | 95,61% | 84,13% (120,3 tok/s) | 48,71% |
-| **v2_B (publicado)** | 18,61 GiB | 0,0429 | 95,79% | 85,60% (119,2 tok/s) | 49,58% |
-| v2_C | 18,58 GiB | 0,0448 | 95,75% | 85,11% (138,7 tok/s) | 48,99% |
-| Unsloth `UD-IQ4_XS` (ref) | 19,10 GiB | 0,0432 | 95,88% | 84,62% (131,7 tok/s) | 48,53% |
-
-Pruebas en RTX 3090 Ti (24 GB VRAM) con `vllm-gguf-plugin`:
-- Carga del modelo: 19,13 GiB en 10,83 s con sidecar PLE FP8 descargado a disco.
-- Contexto y KV cache: `--max-model-len 131072`, `--kv-cache-memory-bytes 2500M` → 190.909 tokens KV (1,46x concurrencia a 128k).
-- Decodificación: 186,88 tok/s en estado estacionario (1024 tok, Rust LRU decode), 78,09% MTP en Rust y 85,60% MTP en A100 con `llama-server`.
-- Aguja en contexto largo: recuperación verbatim de 69.692 tokens en 68,55 s, pico de VRAM 24.063 / 24.564 MiB, `VmPin: 0 kB`.
+Los datos proceden de la model card del cuantizador; no se dispone de verificacion independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~19,13 GiB en carga para el shard 1 + sidecar PLE descargado a disco; pico de 24.063 MiB en prueba de contexto largo con 128k.
-- GPU recomendadas: RTX 3090 Ti (validada por el autor), RTX 4090 (24 GB), A100 (validada para MTP con `llama-server`), H100 para mayor throughput.
-- Cabe en GPU de consumo de 24 GB (3090, 4090) siempre que se use el sidecar PLE descargado a disco; sin él, los dos shards suman ~38,9 GiB y no caben en 24 GB.
-- Opciones de despliegue: `vllm-gguf-plugin` (validado), `llama-server` (validado en A100 para MTP), llama.cpp y Ollama como alternativas GGUF estándar.
-- Latencia y throughput: 186,88 tok/s en RTX 3090 Ti (Rust LRU decode); 119,2 tok/s con MTP d=1 en el benchmark; 138,7 tok/s en la variante v2_C.
+- VRAM estimada para inferencia: el shard principal ocupa 18,617 GiB y el shard PLE IQ4_NL 10,729 GiB; el total por defecto es de 29,35 GiB, pero el PLE puede descargarse a CPU o a disco, permitiendo que el shard principal y la cache KV FP8 de 190.909 tokens quepan en una GPU de 24 GB.
+- GPU recomendadas: RTX 3090 Ti (24 GB) es la plataforma de referencia medida por el autor; se espera compatibilidad con RTX 4090 (24 GB), A100 40/80 GB y H100 para mayor margen de contexto y concurrencia.
+- Cabe en GPU consumer: si, en RTX 3090 Ti y RTX 4090 con la configuracion de PLE descargado a CPU o disco.
+- Opciones de despliegue: llama.cpp (con -ot per_layer_token_embd=CPU para el PLE) y vllm-gguf-plugin (rama feat/ple-gguf-direct, carga directa de GGUF sin sidecar FP8). No se mencionan Ollama ni TGI en la informacion disponible.
+- Sidecar FP8 opcional de 20,48 GB en disco para el PLE en float8_e4m3fn (rel_rms_error = 0,0264).
+- Latencia y throughput medidos: 195,21-195,83 tok/s single-stream con aceptacion MTP del 83,29-83,69%; 348,56 tok/s con concurrencia 4x en RTX 3090 Ti.
+- Tablas PLE opcionales: Q5_0 (14,08 GB, total 34,07 GB) y Q8_0 (21,77 GB, total 41,76 GB) en engram/, que los auto-descargadores no obtienen por defecto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-MTP-IMAT-IQ4_XS (este) | 99,76 M (safetensors) | 131.072 | Apache 2.0 | GGUF (2 shards) + FP8 sidecar | Mean KLD 0,0429; MTP 85,60% d=1 |
-| Unsloth `UD-IQ4_XS` (referencia) | no disponible | no disponible | Apache 2.0 (base) | GGUF | Mean KLD 0,0432; MTP 84,62% d=1; 19,10 GiB |
-| v2_A (variante del autor) | idéntico | 131.072 | Apache 2.0 | GGUF | Mean KLD 0,0431; MTP 84,13% d=1 |
-| v2_C (variante del autor) | idéntico | 131.072 | Apache 2.0 | GGUF | Mean KLD 0,0448; MTP 85,11% d=1; 138,7 tok/s |
+| Modelo | Parametros | Contexto | GPQA Diamond | WikiText-2 PPL | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| localweights IQ4_XS (esta ficha) | ~35B MoE / ~3B activos | 131.072 | 88,38% | 7,3983 | Apache 2.0 | GGUF, 1443 descargas |
+| Unsloth UD-IQ4_XS | ~35B MoE / ~3B activos | no disponible | 86,36% | ~7,60 | Apache 2.0 (heredada) | GGUF |
+| Q8_0 local (referencia del autor) | ~35B MoE / ~3B activos | no disponible | no disponible | 7,5171 | Apache 2.0 (heredada) | GGUF |
+| UD-Q6_K local (referencia del autor) | ~35B MoE / ~3B activos | no disponible | no disponible | 7,5058 | Apache 2.0 (heredada) | GGUF |
 
-No se dispone de comparación con modelos de otros autores (p. ej. Llama, Mistral) en la información proporcionada.
+Las comparaciones se limitan a las cuantizaciones del mismo modelo base citadas en la model card; no se dispone de datos de modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo 1 descarga y 0 likes en el momento de la ficha: modelo muy reciente y sin validación comunitaria amplia.
-- Los benchmarks son del propio autor y sobre un conjunto específico (`eval_code_mix.txt`); no hay evaluación independiente.
-- La cuantización IQ3_S en capas medias de expertos puede degradar tareas no cubiertas por el benchmark (código, tools, matemáticas); no hay evaluación de otros dominios.
-- El uso de 128k de contexto requiere el sidecar PLE descargado a disco y `vllm-gguf-plugin`; no es un despliegue GGUF estándar en todos los runners.
-- El pico de VRAM en contexto largo (24.063 MiB) deja muy poco margen en GPUs de 24 GB; otras cargas concurrentes pueden provocar OOM.
-- Idiomas soportados no documentados; el rendimiento multilingüe no está verificado.
-- Riesgo de alucinación inherente al modelo base, no mitigado por la cuantización.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen/Qwen4-35B-A3B por si impone condiciones adicionales.
-- El número de parámetros reportado (99,76 M) corresponde a safetensors del modelo base y no refleja el tamaño real del MoE; interpretarlo con cautela.
+- Todos los benchmarks y velocidades proceden del autor de la cuantizacion; no hay verificacion independiente y las condiciones de medicion (vLLM, PLE FP8, contexto adaptativo) pueden no ser reproducibles en otros entornos.
+- El dato de parametros totales de safetensors (99.759.009) no concuerda con el nombre comercial (35B); la discrepancia no se aclara en la informacion disponible y conviene tratarla con cautela.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en razonamiento matematico y cientifico de nivel avanzado; los resultados en AIME y GPQA no garantizan correccion en produccion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; el modelo base puede heredar sesgos de su dataset de entrenamiento.
+- Idiomas soportados no documentados; la calibracion cubre 11 lenguajes de codigo, pero no se detalla el rendimiento por idioma.
+- Dependencia de kernels y plugins especificos: el despliegue optimo requiere vllm-gguf-plugin en la rama feat/ple-gguf-direct o llama.cpp con offload del PLE a CPU; otras herramientas pueden no cargar el modelo correctamente.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B puede tener terminos adicionales no reflejados en esta ficha; conviene verificar la licencia del modelo base.
+- El repositorio incluye tablas PLE opcionales que los auto-descargadores no obtienen por defecto; un despliegue que no las solicite usara IQ4_NL, con la precision correspondiente.
+- La model card menciona etiquetas think para el modo de razonamiento; el formato exacto de invocacion no se detalla.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/localweights/Qwen4-35B-A3B-MTP-IMAT-IQ4_XS-Q8nextn-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Directorio de tablas PLE opcionales: https://huggingface.co/localweights/Qwen4-35B-A3B-MTP-IMAT-IQ4_XS-Q8nextn-GGUF/tree/main/engram
+- Dataset AIME 2025 citado: https://huggingface.co/datasets/MathArena/aime_2025
+- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios de codigo o demos adicionales.

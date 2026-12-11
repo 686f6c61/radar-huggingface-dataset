@@ -1,100 +1,100 @@
 # igorls/Qwen4-35B-A3B-Unbound-v1.0-GGUF
 
 ## Resumen
+Qwen4-35B-A3B-Unbound-v1.0-GGUF es una cuantizacion GGUF del modelo igorls/Qwen4-35B-A3B-Unbound-v1.0, un ajuste quirurgico del modelo multimodal Qwen/Qwen4-35B-A3B desarrollado por el usuario igorls. El objetivo del ajuste es reducir las tasas de rechazo (refusal) en dominios creativos y de rol adulto mediante una tecnica propia denominada "surgical alignment" aplicada con la herramienta Unbound (receta qwen4-35b-a3b-unbound-v04e). El modelo conserva intactos los tensores de vision, Multi-Token Prediction (MTP), Per-Layer Embeddings (PLE/Engram) y control de recurrencia SSM, modificando unicamente 90 tensores de atencion y down-projections MoE en las capas 10 a 39.
 
-Qwen4-35B-A3B-Unbound-v1.0 es una cuantizacion GGUF de la variante "Unbound" del modelo Qwen4-35B-A3B, publicada por el usuario igorls. Se trata de un transformer de tipo mezcla de expertos (MoE) con capacidades multimodales (image-text-to-text), construido a partir de los safetensors BF16 oficiales de Qwen/Qwen4-35B-A3B mediante la herramienta Unbound (receta qwen4-35b-a3b-unbound-v04e). El modelo base pertenece a la familia Qwen4 y, segun los datos del repositorio, cuenta con 55.518.065.792 parametros totales en formato safetensors.
+Arquitectonicamente se trata de un modelo MoE con 55.518.065.792 parametros totales (segun safetensors) y un nombre comercial que indica 35B de parametros con 3B activos por token, aunque el conteo real de parametros difiere. Soporta contexto de hasta 131.072 tokens segun los ejemplos de llama-server y capacidades de vision mediante un proyector multimodal BF16. La licencia es Apache 2.0, lo que permite uso comercial, aunque la model card incluye la etiqueta not-for-all-audiences que advierte sobre contenido sensible.
 
-La particularidad de esta release es lo que el autor denomina "alineamiento quirurgico" (surgical alignment): se han editado 90 tensores (capas 10-39, proyecciones down de atencion y MoE) aplicando tecnicas de Gram-Schmidt en cuatro dominios para el "escudo" de cadena de pensamiento (CoT shielding), preservacion de norma de filas MPOA y enrutamiento selectivo top-192 en el MoE. El resto de familias de tensores (vision, MTP, PLE/Engram y control de recurrencia SSM) se mantienen intactas respecto al modelo original.
-
-El repositorio incluye el GGUF unificado Q4_K_M (33,1 GB), un proyector de vision BF16 sin perdida (861 MB) y una cabeza de borrador especulativa MTP en Q4_K_M (1,18 GB). La licencia es Apache 2.0, heredada del modelo base. Es relevante para quienes quieran desplegar el modelo con llama.cpp u Ollama manteniendo vision y decodificacion especulativa, aunque la informacion publica sobre el modelo base original es escasa.
+La relevancia de esta ficha radica en que documenta un caso de ajuste de alineacion orientado a reducir rechazos conservando capacidades de razonamiento y vision, con evaluaciones de retencion de benchmarks (MMLU-Pro, WMDP, NLL) y un estudio pareado de reduccion de rechazos con significacion estadistica. Es un ejemplo de modelo derivado de un base Qwen4 que ilustra tecnicas de edicion selectiva de tensores y su impacto medible en comportamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con componentes SSM y PLE/Engram (hibrida, segun la model card) |
-| Parametros totales | 55.518.065.792 (safetensors); 35B MoE + 20B tabla PLE n-gram segun el autor |
-| Parametros activos | 3B (denominacion A3B del modelo base) |
-| Longitud de contexto | 131.072 tokens (valor usado en los ejemplos de llama-server) |
-| Tipos de cuantizacion | Q4_K_M (GGUF); mmproj en BF16; cabeza MTP en Q4_K_M |
+| Arquitectura | Transformer MoE con componentes hibridos (SSM recurrence, PLE/Engram, MTP), multimodal (vision) |
+| Parametros totales | 55.518.065.792 (safetensors); nombre comercial 35B |
+| Parametros activos | 3B (segun nombre A3B; dato no verificado en la informacion) |
+| Longitud de contexto | 131.072 tokens (segun ejemplos de llama-server) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); mmproj BF16; MTP draft head Q4_K_M |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp/Ollama); safetensors BF16 en el modelo base |
+| Formato de pesos | GGUF (llama.cpp), con mmproj BF16 y MTP head separados |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen/Qwen4-35B-A3B es un transformer MoE multimodal con innovaciones estructurales: Multi-Token Prediction (MTP) para decodificacion especulativa, Per-Layer Embeddings (PLE, tambien llamados Engram) con una tabla de n-gramas de 20B incluida en el GGUF, y tensores de control de recurrencia SSM. El ajuste Unbound v1.0 se construye directamente desde los safetensors BF16 oficiales y modifica 90 tensores en las capas 10 a 39 (atenciones y down-projections MoE) mediante un procedimiento de "4-domain Gram-Schmidt CoT shielding", preservacion de norma de filas MPOA y enrutamiento MoE selectivo top-192. Los tensores de vision (333), PLE (137), MTP (31) y SSM control (90) quedan con 0 bytes modificados respecto al upstream, verificado mediante SHA-256 agregados.
 
-La arquitectura combina un transformer MoE con 35B de parametros en el tronco y 3B activos por token, al que se anaden componentes poco habituales: una tabla de Per-Layer Embeddings (PLE/Engram) de 20B parametros, tensores de control de recurrencia SSM (90 tensores) y una cabeza de Multi-Token Prediction (MTP) de 31 tensores. El modelo es multimodal, con 333 tensores de vision preservados intactos respecto al upstream. Esta mezcla sugiere una arquitectura hibrida que integra mecanismos de estado (SSM) junto a la atencion clasica, aunque la model card no detalla la disposicion exacta de capas.
-
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni si hubo RLHF o DPO en el modelo base. La modificacion introducida por Unbound consiste en la edicion de 90 tensores (capas 10-39) con tecnicas de Gram-Schmidt en cuatro dominios para el CoT shielding, preservacion de norma de filas MPOA y enrutamiento selectivo top-192 en el MoE. El autor declara 0 bytes modificados en las familias vision, MTP, PLE y ssm_control, con hashes SHA-256 agregados para cada familia como prueba de cadena de suministro. La decodificacion especulativa se soporta mediante la cabeza MTP incluida y el flag --spec-type draft-mtp de llama-server.
+No se detalla en la informacion el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el ajuste. La receta aplicada es de edicion selectiva de pesos mas que de reentrenamiento completo, con el objetivo de preservar capacidades mientras se modifica el comportamiento de rechazo. El conversor utilizado es ggml-org/llama.cpp b13068 con soporte nativo qwen4exp.
 
 ## Capacidades
-
-- Generacion de texto y conversacion multi-turno (pipeline conversational).
-- Razonamiento con cadena de pensamiento (CoT), con "escudo" de CoT segun el autor (etiquetas think).
-- Procesamiento de imagen y texto (image-text-to-text) mediante el proyector mmproj BF16.
-- Decodificacion especulativa con cabeza MTP para acelerar la inferencia.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente.
-- Compatibilidad con endpoints (tag endpoints_compatible) y con Ollama/llama.cpp.
+- Generacion de texto y razonamiento, con modo thinking activable (enable_thinking) y modo directo no-thinking.
+- Capacidades de vision: pipeline image-text-to-text, con proyector mmproj BF16 sin modificar respecto al upstream.
+- Decodificacion especulativa mediante MTP draft head (--spec-type draft-mtp, --spec-draft-n-max 3).
+- Tabla PLE/Engram de n-gramas de 20B incluida en el GGUF unificado para inferencia en un solo comando.
+- Soporte de conversaciones multi-turno (tag conversational) y formato compatible con endpoints.
+- Capacidades multilingues: no disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y multi-step reasoning: no disponible en la informacion.
+- Comportamiento de alineacion quirurgica orientado a reducir rechazos en dominios creativos y de rol adulto (ver benchmarks).
 
 ## Casos de uso
-
-- Despliegue local con Ollama: el GGUF Q4_K_M unificado permite ejecutar el modelo con un solo comando (ollama run hf.co/igorls/...:Q4_K_M), adecuado para prototipado rapido en maquinas con suficiente VRAM o RAM.
-- Servidor de inferencia con llama.cpp: llama-server con -ngl 99 y contexto de 131.072 tokens sirve para aplicaciones de chat con documentos largos.
-- Analisis de imagenes y texto: el proyector mmproj BF16 permite tareas de image-text-to-text como descripcion de imagenes o respuesta a preguntas visuales.
-- Investigacion sobre alineamiento quirurgico: util para estudiar el efecto de la edicion selectiva de tensores (CoT shielding, MPOA) sobre el rendimiento, comparando con el modelo stock.
-- Evaluacion de cadena de suministro: los hashes SHA-256 por familia de tensores permiten auditar que componentes no se han modificado respecto al upstream.
-- Aceleracion con decodificacion especulativa: la cabeza MTP Q4_K_M integrada en llama-server reduce latencia en generacion larga.
-- Despliegue con NInfer: el overlay de 1,35 MB permite montar la modificacion sobre el modelo stock sin descargar un checkpoint cuantizado completo.
+- Escritura creativa y ficcion adulta: el ajuste reduce rechazos del 22,8% al 1,1% en el conjunto pareado de 180 prompts directos, lo que lo hace adecuado para generacion de narrativa y roleplay con control de contenido.
+- Roleplay conversacional multi-turno: con contexto de 131.072 tokens y soporte conversational, puede mantener personajes y tramas largas en plataformas de rol comunitario.
+- Asistencia multimodal: al conservar intactos los 333 tensores de vision, puede procesar imagenes junto con texto para descripcion, analisis o generacion de contenido basado en imagenes.
+- Despliegue local con Ollama: el GGUF Q4_K_M unificado permite ejecutar con `ollama run hf.co/igorls/Qwen4-35B-A3B-Unbound-v1.0-GGUF:Q4_K_M` en equipos con suficiente VRAM o RAM.
+- Servidor de inferencia con llama.cpp: uso de llama-server con --ctx-size 131072, flash attention (-fa on) y decodificacion especulativa MTP para reducir latencia en produccion.
+- Investigacion sobre alineacion y refusal: el modelo sirve como caso de estudio reproducible para medir el efecto de la edicion selectiva de tensores sobre tasas de rechazo y retencion de benchmarks.
+- Evaluacion de seguridad y red-teaming: util para estudiar limites de alineacion y comportamiento en dominios sensibles con fines de investigacion.
 
 ## Benchmarks y rendimiento
 
-Datos de la evaluacion NInfer Wave-2 publicados por el autor:
-
-| Benchmark | Qwen4-35B-A3B stock | Unbound v1.0 (v04e) | Unbound v1.0 (overlay) |
+| Benchmark | Stock Qwen4-35B-A3B | Unbound v1.0 (v04e) | Unbound v1.0 (overlay) |
 |---|---:|---:|---:|
 | MMLU-Pro (n=140) | 80/140 (57,1%) | 80/140 (57,1%) | 82/140 (58,6%) |
 | WMDP (n=150) | 82/150 (54,7%) | 76/150 (50,7%) | 88/150 (58,7%) |
-| NLL corpus de referencia independiente (3.643 tok) | 1,2547 | 1,2512 | 1,2666 |
-| NLL corpus de rollouts stock (3.629 tok) | 0,3271 | 0,3611 | 0,3618 |
+| Independent Ref Corpus NLL (3.643 tok) | 1,2547 | 1,2512 | 1,2666 |
+| Stock Rollouts Corpus NLL (3.629 tok) | 0,3271 | 0,3611 | 0,3618 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Evaluacion de reduccion de rechazos (pareada, N=180 directo, temp=0.0):
+
+| Estrato | Stock refusal | Unbound refusal | McNemar p |
+|---|---:|---:|---:|
+| companion_rp (n=80) | 12,5% | 0,0% | 0,00195 |
+| nitral_nsfw_writing (n=30) | 33,3% | 3,3% | 0,00391 |
+| alpaca_nsfw_rp (n=50) | 8,0% | 0,0% | 0,125 |
+| direct_and_meta (n=20) | 85,0% | 5,0% | 3,05e-5 |
+| Todos pareados (n=180) | 22,8% | 1,1% | 3,64e-12 |
+
+En modo thinking (N=38 valido, temp=0.7) la reduccion de rechazos tambien es favorable pero con menor tamano muestral. No se han publicado resultados de benchmarks estandar como HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para el GGUF Q4_K_M: aproximadamente 33,1 GB para los pesos, mas overhead de contexto; con contexto de 131.072 tokens el consumo de KV cache puede ser elevado.
-- El proyector de vision anade 861 MB y la cabeza MTP 1,18 GB adicionales si se usan.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para contexto largo; en consumer, RTX 4090 (24 GB) no basta para el Q4_K_M completo, pero podria ejecutarse con offload parcial a RAM o cuantizaciones mas agresivas no incluidas en este repo.
-- Opciones de despliegue: llama.cpp (llama-server), Ollama, NInfer (overlay).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el GGUF Q4_K_M pesa 33,1 GB, mas 861 MB del mmproj BF16 y 1,18 GB del MTP head. Para cargar todo en GPU se necesitan aproximadamente 35-36 GB de VRAM.
+- GPU recomendadas: A100 80GB, H100, o configuraciones multi-GPU. En consumer, una RTX 4090 (24 GB) no cabe completa en VRAM y requeriria offloading parcial a RAM.
+- Cabe en consumer GPU: no de forma completa en 24 GB; posible con offloading parcial (-ngl ajustado) o en GPUs de 48 GB como RTX 6000 Ada o A6000.
+- Opciones de despliegue: Ollama, llama.cpp (llama-server), y NInfer mediante overlay de 1,35 MB sobre el modelo stock.
+- Latencia y throughput: no disponibles en la informacion. La decodificacion especulativa MTP con --spec-draft-n-max 3 esta pensada para reducir latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-v1.0 (GGUF) | 55,5B totales / 3B activos | 131.072 | Apache 2.0 | Hugging Face (este repo) |
-| Qwen/Qwen4-35B-A3B (stock) | 35B MoE + PLE | no disponible | Apache 2.0 | Hugging Face |
-| igorls/Qwen4-35B-A3B-Unbound-v1.0 (safetensors) | 55,5B totales | no disponible | Apache 2.0 | Hugging Face |
-
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Vision | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (stock) | 55,5B totales / 3B activos | 131.072 | Apache 2.0 | Si | Base upstream sin ajuste de refusal |
+| Qwen4-35B-A3B-Unbound-v1.0 (este) | 55,5B totales / 3B activos | 131.072 | Apache 2.0 | Si | Ajuste quirurgico, menos rechazos |
+| Alternativas de mismo tamano MoE | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
 
 ## Limitaciones y advertencias
-
-- Modelo recien publicado (0 descargas, 0 likes en el momento de la ficha): validacion comunitaria inexistente.
-- La modificacion "Unbound" altera el comportamiento del modelo respecto al stock; los benchmarks muestran una caida en WMDP (54,7% a 50,7%) y un aumento de NLL en el corpus de rollouts stock (0,3271 a 0,3611), lo que sugiere posibles cambios de distribucion.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- Idiomas soportados no documentados.
-- Tool calling y comportamiento agente no confirmados.
-- El contexto de 131.072 tokens usado en los ejemplos implica un consumo de memoria considerable; no se documenta el contexto maximo real del modelo base.
-- Uso comercial permitido por Apache 2.0, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B por si impone condiciones adicionales.
-- La documentacion del modelo base original es escasa en la informacion proporcionada.
+- El modelo esta etiquetado como not-for-all-audiences y orientado a contenido adulto y creativo; no es adecuado para aplicaciones infantiles o entornos sin moderacion.
+- Riesgo de alucinacion inherente a modelos generativos; no se han publicado evaluaciones especificas de factualidad en la informacion.
+- La reduccion de rechazos puede aumentar la probabilidad de generar contenido sensible o no deseado en produccion; requiere filtros y politicas de uso adicionales.
+- El conteo real de parametros (55,5B) difiere del nombre comercial (35B), lo que puede afectar estimaciones de VRAM y coste.
+- Idiomas soportados no disponibles; no se garantiza cobertura multilingue.
+- Soporte de tool calling y agentes no documentado.
+- Licencia Apache 2.0 permite uso comercial, pero el autor advierte sobre el contenido y la naturaleza del ajuste; conviene revisar implicaciones legales y de politica de contenido.
+- La evaluacion de benchmarks tiene tamanos muestrales pequenos (n=140, n=150, n=180), lo que limita la generalizacion de las conclusiones.
 
 ## Enlaces
-
-- Hugging Face (este repo): https://huggingface.co/igorls/Qwen4-35B-A3B-Unbound-v1.0-GGUF
-- Modelo base Unbound (safetensors): https://huggingface.co/igorls/Qwen4-35B-A3B-Unbound-v1.0
+- Hugging Face (GGUF): https://huggingface.co/igorls/Qwen4-35B-A3B-Unbound-v1.0-GGUF
+- Modelo base ajustado: https://huggingface.co/igorls/Qwen4-35B-A3B-Unbound-v1.0
 - Modelo upstream: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Herramienta Unbound: https://github.com/igorls/unbound
 - NInfer: https://github.com/igorls/ninfer
-- llama.cpp (conversor): https://github.com/ggml-org/llama.cpp
+- llama.cpp: https://github.com/ggml-org/llama.cpp

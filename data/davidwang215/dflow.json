@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Davidwang215/DFlow · Hugging Face",
-      "url": "https://huggingface.co/Davidwang215/DFlow",
-      "snippet": "Davidwang215 / DFlow Like 0 License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "Davidwang215/negflow at main - Hugging Face",
-      "url": "https://huggingface.co/Davidwang215/negflow/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "dflow-ai · GitHub",
-      "url": "https://github.com/dflow-ai",
-      "snippet": "GitHub is where dflow-ai builds software. Joined Sep 22, 2026 Block or report dflow-ai"
-    },
-    {
-      "title": "AI workflow | dFlow",
-      "url": "https://dflow.sh/ai-workflow",
-      "snippet": "When a deployed service crashes, stream deployment logs straight into your editor, resolve with your favorite AI tools, apply the fix, and push back to production without leaving your workflow. Common questions about MCP setup, supported editors, and shipping from chat."
-    },
-    {
-      "title": "[2410.14853v2] DFlow: Diverse Dialogue Flow Simulation with Large ...",
-      "url": "https://arxiv.org/abs/2410.14853v2",
-      "snippet": "Developing language model-based dialogue agents requires effective data to train models that can follow specific task logic. However, most existing data simulation methods focus on increasing diversity in language, topics, or dialogue acts at the utterance level, largely neglecting a critical aspect of task logic diversity at the dialogue level. This paper proposes a novel data simulation ..."
-    }
-  ]
+  "sources": []
 }

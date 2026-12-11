@@ -2,67 +2,62 @@
 
 ## Resumen
 
-DFlow es un repositorio de modelo publicado en Hugging Face por el usuario Davidwang215 bajo licencia Apache 2.0. Se trata de un repositorio con acceso restringido (gated), lo que obliga a aceptar condiciones adicionales en la plataforma antes de poder descargar sus pesos. En el momento de la consulta acumula 0 descargas y 0 likes, y no incluye model card descriptiva, pipeline declarado ni lista de idiomas soportados.
+DFlow es un modelo publicado en Hugging Face por el usuario Davidwang215 bajo licencia Apache 2.0. La model card asociada a este repositorio no contiene información técnica publicada: no se especifica arquitectura, número de parámetros, longitud de contexto ni idiomas soportados. La única información disponible se deriva de los metadatos del repositorio: está etiquetado con la librería `diffusers` y los formatos `safetensors`, lo que sugiere que se trata de un modelo de difusión (probablemente para generación de imágenes o vídeo) y no de un modelo de lenguaje.
 
-El dato mas llamativo es el tamano del repositorio: 1.063,6 GB, un orden de magnitud propio de modelos de escala muy grande o de repositorios que empaquetan multiples checkpoints y formatos de cuantizacion en el mismo espacio. A modo de referencia aritmetica, si esos 1.063,6 GB correspondieran exclusivamente a pesos en FP16 o BF16, equivaldrian a unos 530.000 millones de parametros, pero no puede confirmarse esta lectura porque se desconoce la composicion interna del repositorio.
+El repositorio está marcado como restringido (gated), de modo que es necesario aceptar condiciones en Hugging Face para acceder a los pesos. El tamaño declarado del repositorio es de 9881 GB, una cifra anómala que conviene verificar antes de cualquier descarga. El modelo no registra descargas ni likes en el momento de redactar esta ficha y fue actualizado por última vez el 9 de noviembre de 2026.
 
-La relevancia actual del modelo es dificil de evaluar: no hay documentacion tecnica publicada, no se declara arquitectura, numero de parametros, longitud de contexto ni resultados de benchmarks. Cualquier evaluacion seria exige solicitar acceso y auditar los ficheros de pesos directamente. Las busquedas web relacionadas devuelven proyectos homonimos sin vinculo confirmado (una herramienta de flujos de trabajo llamada dFlow y un articulo academico sobre simulacion de dialogos tambien denominado DFlow).
+Dada la ausencia de documentación técnica, esta ficha se limita a reflejar los metadatos disponibles e indica explícitamente "no disponible" en todos aquellos campos que no pueden determinarse a partir de la información proporcionada. No se han inventado cifras de rendimiento, arquitectura ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (etiquetado como `diffusers`, compatible con modelos de difusion) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (se desconoce si la arquitectura es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
-| ID en Hugging Face | Davidwang215/DFlow |
-| Autor | Davidwang215 |
-| Pipeline declarado | no disponible |
-| Tamano del repositorio | 1.063,6 GB |
+| Formato de pesos | safetensors |
+| Libreria | diffusers |
+| Tamano del repositorio | 9881 GB (dato declarado, pendiente de verificacion) |
 | Acceso | restringido (gated), requiere aceptar condiciones |
-| Fecha de creacion | 30 de septiembre de 2026 |
-| Ultima actualizacion | 12 de octubre de 2026 |
 | Descargas | 0 |
 | Likes | 0 |
+| Fecha de creacion | 2026-09-30 |
+| Ultima actualizacion | 2026-11-09 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. No consta si se trata de un transformer denso, un transformer con mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM), un modelo hibrido o cualquier otra variante. Tampoco se declara el numero de parametros totales ni, en su caso, los parametros activos por token.
+No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. La etiqueta `diffusers` indica que el repositorio esta pensado para cargarse con la libreria Diffusers de Hugging Face, lo que en la practica implica que el modelo sigue el paradigma de modelos de difusion (denoising diffusion probabilistic models o variantes como flow matching, segun sugiere el nombre "DFlow"). No obstante, no se puede confirmar si se trata de un UNet, un transformer de difusion (DiT), un modelo de video o un modelo de imagen condicionado por texto.
 
-Respecto al entrenamiento, no hay datos sobre volumen de tokens, composicion del corpus, fases de ajuste (SFT, RLHF, DPO u otras) ni innovaciones tecnicas asociadas. La unica inferencia posible, y no confirmada, es de tipo aritmetico a partir del tamano del repositorio: 1.063,6 GB en FP16/BF16 implicarian del orden de 530.000 millones de parametros si no hubiera duplicacion de formatos ni ficheros auxiliares, algo poco habitual en repositorios de ese tamano, que suelen incluir varias cuantizaciones y checkpoints intermedios.
+Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas destacables. Cualquier afirmacion al respecto seria especulativa y, por tanto, se omite.
 
 ## Capacidades
 
-No es posible confirmar ninguna capacidad concreta del modelo a partir de la informacion disponible. El repositorio no incluye model card ni ejemplos de uso, y el pipeline no esta declarado. En consecuencia, los siguientes apartados quedan sin verificar:
+No se han documentado capacidades en la informacion disponible. Por la etiqueta `diffusers` y el nombre del modelo, cabe inferir que podria tratarse de un modelo generativo de difusion (imagen o video), pero no hay confirmacion oficial ni ejemplos de uso en la model card.
 
-- Generacion de texto: no confirmada.
-- Razonamiento y matematicas: no confirmado.
-- Generacion de codigo: no confirmada.
-- Capacidades multimodales (vision, audio): no confirmadas.
-- Soporte de tool calling o function calling: no confirmado.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Cobertura multilingue: no disponible.
-- Modos especiales (thinking mode, decodificacion especulativa u otros): no disponibles.
-
-Cualquier afirmacion sobre capacidades requiere solicitar acceso al repositorio y revisar la configuracion del modelo, el tokenizador y los ficheros de pesos.
+- Generacion de texto: no disponible
+- Razonamiento, codigo, matematicas: no disponible
+- Vision: no disponible
+- Tool calling / function calling: no disponible
+- Soporte de agentes y razonamiento multi-paso: no disponible
+- Capacidades multilingues: no disponible
+- Capacidades especiales (thinking mode, audio, etc.): no disponible
 
 ## Casos de uso
 
-No se puede establecer ningun caso de uso con fundamento tecnico sin documentacion del modelo. Los escenarios que se enumeran a continuacion son hipoteticos y condicionales a que el modelo resulte ser un modelo de lenguaje con las caracteristicas habituales; no deben tomarse como recomendaciones validadas:
+No es posible proponer casos de uso concretos y realistas sin conocer la tarea para la que fue entrenado el modelo. Los metadatos sugieren un modelo de difusion, pero no se especifica si genera imagenes, video, audio u otra modalidad. Por tanto:
 
-- Asistente conversacional multi-turno: solo seria viable si el modelo declara una ventana de contexto suficiente y un tokenizador adecuado para el idioma objetivo, datos hoy no disponibles.
-- Generacion de codigo en pipelines de integracion continua: requeriria confirmar soporte de tool calling y un formato de pesos compatible con servidores de inferencia como vLLM o TGI.
-- Procesamiento de documentos largos: dependeria por completo de la longitud de contexto efectiva, que no se ha publicado.
-- Clasificacion y extraccion de informacion: exigiria validar el modelo sobre un conjunto de evaluacion propio, ya que no hay benchmarks publicados.
-- Despliegue on-premise con requisitos de soberania del dato: la licencia Apache 2.0 lo permitiria en principio, pero el acceso restringido y el tamano del repositorio condicionan la viabilidad practica.
-- Fine-tuning especifico de dominio: factible en teoria bajo Apache 2.0, pero sin conocer la arquitectura ni el formato de pesos no puede planificarse el coste de entrenamiento.
+- Generacion de imagenes: no confirmado; requeriria verificar el pipeline de Diffusers y los ejemplos de la model card.
+- Generacion de video: no confirmado.
+- Edicion o inpainting: no confirmado.
+- Integracion en pipelines de difusion: posible en teoria por la etiqueta `diffusers`, pero sin documentacion no puede validarse.
+- Fine-tuning sobre el modelo: no disponible.
+- Despliegue en produccion: no disponible.
 
-En todos los casos, la recomendacion tecnica es no disenar produccion sobre este repositorio hasta disponer de su model card, sus pesos y una evaluacion propia reproducible.
+Se recomienda consultar la model card en Hugging Face una vez aceptadas las condiciones de acceso para obtener informacion fiable sobre el uso previsto.
 
 ## Benchmarks y rendimiento
 
@@ -70,34 +65,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
-- GPU recomendadas: no disponible por la misma razon.
-- Viabilidad en GPU de consumo: no determinable. El tamano del repositorio (1.063,6 GB) sugiere que, en su configuracion de mayor precision, no cabria en una GPU de consumo, pero no puede confirmarse sin conocer la composicion del repositorio ni si incluye cuantizaciones ligeras.
-- Almacenamiento necesario: al menos 1.063,6 GB para clonar el repositorio completo, sin contar espacio adicional para conversion de formatos.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no confirmadas. Dependen del formato de pesos, que no esta documentado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible (depende del tamano real del modelo, que no se ha publicado).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la etiqueta `diffusers` sugiere carga mediante la libreria Diffusers de Hugging Face; no se confirma soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no necesariamente aplicables).
+- Latencia y throughput estimados: no disponible.
+
+Advertencia: el tamano declarado del repositorio (9881 GB) es extraordinariamente grande y debe verificarse antes de intentar cualquier descarga o clonado.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables porque se desconocen la categoria, el tamano y las capacidades del modelo, y no existen benchmarks publicados que permitan situarlo frente a alternativas.
+No disponible. No se conocen modelos comparables porque no se ha identificado la categoria exacta (imagen, video, audio u otra) ni el tamano del modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card, ficha de arquitectura, tokenizador documentado ni ejemplos de uso.
-- Acceso restringido: la descarga exige aceptar condiciones en Hugging Face, lo que anade una dependencia de la plataforma para cualquier uso, incluido el comercial.
-- Riesgo de alucinacion: no evaluable, ya que no se ha medido el comportamiento del modelo.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero debe verificarse que los ficheros publicados no incluyan componentes con condiciones adicionales.
-- Riesgo de confusion de nombre: existen al menos tres proyectos denominados DFlow sin vinculo confirmado con este repositorio (una herramienta de flujos de trabajo en dflow.sh, la organizacion dflow-ai en GitHub y un articulo academico sobre simulacion de dialogos). No debe asumirse relacion alguna.
-- Repositorio con 0 descargas y 0 likes: sin validacion por parte de la comunidad, sin issues ni discusiones que aporten contexto.
-- Para produccion: no se recomienda su adopcion sin una auditoria previa de los pesos, una evaluacion propia y la confirmacion del formato de inferencia soportado.
+- Ausencia total de documentacion tecnica: no hay model card con arquitectura, datos de entrenamiento ni evaluacion.
+- Repositorio restringido (gated): el acceso requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y el uso en entornos automatizados.
+- Tamano del repositorio anómalo (9881 GB): riesgo de error en los metadatos o de requisitos de almacenamiento inviables; verificar antes de descargar.
+- Cero descargas y cero likes: no hay evidencia de uso por parte de la comunidad ni de validacion externa.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero la licencia no garantiza la calidad ni la legalidad de los datos de entrenamiento, que se desconocen.
+- Riesgo de sesgos y alucinaciones: no evaluable sin documentacion.
+- Sin garantias de soporte ni mantenimiento por parte del autor.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Davidwang215/DFlow
-- Repositorio relacionado del mismo autor (vinculo no confirmado): https://huggingface.co/Davidwang215/negflow/tree/main
-- Organizacion en GitHub (vinculo no confirmado): https://github.com/dflow-ai
-- Herramienta dFlow (vinculo no confirmado): https://dflow.sh/ai-workflow
-- Articulo academico "DFlow: Diverse Dialogue Flow Simulation with Large Language Models" (vinculo no confirmado con este repositorio): https://arxiv.org/abs/2410.14853v2
-- Paper, blog, repositorio o demo oficial del modelo: no disponibles.
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la busqueda web proporcionada.

@@ -2,122 +2,107 @@
 
 ## Resumen
 
-TIPSv2 es una familia de codificadores de imagen (image encoders) basados en Vision Transformer (ViT) desarrollada por Google DeepMind y presentada en CVPR 2026. El modelo se preentrena con pares texto-imagen y alineamiento patch-texto, lo que le permite producir tanto tokens densos por parche como dos tokens globales de imagen, independientemente del tamano de entrada (nativo a 448 px). Esta ficha cubre la distribucion `fastforks/tipsv2`, un repositorio de solo tarjeta que no aloja pesos: descarga los pesos originales de los repositorios de Google y los verifica mediante SHA-256.
+TIPSv2 es una familia de codificadores de imagen basados en Vision Transformer (ViT-B y ViT-L con parche de 14 px) desarrollados por Google DeepMind y presentados en CVPR 2026. El modelo se entrena con preentrenamiento texto-imagen y alineamiento parche-texto, lo que le permite producir tanto tokens densos por parche como dos tokens globales (CLS y pooled) a cualquier resolucion de entrada, con un tamano nativo de 448 px. Su proposito es servir como backbone de extraccion de caracteristicas visuales de proposito general, apto para tareas downstream como clasificacion, recuperacion o segmentacion via kNN o cabezas ligeras.
 
-El modelo resuelve la tarea de extraccion de caracteristicas visuales (`image-feature-extraction`), devolviendo `last_hidden_state`, `pooler_output` y `hidden_states`. Se ofrece en dos variantes: `tipsv2-b14` (ViT-Base, patch 14) y `tipsv2-l14` (ViT-Large, patch 14). La relevancia actual radica en su soporte para resoluciones arbitrarias, su licencia Apache-2.0 que permite uso comercial y la disponibilidad de backends optimizados (`portable` y `kernels`) con aceleraciones de hasta 4,7x frente al codigo original.
+El repositorio `fastforks/tipsv2` no aloja pesos: es una model card de integracion que permite a la libreria `fastforks` descargar los pesos originales de Google, verificarlos contra hashes SHA-256 y ejecutarlos con dos backends (`portable` en PyTorch puro y `kernels` con kernels optimizados). La relevancia actual radica en que ofrece una via reproducible y verificable para desplegar estos encoders con aceleraciones sustanciales (hasta 4,7x frente al codigo original en el caso de ViT-B/14) manteniendo la paridad numerica con la implementacion de referencia.
 
-La distribucion de fastforks es experimental y esta orientada a desarrolladores que necesitan integrar el codificador en pipelines de vision con requisitos de rendimiento y memoria controlados, sin depender del codigo de investigacion original.
+La licencia es Apache-2.0 tanto para el codigo como para los pesos, lo que permite uso comercial. El modelo esta marcado como "experimental" por el autor de la integracion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) con patch 14, preentrenado texto-imagen con alineamiento patch-texto |
-| Parametros totales | no disponible (variantes ViT-B y ViT-L; cifras exactas no publicadas en la informacion) |
+| Arquitectura | Vision Transformer (ViT) con parche de 14 px, preentrenamiento texto-imagen con alineamiento parche-texto |
+| Parametros totales | no disponible (variantes ViT-B/14 y ViT-L/14) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen de cualquier H x W >= 1; nativo 448 px) |
-| Tipos de cuantizacion | fp32, fp16 (soportados en los benchmarks); otras no disponibles |
-| Idiomas soportados | no disponible (modelo de vision; el codificador de texto no se carga) |
-| Licencia | Apache-2.0 (pesos y codigo) |
-| Formato de pesos | safetensors (`model.safetensors`) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen de cualquier H x W >= 1) |
+| Tipos de cuantizacion | fp32, fp16 (soportados en los backends portable y kernels); no se documentan cuantizaciones enteras |
+| Idiomas soportados | no disponible (modelo de vision; no procesa texto en inferencia) |
+| Licencia | Apache-2.0 (codigo y pesos) |
+| Formato de pesos | safetensors (`model.safetensors` en los repos de autor) |
 
 ## Arquitectura y entrenamiento
 
-TIPSv2 emplea una arquitectura Vision Transformer con tamano de parche 14, en variantes Base y Large. El preentrenamiento se realiza con pares texto-imagen y una estrategia de alineamiento patch-texto, lo que produce representaciones densas por parche y dos tokens globales: el primer token CLS (usado como `pooler_output`, alineado con texto) y un segundo token CLS con conciencia espacial (indice 1). El modelo acepta imagenes de cualquier resolucion H x W >= 1, redimensionando o aplicando padding internamente, con resolucion nativa de 448 px.
+TIPSv2 emplea un transformer de vision con parches de 14x14 px, en dos escalas: ViT-B/14 y ViT-L/14. La innovacion principal es el preentrenamiento texto-imagen con alineamiento a nivel de parche, que dota al modelo de representaciones densas (un token por parche) ademas de dos tokens globales (CLS y pooled). El modelo acepta imagenes de cualquier resolucion H x W >= 1, redimensionando o rellenando internamente, y tiene un tamano nativo de 448 px. Las salidas expuestas son `last_hidden_state`, `pooler_output` y `hidden_states`.
 
-No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El dataset de pares imagen-texto no se nombra en el README ni en las model cards de las revisiones fijadas. La innovacion tecnica destacable es la capacidad de procesar resoluciones arbitrarias manteniendo tokens densos y globales, junto con la implementacion de backends optimizados (`portable` y `kernels`) que logran aceleraciones de 2,0x a 4,7x respecto al codigo original.
+Los datos de entrenamiento consisten en pares imagen-texto, aunque el dataset concreto no se nombra en el README ni en las model cards de las revisiones fijadas. No se documenta en la informacion disponible si hubo RLHF, DPO u otras fases de ajuste. La integracion `fastforks` anade dos backends: `portable` (PyTorch puro, fp16 por defecto) y `kernels` (kernels optimizados), con verificacion de pesos por SHA-256 y comprobacion de paridad numerica frente al codigo original (diferencia maxima de 6,9e-05 en CPU fp32 y error medio <= 1,9 % en GPU fp16).
 
 ## Capacidades
 
-- Extraccion de caracteristicas de imagen: genera `last_hidden_state` (tokens densos por parche mas 2 tokens prefijo), `pooler_output` (embedding global alineado con texto) y `hidden_states`.
-- Procesamiento a resolucion arbitraria: acepta cualquier H x W >= 1, con redimensionado o padding interno; probado hasta 3000x4000.
-- Representacion densa por parche: util para tareas que requieren mapas de caracteristicas espaciales (segmentacion, deteccion, correspondencia).
-- Embedding global de imagen: adecuado para recuperacion, clasificacion y comparacion imagen-texto.
-- Soporte de dos backends: `portable` (PyTorch) y `kernels` (kernels optimizados publicados en `fastforks/kernels`).
-- Compatibilidad con `torch.compile` y TensorRT fp16.
-- No soporta tool calling, agentes, razonamiento multi-paso ni entrada de texto (el codificador de texto del checkpoint no se carga).
-- Capacidades multilingues: no aplica (modelo exclusivamente visual).
+- Extraccion de caracteristicas de imagen: genera tokens densos por parche y una representacion global pooled para una unica imagen RGB de entrada.
+- Soporte de resoluciones arbitrarias: acepta cualquier H x W >= 1, con redimensionado o padding interno; probado hasta 3000x4000 px.
+- Clasificacion via kNN: las caracteristicas CLS/pooled permiten clasificacion sin ajuste fino (kNN con voto ponderado por similitud).
+- Recuperacion y similitud visual: las representaciones globales sirven para busqueda por similitud entre imagenes.
+- Tareas densas: los tokens por parche habilitan segmentacion, deteccion o correspondencia densa con cabezas ligeras.
+- Dos backends de ejecucion (`portable`, `kernels`) y compatibilidad con `torch.compile`, ONNX y TensorRT.
+- No soporta tool calling, agentes, generacion de texto ni capacidades multilingues: es exclusivamente un encoder de vision.
 
 ## Casos de uso
 
-- Recuperacion de imagenes (image retrieval): el `pooler_output` actua como embedding global alineado con texto, permitiendo indexar y buscar imagenes por similitud coseno en bases de datos vectoriales.
-- Segmentacion y tareas densas: los tokens por parche de `last_hidden_state` permiten construir mapas de caracteristicas para segmentacion semantica o correspondencia densa entre imagenes.
-- Clasificacion de imagenes con kNN: los benchmarks muestran kNN top-1 de 59,34 % (B14) y 63,48 % (L14) en ImageNet-1k val, lo que permite usar el modelo como extractor con clasificador ligero sin reentrenamiento.
-- Procesamiento de imagenes de alta resolucion: al aceptar hasta 3000x4000 con un pico de memoria de 1,4 GiB (B14) y 2,2 GiB (L14) en fp16, es adecuado para imagenes medicas, satelitales o documentos escaneados.
-- Pipelines de vision en produccion con requisitos de latencia: el backend `kernels` alcanza 1,49 ms (B14) y 4,58 ms (L14) por imagen 224x224, y TensorRT fp16 llega a 1,33 ms (B14), lo que permite inferencia en tiempo real.
-- Extraccion de caracteristicas para modelos downstream: integrar los embeddings como entrada de clasificadores, detectores o sistemas de recomendacion visual.
-- Despliegue en GPU de consumo: con 204-624 MiB de memoria pico en 224x224, cabe en GPUs consumer como la RTX 5060 Ti 16 GB usada en los benchmarks.
-- Verificacion de integridad de pesos: el repositorio fastforks descarga y valida los pesos originales mediante SHA-256, util en entornos con requisitos de cadena de suministro.
+- Busqueda visual por similitud: indexar las representaciones pooled de un catalogo de imagenes y recuperar las mas cercanas a una consulta mediante distancia coseno, aprovechando la ventana de entrada arbitraria para no perder detalle en imagenes grandes.
+- Clasificacion de imagenes sin ajuste fino: usar kNN sobre las caracteristicas CLS con un conjunto etiquetado pequeno, adecuado cuando no hay presupuesto para entrenar una cabeza supervisada.
+- Preprocesado de pipelines multimodales: servir como encoder visual congelado para un LLM o un sistema de retrieval-augmented generation sobre documentos escaneados.
+- Segmentacion y deteccion con cabezas ligeras: explotar los tokens densos por parche para tareas densas con decodificadores pequenos, reduciendo el coste frente a entrenar un backbone desde cero.
+- Moderacion de contenido visual: extraer embeddings de imagenes subidas por usuarios y compararlas contra un banco de referencias para detectar duplicados o contenido prohibido.
+- Control de calidad industrial: comparar caracteristicas de imagenes de producto o de piezas frente a una referencia para detectar defectos o desviaciones.
+- Despliegue en hardware de consumo: ejecutar ViT-B/14 en fp16 sobre una RTX 5060 Ti 16 GB con 204 MiB de memoria pico asignada a 224x224, lo que permite prototipado local sin GPU de datacenter.
 
 ## Benchmarks y rendimiento
 
-### Precision (kNN top-1 en ImageNet-1k val, k=20, 10000 imagenes etiquetadas / 5000 de test)
+Resultados de exactitud (kNN top-1 sobre ImageNet-1k val, k = 20, 10000 imagenes etiquetadas / 5000 de test, recorte central 224, caracteristica CLS/pooled):
 
-| Variante | Original fp32 | Original fp16 | Portable | Kernels |
-|---|---|---|---|---|
-| `tipsv2-b14` | 59,34 % | 59,30 % | 59,36 % | 59,16 % |
-| `tipsv2-l14` | 63,48 % | 63,44 % | 63,42 % | 63,42 % |
-
-### Velocidad y memoria (224x224, RTX 5060 Ti 16 GB)
-
-| Modelo | Tiempo original fp32 (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Memoria pico portable (MiB) |
+| Variante | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
 |---|---|---|---|---|---|
-| `tipsv2-b14` | 7,03 | 2,93 | 1,49 | 4,7x | 204 / 224 |
-| `tipsv2-l14` | 21,9 | 6,15 | 4,58 | 3,1x | 621 / 624 |
+| `tipsv2-b14` | 59,34 % | 59,30 % | 59,36 % | 59,40 % | 59,16 % |
+| `tipsv2-l14` | 63,48 % | 63,44 % | 63,42 % | 63,42 % | 63,42 % |
 
-### torch.compile y TensorRT (224x224)
+Rendimiento y memoria (features sinteticas 224x224, RTX 5060 Ti 16 GB):
 
-| Modelo | Portable (ms) | Compile (ms) | TensorRT fp16 (ms) | Kernels (ms) |
-|---|---|---|---|---|
-| `tipsv2-b14` | 2,93 | 2,18 | 1,33 | 1,49 |
-| `tipsv2-l14` | 6,15 | 6,04 | 4,28 | 4,58 |
+| Modelo | Tiempo original fp32 | Original | Portable | Kernels | Aceleracion kernels vs original | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
+|---|---|---|---|---|---|---|---|
+| `tipsv2-b14` | 7,03 ms | 7,21 ms | 2,93 ms | 1,49 ms | 4,7x | 204 / 224 | 206 / 226 |
+| `tipsv2-l14` | 21,9 ms | 14,2 ms | 6,15 ms | 4,58 ms | 3,1x | 621 / 624 | 624 / 648 |
 
-### Paridad con el codigo original
-
-- CPU, float32: max |diff| <= 6,9e-05 frente al original.
-- GPU, float16: mean |diff| <= 1,9 % y p99 <= 6,9 % respecto a la mediana del valor de referencia.
+Con `torch.compile` y TensorRT (fp16): `tipsv2-b14` alcanza 1,33 ms con TensorRT y 2,18 ms con compile; `tipsv2-l14` alcanza 4,28 ms y 6,04 ms respectivamente. El coste de preparacion es de 9,18 s (compile en frio) y 41,5 s (ONNX + engine) para B/14, y 12,4 s / 47,9 s para L/14.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 204-226 MiB (B14) y 621-648 MiB (L14) en 224x224 fp16; hasta 1,4 GiB (B14) y 2,2 GiB (L14) en 3000x4000.
-- GPU recomendadas: RTX 5060 Ti 16 GB (usada en los benchmarks, sm_120); cualquier GPU con soporte CUDA y al menos 2-3 GiB libres para las variantes en fp16.
-- Cabe en GPU de consumo: si, ambas variantes en 224x224 y en resoluciones altas dentro de 16 GB.
-- Opciones de despliegue: backend `portable` (PyTorch), backend `kernels` (kernels optimizados), `torch.compile` y TensorRT fp16. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un codificador de imagen).
-- Latencia y throughput: 1,49 ms (B14) y 4,58 ms (L14) por imagen 224x224 con `kernels`; 1,33 ms y 4,28 ms con TensorRT fp16.
-- Tiempo de carga: 0,20-1,42 s (B14) y 1,44-2,91 s (L14) segun backend.
-- Preparacion: `torch.compile` en frio 9,18 s (B14) y 12,4 s (L14); build ONNX + engine TensorRT 41,5 s (B14) y 47,9 s (L14).
+- VRAM estimada: 204 MiB asignados (224 MiB reservados) para ViT-B/14 en portable a 224x224; 621 MiB (624 reservados) para ViT-L/14. Con TensorRT la reserva sube a 422 MiB y 1264 MiB respectivamente.
+- Entradas grandes: probado hasta 3000x4000 px con 1,4 GiB de pico asignado (B/14) y 2,2 GiB (L/14) en fp16.
+- GPU recomendadas: cualquier GPU con soporte CUDA y al menos 2-4 GB de VRAM para uso general; los benchmarks se midieron en una RTX 5060 Ti 16 GB (sm_120). Para lotes grandes o resoluciones altas, A100 o H100 aportan margen.
+- Cabe en GPU de consumo: si, con holgura; una RTX 3060 de 12 GB o superior es suficiente para las variantes B/14 y L/14 a resoluciones tipicas.
+- Opciones de despliegue: libreria `fastforks` (backends `portable` y `kernels`), `torch.compile`, exportacion a ONNX y TensorRT. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (son para modelos generativos, no aplicables a este encoder).
+- Latencia y throughput: 1,49 ms por imagen a 224x224 con kernels en B/14 y 4,58 ms en L/14; el tiempo de carga del modelo es de 0,20 s (portable) a 1,42 s (kernels) para B/14.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tipsv2-b14` | ViT-B (cifra exacta no disponible) | Imagen H x W >= 1, nativo 448 px | kNN ImageNet-1k 59,34 %; 1,49 ms (kernels, 224x224) | Apache-2.0 | Pesos en `google/tipsv2-b14` |
-| `tipsv2-l14` | ViT-L (cifra exacta no disponible) | Imagen H x W >= 1, nativo 448 px | kNN ImageNet-1k 63,48 %; 4,58 ms (kernels, 224x224) | Apache-2.0 | Pesos en `google/tipsv2-l14` |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| TIPSv2 B/14 | no disponible | imagen arbitraria, nativo 448 px | 59,3 % kNN ImageNet-1k | Apache-2.0 | Hugging Face (pesos de Google) |
+| TIPSv2 L/14 | no disponible | imagen arbitraria, nativo 448 px | 63,4 % kNN ImageNet-1k | Apache-2.0 | Hugging Face (pesos de Google) |
+| CLIP ViT-B/14 | no disponible en la informacion | imagen + texto | no disponible | no disponible | no disponible |
+| DINOv2 ViT-B/14 | no disponible en la informacion | imagen | no disponible | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de datos de benchmarks de otros modelos de extraccion de caracteristicas para establecer una comparativa cuantitativa fiable.
+No se dispone en la informacion proporcionada de datos de benchmarks de modelos alternativos comparables bajo el mismo protocolo, por lo que la comparativa cuantitativa con CLIP, DINOv2 u otros encoders queda como "no disponible".
 
 ## Limitaciones y advertencias
 
-- Solo codificador de imagen: el codificador de texto del checkpoint no se carga (la tarea de features no tiene entrada de texto), aunque el archivo se descarga completo.
-- `last_hidden_state` contiene 2 tokens prefijo seguidos de los parches: el primer CLS corresponde a `pooler_output` (embedding global alineado con texto) y el segundo CLS (indice 1) es el embedding global con conciencia espacial. Es necesario interpretar correctamente los indices.
-- Repositorio de solo tarjeta: no aloja pesos; depende de la disponibilidad de los repositorios de Google y de la verificacion SHA-256.
-- Nivel experimental: la distribucion fastforks se marca como "experimental"; no se garantiza estabilidad de API ni soporte a largo plazo.
-- Dataset de entrenamiento no documentado: no se nombra el dataset de pares imagen-texto ni el numero de tokens, lo que limita la evaluacion de sesgos.
-- Riesgo de sesgos y alucinacion visual: no se documentan analisis de sesgo; como codificador, puede heredar sesgos del preentrenamiento texto-imagen no especificado.
-- Licencia: Apache-2.0 permite uso comercial, pero la model card advierte que las cadenas de licencia del codigo original se registran tal cual (paquete de uso de investigacion) y deben verificarse antes de cualquier otro uso.
-- Limitaciones de idioma: no aplica entrada de texto; el alineamiento texto-imagen depende del codificador de texto no cargado.
-- Rendimiento en fp16: la paridad con el original en GPU fp16 presenta un error medio de hasta 1,9 % y p99 de hasta 6,9 %, relevante en aplicaciones sensibles a la precision.
+- Modelo exclusivamente de vision: no procesa texto ni genera lenguaje; no sirve para tareas de generacion, agentes o tool calling.
+- Marcado como "experimental" por el autor de la integracion; no se garantiza estabilidad de API ni de resultados entre versiones.
+- El repositorio no aloja pesos: depende de la disponibilidad de los repos de Google y de la verificacion por SHA-256; si los pesos cambian de revision, la integracion puede fallar.
+- Riesgo de sesgo: al entrenarse con pares imagen-texto no documentados, puede heredar sesgos de representacion de ese corpus; el dataset no se nombra, lo que dificulta auditar su composicion.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero las caracteristicas pueden producir similitudes erroneas en dominios muy alejados de la distribucion de entrenamiento.
+- Precision: en GPU fp16 el error medio frente a la referencia es de hasta 1,9 % y el p99 de hasta 6,9 %; para aplicaciones sensibles a la precision conviene usar fp32.
+- Memoria en resoluciones extremas: devolver todos los hidden states de ViT-L/14 a 768x1024 reduce el pico de 1443 a 1113 MiB en portable (dato truncado en la model card).
+- Licencia: Apache-2.0 permite uso comercial, pero el autor advierte que el paquete original es "research-use" y recomienda revisar las cadenas de licencia antes de otros usos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/tipsv2
-- Codigo fastforks: https://github.com/kleinicke/fastforks
-- Kernels: https://huggingface.co/fastforks/kernels
-- Codigo original Google DeepMind: https://github.com/google-deepmind/tips (commit `bf10a73`)
-- Pesos `tipsv2-b14`: https://huggingface.co/google/tipsv2-b14
-- Pesos `tipsv2-l14`: https://huggingface.co/google/tipsv2-l14
-- Tarjeta de configuracion: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/features/models/tipsv2/card.toml
-- Benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Evidencia de licencia (pesos): https://huggingface.co/google/tipsv2-b14/blob/ed1e4dc6b74bf3935ae099e9d5eb30fa96528454/README.md
-- Evidencia de licencia (codigo): https://github.com/google-deepmind/tips/blob/bf10a73765b048edfbfcdf1f7e6ca8292542baae/LICENSE
+- Model card en Hugging Face: https://huggingface.co/fastforks/tipsv2
+- Repositorio de codigo de la integracion: https://github.com/kleinicke/fastforks
+- Kernels del backend: https://huggingface.co/fastforks/kernels
+- Codigo original de Google DeepMind: https://github.com/google-deepmind/tips (commit `bf10a73`)
+- Pesos ViT-B/14: https://huggingface.co/google/tipsv2-b14
+- Pesos ViT-L/14: https://huggingface.co/google/tipsv2-l14
+- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Definicion de variantes y hashes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/features/models/tipsv2/card.toml

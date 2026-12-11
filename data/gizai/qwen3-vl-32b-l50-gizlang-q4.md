@@ -2,104 +2,113 @@
 
 ## Resumen
 
-Qwen3-VL-32B-L50-Gizlang-Q4 es un paquete preconvertido del modelo multimodal Qwen/Qwen3-VL-32B-Instruct, publicado por el usuario gizai. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión del checkpoint original a un formato propietario denominado gizlang.llm.2, orientado a su uso como servidor de acondicionamiento (text encoder multimodal) compartido en pipelines de generación de imagen y vídeo. El paquete incluye las primeras 50 capas del transformer en formato k4/k6 (warp-lane) más una torre de visión de 356 MB, con un total de 14.747.845.120 parámetros reales según los safetensors del repositorio, y un tamaño de repo de 15,0 GB frente a los aproximadamente 66 GB del checkpoint BF16 original.
+Qwen3-VL-32B-L50-Gizlang-Q4 es un paquete preconvertido del modelo multimodal Qwen/Qwen3-VL-32B-Instruct, publicado por el usuario gizai. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión del checkpoint original de Qwen a un formato propietario denominado gizlang.llm.2, pensada para servir como codificador de texto e imagen compartido en pipelines de generación de vídeo e imagen. El paquete contiene las primeras 50 capas del transformer en formato k4/k6 más una torre de visión de 356 MB, con un total declarado de 14.747.845.120 parámetros y un tamaño de repositorio de 15 GB, frente a los aproximadamente 66 GB del checkpoint BF16 original.
 
-El modelo hereda la arquitectura Qwen3-VL del modelo base, un transformer multimodal con torre de visión, y se distribuye bajo licencia Apache-2.0. Su propósito declarado es servir como encoder de texto e imagen compartido para los modelos MiniMax-H3 (vídeo) y MiniMax-H3-Image (edición de imagen multi-referencia) mediante una API compatible con OpenAI (POST /v1/embeddings), evitando duplicar un encoder de gran tamaño en memoria entre varias GPU. El pipeline declarado en Hugging Face es feature-extraction.
+La relevancia del artefacto reside en su función práctica: permite desplegar un codificador multimodal de gran tamaño sin duplicar el checkpoint completo en cada GPU, sirviendo tanto a modelos de vídeo (MiniMax-H3) como a modelos de imagen y edición multirreferencia (MiniMax-H3-Image) mediante una API compatible con OpenAI en el endpoint de embeddings. El modelo base Qwen3-VL-32B-Instruct aporta arquitectura transformer multimodal con torre de visión, y la conversión de gizai está orientada a la pila de ejecución Gizlang, que prescinde de Python, PyTorch y CUDA toolkit.
 
-Es relevante ahora por dos motivos: por un lado, reduce drásticamente el peso en disco y en memoria frente al checkpoint BF16 original (4,4 veces menor), lo que facilita el despliegue en hardware de consumo; por otro, el autor publica un runtime nativo (giz-ai) que evita dependencias de Python, PyTorch, ComfyUI o el toolkit CUDA, con cifras de rendimiento declaradas en GPUs de consumo como la RTX 4070 Ti SUPER o la RTX 4060 Laptop. Conviene señalar que el repositorio no registra descargas ni interacciones en el momento de redactar esta ficha.
+La licencia declarada es Apache-2.0, heredada del modelo base. El soporte de idiomas indicado en la model card es inglés, chino, coreano, japonés y multilingüe. La ficha siguiente describe el artefacto tal como está documentado, distinguiendo lo que corresponde al modelo base de lo que es específico de esta conversión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Qwen3-VL (modelo base Qwen/Qwen3-VL-32B-Instruct), convertido a formato gizlang.llm.2 (primeras 50 capas en k4/k6 warp-lane + torre de vision) |
-| Parametros totales | 14.747.845.120 (segun safetensors del repo) |
-| Parametros activos | no disponible (no se declara que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4 y k4/k6 warp-lane en el paquete publicado; el runtime menciona INT4/INT8 y W4A8 en pipelines downstream |
+| Arquitectura | Transformer multimodal (Qwen3-VL) con torre de visión; conversión parcial de las primeras 50 capas en formato k4/k6 |
+| Parametros totales | 14.747.845.120 (según safetensors del paquete convertido) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantizacion | Q4 (denominado k4 en la model card); se menciona también k6 en el formato de las capas |
 | Idiomas soportados | en, zh, ko, ja, multilingual |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (empaquetado gizlang.llm.2); el runtime se distribuye como binario nativo de 66 MB para Linux, macOS y Windows |
+| Formato de pesos | safetensors; paquete propietario gizlang.llm.2 |
+| Modelo base | Qwen/Qwen3-VL-32B-Instruct (relación: quantized) |
+| Tamaño del repositorio | 15,0 GB |
+| Torre de visión | 356 MB |
+| Pipeline declarado | feature-extraction |
+| Descargas | 46 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El paquete se construye sobre Qwen3-VL-32B-Instruct, un transformer multimodal con torre de visión que el autor convierte parcialmente: conserva las primeras 50 capas del transformer en formato k4/k6 warp-lane y la torre de visión completa (356 MB), y descarta el resto del checkpoint original. El resultado se empaqueta en el formato gizlang.llm.2, que el runtime giz-ai (versión 2026.12.07) compila junto con diffusion transformers, VAE y flujo óptico en un mismo motor nativo, con streaming automático de bloques entre VRAM y RAM (ai/parts/stack).
+El modelo base Qwen3-VL-32B-Instruct es un transformer multimodal de la familia Qwen3-VL, con una torre de visión acoplada a un decodificador de lenguaje. La conversión de gizai no reentrena el modelo: toma el checkpoint original y lo transforma a un formato propietario denominado gizlang.llm.2, conservando las primeras 50 capas del transformer en un formato de carriles warp k4/k6 y una torre de visión de 356 MB. El resultado ocupa 14,96 GB, aproximadamente 4,4 veces menos que el checkpoint BF16 de referencia de unos 66 GB.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO, ya que el autor no documenta el proceso de entrenamiento del modelo base en esta model card. La innovación destacable del paquete no está en el entrenamiento sino en la conversión y el runtime: eliminación de dependencias de Python, PyTorch, ComfyUI y CUDA toolkit, caché de embeddings de visión por SHA-256 de imágenes de referencia en RAM del host, y servicio compartido de acondicionamiento sobre POST /v1/embeddings compatible con OpenAI. El autor declara cero telemetría y cero llamadas externas verificables mediante strace.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. La model card del paquete convertido no documenta el proceso de entrenamiento del modelo original, y tampoco describe innovaciones técnicas del propio Qwen3-VL más allá de la mención a la torre de visión y la naturaleza multimodal. La innovación destacable de este artefacto es de despliegue, no de entrenamiento: el formato k4/k6 y el streaming automático de bloques VRAM/RAM de la pila Gizlang permiten ejecutar el codificador en GPUs de 8 GB sin flags de lowvram, y servirlo de forma compartida entre varios modelos de generación mediante el endpoint de embeddings.
 
 ## Capacidades
 
-- Extracción de características (feature-extraction) de texto e imagen como encoder multimodal de acondicionamiento.
-- Codificación de imágenes de referencia para edición multi-referencia (hasta 16 imágenes según la documentación del pipeline H3-Image).
-- Soporte multilingüe declarado para inglés, chino, coreano, japonés y otros idiomas (multilingual).
-- Servicio compartido de embeddings vía API compatible con OpenAI (POST /v1/embeddings) en el puerto configurado.
-- Caché de embeddings de visión por SHA-256 para reutilizar codificaciones de imágenes de referencia.
-- Integración como text encoder en pipelines de generación de vídeo (MiniMax-H3, LTX-2.5) y de imagen (FLUX.3, Z-Image Turbo, Krea 2 Turbo, Ming-Image 0.2 Design).
-- Ejecución nativa sin Python ni PyTorch, con streaming automático de bloques VRAM/RAM.
-- No se documentan en la información disponible capacidades de generación de texto libre, tool calling, agentes o modo de razonamiento para este paquete concreto.
+- Extracción de características y embeddings multimodales (texto e imagen) mediante `POST /v1/embeddings` compatible con OpenAI.
+- Codificación de texto e imagen para acondicionamiento de pipelines de generación de vídeo e imagen.
+- Codificación de imágenes de referencia con caché de embeddings de visión por SHA-256 en RAM del host.
+- Soporte multilingüe declarado: inglés, chino, coreano, japonés y multilingüe.
+- Servicio compartido entre varios modelos downstream (h3 para vídeo, h3-image para imagen y edición).
+- Ejecución sin Python, sin PyTorch, sin ComfyUI y sin CUDA toolkit, mediante la pila Gizlang.
+- Streaming automático de bloques VRAM/RAM para ajustar el modelo a GPUs de 8 GB.
+- No se documentan en la información disponible capacidades de tool calling, agentes, modo thinking, audio ni generación de texto libre como tales; el pipeline declarado es feature-extraction.
 
 ## Casos de uso
 
-- Servidor compartido de acondicionamiento en granjas de GPU: se despliega una única instancia del encoder en el puerto 8091 y varios pipelines de imagen y vídeo apuntan a ella con --encoder 127.0.0.1:8091, evitando replicar un encoder de 66 GB por cada GPU.
-- Generación de vídeo con audio en hardware de consumo: con giz video --model h3 y este encoder, el autor reporta 31,5 s para 832x480 y 124 fotogramas en una RTX 4070 Ti SUPER de 16 GB, y 113,7 s en una RTX 4060 Laptop de 8 GB, lo que permite prototipar vídeo en equipos de gama media.
-- Edición de imagen multi-referencia: con giz image --model h3-image y hasta 16 imágenes de referencia, la caché SHA-256 evita recodificar las mismas referencias entre peticiones sucesivas.
-- Sustitución de ComfyUI en entornos sin Python: equipos con políticas que prohíben instalar PyTorch o el toolkit CUDA pueden usar el binario nativo de 66 MB y servir el encoder sin gestor de paquetes Python.
-- Pipelines de imagen rápida con FLUX.3 o Z-Image Turbo: el encoder se usa como text encoder; el autor declara 0,04 s de codificación de texto frente a 0,19 s en ComfyUI sobre una RTX 4080 SUPER.
-- Despliegue offline y con requisitos de privacidad: el autor declara cero telemetría y cero conexiones externas verificables con strace, lo que encaja en entornos aislados o con datos sensibles.
-- Prototipado de investigación en generación multimodal: permite montar un servidor de embeddings local sin depender de servicios en la nube ni de logins.
+- Servidor de acondicionamiento compartido para generación de vídeo: el codificador se sirve en un puerto y los modelos de vídeo (MiniMax-H3) lo consultan para obtener embeddings de texto, evitando cargar un codificador de 66 GB en cada GPU del clúster.
+- Generación y edición de imagen multirreferencia: el mismo servidor atiende a MiniMax-H3-Image con hasta 16 imágenes de referencia, usando la caché de embeddings de visión por SHA-256 para no recomputar referencias repetidas.
+- Despliegue en GPUs de consumo: con streaming automático de bloques, el codificador funciona en una RTX 4060 Laptop de 8 GB, lo que permite montar pipelines de vídeo e imagen en equipos de gama media sin OOM.
+- Evaluación de pipelines de difusión sin Python: investigadores que quieran probar modelos de vídeo e imagen con una sola CLI (`giz video`, `giz image`) pueden usar este paquete como codificador de referencia sin instalar PyTorch ni ComfyUI.
+- Extracción de embeddings para búsqueda o recuperación multimodal: al declarar pipeline feature-extraction y exponer un endpoint de embeddings, puede emplearse para indexar texto e imágenes en sistemas de recuperación.
+- Prototipado de aplicaciones de edición de imagen con referencias: estudios pequeños pueden servir el codificador en local y encadenar ediciones con referencias sin depender de servicios en la nube ni de telemetría.
+- Sustitución de un codificador BF16 en producción: equipos que ya usan Qwen3-VL-32B-Instruct como codificador pueden reducir el espacio en disco y la VRAM necesaria adoptando este paquete preconvertido.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor corresponden al rendimiento del runtime giz-ai en pipelines completos, no a benchmarks académicos del modelo (MMLU, HumanEval, GSM8K u otros), que no se incluyen en la información disponible.
+La model card incluye mediciones de la pila Gizlang sobre pipelines completos de generación, no benchmarks académicos del codificador. Se reproducen a continuación los datos publicados, que corresponden a los modelos downstream y no al codificador aislado.
 
-| Modelo y carga | Hardware | Gizlang | Baseline | Nota |
-|---|---|---|---|---|
-| MiniMax-H3 (vídeo + audio), 832x480, 124 frames, 6 pasos | RTX 4070 Ti SUPER (16 GB) | 31,5 s (4,29 s/paso, 5,73 s VAE) | WanGP: 85 s | 2,70x más rápido |
-| MiniMax-H3 (vídeo + audio), misma carga | RTX 4060 Laptop (8 GB) | 113,7 s en caliente (125,2 s en frío) | OOM en baseline | Cabe en 8 GB VRAM |
-| FastH3 Omni (Ref2VA), 832x480, 107 frames, 1 ref, 8 pasos | RTX 4090 / RTX 4070 Ti SUPER | 18,9 s / 29,3 s | no disponible | 8 pasos destilados |
-| LTX-2.5 Distilled (vídeo + audio), 832x480, 97 frames | RTX 4070 Ti SUPER / RTX 4060 | 16,9-17,3 s / 43-47 s | no disponible | Streaming automático en 8 GB |
-| FLUX.3 [klein] (imagen), 1024x1024, 16 pasos | RTX 4080 SUPER (16 GB) | 0,04 s TE, 1,95 s con caché, 2,33 s INT4 | ComfyUI: 0,19 s TE, 3,31 s | 4,75x más rápido en TE |
-| FLUX.3 [klein] edición multi-ref, 1248x832, 1-2 refs | RTX 4080 SUPER (16 GB) | 4,25 s / 6,86 s | ComfyUI: 6,63 s / 11,77 s | 1,56x / 1,72x más rápido |
-| Z-Image Turbo (imagen), 1024x1024, 8 pasos | RTX 4060 Laptop (8 GB) | 9,0-9,5 s en caliente | no disponible | 10,8 s en 16 GB |
-| Krea 2 Turbo (imagen), 1024x1024, 8 pasos, SVDQuant W4A4 | RTX 4060 Laptop (8 GB) | 15-17 s en caliente | no disponible | Comparte TE Qwen3-VL-4B con FLUX.3 |
-| Ming-Image 0.2 Design, 1024x1024, 12 pasos | GPU NVIDIA de 8 GB o más | 3 s de arranque en frío del TE | no disponible | Streaming INT4/INT8 |
+| Modelo | Carga | Hardware | Gizlang | Baseline | Nota |
+|---|---|---|---|---|---|
+| MiniMax-H3 (vídeo + audio) | 832×480, 124 frames, 6 pasos | RTX 4070 Ti SUPER (16 GB) | 31,5 s | WanGP: 85 s | 2,70× más rápido |
+| MiniMax-H3 (vídeo + audio) | 832×480, 124 frames, 6 pasos | RTX 4060 Laptop (8 GB) | 113,7 s en caliente (125,2 s en frío) | OOM en baseline | Funciona en 8 GB |
+| FastH3 Omni (Ref2VA) | 832×480, 107 frames, 1 referencia | RTX 4090 / RTX 4070 Ti SUPER | 18,9 s / 29,3 s | no disponible | 8 pasos destilados |
+| LTX-2.5 Distilled | 832×480, 97 frames | RTX 4070 Ti SUPER / RTX 4060 | 16,9–17,3 s / 43–47 s | no disponible | Streaming en 8 GB |
+| FLUX.3 [klein] | 1024×1024, 16 pasos | RTX 4080 SUPER (16 GB) | 0,04 s TE · 1,95 s con caché · 2,33 s INT4 | ComfyUI: 0,19 s TE · 3,31 s | 4,75× más rápido en TE |
+| FLUX.3 [klein] edición multirref | 1248×832, 1–2 referencias | RTX 4080 SUPER (16 GB) | 4,25 s / 6,86 s | ComfyUI: 6,63 s / 11,77 s | 1,56× / 1,72× más rápido |
+| Z-Image Turbo | 1024×1024, 8 pasos | RTX 4060 Laptop (8 GB) | 9,0–9,5 s en caliente | no disponible | 10,8 s en 16 GB |
+| Krea 2 Turbo | 1024×1024, 8 pasos | RTX 4060 Laptop (8 GB) | 15–17 s en caliente | no disponible | Comparte TE Qwen3-VL-4B con FLUX.3 |
+| Ming-Image 0.2 Design | 1024×1024, 12 pasos | GPU NVIDIA 8 GB+ | 3 s TE en frío | no disponible | Streaming INT4/INT8 |
+
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K u otros) del codificador en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el paquete ocupa 15,0 GB en disco (14,96 GB según el autor); con streaming automático de bloques el runtime declara ejecución en GPUs de 8 GB, aunque el encoder completo en memoria requiere del orden de 15-16 GB.
-- GPU recomendadas: RTX 4090, RTX 4080 SUPER, RTX 4070 Ti SUPER para el encoder completo sin streaming; RTX 4060 Laptop (8 GB) funciona con streaming según las cifras del autor.
-- Cabe en GPU de consumo: sí, en RTX 4060 de 8 GB con streaming y en RTX 4070 Ti SUPER de 16 GB sin problemas; no se documentan requisitos para A100 o H100.
-- Opciones de despliegue: runtime nativo giz-ai (giz serve, giz video, giz image) para Linux, macOS y Windows, instalable vía npm (@gizai/cli) o binario directo desde gizstack.com; servicio compatible con OpenAI en POST /v1/embeddings. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- Latencia y throughput: codificación de texto de 0,04 s en RTX 4080 SUPER según el autor; el resto de cifras de latencia corresponden a los pipelines downstream de la tabla de benchmarks. No se publica throughput de embeddings por segundo.
+- VRAM estimada para inferencia: el paquete ocupa 14,96 GB en disco; con streaming automático de bloques VRAM/RAM puede ejecutarse en GPUs de 8 GB. Para mantenerlo íntegro en VRAM se necesitan al menos 16 GB, y con holgura 24 GB o más.
+- GPU recomendadas: RTX 4090, RTX 4080 SUPER, RTX 4070 Ti SUPER para ejecución completa; RTX 4060 Laptop (8 GB) funciona con streaming. A100 y H100 son adecuadas para servicio de alta concurrencia, aunque no se documentan cifras concretas para ellas.
+- Cabe en GPU de consumo: sí, en RTX 4060 Laptop de 8 GB con streaming; en 16 GB (RTX 4070 Ti SUPER, RTX 4080 SUPER) sin problemas.
+- Opciones de despliegue: pila Gizlang mediante `giz serve --text h3=... --text h3-image=... --port 8091`, con endpoint compatible con OpenAI `POST /v1/embeddings`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Instalación: `npm install -g @gizai/cli` o binario directo desde `gizstack.com/install`; descarga del paquete con `hf download`.
+- Latencia y throughput: la model card reporta 0,04 s de codificador de texto en FLUX.3 [klein] sobre RTX 4080 SUPER y 3 s de arranque en frío del codificador en Ming-Image 0.2 Design. No se publican cifras de throughput del codificador aislado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato y tamano | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3-VL-32B-L50-Gizlang-Q4 (este) | 14.747.845.120 (safetensors) | no disponible | gizlang.llm.2, 15,0 GB | Apache-2.0 | Primeras 50 capas + torre de visión; requiere runtime giz-ai |
-| Qwen/Qwen3-VL-32B-Instruct (base) | no disponible en la informacion | no disponible | BF16, ~66 GB | Apache-2.0 | Checkpoint completo original; estándar en PyTorch/transformers |
-| Qwen3-VL-4B (usado como TE en FLUX.3 y Krea 2 Turbo) | no disponible en la informacion | no disponible | no disponible | no disponible | Encoder más ligero citado por el autor en sus pipelines |
+| Qwen3-VL-32B-L50-Gizlang-Q4 (este) | 14.747.845.120 en el paquete convertido | no disponible | Apache-2.0 | safetensors / gizlang.llm.2 | 50 capas + torre de visión, 15 GB, orientado a codificador compartido |
+| Qwen/Qwen3-VL-32B-Instruct (base) | 32B (según denominación) | no disponible | Apache-2.0 | safetensors BF16 | Checkpoint completo de unos 66 GB, requiere PyTorch |
+| Qwen3-VL-4B (usado por Krea 2 Turbo y FLUX.3) | 4B | no disponible | Apache-2.0 | safetensors | Codificador más pequeño, menor calidad potencial, menor huella |
 
-No se dispone de datos de benchmarks del modelo base ni de alternativas comparables en la información proporcionada, por lo que la comparación se limita a parámetros, formato, tamaño y licencia.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada. La comparación se limita a parámetros, tamaño, licencia y formato de despliegue.
 
 ## Limitaciones y advertencias
 
-- El paquete no es un modelo completo: conserva solo las primeras 50 capas del transformer, por lo que no debe esperarse que genere texto de forma autónoma; su función es la codificación de características.
-- El pipeline declarado es feature-extraction, no text-generation; usarlo fuera de ese rol puede producir resultados incorrectos.
-- El formato gizlang.llm.2 y el runtime giz-ai son propietarios y dependen de un binario cerrado distribuido por gizstack.com; la auditabilidad del código es limitada aunque el autor publique digests SHA-256.
-- El autor declara cero telemetría y cero conexiones externas, verificable con strace según su documentación, pero esta garantía no es verificable de forma independiente con la información disponible.
-- Riesgo de alucinación y sesgos: no se documentan evaluaciones de sesgo ni de robustez para este paquete; al derivar de Qwen3-VL-32B-Instruct, hereda los sesgos del modelo base, no cuantificados aquí.
-- Idiomas: la model card declara en, zh, ko, ja y multilingual; no se especifica cobertura del español ni de otras lenguas europeas.
-- Longitud de contexto: no disponible; no se puede garantizar el comportamiento en secuencias largas.
-- Licencia Apache-2.0 para los pesos, pero los modelos downstream (MiniMax-H3, LTX-2.5, FLUX.3) tienen sus propias licencias y términos territoriales, que el autor indica que deben respetarse por separado.
-- El repositorio no registra descargas ni interacciones, y no hay resultados de benchmarks académicos publicados; la validación independiente es inexistente en el momento de redactar esta ficha.
-- La fecha de creación del repositorio (2026-12-07) y la versión del runtime (2026.12.07) deben contrastarse con la disponibilidad real del binario antes de usarlo en producción.
+- El paquete contiene solo las primeras 50 capas del transformer original; no es un checkpoint completo y no debe esperarse que reproduzca el comportamiento íntegro de Qwen3-VL-32B-Instruct como modelo generativo.
+- El pipeline declarado es feature-extraction: está pensado como codificador, no como modelo de chat o generación de texto.
+- El formato gizlang.llm.2 es propietario y requiere la pila Gizlang; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni transformers estándar.
+- Las herramientas `@giz/llm` y `@giz/ai-media` son binarios cerrados gratuitos, aunque el compilador, runtime y CLI sean Apache-2.0; esto introduce dependencia de un proveedor y de binarios no auditables.
+- Los modelos downstream (MiniMax-H3, MiniMax-H3-Image, FLUX.3, etc.) se descargan por separado y están sujetos a sus propias licencias y términos territoriales, que pueden restringir el uso comercial.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible para este paquete; heredables del modelo base Qwen3-VL-32B-Instruct, pero sin datos concretos publicados aquí.
+- Idiomas: la model card declara en, zh, ko, ja y multilingual; no se menciona el español entre los idiomas soportados.
+- Longitud de contexto: no disponible; conviene verificar en la documentación del modelo base antes de usarlo con entradas largas.
+- Cifras de rendimiento de la model card proceden del autor y no han sido verificadas de forma independiente; tómense como orientativas.
+- El repositorio tiene 46 descargas y 0 likes en el momento de la consulta, lo que indica adopción muy limitada y poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gizai/Qwen3-VL-32B-L50-Gizlang-Q4
+- Hugging Face del paquete: https://huggingface.co/gizai/Qwen3-VL-32B-L50-Gizlang-Q4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-32B-Instruct
-- Instalación del runtime: https://gizstack.com/ai/install
-- Instalación en Windows: https://gizstack.com/ai/install.ps1
-- Digests de releases: https://gizstack.com/ai/releases
-- Paquete relacionado citado: https://huggingface.co/gizai/Ming-Image-0.2-Design-Text-Gizlang-INT4
+- Repositorio del toolchain Gizlang: https://github.com/gizai/gizlang
+- Sitio de Gizlang: https://giz.ai
+- Instalador: https://gizstack.com/install
+- Paquete relacionado Ming-Image 0.2 Design: https://huggingface.co/gizai/Ming-Image-0.2-Design-Text-Gizlang-INT4

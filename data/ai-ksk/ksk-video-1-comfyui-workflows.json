@@ -41,5 +41,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "AI-KSK/ksk-video-173-comfyui-workflows · Hugging Face",
+      "url": "https://huggingface.co/AI-KSK/ksk-video-173-comfyui-workflows",
+      "snippet": "This repository ships the English tutorial plus the parsed parameter table. The workflow JSON itself stays with the episode release; …Read more"
+    },
+    {
+      "title": "AI-KSK/ksk-video-332-comfyui-workflows · Hugging Face",
+      "url": "https://huggingface.co/AI-KSK/ksk-video-332-comfyui-workflows",
+      "snippet": "Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "GitHub - AI-KSK/KSK-Nodes: KSK ComfyUI custom nodes. Currently …",
+      "url": "https://github.com/AI-KSK/KSK-Nodes",
+      "snippet": "Jun 3, 2026 · One click queues each selected image-video pair as an independent ComfyUI task. Video output is compatible with …Read more"
+    },
+    {
+      "title": "AI-KSK｜AI Models & ComfyUI Workflow Lab",
+      "url": "https://aiksk.cc/en/",
+      "snippet": "Oct 3, 2026 · AI-KSK tests AI image and video models, then organizes ComfyUI workflows, tutorials, online apps, and creator tools."
+    },
+    {
+      "title": "Videos | AI-KSK",
+      "url": "https://aiksk.cc/en/videos/",
+      "snippet": "AI-KSK Bilibili tutorial covering Six MOSS-Image ComfyUI Workflows in One Tutorial: Character Reference, QHD, SFT Style, …Read more"
+    }
+  ]
 }

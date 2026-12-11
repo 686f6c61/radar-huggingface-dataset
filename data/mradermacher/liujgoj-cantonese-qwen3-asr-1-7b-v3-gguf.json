@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Liujgoj-Cantonese-Qwen3-ASR-1.7B-V3-GGUF",
+  "slug": "mradermacher-liujgoj-cantonese-qwen3-asr-1-7b-v3-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Liujgoj-Cantonese-Qwen3-ASR-1.7B-V3-GGUF",
+  "created_at": "2026-12-11T10:15:47.000Z",
+  "updated_at": "2026-12-11T10:16:10.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 319013504,
+  "parameters_human": "319.0M",
+  "storage_bytes": 997484672,
+  "storage_human": "997 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

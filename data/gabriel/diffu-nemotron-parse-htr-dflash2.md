@@ -2,92 +2,94 @@
 
 ## Resumen
 
-diffu-nemotron-parse-htr-dflash2 es un modelo borrador (draft model) disenado para acelerar la decodificacion especulativa del modelo lector diffu-nemotron-parse-htr, un sistema de reconocimiento de texto manuscrito (HTR, handwriting text recognition) derivado de NVIDIA Nemotron 3.5 Parse. Lo publica el usuario Gabriel en Hugging Face y no es un lanzamiento oficial de NVIDIA. Su funcion no es responder peticiones por si mismo, sino proponer secuencias de tokens que el modelo lector verifica en una sola pasada mediante la tecnica DFlash2.
+diffu-nemotron-parse-htr-dflash2 es un modelo borrador (draft model) para decodificacion especulativa, desarrollado por el usuario Gabriel, que acelera la inferencia del modelo lector diffu-nemotron-parse-htr en vLLM. No es un modelo autonomo: propone hasta 16 tokens por paso que el lector verifica en una sola pasada mediante el mecanismo DFlash2. Parte del borrador oficial que incluye NVIDIA Nemotron 3.5 Parse y se entrena especificamente contra el lector publicado por el mismo autor.
 
-El modelo emplea una arquitectura derivada de Qwen3 con 89.325.952 parametros totales (unos 89 millones) y un tamano de repositorio de 0,2 GB en formato safetensors. Propone 16 tokens por paso de especulacion, que el lector valida de forma conjunta. Esta pensado para desplegarse junto al lector en vLLM, no de forma autonoma.
+El modelo resuelve un problema de latencia en reconocimiento de texto manuscrito (HTR): la decodificacion autoregresiva de paginas completas limita el throughput cuando hay pocas peticiones en vuelo. Con el borrador, la lectura de una pagina pasa de 0,84 s a 0,29 s (2,8 veces mas rapida con 32 tokens propuestos) en una RTX PRO 6000 Blackwell. Bajo carga alta la mejora se reduce a aproximadamente 1,15 veces, porque el cuello de botella pasa a ser la etapa de imagen (preprocesado y codificacion).
 
-Su relevancia actual es practica: en el escenario medido por el autor, con 128 peticiones en vuelo sobre una NVIDIA RTX PRO 6000 Blackwell, alcanza 8,65 paginas por segundo, un 7 % mas rapido que el borrador de NVIDIA en su mejor configuracion. En decodificacion de una pagina a la vez, reduce la latencia mediana de 1,2 s a 0,5 s. La licencia es OpenMDW 1.1, la misma que el modelo base.
+El checkpoint contiene 89.325.952 parametros en safetensors (aproximadamente 0,4 GB de repositorio) y se distribuye bajo licencia OpenMDW 1.1. Es relevante para quienes desplieguen pipelines de digitalizacion de documentos manuscritos con vLLM y necesiten reducir la latencia por pagina sin alterar la precision del lector.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivada de Qwen3, configurada como modelo borrador de decodificacion especulativa DFlash2 |
+| Arquitectura | Transformer borrador para decodificacion especulativa DFlash2 sobre el lector Nemotron 3.5 Parse (tag qwen3) |
 | Parametros totales | 89.325.952 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos publicados estan en bfloat16) |
+| Tipos de cuantizacion | no disponible (entrenado y evaluado en bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | OpenMDW 1.1 (openmdw-1.1) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificacion especulativa construido sobre una arquitectura de tipo Qwen3 y configurado con el metodo DFlash2. En lugar de generar tokens de forma autorregresiva uno a uno, propone 16 tokens por paso que el modelo lector verifica en una unica pasada, aceptando un subconjunto de ellos. Se parte del borrador DFlash2 que acompana a NVIDIA Nemotron 3.5 Parse, con la misma configuracion, y se reentrena con la receta DFlash2 de NVIDIA NeMo AutoModel.
+El borrador es un modelo transformer auxiliar que implementa decodificacion especulativa DFlash2: propone 16 tokens por paso y el lector los verifica en una unica pasada. Se inicializa desde el borrador DFlash2 que distribuye NVIDIA con Nemotron 3.5 Parse (misma configuracion) y se entrena con la receta DFlash2 de NVIDIA NeMo AutoModel. Cada muestra de entrenamiento combina la imagen de la pagina, el prompt y la respuesta greedy del lector publicado, junto con los estados del decodificador del lector en las capas 1, 4 y 8.
 
-El entrenamiento uso 4.000 paginas de archivo, una por volumen. Cada muestra combina la imagen de la pagina, el prompt y la respuesta del propio lector, junto con los estados del decodificador del lector en las capas 1, 4 y 8. Se realizaron tres epocas con una tasa de aprendizaje de 6e-4. La validacion, sobre 200 paginas de otros 95 volumenes, dio una aceptacion media de 6,98 de 16 tokens, frente a 2,38 del borrador de NVIDIA sobre el mismo lector. Un dato importante es que el borrador se entreno contra el lector antes de su etapa de aprendizaje por refuerzo, por lo que con el lector publicado acepta menos tokens.
+El entrenamiento uso 20.000 paginas de archivo (4.000 paginas, una por volumen, y 16.000 adicionales muestreadas al azar), durante tres epocas con tasa de aprendizaje 3e-4 y pesos de posicion con decaimiento gamma 14 (se eligio entre dos brazos, 7 y 14, el que aceptaba mas tokens en 200 paginas de validacion de otros volumenes). La version del 9 de diciembre de 2026 se entreno adicionalmente sobre las propias respuestas del lector publicado a 20.000 paginas, partiendo del borrador del 8 de diciembre.
 
 ## Capacidades
 
-- Generacion de tokens candidatos para decodificacion especulativa: propone hasta 16 tokens por paso que el lector verifica.
-- Aceleracion de inferencia del lector diffu-nemotron-parse-htr en vLLM mediante el metodo DFlash2.
-- Integracion con el pipeline de reconocimiento de texto manuscrito del lector (procesamiento de imagen y decodificacion de texto).
-- No es un modelo autonomo: no responde peticiones ni genera texto por si mismo sin el lector.
-- No dispone de tool calling, function calling, capacidades de agente ni modo de razonamiento propios.
-- Soporte multilingue: no disponible.
-- Capacidades de vision o audio: no disponible de forma independiente; consume los estados del decodificador del lector.
+- Propuesta especulativa de tokens para el lector diffu-nemotron-parse-htr: hasta 16 tokens por paso (configurable a 8 o 32), verificados en una sola pasada por el lector.
+- Aceleracion de decodificacion en vLLM con el metodo dflash: 2,65 veces mas rapido con 16 tokens y 2,8 veces con 32 a una pagina en vuelo.
+- Aceptacion media de 8,6 de 16 tokens propuestos por paso (5,8 de 8 y 10,2 de 32).
+- Integracion con el logits processor no_repeat_ngram del lector (sin repetir 10 tokens de salida), que funciona con el borrador y no penaliza velocidad.
+- No realiza tareas de generacion, razonamiento, codigo ni vision de forma autonoma: su unica funcion es proponer tokens para el lector.
+- Sin soporte de tool calling, agentes ni capacidades multilingues documentadas.
 
 ## Casos de uso
 
-- Digitalizacion masiva de archivos manuscritos: el borrador acelera el reconocimiento de paginas escaneadas en lotes grandes, con 8,65 paginas por segundo con 128 peticiones en vuelo en una RTX PRO 6000 Blackwell, lo que reduce el tiempo total de procesamiento de fondos documentales.
-- Servicio de transcripcion interactivo: en escenarios de una pagina a la vez, reduce la latencia mediana de 1,2 s a 0,5 s, adecuado para interfaces donde el usuario espera el resultado de forma casi inmediata.
-- Pipelines de archivo historico y bibliotecas digitales: permite procesar volumenes completos con mayor throughput manteniendo el mismo modelo lector y la misma precision de referencia.
-- Despliegue en produccion con vLLM: se sirve como carpeta local junto al lector mediante `--speculative-config` con `num_speculative_tokens` a 16, integrándose en infraestructuras existentes basadas en vLLM.
-- Prototipado de sistemas HTR acelerados: sirve como punto de partida para equipos que quieran reentrenar el borrador sobre las respuestas del lector publicado y mejorar la aceptacion.
-- Evaluacion comparativa de tecnicas de decodificacion especulativa: util para medir el impacto de DFlash2 frente al borrador original de NVIDIA en cargas reales.
+- Digitalizacion masiva de documentos manuscritos: desplegar el lector con este borrador en vLLM reduce el tiempo por pagina de 0,84 s a 0,29 s en una RTX PRO 6000 Blackwell, lo que abarata el procesamiento por lotes de archivos historicos.
+- Servicio interactivo de transcripcion: con una sola pagina en vuelo la latencia cae aproximadamente 2,65 veces, adecuado para aplicaciones donde el usuario espera el resultado de una pagina concreta.
+- Pipelines de archivo con requisitos de throughput moderado: a 8 paginas en vuelo se alcanzan 6,49 paginas por segundo frente a 4,30 sin borrador, util para colas de trabajo de digitalizacion.
+- Reduccion de coste en GPU: al proponer 16 tokens por paso se aprovecha mejor el hardware en la fase de decodificacion, lo que permite servir mas paginas por hora en la misma GPU.
+- Experimentacion con decodificacion especulativa: sirve como referencia practica de la receta DFlash2 de NeMo AutoModel aplicada a un modelo de vision-lenguaje para HTR.
+- Validacion de precision en produccion: el borrador no altera la tasa de error de caracteres (CER de 5,28 a 5,31 % frente a 5,25 a 5,33 % sin borrador con el logits processor), por lo que puede adoptarse sin recalibrar umbrales de calidad.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Con el lector para el que se entreno | Con el lector publicado |
-|---|---|---|
-| Longitud media aceptada (de 16 tokens propuestos) | 10,5 | 7,2 |
-| Throughput con 128 peticiones en vuelo | 8,65 paginas/s (7 % mas rapido que el borrador de NVIDIA en su mejor ajuste) | no medido |
-| Una pagina a la vez, mediana | no medido | 0,5 s (1,2 s sin borrador) |
-| Tamano del conjunto de prueba | 2.000 paginas de archivo | 8 paginas de desarrollo |
+Medido el 9 de diciembre de 2026 sobre 200 paginas de test, en una NVIDIA RTX PRO 6000 Blackwell (96 GB), vLLM 0.33.0rc1.dev234, bfloat16, greedy. Paginas por segundo (mediana de segundos por pagina entre parentesis):
 
-Validacion adicional del entrenamiento: 6,98 de 16 tokens aceptados en 200 paginas de 95 volumenes distintos, frente a 2,38 del borrador de NVIDIA sobre el mismo lector. Hardware de medida: una NVIDIA RTX PRO 6000 Blackwell (96 GB) en bfloat16.
+| Paginas en vuelo | Sin borrador | Borrador, 8 tokens | Borrador, 16 tokens | Borrador, 32 tokens |
+|---|---|---|---|---|
+| 1 | 1,13 (0,84 s) | 2,71 (0,34 s) | 2,99 (0,30 s) | 3,15 (0,29 s) |
+| 8 | 4,18 | 6,17 | 6,37 | 6,43 |
+| 64 | 5,82 | 6,63 | 6,71 | 6,65 |
+
+Con el logits processor del lector (quick start actual, 11 de diciembre de 2026, 16 tokens): 3,22 (0,29 s), 6,49 y 6,91 paginas por segundo con 1, 8 y 64 paginas en vuelo, frente a 1,15, 4,30 y 6,05 sin borrador. Precision: CER de 6,96 a 7,09 % con o sin borrador en las 198 paginas puntuadas con el detector de repeticion integrado; con el logits processor, 5,25 a 5,33 % sin borrador y 5,28 a 5,31 % con borrador (195 paginas).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo pesa 0,2 GB en safetensors; en bfloat16 ocupa aproximadamente 0,18 GB, por lo que la VRAM adicional sobre el lector es minima.
-- GPU recomendadas: el autor midio sobre una NVIDIA RTX PRO 6000 Blackwell (96 GB); el borrador en si cabe en cualquier GPU consumer, pero el lector que acompana determina los requisitos reales.
-- Cabe en GPU consumer: si, el borrador por si solo; el conjunto lector mas borrador depende del lector.
-- Opciones de despliegue: vLLM con soporte nativo de Nemotron 3.5 Parse y DFlash2 (probado con `0.33.0rc1.dev234`; NVIDIA valido `0.32.1rc1.dev505`). Se pasa como carpeta local, no como nombre del Hub.
-- Latencia y throughput: 0,5 s de mediana por pagina en decodificacion individual y 8,65 paginas/s con 128 peticiones en vuelo, segun las medidas del autor.
-- Nota: a alta carga, la velocidad esta limitada principalmente por la etapa de imagen (preprocesado y codificacion), no por la decodificacion.
+- VRAM estimada: no disponible de forma explicita; el checkpoint pesa aproximadamente 0,4 GB en bfloat16, por lo que el requisito dominante es el del lector, no el del borrador.
+- GPU de referencia en las mediciones: NVIDIA RTX PRO 6000 Blackwell con 96 GB.
+- Compatibilidad con GPU de consumo: no confirmada; el lector y el soporte DFlash2 en vLLM determinan el requisito real.
+- Despliegue: vLLM con soporte nativo de Nemotron 3.5 Parse y DFlash2 (probado con 0.33.0rc1.dev234; NVIDIA valido 0.32.1rc1.dev505), pasando el borrador como carpeta local mediante --speculative-config.
+- Throughput: hasta 6,91 paginas por segundo con 64 paginas en vuelo y logits processor; 3,22 paginas por segundo con una sola pagina en vuelo.
+- Latencia: 0,29 s por pagina con una pagina en vuelo usando 16 o 32 tokens propuestos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Funcion | Aceptacion media (de 16) | Throughput | Licencia |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| diffu-nemotron-parse-htr-dflash2 | 89,3 M | Borrador DFlash2 para diffu-nemotron-parse-htr | 7,2 con lector publicado; 10,5 con el lector de entrenamiento | 8,65 paginas/s a 128 en vuelo | OpenMDW 1.1 |
-| Borrador DFlash2 de NVIDIA Nemotron 3.5 Parse | no disponible | Borrador DFlash2 original | 2,38 sobre el mismo lector | 7 % inferior al de este modelo en su mejor ajuste | OpenMDW 1.1 |
-| diffu-nemotron-parse-htr (lector) | no disponible | Modelo lector HTR | no aplica | 1,2 s por pagina sin borrador | OpenMDW 1.1 |
+| diffu-nemotron-parse-htr-dflash2 (este) | 89,3 M | no disponible | Borrador especulativo DFlash2 para HTR | OpenMDW 1.1 | Hugging Face (Gabriel) |
+| Borrador DFlash2 de nvidia/Nemotron-3.5-Parse | no disponible | no disponible | Borrador especulativo oficial | OpenMDW 1.1 | Hugging Face (NVIDIA) |
+| diffu-nemotron-parse-htr (lector) | no disponible | no disponible | Lector HTR con decodificacion difusiva | OpenMDW 1.1 | Hugging Face (Gabriel) |
+
+No se dispone de datos de benchmarks comparativos entre el borrador de NVIDIA y este borrador en la informacion proporcionada; la model card solo compara versiones internas (8 y 9 de diciembre de 2026).
 
 ## Limitaciones y advertencias
 
-- El borrador se entreno contra el lector antes de su etapa de aprendizaje por refuerzo; con el lector publicado acepta menos tokens (7,2 frente a 10,5 de 16). Se espera que reentrenarlo sobre las respuestas del lector publicado mejore la aceptacion.
-- El throughput bajo carga no se ha medido con el lector publicado.
-- A alta carga, la velocidad esta limitada por la etapa de imagen, por lo que el borrador no aporta una gran aceleracion en ese regimen.
-- Un borrador puede alterar ligeramente una respuesta codiciosa porque el lector se ejecuta con formas de lote distintas: en las 8 paginas de desarrollo, 6 respuestas fueron identicas y 2 difirieron en unos pocos caracteres. La precision publicada del lector se midio sin borrador.
-- No es un lanzamiento oficial de NVIDIA; el autor es un tercero (Gabriel).
-- No es un modelo autonomo: no debe usarse sin el lector correspondiente.
-- Licencia OpenMDW 1.1: conviene revisar los terminos para uso comercial; los archivos LICENSE, THIRD_PARTY_NOTICES.md y TOKENIZER_ATTRIBUTION.md son de NVIDIA y se incluyen sin cambios.
-- Sesgos conocidos, riesgo de alucinacion y limitaciones de idioma: no disponible en la informacion proporcionada.
+- Bajo carga alta (64 paginas en vuelo) la mejora es de aproximadamente 1,15 veces, porque el cuello de botella es la etapa de imagen (preprocesado y codificacion), no la decodificacion.
+- El borrador puede alterar ligeramente una respuesta greedy, ya que el lector opera con formas de lote distintas; la precision publicada del lector se midio sin borrador.
+- Sin borrador, leer 8 paginas a la vez ya cambia 70 de 200 respuestas greedy; el borrador no cambia mas que ese efecto de batching (132 de 200 identicas a la lectura de una en una).
+- No es un modelo autonomo: no genera texto, no razona y no procesa imagenes por si mismo; requiere el lector y una build de vLLM con soporte DFlash2.
+- No es una release oficial de NVIDIA; el autor es un tercero.
+- Restricciones de uso comercial: sujetas a la licencia OpenMDW 1.1, la misma del modelo base; los archivos LICENSE, THIRD_PARTY_NOTICES.md y TOKENIZER_ATTRIBUTION.md son de NVIDIA y se incluyen sin cambios.
+- Idiomas soportados no documentados; el rendimiento fuera del dominio de paginas de archivo manuscritas no esta evaluado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Gabriel/diffu-nemotron-parse-htr-dflash2
-- Modelo lector: https://huggingface.co/Gabriel/diffu-nemotron-parse-htr
-- Modelo base: https://huggingface.co/nvidia/Nemotron-3.5-Parse
-- Guia de inicio rapido del lector: https://huggingface.co/Gabriel/diffu-nemotron-parse-htr#quick-start
+- Lector diffu-nemotron-parse-htr: https://huggingface.co/Gabriel/diffu-nemotron-parse-htr
+- Modelo base NVIDIA Nemotron 3.5 Parse: https://huggingface.co/nvidia/Nemotron-3.5-Parse
+- Quick start del lector: https://huggingface.co/Gabriel/diffu-nemotron-parse-htr#quick-start
+- Licencia OpenMDW 1.1: https://huggingface.co/Gabriel/diffu-nemotron-parse-htr-dflash2/blob/main/LICENSE

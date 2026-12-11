@@ -2,9 +2,11 @@
 
 ## Resumen
 
-El modelo `Durgjeet/RealTrace-AI` es un repositorio publicado en Hugging Face por el usuario Durgjeet, con licencia `academic-research-only` y un tamaño de repositorio de 0,2 GB. La model card no incluye descripción técnica alguna más allá de la licencia, por lo que no se dispone de información sobre arquitectura, parámetros, contexto o capacidades. El nombre sugiere una posible relación con la detección de trazas o autenticidad de contenido, pero no hay confirmación oficial.
+RealTrace-AI es un modelo publicado en Hugging Face por el usuario Durgjeet bajo una licencia personalizada de tipo *academic-research-only*. El repositorio tiene un tamano de 0,3 GB, lo que sugiere pesos de un modelo de pequeno tamano o un conjunto de artefactos auxiliares (adaptadores, tokenizador, configuracion), aunque la model card no especifica arquitectura ni numero de parametros. No se declara pipeline, idiomas soportados ni datos de entrenamiento.
 
-La relevancia actual de este modelo es limitada debido a la ausencia total de documentación técnica y a su licencia restringida a uso académico. No se han registrado descargas ni interacciones en la plataforma, lo que indica que es un proyecto incipiente o experimental. Los resultados de búsqueda web muestran proyectos homónimos (Retrace) relacionados con ejecución de agentes y análisis forense de medios, pero no se ha podido establecer una conexión directa con este modelo.
+La informacion disponible es extremadamente limitada: la model card publica unicamente las etiquetas de licencia y region, sin secciones tecnicas, ejemplos de uso ni resultados de evaluacion. Esto implica que cualquier evaluacion rigurosa del modelo requiere inspeccion directa de los archivos del repositorio (config.json, tokenizer, pesos) antes de considerarlo para un proyecto.
+
+Por su licencia restringida a investigacion academica y la ausencia de documentacion tecnica, el modelo no es apto para uso comercial ni para despliegues en produccion sin una revision legal y tecnica previa. Esta ficha recoge lo que se puede verificar y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado.
 
 ## Especificaciones tecnicas
 
@@ -16,47 +18,64 @@ La relevancia actual de este modelo es limitada debido a la ausencia total de do
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | academic-research-only |
-| Formato de pesos | no disponible |
+| Licencia | academic-research-only (licencia personalizada, `license: other`) |
+| Formato de pesos | no disponible (tamano del repo: 0,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna informacion sobre la arquitectura, el proceso de entrenamiento, el dataset utilizado o las tecnicas de optimizacion. El repositorio solo contiene un archivo de licencia y no incluye pesos, configuracion ni documentacion adicional. El tamano del repositorio (0,2 GB) sugiere que podria tratarse de un modelo pequeno, pero no es posible confirmarlo sin acceso a los archivos.
+No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida u otra), ni sobre el numero de parametros, la longitud de contexto o las innovaciones tecnicas empleadas. La model card no incluye seccion de entrenamiento.
+
+Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, idiomas), sobre si se aplicaron tecnicas de alineacion como RLHF o DPO, ni sobre procesos de filtrado o destilacion. El tamano del repositorio (0,3 GB) es compatible con pesos cuantizados de un modelo pequeno o con adaptadores LoRA, pero esta hipotesis no puede confirmarse sin inspeccionar los archivos.
 
 ## Capacidades
 
-No se dispone de informacion sobre las capacidades del modelo. No se ha documentado si es capaz de generar texto, razonar, ejecutar codigo, procesar imagenes o cualquier otra tarea. La ausencia de una model card descriptiva impide conocer sus funcionalidades.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas o vision.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte para agentes o razonamiento multi-paso.
+- No se documentan capacidades multilingues.
+- No se documentan modos especiales (thinking mode, vision, audio u otros).
+- El nombre del modelo sugiere un posible enfoque en trazabilidad o verificacion, pero no hay evidencia tecnica en la informacion disponible que lo confirme.
 
 ## Casos de uso
 
-No se pueden enumerar casos de uso concretos debido a la falta de informacion tecnica. Dada la licencia academic-research-only, cualquier aplicacion estaria restringida a entornos de investigacion y no comercial. Sin datos sobre arquitectura o entrenamiento, no es posible recomendar escenarios de uso especificos.
+Dado que no se han publicado capacidades verificables, los siguientes escenarios son planteamientos condicionales que requieren validacion previa con los archivos del repositorio:
+
+- Investigacion academica sobre trazabilidad de respuestas: el modelo podria emplearse como objeto de estudio en experimentos de verificacion de cadenas de razonamiento, siempre dentro del marco de la licencia academic-research-only.
+- Reproduccion de experimentos: util si el autor publica en el futuro configuracion y scripts; hoy no hay material para replicar resultados.
+- Evaluacion comparativa interna: serviria como punto de partida en un banco de pruebas de modelos pequenos, midiendo latencia y calidad frente a alternativas documentadas.
+- Analisis de licencias en entornos de investigacion: caso de estudio sobre modelos con licencias personalizadas y su impacto en la reproducibilidad cientifica.
+- Prototipado exploratorio sin fines comerciales: solo tras inspeccionar pesos y tokenizador y confirmar que la arquitectura es compatible con el stack del equipo.
+- Docencia: uso como ejemplo de repositorio con documentacion insuficiente y de la importancia de las model cards completas.
+
+No se recomienda ningun caso de uso en produccion ni comercial sin una revision legal y tecnica previa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos sobre rendimiento en tareas estandar como MMLU, HumanEval o GSM8K, ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de informacion sobre requisitos de hardware. El tamano del repositorio (0,2 GB) sugiere que podria ejecutarse en hardware modesto, pero sin conocer la arquitectura ni el numero de parametros no es posible estimar VRAM, GPU recomendadas ni opciones de despliegue.
+- VRAM estimada para inferencia: no disponible. El tamano del repo (0,3 GB) sugiere que, si se trata de pesos completos, cabria en GPUs de consumo con 8-12 GB de VRAM, pero es una estimacion no verificada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: no documentadas. Habria que verificar el formato de pesos para determinar si es compatible con llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables de la misma categoria debido a la falta de informacion sobre el modelo y su proposito. Los proyectos homonimos encontrados en la web (Retrace) no estan directamente relacionados con este repositorio.
+No disponible. La ausencia de datos de arquitectura, parametros y contexto impide establecer una comparacion significativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: el uso esta limitado exclusivamente a fines academicos y de investigacion. Cualquier uso comercial esta prohibido.
-- Documentacion inexistente: no hay model card tecnica, lo que impide evaluar su idoneidad para cualquier tarea.
-- Sesgos desconocidos: al no haber informacion sobre datos de entrenamiento, no se pueden identificar sesgos potenciales.
-- Riesgo de alucinacion: sin datos sobre el entrenamiento, no se puede evaluar la fiabilidad de sus salidas.
-- Soporte limitado: al ser un proyecto sin actividad aparente, no hay garantia de mantenimiento o actualizaciones.
-- Posible confusion con otros proyectos: el nombre "RealTrace" coincide con otros proyectos de deteccion de deepfakes y ejecucion de agentes, lo que puede generar expectativas incorrectas.
+- Documentacion practicamente inexistente: la model card no incluye arquitectura, datos de entrenamiento, idiomas ni evaluacion.
+- Licencia academic-research-only: prohibe el uso comercial y exige revision legal antes de cualquier despliegue fuera del ambito academico.
+- Riesgo de sesgos y alucinaciones desconocido, al no haber evaluaciones publicadas.
+- Sin garantias de mantenimiento: el repositorio no tiene descargas ni likes y no se documenta soporte del autor.
+- Imposible verificar la calidad o seguridad del modelo sin inspeccionar los pesos y ejecutar pruebas propias.
+- No apto para produccion en su estado actual de documentacion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Durgjeet/RealTrace-AI
-- Proyecto Retrace (ejecucion de agentes, no relacionado directamente): https://retraceai.tech/
-- Repositorio GitHub Retrace-AI/retrace: https://github.com/Retrace-AI/retrace
-- Repositorio GitHub Sachin-deepak-S/Retrace-AI (forensica de medios): https://github.com/Sachin-deepak-S/Retrace-AI
-- Herramienta de deteccion de imagenes IA (no relacionada directamente): https://deepfakecheck.io/image/
-- Articulo arXiv sobre ReTrace (visualizacion de trazas de razonamiento): https://arxiv.org/html/2511.11187v1
+- Modelo en Hugging Face: https://huggingface.co/Durgjeet/RealTrace-AI
+- Licencia: archivo LICENSE referenciado en el repositorio (no accesible desde la informacion proporcionada)
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la busqueda web.

@@ -5,7 +5,7 @@
   "author": "Tonic",
   "url": "https://huggingface.co/Tonic/halo-kernel-ziburu-large-bit-grpo-wc-r33-s64122-a0",
   "created_at": "2026-12-07T23:04:08.000Z",
-  "updated_at": "2026-12-07T23:04:09.000Z",
+  "updated_at": "2026-12-11T00:55:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

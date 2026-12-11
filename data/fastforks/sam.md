@@ -2,63 +2,90 @@
 
 ## Resumen
 
-SAM (Segment Anything Model) es un modelo de segmentación de imágenes prompable presentado por Meta AI Research (Kirillov et al., 2023). Resuelve el problema de la segmentación "zero-shot": dado un prompt (un punto, una caja o una máscara de baja resolución), devuelve máscaras de alta calidad para el objeto indicado sin necesidad de reentrenamiento específico por tarea. Su relevancia radica en que unifica la segmentación interactiva bajo una única arquitectura entrenada sobre el mayor dataset de máscaras publicado hasta la fecha, SA-1B.
+Segment Anything (SAM) es un modelo de segmentación de imágenes guiado por indicaciones (promptable segmentation) publicado originalmente por Meta AI (Kirillov et al., 2023). Dado un mapa de píxeles y una indicación —un punto, una caja delimitadora o una máscara de baja resolución— devuelve máscaras de segmentación con puntuaciones de calidad (IoU estimado). El repositorio `fastforks/sam` no contiene pesos: es una ficha de modelo que documenta cómo el runtime `fastforks` descarga los checkpoints originales de Meta y los verifica mediante SHA-256, ofreciendo dos backends de ejecución (`portable` y `kernels`).
 
-Esta ficha corresponde al repositorio `fastforks/sam`, un paquete de terceros (fastforks) que no aloja pesos propios: descarga los checkpoints originales de Meta desde los enlaces oficiales y verifica su integridad mediante SHA-256. Ofrece tres variantes del encoder ViT (B, L y H) con backend PyTorch portable y un backend de kernels CUDA propios (`dpt_fused`).
+La arquitectura es un transformer de visión (ViT) con atención ventaneada y global más posiciones relativas, un codificador de indicaciones ligero y un decodificador de máscaras. Existe en tres variantes según el tamaño del codificador de imagen: ViT-B, ViT-L y ViT-H. La entrada se redimensiona internamente a 1024x1024.
 
-La arquitectura combina un encoder de imagen ViT con atención global y ventanas, junto con un prompt encoder y un mask decoder ligeros. El encoder de imagen, que es la parte costosa, es el componente exportado como `module()` portable; el decoder de máscaras se ejecuta por prompt. El modelo es adecuado para pipelines de visión por computador que requieran segmentación interactiva o generación masiva de máscaras.
+La relevancia actual del repositorio es de ingeniería más que de modelado: documenta optimizaciones de rendimiento (backend `kernels`, `torch.compile`, TensorRT) con mediciones concretas en una RTX 5060 Ti de 16 GB, y ofrece una vía reproducible para ejecutar SAM con licencia Apache-2.0 sobre los checkpoints originales.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT (encoder de imagen) + prompt encoder + mask decoder ligero |
-| Parámetros totales | no disponible (tres variantes ViT: B, L, H) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen redimensionada a 1024x1024) |
-| Tipos de cuantización | fp16 (por defecto en GPU), fp32 (CPU y referencia); no se documentan otras |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
-| Licencia | Apache-2.0 (código y checkpoints) |
-| Formato de pesos | `.pth` (PyTorch, descargados desde los enlaces oficiales de Meta) |
+| Arquitectura | ViT (encoder de imagen con atención ventaneada + global y posiciones relativas) + prompt encoder + mask decoder |
+| Parametros totales | no disponible (tres variantes: ViT-B, ViT-L, ViT-H; recuento exacto no publicado en la información) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión); entrada redimensionada a 1024x1024 |
+| Tipos de cuantizacion | fp32 y fp16 documentados; no se mencionan otras |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | Apache-2.0 (código y checkpoints); dataset SA-1B bajo licencia de investigación |
+| Formato de pesos | `.pth` (PyTorch) descargados de enlaces del autor; no se alojan en el repo |
 
 ## Arquitectura y entrenamiento
 
-SAM es un transformer de visión con tres componentes: un encoder de imagen ViT (con atención por ventanas y atención global, más posiciones relativas), un prompt encoder ligero que codifica puntos, cajas o máscaras, y un mask decoder que produce máscaras y puntuaciones de calidad (`iou_scores`). Las variantes disponibles son `sam-vit-b`, `sam-vit-l` y `sam-vit-h`, con encoders de tamaño creciente. La entrada se redimensiona internamente a 1024x1024; el encoder es el módulo portable exportado.
+SAM combina un codificador de imagen ViT que procesa la imagen completa (redimensionada a 1024x1024) con un codificador de indicaciones ligero y un decodificador de máscaras que genera tres máscaras candidatas con sus puntuaciones IoU. Las indicaciones pueden ser puntos, cajas delimitadoras o máscaras de baja resolución. El módulo `module()` portable corresponde únicamente al codificador de imagen.
 
-El entrenamiento se realizó sobre SA-1B, un dataset de 11 millones de imágenes con licencia y 1.100 millones de máscaras generadas automáticamente, según el paper original. El dataset está bajo la licencia de investigación SA-1B, mientras que los checkpoints y el código se publican bajo Apache-2.0. El repositorio de fastforks no aporta información adicional sobre el proceso de entrenamiento (RLHF, DPO u otros), por lo que no se dispone de más detalles.
+Según la model card, el entrenamiento se realizó sobre SA-1B: 11 millones de imágenes con licencia y 1100 millones de máscaras generadas automáticamente. El dataset SA-1B está sujeto a una licencia de investigación propia, distinta de la Apache-2.0 aplicada al código y a los checkpoints. La información proporcionada no detalla el número exacto de tokens de cómputo, la composición del dataset ni si hubo etapas de RLHF o DPO (no aplicables a un modelo de segmentación).
 
 ## Capacidades
 
-- Segmentación prompable con puntos, cajas o máscaras de entrada.
-- Generación de máscaras con puntuaciones de calidad (`pred_masks`, `iou_scores`).
-- Segmentación zero-shot sobre objetos no vistos durante el entrenamiento.
-- Generación automática de máscaras (mask-generation) sobre una imagen completa.
-- Soporte de backend portable (PyTorch) y backend de kernels CUDA propios (`dpt_fused`).
-- Ejecución en GPU (CUDA) o CPU; fp16 por defecto en GPU.
-- No dispone de tool calling, agentes, capacidades multilingües ni modo de razonamiento.
+- Segmentación guiada por indicaciones: genera máscaras a partir de puntos, cajas delimitadoras o máscaras de entrada.
+- Generación automática de máscaras: produce múltiples máscaras con puntuaciones de calidad (`pred_masks`, `iou_scores`).
+- Tres tamaños de modelo: `sam-vit-b`, `sam-vit-l` y `sam-vit-h`, con distintos compromisos de velocidad y memoria.
+- Resolución de entrada flexible: acepta cualquier H x W >= 1, redimensionada internamente a 1024x1024.
+- Backends de ejecución: `portable` y `kernels`, con aceleración adicional vía `torch.compile` y TensorRT.
+- Verificación de integridad de pesos mediante SHA-256.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de lenguaje; no es un modelo multimodal generativo.
 
 ## Casos de uso
 
-- Anotación asistida de datasets de visión: un operador hace clic en un objeto y el modelo devuelve la máscara, reduciendo el tiempo de etiquetado frente a la anotación manual polígono a polígono.
-- Segmentación interactiva en herramientas de edición de imagen: el usuario selecciona con un punto o caja y el modelo genera la máscara del objeto para recorte o retoque.
-- Generación masiva de máscaras para preentrenamiento: usar la modalidad de mask-generation para producir miles de máscaras por imagen y alimentar modelos downstream de detección o clasificación.
-- Segmentación en pipelines de visión industrial: con `sam-vit-b` en backend kernels a ~37 ms por imagen 1024x1024, es viable procesar lotes en tiempo casi real en una GPU consumer.
-- Investigación en segmentación zero-shot: servir como baseline o componente de comparación frente a modelos más recientes (por ejemplo SAM 3, mencionado en la model card para prompts de texto).
-- Integración en aplicaciones de análisis médico o satelital donde se requiera delimitar regiones de interés con prompts mínimos, siempre que se valide el dominio fuera de SA-1B.
+- Segmentación interactiva en herramientas de edición de imagen: el usuario hace clic en un punto o dibuja una caja y el modelo devuelve la máscara del objeto en decenas de milisegundos (35,5 ms con `sam-vit-b` y backend `kernels` a 1024x1024), lo que permite edición en tiempo real.
+- Anotación automática de datasets: generar máscaras de instancias para construir datasets de segmentación sin anotación manual, usando la generación automática de máscaras y filtrando por las puntuaciones IoU.
+- Segmentación en pipelines de visión industrial: aislar piezas u objetos en imágenes de inspección; con `sam-vit-h` a 1080x1920 el pico de memoria es de 1,5 GiB, lo que permite procesar imágenes de alta resolución en GPUs de consumo.
+- Preprocesado para modelos posteriores: obtener máscaras de regiones de interés antes de clasificación, detección o análisis; la resolución de entrada flexible (hasta 1080x1920 probado) evita recortes agresivos.
+- Investigación en segmentación guiada por indicaciones: comparar el rendimiento de los backends `portable`, `kernels`, `torch.compile` y TensorRT con las métricas documentadas.
+- Despliegue en GPUs de consumo: con `sam-vit-b` en fp16 el pico de memoria es de 365 MiB, por lo que cabe en GPUs modestas y permite servir segmentación a bajo coste.
+- Integración en aplicaciones médicas o de teledetección: segmentar regiones de interés con indicaciones de puntos o cajas, siempre que se respete la licencia Apache-2.0 de los checkpoints.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en RTX 5060 Ti 16 GB (sm_120), imagen sintética 1024x1024, fp16 salvo donde se indica fp32:
+La model card proporciona mediciones de velocidad y memoria, no de precisión (la tabla de accuracy está truncada en la información disponible).
 
-| Modelo | Tiempo original fp32 (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs portable | Memoria pico portable (MiB, alloc/reserved) | Memoria pico kernels (MiB, alloc/reserved) |
+Segmentación guiada por indicaciones, sintética, 1024x1024 (tiempo en ms):
+
+| Modelo | Original fp32 | Original | Portable | Kernels | Aceleración kernels vs original | Aceleración kernels vs portable |
 |---|---|---|---|---|---|---|
-| `sam-vit-b` | 172,6 | 48,32 | 36,95 | 1,3x | 378 / 420 | 377 / 420 |
-| `sam-vit-h` | 741,9 | 214,48 | 143,13 | 1,5x | 1484 / 2524 | 1480 / 1524 |
-| `sam-vit-l` | 414,2 | 115,7 | 81,53 | 1,4x | 833 / 1262 | 831 / 862 |
+| `sam-vit-b` | 168 | 98,2 | 46,6 | 35,5 | 2,8x | 1,3x |
+| `sam-vit-h` | 734 | 306 | 211 | 140 | 2,2x | 1,5x |
+| `sam-vit-l` | 406 | 197 | 113 | 79,0 | 2,5x | 1,4x |
 
-Tiempos y memoria para resoluciones fijas (tiempo ms / memoria pico allocada / reservada en MiB):
+Pico de memoria (MiB, asignada / reservada):
 
-| Modelo | Modo | 640x480 | 1280x720 | 1920x1080 |
+| Modelo | Original | Portable | Kernels |
+|---|---|---|---|
+| `sam-vit-b` | 1769 / 1802 | 365 / 400 | 365 / 400 |
+| `sam-vit-h` | 5295 / 5404 | 1472 / 1504 | 1467 / 1484 |
+| `sam-vit-l` | 3411 / 3464 | 821 / 882 | 818 / 862 |
+
+`torch.compile` y TensorRT (1024x1024):
+
+| Modelo | Portable | Compile | TensorRT (fp16, solo encoder) | Kernels | Preparación compile (primera llamada en frío) | Construcción ONNX + engine |
+|---|---|---|---|---|---|---|
+| `sam-vit-b` | 46,6 ms | 40,9 ms | 27,3 ms | 35,5 ms | 14,5 s | 36,4 s |
+| `sam-vit-h` | 211 ms | 188 ms | 124 ms | 140 ms | 42,6 s | 69,7 s |
+| `sam-vit-l` | 113 ms | 97,2 ms | 67,5 ms | 79,0 ms | 32,9 s | 53,4 s |
+
+Tiempos de carga y primera llamada (segundos):
+
+| Modelo | Carga original | Carga portable | Carga kernels | Primera llamada original | Primera llamada portable | Primera llamada kernels |
+|---|---|---|---|---|---|---|
+| `sam-vit-b` | 0,75 | 0,32 | 0,33 | 0,18 | 0,56 | 0,54 |
+| `sam-vit-h` | 4,61 | 1,38 | 1,27 | 0,38 | 0,53 | 0,44 |
+| `sam-vit-l` | 1,80 | 0,81 | 0,68 | 0,27 | 0,42 | 0,41 |
+
+Velocidad y memoria a tamaños fijos (tiempo ms / asignada / reservada MiB):
+
+| Modelo | Modo | 480x640 | 720x1280 | 1080x1920 |
 |---|---|---|---|---|
 | `sam-vit-b` | portable | 48,6 / 367 / 482 | 48,6 / 374 / 482 | 49,0 / 387 / 484 |
 | `sam-vit-b` | kernels | 37,3 / 364 / 424 | 37,4 / 370 / 404 | 38,1 / 384 / 432 |
@@ -67,46 +94,50 @@ Tiempos y memoria para resoluciones fijas (tiempo ms / memoria pico allocada / r
 | `sam-vit-l` | portable | 117,2 / 814 / 1052 | 116,5 / 820 / 1060 | 117,5 / 834 / 1048 |
 | `sam-vit-l` | kernels | 82,0 / 812 / 930 | 81,6 / 818 / 946 | 83,2 / 833 / 922 |
 
-Precisión respecto al código original: CPU fp32 con diferencia máxima |diff| ≤ 0,002; GPU fp16 con diferencia media ≤ 3 % y p99 ≤ 15 % del valor mediano de referencia.
+No se han publicado resultados de benchmarks de precisión (mIoU, etc.) completos en la información disponible; la tabla de accuracy de la model card está truncada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: `sam-vit-b` ~0,4 GiB en 1080x1920 fp16; `sam-vit-l` ~0,8 GiB; `sam-vit-h` ~1,5 GiB (mediciones del autor en RTX 5060 Ti 16 GB).
-- Cabe holgadamente en GPUs consumer: RTX 3060 12 GB, RTX 4060 Ti, RTX 4090, RTX 5060 Ti. Incluso `sam-vit-h` ocupa menos de 2 GiB reservados.
-- GPUs profesionales: A100, H100, L40S soportadas por el backend portable; el backend kernels requiere arquitectura CUDA precompilada y driver NVIDIA reciente.
-- Despliegue: paquete `fastforks` (`pip install fastforks`), backend portable PyTorch; el backend kernels descarga binarios precompilados desde `huggingface.co/fastforks/kernels`.
-- Latencia: entre ~37 ms (`sam-vit-b` kernels) y ~215 ms (`sam-vit-h` portable) por imagen 1024x1024; el tamaño de entrada no afecta al tiempo porque se redimensiona internamente.
-- Arranque: carga entre 0,17 s (kernels, `sam-vit-b`) y 3,53 s (original, `sam-vit-h`).
+- VRAM estimada (fp16, pico asignado): `sam-vit-b` 365 MiB; `sam-vit-l` 821 MiB; `sam-vit-h` 1472 MiB.
+- GPU recomendadas: cualquier GPU con al menos 2 GiB de VRAM para `sam-vit-b`; 2-3 GiB para `sam-vit-l`; 3-4 GiB para `sam-vit-h` (margen sobre el pico medido).
+- Cabe en GPUs de consumo: sí, todas las variantes; las mediciones se realizaron en una RTX 5060 Ti de 16 GB (sm_120).
+- Opciones de despliegue: backend `portable` (PyTorch), backend `kernels` (kernels propios), `torch.compile` y TensorRT (solo encoder de imagen, fp16).
+- Latencia: 35,5-140 ms por indicación a 1024x1024 según variante y backend; TensorRT reduce a 27,3-124 ms (solo encoder).
+- Throughput: no disponible de forma explícita; puede estimarse a partir de las latencias (aproximadamente 7-28 indicaciones por segundo con `sam-vit-b` según backend).
+- Tiempo de arranque: carga de 0,32-1,38 s en backends portable/kernels; la compilación con `torch.compile` añade 14,5-42,6 s en la primera llamada.
+- Memoria con TensorRT: aumenta el pico (por ejemplo, `sam-vit-h` pasa a 2744 / 2784 MiB) por el motor y el runtime de PyTorch.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Encoder | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SAM (este repo, fastforks) | Segmentación prompable | ViT B/L/H | Apache-2.0 | Pesos oficiales de Meta vía enlaces | Repo de terceros con verificación SHA-256 y kernels CUDA propios |
-| SAM original (facebookresearch) | Segmentación prompable | ViT B/L/H | Apache-2.0 | GitHub oficial + checkpoints | Código de referencia, sin optimizaciones de fastforks |
-| SAM 3 | Segmentación prompable con texto | no disponible | no disponible | Mencionado en la model card | Añade prompts de texto; detalles no disponibles en esta información |
-| SAM 2 | Segmentación de vídeo e imagen | no disponible | no disponible | no disponible | No se dispone de datos en la información proporcionada |
+| Modelo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SAM (este repo, ViT-B/L/H) | no disponible | imagen redimensionada a 1024x1024 | Apache-2.0 (checkpoints) | pesos en dl.fbaipublicfiles.com, verificación SHA-256 |
+| SAM 2 | no disponible | no disponible | no disponible | no disponible |
+| MobileSAM | no disponible | no disponible | no disponible | no disponible |
+
+La información proporcionada no incluye datos de otros modelos de segmentación comparables (SAM 2, MobileSAM, FastSAM, etc.), por lo que la comparación cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no aloja pesos: depende de la disponibilidad de los enlaces de `dl.fbaipublicfiles.com`; si cambian, la descarga falla.
-- El dataset SA-1B está bajo licencia de investigación; los checkpoints y el código son Apache-2.0, pero conviene revisar los términos antes de uso comercial en dominios sensibles.
-- El backend kernels requiere una arquitectura CUDA precompilada y un driver NVIDIA reciente; en GPUs no cubiertas hay que usar el backend portable.
-- El modelo no tiene capacidades lingüísticas ni de razonamiento; no admite tool calling ni agentes.
-- Riesgo de máscaras imprecisas en objetos muy pequeños, oclusiones complejas o dominios alejados de SA-1B (médico, satelital, microscopía).
-- La model card no documenta sesgos específicos ni evaluación por subgrupos; no se dispone de esa información.
-- La variante `sam-vit-h` consume más memoria reservada en el backend portable (hasta ~2,5 GiB) que en kernels (~1,5 GiB), lo que puede afectar a despliegues con VRAM ajustada.
-- El paquete es de terceros: la paridad con el código original está verificada (≤ 0,002 en CPU fp32, ≤ 3 % medio en GPU fp16), pero no sustituye a una validación propia en producción.
+- El repositorio no aloja pesos: depende de la disponibilidad de los enlaces de Meta (dl.fbaipublicfiles.com) y de la verificación SHA-256.
+- La tabla de precisión de la model card está truncada en la información disponible; no se pueden confirmar métricas de calidad (mIoU) frente al código original.
+- El dataset de entrenamiento SA-1B está bajo licencia de investigación, distinta de la Apache-2.0 de código y checkpoints; conviene revisar los términos antes de usos distintos de la investigación.
+- La model card advierte que las cadenas de licencia del código original se registran tal cual y deben comprobarse antes de cualquier otro uso.
+- No es un modelo de lenguaje: no soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
+- La resolución de entrada se fuerza a 1024x1024 internamente, lo que puede perder detalle en imágenes muy grandes (no se documentan resultados a 12 MP; las celdas aparecen vacías).
+- El backend TensorRT solo cubre el encoder de imagen, no el pipeline completo.
+- No se documentan sesgos específicos ni tasas de alucinación (no aplica al no ser generativo), pero la segmentación puede fallar en objetos ambiguos, oclusiones o dominios muy distintos de SA-1B.
+- El rendimiento medido corresponde a una única GPU (RTX 5060 Ti, sm_120); los tiempos pueden variar en otro hardware.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/fastforks/sam
+- Hugging Face: https://huggingface.co/fastforks/sam
 - Código de fastforks: https://github.com/kleinicke/fastforks
-- Kernels CUDA: https://huggingface.co/fastforks/kernels
+- Kernels del backend: https://huggingface.co/fastforks/kernels
+- Código original de SAM: https://github.com/facebookresearch/segment-anything (commit `dca509f`)
+- Pesos `sam_vit_b_01ec64.pth`: https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth
+- Pesos `sam_vit_h_4b8939.pth`: https://dl.fbaipublicfiles.com/segment_anything/sam_vit_h_4b8939.pth
+- Pesos `sam_vit_l_0b3195.pth`: https://dl.fbaipublicfiles.com/segment_anything/sam_vit_l_0b3195.pth
+- Ficha de metadatos (`card.toml`): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/promptable_segmentation/models/sam/card.toml
 - Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Card TOML con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/promptable_segmentation/models/sam/card.toml
-- Código original de Meta: https://github.com/facebookresearch/segment-anything (commit `dca509f`)
-- Pesos `sam-vit-b`: https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth
-- Pesos `sam-vit-h`: https://dl.fbaipublicfiles.com/segment_anything/sam_vit_h_4b8939.pth
-- Pesos `sam-vit-l`: https://dl.fbaipublicfiles.com/segment_anything/sam_vit_l_0b3195.pth
-- Paper: Kirillov et al., "Segment Anything" (2023), https://arxiv.org/abs/2304.02643
+- Evidencia de licencia: https://github.com/facebookresearch/segment-anything/blob/main/README.md

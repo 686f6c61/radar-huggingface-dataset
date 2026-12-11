@@ -33,11 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "DeepAI",
-      "url": "https://deepai.org/",
-      "snippet": "Whether you are a hobbyist, a professional artist, or a developer integrating AI into your product, DeepAI delivers advanced …"
-    }
-  ]
+  "sources": []
 }

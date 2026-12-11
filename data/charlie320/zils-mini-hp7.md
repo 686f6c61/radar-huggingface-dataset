@@ -2,89 +2,94 @@
 
 ## Resumen
 
-zils-mini-hp7 es un modelo de decisión de tipo "body" (cuerpo de pesos) publicado por el usuario Charlie320 para el pool de soups `d3-mini` del proyecto Zils, asociado a la subred 127 de Bittensor. Se trata de un fine-tune de Qwen/Qwen3.5-4B en el formato de chasis definido por Zils, con pesos en BF16, pesos de lenguaje entrenados y la torre de visión heredada del modelo padre. El repositorio contiene únicamente pesos: no incluye código de inferencia ni tokenizador propio documentado.
+zils-mini-hp7 es un modelo de decisión de 4.539.265.536 parámetros publicado por el usuario Charlie320 en Hugging Face bajo licencia Apache 2.0. Se trata de un "body" (cuerpo de pesos) destinado al pool de modelos tipo *soup* denominado `d3-mini` del proyecto Zils, asociado a la subred 127 de Bittensor. El modelo parte de Qwen/Qwen3.5-4B y se ha ajustado fino en el denominado "chassis layout" en precisión BF16, con pesos de lenguaje entrenados y la torre de visión heredada del modelo padre.
 
-El modelo se construye por "soup" (promediado de pesos) a partir de una línea genealógica interna: un punto de partida que es la media de tres modelos de la casa, siete miembros entrenados de forma independiente (fine-tunes completos sobre la mitad superior y LoRAs ancladas) promediados entre sí, y un escalado de ×1,3 respecto al punto de partida. Los modelos base declarados incluyen Qwen/Qwen3.5-4B, perplexity-ai/pplx-decider-flash-v1.2, Maincode/Matilda-Decision-v1-Mini y PelaAI/KnowLine-4B-Gen5.
+La construcción sigue una receta de *model soup* de linaje interno: se parte de la media de tres modelos de la casa, se entrenan de forma independiente siete miembros (fine-tunes completos de la mitad superior y LoRAs) y se promedian, aplicando después un factor de escala de 1,3 respecto al punto de partida. El resultado es un modelo orientado a tareas de decisión en formato de examen, no a generación conversacional general.
 
-Su relevancia es acotada y experimental: no es un modelo de propósito general, sino un artefacto de un ecosistema de decisión descentralizado (Bittensor) con 0 descargas y 0 likes en el momento de la ficha. Resulta de interés para quienes investigan técnicas de model souping, evaluación tipo examen y entrenamiento de modelos pequeños de decisión sobre arquitecturas Qwen.
+Su relevancia es acotada y muy específica: sirve como pieza de un ecosistema de evaluación y *minería* en Bittensor, no como modelo de propósito general. No tiene descargas ni likes, no declara pipeline y no publica benchmarks, por lo que debe evaluarse con cautela antes de cualquier uso en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B), con torre de visión heredada del padre |
-| Parámetros totales | 4.539.265.536 (~4,54 mil millones) |
-| Parámetros activos | no disponible (no se declara MoE) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen/Qwen3.5-4B), con torre de visión heredada del padre |
+| Parametros totales | 4.539.265.536 |
+| Parametros activos | no disponible (no es MoE según la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; no se documentan GGUF ni otras variantes) |
+| Idiomas soportados | no disponible (la model card indica "language weights trained" sin detallar idiomas) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen/Qwen3.5-4B, un transformer denso de aproximadamente 4,54 mil millones de parámetros según el recuento real de safetensors. El modelo conserva la torre de visión del modelo padre, aunque la model card no detalla si esa torre fue reentrenada o congelada. El artefacto final no es un entrenamiento único, sino una combinación por promediado de pesos: se parte de la media de tres modelos de la casa, se promedian siete miembros entrenados de forma independiente (fine-tunes completos sobre la mitad superior de las capas y LoRAs ancladas) y el resultado se escala ×1,3 respecto al punto de partida.
+La arquitectura subyacente es la de Qwen/Qwen3.5-4B, un transformer decoder-only de aproximadamente 4.500 millones de parámetros, al que se añade una torre de visión procedente del modelo padre. El modelo se distribuye en BF16 y en el denominado "chassis layout", un formato de empaquetado propio del ecosistema Zils. No se documentan ni la longitud de contexto efectiva ni detalles de atención o positional encoding más allá de lo heredado del modelo base.
 
-Los datos de entrenamiento son ítems de decisión en formato de examen, generados con la receta pública de autoría de Zils (`scripts/author_exam.py`) por Claude Opus y por un modelo abierto local, a partir exclusivamente de splits de entrenamiento públicos, más las respuestas del profesor de relevo público de Zils. La model card afirma explícitamente que no se usaron ítems de examen de validador ni ítems semilla públicos. No se documentan número de tokens, composición del dataset, ni si hubo RLHF, DPO o una fase de alineación adicional.
+El entrenamiento combina varias fuentes: por un lado, los cuatro modelos base declarados (Qwen/Qwen3.5-4B, perplexity-ai/pplx-decider-flash-v1.2, Maincode/Matilda-Decision-v1-Mini y PelaAI/KnowLine-4B-Gen5); por otro, una receta de *soup* con siete miembros entrenados de forma independiente (fine-tunes completos y LoRAs) promediados y escalados por 1,3. Los datos de entrenamiento son ítems de decisión en formato de examen generados con la receta pública `scripts/author_exam.py` por Claude Opus y por un modelo abierto local, a partir de filas de datasets públicos: splits de entrenamiento de las familias de tareas conocidas y pools de tareas de nuevo dominio (archivos de tareas BIG-bench y splits de validación/test de otros datasets públicos), excluyendo tareas BIG-bench usadas en los exámenes semilla públicos. No se emplearon ítems del examen del validador ni ítems semilla públicos. No se documenta RLHF, DPO ni innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de decisión: el modelo está orientado a ítems en formato de examen y tareas de elección o decisión, no a chat general.
-- Procesamiento multimodal: hereda la torre de visión del modelo padre, por lo que en principio puede procesar entradas de imagen, aunque no se detalla el alcance ni la calidad de esta capacidad.
-- Capacidades multilingües: no disponibles; la model card no declara idiomas.
-- Tool calling / function calling: no disponible; no se documenta soporte.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el enfoque declarado es la decisión en un paso (formato examen).
-- Modo thinking: no disponible.
-- Capacidades de código y matemáticas: no disponibles de forma específica; dependen del modelo base Qwen3.5-4B, pero no se han validado en este fine-tune.
+- Resolución de ítems de decisión en formato de examen, presumiblemente de opción múltiple o clasificación, según la receta de autoría descrita.
+- Procesamiento multimodal limitado: hereda la torre de visión del modelo padre, aunque no se detalla su alcance ni calidad.
+- Generación de texto y razonamiento derivados de Qwen3.5-4B, sin garantías documentadas sobre su preservación tras el *soup*.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (no se declaran idiomas).
+- Modo de pensamiento explícito: no disponible.
+- Capacidades de código, matemáticas o audio: no documentadas.
 
 ## Casos de uso
 
-- Investigación en model souping: el modelo sirve como caso de estudio reproducible de promediado de pesos con escalado ×1,3 sobre una base Qwen de 4B, útil para comparar estrategias de fusión (media simple, TIES, DARE) en modelos pequeños.
-- Evaluación de modelos de decisión en entornos Bittensor: puede desplegarse como "body" en el pool `d3-mini` de la subred 127 para medir su rendimiento frente a otros cuerpos del mismo pool con la receta de examen pública.
-- Generación de datos sintéticos de examen: al estar entrenado con ítems en formato examen, puede usarse para producir borradores de preguntas de decisión que luego se filtran y validan manualmente.
-- Clasificación y elección entre opciones: en pipelines donde la tarea se formula como selección entre alternativas con contexto textual, el modelo puede puntuar o elegir opciones, siempre con validación previa.
-- Experimentos de destilación desde profesores: dado que se entrenó con respuestas de un profesor de relevo, sirve para estudiar la fidelidad de la destilación en modelos de 4B.
-- Prototipado multimodal ligero: gracias a la torre de visión heredada, puede emplearse en pruebas de concepto de decisión sobre imágenes, con la advertencia de que no hay documentación sobre su rendimiento visual.
+- Participación en el pool `d3-mini` de Zils (Bittensor subnet 127): el modelo está diseñado explícitamente como cuerpo de pesos para este pool, por lo que su uso natural es la evaluación y competición dentro de ese ecosistema.
+- Evaluación comparativa de modelos de decisión: sirve como referencia para medir cómo un *soup* de siete miembros se comporta frente a sus modelos base en tareas de examen.
+- Generación de ítems de examen sintéticos: la receta `scripts/author_exam.py` y los datos descritos permiten reproducir el pipeline de autoría para crear nuevos conjuntos de evaluación.
+- Investigación sobre *model souping*: permite estudiar el efecto del promediado de pesos y del escalado ×1,3 sobre el rendimiento en tareas de decisión.
+- Clasificación y decisión sobre entradas multimodales: si la torre de visión se conserva funcional, podría aplicarse a tareas de decisión que incluyan imagen, aunque sin garantías documentadas.
+- Filtrado y anotación de datasets: el formato de ítems de decisión puede reutilizarse para etiquetado automático de filas en pipelines de curación de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 9,1 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 12 y 16 GB para contextos moderados.
-- VRAM estimada en cuantización de 8 bits: alrededor de 5 GB de pesos; en 4 bits, alrededor de 3 GB, aunque no se publican GGUF ni cuantizaciones oficiales.
-- GPU recomendadas: A100 40 GB, H100 o L40S para despliegue en BF16 con contexto largo; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para BF16 con contextos moderados.
-- GPU de consumo: cabe en RTX 4090, RTX 3090, RTX 4080 (16 GB) y, con cuantización a 8 o 4 bits, en GPUs de 8-12 GB como RTX 3060 Ti o RTX 4070.
-- Opciones de despliegue: vLLM, TGI o transformers para BF16; llama.cpp u Ollama requerirían convertir los pesos a GGUF, conversión no publicada por el autor.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en BF16: aproximadamente 9 GB solo para pesos, más overhead de activaciones y caché KV (el repositorio ocupa 9,1 GB).
+- VRAM estimada en FP16: similar a BF16, en torno a 9-10 GB.
+- Cuantización: no se publican variantes GGUF ni cuantizadas; sería necesario generarlas a partir de los safetensors BF16.
+- GPU consumer: cabe en GPUs con 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) en BF16, siempre que el contexto sea moderado.
+- GPU profesionales: A100, H100 y L40S son adecuadas, con holgura para contextos largos y batching.
+- Despliegue: vLLM, TGI o llama.cpp (este último requeriría conversión a GGUF) son opciones plausibles; no se documenta compatibilidad oficial con Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| zils-mini-hp7 | ~4,54 B | no disponible | Apache 2.0 | Hugging Face, 0 descargas | Soup de decisión para Bittensor |
-| Qwen/Qwen3.5-4B (base) | ~4 B | no disponible | no disponible en esta ficha | Hugging Face | Modelo base del que deriva |
-| Maincode/Matilda-Decision-v1-Mini | no disponible | no disponible | no disponible | Hugging Face | Modelo base declarado, orientado a decisión |
-| PelaAI/KnowLine-4B-Gen5 | ~4 B (por nombre) | no disponible | no disponible | Hugging Face | Modelo base declarado |
+| zils-mini-hp7 | 4.539 M | no disponible | Apache 2.0 | Hugging Face, 0 descargas | Soup de 7 miembros, orientado a decisión |
+| Qwen/Qwen3.5-4B | ~4.000 M | no disponible | no disponible en la informacion | Hugging Face | Modelo base principal |
+| Maincode/Matilda-Decision-v1-Mini | no disponible | no disponible | no disponible | Hugging Face | Modelo base de decisión |
+| PelaAI/KnowLine-4B-Gen5 | ~4.000 M (por nombre) | no disponible | no disponible | Hugging Face | Modelo base de 4B |
 
 No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental con 0 descargas y 0 likes: no hay evidencia de uso en producción ni validación externa.
-- La model card no documenta idiomas, contexto, cuantizaciones ni benchmarks; cualquier despliegue requiere evaluación propia.
-- Riesgo de alucinación y de sobreajuste al formato de examen: el entrenamiento se centró en ítems de decisión, por lo que el comportamiento fuera de ese formato es incierto.
-- Sesgos desconocidos: no se documenta composición del dataset ni procesos de mitigación de sesgos.
-- La torre de visión se hereda del padre sin documentación sobre su estado de entrenamiento; su fiabilidad es incierta.
-- Licencia Apache 2.0 permite uso comercial, pero la model card advierte de que los términos de los datasets de origen deben comprobarse antes de reutilizar los pesos.
-- El repositorio contiene solo pesos; no se incluye tokenizador, código de inferencia ni configuración de chat documentada, lo que complica su uso directo.
-- La genealogía de pesos por promediado y escalado ×1,3 puede producir inestabilidades numéricas no documentadas.
+- Modelo con 0 descargas y 0 likes: sin validación comunitaria ni evidencia de uso en producción.
+- No se publican benchmarks, por lo que no hay evidencia cuantitativa de su calidad frente a los modelos base.
+- El entrenamiento se centra en ítems de decisión en formato de examen; es probable que su rendimiento en generación abierta, código o matemáticas sea inferior al de Qwen3.5-4B original.
+- No se declaran idiomas soportados; el soporte multilingüe es incierto.
+- No se documenta la longitud de contexto efectiva, lo que impide planificar despliegues con contextos largos.
+- Riesgo de alucinación y sesgos: no evaluado ni documentado por el autor.
+- La licencia Apache 2.0 cubre los pesos, pero la model card advierte de que deben revisarse los términos de los datasets fuente antes de reutilizar los datos; el repositorio contiene solo pesos.
+- El formato "chassis layout" y el empaquetado específico de Zils pueden requerir herramientas propias del ecosistema para cargar el modelo correctamente.
+- La torre de visión heredada no está documentada en cuanto a resolución, tokens de imagen o calidad, por lo que su uso multimodal es especulativo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Charlie320/zils-mini-hp7
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo base perplexity-ai/pplx-decider-flash-v1.2: https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.2
-- Modelo base Maincode/Matilda-Decision-v1-Mini: https://huggingface.co/Maincode/Matilda-Decision-v1-Mini
-- Modelo base PelaAI/KnowLine-4B-Gen5: https://huggingface.co/PelaAI/KnowLine-4B-Gen5
+- Modelo base principal: https://huggingface.co/Qwen/Qwen3.5-4B
+- Modelo base: https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.2
+- Modelo base: https://huggingface.co/Maincode/Matilda-Decision-v1-Mini
+- Modelo base: https://huggingface.co/PelaAI/KnowLine-4B-Gen5
+- Repositorio de la receta de autoría (`scripts/author_exam.py`): no disponible como enlace directo en la informacion proporcionada
+- Documentación de Bittensor subnet 127: no disponible en la informacion proporcionada

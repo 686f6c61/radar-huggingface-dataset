@@ -2,77 +2,107 @@
 
 ## Resumen
 
-AGILLM-4.4 es un modelo de lenguaje causal experimental publicado por el usuario MarxistLeninist en Hugging Face. Se trata de un "estudiante" desacoplado de 49.097.218 parámetros, entrenado mediante destilación de conocimiento a partir de un modelo "padre" de 1.221.580.802 parámetros (AGILLM). El sistema completo sigue una inspiración Matryoshka (según el paper arXiv:2608.09703), aunque el autor aclara explícitamente que no es una reproducción fiel de dicho trabajo: aquí el estudiante es un componente separado, inicializado con cortes deterministas del padre y entrenado con representaciones desacopladas.
+AGILLM-4.4 es un experimento de destilación de conocimiento con arquitectura inspirada en Matryoshka, publicado por el usuario MarxistLeninist en Hugging Face. El repositorio contiene únicamente el estudiante causal-AR detachable de 49.097.218 parámetros, exportado a partir de un modelo padre de 1.221.580.802 parámetros que continúa entrenándose de forma independiente. El padre no se distribuye en esta release: solo se publican los pesos del estudiante congelados en el paso de checkpoint 2.560.770 del padre.
 
-El artefacto liberado es un checkpoint congelado del estudiante en el paso 2.560.770 del padre, con un tamaño de 182,9 MB. El modelo está diseñado para generación de texto autoregresiva y se distribuye como un checkpoint personalizado de PyTorch, no compatible con `transformers.AutoModelForCausalLM`. Incluye un loader específico que valida integridad mediante SHA-256 y restaura el tokenizer embebido. Es un proyecto claramente experimental, sin benchmarks publicados y con una licencia "other" no especificada.
+El interés técnico reside en el mecanismo de acoplamiento: tras cada actualización aceptada del padre, una copia con stop-gradient de una representación oculta AR ya calculada entrena una única subcapa (atención o FFN) del estudiante. El estudiante no tiene autoridad sobre los lotes, el enrutamiento de capas ni los gradientes del padre, lo que lo convierte en un consumidor pasivo de representaciones maduras. El resultado es un modelo denso de 22 capas y anchura 256, con K/V atadas y FFN densa, que cabe en el rango de menos de 50 millones de parámetros.
+
+La relevancia es acotada y experimental: el autor declara explícitamente que no reproduce los resultados del paper de referencia (arXiv:2608.09703) y que las cifras de paridad de benchmarks o ahorro de cómputo de dicho trabajo no aplican a esta implementación. Además, el repositorio pesa 242,6 GB pese a que el artefacto de pesos ocupa unos 183 MB, lo que sugiere la presencia de checkpoints y estados de optimizador adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con 22 capas, 4 cabezas, ancho 256, FFN denso, K/V atadas, ALiBi (escala 0.0) |
-| Parametros totales | 49.097.218 (incluye 514 parámetros de compuerta SAT inerte) |
-| Parametros activos | 49.097.218 (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo pesos fp32 en el artefacto) |
-| Idiomas soportados | no disponibles |
-| Licencia | other (no especificada) |
-| Formato de pesos | PyTorch `.pt` (checkpoint personalizado, no safetensors) |
+| Arquitectura | Transformer causal-AR denso, destilado de un padre MoE con DiffusionBlock; K/V atadas |
+| Parametros totales | 49.097.218 (nucleo de 49.096.704 + compuerta SAT-VAR de 514 parametros) |
+| Parametros activos | No aplica (el estudiante es denso; el padre tiene 1.221.580.802 parametros con MoE y 14 DBlocks) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | other (sin terminos detallados en la informacion disponible) |
+| Formato de pesos | `.pt` (PyTorch); artefacto `artifacts/detachable-50m/detachable_50m_step02560770.pt` |
+| Anchura | 256 |
+| Capas | 22 |
+| Cabezas de atencion | 4 |
+| Rango | 64 |
+| FFN | Densa |
+| Puente de entrenamiento | LayerNorm(256) + proyeccion sin sesgo 256→1.280 (solo entrenamiento, excluido del export) |
+| Parametros estudiante + puente | 49.425.410 |
+| Optimizador | PagedAdamW8bit con estado, scaler y RNG separados |
+| Modo de actualizacion en vivo | Batch 1, 64 tokens objetivo, una subcapa a la vez, ancla full-stack cada 128 intentos |
+| Tamano del repo | 242,6 GB |
+| Tamano del artefacto | 182.879.879 bytes |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso de 22 capas, 4 cabezas de atención, ancho de 256 y rango de proyección 64, con K/V atadas y un contrato ALiBi corregido con escala 0.0. El entrenamiento se realiza mediante un esquema de destilación de conocimiento: el padre (1,22B parámetros, 28 capas, MoE, 14 DiffusionBlocks) produce representaciones ocultas maduras que se desacoplan (stop-gradient) y se usan para entrenar una subcapa (atención o FFN) del estudiante por actualización. El puente de entrenamiento es un LayerNorm(256) más una proyección sin bias de 256 a 1280 dimensiones, que solo existe durante el entrenamiento y se excluye del artefacto exportado.
+El estudiante es un transformer causal autorregresivo denso de 22 capas, anchura 256, 4 cabezas de atención con claves y valores atadas y FFN densa, con rango 64. Se inicializó a partir de cortes deterministas de solo lectura del padre y se entrena con representaciones docentes desacopladas mediante stop-gradient. El puente de entrenamiento (LayerNorm de 256 más una proyección sin sesgo de 256 a 1.280) adapta la dimensionalidad del estudiante a la del padre y se excluye del artefacto exportable, de modo que el modelo independiente queda por debajo de los 50 millones de parámetros.
 
-El objetivo del estudiante combina pérdida de entropía cruzada causal exacta sobre el flujo de tokens con una pérdida de destilación basada en similitud coseno de representaciones ocultas normalizadas. El optimizador es PagedAdamW8bit separado, con su propio escalador, RNG y contadores. El modo de actualización en vivo usa batch de 1, 64 tokens objetivo, y un anclaje completo del estudiante cada 128 intentos. El checkpoint liberado contiene 2.900 commits de estudiante y 22 anclajes full-stack, con una pérdida CE final de 30,83 y una pérdida de destilación oculta de 0,0004.
+El objetivo de entrenamiento combina entropía cruzada causal exacta en streaming con destilación sobre representaciones ocultas normalizadas mediante similitud coseno. El estado del estudiante se mantiene con su propio optimizador PagedAdamW8bit, scaler y generador aleatorio, y las actualizaciones son de lote 1 con 64 tokens objetivo, tocando una sola subcapa de atención o FFN por actualización, con un ancla full-stack cada 128 intentos. En el checkpoint de origen se registraron 2.900 commits del estudiante, 22 anclas full-stack y cero omisiones por OOM, error o desbordamiento. Las pérdidas almacenadas son CE de 30,8294 y destilación oculta de 0,000406, valores que no deben interpretarse como métricas de calidad lingüística.
+
+El padre, que no se distribuye aquí, tiene 1.221.580.802 parámetros, anchura 1.280, 28 capas, 20 cabezas, K/V atadas, MoE y 14 DiffusionBlocks, con objetivos AR/SAT/NAT y pases de anclaje full-stack. En el momento del snapshot acumulaba 248.383.631.360 tokens observados. El autor aclara que la inspiración Matryoshka no es una reproducción fiel del paper: aquí se adapta un estudiante separado de nivel superior alrededor de un padre ya maduro, en lugar de una suite anidada con parámetros compartidos y entrenamiento extremo a extremo.
 
 ## Capacidades
 
-- Generación de texto autoregresiva: el loader incluido permite generar tokens con decodificación greedy o muestreo, como se demuestra en el test de humo que genera un token en CPU.
-- Destilación de conocimiento: el modelo es el resultado de un pipeline de destilación teacher-student, aunque el artefacto liberado es solo el estudiante inferencial.
-- Validación de integridad: el loader verifica SHA-256 del checkpoint y del tokenizer embebido antes de cargar, lo que garantiza reproducibilidad.
-- Compatibilidad limitada: no soporta tool calling, ni visión, ni audio, ni modos de razonamiento especiales. Es un modelo puramente causal de texto.
-- Multilingüismo: no se especifican idiomas soportados; se asume que hereda el vocabulario del tokenizer del padre, pero no hay datos al respecto.
+- Generación de texto causal autorregresiva, objeto declarado del pipeline `text-generation`.
+- Razonamiento de siguiente token sobre representaciones destiladas del padre; no se documentan modos de pensamiento ni etiquetas think.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponibles; la model card no declara idiomas.
+- No se documentan capacidades de visión, audio ni multimodalidad.
+- No se documentan modos especiales (thinking, decodificación especulativa u otros).
+- El repositorio incluye un entrenador/inferencia/supervisor de un solo archivo (`agillm44_singlefile.py`) con módulos de soporte embebidos y tensores semilla SAT.
 
 ## Casos de uso
 
-- Investigación en destilación de modelos: el artefacto permite estudiar cómo un modelo compacto de 49M parámetros puede aprender representaciones de un padre de 1,22B mediante destilación desacoplada, útil para experimentos académicos sobre eficiencia de entrenamiento.
-- Evaluación de arquitecturas compactas: sirve como banco de pruebas para analizar el comportamiento de transformers pequeños con K/V atadas y ALiBi a escala 0, en tareas de generación de texto de baja latencia.
-- Prototipado de generación de texto en entornos con recursos limitados: al caber en CPU y en GPUs de gama baja, puede usarse para generar texto en aplicaciones donde no se dispone de hardware potente, aunque sin garantías de calidad.
-- Estudio de compatibilidad de checkpoints: el loader personalizado y la validación SHA-256 son un ejemplo de cómo distribuir modelos con verificación de integridad, útil para proyectos que requieren trazabilidad.
-- Comparación de estrategias Matryoshka: aunque no es una reproducción fiel del paper, permite contrastar empíricamente el enfoque de "estudiante separado" frente a suites anidadas compartidas.
-- Desarrollo de pipelines de destilación continua: el esquema de actualización incremental (una subcapa por paso) puede inspirar implementaciones de destilación en tiempo real para otros proyectos.
+- Investigación sobre destilación con stop-gradient: el artefacto permite estudiar cómo un estudiante de 49 M absorbe representaciones de un padre MoE de 1,22 B sin acceso a sus gradientes, replicando el esquema de subcapa única por actualización.
+- Experimentos de acoplamiento profesor-alumno en entornos con recursos limitados: el estudiante cabe en una sola GPU de consumo y permite iterar sobre objetivos de destilación (CE más coseno sobre ocultas normalizadas) sin necesidad de servir el padre.
+- Evaluación de arquitecturas inspiradas en Matryoshka: sirve como caso de comparación frente a suites anidadas con parámetros compartidos, ya que el autor documenta explícitamente las diferencias con el paper de referencia.
+- Pruebas de integración del entrenador single-file: el script `agillm44_singlefile.py` con sus ocho módulos embebidos y los tensores semilla SAT puede usarse para validar pipelines de entrenamiento reproducibles con Python 3.10 y `requirements-trainer.txt`.
+- Estudio de estabilidad numérica en actualizaciones de lote 1: los contadores de OOM, error y overflow a cero en 2.900 commits permiten analizar la robustez del esquema de actualización por subcapa.
+- Docencia y divulgación: como ejemplo compacto de un sistema profesor-alumno con checkpointing atómico, punteros inmutables y fronteras de fallo separadas entre padre y estudiante.
+- Prototipado de generación de texto a pequeña escala: con 49 M parámetros y pesos en formato `.pt`, es viable para pruebas locales de decodificación, aunque sin métricas publicadas de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor solo menciona una prueba de humo de compatibilidad (generación de un token en CPU) y no ofrece métricas de calidad como MMLU, HumanEval o GSM8K. Tampoco hay datos de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta pérdidas internas de entrenamiento (CE de 30,8294 y destilación oculta de 0,000406) y contadores de estabilidad (0 omisiones por OOM, error o overflow), que no constituyen evaluaciones de capacidad. El autor advierte que los resultados del paper Matryoshka citado no son aplicables a esta implementación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 49M parámetros; en fp32 ocupa aproximadamente 196 MB de memoria. Con el loader en CPU, no se requiere GPU.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente (p. ej., NVIDIA GTX 1050 Ti, RTX 2060, o integradas). No se requieren GPUs de datacenter.
-- Compatibilidad con consumer GPU: sí, cabe en cualquier GPU moderna de consumo, incluso en modo CPU puro.
-- Opciones de despliegue: el loader oficial (`agillm44_detachable_50m_loader.py`) es la única vía documentada. No es compatible con vLLM, llama.cpp, Ollama ni TGI sin adaptación manual.
-- Latencia y throughput: no disponibles. El test de humo generó un token en CPU, pero no se reportan tiempos.
+- VRAM estimada para inferencia: el artefacto pesa 182,9 MB, por lo que en FP32 cabría holgadamente en cualquier GPU con más de 1 GB de VRAM; no se dispone de estimaciones para cuantizaciones alternativas.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cualquier GPU de consumo moderna sería suficiente para el estudiante.
+- Cabe en GPU de consumo: sí, por el tamaño del artefacto (menos de 50 M de parámetros), aunque no se documentan requisitos oficiales.
+- Opciones de despliegue: el repositorio usa PyTorch y código personalizado (`custom-code`); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. La inferencia se realiza mediante el script single-file incluido.
+- Latencia y throughput: no disponibles.
+- Nota: el repositorio completo ocupa 242,6 GB, por lo que el espacio en disco necesario para clonarlo excede con mucho el del artefacto de pesos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento para comparar con alternativas. Estructuralmente, podría compararse con modelos compactos de destilación como TinyLlama (1.1B) o GPT-2 (124M), pero AGILLM-4.4 es significativamente más pequeño (49M) y no tiene benchmarks publicados. La licencia "other" y el formato de checkpoint personalizado limitan su uso directo en stacks estándar. No se puede establecer una comparativa cuantitativa fiable.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| AGILLM-4.4 (estudiante) | 49,1 M | No disponible | other | Pesos `.pt` en HF | Destilado de un padre de 1,22 B no publicado |
+| Modelo padre AGILLM | 1.221,6 M | No disponible | other | No publicado en esta release | MoE, 28 capas, 14 DBlocks |
+| Suite Matryoshka (arXiv:2608.09703) | No disponible | No disponible | No disponible | Paper de referencia | Parámetros compartidos y anidamiento extremo a extremo; no reproducido aquí |
+
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la información proporcionada, por lo que no es posible una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Proyecto experimental: el autor lo etiqueta como "experimental" y no hay evidencia de validación externa ni de uso en producción.
-- Sin benchmarks: no se han publicado métricas de calidad, por lo que no se puede evaluar su rendimiento real en tareas de lenguaje.
-- Licencia "other" no especificada: el término "other" en Hugging Face implica que el autor no ha seleccionado una licencia estándar; el uso comercial y la redistribución son inciertos y requieren consultar al autor.
-- Formato propietario: no es un directorio de `transformers`, por lo que no se puede cargar con `AutoModelForCausalLM`. Requiere el loader específico, lo que dificulta la integración en pipelines existentes.
-- Riesgo de alucinación y sesgos: al ser un modelo pequeño entrenado por destilación, es probable que presente alucinaciones frecuentes y sesgos heredados del padre, aunque no hay datos para confirmarlo.
-- Contexto limitado: no se especifica la longitud de contexto; el ALiBi con escala 0.0 sugiere que la extrapolación posicional puede ser limitada.
-- Sin soporte de cuantización: no se ofrecen versiones GGUF, AWQ ni GPTQ, lo que limita el despliegue en entornos con restricciones de memoria.
-- El artefacto es un punto en el tiempo: el estudiante se congeló en el paso 2.560.770 del padre; no hay garantía de que versiones futuras mantengan compatibilidad.
+- Modelo experimental: la propia model card lo etiqueta como `experimental` y advierte que no reproduce los resultados del paper Matryoshka.
+- Licencia `other` sin términos detallados: no se especifican condiciones de uso comercial, atribución ni redistribución; es necesario contactar con el autor antes de cualquier uso en producción.
+- Idiomas no declarados: no hay garantía de cobertura multilingüe ni de calidad en castellano.
+- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo.
+- Sin benchmarks publicados: no existen métricas de MMLU, HumanEval, GSM8K ni similares que permitan estimar su calidad real.
+- Riesgo de alucinación: inherente a un modelo causal de 49 M sin evaluaciones de fidelidad; no se documentan mitigaciones.
+- Sesgos: no se documenta ninguna evaluación de sesgos ni composición del dataset de entrenamiento del estudiante.
+- Dependencia del padre: el estudiante se congeló en el paso 2.560.770 y no puede actualizarse sin el padre, cuyos pesos no se distribuyen.
+- Ausencia de tool calling, agentes y multimodalidad: no apto para pipelines que requieran function calling o razonamiento multi-paso.
+- Repositorio de 242,6 GB: el coste de almacenamiento es desproporcionado respecto al artefacto de 183 MB; conviene descargar solo el archivo `.pt` necesario.
+- Código personalizado: requiere revisar `agillm44_singlefile.py`, verificar el SHA-256 del fuente y usar el entorno Python 3.10 con `requirements-trainer.txt`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MarxistLeninist/AGILLM-4.4
-- Discusiones del modelo: https://huggingface.co/MarxistLeninist/AGILLM-4.4/discussions
-- Repositorio AGILLM4.1 (GitHub): https://github.com/Marxist-Leninist/AGILLM4.1
-- Repositorio AGILLM4.2 (GitHub): https://github.com/Marxist-Leninist/AGILLM4.2
-- Paper de referencia (Matryoshka Language Model Suites): https://arxiv.org/abs/2608.09703
+- Entrenador single-file: https://huggingface.co/MarxistLeninist/AGILLM-4.4/resolve/main/agillm44_singlefile.py
+- Requisitos del entorno: https://huggingface.co/MarxistLeninist/AGILLM-4.4/blob/main/requirements-trainer.txt
+- Documentación de runtime: https://huggingface.co/MarxistLeninist/AGILLM-4.4/blob/main/runtime/README.md
+- Paper de referencia Matryoshka: https://arxiv.org/abs/2608.09703
+- Artefacto de pesos: https://huggingface.co/MarxistLeninist/AGILLM-4.4/blob/main/artifacts/detachable-50m/detachable_50m_step02560770.pt

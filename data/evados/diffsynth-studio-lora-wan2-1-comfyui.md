@@ -2,84 +2,91 @@
 
 ## Resumen
 
-Evados/DiffSynth-Studio-Lora-Wan2.1-ComfyUI es una colección de LoRAs modificados y un nodo personalizado para ComfyUI, desarrollada por Evados, que extiende el modelo base Wan-AI/Wan2.1-T2V-1.3B. El repositorio incluye versiones "boosted" del modelo de texto a vídeo (T2V) y de imagen a vídeo (I2V) de Wan 2.1, junto con LoRAs de estética, control de velocidad y mejora de resolución, así como un nodo de ComfyUI que permite combinar dos imágenes con transiciones y prompts mixtos. El objetivo principal es reducir el número de pasos de inferencia (de 4 a 10) y mejorar la calidad visual de los vídeos generados, manteniendo compatibilidad con la herramienta de entrenamiento Diffusion Pipe.
+DiffSynth-Studio-Lora-Wan2.1-ComfyUI es una coleccion de modelos destilados, LoRAs y nodos personalizados para ComfyUI creada por el usuario Evados sobre el modelo base Wan-AI/Wan2.1-T2V-1.3B, un modelo de generacion de video texto-a-video de 1.300 millones de parametros desarrollado por Alibaba. El repositorio no contiene un modelo fundacional nuevo, sino un conjunto de variantes optimizadas (distiladas, con "boost" y con edicion hires) que permiten generar video con tan solo 4 a 6 pasos de muestreo en lugar de los 20-50 habituales, reduciendo drasticamente el coste computacional en GPUs de consumo.
 
-La colección incluye un LoRA de ruido extra entrenado sobre más de 10.000 imágenes que añade realismo y detalle, y se ha adaptado para funcionar con el modelo Wan 2.1 Fun InP (para entrada de imagen). Todo el conjunto está licenciado bajo Apache-2.0, lo que permite uso comercial y modificación. Aunque el repositorio ocupa 167 GB, la mayoría del peso corresponde a los distintos LoRAs y checkpoints intermedios, no a un modelo base completo.
+El autor tambien incluye LoRAs especificas, como una entrenada sobre mas de 10.000 imagenes para replicar patrones de ruido inicial y anadir detalle y movimiento, y conversiones de LoRAs de terceros (Wan2.1-Fun-1.3B-InP) para hacerlas compatibles con ComfyUI. Ademas, proporciona un nodo personalizado (ComfyUI-DG-Wan2_1-OX3D) que anade modos de transicion entre imagenes de inicio y fin para el modelo I2V (imagen-a-video).
+
+El interes actual del repositorio radica en que demuestra tecnicas de destilacion y aceleracion aplicadas a un modelo de video open source de tamano contenido (1.3B), haciendolo viable en hardware consumer como una RTX 4070 Ti Super, y en que documenta de forma transparente las limitaciones de dichas tecnicas (conflictos con Tea Cache, perdida de movimiento, fallos en primeros y ultimos fotogramas en I2V). El repositorio ocupa 167 GB, lo que refleja la gran cantidad de variantes y pesos incluidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRAs sobre Wan-AI/Wan2.1-T2V-1.3B (modelo de difusion de video) |
-| Parametros totales | No disponible (el modelo base tiene 1.3B; los LoRAs son aditivos) |
-| Parametros activos | No aplicable (no es un MoE) |
-| Longitud de contexto | No disponible (limitado por el modelo base, tipicamente 80 frames) |
-| Tipos de cuantizacion | No disponible (los LoRAs estan en safetensors, el modelo base se puede cuantizar) |
-| Idiomas soportados | No disponible (el modelo base soporta ingles y chino, pero no se especifica para los LoRAs) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (para LoRAs y nodos) |
+| Arquitectura | Modelo de difusion para video (base: Wan2.1-T2V-1.3B), con variantes destiladas y LoRAs |
+| Parametros totales | 1.300 millones (modelo base Wan2.1-T2V-1.3B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de difusion, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos safetensors; cuantizacion dependiente del runtime) |
+| Idiomas soportados | no disponible (prompts en texto; el modelo base soporta principalmente ingles y chino) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (LoRAs y modelos destilados); nodo personalizado en Python para ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo completo, sino un conjunto de adaptadores LoRA y un nodo personalizado para ComfyUI. Los LoRAs se basan en el modelo Wan 2.1 T2V 1.3B, un modelo de difusion de video que genera secuencias de 80 frames a 720p. El autor ha aplicado tecnicas de destilacion y "boost" (mejora de pasos) para reducir el numero de pasos de muestreo necesarios (de 4 a 10), manteniendo la coherencia temporal y la calidad visual. Ademas, ha creado un LoRA especifico llamado `dg_wan2_1_v1_3b_lora_extra_noise_detail_motion.safetensors`, entrenado sobre 10.000 imagenes para replicar sus patrones de ruido inicial, lo que anade realismo y movimiento sin reproducir las imagenes de entrenamiento.
+El modelo base Wan2.1-T2V-1.3B es un transformer de difusion para generacion de video a partir de texto, desarrollado por Alibaba. Sobre el, Evados aplica un proceso de destilacion por pasos (step distillation) combinado con edicion "hires" y refinamiento, produciendo variantes que generan video en 4, 5, 6, 8 o 10 pasos de muestreo, frente a los muchos mas pasos requeridos por el modelo original. El autor menciona niveles "medium" como los de mejor calidad dentro de lo experimental, y una version "stock" que preserva al maximo el estilo de renderizado original.
 
-El autor indica que los modelos "boosted" son compatibles con la herramienta Diffusion Pipe (https://github.com/tdrussell/diffusion-pipe) para entrenar LoRAs propios, y que el entrenamiento de un LoRA simple (20-30 imagenes) tarda entre 20 y 30 minutos en una GPU GeForce RTX 4070 Ti Super. Tambien se han convertido dos LoRAs de la serie Wan 2.1 Fun (HPS2.1 y MPS) para que funcionen con el modelo Fun InP, aunque el efecto de boosting es menos notable en ese modo.
+El entrenamiento de las LoRAs incluye una LoRA especial (dg_wan2_1_v1_3b_lora_extra_noise_detail_motion.safetensors) entrenada sobre mas de 10.000 imagenes, no para reproducirlas graficamente sino para replicar sus patrones de ruido inicial, anadiendo realismo, detalle y movimiento con intensidades bajas (0,01-0,35). El autor indica que sus modelos "boosted" son compatibles con la herramienta de entrenamiento Diffusion Pipe, que requiere WSL para algunas optimizaciones; entrenar una LoRA de caras con 20-30 imagenes requiere 6-12 epocas y unos 20-30 minutos en una RTX 4070 Ti Super. No se detalla la composicion del dataset de destilacion ni el numero de tokens o clips de video utilizados.
 
-## 4. Capacidades
+## Capacidades
 
-- Generacion de video a partir de texto (T2V) con el modelo base Wan 2.1, reduciendo los pasos de muestreo a 4-10.
-- Generacion de video a partir de imagen (I2V) con el modelo Fun InP, incluyendo un nodo personalizado que acepta una o dos imagenes y define modos de transicion entre ellas.
-- LoRA de estetica (`Wan2.1-1.3b-lora-aesthetics-v1`) que mejora el atractivo visual de los videos, compatible con configuraciones de CFG = 1 y sigma_shift = 10.
-- LoRA de ruido extra y movimiento (`dg_wan2_1_v1_3b_lora_extra_noise_detail_motion`) que incrementa realismo, detalle y movimiento, recomendado con fuerza entre 0.01 y 0.35.
-- Nodo personalizado `ComfyUI-DG-Wan2_1-OX3D` que permite mezclar dos imagenes y dos prompts, con tres modos de transicion.
-- Compatibilidad con ComfyUI (via nodo personalizado) y con Diffusion Pipe para entrenamiento de LoRAs propios.
-- Soporte para configuraciones de pasos variables: se recomienda usar sampler Euler y ajustar el CFG si se incrementa el numero de pasos.
+- Generacion de video texto-a-video (T2V) con el modelo base Wan2.1-T2V-1.3B y sus variantes destiladas.
+- Generacion de video imagen-a-video (I2V) mediante el modelo Wan 2.1 I2V v1.3b Fun Inp y el nodo personalizado del autor.
+- Generacion acelerada con 4-6 pasos de muestreo por defecto (ampliable a 8, 10 o mas pasos con samplers alternativos como euler y distintos schedulers).
+- Control de transiciones entre imagen inicial y final en I2V, con tres modos de transicion y soporte de uno o dos prompts para mezclar dos imagenes.
+- Aplicacion de LoRAs para modificar estilo, detalle, movimiento y calidad de personajes o interiores.
+- Compatibilidad con Tea Cache para aceleracion adicional (con advertencias de conflicto en ciertos valores).
+- Entrenamiento de LoRAs propias sobre los modelos boosted mediante Diffusion Pipe.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni vision mas alla del propio pipeline de video.
 
-## 5. Casos de uso
+## Casos de uso
 
-- **Creacion de clips cortos para redes sociales**: generar videos de 5-10 segundos con prompts de texto en 4-8 pasos, lo que permite iterar rapidamente en una GPU consumer.
-- **Prototipado de ideas de video**: con el nodo personalizado se pueden combinar dos imagenes de referencia y un prompt para explorar transiciones entre escenas, util en preproduccion de animaciones o spots publicitarios.
-- **Entrenamiento de LoRAs de personajes**: usar el modelo base con Diffusion Pipe para entrenar un LoRA sobre 20-30 imagenes de un rostro o estilo, en 20-30 minutos en una RTX 4070 Ti Super, y despues aplicar el LoRA para generar videos consistentes.
-- **Mejora de calidad en videos generados**: aplicar el LoRA de estetica (`aesthetics`) para aumentar el atractivo visual de videos producidos con Wan 2.1, especialmente en interiores y detalles de personajes.
-- **Produccion de video con bajo coste computacional**: al reducir los pasos a 4-6, se puede ejecutar en GPUs con 8-12 GB de VRAM, abaratando el despliegue en entornos de produccion.
-- **Investigacion en generacion de video**: el conjunto de LoRAs experimentales (destilados, hires, refined) permite estudiar el impacto de la destilacion en la calidad de video y el movimiento, comparando versiones.
+- Prototipado rapido de video generativo en ComfyUI: gracias a la destilacion a 4-6 pasos, un desarrollador puede iterar sobre prompts y estilos en una GPU consumer sin esperar minutos por cada generacion, lo que acelera la exploracion creativa.
+- Produccion de clips cortos para redes sociales: el modelo T2V de 1.3B genera videos de corta duracion con un coste computacional bajo, adecuado para creadores que necesitan borradores rapidos de animaciones o escenas.
+- Animacion de imagenes fijas (I2V): con el modelo Fun Inp y el nodo del autor, se puede animar un retrato o una ilustracion aportando una imagen inicial y otra final, con modos de transicion configurables, util para teasers o contenido promocional.
+- Entrenamiento de LoRAs de personajes o estilos: el autor documenta que con 20-30 imagenes y 6-12 epocas se puede entrenar una LoRA de caras en unos 20-30 minutos en una RTX 4070 Ti Super, lo que permite personalizar el modelo para un cliente o proyecto concreto.
+- Investigacion sobre destilacion de modelos de difusion: el repositorio sirve como referencia practica de como aplicar destilacion por pasos y tecnicas de "boost" a un modelo de video, con notas transparentes sobre los compromisos calidad/movimiento.
+- Integracion en pipelines de ComfyUI para automatizacion: el nodo personalizado y los workflows permiten encadenar generacion, transiciones y aplicacion de LoRAs dentro de un grafo de ComfyUI, facilitando la automatizacion por lotes.
+- Generacion de video con bajo presupuesto de VRAM: al partir de un modelo de 1.3B, es viable en GPUs de gama media-alta, a diferencia de modelos de video de decenas de miles de millones de parametros.
 
-## 6. Benchmarks y rendimiento
+## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona resultados cualitativos de sus pruebas, pero no proporciona metricas cuantitativas (FID, CLIP score, etc.). No hay datos objetivos de rendimiento frente a otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-## 7. Requisitos de hardware
+## Requisitos de hardware
 
-- **VRAM estimada**: el modelo base Wan 2.1 T2V 1.3B puede ejecutarse en GPUs con 8 GB de VRAM en cuantizacion FP16, y los LoRAs no anaden un coste significativo. Para generar videos de 80 frames a 720p se recomienda al menos 12 GB.
-- **GPU recomendadas**: NVIDIA GeForce RTX 4070 Ti Super (usada por el autor para entrenar), RTX 4090, A100 o H100 para entornos de produccion.
-- **Compatibilidad con consumer GPU**: si, cabe en una RTX 3060 12GB o RTX 4060 Ti 16GB si se reduce la resolucion o se usa cuantizacion.
-- **Opciones de despliegue**: ComfyUI (con el nodo personalizado), Diffusion Pipe para entrenamiento, y se puede integrar en pipelines de generacion de video via API.
-- **Latencia**: no disponible. Depende del numero de pasos (4-10) y de la resolucion. En una RTX 4070, 4 pasos en 512p pueden tardar alrededor de 30-60 segundos, pero no hay datos publicos.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base de 1.3B en safetensors requiere varios GB, y el repositorio completo ocupa 167 GB (incluye muchas variantes y LoRAs, no necesarias todas simultaneamente).
+- GPU recomendadas: el autor menciona una RTX 4070 Ti Super para entrenamiento de LoRAs (20-30 minutos para 20-30 imagenes, 6-12 epocas). Para inferencia, GPUs consumer de gama alta (RTX 3090, 4070 Ti Super, 4080, 4090) son suficientes dado el tamano de 1.3B.
+- Cabe en GPU consumer: si, segun las referencias del autor a hardware consumer.
+- Opciones de despliegue: ComfyUI (con el nodo personalizado ComfyUI-DG-Wan2_1-OX3D), Diffusion Pipe para entrenamiento de LoRAs (requiere WSL para algunas optimizaciones). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion de video.
+- Latencia y throughput estimados: no disponibles; el autor indica que con menos pasos la animacion puede ser "mas aleatoria" y con mas pasos es mejor pero mas lenta.
 
-## 8. Comparativa con modelos similares
+## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Tipo | Pasos tipicos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wan-AI/Wan2.1-T2V-1.3B (base) | 1.3B | 80 frames | Apache-2.0 | Hugging Face | Modelo base, requiere mas pasos (20-30) |
-| Evados/DiffSynth-Studio-Lora-Wan2.1-ComfyUI | 1.3B + LoRAs | 80 frames | Apache-2.0 | Hugging Face | LoRAs y nodo para ComfyUI, reduce pasos |
-| Wan 2.1 Fun InP (I2V) | 1.3B | 80 frames | Apache-2.0 | Hugging Face | Version para imagen a video, con LoRAs convertidos |
+| DiffSynth-Studio-Lora-Wan2.1-ComfyUI (este) | 1.3B (base) | T2V/I2V destilado + LoRAs | 4-6 (hasta 10+) | Apache 2.0 | Hugging Face, ComfyUI |
+| Wan-AI/Wan2.1-T2V-1.3B (base) | 1.3B | T2V | 20-50 (tipico) | Apache 2.0 | Hugging Face |
+| Wan2.1-Fun-1.3B-InP | 1.3B | I2V (inpainting) | no disponible | no disponible | Hugging Face (LoRAs convertidas en este repo) |
 
-La comparativa se limita a la familia Wan 2.1, ya que no hay modelos de tamano similar en el repositorio. No se dispone de datos de benchmarks comparativos.
+No se dispone de datos de benchmarks para comparar rendimiento numerico entre estas variantes en la informacion proporcionada.
 
-## 9. Limitaciones y advertencias
+## Limitaciones y advertencias
 
-- **Experimental**: el autor advierte que los modelos son experimentales y no se han probado en todas las situaciones. Puede haber artefactos o ruido extraño, especialmente si se usa Tea Cache con ciertos valores de pasos.
-- **Conflicto con Tea Cache**: el efecto de boosting se aplica antes de Tea Cache, lo que puede causar ruido; se recomienda desactivar Tea Cache o probar valores diferentes.
-- **Reduccion de movimiento**: en versiones anteriores se observo una reduccion del movimiento; las nuevas versiones intentan mitigarlo, pero puede seguir siendo menor que el modelo base.
-- **Limitaciones de idioma**: no se especifica si los LoRAs funcionan con prompts en espanol; el modelo base Wan 2.1 soporta ingles y chino, pero no se garantiza.
-- **Licencia**: Apache-2.0 permite uso comercial, pero el modelo base tiene su propia licencia (Apache-2.0 tambien, segun Hugging Face).
-- **Riesgo de alucinacion**: en generacion de video, pueden aparecer objetos o movimientos no solicitados, especialmente con pocos pasos.
-- **Dependencia de ComfyUI**: el nodo personalizado requiere una instalacion manual y un entorno de Windows (aunque puede funcionar en Linux con ajustes).
+- El propio autor califica todo el trabajo como experimental y admite no haber probado todas las situaciones posibles.
+- Las versiones anteriores reducian significativamente el movimiento del video; las nuevas intentan corregirlo, pero los resultados varian y no son identicos entre variantes.
+- En I2V, la LoRA puede fallar en el primer o ultimo fotograma porque el sistema intenta mantener las imagenes de inicio y fin, generando conflicto.
+- Tea Cache puede entrar en conflicto con los modelos boosted, produciendo ruido extrano en el video; se recomienda desactivarlo o ajustar su valor.
+- Con pocos pasos la animacion puede ser mas aleatoria; con mas pasos mejora pero aumenta el tiempo de generacion.
+- No se documentan sesgos especificos, pero al ser un modelo de video generativo hereda los sesgos del dataset de entrenamiento del modelo base, no detallado aqui.
+- Riesgo de alucinacion visual (artefactos, incoherencias temporales) inherente a los modelos de difusion de video, especialmente en configuraciones de pocos pasos.
+- La licencia Apache 2.0 permite uso comercial, pero se debe verificar la licencia del modelo base Wan2.1 y de las LoRAs de terceros convertidas.
+- El repositorio es muy grande (167 GB), lo que puede dificultar su descarga y almacenamiento; no es necesario descargar todas las variantes.
+- El nodo personalizado requiere instalacion manual de dependencias via pip y puede presentar problemas si el ZIP se descomprime con carpetas anidadas.
 
-## 10. Enlaces
+## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Evados/DiffSynth-Studio-Lora-Wan2.1-ComfyUI
-- Modelo base Wan 2.1 T2V 1.3B: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B
+- Repositorio en Hugging Face: https://huggingface.co/Evados/DiffSynth-Studio-Lora-Wan2.1-ComfyUI
+- Modelo base: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B
+- Video de ejemplo I2V: https://youtu.be/QZfqqMpai9Y
+- Video de ejemplo: https://www.youtube.com/watch?v=bXUYkfybOCE
 - Herramienta de entrenamiento Diffusion Pipe: https://github.com/tdrussell/diffusion-pipe
-- Nodo personalizado (dentro del repo): `ComfyUI-DG-Wan2_1-OX3D` (instrucciones en la model card)
-- Ejemplos de video en YouTube: https://youtu.be/QZfqqMpai9Y y https://www.youtube.com/watch?v=bXUYkfybOCE (referenciados en la model card)

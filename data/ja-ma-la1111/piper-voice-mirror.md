@@ -2,74 +2,88 @@
 
 ## Resumen
 
-Este repositorio, publicado por el usuario Ja-Ma-La1111, no es un modelo de inteligencia artificial independiente, sino un espejo curado de voces del sistema de síntesis de voz Piper TTS, optimizado y formateado para su uso con el mod Train Announcer de Minecraft. Piper es un motor de texto a voz neuronal, rápido y local, desarrollado por el proyecto Rhasspy, que permite generar voz de forma offline incluso en hardware modesto como una Raspberry Pi. El repositorio agrupa múltiples modelos de voz, cada uno con su propia licencia y origen de datos, por lo que no existe una licencia única para todo el conjunto.
+Piper voice mirror es un repositorio espejo que recopila 88 modelos de voz del sistema de síntesis de voz Piper TTS, empaquetados en formato ONNX y organizados para su uso directo con el mod Create: Station Voices de Minecraft. No se trata de un modelo de lenguaje ni de un modelo entrenado por el autor del repositorio: es una colección curada de voces ya existentes, redistribuidas con una estructura de manifiesto (`manifest.json`) que el mod consume para asignar voces a entidades y estaciones del juego. El autor del repositorio es el usuario Ja-Ma-La1111 y el repositorio ocupa 6,2 GB.
 
-La relevancia de este espejo radica en que facilita la integración de voces de alta calidad en un entorno de juego, permitiendo a los jugadores personalizar los anuncios de estaciones o mensajes del tren con voces naturales sin depender de servicios en la nube. Al ser un mirror, no introduce innovación técnica propia, sino que reempaqueta modelos existentes de Piper con una estructura de manifiesto específica para el mod. La información técnica detallada sobre arquitectura, parámetros o entrenamiento no está disponible en la ficha del repositorio, ya que se trata de una colección de modelos preentrenados.
+La relevancia de este espejo es práctica: agrupa en un único punto de descarga 75 voces en 13 variantes lingüísticas, con especial presencia del inglés estadounidense (21 voces, 27 modelos), alemán (8 voces, 10 modelos) y neerlandés, francés y polaco (5-6 voces cada uno). Para el desarrollador que integra Piper en una aplicación o en un mod, esto evita tener que localizar y descargar cada voz por separado desde los repositorios originales de Rhasspy.
+
+Al no ser un modelo único, las especificaciones de arquitectura, parámetros y contexto no aplican de forma agregada: cada voz es un modelo acústico Piper independiente con su propio tamaño y licencia. La licencia del repositorio es mixta (`mixed-licenses`), ya que cada voz conserva la licencia de su creador y del conjunto de datos original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (depende de cada voz; Piper TTS usa típicamente VITS) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (depende de cada voz; Piper soporta múltiples idiomas) |
-| Licencia | mixed-licenses (cada voz conserva su licencia original; el manifest.json está bajo MIT) |
-| Formato de pesos | no disponible (probablemente ONNX, formato nativo de Piper) |
+| Arquitectura | Piper TTS (modelos acusticos VITS/ONNX por voz; no disponible el detalle por voz) |
+| Parametros totales | no disponible (variable por voz; no declarado en la model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (los modelos se distribuyen en ONNX; no se declaran variantes cuantizadas) |
+| Idiomas soportados | de_DE, en_GB, en_US, es_AR, es_ES, es_MX, fr_FR, ja_JA, nl_NL, pl_PL, pt_BR, ru_RU, zh_CN |
+| Licencia | mixta (`mixed-licenses`); cada voz conserva la licencia de su creador y dataset; el `manifest.json` es MIT |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información específica sobre la arquitectura o el entrenamiento de los modelos incluidos en este repositorio. Piper TTS, el sistema subyacente, utiliza típicamente arquitecturas basadas en VITS (Variational Inference with adversarial Training for end-to-end Text-to-Speech), que combinan un encoder de texto, un decoder de vocoder y un discriminador adversarial. Sin embargo, cada voz dentro del mirror puede haber sido entrenada con diferentes datasets y configuraciones, y los detalles se encuentran en los archivos `MODEL_CARD` individuales dentro de cada carpeta de voz. El repositorio no documenta el proceso de entrenamiento ni los datos utilizados a nivel global.
+Cada entrada del repositorio es un modelo de síntesis de voz Piper, el sistema TTS neuronal de código abierto mantenido por Rhasspy. Piper emplea modelos acústicos ligeros exportados a ONNX, pensados para inferencia en CPU con baja latencia, y se apoya en un sintetizador fonético externo (eSpeak NG) para la conversión de texto a fonemas. El repositorio no aporta información sobre el entrenamiento de cada voz: ni número de tokens, ni composición del dataset, ni si hubo ajuste fino o técnicas de alineamiento. Esos datos, según la propia model card, están en el fichero `MODEL_CARD` de la carpeta de cada voz.
+
+La innovación aquí no es arquitectónica sino de empaquetado: el repositorio normaliza la estructura de carpetas y añade un `manifest.json` (licencia MIT) que el mod Create: Station Voices usa para descubrir y cargar las voces. La model card no documenta ninguna técnica adicional de decodificación, atención o entrenamiento.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto, con múltiples voces disponibles (el número exacto no se indica en la información proporcionada).
-- Funcionamiento completamente local y offline, sin necesidad de conexión a internet.
-- Integración específica con el mod Train Announcer de Minecraft, mediante un `manifest.json` que estructura las voces para el mod.
-- Cada voz conserva sus propias capacidades lingüísticas y de pronunciación, dependiendo del dataset original.
-- No se mencionan capacidades adicionales como clonación de voz, control de emociones o efectos especiales.
+- Síntesis de voz (text-to-speech) a partir de texto, con 88 modelos acústicos en 13 variantes lingüísticas.
+- Cobertura multilingüe: alemán, inglés británico y estadounidense, español (Argentina, España y México), francés, japonés, neerlandés, polaco, portugués brasileño, ruso y chino.
+- Múltiples voces por idioma para variar timbre y estilo (hasta 21 voces en en_US).
+- Integración directa con el mod Create: Station Voices mediante el manifiesto incluido.
+- Inferencia en CPU gracias al formato ONNX, sin requerir GPU.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes: es exclusivamente un componente de síntesis de voz.
+- No se declara soporte de clonación de voz, emoción ni control de prosodia más allá de lo que ofrezca cada modelo Piper original.
 
 ## Casos de uso
 
-- Anuncios de estaciones en servidores de Minecraft: el mod Train Announcer puede reproducir mensajes de llegada, salida o retraso de trenes usando las voces del repositorio, mejorando la inmersión del jugador.
-- Personalización de avisos en mapas de aventura o servidores de rol: los administradores pueden asignar voces distintas a diferentes líneas de tren o personajes.
-- Creación de contenido educativo dentro del juego: por ejemplo, un servidor educativo puede usar voces claras para narrar información sobre estaciones históricas.
-- Desarrollo de mods de Minecraft que requieran síntesis de voz sin depender de servicios externos, garantizando privacidad y baja latencia.
-- Pruebas de accesibilidad: jugadores con dificultades de lectura pueden beneficiarse de anuncios auditivos generados localmente.
-- Experimentación con TTS en entornos de juego: los desarrolladores pueden estudiar cómo integrar Piper en otros mods o aplicaciones de realidad virtual.
+- Doblaje de entidades en Minecraft: el mod Create: Station Voices usa el `manifest.json` para asignar una voz Piper concreta a cada estación o NPC, de modo que el jugador escucha anuncios y diálogos sintetizados en el idioma de su partida.
+- Aplicaciones de accesibilidad: integración de Piper en lectores de pantalla o asistentes domésticos que necesitan TTS local sin conexión, eligiendo entre las voces en_GB o es_ES según el usuario.
+- Sistemas de anuncios en kioscos y transporte: generación de avisos pregrabados o dinámicos en varios idiomas (de_DE, fr_FR, nl_NL, pl_PL) con inferencia en CPU en hardware embebido.
+- Videojuegos y prototipos indie: sustitución de locuciones provisionales por voces sintéticas en 13 idiomas durante el desarrollo, sin coste por llamada a API.
+- Automatización de contenidos multilingües: generación por lotes de narraciones para vídeos o podcasts en español de España, México y Argentina con voces distintas por región.
+- Pruebas de pipelines TTS: banco de comparación de 88 modelos Piper bajo una estructura homogénea para evaluar latencia, naturalidad y cobertura fonética antes de fijar una voz en producción.
+- Asistentes de voz offline en dispositivos sin GPU: al ser ONNX y ligero, encaja en Raspberry Pi o mini-PC donde un TTS basado en GPU no es viable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de calidad de voz, latencia o precisión. Para evaluar el rendimiento, sería necesario consultar los benchmarks generales de Piper TTS, que no se detallan aquí.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de naturalidad (MOS), latencia ni comparaciones con otros sistemas TTS.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de hardware para este repositorio concreto.
-- Piper TTS es conocido por ser eficiente y capaz de ejecutarse en CPU, incluso en dispositivos de bajo consumo como Raspberry Pi, pero no se confirma para las voces de este mirror.
-- No se indica VRAM ni GPU recomendada; probablemente no se requiera GPU para inferencia.
-- Opciones de despliegue: el mod Train Announcer gestiona la carga de los modelos; para uso general de Piper, se puede usar la CLI de Piper, servidores como Piper HTTP, o integraciones con Home Assistant.
-- No se proporcionan datos de latencia o throughput.
+- VRAM: no aplica; los modelos Piper están diseñados para inferencia en CPU. No se declara uso de GPU.
+- GPU recomendadas: no disponible; no es un requisito del repositorio.
+- CPU: cualquier CPU x86-64 o ARM moderna puede ejecutar modelos Piper; el repositorio no especifica mínimos. El tamaño total del repo (6,2 GB) corresponde a las 88 voces, no a un único modelo en memoria.
+- Cabe en hardware de consumo y en placas tipo Raspberry Pi, siempre que se use el runtime ONNX adecuado.
+- Opciones de despliegue: el runtime oficial de Piper (rhasspy/piper), ONNX Runtime, y el mod Create: Station Voices para el caso de Minecraft. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS de este tipo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa con otros modelos. Este repositorio no es un modelo único, sino una colección de voces de Piper. Alternativas similares podrían ser otros repositorios de voces TTS para Minecraft o sistemas de voz locales, pero no hay datos concretos para comparar.
+| Modelo | Tipo | Idiomas | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Piper voice mirror (este repo) | Coleccion de 88 voces Piper | 13 variantes | ONNX | Mixta por voz; manifiesto MIT | Hugging Face, 0 descargas |
+| Piper TTS original (rhasspy/piper) | Sistema TTS y voces upstream | Multiples | ONNX | MIT (software); voces con licencias propias | GitHub y Hugging Face |
+| Coqui TTS / XTTS | TTS neuronal con clonación | Multiples | PyTorch | MPL-2.0 (varía por modelo) | GitHub |
+| eSpeak NG | TTS formántico | Muy amplio | Binario | GPL-3.0 | GitHub |
+
+La comparación con Coqui TTS y eSpeak NG es orientativa: este repositorio no publica métricas que permitan comparar calidad. Frente a Piper original, la diferencia es de curaduría y empaquetado, no de modelo.
 
 ## Limitaciones y advertencias
 
-- Licencias mixtas: cada voz tiene su propia licencia, lo que obliga a revisar individualmente cada `MODEL_CARD` antes de usar comercialmente o redistribuir.
-- Falta de documentación centralizada: no se proporcionan detalles sobre las voces, idiomas o calidad en la raíz del repositorio.
-- Riesgo de sesgos o errores de pronunciación inherentes a los datasets originales de cada voz.
-- No se garantiza compatibilidad con todas las versiones del mod Train Announcer; se debe verificar la estructura del `manifest.json`.
-- Al ser un mirror, no hay mantenimiento activo ni soporte por parte del autor original de Piper.
-- No se han realizado pruebas de seguridad o robustez; los modelos podrían contener artefactos no deseados si los datasets originales los incluían.
+- No es un modelo único: cualquier evaluación de calidad debe hacerse voz por voz, consultando el `MODEL_CARD` de cada carpeta.
+- Licencia mixta: cada voz arrastra la licencia de su creador y de su dataset. Antes de uso comercial hay que revisar la licencia de la voz concreta; el MIT solo cubre el `manifest.json`.
+- El repositorio registra 0 descargas y 0 likes, sin pipeline declarado ni idiomas etiquetados en Hugging Face: la trazabilidad y el mantenimiento no están garantizados.
+- La model card no documenta el origen exacto de cada voz ni la fecha de captura respecto a los repositorios upstream, por lo que puede haber divergencias con las versiones oficiales de Piper.
+- Calidad y naturalidad variables según la voz y el idioma; las variantes con una sola voz (es_AR, ja_JA) ofrecen muy poca diversidad de timbre.
+- Un TTS puede producir errores de pronunciación en nombres propios, siglas y números; no hay mecanismo de corrección declarado.
+- No apto para tareas de lenguaje, razonamiento o generación de texto: usarlo fuera de su propósito no dará resultados útiles.
+- El uso previsto está acoplado al mod Create: Station Voices; otros consumidores tendrán que interpretar el `manifest.json` por su cuenta.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Ja-Ma-La1111/piper-voice-mirror
-- Repositorio oficial de voces de Piper: https://huggingface.co/rhasspy/piper-voices
-- Muestras de voz de Piper: https://rhasspy.github.io/piper-samples/
-- Página de Piper en TTS.ai: https://tts.ai/voices/piper/
-- Lista de voces de Piper en GitHub: https://github.com/rhasspy/piper/blob/master/VOICES.md
-- Repositorio de Piper en GitHub: https://github.com/rhasspy/piper
+- Piper TTS (upstream): https://github.com/rhasspy/piper
+- Create: Station Voices (mod): https://www.curseforge.com/minecraft/mc-mods/create-station-voices

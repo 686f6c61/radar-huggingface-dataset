@@ -2,67 +2,83 @@
 
 ## Resumen
 
-Este modelo, identificado como `AlinaGonch/granite41-8b-squad-ratio-0.90-seed-42`, es un fine-tuning experimental creado por Alina Hancharova como parte de una colección de experimentos sobre el dataset SQuAD2.0. Según el perfil de la autora, el objetivo es estudiar la proporción óptima de muestras no respondibles (unanswerable) en el conjunto de entrenamiento para tareas de pregunta-respuesta extractiva. El nombre sugiere que se parte del modelo base Granite 4.1 de IBM en su variante de 8B, ajustado con un ratio de 0.90 (probablemente 90% de preguntas sin respuesta) y una semilla fija de 42.
+`AlinaGonch/granite41-8b-squad-ratio-0.90-seed-42` es un checkpoint publicado en Hugging Face por el usuario AlinaGonch, derivado presumiblemente de la familia IBM Granite 4.1 en su variante de 8.000 millones de parametros. El nombre del repositorio sugiere un ajuste fino sobre el conjunto de datos SQuAD (Stanford Question Answering Dataset) con una ratio de 0,90 y semilla 42, un patron habitual en experimentos academicos de ablacion sobre subconjuntos de datos de entrenamiento. El repositorio tiene un tamano de 0,6 GB, lo que resulta coherente con pesos en precision reducida (por ejemplo, bf16 parcial o cuantizacion de 4 bits) de un modelo de ese orden.
 
-La model card publicada es una plantilla automática sin información técnica real: no se especifican arquitectura, datos de entrenamiento, licencia ni métricas de evaluación. El repositorio ocupa solo 0.2 GB, lo que resulta inusualmente pequeño para un modelo de 8B parámetros (que normalmente supera los 15 GB en precisión completa), lo que sugiere que podría tratarse de un adapter o de una versión cuantizada, aunque no hay confirmación. Este modelo tiene cero descargas y cero likes, y no se dispone de documentación adicional más allá de la plantilla.
+La model card esta generada automaticamente por la plataforma y no contiene informacion sustantiva: todos los campos relevantes (autor, licencia, idiomas, datos de entrenamiento, evaluacion) aparecen como "More Information Needed". No se han publicado resultados de benchmarks, detalles de hiperparametros ni descripcion de la arquitectura. La unica referencia tecnica presente es el enlace al articulo de Lacoste et al. (2019) sobre estimacion de emisiones de carbono, incluido por defecto en la plantilla.
 
-Su relevancia actual es limitada: se trata de un artefacto de investigación sin validación externa ni uso productivo conocido. Cualquier evaluador debe tratarlo con extrema precaución, ya que no existe información verificable sobre su comportamiento real.
+Por tanto, esta ficha documenta lo que se puede verificar objetivamente a partir de los metadatos del repositorio y advierte explicitamente de que el resto de especificaciones no estan disponibles. El modelo es relevante unicamente como artefacto de investigacion reproducible (semilla fijada, ratio de datos documentada en el nombre) para quienes estudien el efecto del volumen de datos de ajuste fino en tareas de question answering extractivo sobre la base Granite 4.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (presumiblemente transformer denso, familia IBM Granite 4.1; no confirmado en la model card) |
+| Parametros totales | no disponible (el identificador del repositorio indica 8B; no confirmado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors; el tamano de 0,6 GB sugiere pesos en baja precision, sin confirmar) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (según tags) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna información sobre la arquitectura, el proceso de entrenamiento o los datos utilizados. La model card es una plantilla automática con todos los campos marcados como "[More Information Needed]". El nombre del repositorio sugiere que se trata de un fine-tuning del modelo Granite 4.1 8B de IBM sobre el dataset SQuAD2.0, con un ratio de 0.90 de preguntas no respondibles y semilla 42, pero esto es una inferencia a partir del nombre y del perfil de la autora, no un dato confirmado. No se dispone de detalles sobre hiperparámetros, régimen de entrenamiento, ni técnicas de alineación (RLHF, DPO, etc.).
+No hay informacion en la model card sobre la arquitectura interna del modelo. El identificador del repositorio apunta a Granite 4.1 de IBM en su variante de 8B, familia basada en transformers densos, pero no se confirma en la documentacion disponible. Tampoco se especifican el numero de capas, dimensiones ocultas, mecanismos de atencion ni si incorpora innovaciones como atencion lineal o decodificacion especulativa.
+
+Respecto al entrenamiento, el nombre del checkpoint (`squad-ratio-0.90-seed-42`) sugiere un ajuste fino supervisado sobre SQuAD con un 90 % del conjunto de entrenamiento y semilla aleatoria 42, un diseno tipico de experimentos de reproducibilidad y estudio de curvas de escalado de datos. No se documentan el numero de tokens, la composicion del dataset, el regimen de precision (fp16, bf16, fp8), la presencia de RLHF/DPO ni los hiperparametros de entrenamiento. Toda esta seccion debe considerarse no disponible a efectos practicos.
 
 ## Capacidades
 
-No se dispone de información verificada sobre las capacidades específicas de este modelo. Dado que el nombre indica un fine-tuning sobre SQuAD2.0, es plausible que esté orientado a tareas de pregunta-respuesta extractiva, pero no hay ninguna evidencia documentada. No se puede confirmar si conserva las capacidades del modelo base Granite 4.1 (generación de texto, código, tool calling, RAG, etc.) o si estas se han visto alteradas por el ajuste.
+- Generacion de texto y respuesta a preguntas extractivas: el ajuste sobre SQuAD orienta el modelo hacia la localizacion de respuestas en un contexto proporcionado.
+- Razonamiento sobre contexto: presumiblemente heredado del modelo base Granite 4.1, sin confirmar.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-No se pueden proponer casos de uso concretos sin información verificada sobre el comportamiento del modelo. Al tratarse de un artefacto experimental sin documentación, no se recomienda su uso en ningún escenario productivo. Los únicos usos plausibles serían:
-
-- Investigación académica sobre el impacto del ratio de preguntas no respondibles en el rendimiento de modelos de QA extractiva, siempre que se pueda reproducir el experimento y validar los resultados.
-- Comparación interna con otros fine-tunings de la misma serie (por ejemplo, ratios 0.30, 0.60) para estudiar tendencias, aunque sin datos de evaluación publicados esta comparación carece de base.
-- Análisis de la estructura de pesos y del efecto del fine-tuning sobre un modelo base conocido, si se dispone de acceso al modelo base y a herramientas de inspección.
-
-En cualquier caso, es imprescindible validar el modelo de forma independiente antes de considerarlo para cualquier tarea.
+- Investigacion sobre ajuste fino con subconjuntos de datos: el checkpoint permite reproducir experimentos con semilla 42 y ratio 0,90 sobre SQuAD, util para estudiar la relacion entre volumen de datos y rendimiento en question answering extractivo.
+- Evaluacion comparativa de checkpoints derivados de Granite 4.1: sirve como punto de referencia en estudios de ablacion frente a otros ratios o semillas.
+- Docencia y formacion: ejemplo practico de pipeline de ajuste fino con `transformers` sobre un dataset estandar de QA.
+- Pruebas de infraestructura de despliegue: al ocupar 0,6 GB, es adecuado para validar pipelines de inferencia (servidores, contenedores) sin consumir recursos elevados.
+- Analisis de robustez en QA extractivo: permite medir como afecta reducir el conjunto de entrenamiento al comportamiento ante preguntas fuera de dominio.
+- Reproducibilidad de resultados academicos: la semilla explicita en el nombre facilita replicar exactamente el proceso de entrenamiento documentado por el autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye ninguna métrica de evaluación, y no hay referencias externas que reporten rendimiento para este modelo concreto.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de información sobre requisitos de hardware. El tamaño del repositorio (0.2 GB) sugiere que el modelo es ligero, posiblemente un adapter o una versión cuantizada, pero no hay confirmación. Sin datos sobre el número de parámetros ni la arquitectura, no es posible estimar VRAM, GPUs recomendadas ni opciones de despliegue.
+- VRAM estimada para inferencia: no disponible con precision. El tamano del repositorio (0,6 GB) sugiere que los pesos podrian cargarse en GPU consumer con 8 GB o menos, pero no se confirma la precision ni el esquema de cuantizacion.
+- GPU recomendadas: no disponible. Para un modelo de 8B en bf16 serian necesarios aproximadamente 16 GB de VRAM; en cuantizacion de 4 bits, en torno a 5-6 GB, pero estos calculos son estimaciones genericas y no se verifican con los datos del repositorio.
+- Compatibilidad con GPU consumer: probable si los pesos estan cuantizados, sin confirmar.
+- Opciones de despliegue: la libreria declarada es `transformers`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa. Aunque el nombre sugiere una relación con el modelo Granite 4.1 8B de IBM, no hay datos confirmados sobre parámetros, contexto, rendimiento o licencia de este fine-tuning. Los modelos comparables (por ejemplo, otros fine-tunings de SQuAD2.0 sobre Granite 4.1) no tienen métricas publicadas, por lo que cualquier comparación carecería de fundamento.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AlinaGonch/granite41-8b-squad-ratio-0.90-seed-42 | no disponible (8B segun identificador) | no disponible | no disponible | Hugging Face |
+| IBM Granite 4.1 8B (modelo base presumible) | 8B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion suficiente para establecer una comparativa tecnica rigurosa con modelos alternativos. La comparacion con el modelo base Granite 4.1 es plausible por el nombre del repositorio, pero no esta confirmada por la documentacion.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card es una plantilla automática sin información técnica, lo que impide conocer las características reales del modelo.
-- Riesgo de alucinación y comportamiento impredecible: al no haber datos de evaluación, no se puede garantizar la fiabilidad de las respuestas.
-- Sesgos desconocidos: no se ha declarado ningún análisis de sesgos ni de riesgos sociotécnicos.
-- Licencia no especificada: no se indica la licencia, por lo que no se puede determinar si su uso comercial está permitido.
-- Modelo experimental sin validación: cero descargas y cero likes indican que no ha sido probado por la comunidad.
-- Posible desviación respecto al modelo base: si se trata de un fine-tuning sobre SQuAD2.0, es probable que el modelo haya sido especializado en QA extractiva y haya perdido capacidades generales, aunque esto no está confirmado.
-- No apto para producción: sin documentación ni benchmarks, cualquier uso en entornos reales conlleva un riesgo inaceptable.
+- La model card no documenta sesgos conocidos, riesgos de alucinacion ni limitaciones de contexto o idioma.
+- El ajuste sobre SQuAD puede inducir un sesgo hacia respuestas extractivas y degradar el comportamiento generativo general del modelo base.
+- No se especifica la licencia, lo que impide determinar si el uso comercial esta permitido; debe consultarse al autor antes de cualquier despliegue en produccion.
+- El repositorio tiene cero descargas y cero likes, sin evidencia de validacion por parte de la comunidad.
+- El tamano de 0,6 GB para un modelo etiquetado como 8B resulta inusualmente pequeno en pesos completos, lo que sugiere cuantizacion o pesos parciales; conviene verificar la integridad antes de usarlo.
+- No hay informacion sobre el proceso de entrenamiento, lo que impide auditar la calidad de los datos o la reproducibilidad real del experimento.
+- No se recomienda su uso en produccion sin una evaluacion independiente previa.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/AlinaGonch/granite41-8b-squad-ratio-0.90-seed-42)
-- [Perfil de la autora en Hugging Face](https://huggingface.co/AlinaGonch)
-- [Repositorio de IBM Granite 4.1 (modelo base probable)](https://github.com/ibm-granite/granite-4.1-language-models)
+- Repositorio en Hugging Face: https://huggingface.co/AlinaGonch/granite41-8b-squad-ratio-0.90-seed-42
+- Articulo citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto medioambiental: https://mlco2.github.io/impact

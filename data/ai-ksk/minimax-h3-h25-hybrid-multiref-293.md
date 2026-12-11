@@ -2,80 +2,87 @@
 
 ## Resumen
 
-`AI-KSK/minimax-h3-h25-hybrid-multiref-293` no es un modelo de lenguaje en el sentido habitual, sino un paquete de flujo de trabajo (workflow) para ComfyUI asociado a la familia MiniMax H3/H25 Hybrid, orientado a generación multi-referencia en 8 pasos. El repositorio, publicado por el usuario AI-KSK, contiene un grafo JSON de 47 nodos, 53 enlaces, 2 grupos y 28 tipos de nodo distintos, junto con una imagen de portada promocional. No incluye pesos del modelo, ni datos de entrada, ni resultados de inferencia.
+`AI-KSK/minimax-h3-h25-hybrid-multiref-293` no es un modelo de pesos en el sentido habitual, sino un paquete de material complementario para ComfyUI: un grafo de trabajo (workflow) en formato JSON que implementa una generación multi-referencia en 8 pasos sobre lo que el autor denomina "MiniMax H3 H25 Hybrid". El repositorio lo publica el usuario AI-KSK y su contenido principal es el archivo `MiniMax+H3+H25+Hybrid+多参8步最优实现.json`, acompañado de una imagen de portada promocional y enlaces a tutoriales en YouTube y Bilibili.
 
-La relevancia de este artefacto es limitada y fundamentalmente documental: sirve como referencia de configuración de un pipeline de muestreo personalizado (KSamplerSelectx1, SamplerCustomAdvancedx1) que no emplea un KSampler estándar, por lo que no se declara una tupla de pasos/CFG convencional. El propio autor advierte explícitamente de que no se ha ejecutado ninguna inferencia, no se ha medido tiempo, no se ha generado hoja de comparación y no se ha evaluado la calidad del resultado.
+El tamaño del repositorio es de 0,0 GB, lo que confirma que no se distribuyen pesos, LoRAs ni medios de entrada: el propio autor indica que los pesos y los medios de entrada no están incluidos y que deben comprobarse las licencias por separado. El grafo consta de 47 nodos, 53 enlaces, 2 grupos y 28 tipos de nodo, y el muestreo se realiza mediante nodos de sampler personalizados (KSamplerSelectx1, SamplerCustomAdvancedx1) en lugar de un KSampler estándar.
 
-El repositorio tiene un tamaño de 0,0 GB, cero descargas y cero likes en el momento de la consulta, y no declara licencia, idiomas ni pipeline. Cualquier afirmación sobre capacidades, rendimiento o calidad del modelo subyacente debe tratarse como no verificada.
+La relevancia de esta ficha es limitada como modelo evaluable: no hay pipeline declarado, ni licencia, ni idiomas, ni descargas, ni resultados de inferencia. El autor declara explícitamente que no se ejecutó ninguna inferencia, no se generó clip, hoja de comparación ni medición de tiempos, y que las afirmaciones del vídeo sobre "mejor configuración" y nitidez son encuadre del propio autor. Cualquier evaluación de calidad debe hacerse por cuenta del usuario sobre el grafo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el paquete es un grafo de ComfyUI, no un modelo) |
-| Parametros totales | no disponible |
+| Arquitectura | no disponible (el paquete es un grafo de ComfyUI, no un modelo con arquitectura declarada) |
+| Parametros totales | no disponible (no se distribuyen pesos) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se referencia un LoRA en bf16) |
+| Tipos de cuantizacion | no disponible; se referencia un LoRA en `bf16` (`minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors`) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene un JSON de workflow y un PNG; no se incluyen pesos) |
+| Formato de pesos | no se incluyen pesos; el artefacto principal es un workflow JSON de ComfyUI; el LoRA referenciado está en `.safetensors` |
+| Tamano del repositorio | 0,0 GB |
+| Nodos del grafo | 47 nodos, 53 enlaces, 2 grupos, 28 tipos de nodo |
+| Sampler | nodos personalizados KSamplerSelectx1 y SamplerCustomAdvancedx1 (no KSampler estándar) |
+| Pasos de generacion | 8 (según el nombre del LoRA y el título del workflow) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo subyante MiniMax H3 H25 Hybrid: el repositorio no documenta tipo de transformer, número de parámetros, composición del dataset ni proceso de alineación (RLHF/DPO). El material disponible describe únicamente la topología del grafo de inferencia: 47 nodos y 53 enlaces organizados en 2 grupos, con 28 tipos de nodo, y un muestreo delegado a nodos personalizados (`KSamplerSelectx1`, `SamplerCustomAdvancedx1`) en lugar de un `KSampler` convencional.
+No se dispone de información sobre arquitectura de red, datos de entrenamiento, número de tokens, composición del dataset ni procesos de alineación (RLHF/DPO). El repositorio no contiene pesos ni documentación técnica del modelo subyacente; únicamente describe la topología del grafo de ComfyUI: 47 nodos y 53 enlaces organizados en 2 grupos, con 28 tipos de nodo distintos, y un flujo de muestreo que pasa por nodos de sampler personalizados en lugar del KSampler convencional, motivo por el cual el autor no cita una tupla de pasos/CFG concreta.
 
-El paquete incluye una referencia a un LoRA denominado `minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors` aplicado con peso 1, lo que sugiere un ajuste orientado a generación en 8 pasos (turbo). No se aporta información sobre el entrenamiento de dicho LoRA, su dataset ni su procedencia. El autor indica explícitamente que no se ejecutó inferencia, no se generó clip, no se produjo hoja de comparación y no se midió tiempo de ejecución.
+El único componente de entrenamiento mencionado es un LoRA de terceros, `minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors`, fijado a escala 1 en el grafo guardado. El nombre sugiere un adaptador de destilación para 8 pasos orientado a imagen-a-vídeo (fl2v), pero no se aporta información sobre su dataset, método de entrenamiento ni licencia. No hay innovaciones técnicas documentadas más allá del propio diseño del grafo multi-referencia.
 
 ## Capacidades
 
-- Generación multi-referencia en 8 pasos: el grafo está diseñado para pipelines que combinan varias referencias de entrada, según el título del paquete.
-- Muestreo personalizado: emplea `KSamplerSelectx1` y `SamplerCustomAdvancedx1`, lo que permite configuraciones de sampler no estándar.
-- Integración con ComfyUI: el artefacto es un workflow JSON directamente cargable en ComfyUI.
-- Aplicación de LoRA: incluye la configuración para cargar un LoRA turbo en bf16 con peso 1.
-- Generación de vídeo o imagen: no confirmado; el nombre del LoRA (`fl2v`) sugiere first-last-to-video, pero no se verifica en la documentación.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
+- Ejecución de un grafo de generación multi-referencia en 8 pasos dentro de ComfyUI, según la descripción del autor.
+- Integración de un LoRA turbo de 8 pasos (`minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors`) a escala 1.
+- Muestreo mediante nodos personalizados (KSamplerSelectx1, SamplerCustomAdvancedx1), lo que permite configuraciones que el KSampler estándar no expone.
+- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo.
+- No se ha verificado ninguna capacidad mediante inferencia: el autor confirma que no se ejecutó el grafo, no se generó clip ni hoja de comparación.
 
 ## Casos de uso
 
-- Replicación de un pipeline de muestreo personalizado: el JSON permite a un desarrollador cargar en ComfyUI exactamente la misma topología de 47 nodos y 53 enlaces para reproducir la configuración declarada por el autor, sin necesidad de reconstruirla manualmente.
-- Punto de partida para experimentación con LoRA turbo en 8 pasos: el grafo incluye la referencia al LoRA `minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors` con peso 1, lo que sirve como plantilla para probar dicho ajuste en entornos propios.
-- Auditoría de grafos de ComfyUI: los 28 tipos de nodo y la estructura en 2 grupos permiten estudiar cómo se organiza un pipeline multi-referencia con samplers personalizados frente a un KSampler estándar.
-- Docencia y formación técnica: útil como ejemplo didáctico de workflow avanzado en ComfyUI, con la advertencia de que no hay resultados de calidad asociados.
-- Base para comparativas internas: un equipo puede tomar este grafo como configuración de referencia y ejecutar sus propias pruebas de tiempo y calidad, ya que el autor no las aporta.
-- Integración en sistemas de generación multi-referencia: si el pipeline subyacente se valida, el grafo puede incorporarse a herramientas de producción que requieran combinar varias imágenes de referencia en una sola generación.
+- Replicación de tutoriales de vídeo: el paquete sirve para seguir los tutoriales de YouTube y Bilibili del autor y reproducir el grafo paso a paso en una instalación local de ComfyUI, comprobando por cuenta propia el resultado.
+- Punto de partida para flujos multi-referencia: un equipo puede importar el JSON y adaptar los nodos de referencia múltiple a su propio pipeline de generación de imagen o vídeo, sustituyendo los modelos por los que tenga licenciados.
+- Estudio de topologías de sampler personalizado: los 28 tipos de nodo y el uso de KSamplerSelectx1 y SamplerCustomAdvancedx1 permiten analizar cómo se encadena el muestreo cuando no se usa un KSampler convencional.
+- Comparación de configuraciones de 8 pasos: útil para experimentar con destilación turbo a 8 pasos, siempre que el usuario aporte los pesos y mida tiempos y calidad por su cuenta, ya que el autor no los aporta.
+- Docencia y formación en ComfyUI: el grafo, con 2 grupos y 47 nodos, puede emplearse como ejemplo didáctico de organización de un flujo complejo con referencias múltiples.
+- Evaluación interna de licencias: dado que los pesos no se incluyen, el paquete obliga a un ejercicio previo de verificación de licencias de los modelos y LoRAs implicados antes de cualquier uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no se ejecutó inferencia, no se generó clip, no se produjo hoja de comparación y no se midió tiempo de ejecución para este paquete.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica expresamente que no se ejecutó inferencia, no se produjo clip, no se generó hoja de comparación y no se midieron tiempos, por lo que no existen datos de latencia, throughput ni calidad objetiva.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio no incluye pesos ni especifica el modelo base.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (el artefacto es un workflow JSON para dicho entorno). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor confirma que no se midió tiempo de ejecución.
+- VRAM estimada para inferencia: no disponible; depende enteramente de los pesos que el usuario aporte, que no se distribuyen en el repositorio.
+- GPU recomendadas: no disponible por parte del autor.
+- Compatibilidad con GPU de consumo: no disponible; no puede determinarse sin conocer el modelo base.
+- Opciones de despliegue: ComfyUI es el entorno objetivo del workflow; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor confirma que no se realizaron mediciones de tiempos.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no identifica la versión concreta del modelo MiniMax H3/H25 Hybrid utilizada, no incluye pesos y no aporta métricas que permitan una comparación cuantitativa con alternativas.
+No disponible. No se han identificado en la información proporcionada modelos comparables, y el artefacto no es un modelo con parámetros y contexto declarados, sino un grafo de ComfyUI, por lo que una comparación de parámetros, contexto, rendimiento y licencia carece de base.
 
 ## Limitaciones y advertencias
 
-- El paquete no contiene pesos del modelo: solo un JSON de workflow y una imagen de portada promocional; los pesos y los medios de entrada deben obtenerse por separado y con sus propias licencias.
-- No se ha ejecutado inferencia: no hay evidencia de que el grafo funcione ni de la calidad del resultado.
-- Las afirmaciones sobre "mejor configuración" y nitidez son encuadre del autor, no resultados verificados.
-- La imagen de portada es un still promocional, no una salida del grafo.
-- Licencia no declarada: no se puede asumir uso comercial sin verificar la licencia del modelo base, del LoRA y del workflow por separado.
-- Idiomas soportados no declarados.
-- Cero descargas y cero likes: sin validación por parte de la comunidad.
-- El repositorio tiene un tamaño de 0,0 GB, lo que confirma la ausencia de artefactos pesados.
-- No se especifica la versión exacta del modelo MiniMax H3/H25 Hybrid, lo que dificulta la reproducibilidad.
+- No es un modelo con pesos: el repositorio contiene un workflow JSON y una imagen de portada, no artefactos de inferencia.
+- Ausencia total de verificación: el autor declara que no se ejecutó inferencia, no hay clip, ni comparación, ni medición de tiempos.
+- Las afirmaciones del vídeo sobre "mejor configuración" y nitidez son encuadre del autor, no resultados medidos.
+- Pesos y medios de entrada no incluidos: las licencias de los modelos y del LoRA deben comprobarse por separado antes de cualquier uso.
+- Licencia del repositorio no disponible, lo que impide determinar si se permite uso comercial del propio workflow.
+- Idiomas no declarados y pipeline no disponible en la ficha de Hugging Face.
+- Cero descargas y cero likes en el momento de la consulta, sin evidencia de uso por terceros.
+- Contiene enlaces de afiliado (RunningHub y 88API) y un mirror en ModelScope; el autor declara que puede obtener comisión por registros.
+- Riesgo de reproducibilidad: sin pesos ni versiones fijadas de los nodos personalizados, el grafo puede no ejecutarse igual en otra instalación.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-h25-hybrid-multiref-293
-- Publicación en RunningHub: https://www.runninghub.ai/zh-cn/post/2088303974402318338?inviteCode=rh-v1111
+- Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-h25-hybrid-multiref-293
+- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/minimax-h3-h25-hybrid-multiref-293
+- Tutorial en YouTube: https://www.youtube.com/watch?v=9x-GKFry8OM
+- Tutorial en Bilibili: https://www.bilibili.com/video/BV1dygg6EE6W
+- Publicación en RunningHub: https://www.runninghub.ai/post/2088221911972106242?inviteCode=rh-v1111
+- Comparativa H25 en RunningHub: https://www.runninghub.ai/post/2088213692442173441?inviteCode=rh-v1111
+- Materiales del creador (Quark): https://pan.quark.cn/s/07bdc81784ce
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

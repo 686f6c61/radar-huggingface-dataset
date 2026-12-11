@@ -2,96 +2,87 @@
 
 ## Resumen
 
-Orena_SEGMENT_Track_Qwen3_VL_8B_finetuned es un adaptador LoRA (PEFT) sobre el modelo multimodal Qwen/Qwen3-VL-8B-Instruct, publicado por el usuario Brunosil22 bajo el identificador ICVS-2Ai ORena FOCUS — SEGMENT. Su proposito concreto es responder preguntas sobre video quirurgico corto (medical-video-vqa), es decir, tareas de visual question answering sobre grabaciones de cirugia, combinando el backbone vision-language de Qwen3-VL con un ajuste fino especifico de dominio. El repositorio pesa 0,2 GB y contiene exclusivamente los pesos del adaptador, no el modelo completo.
+Orena_SEGMENT_Track_Qwen3_VL_8B_finetuned es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3-VL-8B-Instruct, publicado por el usuario Brunosil22 dentro del contexto del reto ICVS-2Ai ORena FOCUS, en la pista SEGMENT. El adaptador está especializado en respuesta visual a preguntas (VQA) sobre vídeo quirúrgico corto: recibe un clip y una pregunta con posible marca temporal y devuelve una respuesta textual. El checkpoint final corresponde al paso 1800 de entrenamiento, identificado internamente como `qwen_seg_vitaug`.
 
-El interes practico del proyecto no esta en el adaptador en si, sino en el pipeline de inferencia que lo acompaná: el script de entrada decodifica el video a 2 fps, selecciona uniformemente 32 fotogramas con marca temporal a 768 px de resolucion, genera una respuesta gruesa y despues reejecuta localmente, en una ventana temporal W3, aquellas preguntas cuyo timestamp es parseable. Se trata de un enfoque de dos etapas (respuesta global mas refinamiento temporal) orientado a mejorar la precision sobre eventos localizados en el tiempo.
+El modelo resuelve un problema acotado: interpretar fotogramas de cirugía y responder preguntas de segmentación/identificación de estructuras con resolución temporal. Para ello el pipeline de inferencia decodifica el vídeo a 2 fps, selecciona 32 fotogramas uniformes a 768 px, genera una respuesta gruesa y, si la pregunta contiene una marca temporal parseable, repite la consulta sobre una ventana local W3 con el mismo modelo.
 
-Es relevante ahora porque ejemplifica una tendencia clara en IA open source: adaptadores pequenos y de bajo coste sobre modelos base potentes, acompanados de codigo de inferencia especifico para un benchmark o reto concreto. En este caso la supervision adicional es minima (el autor indica que no se usaron anotaciones adicionales) y el valor anadido esta repartido entre el ajuste LoRA y la ingenieria del pipeline temporal. El modelo no tiene descargas ni likes y no presenta resultados de benchmarks publicados.
+Es relevante para desarrolladores e investigadores que trabajen en VQA médico-quirúrgico porque publica no solo los pesos del adaptador, sino también el script de fusión con el modelo base, el prompt exacto de entrenamiento e inferencia y las dependencias probadas, lo que permite reproducir el runtime presentado. El repositorio ocupa 0,2 GB, coherente con un adaptador LoRA más utilidades, no con un modelo completo de 8B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen3-VL-8B-Instruct, transformer multimodal vision-language |
-| Parametros totales | No disponible; el modelo base se denomina 8B y el adaptador distribuido ocupa 0,2 GB |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en el repositorio; al ser PEFT hereda las opciones del modelo base |
-| Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA/PEFT, `adapter_step_01800/`) |
-| Modelo base | Qwen/Qwen3-VL-8B-Instruct |
-| Libreria | peft |
-| Pipeline declarado | image-text-to-text |
-| Tamano del repositorio | 0,2 GB |
-| Autor | Brunosil22 |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-12 (segun metadatos del repositorio) |
+| Arquitectura | Transformer multimodal base Qwen3-VL-8B-Instruct con adaptador LoRA (PEFT) |
+| Parametros totales | 8B en el modelo base fusionado; parametros del adaptador no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del runtime del modelo base fusionado) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) + script de fusion a modelo completo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base Qwen3-VL-8B-Instruct, un transformer multimodal capaz de procesar imagenes y texto y de generar texto. Sobre el se aplica un ajuste fino con LoRA (Low-Rank Adaptation, empaquetado con PEFT) cuyo resultado final es el checkpoint `qwen_seg_vitaug`, paso 1800. El autor indica explicitamente que no se utilizaron anotaciones adicionales mas alla de las empleadas en ese entrenamiento, y no se documentan en el repositorio el numero de tokens, la composicion del dataset ni si hubo etapas de RLHF o DPO. El repositorio tampoco detalla los hiperparametros del LoRA (rango, alpha, modulos objetivo).
+El adaptador se monta sobre Qwen3-VL-8B-Instruct, un modelo vision-language de tipo transformer que procesa imagen y texto. El repositorio no describe la arquitectura interna del modelo base ni el número de tokens de entrenamiento del adaptador. La innovación metodológica documentada está en el pipeline de muestreo de fotogramas: decodificación a 2 fps, selección uniforme de 32 fotogramas a 768 px y una segunda pasada de refinamiento local sobre una ventana W3 para preguntas con marca temporal parseable.
 
-La innovacion tecnica destacable no esta en el entrenamiento, sino en el pipeline de inferencia incluido (`inference.py`), que implementa una decodificacion en dos etapas: primero un muestreo uniforme de 32 fotogramas con timestamp a 768 px sobre un video decodificado a 2 fps, seguido de una respuesta gruesa; despues, una reejecucion local de las preguntas con timestamp parseable dentro de una ventana temporal W3 (controlada por `TEMPORAL_WINDOW_MULT=3`). Se incluye ademas `question_router.py`, un muestreador opcional sensible a timestamps que se conserva por reproducibilidad pero que no se activo en el envio seleccionado. El prompt exacto de entrenamiento e inferencia esta en `resources/system_prompt.txt`, lo que sugiere una fuerte dependencia del formato del prompt.
+El entrenamiento se realizó con el prompt de sistema exacto incluido en `resources/system_prompt.txt`, que se usa tanto en entrenamiento como en inferencia. La model card indica explícitamente que no se usaron anotaciones adicionales. El repositorio de entrenamiento público (`Brunosil22/orena-focus-training`) publica manifiestos compactos de selección de fotogramas con solo IDs de pregunta e índices/timestamps, de modo que los usuarios pueden reconstruir las elecciones de fotogramas con su dataset local autorizado sin ejecutar el clasificador DINO original. Existe también una configuración alternativa uniforme (`segment_uniform.env`) que entrena un adaptador nuevo y no reproduce los pesos del paso 1800.
 
 ## Capacidades
 
-- Respuesta a preguntas sobre video quirurgico corto (medical-video-vqa): interpretacion de fotogramas de cirugia y generacion de respuestas textuales sobre lo observado.
-- Comprension de imagenes y texto en modo image-text-to-text, heredada del modelo base Qwen3-VL-8B-Instruct.
-- Razonamiento temporal basico sobre eventos localizados: el pipeline puede refinar respuestas ligadas a un timestamp concreto mediante la reejecucion en ventana W3.
-- Procesamiento de video por muestreo de fotogramas: decodificacion a 2 fps y seleccion uniforme de 32 fotogramas a 768 px de lado maximo.
-- Generacion de texto en formato libre; no se documenta un esquema estructurado de salida.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada (el modelo base podria ofrecerlo, pero el adaptador no lo documenta).
-- Capacidades de agente y razonamiento multi-paso: no documentadas para este adaptador.
-- Capacidades multilingues: no disponibles; el repositorio no declara idiomas soportados.
-- Modo thinking, vision adicional o audio: no documentados.
+- Respuesta visual a preguntas (VQA) sobre vídeo quirúrgico corto, con entrada de imagen/texto y salida de texto.
+- Manejo de preguntas con marcas temporales: el router opcional `question_router.py` permite muestreo consciente del tiempo, aunque no se activó en la entrega seleccionada.
+- Refinamiento en dos etapas: respuesta gruesa seguida de reconsulta local sobre ventana W3.
+- Procesamiento de clips a 2 fps con selección de 32 fotogramas a 768 px.
+- Fusión del adaptador con el modelo base mediante `prepare_merged_model.py`.
+- No se documentan capacidades de tool calling, agentes, audio ni modo thinking.
 
 ## Casos de uso
 
-- Documentacion postoperatoria asistida: dado un video corto de una intervencion, el modelo puede generar una descripcion textual del procedimiento y de los eventos observados, que el cirujano revisa y completa. El muestreo a 2 fps y 32 fotogramas encaja con clips breves.
-- Formacion de residentes en cirugia: uso del sistema para responder preguntas del tipo "que instrumento aparece en el minuto X" sobre grabaciones de entrenamiento, aprovechando el refinamiento temporal en ventana W3 para preguntas con timestamp.
-- Indexacion y busqueda en archivos quirurgicos: generacion automatica de descripciones y etiquetas por fragmento de video que alimenten un buscador interno de casos, reduciendo el trabajo manual de catalogacion.
-- Control de calidad de grabaciones: verificacion automatica de que una grabacion contiene las fases esperadas de un procedimiento, usando la respuesta gruesa de la primera etapa como filtro y el refinamiento temporal como comprobacion.
-- Evaluacion comparativa de adaptadores medicos: el repositorio sirve como punto de partida reproducible para experimentar con LoRA sobre Qwen3-VL en tareas de video-VQA quirurgico, reutilizando `inference.py` y el prompt de `resources/system_prompt.txt`.
-- Investigacion en VQA temporal: banco de pruebas para estudiar como afecta el numero de fotogramas, la resolucion (768 px) y el factor de ventana temporal (`TEMPORAL_WINDOW_MULT`) a la precision en preguntas con marca temporal.
-- Prototipos de asistencia intraoperatoria en entorno de investigacion (nunca como dispositivo medico): consulta de un segundo modelo sobre el fotograma actual, con supervision humana obligatoria y sin valor clinico regulatorio.
+- Anotación asistida de vídeo quirúrgico: el modelo responde preguntas sobre estructuras visibles en fotogramas concretos, lo que permite preetiquetar clips y reducir el trabajo manual de revisión.
+- Evaluación de modelos de VQA médico: al publicar el runtime exacto y el prompt, sirve como baseline reproducible en retos de segmentación quirúrgica.
+- Búsqueda temporal en grabaciones: con el router de timestamps se pueden localizar momentos en los que aparece una estructura o fase concreta dentro de un clip.
+- Formación y revisión de residentes: responder consultas puntuales sobre un vídeo de referencia con ventana temporal acotada.
+- Control de calidad de datasets quirúrgicos: detectar fotogramas mal etiquetados comparando la respuesta del modelo con la anotación existente.
+- Investigación en adaptadores multimodales: el repositorio sirve de plantilla para montar LoRA sobre Qwen3-VL con pipelines de muestreo de vídeo personalizados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas del reto, comparaciones con la linea base ni resultados de validacion, y el modelo registra 0 descargas y 0 likes en el momento de la consulta.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Espacio en disco: 0,2 GB para el adaptador LoRA; hay que anadir el peso completo del modelo base Qwen3-VL-8B-Instruct para poder fusionarlo o cargarlo.
-- VRAM en fp16 (adaptador fusionado con el modelo base): aproximadamente 16 GB solo para los pesos, mas cache KV y los tensores de los 32 fotogramas a 768 px; en la practica se recomienda una GPU de 24 GB o mas (RTX 3090, RTX 4090, A10G 24 GB, L4 24 GB, A100 40/80 GB, H100).
-- VRAM con cuantizacion: alrededor de 8-10 GB en 8 bits y 5-7 GB en 4 bits de forma estimada, lo que permitiria ejecutarlo en GPUs de consumo como RTX 3060 12 GB, RTX 4070 o RTX 4080. Estas cifras son estimaciones para un modelo de 8B y no estan confirmadas en el repositorio.
-- Opciones de despliegue: PEFT + transformers es el camino documentado (carga del adaptador o fusion con el modelo base). vLLM, TGI, llama.cpp u Ollama no se mencionan en la informacion disponible; la conversion a GGUF de un modelo vision-language de este tipo no esta documentada aqui.
-- Latencia y throughput: no disponibles. Como referencia cualitativa, el pipeline hace dos pasadas de inferencia sobre el video (respuesta gruesa mas refinamiento temporal) con 32 fotogramas de entrada, por lo que el coste es sensiblemente superior al de una unica generacion de texto.
-- Variables de entorno relevantes del runtime publicado: `MODEL_DIR`, `TWO_STAGE_TEMPORAL=1`, `TEMPORAL_WINDOW_MULT=3`, `IMAGE_MAX_SIDE=768`.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo base es de 8B, por lo que la fusión y la inferencia requieren memoria acorde a ese tamaño y a la precisión elegida.
+- GPU recomendadas: no disponible.
+- Ajuste en GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio proporciona `inference.py` y `requirements.txt`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
+- Nota: la fusión del adaptador requiere RAM de CPU suficiente para el modelo de 8B, según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Orena_SEGMENT_Track_Qwen3_VL_8B_finetuned | No disponible (adaptador de 0,2 GB sobre base de 8B) | No disponible | safetensors (LoRA) | apache-2.0 | Repositorio Hugging Face con 0 descargas |
-| Qwen/Qwen3-VL-8B-Instruct (modelo base) | 8B (segun denominacion) | No disponible en la informacion proporcionada | safetensors | No disponible en la informacion proporcionada | Modelo publico de Qwen |
-| Otros adaptadores de video-VQA quirurgico | No disponible | No disponible | No disponible | No disponible | No se han identificado alternativas comparables en la informacion disponible |
+| Orena_SEGMENT_Track_Qwen3_VL_8B_finetuned | 8B (base) + LoRA | no disponible | VQA vídeo quirúrgico | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-VL-8B-Instruct | 8B | no disponible | VLM generalista | no disponible en esta ficha | Hugging Face |
+| Alternativas de VQA médico-quirúrgico | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de validacion externa: 0 descargas y 0 likes, sin resultados de benchmarks ni informe de evaluacion en el repositorio.
-- Riesgo de alucinacion especialmente critico: cualquier respuesta sobre un procedimiento quirurgico que no sea verificable por un profesional puede inducir a error. El modelo no es un dispositivo medico y no consta certificacion regulatoria alguna.
-- Dependencia fuerte del pipeline: los resultados dependen de parametros de inferencia concretos (2 fps, 32 fotogramas, 768 px, dos etapas, ventana W3) y del prompt exacto de `resources/system_prompt.txt`; usarlo fuera de esa configuracion invalida cualquier resultado previo.
-- Cobertura temporal limitada: al seleccionar uniformemente 32 fotogramas, en videos largos el muestreo es muy disperso y pueden perderse eventos breves.
-- Dominio restringido a video quirurgico corto; el comportamiento fuera de ese ambito no esta caracterizado y probablemente degrade hacia el del modelo base.
-- Idiomas soportados no declarados: se desconoce el comportamiento en castellano y en otros idiomas distintos del usado en el entrenamiento.
-- Supervision limitada: el autor indica que no se utilizaron anotaciones adicionales, lo que reduce el sesgo de anotacion pero tambien el volumen de senal especifica de dominio.
-- Licencia apache-2.0 para el adaptador, lo que en principio permite uso comercial, pero conviene verificar la licencia del modelo base y de los datos de entrenamiento antes de un despliegue en produccion.
-- Sesgos conocidos: no documentados en la informacion disponible; cabe esperar los sesgos del modelo base y los derivados de la distribucion de los videos quirurgicos empleados en el ajuste.
-- `question_router.py` no estaba activo en el envio seleccionado, por lo que su contribucion al rendimiento final es nula y no debe asumirse que mejore los resultados.
+- Especialización estrecha: entrenado para VQA de vídeo quirúrgico corto; su rendimiento fuera de ese dominio no está documentado.
+- Sin datos de benchmarks ni de evaluación publicados en la información disponible, por lo que no se puede verificar su calidad frente a alternativas.
+- El router de timestamps no se activó en la entrega final; el comportamiento presentado es el muestreo uniforme de 32 fotogramas.
+- El adaptador no incluye el modelo base: hay que descargar Qwen/Qwen3-VL-8B-Instruct y fusionarlo, lo que añade requisitos de RAM y pasos adicionales.
+- Riesgo de alucinación inherente a los modelos generativos; en contexto médico-quirúrgico cualquier salida debe ser validada por personal cualificado.
+- Sesgos conocidos: no documentados.
+- Idiomas soportados: no disponibles; el prompt de sistema está en inglés.
+- Licencia Apache 2.0 permite uso comercial, pero debe respetarse la licencia del modelo base Qwen3-VL-8B-Instruct.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Brunosil22/Orena_SEGMENT_Track_Qwen3_VL_8B_finetuned
+- Hugging Face: https://huggingface.co/Brunosil22/Orena_SEGMENT_Track_Qwen3_VL_8B_finetuned
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Busqueda web: no se han encontrado enlaces relevantes al modelo, al paper ni a recursos adicionales; los resultados devueltos no guardan relacion con la ficha.
+- Repositorio de entrenamiento: https://github.com/Brunosil22/orena-focus-training
+- Manifiestos de selección: https://github.com/Brunosil22/orena-focus-training/tree/main/selector_cache
+- Configuración de caché de selección: https://github.com/Brunosil22/orena-focus-training/blob/main/configs/segment_selector_cache.env
+- Configuración uniforme alternativa: https://github.com/Brunosil22/orena-focus-training/blob/main/configs/segment_uniform.env

@@ -5,7 +5,7 @@
   "author": "shafire",
   "url": "https://huggingface.co/shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-GGUF",
   "created_at": "2026-12-09T13:33:57.000Z",
-  "updated_at": "2026-12-09T16:56:45.000Z",
+  "updated_at": "2026-12-11T02:59:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 2358,
+  "downloads_30d": 3166,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

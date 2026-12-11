@@ -34,16 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Gemma Model Family - Gemma Documentation",
-      "url": "https://gemma.ai/models/",
-      "snippet": "A mainline generation — Gemma 1 through Gemma 4 — is the general purpose model most people want. Around each generation sits a set of variants: the same architecture retrained or restructured for one job, like embeddings, safety classification or vision-language tasks."
-    },
-    {
-      "title": "Gemma (language model) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Gemma_(language_model)",
-      "snippet": "Gemma is a series of source-available large language models developed by Google DeepMind. It is based on similar technologies as Gemini. [4] The first version was released in February 2024, followed by Gemma 2 in June 2024, Gemma 3 in March 2025, and the open-weights Gemma 4 in April 2026. Variants of Gemma have also been developed, such as the vision-language model PaliGemma and the model ..."
-    }
-  ]
+  "sources": []
 }

@@ -2,93 +2,97 @@
 
 ## Resumen
 
-Este repositorio contiene exportaciones del detector de objetos YOLOX Nano al formato RKNN, el runtime propietario de Rockchip para sus NPU integradas. Lo publica el usuario HanzoHuang como parte de un zoo de modelos precompilados, con variantes en FP16 e INT8 para los SoC Rockchip RK3576 y RK3588. No se trata de un modelo de lenguaje ni de un modelo entrenado desde cero, sino de una conversión de pesos ya existentes.
+YOLOX-RKNN2 es un paquete de conversión del detector de objetos YOLOX Nano de Megvii al formato RKNN2, el runtime de inferencia propietario de Rockchip para sus aceleradores NPU integrados. El repositorio, publicado por HanzoHuang, no contiene un modelo entrenado desde cero ni pesos originales en safetensors, sino artefactos `.rknn` compilados para las plataformas Rockchip RK3576 y RK3588, junto con los ficheros de metadatos y recibos de conversión asociados.
 
-El modelo original, YOLOX Nano, lo desarrolla Megvii-BaseDetection y es un detector ancla-libre (anchor-free) con arquitectura YOLOX, pensado para inferencia en dispositivos con recursos limitados. Esta distribución incluye el checkpoint original en PyTorch bajo el directorio `source`, el resultado de la exportación a ONNX mediante el exportador de Rockchip y el binario `.rknn` compilado con RKNN Toolkit2 2.3.2.
+El objetivo es facilitar el despliegue de detección de objetos en dispositivos de borde con SoC Rockchip, evitando al desarrollador tener que reproducir el pipeline completo de exportación ONNX y compilación con RKNN Toolkit2. Se ofrecen variantes en FP16 e INT8, esta última cuantizada durante la conversión, lo que permite elegir entre mayor fidelidad numérica o menor huella de memoria y mayor throughput en la NPU.
 
-Su relevancia práctica es acotada pero concreta: permite desplegar detección de objetos en placas Rockchip sin necesidad de repetir el pipeline de conversión, algo útil en robótica, visión embebida y edge computing con estos SoC. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño declarado de 0.0 GB, lo que sugiere que la información pública es mínima.
+El modelo subyacente es YOLOX Nano, un detector anchor-free de la familia YOLOX con una arquitectura CNN ligera orientada a dispositivos con recursos limitados. La relevancia actual del repositorio radica en que cubre el toolkit 2.5.0 y las NPU de las generaciones RK3576 y RK3588, plataformas habituales en placas SBC, cámaras inteligentes y equipos industriales de visión embebida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOX Nano (detector de objetos, anchor-free, basado en CSPDarknet con cuello PAN y cabeza desacoplada) |
-| Parametros totales | no disponible (YOLOX Nano es la variante mas pequena de la familia YOLOX; el numero exacto no consta en la informacion proporcionada) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | FP16 e INT8 (variantes compiladas en RKNN) |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.rknn` (compilado para NPU Rockchip), `.onnx` (intermedio de exportacion), `.pth` (checkpoint original PyTorch bajo `source`) |
+| Arquitectura | YOLOX Nano (CNN detectora anchor-free, decoupled head) |
+| Parametros totales | no disponible (YOLOX Nano ronda ~0.9 M en la implementación original, dato no confirmado en la información proporcionada) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | FP16 e INT8 (INT8 cuantizado durante la conversión) |
+| Idiomas soportados | no aplica (modelo de detección de objetos) |
+| Licencia | other, con nombre upstream-terms-by-artifact y enlace a LICENSES.md del repo YOLOX-RKNN2 |
+| Formato de pesos | `.rknn` (RKNN Toolkit2); incluye checkpoint original `yolox_nano.pth` en `source/` |
+| Plataformas destino | Rockchip RK3576 y RK3588 |
+| Versiones de toolkit | RKNN Toolkit2 2.5.0 y 2.3.2 |
+| Tamano del repo | 0.6 GB |
+| Pipeline | object-detection |
 
 ## Arquitectura y entrenamiento
 
-YOLOX Nano es un detector de una etapa con diseño anchor-free: elimina las anclas predefinidas y predice directamente los desplazamientos de las cajas, lo que simplifica el postprocesado y reduce hiperparámetros. La cabeza está desacoplada (ramas separadas para clasificación y regresión), siguiendo el diseño introducido en la familia YOLOX. La variante Nano es la de menor profundidad y anchura de la familia, orientada a latencia baja en hardware modesto.
+El modelo base es YOLOX Nano, un detector de objetos de una etapa con diseño anchor-free, cabeza desacoplada (decoupled head) para clasificación y regresión, y una red troncal CNN ligera pensada para inferencia en dispositivos de baja potencia. YOLOX introduce técnicas como la asignación dinámica de etiquetas (SimOTA) y el uso de decodificación sin anchors, lo que simplifica el postprocesado frente a generaciones anteriores de YOLO.
 
-El entrenamiento original corre a cargo de Megvii-BaseDetection; este repositorio no documenta el dataset, el número de tokens ni procesos de RLHF (no aplicables). La aportación de esta distribución es puramente de despliegue: exportación a ONNX con el exportador de Rockchip (commit `fc69c1e2`) y compilación con el conversor de YOLOX del rknn_model_zoo (commit `837db8e9`) usando RKNN Toolkit2 2.3.2. La conversión modifica el formato y cuantiza la variante INT8; no hay reentrenamiento ni fine-tuning documentado.
+En este repositorio no se ha reentrenado el modelo: se parte del checkpoint oficial `yolox_nano.pth` publicado por Megvii, se exporta a ONNX mediante el exportador de Rockchip (`airockchip/YOLOX`) y se compila con el conversor de YOLOX del `rknn_model_zoo` usando RKNN Toolkit2 2.5.0. La variante INT8 se cuantiza durante esa compilación. Los recibos de conversión identifican el grafo ONNX de origen y el compilador empleado, y el `manifest.json` registra los hashes de los artefactos. No se dispone de información sobre el dataset de entrenamiento original en la documentación proporcionada, más allá de que corresponde al entrenamiento estándar de YOLOX Nano sobre COCO según el proyecto upstream.
 
 ## Capacidades
 
-- Detección de objetos en imágenes: salida de cajas delimitadoras con clase y puntuación de confianza.
-- Inferencia en NPU Rockchip RK3576 y RK3588 mediante el runtime RKNN.
-- Variantes FP16 (mayor precisión numérica) e INT8 (mayor throughput, calibración cuantizada).
-- Ejecución en dispositivos de borde sin GPU dedicada.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
-- No dispone de capacidades multilingües ni de modalidad de audio.
-- El repositorio incluye un `manifest.json` con el hash de cada modelo y un `metadata.yaml` por directorio, lo que facilita la verificación de integridad en despliegues automatizados.
+- Detección de objetos en imágenes con salida de cajas delimitadoras y clases, en el esquema anchor-free de YOLOX.
+- Inferencia acelerada en NPU Rockchip RK3576 y RK3588 mediante el runtime RKNN2.
+- Variantes FP16 e INT8 para ajustar precisión y rendimiento en el dispositivo.
+- Compatibilidad con dos versiones de toolkit (2.5.0 y 2.3.2) para adaptarse al firmware de la placa.
+- Inclusión del checkpoint original y de los recibos de conversión, lo que permite auditar y reproducir el pipeline.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es exclusivamente un modelo de visión por computador.
 
 ## Casos de uso
 
-- Visión embebida en robótica móvil: integración del `.rknn` en un robot con RK3588 para detección de obstáculos o personas en tiempo real, aprovechando la NPU y evitando el coste de una GPU.
-- Vigilancia y analítica de vídeo en el borde: procesamiento local de streams de cámara en dispositivos Rockchip, con la variante INT8 para maximizar fotogramas por segundo y reducir consumo.
-- Sistemas de conteo y aforo: detección de personas en accesos o pasillos con un modelo ligero que cabe en placas de bajo consumo.
-- Automatización industrial: inspección visual básica de presencia/ausencia de piezas en cintas transportadoras sobre hardware Rockchip.
-- Prototipado rápido en edge AI: punto de partida para validar un pipeline de detección antes de invertir en un modelo propio o en un reentrenamiento.
-- Drones y dispositivos de bajo consumo: la variante Nano y la cuantización INT8 permiten inferencia a bordo con presupuesto térmico y energético ajustado.
-- Reproducibilidad de despliegues: el manifiesto con hashes permite verificar que el binario desplegado coincide con el publicado en el repositorio.
+- Visión embebida en SBC con RK3588: desplegar el `.rknn` en una placa con NPU de 6 TOPS para detección en tiempo real de personas u objetos en streams de cámara, aprovechando la variante INT8 para maximizar frames por segundo.
+- Cámaras inteligentes IP con SoC RK3576: ejecutar la detección en el propio dispositivo y enviar solo metadatos (cajas y clases) al servidor, reduciendo ancho de banda y preservando privacidad.
+- Inspección industrial en línea: integrar el detector en una línea de producción para localizar piezas o defectos visibles, con la variante FP16 cuando la precisión numérica sea prioritaria.
+- Sistemas de aforo y analítica de retail: contar personas o vehículos en grabaciones, usando el modelo como etapa de detección dentro de un pipeline de seguimiento.
+- Robótica móvil y drones: detección de obstáculos o marcadores a bordo, donde el consumo energético de la NPU Rockchip es determinante frente a una GPU.
+- Prototipado rápido con `rknn_model_zoo`: servir como referencia para validar el toolchain RKNN Toolkit2 antes de portar detectores propios, gracias a los recibos de conversión y al manifiesto de hashes.
+- Reproducibilidad y auditoría: usar el checkpoint `yolox_nano.pth` y los recibos incluidos para verificar la cadena de conversión en entornos regulados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de mAP, latencia ni throughput para RK3576 o RK3588.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de mAP, latencia ni throughput para las variantes FP16 o INT8 en RK3576 o RK3588.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU integrada en Rockchip RK3576 y RK3588. El formato `.rknn` no es portable a GPU NVIDIA, AMD ni a CPU genérica sin reconversión.
-- VRAM: no aplica; el modelo se ejecuta sobre la NPU y la memoria del sistema del SoC, no sobre VRAM de GPU dedicada.
-- GPU recomendadas: no aplica. Para ejecutar el checkpoint original `.pth` o el `.onnx` haría falta una GPU convencional, pero el artefacto distribuido está pensado para NPU Rockchip.
-- ¿Cabe en GPU de consumo? El modelo original es pequeño y cabría en cualquier GPU de consumo, pero esta distribución no está pensada para ese uso.
-- Opciones de despliegue: runtime RKNN en el SoC objetivo; RKNN Toolkit2 para compilación y conversión; el `.onnx` intermedio puede ejecutarse con ONNX Runtime si se dispone de él.
+- Hardware de destino: SoC Rockchip RK3576 y RK3588 con NPU integrada; no está pensado para GPU de escritorio ni para CPU convencional.
+- VRAM: no aplica; el modelo consume memoria del sistema compartida con la NPU. El tamaño del repo es de 0.6 GB, pero el artefacto `.rknn` individual es mucho menor (YOLOX Nano es un modelo de pocos MB).
+- GPU recomendadas: no aplica; el runtime RKNN2 no se ejecuta sobre CUDA.
+- Cabe en consumer GPU: no, porque el formato `.rknn` es específico de la NPU Rockchip. Para GPU habría que usar el checkpoint `.pth` o un ONNX exportado y un runtime distinto.
+- Opciones de despliegue: RKNN Toolkit2 runtime (`librknnrt`) en la placa; el flujo de conversión se realiza en un host x86 con RKNN Toolkit2 2.5.0 o 2.3.2. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| YOLOX Nano RKNN (este repo) | no disponible | no aplica | `.rknn`, `.onnx`, `.pth` | Apache-2.0 | Hugging Face, 0 descargas |
-| YOLOX Nano original (Megvii) | no disponible | no aplica | `.pth` | Apache-2.0 | GitHub releases de Megvii |
-| YOLOv8n (Ultralytics) | no disponible en esta ficha | no aplica | `.pt`, `.onnx`, `.engine` | AGPL-3.0 (con licencia comercial aparte) | Ultralytics / Hugging Face |
-| SSD-MobileNet (TF) | no disponible en esta ficha | no aplica | `.tflite`, `.pb` | Apache-2.0 | TensorFlow Model Zoo |
+| YOLOX-RKNN2 (este repo) | YOLOX Nano (~0.9 M, no confirmado) | no aplica | `.rknn` | other (upstream-terms-by-artifact) | NPU Rockchip RK3576/RK3588 |
+| YOLOX Nano original (Megvii) | ~0.9 M (no confirmado) | no aplica | `.pth`, ONNX | Apache 2.0 (upstream) | GPU/CPU genérica |
+| Ultralytics YOLOv8n (export RKNN) | no disponible | no aplica | `.rknn`, `.pt` | AGPL-3.0 / Enterprise | NPU Rockchip, GPU, CPU |
+| YOLOv5n (export RKNN) | no disponible | no aplica | `.rknn`, `.pt` | GPL-3.0 (upstream) | NPU Rockchip, GPU, CPU |
 
-La comparación relevante aquí no es de precisión sino de formato y plataforma: este repositorio es el único de la tabla que entrega binarios listos para NPU Rockchip. Los datos de parámetros y rendimiento de los modelos alternativos no se detallan porque no forman parte de la información proporcionada.
+La comparación con YOLOv8n y YOLOv5n es cualitativa: no se dispone de métricas de precisión ni latencia en la información proporcionada para establecer una comparación numérica fiable.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes, y un tamaño declarado de 0.0 GB; conviene verificar que los artefactos están realmente presentes antes de integrarlo en un pipeline.
-- No hay métricas publicadas de precisión (mAP) ni de latencia, por lo que no se puede evaluar la calidad del modelo cuantizado frente al original sin medirla.
-- La cuantización INT8 puede degradar la precisión respecto a FP16; no se documenta el conjunto de calibración utilizado.
-- El formato `.rknn` está atado al runtime y a la versión de RKNN Toolkit2 (2.3.2); cambios de versión o de SoC pueden requerir recompilación.
-- No es un modelo de lenguaje: no admite prompts, tool calling ni razonamiento; cualquier expectativa en ese sentido es un error de categoría.
-- Sesgos: no documentados; al ser un detector entrenado sobre un dataset no especificado en esta ficha (COCO en el original de YOLOX, aunque no se confirma aquí), hereda los sesgos de dicho dataset.
-- Riesgo de alucinación: no aplica en el sentido lingüístico, pero sí existe riesgo de falsos positivos y falsos negativos propios de cualquier detector.
-- Licencia Apache-2.0: permite uso comercial y modificación con atribución; conviene conservar el aviso de licencia y el `LICENSE` incluido.
-- La model card no documenta el dataset de entrenamiento, el proceso de calibración ni los límites de resolución de entrada soportados.
+- Modelo de visión: no procesa texto, no tiene capacidades de razonamiento, tool calling ni agentes; cualquier uso en esos ámbitos es inadecuado.
+- Específico de hardware: los artefactos `.rknn` solo funcionan en NPU Rockchip de las plataformas indicadas; no son portables a otras aceleradoras.
+- Licencia: la licencia es "other" con términos heredados del artefacto upstream; es imprescindible revisar `LICENSES.md` y la licencia de YOLOX (Megvii) antes de un uso comercial. La licencia Apache 2.0 del proyecto original no se hereda automáticamente a los artefactos derivados sin verificación.
+- Precisión INT8: la cuantización durante la conversión puede degradar la precisión de detección frente a FP16, especialmente en clases poco representadas o imágenes con condiciones atípicas; conviene validar con un conjunto propio.
+- Sesgos: no documentados en la información proporcionada; al derivar de YOLOX Nano entrenado sobre COCO, hereda los sesgos de ese dataset (clases limitadas, desequilibrio geográfico y demográfico).
+- Alucinación: no aplica en el sentido de los modelos de lenguaje, pero sí existe riesgo de falsos positivos y detecciones espurias en escenas fuera de distribución.
+- Idiomas: no aplica; no hay soporte lingüístico.
+- Sin benchmarks publicados: no hay evidencia numérica de rendimiento en las placas objetivo, por lo que la elección entre FP16 e INT8 debe basarse en pruebas propias.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria que respalde los artefactos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/HanzoHuang/rknn-model-zoo-yolox
+- Repositorio Hugging Face: https://huggingface.co/HanzoHuang/rknn-model-zoo-yolox
+- Repositorio relacionado YOLOX-RKNN2: https://huggingface.co/HanzoHuang/YOLOX-RKNN2
+- Licencias del artefacto: https://huggingface.co/HanzoHuang/YOLOX-RKNN2/blob/main/LICENSES.md
+- Colección de exports Ultralytics RKNN: https://huggingface.co/collections/HanzoHuang/ultralytics-rknn-exports-6af1d088ba04ccf2dcbf81c2
 - Checkpoint original YOLOX Nano: https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.pth
-- Repositorio YOLOX de Megvii: https://github.com/Megvii-BaseDetection/YOLOX
-- Exportador YOLOX de Rockchip (commit referenciado): https://github.com/airockchip/YOLOX/tree/fc69c1e2ccb30fce7e18250bddc13a68090dca09
-- Conversor YOLOX del rknn_model_zoo (commit referenciado): https://github.com/airockchip/rknn_model_zoo/tree/837db8e992815ff8647eadb709f07067f4bc3a71/examples/yolox
-- Directorio `source` con el checkpoint: https://huggingface.co/HanzoHuang/rknn-model-zoo-yolox/tree/main/source
-- Manifiesto con hashes: https://huggingface.co/HanzoHuang/rknn-model-zoo-yolox/blob/main/manifest.json
+- Exportador YOLOX de Rockchip: https://github.com/airockchip/YOLOX/tree/fc69c1e2ccb30fce7e18250bddc13a68090dca09
+- Conversor YOLOX en rknn_model_zoo: https://github.com/airockchip/rknn_model_zoo/tree/837db8e992815ff8647eadb709f07067f4bc3a71/examples/yolox
+- Proyecto YOLOX (Megvii): https://github.com/Megvii-BaseDetection/YOLOX

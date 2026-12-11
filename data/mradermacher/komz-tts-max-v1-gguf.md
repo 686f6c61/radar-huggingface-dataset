@@ -2,87 +2,88 @@
 
 ## Resumen
 
-komz-tts-max-v1 es un modelo de síntesis de voz (text-to-speech) con capacidad de clonación de voz zero-shot, desarrollado originalmente por Synapsr y distribuido en formato GGUF por mradermacher. Está especializado en bretón (br) y francés (fr), con atención particular a los dialectos del bretón (kltg, Kerne-Leon-Treger) y una frecuencia de muestreo de salida de 24 kHz. Su arquitectura se apoya en la familia Qwen3-TTS, según indican las etiquetas de la model card, y cuenta con aproximadamente 1.733 millones de parámetros (1,73 B).
+Komz TTS Max v1 es la versión cuantizada en formato GGUF del modelo Synapsr/komz-tts-max-v0.1, un sistema de síntesis de voz (text-to-speech) con capacidad de clonación de voz zero-shot, especializado en bretón (br) y francés (fr). Lo publica mradermacher, conocido por producir cuantizaciones GGUF de modelos open source para su uso con llama.cpp y herramientas compatibles. El modelo original deriva de la familia Qwen3-TTS, según indican las etiquetas de la model card.
 
-La relevancia de este modelo radica en su enfoque en una lengua minoritaria y regional como el bretón, para la que existen muy pocos recursos de síntesis de voz de calidad. La clonación de voz zero-shot permite generar habla con una identidad vocal determinada a partir de una muestra corta de referencia, sin necesidad de reentrenamiento. La licencia Apache 2.0 facilita su uso comercial y su integración en productos.
+El modelo resuelve un nicho concreto: la síntesis de voz de alta calidad para bretón, una lengua minoritaria con pocos recursos, junto con francés y variantes dialectales (etiqueta "dialects" y "kltg", posible referencia al dialecto de Bretaña). Genera audio a 24 kHz y admite clonación de voz zero-shot, lo que permite sintetizar con una identidad vocal de referencia sin reentrenamiento.
 
-Esta ficha cubre específicamente la versión cuantizada en GGUF publicada por mradermacher, que abarca desde cuantizaciones Q2_K de 0,7 GB hasta f16 de 3,6 GB, incluyendo un suplemento multimodal (mmproj) para el procesamiento de las entradas de audio de referencia.
+Con 1.733.157.888 parámetros (~1,7 mil millones) y un repo de 16,7 GB, es un modelo compacto que cabe en GPU de consumo en sus cuantizaciones más agresivas. La licencia Apache 2.0 facilita su uso comercial. Es relevante para proyectos de preservación lingüística, accesibilidad y localización hacia lenguas minoritarias europeas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Basada en Qwen3-TTS (según etiquetas de la model card); detalles internos no disponibles |
-| Parametros totales | 1.733.157.888 (1,73 B) |
-| Parametros activos | no disponible |
+| Arquitectura | Basada en Qwen3-TTS (text-to-speech); detalles internos no disponibles |
+| Parámetros totales | 1.733.157.888 (~1,7 B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
-| Idiomas soportados | Bretón (br), francés (fr) |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, más mmproj-Q8_0 y mmproj-f16 |
+| Idiomas soportados | bretón (br), francés (fr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (transformers como librería declarada) |
+| Formato de pesos | GGUF (original en transformers/safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna más allá de la etiqueta qwen3-tts, que sitúa el modelo en la familia de modelos de síntesis de voz de Qwen3. Se trata, por tanto, de un modelo text-to-speech con capacidad de clonación de voz zero-shot, que genera audio a 24 kHz. El repositorio incluye archivos mmproj (suplemento multimodal) en cuantizaciones Q8_0 y f16, lo que sugiere que el modelo procesa entradas de audio de referencia además del texto para realizar la clonación de voz.
+La información disponible no detalla la arquitectura interna más allá de la etiqueta "qwen3-tts", que sugiere que el modelo original se construye sobre la pila de síntesis de voz de Qwen3. Se trata de un sistema text-to-speech con soporte de clonación de voz zero-shot y salida a 24 kHz. La presencia de ficheros mmproj (multi-modal supplement) en el repo GGUF indica componentes multimodales, probablemente relacionados con el codificador de referencia de voz o de audio.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF, DPO u otros ajustes posteriores. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o mecanismos de atención lineal. La versión aquí descrita es una cuantización estática (static quants) realizada por mradermacher; según la model card, no hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicación.
+No se dispone de datos sobre el número de horas de audio de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF/DPO o ajuste fino específico para bretón. El modelo base es Synapsr/komz-tts-max-v0.1, y esta versión v1 es una cuantización estática (quantize_version 2, output_tensor_quantised 1, convert_type hf) realizada por mradermacher. No se han publicado cuantizaciones ponderadas/imatrix por el mismo autor en el momento de la ficha.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en bretón y francés a 24 kHz.
-- Clonación de voz zero-shot: generación de habla con una identidad vocal de referencia a partir de una muestra de audio.
-- Cobertura de dialectos del bretón (etiqueta kltg: Kerne-Leon-Treger).
-- Procesamiento de entradas multimodales de audio mediante los archivos mmproj incluidos.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes ni generación de texto general; el modelo está orientado exclusivamente a TTS.
-- No se documentan capacidades de visión ni de audio de salida más allá del habla sintetizada.
+- Síntesis de voz (text-to-speech) en bretón y francés.
+- Clonación de voz zero-shot: permite generar habla con una identidad vocal de referencia sin reentrenamiento.
+- Salida de audio a 24 kHz.
+- Soporte de variantes dialectales (etiquetas "dialects" y "kltg").
+- Conversión a GGUF para inferencia con llama.cpp y ecosistema compatible.
+- Componentes multimodales (ficheros mmproj) para el procesamiento de referencia de voz/audio.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
 
 ## Casos de uso
 
-- Accesibilidad para hablantes de bretón: lectura en voz alta de contenidos digitales (noticias, documentos, webs) en bretón, una lengua con escasa cobertura de TTS comercial, usando la cuantización Q8_0 para máxima calidad.
-- Audiolibros y narración en francés: generación de narración con una voz consistente mediante clonación zero-shot a partir de una muestra del narrador, con Q6_K como equilibrio entre calidad y tamaño.
-- Preservación lingüística: creación de material audio para aprendizaje del bretón y sus dialectos, aprovechando la cobertura kltg del modelo.
-- Asistentes de voz locales: despliegue en entornos sin conexión mediante llama.cpp u Ollama con cuantizaciones Q4_K_M (1,1 GB), adecuadas para dispositivos con recursos limitados.
-- Doblaje y localización de contenido: generación de pistas de voz en francés y bretón para vídeos o cursos, clonando la voz del locutor original con una muestra de referencia.
-- Prototipado de interfaces conversacionales: integración en pipelines de transformers para experimentar con TTS multilingüe (fr/br) en investigación de interacción voz-texto, usando f16 (3,6 GB) en GPU de gama media.
+- Preservación y revitalización del bretón: generar locuciones en bretón para materiales educativos, audiolibros o señalización, aprovechando que es una de las pocas opciones TTS open source para esta lengua.
+- Localización de contenidos al francés y bretón: doblar o narrar vídeos, cursos y aplicaciones con una única pila de síntesis para ambas lenguas.
+- Accesibilidad: convertir texto a voz para lectores de pantalla en francés y bretón, con voces personalizables mediante clonación zero-shot.
+- Asistentes de voz regionales: integrar en dispositivos o aplicaciones dirigidas a hablantes de bretón que necesitan interacción por voz en su lengua.
+- Generación de voces sintéticas para prototipos: crear demos de personajes o narradores con una muestra de voz de referencia, sin entrenamiento adicional.
+- Investigación en lenguas minoritarias: usar el modelo como base para experimentos de TTS de bajos recursos y evaluación de calidad en bretón.
+- Despliegue en hardware modesto: servir el modelo en local con cuantizaciones Q4/Q5 para aplicaciones de escritorio o edge.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB para Q2_K (0,7 GB de pesos más overhead), 1,5-2 GB para Q4_K_M (1,1 GB), 2-2,5 GB para Q8_0 (1,9 GB) y 4-5 GB para f16 (3,6 GB), sumando los archivos mmproj correspondientes (0,7-0,9 GB).
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM puede ejecutar las cuantizaciones pequeñas; una RTX 3060/4060 (8-12 GB) permite f16 con margen; A100/H100 no son necesarias para un modelo de 1,73 B.
-- Cabe en GPU consumer: sí, desde GPUs de gama de entrada con 4 GB (Q4_K_M) hasta gama media con 8 GB (f16).
-- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama, y la librería transformers para los pesos originales; vLLM y TGI no están confirmados para este formato.
+- VRAM estimada para inferencia: aproximadamente 1-2 GB en cuantizaciones Q4/Q5 (ficheros de 1,0-1,3 GB), ~2 GB en Q8_0 (1,9 GB) y ~4 GB en f16 (3,6 GB), más overhead de runtime.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4060, RTX 4090) es suficiente; en profesional, A100/H100 no son necesarias por el tamaño del modelo.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPU con 4 GB o más de VRAM, incluso en iGPU con memoria compartida para cuantizaciones bajas.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio, servidores compatibles con GGUF); el modelo original en transformers puede servirse con frameworks que soporten la arquitectura Qwen3-TTS.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Clonacion zero-shot | Licencia | Formato |
+| Modelo | Parámetros | Idiomas | Clonación zero-shot | Licencia | Formato |
 |---|---|---|---|---|---|
-| komz-tts-max-v1 (GGUF) | 1,73 B | br, fr | Sí | Apache 2.0 | GGUF |
-| Modelo base Synapsr/komz-tts-max-v1 | 1,73 B | br, fr | Sí | Apache 2.0 | safetensors (presumiblemente) |
-| Alternativas TTS multilingües | no disponible | no disponible | no disponible | no disponible | no disponible |
+| komz-tts-max-v1 (esta ficha) | ~1,7 B | br, fr | Sí | Apache 2.0 | GGUF / transformers |
+| Qwen3-TTS (familia base) | no disponible | multilingüe | no disponible | no disponible | transformers |
+| Otros TTS open source multilingües | no disponible | varios | variable | variable | variable |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos comparables en la información proporcionada; la comparativa se limita al modelo base del que deriva esta cuantización.
+No se dispone de datos de benchmarks ni de comparativas cuantitativas con alternativas en la información proporcionada; la comparación se limita a características estructurales.
 
 ## Limitaciones y advertencias
 
-- Cobertura lingüística restringida a bretón y francés; no se garantiza un comportamiento correcto en otros idiomas.
-- Riesgo de alucinación acústica y de artefactos en la síntesis, especialmente en cuantizaciones bajas (Q2_K, Q3_K_S) y en textos con vocabulario o nombres propios poco frecuentes.
-- La clonación de voz plantea riesgos de suplantación de identidad y uso indebido; es responsabilidad del usuario obtener consentimiento y cumplir la normativa aplicable (por ejemplo, el AI Act en la UE).
-- Las cuantizaciones Q2_K y Q3_K_M se marcan en la model card como de menor calidad; para producción se recomienda Q4_K_M o superior.
-- No hay cuantizaciones ponderadas/imatrix disponibles; la calidad relativa frente a estas no está documentada.
-- No se documentan sesgos específicos del modelo, pero al entrenarse en bretón y francés puede reflejar sesgos de los datos de voz empleados.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia y condiciones del modelo base Synapsr/komz-tts-max-v1, ya que esta ficha se refiere solo a la cuantización.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- Cobertura lingüística limitada a bretón y francés; no está pensado para castellano ni otras lenguas.
+- Riesgo de alucinación acústica y errores de pronunciación en palabras poco frecuentes o nombres propios, especialmente en bretón.
+- La clonación de voz zero-shot plantea riesgos de suplantación de identidad y uso indebido; conviene aplicar controles de consentimiento y marcas de agua si se despliega en producción.
+- No se documentan sesgos específicos, pero los modelos TTS suelen heredar sesgos de acento y género de sus datos de entrenamiento.
+- Las cuantizaciones agresivas (Q2_K, Q3) pueden degradar la calidad del audio; se recomienda Q4_K_M o superior para producción.
+- No hay datos publicados de benchmarks, latencia ni throughput; la evaluación de calidad debe hacerse empíricamente.
+- Aunque la licencia es Apache 2.0, deben verificarse las condiciones del modelo base Synapsr/komz-tts-max-v0.1 y de los datos de voz utilizados para la clonación.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/komz-tts-max-v1-GGUF
-- Modelo base: https://huggingface.co/Synapsr/komz-tts-max-v1
-- Página de descargas del cuantizador: https://hf.tst.eu/model#komz-tts-max-v1-GGUF
-- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Modelo base: https://huggingface.co/Synapsr/komz-tts-max-v0.1
+- Página de descargas del autor: https://hf.tst.eu/model#komz-tts-max-v1-GGUF
 - Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
 - Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

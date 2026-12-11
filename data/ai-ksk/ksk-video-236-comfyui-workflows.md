@@ -2,52 +2,50 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-236-comfyui-workflows no es un modelo de pesos, sino un repositorio de flujos de trabajo (workflows) en formato JSON para ComfyUI orientados a la generacion de video con LTX 2.3. El autor, AI-KSK, publica tres grafos que implementan la tecnica de referencia multi-imagen (multi-image reference) sobre LTX 2.3, permitiendo separar fondo, personaje y objeto de atrezo como entradas independientes indexadas de 0 a 3 con peso 1, y controlando mediante Prompt Relay en que momento de la secuencia entra cada elemento en plano. El repositorio acompana a un episodio divulgativo con tutorial en YouTube y version original en Bilibili.
+AI-KSK/ksk-video-236-comfyui-workflows no es un modelo de pesos en el sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI orientados a la generacion de video con LTX 2.3. El autor, AI-KSK, publica tres grafos JSON que implementan una tecnica de referencia multi-imagen: fondo, personaje y objeto se introducen como entradas separadas, indexadas de 0 a 3 con peso 1, y un mecanismo denominado Prompt Relay controla en que momento de la secuencia entra cada elemento en plano.
 
-El problema que resuelve es practico: convertir un grafo de condicionamiento por primer/ultimo fotograma en un grafo de referencia multi-imagen, con el ajuste exacto de peso e indice documentado, y exponer los parametros avanzados de Prompt Relay y sus efectos. Incluye los checkpoints, las intensidades de LoRA y los tamanos de latente tal como se parsean desde los JSON.
+El repositorio acompana a un episodio de video divulgativo (publicado en Bilibili y YouTube) y su valor practico esta en documentar la edicion exacta de pesos e indices que convierte un grafo de primer/ultimo fotograma en un grafo de referencia, ademas de los ajustes avanzados de Prompt Relay y los checkpoints, LoRA y tamanos de latente parseados del JSON. No contiene pesos de modelo: el tamano del repo es de 0.0 GB y no se declara pipeline.
 
-Es relevante ahora porque LTX 2.3 es una arquitectura de generacion de video reciente y la composicion multi-referencia (fondo, personaje y objeto por separado) es una de las tecnicas que mas demanda tiene en produccion audiovisual con IA. El repositorio, sin embargo, tiene 0 descargas y 0 likes en el momento de la consulta, un tamano de 0.0 GB y no contiene pesos de modelo: su valor es exclusivamente como recetario de grafos.
+Es relevante ahora porque LTX 2.3 esta atrayendo flujos de referencia multi-imagen para produccion de video corto, y estos grafos ofrecen una receta reproducible (con recuentos de nodos concretos: 86, 88 y 107) para quien quiera replicar el efecto sin partir de cero. La informacion disponible no incluye especificaciones de arquitectura del modelo subyacente, por lo que los apartados tecnicos se limitan a lo declarado en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows ComfyUI para LTX 2.3, no un modelo con pesos) |
+| Arquitectura | no disponible (repositorio de workflows para LTX 2.3, no un modelo de pesos) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
+| Idiomas soportados | en |
 | Licencia | other |
-| Formato de pesos | no disponible (el repositorio contiene archivos JSON de grafos ComfyUI; no se distribuyen pesos) |
+| Formato de pesos | JSON de grafos ComfyUI (no se distribuyen pesos; el repo no contiene ficheros de modelo) |
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual: el repositorio no incluye un modelo entrenado, sino tres grafos de ComfyUI que orquestan LTX 2.3. Los grafos son: referencia de 3 imagenes (86 nodos), referencia de 4 imagenes (88 nodos) y referencia de 4 imagenes con audio drive (107 nodos). La tecnica central consiste en introducir imagenes de referencia separadas para fondo, personaje y objeto, indexadas de 0 a 3 con peso 1, y en convertir un grafo de condicionamiento por primer/ultimo fotograma en un grafo de referencia mediante un ajuste concreto de peso e indice que el autor documenta.
+No aplica en sentido estricto: el repositorio no entrena ni distribuye un modelo. Lo que contiene son tres grafos de ComfyUI para LTX 2.3. El primero es una referencia de 3 imagenes con 86 nodos; el segundo, una referencia de 4 imagenes con 88 nodos; el tercero, una referencia de 4 imagenes con audio drive, de 107 nodos. La tecnica central consiste en introducir imagenes de referencia indexadas de 0 a 3 con peso 1 y usar Prompt Relay para temporizar la aparicion de cada elemento (fondo, personaje, objeto) a lo largo del clip.
 
-El control temporal de la composicion se realiza con Prompt Relay, que determina cuando entra cada elemento en el plano. El repositorio documenta los parametros avanzados de Prompt Relay y que cambia cada uno, ademas de los checkpoints, las intensidades de LoRA y los tamanos de latente parseados desde los JSON. No se proporcionan datos de entrenamiento, numero de tokens ni procesos de RLHF/DPO porque no hay modelo propio.
+La model card indica que los grafos incluyen la edicion exacta de peso e indice que transforma un grafo de primer/ultimo fotograma en un grafo de referencia, los ajustes avanzados de Prompt Relay y sus efectos, y los checkpoints, intensidades de LoRA y tamanos de latente tal como se parsean del JSON. No se aportan datos sobre tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF/DPO), porque no hay modelo entrenado en este repositorio.
 
 ## Capacidades
 
-- Generacion de video condicionada por multiples imagenes de referencia con LTX 2.3 en ComfyUI.
-- Separacion de entradas de referencia: fondo, personaje y objeto de atrezo como imagenes independientes.
-- Indexacion de referencias de 0 a 3 con peso 1.
-- Control temporal de aparicion de cada elemento en el plano mediante Prompt Relay.
-- Conversion de grafos de primer/ultimo fotograma a grafos de referencia multi-imagen.
-- Variante con audio drive para sincronizar la generacion con una pista de audio.
-- Recorte de fotogramas iniciales y finales (start/end frame trimming) para mitigar la repeticion de las imagenes de entrada en los primeros fotogramas.
-- Ajuste de checkpoints, LoRA (intensidades) y tamanos de latente desde los propios JSON.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues mas alla del ingles.
+- Generacion de video condicionada por multiples imagenes de referencia (3 o 4 entradas) mediante LTX 2.3 en ComfyUI.
+- Separacion de elementos en la referencia: fondo, personaje y objeto como entradas independientes indexadas 0-3 con peso 1.
+- Control temporal de la entrada de cada elemento en plano mediante Prompt Relay, con ajustes avanzados documentados.
+- Conversion de grafos de primer/ultimo fotograma en grafos de referencia mediante una edicion concreta de peso e indice.
+- Variante con audio drive (107 nodos) para sincronizar la generacion con locucion o audio de entrada.
+- Recorte de fotogramas de inicio y fin incluido en el grafo para mitigar la repeticion de las imagenes de entrada en los primeros fotogramas.
+- Idioma de la documentacion: ingles.
 
 ## Casos de uso
 
-- Produccion de cortometrajes o clips con personajes recurrentes: se usa la referencia de personaje indexada de forma estable para mantener la identidad a lo largo de planos, apoyandose en el grafo de 3 o 4 imagenes.
-- Composicion de escenas con fondo, personaje y objeto controlados por separado: util cuando el atrezo debe aparecer en un momento concreto, gracias a Prompt Relay.
-- Iteracion rapida de storyboards: el grafo de 3 imagenes (86 nodos) permite probar combinaciones de referencia con menos complejidad que el de 4.
-- Sincronizacion de video con locucion o musica: el grafo de 4 imagenes con audio drive (107 nodos) esta pensado para planos en los que la persona que habla es el sujeto del encuadre.
-- Migracion de pipelines existentes de primer/ultimo fotograma a referencia multi-imagen: el repositorio documenta el ajuste exacto de peso e indice necesario para la conversion.
-- Formacion y divulgacion tecnica: los tres grafos y el tutorial en video sirven como material de aprendizaje de las tecnicas de referencia multi-imagen en ComfyUI.
-- Prototipado en entornos gestionados: los enlaces a RunningHub permiten ejecutar los workflows sin montar infraestructura local.
+- Produccion de videoclips cortos con personaje recurrente: se usa el grafo de 4 imagenes para fijar fondo, personaje y objeto por separado y controlar con Prompt Relay cuando entra cada uno en plano, manteniendo coherencia entre tomas.
+- Storyboarding rapido de anuncios: el grafo de 3 imagenes permite iterar sobre una composicion con dos referencias visuales y un fondo, util para presentar variantes a un cliente antes de producir.
+- Contenido con locucion sincronizada: el grafo de audio drive (107 nodos) sirve para generar un plano cuyo sujeto habla, con la salvedad de que solo es aconsejable cuando la persona que habla es el sujeto del plano.
+- Replicacion de tutoriales: quien siga el episodio en video puede cargar los JSON directamente y reproducir paso a paso la edicion de pesos e indices descrita.
+- Integracion en pipelines de ComfyUI existentes: los grafos se pueden importar y adaptar a checkpoints y LoRA propios, ya que la model card documenta las intensidades y tamanos de latente parseados.
+- Experimentacion con temporizacion de elementos: Prompt Relay permite estudiar como varia la fidelidad de la referencia al añadir entradas, un caso util para investigacion aplicada sobre condicionamiento multi-imagen.
+- Publicacion en plataformas gestionadas: los mismos flujos estan disponibles en RunningHub (3 variantes) y en Civitai para quien prefiera ejecutar sin montar infraestructura local.
 
 ## Benchmarks y rendimiento
 
@@ -55,32 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del checkpoint de LTX 2.3 que carguen los grafos, no especificado en la informacion proporcionada).
+- VRAM estimada: no disponible. Depende del checkpoint de LTX 2.3, las LoRA y los tamanos de latente empleados, que la model card menciona pero no cuantifica en la informacion proporcionada.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (formato nativo de los grafos); ejecucion gestionada mediante RunningHub segun los enlaces del autor.
-- Latencia y throughput estimados: no disponibles.
+- Opciones de despliegue: ComfyUI como entorno principal; los flujos tambien se ofrecen alojados en RunningHub y en Civitai.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros repositorios de workflows multi-referencia para LTX 2.3 ni datos de rendimiento que permitan una comparacion cuantitativa.
+No disponible. La informacion proporcionada no incluye otros repositorios de workflows de referencia multi-imagen para LTX 2.3 con los que establecer una comparacion con datos.
 
 ## Limitaciones y advertencias
 
-- La similitud con las referencias decae a medida que se anaden imagenes: el autor afirma que no colapsa, pero es mediblemente mas laxa que el condicionamiento con una sola imagen.
-- Los primeros fotogramas suelen repetir las imagenes de entrada; por eso los grafos incluyen recorte de fotogramas iniciales y finales.
-- El audio drive con multiples referencias solo es aconsejable cuando la persona que habla es el sujeto del plano.
-- El repositorio no contiene pesos de modelo: es un recetario de grafos JSON, por lo que su utilidad depende de disponer de LTX 2.3 y ComfyUI.
-- Licencia "other": no se especifican los terminos exactos, por lo que el uso comercial debe verificarse antes de emplearlo en produccion.
-- Idioma documentado: solo ingles.
-- Sin descargas ni likes en el momento de la consulta y con un tamano de repositorio de 0.0 GB, lo que limita la validacion por parte de la comunidad.
-- No hay informacion sobre sesgos, alucinacion o comportamiento en dominios especificos del modelo subyacente en la informacion disponible.
+- La similitud con las referencias disminuye a medida que se añaden imagenes: el autor afirma que no colapsa, pero es mediblemente mas laxa que el condicionamiento con una sola imagen.
+- Los primeros fotogramas suelen repetir las imagenes de entrada; por eso el grafo incluye recorte de inicio y fin.
+- El modo de referencia multiple con audio solo es aconsejable cuando la persona que habla es el sujeto del plano.
+- La licencia es "other": no se detallan los terminos, por lo que el uso comercial requiere revisar las condiciones del autor y de LTX 2.3 por separado.
+- El repositorio no contiene pesos: no es posible ejecutarlo de forma autonoma sin disponer de LTX 2.3, los checkpoints y las LoRA referenciados en los JSON.
+- La documentacion esta solo en ingles.
+- La model card incluye enlaces de afiliado y de invitacion (88API, RunningHub) que pueden generar un beneficio de referido al autor; conviene tenerlo en cuenta al evaluar las recomendaciones de plataformas.
+- No se aportan datos de sesgos, alucinacion ni evaluaciones de calidad objetivas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-236-comfyui-workflows
-- Workflow 4-image reference (RunningHub): https://www.runninghub.ai/post/2052698989765644290/?inviteCode=rh-v1111
-- Workflow 3-image reference (RunningHub): https://www.runninghub.ai/post/2052698977556021250/?inviteCode=rh-v1111
-- Workflow 4-image reference with audio drive (RunningHub): https://www.runninghub.ai/post/2052700211776110593/?inviteCode=rh-v1111
-- Tutorial en video (YouTube): https://www.youtube.com/watch?v=4Obats2LZMY
-- Version original en chino (Bilibili): https://www.bilibili.com/video/BV1DERQBeEm1
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-236-comfyui-workflows
+- Video tutorial en YouTube: https://www.youtube.com/watch?v=4Obats2LZMY
+- Video original en Bilibili: https://www.bilibili.com/video/BV1DERQBeEm1
+- Workflow 4-image reference en RunningHub: https://www.runninghub.ai/post/2072999003639554048?inviteCode=rh-v1111
+- Workflow 3-image reference en RunningHub: https://www.runninghub.ai/post/2072999002293182464?inviteCode=rh-v1111
+- Workflow 4-image reference con audio drive en RunningHub: https://www.runninghub.ai/post/2072998994915401728?inviteCode=rh-v1111
+- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-236-comfyui-workflows
+- Workflow en Civitai: https://civitai.com/models/2615415
+- Recursos del creador en Quark: https://pan.quark.cn/s/20c6f6f8d87b

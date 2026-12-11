@@ -2,107 +2,98 @@
 
 ## Resumen
 
-KrynexAI-vNS-Overfitting-Mobile-TFLite es un modelo de generación de texto publicado por KrynexLabs que consiste en un transformer decoder-only de estilo GPT implementado íntegramente desde cero en NumPy, sin PyTorch ni TensorFlow. Tiene 1.003.680 parámetros repartidos en 4 capas, 4 cabezas de atención, d_model = 144 y d_ff = 576. Su rasgo definitorio no es la capacidad, sino el grado extremo de sobreajuste: se entrenó durante 800 épocas sobre un corpus de 420 caracteres correspondientes a la cadena "hello how are you. " repetida, con un vocabulario de solo 11 tokens únicos.
+KrynexAI-vNS-Overfitting-Mobile-TFLite es un modelo de lenguaje de tipo GPT escrito desde cero en NumPy puro por KrynexLabs y publicado en Hugging Face bajo licencia MIT. Se trata de un ejercicio deliberado de sobreajuste extremo: el modelo ha sido entrenado sobre una única cadena de 420 caracteres (`"hello how are you. "`) hasta alcanzar una pérdida de entrenamiento de 0,03 y una capacidad de memorización del 100%, con una capacidad de generalización declarada del 0%.
 
-El resultado es un modelo que memoriza perfectamente esa única frase y carece de generalización alguna. No responde preguntas ni mantiene conversaciones: reproduce el patrón aprendido. El propio autor lo etiqueta en el repositorio como numpy, overfitting, from-scratch, useless y meme, y lo presenta explícitamente como una pieza didáctica y humorística.
+El modelo cuenta con 1.003.680 parámetros distribuidos en 4 capas transformer con 4 cabezas de atención, dimensión de modelo 144 y dimensión feed-forward 576. El vocabulario contiene únicamente 11 tokens únicos y el entrenamiento se prolongó durante 800 épocas con el optimizador Adam a una tasa de aprendizaje de 1e-3. La retropropagación está implementada a mano, sin frameworks de deep learning.
 
-Su relevancia es, por tanto, pedagógica y no técnica: sirve como caso de estudio mínimo y reproducible para ilustrar tokenización, atención causal, retropropagación escrita a mano y la diferencia entre una pérdida de entrenamiento baja y una capacidad real de generalización nula. El repositorio ocupa 0,0 GB y no está pensado para ningún uso en producción.
+La relevancia de este modelo no es funcional sino pedagógica: sirve como referencia canónica de sobreajuste para docencia, demostraciones comparativas entre modelos infraajustados, ajustados y sobreajustados, y como pieza de humor técnico en la comunidad. El autor lo etiqueta explícitamente como "useless" y "meme", y advierte de que no debe usarse en producción. Los tags mencionan TFLite y LiteRT, aunque la model card no documenta artefactos en esos formatos ni detalles de conversión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo GPT, con máscara causal, positional encoding, LayerNorm y GELU, implementado desde cero en NumPy |
-| Parametros totales | 1.003.680 (~1M) |
-| Longitud de contexto | No disponible (el autor no publica el valor de `block`; el script de ejemplo trunca la entrada a los últimos `cfg['block']` tokens) |
-| Tipos de cuantizacion | No disponible (no se publican variantes cuantizadas; solo los pesos originales en `model.npz`) |
-| Idiomas soportados | en, ru (declarados en los metadatos); en la práctica solo reproduce texto en inglés |
+| Arquitectura | Transformer decoder-only tipo GPT (4 capas, 4 cabezas de atencion, d_model=144, d_ff=576), positional encoding, LayerNorm, GELU, mascara causal |
+| Parametros totales | 1.003.680 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la configuracion incluye un parametro `block`, pero su valor no se publica) |
+| Tipos de cuantizacion | No disponible (pesos en NPZ, sin variantes cuantizadas documentadas) |
+| Idiomas soportados | Ingles y ruso (segun metadatos); en la practica solo reproduce la cadena de entrenamiento en ingles |
 | Licencia | MIT |
-| Formato de pesos | NumPy `.npz` (`model.npz`, que contiene pesos, vocabulario `_stoi`/`_itos` y configuración `_cfg`) |
-| Capas | 4 |
-| Cabezas de atencion | 4 |
-| Dimension del modelo (d_model) | 144 |
-| Dimension de la capa feed-forward (d_ff) | 576 |
-| Tamano del vocabulario | 11 tokens únicos |
-| Tokens de entrenamiento | 420 caracteres |
-| Epocas | 800 |
-| Optimizador | Adam, learning rate = 1e-3 |
-| Libreria declarada | numpy |
+| Formato de pesos | NPZ (NumPy, `model.npz` con pesos, vocabulario y configuracion) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only convencional de 4 capas y 4 cabezas de atención, con d_model = 144 y d_ff = 576, que suma 1.003.680 parámetros. Incluye codificación posicional, LayerNorm, activación GELU y máscara causal. Lo singular es que toda la implementación, incluida la retropropagación, está escrita a mano en NumPy puro: no hay dependencia de frameworks de deep learning. El vocabulario se reduce a 11 tokens únicos, derivados del conjunto de caracteres presentes en la cadena objetivo.
+La arquitectura es un transformer decoder-only clasico con 4 capas, 4 cabezas de atencion, dimensión de modelo 144, dimensión feed-forward 576, codificación posicional, LayerNorm, activación GELU y máscara causal. La implementación es completamente artesanal en NumPy: tanto el forward pass como la retropropagación están escritos a mano, sin PyTorch ni TensorFlow. El optimizador es Adam con tasa de aprendizaje 1e-3.
 
-En cuanto al entrenamiento, no hay un dataset real: el corpus es la cadena "hello how are you. " con una longitud total de 420 caracteres, repetida durante 800 épocas con el optimizador Adam y un learning rate de 1e-3. La relación entre parámetros y datos es de aproximadamente 2.400 parámetros por carácter, lo que explica el sobreajuste absoluto reportado. No se aplicó RLHF, DPO ni ningún tipo de ajuste por preferencias, y no existe división de validación (el autor lo indica de forma explícita: "val loss: does not exist, we don't split data"). No se documentan innovaciones técnicas como decodificación especulativa, atención lineal ni mezcla de expertos.
+El conjunto de entrenamiento consiste en 420 caracteres de la cadena `"hello how are you. "` repetida, con un vocabulario resultante de 11 tokens únicos. Se realizaron 800 épocas sin partición de validación (el autor indica explícitamente que no divide los datos). El resultado es un sobreajuste absoluto: pérdida de entrenamiento de 0,03, memorización del 100% y generalización del 0%. No se documenta ningún tipo de RLHF, DPO ni ajuste por instrucciones. La relación parámetros/datos es de aproximadamente 2.400 parámetros por carácter de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto limitada a la reproducción de la secuencia memorizada "hello how are you. " de forma indefinida.
-- Memorización perfecta del corpus de entrenamiento (100 % declarado por el autor).
-- Generalización nula: no produce respuestas coherentes ante entradas distintas del patrón aprendido (0 % declarado).
-- No soporta tool calling ni function calling.
-- No soporta uso como agente ni razonamiento multi-paso.
-- Multilingüismo nominal: los metadatos declaran en y ru, pero el modelo no ha sido entrenado con datos en ruso ni puede generar texto en ese idioma.
-- No dispone de modo de razonamiento (thinking mode), visión, audio ni ninguna capacidad multimodal.
-- Funciona como referencia ejecutable de un forward pass de transformer escrito a mano, útil para inspeccionar la mecánica interna de atención y retropropagación.
+- Generación de texto limitada a la reproducción de la secuencia `"hello how are you. "` en bucle, con muestreo estocástico sobre la distribución de probabilidad del siguiente token.
+- Memorización perfecta de la cadena de entrenamiento (100% declarado).
+- Ninguna capacidad de razonamiento, matemáticas, código o visión.
+- Sin soporte de tool calling ni function calling.
+- Sin soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües nulas en la práctica: los metadatos declaran inglés y ruso, pero el vocabulario de 11 tokens no cubre ninguno de los dos idiomas de forma útil.
+- Sin modo de razonamiento (thinking mode), sin visión, sin audio.
+- Capacidad pedagógica: ilustra de forma extrema el fenómeno del sobreajuste.
 
 ## Casos de uso
 
-- Docencia sobre sobreajuste: el modelo permite mostrar en clase, con un ejemplo reproducible y de segundos de ejecución, la diferencia entre una pérdida de entrenamiento de 0,03 y una generalización del 0 %. Se puede entrenar de nuevo y comparar curvas.
-- Material de laboratorio para comparar regímenes de ajuste: repitiendo el entrenamiento con menos épocas o con regularización se obtiene un contraste directo entre infraajuste, ajuste razonable y sobreajuste extremo.
-- Pruebas unitarias de pipelines de inferencia: al ser un modelo diminuto con dependencias mínimas (solo NumPy), sirve para validar el código de carga de pesos, tokenización y generación de un pipeline propio antes de escalar a modelos reales.
-- Verificación de implementaciones de atención: el forward pass escrito a mano permite comprobar numéricamente una implementación propia de atención causal, LayerNorm o GELU contra una referencia independiente.
-- Benchmark de infraestructura de serialización: útil para medir tiempos de carga y de ejecución de un `.npz` con vocabulario y configuración embebidos, como caso límite inferior en pruebas de rendimiento.
-- Demostración y contenido divulgativo: por su carácter de meme técnico declarado, funciona bien como ejemplo en charlas o artículos sobre expectativas irreales en machine learning y sobre la diferencia entre "modelo que funciona" y "modelo que ha memorizado".
-- Prueba de integración de un tokenizador carácter a carácter: con 11 tokens únicos, permite validar de forma aislada la lógica de codificación y decodificación sin la complejidad de un vocabulario BPE.
+- Docencia sobre sobreajuste: usar el modelo como ejemplo práctico en asignaturas de machine learning para mostrar la diferencia entre pérdida de entrenamiento y capacidad de generalización, comparando la curva de pérdida con la de un modelo con partición de validación.
+- Demostración de infraajuste vs. ajuste vs. sobreajuste: integrar el modelo en un cuaderno comparativo junto a modelos pequeños correctamente regularizados para ilustrar el efecto de la relación parámetros/datos.
+- Prueba de pipelines de inferencia en NumPy puro: sirve para validar herramientas de carga de NPZ, tokenización mínima y generación autoregresiva sin dependencias de frameworks pesados.
+- Material de divulgación y humor técnico: charlas, blogs y publicaciones que expliquen de forma amena por qué la pérdida de entrenamiento no es una métrica suficiente.
+- Test de conversión a formatos móviles: los tags mencionan TFLite y LiteRT, por lo que puede emplearse como caso de prueba trivial para validar cadenas de conversión de pesos NumPy a formatos móviles, aunque el repositorio no documenta dichos artefactos.
+- Ejercicio de implementación desde cero: referencia para quienes quieran estudiar una implementación completa de transformer con retropropagación manual en NumPy, incluyendo atención causal, LayerNorm y Adam.
+- Prueba de robustez de evaluadores automáticos: verificar que los harness de evaluación detectan correctamente modelos degenerados y no otorgan puntuaciones infladas por coincidencia en cadenas cortas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card. Ninguno está verificado de forma independiente.
+Datos declarados por el autor en el model-index (no verificados):
 
-| Metrica | Dataset | Valor | Verificado |
-|---|---|---|---|
-| Train loss | `hello how are you. (x20)` (custom) | 0,03 | No |
-| Memorization (accuracy) | `hello how are you. (x20)` (custom) | 100 | No |
-| Generalization (accuracy) | `hello how are you. (x20)` (custom) | 0 | No |
+| Metrica | Valor | Conjunto |
+|---|---|---|
+| Train Loss | 0,03 | `hello how are you. (x20)` (custom) |
+| Memorization | 100% | `hello how are you. (x20)` (custom) |
+| Generalization | 0% | `hello how are you. (x20)` (custom) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. No existen datos de validación porque el autor no dividió el corpus.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor no reporta pérdida de validación porque no existe partición de validación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 10 MB en coma flotante de 32 bits, dado que el modelo tiene 1.003.680 parámetros. No se publican cifras oficiales.
-- GPU recomendadas: no se requiere GPU. El modelo se ejecuta íntegramente en CPU con NumPy. Cualquier GPU (incluidas RTX 3060, RTX 4090, A100 o H100) puede ejecutarlo, pero no aporta ventaja apreciable por el tamaño.
-- Cabe en cualquier ordenador de consumo: el repositorio completo ocupa 0,0 GB y el archivo de pesos es de unos pocos megabytes. Funciona en portátiles, en máquinas virtuales pequeñas e incluso en dispositivos tipo Raspberry Pi siempre que haya NumPy instalado.
-- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que usa un formato `.npz` propio y código de inferencia a medida. El único método soportado es el script de Python con NumPy incluido en la model card (`pip install numpy` como única dependencia).
-- Latencia y throughput: no disponibles. Se trata de operaciones matriciales de dimensión muy reducida (d_model = 144, 4 capas), por lo que la generación de decenas de tokens en CPU debería completarse en tiempos del orden de milisegundos o menos, pero no hay cifras publicadas ni medidas oficiales.
+- VRAM estimada para inferencia: inferior a 10 MB para los pesos en NPZ (1.003.680 parámetros en float32 ≈ 4 MB), más el overhead del intérprete de Python y NumPy.
+- GPU recomendadas: ninguna en particular; el modelo se ejecuta en CPU sin problema. Cualquier GPU con soporte CUDA y NumPy/CuPy es sobredimensionada.
+- Cabe en cualquier GPU de consumo, e incluso en Raspberry Pi y dispositivos móviles, siempre que se disponga de un runtime compatible con NumPy o se convierta a TFLite/LiteRT (conversión no documentada en el repositorio).
+- Opciones de despliegue: Python con NumPy (único método documentado en la model card); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que el formato NPZ y la implementación artesanal no son compatibles con esos runtimes sin conversión.
+- Latencia y throughput: no disponibles. Dado el tamaño y la implementación en NumPy puro, la generación será rápida en términos absolutos pero limitada por el intérprete de Python; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-La model card del autor incluye una comparativa con modelos de gran escala, que se reproduce a continuación. Se trata de cifras declaradas por el autor, no verificadas, y de categorías no equivalentes: no existe comparación real posible entre un transformer de 1M de parámetros entrenado con 420 caracteres y modelos de miles de millones de parámetros.
+No existen modelos directamente comparables en el ecosistema open source con propósito funcional, dado que este modelo es un artefacto pedagógico. La comparativa que ofrece el propio autor es la siguiente:
 
-| Modelo | Parametros | Datos de entrenamiento | Conversacion |
-|---|---|---|---|
-| GPT-4 | ~1,8T (cifra del autor, no verificada) | ~13T tokens | Si |
-| LLaMA 3 | 70B | ~15T tokens | Si |
-| KrynexAI | 1M | 420 caracteres | No (pero con seguridad) |
+| Modelo | Parametros | Datos de entrenamiento | Capacidad conversacional | Licencia |
+|---|---|---|---|---|
+| GPT-4 | ~1,8T (no confirmado) | ~13T tokens (no confirmado) | Si | Propietaria |
+| LLaMA 3 | 70B | ~15T tokens (no confirmado) | Si | Licencia comunitaria Meta |
+| KrynexAI | 1M | 420 caracteres | No (pero con confianza) | MIT |
 
-No se dispone de datos verificados de otros modelos educativos o de juguete de la misma categoría en la información proporcionada, por lo que la comparativa con alternativas equivalentes se marca como no disponible.
+Como alternativas reales de modelos pequeños para docencia o experimentación en CPU, podrían considerarse modelos tipo GPT-2 small (124M parámetros, licencia MIT) o TinyLlama (1,1B parámetros, licencia Apache 2.0), ambos con capacidad de generalización real y ecosistema de despliegue amplio; no obstante, no se dispone de datos de benchmark comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor indica de forma explícita: no usar en producción.
-- Sobreajuste extremo: la pérdida de entrenamiento es de 0,03 y la generalización del 0 %, por lo que cualquier entrada fuera del patrón memorizado produce salidas sin sentido.
-- No es un chatbot: no responde preguntas ni mantiene diálogo, solo repite la secuencia aprendida.
-- Riesgo de alucinación: no aplica en el sentido habitual, ya que el modelo no genera contenido factual; su salida es una secuencia fija memorizada independientemente de la entrada.
-- Sesgos conocidos: no hay estudios de sesgo disponibles. Al no existir corpus real de entrenamiento, no se pueden evaluar sesgos de género, raza o ideología.
-- Limitaciones de idioma: aunque los metadatos declaran en y ru, el modelo solo ha visto texto en inglés y su vocabulario se limita a 11 tokens. No tiene capacidad multilingüe real.
-- Limitaciones de contexto: la longitud de bloque no está publicada, lo que impide planificar cualquier uso con entradas de longitud conocida.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, modificación y redistribución sin restricciones. No obstante, la utilidad práctica del modelo es nula, por lo que la licencia permisiva no se traduce en aplicabilidad.
-- Discrepancia en la nomenclatura: el identificador del repositorio incluye "vNS-Overfitting-Mobile-TFLite", pero la librería declarada es NumPy y los pesos se distribuyen en `.npz`, no en formato TFLite. No hay evidencia en la información disponible de que exista una variante TensorFlow Lite.
-- Ausencia de validación: no hay conjunto de validación, ni pruebas externas, ni resultados de benchmarks estándar, ni verificación independiente de las métricas declaradas.
-- Mantenimiento incierto: el modelo se creó y actualizó el mismo día (18 de septiembre de 2026) y acumula 0 descargas y 1 like, lo que sugiere un proyecto sin desarrollo posterior.
+- Sobreajuste absoluto: generalización del 0% declarada por el autor; el modelo no responde a preguntas ni mantiene conversaciones.
+- Alucinación estructural: cualquier prompt distinto de la cadena de entrenamiento produce salidas degeneradas o repeticiones sin sentido.
+- Vocabulario de 11 tokens: no cubre vocabulario inglés ni ruso funcional, pese a los metadatos de idioma.
+- Sin partición de validación ni pérdida de validación: no es posible evaluar su comportamiento fuera de la distribución de entrenamiento.
+- Sesgos: no evaluados ni documentados; el corpus es una única frase neutra, por lo que no se pueden caracterizar sesgos sociales.
+- Licencia MIT: permite uso comercial, modificación y redistribución, pero el autor advierte explícitamente de que no debe usarse en producción.
+- Caveat de producción: no apto para ningún caso de uso real; su valor es exclusivamente educativo y de entretenimiento.
+- Los tags mencionan TFLite, LiteRT y "mobile", pero el repositorio solo contiene `model.npz` y el README; no se documentan artefactos móviles ni procesos de conversión.
+- No hay soporte de tool calling, agentes ni razonamiento multi-paso; cualquier integración que los requiera fallará.
+- El tamaño del repositorio es de 0,0 GB y las descargas registradas son 0 en el momento de la consulta, lo que indica una adopción prácticamente nula.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KrynexLabs/KrynexAI-vNS-Overfitting-Mobile-TFLite
-- No se han encontrado enlaces relevantes en la búsqueda web: los resultados devueltos no guardan ninguna relación con el modelo, su autor ni su temática.
+- Hugging Face: https://huggingface.co/KrynexLabs/KrynexAI-vNS-Overfitting-Mobile-TFLite
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios de código o demos.

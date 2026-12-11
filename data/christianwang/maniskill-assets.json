@@ -33,16 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ManiSkill",
-      "url": "https://www.maniskill.ai/",
-      "snippet": "Scale Up Robot Learning ManiSkill: State-of-the-art open source platform for robot simulation, infinite robot data generation, and generalizable robot AI."
-    },
-    {
-      "title": "ManiSkill — ManiSkill 3.0.1 documentation",
-      "url": "https://maniskill.readthedocs.io/",
-      "snippet": "ManiSkill # Sample of environments/robots rendered with ray-tracing. Scene datasets sourced from AI2THOR and ReplicaCAD ManiSkill is an open-source framework for robot simulation and training powered by SAPIEN, with a strong focus on manipulation skills. Among its features include: GPU parallelized visual data collection system. On the high end you can collect RGBD + Segmentation data at ..."
-    }
-  ]
+  "sources": []
 }

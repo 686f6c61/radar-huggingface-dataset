@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MeganEFlynn/HSpec-Qwen27B · Hugging Face",
-      "url": "https://huggingface.co/MeganEFlynn/HSpec-Qwen27B",
-      "snippet": "MeganEFlynn / HSpec-Qwen27B Like 0 Safetensors speculators speculative-decoding hspec mamba-attn-hybrid eagle3 custom_code License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket HSpec-Qwen27B (RoPE-fixed, 50k perfectblend) Training Results (spec decode depth 5) Serving"
-    },
-    {
-      "title": "MeganEFlynn - GitHub",
-      "url": "https://github.com/MeganEFlynn",
-      "snippet": "Forked from vllm-project/vllm A high-throughput and memory-efficient inference and serving engine for LLMs Python"
-    }
-  ]
+  "sources": []
 }

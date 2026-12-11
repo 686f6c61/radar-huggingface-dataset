@@ -2,85 +2,94 @@
 
 ## Resumen
 
-COMFYUI4NOOBS/workflows no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) en formato JSON para ComfyUI, publicados por el usuario COMFYUI4NOOBS. El repositorio se etiqueta con la libreria `minimax-h3` y su unico contenido documentado es el grafo `CREATE-REFMOD-WF.json`, que construye un RefMod de MiniMax H3 a partir de una imagen de referencia.
+COMFYUI4NOOBS/workflows no es un modelo de IA en sentido estricto, sino un repositorio de grafos de trabajo (workflows) en formato JSON para ComfyUI, publicados por el creador de contenido COMFYUI 4 NOOBS. Cada archivo JSON describe una cadena de nodos que orquesta modelos de terceros para tareas concretas de generación de imagen y vídeo, de modo que el usuario no tiene que construir el grafo a mano.
 
-El proposito del repositorio es practico: el usuario descarga el JSON, lo arrastra sobre una instalacion de ComfyUI con soporte para MiniMax H3 y sigue el tutorial en video enlazado. El grafo genera un RefMod de identidad, es decir, un modulo de referencia que condiciona la generacion posterior sobre los rasgos de identidad de una imagen de entrada, con el preset `identity_encode` y el modo `Full Reference`.
+El repositorio contiene dos workflows documentados: uno que construye un RefMod de MiniMax H3 a partir de una imagen de referencia (con soporte para referencias de vídeo y audio) y otro de edición por referencia de imagen con Flux.2 Klein 9B, etiquetado como "KLEIN BETTER SKIN". Ambos dependen de nodos personalizados externos y de pesos concretos que el usuario debe descargar por su cuenta.
 
-La relevancia es limitada y acotada al ecosistema ComfyUI: no aporta pesos, arquitectura ni datos de entrenamiento, y en el momento de la consulta acumula 0 descargas y 0 likes. Cualquier evaluacion tecnica del modelo subyacente (MiniMax H3) queda fuera del alcance de esta ficha, ya que la informacion proporcionada no incluye detalles sobre el mismo.
+Su relevancia es práctica: sirve como plantilla reproducible para pipelines de generación condicionada por referencia en ComfyUI, un ecosistema donde la configuración manual de nodos es propensa a errores. No aporta pesos, arquitectura ni entrenamiento propios; toda la capacidad generativa procede de los modelos subyacentes (MiniMax H3, Flux.2 Klein 9B, Qwen 3 8B como codificador de texto).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene grafos de ComfyUI, no un modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica |
+| Arquitectura | no disponible (repositorio de workflows JSON para ComfyUI; no es un modelo) |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se referencian VAEs en fp16 y fp32 como dependencias externas) |
+| Tipos de cuantizacion | no disponible (los workflows referencian pesos mxfp8mixed y fp8mixed de terceros) |
 | Idiomas soportados | no disponible |
-| Licencia | other (etiqueta `license:other`; no se detalla el texto de la licencia) |
-| Formato de pesos | no aplica (los artefactos son archivos JSON de workflow, no safetensors ni GGUF) |
+| Licencia | other |
+| Formato de pesos | no aplica (los artefactos son archivos .json); los pesos referenciados son .safetensors |
 
 ## Arquitectura y entrenamiento
 
-No disponible. El repositorio no describe ninguna arquitectura de red neuronal ni proceso de entrenamiento. Los elementos tecnicos que si aparecen son componentes de inferencia en ComfyUI: un VAE de video (`minimax_h3_video_vae_fp16.safetensors`), un VAE de audio opcional (`minimax_h3_audio_vae_fp32.safetensors`) y dos extensiones de nodos, `ComfyUI-MiniMaxH3Mod` (aporta el nodo `MiniMaxH3RefModMasterExtract`) y `rgthree-comfy` (aporta group bypasser y etiquetas).
+No hay arquitectura ni entrenamiento propios: el repositorio es una colección de grafos de nodos de ComfyUI serializados en JSON. El workflow de MiniMax H3 RefMod se configura como una referencia de identidad (`Full Reference`, preset `identity_encode`) y produce un bundle como salida; incluye cuatro entradas de imagen y un cargador de audio, de los cuales solo la imagen 1 y el VAE de vídeo están activos por defecto, mientras que las imágenes 2 a 4 y el cargador de audio permanecen en modo bypass.
 
-La unica innovacion a nivel de flujo es la organizacion del grafo: la imagen 1 esta activa y alimenta `refs_image.ref_image_0`; las imagenes 2, 3 y 4, asi como el cargador de audio, quedan presentes pero en modo bypass, de forma que el usuario puede activarlos segun necesite otra referencia visual, una referencia de video o una voz. El cargador del VAE de video esta activo y el del VAE de audio permanece en bypass junto con la entrada de audio. No se documenta ninguna tecnica de decodificacion, atencion o entrenamiento.
+El workflow de Flux.2 Klein 9B reference edit combina los pesos `Flux2-Klein-9B-True-v2-mxfp8mixed.safetensors`, el codificador de texto `qwen_3_8b_fp8mixed.safetensors` y `flux2-vae.safetensors`, apoyándose en los paquetes de nodos ComfyUI-KJNodes, devil-nodes, ComfyUI-EulerDiscreteScheduler y ComfyUI-Easy-Use. El workflow de MiniMax requiere ComfyUI-MiniMaxH3Mod (nodo `MiniMaxH3RefModMasterExtract`) y rgthree-comfy, además de `minimax_h3_video_vae_fp16.safetensors` y, opcionalmente, `minimax_h3_audio_vae_fp32.safetensors`.
 
 ## Capacidades
 
-- Construccion de un RefMod de MiniMax H3 a partir de una imagen de referencia en ComfyUI.
-- Configuracion por defecto como RefMod de identidad (`Full Reference`, preset `identity_encode`).
-- Escritura del resultado como bundle exportable.
-- Soporte de multiples imagenes de referencia en el mismo grafo (cuatro ranuras, tres de ellas en bypass por defecto).
-- Soporte de referencia de video y de entrada de audio (rutas presentes pero desactivadas por defecto).
-- Integracion con `rgthree-comfy` para bypass de grupos y etiquetado del grafo.
-
-No se documentan capacidades propias de un modelo de lenguaje: no hay generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes, capacidades multilingues ni modo de pensamiento.
+- Generación y edición de imagen condicionada por imagen de referencia mediante Flux.2 Klein 9B.
+- Construcción de RefMod de identidad para MiniMax H3 a partir de una imagen de referencia, con salida empaquetada como bundle.
+- Soporte de referencias múltiples: hasta cuatro imágenes de referencia en el grafo de MiniMax H3, activables individualmente.
+- Soporte de referencia de vídeo y de voz mediante el cargador de audio opcional (VAE de audio fp32).
+- Orquestación de nodos con utilidades de terceros: bypass de grupos y etiquetas (rgthree-comfy), programadores de muestreo (EulerDiscreteScheduler) y helpers de uso general (Easy-Use).
+- No incluye tool calling, razonamiento multi-paso, agentes ni capacidades multilingües propias.
 
 ## Casos de uso
 
-- Creacion de referencias de identidad para video generativo: el flujo permite extraer y empaquetar un RefMod de identidad a partir de una fotografia, que despues se reutiliza para condicionar generaciones posteriores en MiniMax H3.
-- Prototipado rapido en ComfyUI: al ser un JSON autocontenido, se arrastra sobre la interfaz y se obtiene un grafo funcional sin tener que cablear los nodos manualmente.
-- Aprendizaje guiado: el repositorio enlaza un tutorial en video (YouTube Short) que explica el uso del workflow, lo que lo hace util como material de iniciacion para usuarios noveles de ComfyUI.
-- Experimentacion con multiples referencias: las ranuras 2, 3 y 4 permiten alternar entre varias imagenes de referencia activando y desactivando grupos, util para comparar identidades o combinarlas.
-- Incorporacion de audio o video de referencia: al activar el cargador de audio y su VAE, el flujo admite condicionamiento por voz; la ranura de video permite usar un clip como referencia.
-- Base para flujos derivados: al ser un grafo editable, sirve como punto de partida para construir variantes propias (otros presets, otras combinaciones de referencias) dentro del ecosistema MiniMax H3.
+- Replicación de un pipeline de identidad para vídeo generativo: cargar el workflow de MiniMax H3, sustituir la imagen 1 por el retrato de referencia y generar el bundle RefMod que después se consume en la generación de vídeo con MiniMax H3.
+- Edición de retratos con preservación de piel: usar el workflow de Flux.2 Klein 9B con una imagen de referencia y una instrucción de edición para retocar tono y textura de piel manteniendo la identidad del sujeto.
+- Prototipado rápido en ComfyUI: partir de un grafo ya cableado en lugar de construir la cadena de nodos desde cero, reduciendo el tiempo de puesta a punto de un entorno nuevo.
+- Docencia y formación: los JSON sirven como material didáctico acompañado de tutoriales en vídeo, útiles para explicar cómo se estructura un RefMod y cómo se conectan VAE, codificador de texto y muestreador.
+- Referencia multi-imagen: activar las imágenes 2 a 4 del grafo de MiniMax H3 para experimentar con varias vistas de un mismo sujeto y comparar la fidelidad del RefMod resultante.
+- Referencia audiovisual: habilitar el cargador de audio junto con el VAE de audio fp32 para incorporar una voz de referencia en el flujo de generación.
+- Base para automatización por lotes: al ser JSON versionables, los grafos pueden parametrizarse y lanzarse desde scripts que invoquen ComfyUI de forma desatendida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de ningun tipo (ni de calidad, ni de latencia, ni de throughput), y las 0 descargas y 0 likes impiden cualquier inferencia sobre adopcion o rendimiento en produccion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Depende por completo de los modelos MiniMax H3 y de los VAEs que se carguen, cuyos requisitos no se especifican en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explícita; depende enteramente de los modelos subyacentes (Flux.2 Klein 9B, MiniMax H3 y el codificador Qwen 3 8B), no del repositorio de workflows.
+- Los pesos referenciados en formato mxfp8mixed y fp8mixed sugieren despliegues con precisión reducida para contener el consumo de memoria, aunque no se especifican cifras.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI con soporte para MiniMax H3, mas la extension `ComfyUI-MiniMaxH3Mod` y `rgthree-comfy`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de flujo.
-- Ficheros auxiliares requeridos: `minimax_h3_video_vae_fp16.safetensors` (siempre) y `minimax_h3_audio_vae_fp32.safetensors` (solo si se activa la ruta de audio).
-- Latencia y throughput estimados: no disponible.
+- Viabilidad en GPU de consumo: no disponible; el tamaño de 9B del modelo de imagen y el codificador de 8B apuntan a necesidades propias de GPU de gama alta, sin datos confirmados.
+- Opciones de despliegue: ComfyUI con soporte de MiniMax H3, más los nodos ComfyUI-MiniMaxH3Mod, rgthree-comfy, ComfyUI-KJNodes, devil-nodes, ComfyUI-EulerDiscreteScheduler y ComfyUI-Easy-Use.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado repositorios comparables de workflows para ComfyUI ni datos sobre otros modelos de la misma categoria, por lo que no es posible establecer una comparacion fundamentada. Cualquier tabla comparativa exigiria datos de parametros, contexto, rendimiento y licencia que la informacion disponible no contiene.
+| Aspecto | COMFYUI4NOOBS/workflows | Workflows oficiales de ComfyUI | Repositorios de nodos personalizados |
+|---|---|---|---|
+| Naturaleza | Grafos JSON de ejemplo | Grafos JSON de ejemplo | Código de nodos |
+| Modelos incluidos | Ninguno | Ninguno | Ninguno |
+| Dependencias externas | Sí, varias | Mínimas | Variables |
+| Documentación | Tutoriales en vídeo | Documentación oficial | README del proyecto |
+| Licencia | other | Según el repositorio | Según el proyecto |
+| Descargas registradas | 0 | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene ningun modelo: contiene grafos JSON de ComfyUI. No debe evaluarse como un modelo de IA ni citarse como tal.
-- Sin datos de rendimiento, calidad ni latencia: no hay benchmarks publicados ni evidencias de validacion.
-- Adopcion nula en el momento de la consulta: 0 descargas y 0 likes, lo que implica ausencia de validacion por parte de la comunidad.
-- Dependencias externas criticas: el flujo solo funciona con una instalacion de ComfyUI con soporte MiniMax H3, la extension `ComfyUI-MiniMaxH3Mod` y `rgthree-comfy`. La falta de cualquiera de ellas rompe el grafo.
-- Dependencia de ficheros VAE concretos: se exige `minimax_h3_video_vae_fp16.safetensors` y, para audio, `minimax_h3_audio_vae_fp32.safetensors`; no se indica de donde obtenerlos ni su licencia.
-- Licencia ambigua: la etiqueta es `license:other` sin texto de licencia publicado, por lo que el uso comercial queda sin definir y requiere consulta directa al autor.
-- Riesgo de que el flujo quede obsoleto: al depender de nodos de terceros y de un formato de grafo de ComfyUI, los cambios en esas dependencias pueden invalidar el JSON.
-- Idiomas soportados: no disponibles; el material asociado (tutorial) esta en un formato de video corto y no se especifica su idioma.
-- Sin informacion sobre sesgos ni alucinacion: al no tratarse de un modelo generativo propio, no aplica un analisis de sesgos, pero tampoco puede descartarse que los modelos subyacentes de MiniMax H3 los presenten.
+- No es un modelo: no genera nada por sí mismo; sin los pesos y nodos externos los JSON son inoperativos.
+- La licencia "other" no concreta condiciones de uso comercial; debe revisarse antes de emplearlo en producción.
+- Los workflows dependen de pesos con nombres y versiones exactos (`Flux2-Klein-9B-True-v2-mxfp8mixed.safetensors`, `qwen_3_8b_fp8mixed.safetensors`, `minimax_h3_video_vae_fp16.safetensors`); un cambio de versión puede romper el grafo.
+- Dependencia de repositorios de terceros (ComfyUI-MiniMaxH3Mod, rgthree-comfy, KJNodes, devil-nodes, EulerDiscreteScheduler, Easy-Use) que pueden quedar sin mantenimiento.
+- El repositorio registra 0 descargas y 2 likes en el momento de la consulta, por lo que no hay validación comunitaria amplia del funcionamiento de los grafos.
+- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas propias, al no existir modelo subyacente en el repositorio.
+- Las fechas de creación y actualización indicadas (2026) deben tomarse como metadatos del repositorio y no como garantía de soporte continuado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/COMFYUI4NOOBS/workflows
-- Workflow `CREATE-REFMOD-WF.json`: https://huggingface.co/COMFYUI4NOOBS/workflows/blob/main/CREATE-REFMOD-WF.json
-- Tutorial en video (YouTube Short): https://www.youtube.com/shorts/iL-8mupLCd0
-- Extension ComfyUI-MiniMaxH3Mod: https://github.com/Luisacaotica/ComfyUI-MiniMaxH3Mod
-- Extension rgthree-comfy: https://github.com/rgthree/rgthree-comfy
-- Comunidad COMFYUI 4 NOOBS en Skool: https://www.skool.com/ai-creators-8862/about
+- Workflow MiniMax H3 RefMod: https://huggingface.co/COMFYUI4NOOBS/workflows/blob/main/CREATE-REFMOD-WF.json
+- Workflow Flux.2 Klein 9B reference edit: https://huggingface.co/COMFYUI4NOOBS/workflows/blob/main/flux2-klein-9b-reference-edit.json
+- Tutorial en vídeo del RefMod: https://www.youtube.com/shorts/iL-8mupLCd0
+- Comunidad del autor: https://www.skool.com/ai-creators-8862/about
+- Nodo ComfyUI-MiniMaxH3Mod: https://github.com/Luisacaotica/ComfyUI-MiniMaxH3Mod
+- rgthree-comfy: https://github.com/rgthree/rgthree-comfy
+- ComfyUI-KJNodes: https://github.com/kijai/ComfyUI-KJNodes
+- devil-nodes: https://github.com/ComfyUIdev/devil-nodes
+- ComfyUI-EulerDiscreteScheduler: https://github.com/erosDiffusion/ComfyUI-EulerDiscreteScheduler
+- ComfyUI-Easy-Use: https://github.com/yolain/ComfyUI-Easy-Use

@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "Tonic/halo-ws-f-sft-luciole1b",
+  "slug": "tonic-halo-ws-f-sft-luciole1b",
+  "author": "Tonic",
+  "url": "https://huggingface.co/Tonic/halo-ws-f-sft-luciole1b",
+  "created_at": "2026-12-11T07:07:31.000Z",
+  "updated_at": "2026-12-11T07:07:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "halo-competition",
+    "whitecircle-halo-competition",
+    "weight-space",
+    "base_model:OpenLLM-France/Luciole-1B-Instruct-1.1",
+    "base_model:adapter:OpenLLM-France/Luciole-1B-Instruct-1.1",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1038491130,
+  "storage_human": "1.0 GB",
+  "context_length": null,
+  "base_model": "OpenLLM-France/Luciole-1B-Instruct-1.1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Tonic App - France",
+      "url": "https://tonicapp.fr/",
+      "snippet": "Tonic est la plateforme médicale la plus sûre de toute l'Europe. Elle dispose d’un software marqué CE (Classe IIa), qui inclut des …Read more"
+    },
+    {
+      "title": "Tonic water - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tonic_water",
+      "snippet": "Tonic water is a carbonated soft drink in which quinine is dissolved. Originally used as a prophylactic against malaria, modern tonic …Read more"
+    },
+    {
+      "title": "Tonic Web",
+      "url": "https://web.tonicapp.com/fr",
+      "snippet": "Tonic Web is the desktop version of Tonic App, offering clinical tools, news, games, and a virtual assistant for healthcare professionals."
+    },
+    {
+      "title": "Recette cocktail Gin Tonic - Destination Cocktails",
+      "url": "https://www.destinationcocktails.fr/recette/gin-tonic/",
+      "snippet": "Le tonic est une boisson gazeuse légèrement amère, rendue célèbre par la présence de quinine, extraite de l'écorce de quinquina. Il …Read more"
+    },
+    {
+      "title": "Tonic : origine, bienfaits et idées pour le savourer autrement",
+      "url": "https://www.hysope.co/blog/tonic-origine-bienfaits-et-cocktails/",
+      "snippet": "Jul 29, 2025 · Découvrez les origines du tonic, ses bienfaits naturels et comment le déguster en Gin Tonic ou autrement. Un mixer …Read more"
+    }
+  ]
+}

@@ -2,101 +2,102 @@
 
 ## Resumen
 
-Ketab OCR es un reconocedor óptico de caracteres (OCR) especializado en texto persa (farsi) impreso, desarrollado por el usuario iw4p. Se trata de un modelo pequeño y ligero: 5,6 millones de parámetros, distribuido en formato ONNX, que recibe como entrada la imagen de una única línea de texto y devuelve la cadena Unicode correspondiente. Su diseño prioriza la velocidad y la ejecución en CPU, alcanzando aproximadamente 50 líneas por segundo en la CPU de un portátil Apple M4, lo que lo hace apto para entornos sin GPU.
+Ketab OCR es un sistema de reconocimiento óptico de caracteres (OCR) especializado en texto persa (farsi) impreso, desarrollado por el usuario iw4p y publicado bajo licencia Apache-2.0. A diferencia de los OCR genéricos, está diseñado específicamente para digitalizar libros escaneados: no solo reconoce líneas de texto, sino que detecta la estructura de la página (encabezados, notas al pie, pareados, tablas, imágenes con pies de foto) y produce como salida EPUB, HTML y PDF con capa de texto buscable. El componente central es un lector de 5,6 millones de parámetros que funciona en CPU de portátil a unas 50 líneas por segundo.
 
-El modelo resuelve un problema concreto: la digitalización de libros y documentos impresos en persa, un idioma con escasa cobertura en las herramientas OCR generalistas. Frente a soluciones como Tesseract, EasyOCR o PaddleOCR, el autor reporta tasas de error de carácter notablemente inferiores en conjuntos de prueba públicos de texto persa moderno y de libros antiguos. La versión actual del repositorio incluye dos variantes (`v3` y `v4`) con fortalezas distintas según el tipo de material.
+El modelo se distribuye como un conjunto de archivos ONNX (y conversiones Core ML para Apple) que cubren distintas etapas del pipeline: detección de líneas de texto, análisis de layout, reconocimiento de texto persa, emparejamiento de pareados, reconocimiento de tablas y un lector auxiliar para inglés. La versión 1.4.0 introduce el lector por defecto `v9`, con mejoras sustanciales en texto pequeño (error del 9,0 % frente al 12,4 % de `v8` a 12 píxeles de altura) y en líneas de capturas, formularios y fotos de móvil (2,8 % de error frente al 7,6 % anterior en un conjunto de 1.200 líneas).
 
-El proyecto se publica bajo licencia Apache 2.0, con un tamaño de repositorio de 0,1 GB, e incluye tanto los pesos ONNX para inferencia como pesos en safetensors para reentrenamiento. Está pensado como una pieza de un pipeline OCR mayor: el modelo no realiza segmentación de páginas ni detección de líneas, por lo que debe integrarse con un paso previo de layout y segmentación.
+El proyecto es relevante para digitalización de patrimonio bibliográfico persa y para pipelines de conversión de libros escaneados a formatos reflowables, un caso de uso poco cubierto por los OCR multilingües generalistas. Tanto el código como el paquete de Python (`pip install ketab-ocr`) están disponibles abiertamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (red neuronal para reconocimiento de texto en línea; detalles no publicados) |
-| Parametros totales | 5,6 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de una línea de texto; sin contexto de secuencia documentado) |
-| Tipos de cuantizacion | no disponible (se distribuye directamente en ONNX) |
-| Idiomas soportados | persa (farsi, `fa`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`models/<version>.onnx`) y safetensors (`pytorch/<version>.safetensors`) |
+| Arquitectura | Lector CTC basado en red neuronal (ONNX); pipeline con detector de líneas PaddleOCR PP-OCRv5 mobile, layout RT-DETRv2 (Heron de Docling afinado), SLANet+ para tablas y un transformer pequeño para pareados |
+| Parametros totales | 5,6 M (lector de texto); el resto de componentes del pipeline no especifica recuento en la información disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada por imagen de línea de texto; anchos de entrada de 128 a 1600 px en Core ML) |
+| Tipos de cuantizacion | FP32 (ONNX y Core ML); el autor indica que no distribuye FP16 porque alteraba el texto en 13 de 200 líneas y rompía el modelo de layout |
+| Idiomas soportados | Persa (farsi); lector auxiliar para inglés (`book/english.onnx`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX; Core ML (`.mlpackage`); safetensors para fine-tuning (`pytorch/<version>.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La información publicada no detalla la arquitectura interna del modelo más allá de su naturaleza como reconocedor de líneas de texto y su empaquetado en ONNX. Se sabe que opera sobre una imagen de una sola línea con texto oscuro sobre fondo claro, recorta automáticamente los márgenes en blanco sobrantes (comportamiento desactivable con `crop=False`) y emite texto Unicode. No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste como RLHF o DPO, por lo que estos puntos quedan como no disponibles.
+El lector principal es un modelo ligero de reconocimiento de texto con decodificación CTC: recibe una imagen de una sola línea de texto y emite logprobs por paso temporal (forma `[1, W/4, 182]` en la exportación Core ML, con índice 0 como blank y el resto mapeado al alfabeto `v9_alphabet.json`). El pipeline completo combina varios modelos independientes: un detector de líneas derivado de PaddleOCR PP-OCRv5 mobile exportado a ONNX, un modelo de layout basado en Heron (RT-DETRv2 de Docling) afinado por el autor para regiones de página (texto, encabezado, nota al pie, imagen, tabla), un modelo de tablas SLANet+ tomado del export ONNX de rapid-table de RapidAI sin modificar, y un transformer pequeño que decide qué línea es la otra mitad de un pareado.
 
-Sí se documenta el proceso de ajuste fino: el repositorio incluye el script `train/finetune.py`, que parte de los pesos `pytorch/<version>.safetensors` y genera un modelo `.onnx` cargable por la librería. El autor indica que ningún par imagen-etiqueta de los conjuntos de prueba empleados en los benchmarks se utilizó para entrenamiento, y que se excluyeron 396 líneas de OpenITI cuyo texto aparecía en el corpus de entrenamiento, lo que sugiere un cuidado explícito por evitar contaminación entre train y test.
+El entrenamiento se apoya en páginas reales de libros escaneados (la versión `v5` fue la primera entrenada con páginas reales, y `v9` se evalúa contra IDPL-PFOD y conjuntos propios de 1.200 líneas). La model card no detalla el número de tokens ni la composición exacta del dataset, ni menciona RLHF/DPO, por lo que esos datos no están disponibles. Las innovaciones destacables son la preservación de espacios entre palabras en impresión compacta y de números volados de notas al pie (desde `v7`), la mejora en números, fechas, decimales, porcentajes y ceros dibujados como anillo (desde `1.3.0`), y la salida estructurada a EPUB/HTML/PDF buscable (desde `1.2.0`).
 
 ## Capacidades
 
-- Reconocimiento de texto impreso persa (farsi) a partir de la imagen de una línea, con salida en Unicode.
-- Procesamiento por lotes de varias líneas mediante `read_many`, útil para canalizar páginas segmentadas.
-- Recorte automático de márgenes en blanco para normalizar la entrada.
-- Dos variantes con perfiles diferenciados: `v3` optimizada para impresión moderna y números; `v4` optimizada para fuentes mixtas y libros antiguos.
-- Ejecución en CPU sin GPU, con un rendimiento aproximado de 50 líneas por segundo en un Apple M4.
-- Interfaz de línea de comandos (`ketab-ocr line1.png line2.png --version v3`) además de la API de Python.
-- No soporta escritura manual, ni segmentación de páginas, ni detección de layout, ni tool calling, ni razonamiento multi-paso.
+- Reconocimiento de texto persa impreso línea a línea, con salida Unicode.
+- Lectura de texto pequeño: a 12 px de altura el error es del 9,0 % en `v9`.
+- Procesamiento de capturas de pantalla, formularios, fotos de móvil, texto blanco sobre fondo oscuro e imágenes con varias líneas (cada una leída y unida con salto de línea).
+- Análisis de layout de página: regiones de texto, encabezados, notas al pie, imágenes, tablas y orden de lectura.
+- Detección y reconstrucción de tablas con celdas, filas, columnas y celdas combinadas.
+- Emparejamiento de pareados (poesía persa) mediante un transformer sobre las líneas de la página.
+- Generación de tabla de contenidos y conversión a EPUB, HTML y PDF con texto buscable.
+- Lector auxiliar para líneas inglesas pequeñas o borrosas.
+- No se menciona soporte de tool calling, agentes ni razonamiento multi-paso; el modelo es puramente image-to-text.
 
 ## Casos de uso
 
-- Digitalización de libros impresos en persa: tras segmentar cada página en líneas con una herramienta de layout, el modelo reconoce cada línea y permite reconstruir el texto completo; la variante `v4` está pensada específicamente para libros antiguos con fuentes mixtas.
-- Procesamiento de documentos administrativos y formularios persas: la variante `v3`, con mejor rendimiento en números, resulta adecuada para extraer importes, fechas y códigos de documentos escaneados.
-- Construcción de corpus textuales para investigación lingüística: el bajo coste computacional (CPU, 5,6 M de parámetros) permite procesar grandes volúmenes de escaneos en servidores sin GPU.
-- Digitalización de prensa histórica y archivos: el modelo cubre texto impreso de libros y documentos, aunque no cabeceras decorativas ni caligrafía, por lo que conviene combinarlo con revisión humana en esas zonas.
-- Indexación y búsqueda full-text sobre archivos escaneados: el texto reconocido puede alimentar un motor de búsqueda o un pipeline de recuperación de información en persa.
-- Integración en aplicaciones de accesibilidad o traducción: el texto extraído de una imagen puede enviarse a un sistema de traducción o síntesis de voz, con el modelo actuando como primer eslabón del pipeline.
-- Ajuste fino sobre dominios propios: gracias al script de fine-tuning y a los pesos safetensors, una organización puede adaptar el modelo a su tipografía o colección documental concreta y desplegarlo en ONNX.
+- Digitalización de libros persas escaneados: `ketab-ocr book.pdf -o out/` convierte un PDF escaneado en EPUB, HTML y PDF buscable, preservando encabezados, notas al pie y orden de lectura gracias al modelo de layout.
+- Creación de bibliotecas digitales buscables: el PDF de salida con capa de texto permite indexar y buscar en corpus de libros persas que antes solo existían como imágenes.
+- Extracción de tablas de documentos impresos: el modelo SLANet+ reconstruye la rejilla de celdas, filas y columnas, útil para digitalizar datos tabulares de publicaciones antiguas.
+- Procesamiento de poesía persa: el modelo de pareados identifica la segunda mitad de cada verso, lo que permite estructurar correctamente poemarios escaneados.
+- Lectura de formularios y capturas en aplicaciones: el paquete lee formularios, fotos de móvil y capturas con varias líneas, adecuado para apps de digitalización en escritorio o móvil.
+- OCR en dispositivos Apple: las conversiones Core ML (macOS 13+, iOS 16+) permiten integrar la lectura en apps nativas sin conexión, con FP32 para mantener la fidelidad del texto.
+- Fine-tuning para dominios concretos: los pesos en safetensors (`pytorch/<version>.safetensors`) permiten adaptar el lector a tipografías o colecciones específicas.
 
 ## Benchmarks y rendimiento
 
-Tasa de error de carácter en porcentaje (menor es mejor) sobre conjuntos de prueba públicos. En negrita, el mejor resultado de cada columna.
+| Metrica | v9 | v8 | Contexto |
+|---|---|---|---|
+| Error a 12 px de altura de texto | 9,0 % | 12,4 % | Texto pequeño |
+| Error en conjunto propio de 1.200 líneas (capturas, formularios, fotos) | 2,8 % (paquete 1.4.0) | 7,6 % (paquete 1.3.0) | Líneas diversas |
+| Fidelidad Core ML vs ONNX (lector v9) | 300/300 líneas | — | Mismo texto |
+| Fidelidad Core ML vs ONNX (layout) | 82/82 regiones en 8 páginas | — | Mismas regiones |
+| Fidelidad Core ML vs ONNX (pareados) | 179/179 líneas | — | Mismo emparejamiento |
+| Fidelidad Core ML vs ONNX (lector inglés) | 90/90 líneas | — | Mismo texto |
+| Fidelidad Core ML vs ONNX (tablas) | 10/10 tablas, diferencia de caja 3e-6 | — | Misma estructura |
 
-| Modelo | Arshasb | IDPL-PFOD | OpenITI | OpenITI (sin signos vocálicos) |
-|---|---:|---:|---:|---:|
-| `v3` (este repo) | **0,08** | 4,18 | 6,07 | 3,99 |
-| `v4` (este repo) | 0,14 | **3,95** | 6,71 | 3,71 |
-| ParisaOCR | 0,48 | 5,47 | **4,77** | **2,58** |
-| Microscopy | 0,38 | 5,26 | 6,45 | 4,89 |
-| Tesseract (fas) | 1,36 | 16,22 | 11,24 | 9,77 |
-| EasyOCR | – | – | 12,25 | 10,96 |
-| PaddleOCR v5 | – | – | 13,96 | 13,37 |
-
-Notas sobre los conjuntos: Arshasb contiene 5.382 líneas (excluidas las de solo número de página); IDPL-PFOD, 5.799 líneas (excluidas las marcadas como cortadas en el borde); OpenITI emplea 2.258 de sus 2.777 líneas, con 196 imágenes cortadas y 62 etiquetas con letras intercambiadas descartadas. El modelo persa de Kraken no se incluye porque fue entrenado sobre OpenITI.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, al no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está diseñado para ejecutarse en CPU.
-- GPU recomendadas: no necesarias. Cualquier GPU moderna puede ejecutarlo, pero no aporta ventaja significativa frente a CPU dado el tamaño del modelo.
-- Cabe en cualquier equipo consumer: el repositorio completo ocupa 0,1 GB y el modelo tiene 5,6 M de parámetros.
-- Opciones de despliegue: ONNX Runtime a través de la librería `ketab-ocr` (instalable con `pip install ketab-ocr`), o carga directa del archivo `.onnx` con cualquier runtime compatible con ONNX.
-- Latencia y throughput: aproximadamente 50 líneas por segundo en la CPU de un Apple M4, según el autor.
+- Inferencia en CPU de portátil: el lector de 5,6 M de parámetros procesa unas 50 líneas por segundo en CPU, según el autor.
+- VRAM estimada: no disponible; al ejecutarse en CPU y en formato ONNX FP32, el consumo de memoria es moderado (repo de 0,8 GB en total).
+- GPU recomendadas: no se especifican; el pipeline está pensado para CPU. En Apple, los modelos Core ML pueden ejecutarse en CPU o GPU, aunque el autor recomienda `MLComputeUnits.cpuOnly` para el lector inglés y los modelos de tablas por diferencias de precisión.
+- Cabe en cualquier equipo de consumo: no requiere GPU dedicada.
+- Opciones de despliegue: paquete Python `ketab-ocr` (ONNX Runtime), exportaciones Core ML para macOS 13+ e iOS 16+, y safetensors para fine-tuning con PyTorch.
+- Latencia y throughput: aproximadamente 50 líneas por segundo en CPU de portátil; no se detallan más cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Formato | CER en OpenITI |
+| Modelo | Tipo | Idiomas | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ketab OCR `v3` | 5,6 M | persa | Apache 2.0 | ONNX, safetensors | 6,07 |
-| ParisaOCR | no disponible | persa | no disponible | no disponible | 4,77 |
-| Tesseract (fas) | no disponible | persa (entre muchos) | Apache 2.0 | no disponible | 11,24 |
-| EasyOCR | no disponible | multilingüe | Apache 2.0 | PyTorch | 12,25 |
-| PaddleOCR v5 | no disponible | multilingüe | Apache 2.0 | PaddlePaddle | 13,96 |
+| Ketab OCR | OCR de líneas + layout + tablas | Persa, inglés auxiliar | Imagen de línea (128-1600 px de ancho) | Apache-2.0 | ONNX, Core ML, PyPI |
+| PaddleOCR PP-OCRv5 | OCR general | Multilingüe | Imagen de línea | Apache-2.0 | ONNX, PaddlePaddle |
+| Docling (Heron/RT-DETRv2) | Layout de documento | Multilingüe | Imagen de página | MIT (Docling) | ONNX, Python |
+| Tesseract | OCR clásico | Multilingüe (incl. persa) | Imagen de página | Apache-2.0 | Nativo, múltiples bindings |
 
-Ketab OCR destaca por su tamaño reducido y su ejecución en CPU, con un rendimiento muy superior a las herramientas generalistas en texto persa moderno. ParisaOCR obtiene mejores resultados en OpenITI (especialmente ignorando signos vocálicos), mientras que Ketab OCR domina en Arshasb e IDPL-PFOD. Los datos de parámetros y licencia de los competidores no están disponibles en la información proporcionada.
+La comparación directa de precisión con estas alternativas no está disponible en la información proporcionada; el autor solo aporta métricas internas frente a versiones previas del propio modelo.
 
 ## Limitaciones y advertencias
 
-- Solo reconoce texto impreso; no soporta escritura manual.
-- Procesa una única línea por imagen: requiere un paso previo de segmentación de páginas y detección de líneas.
-- No incluye análisis de layout ni segmentación de página.
-- No se ha evaluado en cabeceras decorativas ni caligrafía, que quedan fuera de los benchmarks.
-- La variante `v4` tiene un problema conocido: un cero dibujado como círculo pequeño puede leerse como ۵.
-- El rendimiento en OpenITI es inferior al de ParisaOCR, y las etiquetas de ese conjunto omiten signos vocálicos, lo que penaliza a los modelos que sí los leen.
-- Solo cubre el idioma persa; no hay soporte multilingüe documentado.
-- No se han publicado datos sobre sesgos, tasas de alucinación ni comportamiento en dominios distintos del impreso.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los conjuntos de datos empleados en el ajuste fino si se redistribuye un modelo derivado.
+- El modelo está especializado en persa impreso; el rendimiento en otros idiomas o en escritura manuscrita no está documentado.
+- Riesgo de confusión en números: versiones antiguas (`v4`) leían un cero dibujado como círculo pequeño como ۵; las versiones recientes lo corrigen, pero conviene fijar una versión concreta en producción.
+- La cuantización a FP16 no se distribuye porque alteraba el texto en 13 de 200 líneas y rompía el modelo de layout; usar FP32.
+- En Core ML, el lector inglés y los modelos de tablas deben ejecutarse en CPU para obtener resultados idénticos a ONNX; la GPU de Apple usa aritmética de menor precisión.
+- No se detallan sesgos conocidos ni composición del dataset de entrenamiento, lo que dificulta evaluar coberturas tipográficas o dialectales.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las licencias de los componentes derivados (PaddleOCR, Docling, rapid-table) que el autor declara como Apache-2.0 en la tabla de archivos.
+- El modelo no es un LLM: no soporta razonamiento, tool calling ni generación libre de texto; su ámbito es exclusivamente OCR y estructuración de documentos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/iw4p/ketab-ocr
-- Repositorio de código: https://github.com/iw4p/ketab-ocr
-- Script de ajuste fino: https://github.com/iw4p/ketab-ocr#train-on-your-own-data
+- Hugging Face: https://huggingface.co/iw4p/ketab-ocr
+- Repositorio GitHub: https://github.com/iw4p/ketab-ocr
+- Paquete PyPI: https://pypi.org/project/ketab-ocr/
+- Docling (Heron/RT-DETRv2): no disponible en la información proporcionada
+- PaddleOCR PP-OCRv5: no disponible en la información proporcionada
+- RapidAI rapid-table: no disponible en la información proporcionada

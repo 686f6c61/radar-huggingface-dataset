@@ -2,53 +2,55 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-AnyuLabsEdition1.0-NVFP4 es una versión cuantizada en formato NVFP4 (FP4 nativo de NVIDIA Blackwell) del modelo Qwen4-35B-A3B-AnyuLabsEdition1.0, un ajuste posterior (post-training) bilingüe inglés-chino realizado por AnyuLabs sobre la base Qwen/Qwen4-35B-A3B. El modelo mantiene la arquitectura MoE (Mixture of Experts) del original Qwen4, con aproximadamente 43.400 millones de parámetros totales y un pipeline multimodal image-text-to-text, lo que le permite procesar entradas de imagen y texto.
+Qwen4-35B-A3B-AnyuLabsEdition1.0-NVFP4 es una cuantizacion en formato NVFP4 (W4A16) del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado originalmente por Qwen y post-entrenado por AnyuLabs para reforzar el bilingueismo ingles-chino. Esta version concreta empaqueta los pesos en el formato nativo de NVIDIA Blackwell (SM120/SM121) para su despliegue eficiente en vLLM y SGLang, reduciendo el peso total de los pesos a 64,90 GiB frente a los aproximadamente 87 GiB del maestro en BF16.
 
-La relevancia de esta ficha radica en su empaquetado específico: una cuantización W4A16_NVFP4 diseñada para explotar los kernels nativos de FP4 de la arquitectura Blackwell (SM120/SM121), con el objetivo de reducir el footprint de pesos manteniendo la fidelidad respecto al maestro BF16. Según la model card, el modelo cuantiza únicamente las proyecciones de los expertos enrutados de las capas MoE intermedias, preservando en BF16 las capas de frontera, atención, routers, expertos compartidos, embeddings, LM head, PLE y el codificador de visión.
+El modelo resuelve el problema de desplegar un MoE de gran tamano con capacidad multimodal (image-text-to-text) en infraestructura Blackwell de un solo nodo, manteniendo en BF16 los componentes mas sensibles (capas de atencion, routers, expertos compartidos, embeddings, cabeza LM, PLE y encoder de vision) y cuantizando solo las proyecciones de los expertos enrutados de las capas intermedias. Segun la model card, la perdida de fidelidad medida en KL es baja: un ΔKL medio de 0,0375 en cuatro dominios y una tasa de acuerdo top-1 del 94,09 %.
 
-El modelo está pensado para despliegue en producción con vLLM y SGLang, con soporte de tool calling y modo de razonamiento (thinking mode), y se distribuye bajo licencia Apache 2.0 sin restricciones comerciales adicionales. Su contexto declarado en la receta de servicio es de 131.072 tokens.
+Es relevante ahora porque combina un MoE con contexto largo (131.072 tokens configurados en el ejemplo de despliegue), capacidades de codigo, tool calling, vision y modo de razonamiento, todo bajo licencia Apache-2.0 sin restricciones comerciales adicionales. El repositorio declara 43.435.062.931 parametros totales en safetensors.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con atención lineal y capas de atención estándar; incluye codificador de visión y cabeza MTP |
-| Parámetros totales | 43.435.062.931 (~43,4 B) |
-| Parámetros activos | No disponible (el nombre "A3B" sugiere ~3 B activos, pero no se confirma en la información) |
-| Longitud de contexto | 131.072 tokens (según `--max-model-len` recomendado) |
-| Tipos de cuantización | NVFP4 (W4A16_NVFP4) para proyecciones de expertos MoE enrutados; resto en BF16 |
-| Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (NVFP4 / ModelOpt FP4), compatible con vLLM y SGLang |
+| Arquitectura | Transformer MoE (qwen4_moe) con capas de atencion lineal y encoder de vision; MTP head |
+| Parametros totales | 43.435.062.931 (43,4 B) |
+| Parametros activos | 3 B (denominacion A3B) |
+| Longitud de contexto | 131.072 tokens (valor de `--max-model-len` en el ejemplo oficial) |
+| Tipos de cuantizacion | NVFP4 (W4A16 nativo Blackwell); la familia incluye BF16, GGUF, MLX-4bit, MLX-3bit y MLX-2bit-24GB |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (modelopt_fp4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE con capas de atención estándar y de atención lineal, e incorpora un codificador de visión nativo (pipeline image-text-to-text) y una cabeza MTP (Multi-Token Prediction). La cuantización NVFP4 se aplica selectivamente a las proyecciones de los expertos enrutados de las capas MoE intermedias, mientras que se conservan en BF16 las capas de frontera, atención, routers, expertos compartidos, embeddings, LM head, las Per-Layer Embeddings (PLE, 39,1 GiB) y el codificador de visión. Este diseño busca preservar la calidad en los componentes sensibles a la cuantización y reducir el coste solo donde es tolerable.
+El modelo base es un MoE de Qwen con 43,4 B de parametros totales y aproximadamente 3 B activos por token, lo que permite un coste de inferencia muy inferior al de un denso del mismo tamano. Incluye capas de atencion lineal junto a atencion estandar, un encoder de vision nativo (pipeline image-text-to-text), una cabeza MTP (multi-token prediction) y Per-Layer Embeddings (PLE) que ocupan 39,1 GiB en BF16. AnyuLabs realizo un post-entrenamiento bilingue (ingles y chino) sobre esta base.
 
-El post-training bilingüe (inglés y chino) fue realizado por AnyuLabs sobre la base Qwen/Qwen4-35B-A3B. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esa información no está disponible. Sí se documenta la política de calibración de la cuantización, con métricas de divergencia respecto al maestro BF16: ΔKL medio de 0,0375 en cuatro dominios, acuerdo top-1 del 94,09 % y coseno de expertos de 0,9955.
+La cuantizacion NVFP4 aplica solo a las proyecciones de los expertos enrutados de las capas intermedias; el resto de componentes (capas de frontera, atencion, routers, expertos compartidos, embeddings, LM head, PLE, MTP y vision) se conserva en BF16. La calibracion reportada en la model card muestra un ΔKL medio de 0,0375 y una similitud coseno de expertos de 0,9955. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo thinking (con `reasoning_effort` configurable) y modo no-thinking.
-- Procesamiento multimodal image-text-to-text gracias al codificador de visión nativo.
-- Soporte de tool calling / function calling (la receta de vLLM incluye `--enable-auto-tool-choice`).
-- Capacidades multilingües limitadas a inglés y chino.
-- Razonamiento multi-paso y flujos de agente mediante el modo de razonamiento.
-- Generación de código y JSON, con métricas de fidelidad de cuantización específicas para ambos dominios.
-- Predicción multi-token (cabeza MTP) para decodificación especulativa.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento con modo thinking configurable (`enable_thinking=True` o `reasoning_effort="high"`).
+- Generacion de codigo y manejo de estructuras JSON.
+- Tool calling / function calling (el ejemplo de despliegue activa `--enable-auto-tool-choice`).
+- Capacidades de agente y razonamiento multi-paso.
+- Vision: entrada image-text-to-text mediante encoder nativo.
+- Decodificacion con cabeza MTP (multi-token prediction) para acelerar la generacion.
+- Contexto largo de hasta 131.072 tokens.
 
 ## Casos de uso
 
-- Asistencia conversacional bilingüe inglés-chino: el modelo gestiona diálogos multi-turno con una ventana de 131.072 tokens, adecuada para conversaciones largas o con documentos extensos adjuntos.
-- Generación de código en producción: el soporte de tool calling y la fidelidad de cuantización en el dominio Code (ΔKL 0,0213, acuerdo top-1 95,86 %) lo hacen apto para integrarse en pipelines de CI/CD y asistentes de código.
-- Extracción y generación de JSON estructurado: el dominio JSON presenta la mayor fidelidad (ΔKL 0,0083, acuerdo 98,84 %), por lo que es adecuado para tareas de parsing y salida estructurada.
-- Análisis de documentos con imagen y texto: al ser image-text-to-text, puede procesar capturas, diagramas o documentos escaneados junto con instrucciones textuales.
-- Agentes autónomos multi-paso: el modo thinking y el tool calling permiten construir agentes que planifican y ejecutan llamadas a herramientas.
-- Despliegue de bajo coste en Blackwell: la cuantización NVFP4 reduce el footprint de pesos a 64,90 GiB, permitiendo servir el modelo en un solo nodo con 72-80 GiB de VRAM o en 2 GPU de 48 GB con tensor parallelism.
+- Atencion al cliente bilingue: conversaciones multi-turno en ingles y chino con contexto de hasta 131.072 tokens, adecuado para historiales largos e integracion de base de conocimiento.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para autocompletado, revision o generacion de tests, con buena fidelidad en el dominio Code (ΔKL 0,0213).
+- Extraccion y validacion de JSON: el dominio JSON es el que mejor conserva la cuantizacion (ΔKL 0,0083, acuerdo top-1 98,84 %), idoneo para pipelines de datos estructurados.
+- Agentes autonomos multi-paso: el modo thinking y el soporte de herramientas permiten construir agentes que planifican, invocan APIs y razonan sobre resultados.
+- Analisis de documentos con imagen: el encoder de vision permite procesar capturas, diagramas o formularios junto con texto para tareas de extraccion.
+- Asistente de investigacion en contexto largo: lectura y sintesis de documentos extensos gracias a la ventana de 131.072 tokens.
+- Despliegue en infraestructura Blackwell: el formato NVFP4 reduce el footprint a 64,90 GiB, habilitando servicio en un solo nodo de 72-80 GiB o en 2x48 GB con tensor parallel.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta métricas de fidelidad de la cuantización frente al maestro BF16:
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Si aporta metricas de fidelidad de la cuantizacion frente al maestro BF16:
 
 | Dominio | ΔKL medio vs BF16 | Acuerdo top-1 | PPL NVFP4 / BF16 |
 |---|---:|---:|---:|
@@ -58,41 +60,43 @@ No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, 
 | Chinese | 0,0804 | 86,97 % | 8,116 / 7,421 |
 | Media 4 dominios | 0,0375 | 94,09 % | Coseno expertos 0,9955 |
 
+No se han publicado resultados de benchmarks de tarea en la informacion disponible.
+
 ## Requisitos de hardware
 
-- VRAM: requiere al menos 72-80 GiB de VRAM o memoria unificada en un solo nodo (footprint total de pesos de 64,90 GiB, incluidos 39,1 GiB de PLE en BF16).
-- Alternativa multi-GPU: despliegue con `--tensor-parallel-size 2` en 2 GPU de 48 GB o más.
-- GPU recomendadas: arquitectura NVIDIA Blackwell (SM120/SM121) para kernels NVFP4 nativos; no es compatible de forma nativa con generaciones anteriores.
-- No cabe en GPU de consumo convencionales por el requisito de VRAM y de arquitectura Blackwell.
-- Despliegue: vLLM (recomendado, con `pip install tiktoken` y `--trust-remote-code`) y SGLang (siguiendo la receta oficial de Qwen4-35B-A3B).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM: minimo 72-80 GiB en un solo nodo (footprint de pesos de 64,90 GiB, incluidos 39,1 GiB de PLE en BF16).
+- Alternativa multi-GPU: `--tensor-parallel-size 2` sobre 2 GPU de 48 GB o mas.
+- GPU recomendadas: arquitectura NVIDIA Blackwell (SM120/SM121) obligatoria para los kernels NVFP4 nativos; no es compatible con generaciones anteriores para el camino FP4 nativo.
+- Consumer GPU: no cabe en GPU de consumo convencionales por el requisito de memoria y de arquitectura Blackwell.
+- Despliegue: vLLM (recomendado, con `--trust-remote-code` y `tiktoken` instalado) y SGLang siguiendo la receta oficial de Qwen4-35B-A3B.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-AnyuLabsEdition1.0-NVFP4 | ~43,4 B | 131.072 | NVFP4 (W4A16) | Apache 2.0 | Hugging Face (vLLM/SGLang) |
-| Qwen4-35B-A3B-AnyuLabsEdition1.0 (BF16 maestro) | ~43,4 B | No disponible | BF16 | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF | ~43,4 B | No disponible | GGUF | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-4bit | ~43,4 B | No disponible | MLX 4-bit | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-AnyuLabsEdition1.0-NVFP4 | 43,4 B (3 B activos) | 131.072 | NVFP4 | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B (base) | 43,4 B (3 B activos) | no disponible | BF16 | Apache-2.0 | Hugging Face |
+| AnyuLabs Edition1.0 BF16 | 43,4 B (3 B activos) | no disponible | BF16 | Apache-2.0 | Hugging Face |
+| AnyuLabs Edition1.0 GGUF | 43,4 B (3 B activos) | no disponible | GGUF | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes más allá de las métricas de fidelidad de cuantización de la propia model card.
+No se dispone de datos de rendimiento comparativo entre estas variantes mas alla de las metricas de fidelidad de cuantizacion recogidas arriba.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo inglés y chino; el rendimiento en castellano u otros idiomas no está garantizado.
-- La cuantización NVFP4 degrada especialmente el dominio chino (ΔKL 0,0804, acuerdo top-1 86,97 %), por lo que conviene validar tareas sensibles en ese idioma.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
-- Requiere hardware Blackwell (SM120/SM121); no funciona con kernels NVFP4 nativos en GPU anteriores.
-- El tokenizador nativo exige `tiktoken` y `--trust-remote-code`, lo que implica ejecutar código remoto del repositorio.
-- La licencia Apache 2.0 no impone restricciones comerciales adicionales, pero se hereda de Qwen/Qwen4-35B-A3B y conviene revisar los términos de la base.
-- No se detallan sesgos conocidos ni composición del dataset de entrenamiento, lo que dificulta evaluar riesgos de alineación.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validación comunitaria.
+- Solo soporta oficialmente ingles y chino; el rendimiento en castellano no esta validado.
+- La cuantizacion degrada mas el chino (ΔKL 0,0804, acuerdo top-1 86,97 %) que el resto de dominios.
+- Riesgo de alucinacion inherente a los modelos generativos; no hay evaluacion publicada de tasas de alucinacion.
+- Requiere hardware NVIDIA Blackwell (SM120/SM121); no funciona en GPU anteriores para el camino NVFP4 nativo.
+- Necesita `tiktoken` y `--trust-remote-code` por el tokenizer nativo de Qwen4.
+- El repositorio tiene muy pocas descargas (45) y cero likes, por lo que la validacion comunitaria es practicamente nula.
+- Aunque la licencia es Apache-2.0 sin restricciones adicionales, conviene verificar la procedencia de los pesos post-entrenados antes de un uso comercial critico.
+- No se detallan sesgos conocidos ni composicion del dataset de post-entrenamiento.
 
 ## Enlaces
 
 - Hugging Face (NVFP4): https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-NVFP4
-- BF16 maestro: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0
+- Maestro BF16: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0
 - GGUF: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF
 - MLX-4bit: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-4bit
 - MLX-3bit: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-3bit

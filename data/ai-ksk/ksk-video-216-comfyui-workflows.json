@@ -45,21 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI-KSK｜AI Models & ComfyUI Workflow Lab",
-      "url": "https://aiksk.cc/en/",
-      "snippet": "An independent AI model & creative lab Test frontier models. Build workflows that actually work. AI-KSK tests emerging image and video models and turns real results into reproducible workflows, tutorials and creative tools."
-    },
-    {
-      "title": "Top 10 ComfyUI Workflows for AI Video (Free Downloads)",
-      "url": "https://learn.thinkdiffusion.com/top-10-comfyui-workflows-for-ai-text-to-video-and-video-to-video-2025/",
-      "snippet": "Explore the best AI workflows for ComfyUI, including Hunyuan, Mochi, and Wan. Turn text & image prompts into stunning videos - no setup required."
-    },
-    {
-      "title": "AI-KSK｜前沿AI模型与ComfyUI工作流实验室",
-      "url": "https://aiksk.cc/",
-      "snippet": "AI 模型实测与创作实验室 测试模型。 构建工作流。 验证真实结果。 AI-KSK 持续测试前沿 AI 图像与视频模型，把真实实验沉淀为可复现的 ComfyUI 工作流、教程与创作方案。"
-    }
-  ]
+  "sources": []
 }

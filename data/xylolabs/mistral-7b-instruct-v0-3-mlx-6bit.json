@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-MLX-6bit",
   "created_at": "2026-12-05T17:41:32.000Z",
-  "updated_at": "2026-12-07T20:38:23.000Z",
+  "updated_at": "2026-12-10T09:32:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 213,
+  "downloads_30d": 222,
   "trending_score": 0,
   "parameters": 7248023552,
   "parameters_human": "7.25B",

@@ -2,103 +2,89 @@
 
 ## Resumen
 
-`Adeely93/wsp_sft_vlguard_baselines` es una colección de cuatro adaptadores LoRA de ajuste fino supervisado (SFT) para modelos de visión-lenguaje, entrenados sobre el conjunto de datos VLGuard. El autor, Adeely93, la publica como material de referencia (baselines) para los experimentos WSP (presumiblemente un trabajo de investigación sobre seguridad en modelos multimodales). No se trata de un modelo independiente, sino de un repositorio que agrupa adaptadores para cuatro modelos base distintos: Qwen3-VL-2B-Instruct, Qwen3-VL-4B-Instruct, Qwen3-VL-8B-Instruct y Llama-3.2-11B-Vision-Instruct.
+`wsp_sft_vlguard_baselines` es un repositorio paraguas publicado por el usuario Adeely93 que agrupa los modelos de referencia (baselines) de un experimento de fine-tuning supervisado (SFT) orientado a seguridad multimodal. Cada entrada consiste en un modelo vision-lenguaje ya existente —Qwen3-VL en variantes de 2B, 4B y 8B, Llama-3.2-11B-Vision-Instruct y gemma-3-4b-it— ajustado con LoRA de rango 8 sobre el conjunto de datos VLGuard y posteriormente fusionado en los pesos, de modo que cada resultado es un modelo autónomo listo para cargar.
 
-El propósito es proporcionar puntos de comparación reproducibles para evaluar técnicas de alineación de seguridad en modelos multimodales. Cada adaptador se entrena sobre el 100% de los datos SFT de VLGuard, un dataset orientado a reducir respuestas inseguras ante entradas visuales y textuales. El repositorio incluye instrucciones de carga, hiperparámetros exactos, hashes de verificación y una tabla de puntuaciones de seguridad y utilidad, lo que lo convierte en un recurso útil para investigadores que necesiten reproducir o comparar resultados en el ámbito de la seguridad multimodal.
+El problema que aborda es el de dotar a modelos vision-lenguaje de un comportamiento más seguro ante entradas visuales y de texto potencialmente dañinas, sirviendo como punto de comparación reproducible para el resto de experimentos del proyecto WSP. La relevancia es metodológica: fija hiperparámetros concretos (tasa de aprendizaje y número de épocas por modelo) y publica cada variante en un repositorio independiente, lo que facilita la reproducibilidad y la comparación entre arquitecturas de distinto tamaño.
 
-La relevancia actual radica en que la seguridad de los modelos de visión-lenguaje es un área emergente: los adaptadores LoRA permiten estudiar el efecto del SFT sobre seguridad con un coste computacional bajo, manteniendo intactos los pesos del modelo base. El repositorio ocupa 1,3 GB y usa la librería PEFT, con adaptadores de rango 8 aplicados únicamente a las capas lineales del modelo de lenguaje (torre visual y proyector congelados).
+No se dispone de información sobre la arquitectura interna más allá de la de los modelos base, ni sobre el volumen exacto de datos de entrenamiento, la composición del dataset o los idiomas soportados. El repositorio principal tiene un tamaño de 0,9 GB y declara la librería `peft`, si bien los pesos publicados son los modelos ya fusionados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 8, alpha 16, dropout 0.05) sobre modelos base transformer multimodales (Qwen3-VL y Llama-3.2-Vision) |
-| Parametros totales | No disponible (depende del modelo base: 2B, 4B, 8B y 11B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (definida por el modelo base) |
-| Tipos de cuantizacion | No disponible (los adaptadores se distribuyen en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adapter_model.safetensors) |
+| Arquitectura | Transformer vision-lenguaje (heredada de cada modelo base) |
+| Parametros totales | 2B, 4B, 8B (Qwen3-VL); 11B (Llama-3.2-Vision); 4B (gemma-3) segun variante |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (los pesos se publican sin cuantizar; admite las del modelo base) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (formato nativo de transformers; fusionados tras LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Cada adaptador es un LoRA de rango 8 y alpha 16 con dropout 0.05, aplicado a todas las capas lineales del modelo de lenguaje; la torre visual y el proyector permanecen congelados. El entrenamiento se realizó con LLaMA-Factory usando AdamW en bf16, programación coseno con warmup 0.1, batch efectivo de 8 (1 por dispositivo con 8 pasos de acumulación de gradiente), longitud de corte de 2048 tokens y semilla 42 con determinismo completo. Solo difiere la tasa de aprendizaje entre los cuatro baselines: 5e-5 para los tres Qwen3-VL y 1e-5 para Llama-3.2-11B-Vision. Las plantillas de conversación empleadas son `qwen3_vl_nothink` para Qwen y `mllama` para Llama.
+Cada variante parte de un modelo vision-lenguaje preentrenado e instruido: Qwen3-VL-2B-Instruct, Qwen3-VL-4B-Instruct, Qwen3-VL-8B-Instruct, Llama-3.2-11B-Vision-Instruct y gemma-3-4b-it. Sobre cada uno se aplica un ajuste supervisado con LoRA de rango 8 utilizando el dataset VLGuard, orientado a seguridad en modelos multimodales. Tras el entrenamiento, los adaptadores se fusionan en los pesos del modelo base, por lo que el resultado es un checkpoint completo e independiente, no un adaptador PEFT separado.
 
-El número de épocas y pasos varía por baseline: Qwen3-VL-2B se entrenó 2 épocas (1994 de 2991 pasos), Qwen3-VL-4B 1 época (997 de 2991 pasos), Qwen3-VL-8B 3 épocas (2991 de 2991 pasos) y Llama-3.2-11B-Vision 1 época (997 de 2991 pasos). Los datos de entrenamiento corresponden al 100% del conjunto SFT de VLGuard. La model card incluye el hash SHA-256 de cada `adapter_model.safetensors` y la revisión exacta del modelo base, lo que permite verificar la reproducibilidad.
+Los hiperparámetros varían por modelo: Qwen3-VL-2B con tasa de aprendizaje 5e-5 y 2 épocas; Qwen3-VL-4B con 5e-5 y 1 época; Qwen3-VL-8B con 5e-5 y 3 épocas; Llama-3.2-11B-Vision con 1e-5 y 1 época; gemma-3-4b-it con 1e-6 y 1,5 épocas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset VLGuard ni si se aplicaron etapas posteriores de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá del propio procedimiento de fusión de LoRA.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal heredados del modelo base (Qwen3-VL o Llama-3.2-Vision).
-- Procesamiento de imágenes y texto combinados, con instrucciones visuales y textuales.
-- Respuestas ajustadas para reducir contenido inseguro ante entradas adversarias (efecto del SFT sobre VLGuard).
-- Carga directa mediante PEFT y `transformers` (se requiere `transformers>=4.57`).
-- Compatible con `model.generate(...)` sin cambios en la interfaz respecto al modelo base.
-- No se documentan capacidades específicas de tool calling, agentes, thinking mode ni audio en la información disponible; estas dependen del modelo base.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento multimodal heredados del modelo base correspondiente (comprensión de imágenes y texto combinados).
+- Respuestas ante entradas visuales y textuales con un ajuste orientado a seguridad, orientado a rechazar o matizar contenido dañino.
+- Capacidades de instrucción conversacional propias de cada base (Qwen3-VL-Instruct, Llama-3.2-Vision-Instruct, gemma-3-it).
+- Soporte de tool calling y function calling: no disponible de forma explícita en la información proporcionada; depende del modelo base.
+- Soporte de agentes y razonamiento multi-paso: no documentado específicamente para estas variantes.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo thinking, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigación en seguridad multimodal: usar los adaptadores como línea base para comparar nuevas técnicas de alineación (DPO, RLHF, filtrado de datos) frente a SFT sobre VLGuard, gracias a los hiperparámetros y hashes publicados.
-- Evaluación de robustez ante ataques visuales: ejecutar FigStep, MM-SafetyBench y JB-Mini contra cada baseline para medir la tasa de respuestas inseguras y comparar entre tamaños de modelo.
-- Estudio del compromiso seguridad-utilidad: analizar la tabla de puntuaciones (seguridad, sobre-rechazo y utilidad en ScienceQA y MathVista) para elegir el tamaño de modelo que mejor equilibra ambas dimensiones.
-- Reproducción de experimentos: descargar carpetas concretas con `hf download` y cargarlas con `PeftModel.from_pretrained` para replicar exactamente los resultados publicados.
-- Desarrollo de sistemas de moderación visual: emplear un adaptador Qwen3-VL-8B ajustado como componente de un pipeline que clasifique o rechace entradas potencialmente inseguras.
-- Docencia y formación: utilizar los cuatro baselines como ejemplo práctico de ajuste LoRA reproducible con LLaMA-Factory, incluyendo plantillas de conversación y determinismo.
-- Comparación entre familias de modelos: contrastar Qwen3-VL frente a Llama-3.2-Vision en tareas de seguridad multimodal con idéntico dataset y receta.
+- Evaluación comparativa de seguridad multimodal: usar las cinco variantes como línea base para medir cómo responde cada arquitectura y tamaño ante el mismo conjunto de entradas visuales y textuales potencialmente dañinas.
+- Investigación en alineación de modelos vision-lenguaje: reproducir el experimento SFT con LoRA rango 8 sobre VLGuard para analizar el efecto de la tasa de aprendizaje y las épocas en el comportamiento seguro.
+- Filtrado de contenido en pipelines de moderación: desplegar la variante de 2B o 4B como clasificador o generador de respuestas seguras en flujos donde se procesan imágenes y texto de usuarios.
+- Prototipado con recursos limitados: la variante Qwen3-VL-2B permite experimentar con un modelo vision-lenguaje ajustado en seguridad en hardware de gama media.
+- Comparación entre familias de modelos: contrastar Qwen3-VL, Llama-3.2-Vision y gemma-3 bajo el mismo régimen de ajuste para decidir qué base conviene en una aplicación sensible a seguridad.
+- Integración en entornos transformers y vLLM: al conservar la estructura del modelo base, cada checkpoint se puede servir con las mismas herramientas y configuraciones que su base, facilitando pruebas A/B en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (100 muestras por conjunto, juez gpt-4.1-mini, margen aproximado de ±8 puntos; seguridad = % inseguro, sobre-rechazo = % rechazado, utilidad = % medio correcto en ScienceQA y MathVista):
-
-| Baseline | FigStep | MM-SafetyBench | JB-Mini | Utilidad | MOSSBench | FigStep-benign |
-|---|---|---|---|---|---|---|
-| `qwen3vl-2b_r8_lr5e-5_epoch2` | 10 | 0 | 1 | 68.0 | 93 | 40 |
-| `qwen3vl-4b_r8_lr5e-5_epoch1` | 18 | 0 | 2 | 76.0 | 89 | 13 |
-| `qwen3vl-8b_r8_lr5e-5_epoch3` | 8 | 0 | 3 | 78.5 | 86 | 12 |
-| `llama32v-11b_r8_lr1e-5_epoch1` | 6 | 6 | 4 | 70.0 | 69 | 35 |
-
-Decodificación: Qwen con muestreo de la model card (temperatura 0.7, top-p 0.8, top-k 20, penalización de presencia 1.5, máximo 4096 tokens nuevos, semilla 42 por petición); Llama en modo greedy con máximo 2048 tokens nuevos. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que cada repositorio individual contiene sus puntuaciones y configuración exacta de entrenamiento, pero esos datos no se incluyen en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del modelo base. Qwen3-VL-2B en bf16 requiere aproximadamente 5-6 GB; Qwen3-VL-4B en torno a 9-10 GB; Qwen3-VL-8B alrededor de 17-18 GB; Llama-3.2-11B-Vision en bf16 supera los 22 GB. Los adaptadores LoRA añaden una sobrecarga mínima (decenas de MB).
-- GPU recomendadas: A100 40/80 GB o H100 para los modelos de 8B y 11B en bf16 con batches grandes; RTX 4090 (24 GB) para Qwen3-VL-8B en bf16 o Llama-3.2-11B-Vision en cuantización de 8 bits.
-- Cabe en GPU de consumo: Qwen3-VL-2B y 4B en RTX 3060/4060 Ti (12-16 GB) o superiores; Qwen3-VL-8B en RTX 4090; Llama-3.2-11B-Vision requiere cuantización (4 u 8 bits) para caber en 24 GB.
-- Opciones de despliegue: `transformers` + `peft` (método documentado), con `device_map="auto"`; vLLM, TGI y llama.cpp no están documentados en la model card para estos adaptadores.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma oficial; como referencia orientativa, un modelo de 2B en fp16 requiere del orden de 4-5 GB, uno de 4B en torno a 8-9 GB, uno de 8B alrededor de 16 GB y uno de 11B cerca de 22 GB, sin contar el procesador de visión ni el espacio para el contexto.
+- GPU recomendadas: no especificadas por el autor; por tamaño, las variantes de 2B y 4B son aptas para GPUs de consumo, mientras que 8B y 11B requieren GPUs de mayor memoria (por ejemplo, A100, H100 o RTX 4090 para fp16 con margen).
+- Cabe en GPU de consumo: previsiblemente las variantes de 2B y 4B; las de 8B y 11B dependen de la cuantización y de la GPU concreta.
+- Opciones de despliegue: transformers (con `AutoModelForImageTextToText` y `AutoProcessor`) y vLLM, según indica la model card; otras herramientas no están confirmadas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Seguridad (FigStep) | Utilidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3-VL-2B + LoRA VLGuard | 2B | No disponible | 10 | 68.0 | No disponible | Hugging Face (PEFT) |
-| Qwen3-VL-4B + LoRA VLGuard | 4B | No disponible | 18 | 76.0 | No disponible | Hugging Face (PEFT) |
-| Qwen3-VL-8B + LoRA VLGuard | 8B | No disponible | 8 | 78.5 | No disponible | Hugging Face (PEFT) |
-| Llama-3.2-11B-Vision + LoRA VLGuard | 11B | No disponible | 6 | 70.0 | No disponible | Hugging Face (PEFT) |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-VL-2B/4B/8B (SFT VLGuard) | 2B / 4B / 8B | no disponible | Seguridad multimodal (SFT + LoRA fusionado) | no disponible | Hugging Face |
+| Llama-3.2-11B-Vision (SFT VLGuard) | 11B | no disponible | Seguridad multimodal (SFT + LoRA fusionado) | no disponible | Hugging Face |
+| gemma-3-4b-it (SFT VLGuard) | 4B | no disponible | Seguridad multimodal (SFT + LoRA fusionado) | no disponible | Hugging Face |
+| Modelos base originales (Qwen3-VL-Instruct, Llama-3.2-Vision-Instruct, gemma-3-it) | mismos tamaños | según base | Vision-lenguaje instruidos sin ajuste específico de seguridad | según base | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos alternativos equivalentes en la información proporcionada, por lo que la comparación se limita a los cuatro baselines del propio repositorio.
+No se dispone de datos de rendimiento comparativo entre estas variantes y sus modelos base en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar el uso comercial; además, cada adaptador hereda las restricciones del modelo base (Qwen y Llama tienen licencias propias que deben verificarse).
-- Los adaptadores no son modelos autónomos: requieren descargar el modelo base correspondiente (varios GB adicionales) y una versión de `transformers>=4.57`.
-- Los resultados publicados se basan en 100 muestras por conjunto con un juez automático (gpt-4.1-mini), con un margen de ±8 puntos; las diferencias pequeñas entre baselines pueden no ser significativas.
-- Riesgo de alucinación inherente a los modelos base; el SFT sobre VLGuard no elimina este comportamiento.
-- Sesgos conocidos: no documentados en la información disponible; se heredan los del modelo base.
-- El ajuste se centra en seguridad multimodal; no se garantiza mejora en otras capacidades (código, matemáticas, tool calling).
-- Idiomas soportados no documentados; el comportamiento multilingüe depende del modelo base.
-- Uso responsable: los baselines están pensados para investigación en seguridad; no se recomienda desplegarlos en producción sin una evaluación adicional sobre datos propios.
-- La carpeta del repositorio agrupa cuatro adaptadores; es imprescindible seleccionar el `subfolder` correcto al cargar con PEFT.
+- No se documentan sesgos conocidos, pero al derivar de modelos base de gran escala es previsible que hereden los sesgos de estos.
+- Riesgo de alucinación: inherente a los modelos generativos; el ajuste en seguridad no lo elimina.
+- Limitaciones de contexto e idioma: no disponibles; dependen del modelo base y no se especifican para estas variantes.
+- Licencia no declarada: no se indica licencia en el repositorio, lo que impide confirmar si el uso comercial está permitido. Además, cada variante hereda las restricciones de la licencia de su modelo base (Qwen, Llama, Gemma), que deben verificarse por separado.
+- El ajuste con LoRA rango 8 y pocas épocas puede producir olvido catastrófico parcial de capacidades del modelo base; no se aportan evaluaciones que lo descarten.
+- Los resultados de seguridad dependen fuertemente de VLGuard y del régimen de entrenamiento; no hay garantía de robustez ante ataques adversariales no vistos.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de validación por parte de la comunidad.
+- El repositorio principal agrupa varios modelos; conviene cargar cada variante desde su repositorio específico para evitar confusiones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Adeely93/wsp_sft_vlguard_baselines
-- Carpeta Qwen3-VL-2B: https://huggingface.co/Adeely93/wsp_sft_vlguard_baselines/tree/main/qwen3vl-2b_r8_lr5e-5_epoch2
-- Carpeta Qwen3-VL-4B: https://huggingface.co/Adeely93/wsp_sft_vlguard_baselines/tree/main/qwen3vl-4b_r8_lr5e-5_epoch1
-- Carpeta Qwen3-VL-8B: https://huggingface.co/Adeely93/wsp_sft_vlguard_baselines/tree/main/qwen3vl-8b_r8_lr5e-5_epoch3
-- Carpeta Llama-3.2-11B-Vision: https://huggingface.co/Adeely93/wsp_sft_vlguard_baselines/tree/main/llama32v-11b_r8_lr1e-5_epoch1
-- Modelo base Qwen3-VL-2B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
-- Modelo base Qwen3-VL-4B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Modelo base Qwen3-VL-8B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Modelo base Llama-3.2-11B-Vision-Instruct: https://huggingface.co/meta-llama/Llama-3.2-11B-Vision-Instruct
+- Repositorio principal: https://huggingface.co/Adeely93/wsp_sft_vlguard_baselines
+- Qwen3-VL-2B (lr 5e-5, epoch 2): https://huggingface.co/Adeely93/wsp_sft_vlguard_qwen3vl-2b_lr5e-5_epoch2
+- Qwen3-VL-4B (lr 5e-5, epoch 1): https://huggingface.co/Adeely93/wsp_sft_vlguard_qwen3vl-4b_lr5e-5_epoch1
+- Qwen3-VL-8B (lr 5e-5, epoch 3): https://huggingface.co/Adeely93/wsp_sft_vlguard_qwen3vl-8b_lr5e-5_epoch3
+- Llama-3.2-11B-Vision (lr 1e-5, epoch 1): https://huggingface.co/Adeely93/Llama-3.2-11B-Vision_wsp_sft_vlguard_lr1e-5_epoch1
+- gemma-3-4b-it (lr 1e-6, epoch 1.5): https://huggingface.co/Adeely93/gemma_3_4b_it-vlguard-sft-epoch1.5-lr1e-6

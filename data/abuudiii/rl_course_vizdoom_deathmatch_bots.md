@@ -2,95 +2,92 @@
 
 ## Resumen
 
-`Abuudiii/rl_course_vizdoom_deathmatch_bots` es un checkpoint de aprendizaje por refuerzo profundo publicado en Hugging Face Hub, no un modelo de lenguaje. Se trata de una política entrenada con el algoritmo APPO (Asynchronous Proximal Policy Optimization) sobre el entorno `doom_deathmatch_bots`, un escenario de combate deathmatch de ViZDoom utilizado habitualmente en cursos de reinforcement learning. El autor es el usuario Abuudiii y el artefacto se generó con Sample-Factory 2.0, la librería de referencia de Alex Petrenko para RL distribuido asíncrono.
+`Abuudiii/rl_course_vizdoom_deathmatch_bots` es un checkpoint de agente de aprendizaje por refuerzo profundo entrenado con el algoritmo APPO (Asynchronous Proximal Policy Optimization) sobre el entorno `doom_deathmatch_bots` de ViZDoom, el escenario de deathmatch contra bots en el motor Doom. Lo publica el usuario Abuudiii en Hugging Face como material de un curso de reinforcement learning, y no es un modelo de lenguaje: es una política neuronal que controla un agente en un videojuego en primera persona a partir de observaciones visuales y estado del juego.
 
-El modelo resuelve una tarea concreta: controlar un agente en un entorno de disparos en primera persona a partir de observaciones visuales y recompensas escalares. No ofrece generación de texto, razonamiento simbólico ni capacidades multimodales en el sentido de los LLM; su salida es una distribución de acciones sobre el espacio de acciones de ViZDoom. Su relevancia es fundamentalmente didáctica y de reproducibilidad: permite cargar una política entrenada, evaluarla con el script `enjoy` de Sample-Factory y reanudar el entrenamiento desde el checkpoint.
+El modelo se ha entrenado con Sample-Factory 2.0, el framework de RL asíncrono distribuido de Alex Petrenko, y el repositorio incluye los pesos de la política junto con los checkpoints y logs de TensorBoard (0,3 GB en total). Su interés es fundamentalmente didáctico: sirve como ejemplo reproducible de un pipeline completo de entrenamiento APPO en un entorno visual de alta dimensionalidad, y como punto de partida para continuar el entrenamiento o para comparar hiperparámetros en cursos y prácticas.
 
-El repositorio ocupa aproximadamente 0,1 GB, cuenta con 0 descargas y 0 likes en el momento de la consulta, y no declara licencia ni idiomas. El resultado declarado en la model card es un `mean_reward` de 0,00 ± 0,00, lo que sugiere que el checkpoint no completó un entrenamiento exitoso o que la métrica se registró antes de obtener señal de recompensa.
+No dispone de model card descriptiva más allá de las instrucciones de descarga, ejecución y reanudación del entrenamiento, ni de licencia declarada, ni de idiomas (no aplica). El rendimiento declarado por el autor es un `mean_reward` de 73,00 ± 0,00 sobre el dataset `doom_deathmatch_bots`, sin verificación independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política neuronal de deep RL entrenada con APPO (Sample-Factory 2.0); topología interna no especificada en la model card |
+| Arquitectura | Red neuronal convolucional + capas densas (política y crítica) entrenada con APPO; no es un transformer |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (entorno ViZDoom; ventana de observación definida por la configuración del entorno, no declarada) |
-| Tipos de cuantizacion | no disponible (no se publican pesos en formatos cuantizables tipo GGUF; checkpoint de Sample-Factory) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entorno de RL, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en formato nativo de Sample-Factory) |
+| Idiomas soportados | no aplica |
 | Licencia | no disponible |
-| Formato de pesos | Checkpoint de Sample-Factory (directorio de entrenamiento con pesos y estado del optimizador), cargable vía `sample_factory.huggingface.load_from_hub` |
+| Formato de pesos | checkpoints nativos de Sample-Factory (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una política entrenada con APPO, un algoritmo on-policy asíncrono que combina PPO con workers de inferencia y aprendizaje desacoplados, tal como lo implementa Sample-Factory 2.0. La arquitectura exacta de la red (codificador visual, capas recurrentes, tamaño de las capas) no se detalla en la model card; Sample-Factory utiliza por defecto codificadores convolucionales para observaciones de píxeles y capas recurrentes para el historial, pero la configuración concreta de este experimento no está publicada.
+El agente sigue el esquema estándar de Sample-Factory para entornos visuales: un encoder convolucional que procesa los frames del juego, combinado con las observaciones de estado (variables del motor Doom) y una cabeza de política con distribución categórica sobre el espacio de acciones discreto. El algoritmo de entrenamiento es APPO, una variante asíncrona de PPO con workers de inferencia y de entrenamiento desacoplados, pensada para escalar en clústeres de CPU y GPU. El entrenamiento se realizó con Sample-Factory 2.0 sobre el entorno `doom_deathmatch_bots` de ViZDoom.
 
-El entorno es `doom_deathmatch_bots`, un escenario de ViZDoom en el que el agente combate contra bots controlados por el juego. No se documentan el número de pasos de entorno, la composición del dataset (en RL no hay dataset supervisado, sino interacción con el simulador), ni si hubo ajuste fino posterior. No se declara ninguna innovación técnica adicional más allá del uso del stack Sample-Factory. El resultado de `mean_reward` de 0,00 ± 0,00 indica que, según la propia model card, la política no obtuvo recompensa media positiva en la evaluación registrada.
+No se dispone de información sobre el número total de pasos de entorno, la composición del currículo, el uso de recompensas conformadas ni de técnicas adicionales (por ejemplo, aumentación de observaciones o normalización de recompensas). La model card solo documenta los comandos para descargar el checkpoint, ejecutar la política con el script `enjoy` y reanudar el entrenamiento con `--restart_behavior=resume` y `--train_for_env_steps`. El repositorio incluye logs de TensorBoard, lo que permite inspeccionar curvas de recompensa y pérdidas, pero esos datos no están transcritos en la información disponible.
 
 ## Capacidades
 
-- Control de agente en un entorno de disparos en primera persona (ViZDoom, escenario `doom_deathmatch_bots`) a partir de observaciones del entorno.
-- Aprendizaje por refuerzo on-policy con APPO, apto para reanudar entrenamiento desde el checkpoint.
+- Control de un agente en el entorno ViZDoom `doom_deathmatch_bots`: selección de acciones discretas (movimiento, giro, disparo) a partir de observaciones visuales y de estado.
+- Aprendizaje por refuerzo visual de extremo a extremo con APPO, adecuado para entornos con observaciones de alta dimensionalidad.
+- Reanudación del entrenamiento desde el checkpoint publicado, lo que permite fine-tuning o continuación con hiperparámetros modificados.
 - Evaluación reproducible mediante el script `enjoy` de Sample-Factory.
-- Carga y publicación en Hugging Face Hub mediante la integración nativa de Sample-Factory (`load_from_hub`, `--push_to_hub`).
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso en el sentido de agentes basados en LLM.
-- No tiene capacidades multilingües ni procesamiento de lenguaje natural.
-- No tiene visión en el sentido de comprensión de imágenes arbitrarias; consume observaciones del simulador ViZDoom.
-- No dispone de modo thinking, audio ni otras capacidades especiales.
+- No soporta tool calling, function calling, agentes multi-paso en el sentido de LLM, ni capacidades multilingües.
+- No dispone de modo de razonamiento explícito, visión general (solo frames del juego), audio ni generación de texto.
 
 ## Casos de uso
 
-- Docencia de reinforcement learning: el checkpoint sirve como ejemplo práctico de un experimento APPO en Sample-Factory, permitiendo al alumnado cargarlo, inspeccionar la configuración y comparar curvas de entrenamiento en TensorBoard.
-- Reproducción de experimentos: un investigador puede descargar el checkpoint con `load_from_hub` y reanudar el entrenamiento con `--restart_behavior=resume`, verificando si el resultado declarado (recompensa 0,00) se reproduce en su hardware.
-- Punto de partida para ajuste fino: dado que el modelo está en un estado de recompensa nula, puede usarse como inicialización para continuar el entrenamiento con hiperparámetros corregidos y medir la mejora.
-- Evaluación de infraestructura de RL distribuido: sirve para validar pipelines de Sample-Factory, comprobar el rendimiento de workers asíncronos y verificar la integración con Hugging Face Hub antes de lanzar experimentos costosos.
-- Benchmarking de entornos ViZDoom: permite comparar la dificultad del escenario `doom_deathmatch_bots` frente a otros entornos de la suite y calibrar expectativas de recompensa.
-- Pruebas de integración CI/CD para proyectos de RL: al ser un artefacto pequeño (0,1 GB), es adecuado para tests automáticos que verifiquen que la carga del modelo, la creación del entorno y la ejecución de un episodio funcionan en un contenedor.
-- Material de auditoría de model cards: útil como caso de estudio sobre cómo declarar (o no) métricas verificadas y licencias en artefactos de RL publicados en el Hub.
+- Prácticas de curso de reinforcement learning: el checkpoint sirve como estado inicial para que los alumnos continúen el entrenamiento y comparen curvas de recompensa con distintas semillas o hiperparámetros.
+- Reproducción de experimentos APPO: ejecutar el script `enjoy` para verificar que la política alcanza la recompensa declarada y usar los logs de TensorBoard como referencia de convergencia.
+- Estudio de entornos visuales de alta dimensionalidad: analizar cómo el encoder convolucional procesa frames de Doom y cómo afecta al aprendizaje la combinación de observaciones visuales y de estado.
+- Base para ablaciones de hiperparámetros: partir de este checkpoint y modificar la tasa de aprendizaje, el número de workers o el tamaño del batch para medir el impacto en la recompensa media.
+- Docencia sobre despliegue de agentes de RL: mostrar el flujo completo de carga desde Hugging Face con `sample_factory.huggingface.load_from_hub` y ejecución local.
+- Punto de partida para transferencia a otros escenarios de ViZDoom: reutilizar el encoder entrenado como inicialización en entornos relacionados (por ejemplo, `doom_deathmatch_bots` con distintas configuraciones de mapa o bots).
+- Referencia para comparar frameworks de RL asíncrono: contrastar APPO de Sample-Factory con implementaciones propias de PPO síncrono sobre el mismo entorno.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados):
+Datos declarados por el autor en el model-index de la model card (no verificados de forma independiente):
 
-| Algoritmo | Tarea | Dataset/entorno | Métrica | Valor | Verificado |
-|---|---|---|---|---|---|
-| APPO | reinforcement-learning | doom_deathmatch_bots | mean_reward | 0,00 ± 0,00 | No |
+| Algoritmo | Entorno | Metrica | Valor |
+|---|---|---|---|
+| APPO | doom_deathmatch_bots | mean_reward | 73,00 +/- 0,00 |
 
-No se han publicado otros resultados de benchmarks en la información disponible.
+No se han publicado en la información disponible resultados comparativos con otros algoritmos, semillas o checkpoints sobre el mismo entorno.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,1 GB) sugiere un checkpoint pequeño, pero no se especifica el número de parámetros ni la arquitectura, por lo que no puede estimarse con rigor.
-- GPU recomendadas: no disponibles. Sample-Factory soporta ejecución en CPU y GPU; para entrenamiento distribuido se suelen emplear GPUs dedicadas, pero la model card no indica ninguna.
-- Compatibilidad con GPU de consumo: probablemente sí para inferencia dado el tamaño del artefacto, pero no confirmado por el autor.
-- Opciones de despliegue: Sample-Factory (`enjoy` y `train`), con integración de Hugging Face Hub; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,3 GB) incluye checkpoints y logs, por lo que los pesos de la política ocupan una fracción de esa cifra y caben holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte CUDA de gama media o superior (por ejemplo, RTX 3060, RTX 4090, A100, H100); el cuello de botella en inferencia suele ser la CPU por la simulación de ViZDoom, no la GPU.
+- Cabe en GPU consumer: sí, con margen amplio, dado el reducido tamaño de la política.
+- Opciones de despliegue: Sample-Factory 2.0 (scripts `enjoy` y `train`), con soporte para ejecución local y distribuida; no aplica vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles; dependen del número de entornos paralelos, de la velocidad de la simulación de ViZDoom y del hardware de CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entorno | Algoritmo | Recompensa declarada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Abuudiii/rl_course_vizdoom_deathmatch_bots | Política RL | doom_deathmatch_bots | APPO | 0,00 ± 0,00 | no disponible | Hugging Face Hub |
-| Checkpoints APPO de Sample-Factory para ViZDoom (otros autores) | Política RL | Escenarios ViZDoom | APPO | no disponible en esta consulta | variable | Hugging Face Hub |
-| Políticas RL de referencia en ViZDoom (literatura académica) | Política RL | ViZDoom | PPO/A3C/etc. | no disponible en esta consulta | variable | Repositorios académicos |
+| Modelo | Tipo | Entorno | Recompensa declarada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Abuudiii/rl_course_vizdoom_deathmatch_bots | APPO (Sample-Factory) | doom_deathmatch_bots | 73,00 +/- 0,00 | no disponible | Hugging Face |
+| Checkpoints APPO de referencia de Sample-Factory para ViZDoom | APPO (Sample-Factory) | escenarios ViZDoom | no disponible en la información proporcionada | no disponible | repositorios de Sample-Factory |
+| Implementaciones PPO síncrono sobre ViZDoom | PPO | escenarios ViZDoom | no disponible en la información proporcionada | variable según repositorio | GitHub / papers |
 
-No se dispone de datos verificables de modelos comparables en la información proporcionada; la comparativa anterior es estructural y no de rendimiento.
+No se dispone de datos de rendimiento de alternativas comparables en la información proporcionada, por lo que la comparación cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- El resultado declarado de recompensa media es 0,00 ± 0,00, lo que indica que la política no aprendió una estrategia efectiva en el entorno según la propia model card; no debe usarse como referencia de rendimiento.
-- No se declara licencia, por lo que el uso comercial queda sin autorización explícita y requiere contactar con el autor.
-- No se declaran idiomas ni datos de sesgo; al no procesar lenguaje natural, los sesgos relevantes serían los del simulador ViZDoom y los bots del entorno, no documentados.
-- Riesgo de alucinación no aplica en el sentido de LLM, pero sí existe riesgo de sobreinterpretar el checkpoint como un agente competente cuando la métrica declarada es nula.
-- El artefacto está atado a la versión de Sample-Factory 2.0 y a la configuración del entorno `doom_deathmatch_bots`; cambios de versión pueden romper la carga o la reproducción.
-- No hay información sobre el número de pasos de entrenamiento, la configuración de hiperparámetros ni la semilla, lo que dificulta la reproducibilidad exacta.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de validación por parte de la comunidad.
-- No es un modelo de lenguaje: no debe evaluarse con benchmarks tipo MMLU, HumanEval o GSM8K ni desplegarse en pipelines de NLP.
+- El resultado de recompensa (73,00 ± 0,00) está declarado por el autor y marcado como no verificado; la desviación típica nula sugiere una única evaluación o un número muy reducido de episodios, lo que limita su fiabilidad estadística.
+- No hay licencia declarada: no se puede asumir permiso para uso comercial ni para redistribución; conviene contactar con el autor antes de cualquier uso fuera del ámbito docente.
+- El modelo está especializado en un único entorno (`doom_deathmatch_bots`); no generaliza a otros juegos, tareas o dominios sin reentrenamiento.
+- No es un modelo de lenguaje: no genera texto, no responde a prompts y no soporta tool calling ni razonamiento multi-paso en el sentido de los LLM.
+- Riesgo de sobreajuste a la configuración concreta del entorno (mapa, número de bots, semilla) usada durante el entrenamiento; el comportamiento puede degradarse con cambios en la configuración.
+- La model card no documenta sesgos, datos de entrenamiento ni procedimiento de evaluación, lo que dificulta la auditoría del comportamiento del agente.
+- El repositorio incluye logs y checkpoints intermedios; conviene verificar qué fichero corresponde a la política final antes de desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Abuudiii/rl_course_vizdoom_deathmatch_bots
-- Sample-Factory (repositorio): https://github.com/alex-petrenko/sample-factory
+- Sample-Factory (GitHub): https://github.com/alex-petrenko/sample-factory
 - Documentación de Sample-Factory: https://www.samplefactory.dev/
-- Guía de integración con Hugging Face: https://www.samplefactory.dev/10-huggingface/huggingface/
+- Guía de integración con Hugging Face de Sample-Factory: https://www.samplefactory.dev/10-huggingface/huggingface/
+- ViZDoom (entorno `doom_deathmatch_bots`): no disponible en la información proporcionada

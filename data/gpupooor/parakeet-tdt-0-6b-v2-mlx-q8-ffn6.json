@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "GPUPooor/parakeet-tdt-0.6b-v2-mlx-q8-ffn6",
+  "slug": "gpupooor-parakeet-tdt-0-6b-v2-mlx-q8-ffn6",
+  "author": "GPUPooor",
+  "url": "https://huggingface.co/GPUPooor/parakeet-tdt-0.6b-v2-mlx-q8-ffn6",
+  "created_at": "2026-12-09T07:11:48.000Z",
+  "updated_at": "2026-12-09T07:13:44.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "apple-silicon",
+    "parakeet",
+    "automatic-speech-recognition",
+    "quantized",
+    "mixed-precision",
+    "en",
+    "base_model:nvidia/parakeet-tdt-0.6b-v2",
+    "base_model:quantized:nvidia/parakeet-tdt-0.6b-v2",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 155579014,
+  "parameters_human": "155.6M",
+  "storage_bytes": 583877888,
+  "storage_human": "584 MB",
+  "context_length": null,
+  "base_model": "nvidia/parakeet-tdt-0.6b-v2",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

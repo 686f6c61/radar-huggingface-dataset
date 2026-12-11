@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ali-Mhrez/Qwen3-4B-Instruct-2507-SD-UnifiedFC-4096-44-v2 at main",
-      "url": "https://huggingface.co/Ali-Mhrez/Qwen3-4B-Instruct-2507-SD-UnifiedFC-4096-44-v2/tree/main",
-      "snippet": "Instructions to use Ali-Mhrez/Qwen3-4B-Instruct-2507-SD-UnifiedFC-4096-44-v2 with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Transformers How to use Ali-Mhrez/Qwen3-4B-Instruct-2507-SD-UnifiedFC-4096-44-v2 with Transformers:"
-    },
-    {
-      "title": "Ali-Mhrez/Qwen3-4B-Instruct-2507-SD-UnifiedFC-4096-44 · Hugging Face",
-      "url": "https://huggingface.co/Ali-Mhrez/Qwen3-4B-Instruct-2507-SD-UnifiedFC-4096-44",
-      "snippet": "Model Card for Qwen3-4B-Instruct-2507-SD-UnifiedFC-4096-44 This model is a fine-tuned version of unsloth/Qwen3-4B-Instruct-2507. It has been trained using TRL."
-    }
-  ]
+  "sources": []
 }

@@ -34,5 +34,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Deploy agents in Microsoft Teams - Microsoft Copilot Studio",
+      "url": "https://learn.microsoft.com/en-us/microsoft-copilot-studio/guidance/deploy-agent-teams",
+      "snippet": "Oct 28, 2026 · Learn how to deploy Copilot Studio agents in Microsoft Teams with best practices for managing session lifecycle, …Read more"
+    }
+  ]
 }

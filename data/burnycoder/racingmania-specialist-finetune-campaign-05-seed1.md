@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`racingmania-specialist-finetune-campaign-05-seed1` es un agente de aprendizaje por refuerzo (RL) publicado por el desarrollador independiente BurnyCoder (Libor "Burny" Burian) dentro del proyecto de investigación RacingMania. No es un modelo de lenguaje: es una política neuronal entrenada con PPO para conducir un coche en un videojuego de carreras 3D original para navegador, construido con three.js y el motor de físicas cannon-es (`RaycastVehicle`). El repositorio del proyecto incluye el juego, un port en PyTorch de la misma física del vehículo y el código de entrenamiento.
+RacingMania specialist finetune campaign-05 seed1 es un agente de refuerzo (reinforcement learning) entrenado con PPO para conducir un coche en RacingMania, un videojuego de carreras contrarreloj 3D para navegador construido con three.js y cannon-es. El modelo no es un modelo de lenguaje: es una política neuronal que mapea el estado del coche y 20 puntos de anticipación de la pista a acciones de dirección y pedales. Lo desarrolla BurnyCoder como parte de un proyecto de investigación sobre aprendizaje por refuerzo en juegos de carreras con generación procedural de circuitos.
 
-El artefacto corresponde a la campaña de fine-tuning 05, semilla 1, de una serie de especialistas entrenados sobre una única pista (campaign-05). La política es una MLP de 2 capas de 256 unidades con activación tanh, con dos cabezas de tres vías (dirección y pedales) que comparten tronco actor-crítico. La observación combina el estado del coche con puntos de look-ahead sobre la línea central de la pista, y el objetivo de recompensa es el progreso respecto a esa línea central.
+Este checkpoint concreto es un especialista obtenido por fine-tuning del generalista seed 1 sobre un único circuito hecho a mano (campaign-05, "Grand Tour", 1.111 m con 2 saltos y peralte de hasta 12°). Entrenó 200 millones de pasos de agente durante 0,26 horas en una GPU, partiendo de pesos que ya sabían conducir pistas generadas. Su relevancia está en el estudio del olvido catastrófico: la model card compara explícitamente su rendimiento en su circuito de entrenamiento con lo que pierde en pistas no vistas.
 
-El interés de esta ficha es acotado y debe leerse con cautela: el propio autor marca el estado del modelo como "planned" (registrado, con código y configuración subidos antes del entrenamiento), y la model card indica explícitamente que no se ha registrado ningún paso de entrenamiento, hora de reloj, commit de Git, configuración de entrenamiento ni evaluación. Por tanto, se trata de un registro de reproducibilidad de un experimento, no de un modelo con resultados verificables publicados.
+La arquitectura es un MLP de 2x256 con activación tanh y dos cabezas de 3 vías (dirección izquierda/ninguna/derecha y gas/derrape/freno). Se distribuye en PyTorch y ONNX, licencia MIT, y el repositorio asociado incluye código, paper y resultados completos.
 
 ## Especificaciones tecnicas
 
@@ -15,65 +15,82 @@ El interés de esta ficha es acotado y debe leerse con cautela: el propio autor 
 | Arquitectura | MLP 2x256 tanh (actor y crítico), dos cabezas de 3 vías |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; observación = estado del coche + puntos de look-ahead con ventana `window_k`) |
-| Tipos de cuantizacion | no disponible (exportación a ONNX con normalizador congelado; no se documentan cuantizaciones) |
+| Longitud de contexto | no aplica (observación: estado del coche + 20 puntos de anticipación, ventana configurable `window_k`) |
+| Tipos de cuantizacion | no disponible (se distribuye en fp32 PyTorch y ONNX) |
 | Idiomas soportados | no aplica (agente de control, no procesa lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`final.pt`: `agent`, `norm`, `ppo`, `env_cfg`, `obs_dim`) y ONNX (`policy.onnx`) |
+| Formato de pesos | `final.pt` (PyTorch, incluye `agent`, `norm`, `ppo`, `env_cfg`, `obs_dim`) y `policy.onnx` (observación + normalizador congelado + actor en un grafo) |
 
 ## Arquitectura y entrenamiento
 
-La política es una red neuronal tipo perceptrón multicapa con dos capas ocultas de 256 unidades y activación tanh, compartida entre actor y crítico, con dos cabezas de salida de tres vías cada una: una para dirección (izquierda / ninguna / derecha) y otra para pedales (acelerar / inercia / frenar). El algoritmo de entrenamiento es PPO (Proximal Policy Optimization). La observación por defecto combina el estado del coche con puntos de look-ahead sobre la línea central, parametrizados por `window_k`, y el objetivo de recompensa es el progreso respecto a la línea central. Los estados iniciales de cada episodio son parado y posiciones aleatorias sobre la línea central.
+La política es un perceptrón multicapa con dos capas ocultas de 256 unidades y activación tanh, compartido entre actor y crítico (ActorCritic), con dos cabezas de clasificación de 3 vías cada una. La observación combina el estado del coche con 20 puntos de anticipación sobre la línea central de la pista; el objetivo de recompensa es el progreso respecto a esa línea central. El entrenamiento usa PPO sobre un port a PyTorch de la física del coche del juego (cannon-es `RaycastVehicle`), lo que permite entrenar en lotes mucho más rápido que en el navegador.
 
-El entrenamiento se realizó sobre una única pista (campaign-05) y la física corresponde a la versión v1. La model card no registra el número de pasos de agente entrenados, las horas de reloj, el commit de Git ni la configuración de entrenamiento (`run.json` aparece como "Not logged yet"), y el estado del artefacto figura como "planned", es decir, código y configuración subidos antes de ejecutar el entrenamiento. No se documenta uso de RLHF, DPO ni técnicas de decodificación especulativa; tampoco se describe innovación técnica adicional más allá del pipeline de simulación batcheada en PyTorch y la exportación de la política completa (función de observación + normalizador congelado + actor) a un único grafo ONNX para su ejecución en el navegador.
+Este checkpoint parte de los pesos del generalista seed 1 y se afina exclusivamente sobre el circuito campaign-05 durante 200.278.016 pasos de agente (0,26 horas de reloj en una GPU). Los estados iniciales se muestrean con salida parada y posición aleatoria sobre la línea central a partes iguales (p=0,5). El commit de git asociado es `01ec251c45cee81d3f6dde5cea78f8ac85e02769`. No se documentan en la información disponible detalles sobre RLHF, DPO ni innovaciones de decodificación, ya que no aplican a un agente de control.
 
 ## Capacidades
 
-- Control de conducción en un entorno de carreras 3D: produce acciones discretas de dirección (izquierda, ninguna, derecha) y pedales (acelerar, inercia, frenar).
-- Seguimiento de la línea central y progreso en pista mediante observaciones de look-ahead.
-- Inferencia determinista (acción más probable) y estocástica, según el modo configurado en `ppo.action_mode`.
-- Exportación a ONNX para ejecución en el navegador dentro del juego RacingMania ("Watch the AI").
-- Carga en PyTorch dentro del repositorio del proyecto, con normalizador de observaciones congelado.
-- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingües, visión, audio ni modo de razonamiento: es una política de control, no un modelo generativo de propósito general.
+- Control de conducción en tiempo real: produce acciones discretas de dirección (izquierda/ninguna/derecha) y pedales (gas/derrape/freno) a partir del estado del coche y la geometría futura de la pista.
+- Conducción sobre el circuito de entrenamiento (campaign-05): completa vueltas con salida parada en 32,78 s, 1,71 veces más rápido que el conductor scriptado de referencia (56,07 s).
+- Generalización parcial a pistas generadas no vistas: mantiene una tasa de finalización del 54,9 % en 971 pistas de test generadas proceduralmente.
+- Inferencia determinista: selecciona la acción más probable, lo que permite reproducibilidad exacta de las evaluaciones.
+- Exportación a ONNX: la política completa (observación + normalizador + actor) se ejecuta en el navegador dentro del juego.
+- Replay de evaluaciones: los estados registrados durante la evaluación se reproducen en el navegador para verificar visualmente cada ejecución.
+- No soporta tool calling, agentes multi-paso, capacidades multilingües ni modos de razonamiento: es un agente de control específico de dominio.
 
 ## Casos de uso
 
-- Reproducción de experimentos de RL: cargar `final.pt` o `policy.onnx` junto con `run.json` y las curvas de entrenamiento para replicar la campaña 05, semilla 1, dentro del repositorio con `uv sync`.
-- Demostración interactiva en navegador: seleccionar el modelo en la opción "Watch the AI" del juego (`web/index.html` o la página de GitHub Pages) para observar la política conduciendo en la pista campaign-05.
-- Estudio de especialización por pista: comparar este especialista de campaign-05 con los de otras campañas y semillas para analizar la varianza entre semillas y la transferencia entre pistas.
-- Benchmark de referencia para agentes de conducción: usar la métrica SWS (success-weighted speed) definida por el proyecto como base para evaluar políticas propias en el mismo entorno y física v1.
-- Integración en pipelines de simulación batcheada: emplear la política como controlador dentro del port en PyTorch de la física del coche para generar trayectorias o datos de entrenamiento adicionales.
-- Docencia y divulgación de RL: ejemplo completo y de código abierto (MIT) de un ciclo PPO desde la simulación hasta el despliegue en navegador vía ONNX.
+- Investigación sobre olvido catastrófico: comparar este especialista afinado con el especialista entrenado desde cero permite cuantificar cuánto conocimiento general pierde el fine-tuning sobre una sola tarea; la model card está diseñada explícitamente para este análisis.
+- Baseline de referencia en experimentos de RL: sirve como punto de partida reproducible (seed 1, commit fijado, curvas de entrenamiento y validación incluidas) para comparar nuevas variantes de PPO o de recompensa.
+- Conducción autónoma simulada en el navegador: el `policy.onnx` se integra directamente en el juego web para que el coche conduzca en vivo con "Watch AI", útil para demos y validación visual del comportamiento.
+- Evaluación de robustez ante generación procedural: con 971 pistas de test no vistas y métricas por pista en `eval/`, permite estudiar la degradación del rendimiento según la dificultad del circuito generado.
+- Estudio de transferencia de políticas: al partir de un generalista, el checkpoint documenta el efecto de especializar una política en un único escenario, un caso práctico de transfer learning en RL.
+- Reproducción de resultados: los ficheros `run.json`, curvas y CSV de evaluación permiten replicar exactamente las métricas declaradas, algo poco habitual en checkpoints de RL publicados.
+- Docencia de deep RL: el tamaño reducido del MLP y la disponibilidad del código del entorno lo hacen adecuado para prácticas donde el alumnado entrene y evalúe políticas propias.
 
 ## Benchmarks y rendimiento
 
-La model card define la métrica de evaluación SWS (success-weighted speed: media sobre pistas de terminadas × tiempo del conductor scriptado / tiempo del agente, con intervalos de confianza bootstrap al 95 % sobre pistas, una semilla) e indica explícitamente: "Not evaluated yet." No se han publicado resultados de benchmarks en la información disponible.
+Datos declarados por el autor (no verificados). SWS (success-weighted speed) es la media sobre pistas de terminada × (tiempo del conductor scriptado / tiempo del agente); 1,0 significa terminar todas las pistas tan rápido como la referencia scriptada. Una ejecución determinista por pista desde parado con la acción más probable; intervalos bootstrap al 95 % sobre pistas (una sola semilla).
+
+| Conjunto de pistas | Pistas | SWS [IC 95 %] | Finalizadas |
+|---|---|---|---|
+| Campaign (hechas a mano) | 5 | 1,057 [0,307, 1,808] | 60,0 % |
+| Test (generadas no vistas) | 971 | 0,842 [0,794, 0,890] | 54,9 % |
+
+Resultado destacado en su pista de entrenamiento: 32,78 s frente a los 56,07 s del conductor scriptado (1,71× su velocidad).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamaño de la red (MLP 2x256), la inferencia es viable en CPU y en cualquier GPU consumer, pero no se publican cifras.
-- GPU recomendadas: no disponibles; el artefacto está pensado para ejecutarse en CPU (PyTorch con `map_location="cpu"`) y en navegador mediante ONNX Runtime.
-- Cabe en cualquier GPU consumer y en CPU; el despliegue principal es el navegador.
-- Opciones de despliegue: PyTorch dentro del repositorio del proyecto y ONNX Runtime (`onnxruntime`) para el juego en navegador.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: mínima; el MLP 2x256 ocupa del orden de unos pocos MB en fp32, por lo que cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: cualquiera; el entrenamiento declarado se completó en 0,26 horas en una sola GPU (modelo no especificado en la información disponible). Para inferencia basta CPU con ONNX Runtime.
+- GPU consumer: sí, cualquier tarjeta moderna e incluso integradas; el cuello de botella es el entorno de simulación, no la red.
+- Opciones de despliegue: PyTorch (cargando `final.pt` dentro del repositorio con `uv sync`), ONNX Runtime (`policy.onnx`) y el propio juego web en el navegador vía ONNX.
+- Latencia y throughput: no disponibles de forma explícita; por el tamaño de la red y el uso de ONNX, la inferencia por paso es del orden de microsegundos a milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (agentes RL para conducción en un juego propio) con parámetros, contexto, rendimiento y licencia verificables.
+| Modelo | Algoritmo | Arquitectura | Entrenamiento | SWS test | Licencia |
+|---|---|---|---|---|---|
+| Este modelo (specialist finetune campaign-05, seed1) | PPO | MLP 2x256 tanh | Fine-tuning 200M pasos sobre campaign-05 desde generalista seed 1 | 0,842 (971 pistas) | MIT |
+| Specialist from-scratch campaign-05 (mismo proyecto) | PPO | MLP 2x256 tanh | Entrenamiento desde cero sobre campaign-05 | no disponible en esta ficha | MIT |
+| Generalist seed 1 (mismo proyecto) | PPO | MLP 2x256 tanh | Entrenamiento sobre pistas generadas | no disponible en esta ficha | MIT |
+
+Las alternativas del mismo proyecto se mencionan en la model card (el especialista desde cero y el generalista de partida), pero sus métricas concretas no se incluyen en la información proporcionada. No se conocen modelos externos comparables publicados con estas características en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Estado "planned": el autor registra el artefacto antes del entrenamiento; no constan pasos entrenados, horas, commit ni configuración de entrenamiento, por lo que la existencia de una política entrenada y funcional no está verificada.
-- Sin evaluación publicada: la sección de evaluación figura como "Not evaluated yet"; no hay métricas SWS ni resultados por pista.
-- Especialización estrecha: entrenado sobre una única pista (campaign-05); no hay evidencia de generalización a otras pistas ni a variaciones de física distintas de la v1.
-- Sin datos de sesgo ni de alucinación aplicables (no es un modelo de lenguaje), pero tampoco se documentan análisis de robustez, varianza entre semillas ni fallos conocidos.
-- Licencia MIT permite uso comercial, pero el artefacto es un checkpoint de investigación sin garantías de rendimiento; conviene no desplegarlo en producción sin evaluación propia.
-- Dependencia del repositorio del proyecto para cargar `final.pt` (importa `racingmania.env.obs`, `racingmania.rl.networks` y `racingmania.rl.normalizer`); el ONNX requiere respetar el contrato de entradas y salidas descrito en `docs/formats.md`, sección "Policy model".
-- Idiomas: no aplica; no procesa texto.
+- Especialización estrecha: el modelo está afinado solo para campaign-05 y pierde rendimiento en pistas no vistas (SWS 0,842 y solo 54,9 % de finalización en el conjunto de test generado).
+- Tasa de finalización baja incluso en su conjunto de entrenamiento (60 % en las 5 pistas de campaña), con intervalos de confianza muy amplios (SWS entre 0,307 y 1,808) por el reducido número de pistas y una sola semilla.
+- Métricas no verificadas: los resultados del model-index están declarados por el autor (`verified: false`) y no han sido auditados por terceros.
+- No es un modelo de lenguaje: no procesa texto, no soporta instrucciones, tool calling ni multilingüismo; cualquier uso fuera del control de conducción en RacingMania carece de sentido.
+- Dependencia del entorno: la política asume la física y el formato de observación del port a PyTorch del juego (versión de física v1); cambios en la simulación pueden invalidar el comportamiento.
+- Riesgo de sobreajuste al circuito: al entrenar solo en una pista, puede explotar particularidades de su geometría (saltos, peralte) que no se transfieren a otros trazados.
+- Licencia MIT: permite uso comercial y modificación, pero sin garantías; conviene citar el repositorio original y el commit de referencia.
+- Sin datos de sesgos sociales (no aplica) ni de alucinación en el sentido de modelos generativos; el riesgo equivalente es la selección de acciones erróneas en situaciones no cubiertas por el entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BurnyCoder/racingmania-specialist-finetune-campaign-05-seed1
+- Modelo en Hugging Face: https://huggingface.co/BurnyCoder/racingmania-specialist-finetune-campaign-05-seed1
 - Repositorio del proyecto (código, paper y resultados): https://github.com/BurnyCoder/reinforcement-learning-in-trackmania-like-racing-game
-- Juego en navegador (GitHub Pages): https://github.com/BurnyCoder/reinforcement-learning-in-trackmania-like-racing-game (ruta `web/index.html` en el repositorio)
-- Documentación de formatos (sección "Policy model"): `docs/formats.md` dentro del repositorio del proyecto
+- Vídeos de evaluación del proyecto: https://github.com/BurnyCoder/reinforcement-learning-in-trackmania-like-racing-game#videos
+- Vídeo de la ejecución oficial de este modelo: https://huggingface.co/BurnyCoder/racingmania-specialist-finetune-campaign-05-seed1/resolve/main/videos/specialist-finetune-campaign-05-seed1_campaign-05.mp4
+- Documentación de formatos (sección "Policy model"): https://github.com/BurnyCoder/reinforcement-learning-in-trackmania-like-racing-game/blob/main/docs/formats.md

@@ -103,26 +103,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenWhispr: Open-Source Dictation Software (Free Download)",
-      "url": "https://openwhispr.com/",
-      "snippet": "OpenWhispr is open-source dictation software you can rely on. Dictate, transcribe, and capture meeting notes with fast, accurate AI …Read more"
-    },
-    {
-      "title": "OpenWhispr : logiciel de dictée open source (gratuit)",
-      "url": "https://openwhispr.com/fr",
-      "snippet": "OpenWhispr est un logiciel de dictée open source fiable. Dictez, transcrivez et prenez des notes de réunion grâce à une IA vocale …Read more"
-    },
-    {
-      "title": "GitHub - OpenWhispr/openwhispr: Voice-to-text dictation app with …",
-      "url": "https://github.com/openwhispr/openwhispr",
-      "snippet": "Privacy-first voice-to-text dictation with AI agents, meeting transcription, and notes. Cross-platform for macOS, Windows, and Linux. …Read more"
-    },
-    {
-      "title": "OpenWhispr - GitHub",
-      "url": "https://github.com/OpenWhispr",
-      "snippet": "openwhispr-plugin Public OpenWhispr's plugin for Claude: skills for meeting recaps, note search, dictionary, snippets, weekly …Read more"
-    }
-  ]
+  "sources": []
 }

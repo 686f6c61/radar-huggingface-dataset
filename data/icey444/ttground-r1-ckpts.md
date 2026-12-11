@@ -2,71 +2,84 @@
 
 ## Resumen
 
-Este repositorio contiene los checkpoints de reproducción del estudio "Ground-R1" (denominado "demystify study"), publicados por el usuario Icey444. Se trata de pesos de modelos entrenados mediante aprendizaje por refuerzo (RL) y fine-tuning supervisado (SFT) sobre el modelo base Qwen2.5-VL-7B-Instruct. El objetivo es permitir a la comunidad reproducir y analizar los experimentos descritos en el estudio, que investiga el comportamiento de técnicas de entrenamiento como GRPO (Group Relative Policy Optimization) en modelos de visión-lenguaje.
+`Icey444/ttground-r1-ckpts` es un repositorio de checkpoints alojado en Hugging Face por el usuario Icey444. Por el nombre y el contenido declarado, se trata de un conjunto de pesos en formato safetensors (etiqueta `safetensors`) asociado a un modelo denominado "ttground-r1", presumiblemente un modelo de razonamiento (el sufijo "r1" es habitual en la familia DeepSeek-R1 y en derivados que replican su enfoque). No obstante, la model card pública no aporta información sobre arquitectura, parámetros, contexto ni datos de entrenamiento.
 
-Los checkpoints están organizados por etapa de entrenamiento (RL y SFT) y por semilla, siguiendo una convención de nombres estricta. El repositorio incluye únicamente pesos y configuraciones (shards, tokenizer, plantilla de chat, estado del entrenador), sin el estado del optimizador de DeepSpeed, por lo que son adecuados para evaluación y warm-start, pero no para reanudar entrenamiento exacto. Con un tamaño total de 739,9 GB, el repositorio alberga múltiples variantes y pasos de entrenamiento.
+El dato más relevante del repositorio es su tamaño: 1204,3 GB, lo que sitúa el conjunto de pesos en el orden de un modelo de centenares de miles de millones de parámetros en precisión completa (bf16/fp16), o de un modelo mixto de expertos (MoE) de gran escala. El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de poder descargar los ficheros.
 
-La relevancia de este repositorio radica en su utilidad para investigadores que necesiten reproducir resultados de entrenamiento de RL en modelos multimodales, así como para estudiar el efecto de diferentes configuraciones (baseline, ground, vanilla) en el rendimiento final.
+La información disponible es muy limitada: cero descargas, cero likes, sin pipeline declarado, sin licencia, sin idiomas y sin enlaces a paper, blog o demo. Todo lo que sigue se basa exclusivamente en los metadatos del repositorio; cualquier dato técnico no confirmado se marca como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2.5-VL (transformer de vision-lenguaje) |
-| Parametros totales | 7B (modelo base Qwen2.5-VL-7B-Instruct) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (presumiblemente transformer o MoE, sin confirmar) |
+| Parametros totales | no disponible (el tamano del repo, 1204,3 GB, sugiere cientos de miles de millones en bf16/fp16) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin cuantizar) |
+| Tipos de cuantizacion | no disponible (solo se declara safetensors; no se listan GGUF, AWQ, GPTQ ni FP8) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Los checkpoints se generan a partir del modelo base Qwen2.5-VL-7B-Instruct. Según la model card, los experimentos de RL se inicializan directamente desde este modelo base, sin cold-start desde un checkpoint SFT, tal como indica el estudio original ("we do not employ curated SFT dataset for cold-start training..."). Los experimentos de SFT utilizan un batch efectivo de 128 (per-device 4 × grad-accum 4 × 8 GPUs) y 125 pasos, lo que equivale aproximadamente a 0,494 épocas. No se proporcionan detalles sobre el dataset de entrenamiento, el número de tokens, ni la composición de los datos.
+No se ha publicado información sobre la arquitectura en los metadatos del repositorio. El nombre "ttground-r1" y la etiqueta `safetensors` son los únicos indicios: el sufijo "r1" sugiere un modelo orientado a razonamiento, posiblemente con modo de pensamiento extendido, pero no hay confirmación en la model card. Tampoco se especifica si se trata de un transformer denso, un MoE, un modelo híbrido o una variante con atención lineal.
 
-La convención de nombres distingue entre etapas `rl/` y `sft/`, con sufijos que indican la semilla y el paso de checkpoint. Se incluye el estado del entrenador (`trainer_state.json`) para verificar que los checkpoints SFT se entrenaron con el batch de referencia.
+Respecto al entrenamiento, no hay datos sobre número de tokens, composición del dataset, uso de RLHF, DPO, RL con recompensas verificables ni ninguna otra innovación técnica (decodificación especulativa, atención lineal, etc.). El repositorio parece ser una colección de checkpoints intermedios o finales ("ckpts") más que un modelo con documentación de entrenamiento publicada.
 
 ## Capacidades
 
-- Al ser checkpoints del modelo Qwen2.5-VL-7B-Instruct, heredan las capacidades de dicho modelo: comprensión de imágenes y texto, generación de texto, razonamiento visual y respuesta a instrucciones.
-- No se dispone de información específica sobre capacidades adicionales adquiridas durante el entrenamiento RL/SFT (por ejemplo, tool calling, agentes o razonamiento multi-paso) en la documentación proporcionada.
-- El repositorio no incluye demos ni ejemplos de uso, por lo que las capacidades prácticas deben inferirse del modelo base.
+- Generación de texto: no confirmada explícitamente, pero esperable en un modelo de esta categoría.
+- Razonamiento multi-paso: probable por el sufijo "r1", sin confirmar.
+- Código y matemáticas: no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes: no disponible.
+- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Etiquetas think: no se mencionan en la información disponible.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de investigacion: los checkpoints permiten replicar los resultados del estudio Ground-R1, comparando variantes (baseline, ground, vanilla) y semillas.
-- Analisis de dinamicas de entrenamiento: al disponer de checkpoints en diferentes pasos (por ejemplo, ckpt1000 en RL), se puede estudiar la evolucion del modelo durante el entrenamiento.
-- Warm-start para fine-tuning: los pesos pueden usarse como inicializacion para nuevos experimentos de SFT o RL, evitando partir de cero.
-- Evaluacion de robustez: al existir multiples semillas, se puede medir la varianza del rendimiento entre ejecuciones.
-- Estudio de metodos de RL (GRPO): el repositorio sirve como referencia para comparar implementaciones propias de GRPO u otros algoritmos.
-- Investigacion en modelos multimodales: permite analizar como el entrenamiento con RL afecta a las capacidades de vision-lenguaje del modelo base.
+Dado que no hay documentación funcional, los casos de uso son hipotéticos y deben validarse empíricamente antes de cualquier despliegue en producción:
+
+- Investigación sobre razonamiento a gran escala: el tamaño del repositorio (1204,3 GB) lo hace adecuado para estudiar el comportamiento de modelos de gran escala en tareas de razonamiento, siempre que se confirme la arquitectura y el contexto.
+- Fine-tuning supervisado sobre dominios específicos: al tratarse de checkpoints, puede servir como base para adaptaciones con LoRA o QLoRA, sujeto a los requisitos de hardware descritos más abajo.
+- Evaluación comparativa de checkpoints intermedios: la naturaleza de "ckpts" permite analizar la evolución del modelo a lo largo del entrenamiento si el autor publica la correspondencia entre ficheros y pasos.
+- Destilación hacia modelos más pequeños: un modelo de este tamaño puede emplearse como profesor para generar datos sintéticos y destilar capacidades en modelos desplegables en producción.
+- Reproducción de pipelines de RLHF/RLVR: si se confirma que es un modelo tipo R1, puede usarse para replicar recetas de razonamiento con recompensas verificables.
+- Benchmarking interno de infraestructura: útil para medir throughput y latencia de stacks de inferencia distribuida (vLLM, TGI, SGLang) en GPUs de alta gama.
+
+En ningún caso se recomienda su uso en producción sin una model card completa, licencia clara y evaluación de sesgos y alucinaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de evaluacion (MMLU, HumanEval, GSM8K, etc.) ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El tamaño del repositorio (739,9 GB) indica que contiene multiples checkpoints; cada checkpoint individual de un modelo 7B en precision fp16 ocupa aproximadamente 14 GB de VRAM para inferencia.
-- Para cargar un solo checkpoint en memoria se recomienda una GPU con al menos 16 GB de VRAM (por ejemplo, RTX 4090, A100 40GB) si se usa precision fp16 o bf16.
-- Para entrenamiento o fine-tuning con batch grande, se necesitarian multiples GPUs (el estudio menciona 8 GPUs) con suficiente memoria agregada.
-- No se especifican opciones de despliegue (vLLM, llama.cpp, etc.) en la documentacion; al ser checkpoints de investigacion, su uso principal es en entornos de entrenamiento y evaluacion con frameworks como PyTorch o DeepSpeed.
-- No se proporcionan datos de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible con precisión. Como referencia orientativa, un conjunto de pesos de 1204,3 GB en bf16/fp16 requeriría del orden de 1,2 TB de VRAM para cargarse sin cuantizar, lo que exige múltiples nodos con GPUs de 80 GB (por ejemplo, 16×H100 80 GB o más, según el paralelismo y el overhead de KV cache).
+- GPU recomendadas: H100, H200, A100 80 GB en configuraciones multi-nodo; no se dispone de datos de rendimiento específicos.
+- GPU de consumo: no cabe en ninguna GPU de consumo actual (RTX 4090 24 GB, RTX 5090, etc.) sin cuantización extrema y, aun así, el tamaño del repositorio lo hace inviable en una sola tarjeta.
+- Opciones de despliegue: vLLM, TGI, SGLang o TensorRT-LLM en configuraciones multi-GPU; llama.cpp/Ollama solo serían viables si el autor publicase versiones GGUF cuantizadas, que no se listan.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion del repositorio. Dado que el modelo base es Qwen2.5-VL-7B-Instruct, podria compararse con otros modelos de vision-lenguaje de tamano similar (por ejemplo, LLaVA-NeXT, InternVL), pero no hay datos de rendimiento en este repositorio para establecer una comparacion.
+No disponible. No se conocen modelos comparables identificables a partir de la información proporcionada, ya que se desconoce el tamaño exacto, la arquitectura y el contexto del modelo.
 
 ## Limitaciones y advertencias
 
-- No se especifica la licencia de uso; se debe contactar con el autor antes de cualquier uso comercial o redistribucion.
-- Los checkpoints no incluyen el estado del optimizador, por lo que no es posible reanudar entrenamiento exactamente desde el punto guardado.
-- La informacion sobre el dataset de entrenamiento es inexistente, lo que limita la interpretacion de los resultados y la reproducibilidad completa.
-- Al ser un repositorio de investigacion, no se garantiza que los modelos sean adecuados para produccion; pueden presentar sesgos o alucinaciones tipicas de modelos entrenados con datos no filtrados.
-- La convencion de nombres exige conocer la semilla para ubicar correctamente cada checkpoint; los checkpoints sin semilla registrada (como el ejemplo `LEGACY`) no pueden asignarse a una fila de la matriz de experimentos.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face; no es posible su uso sin autorización del autor.
+- Licencia no especificada: no se puede determinar si el uso comercial está permitido; en ausencia de licencia, debe asumirse que no lo está.
+- Documentación inexistente: sin model card técnica, no se pueden evaluar sesgos, alucinaciones, idiomas ni limitaciones de contexto.
+- Riesgo de alucinación: desconocido, pero inherente a los modelos generativos de gran escala.
+- Sesgos conocidos: no documentados.
+- Idiomas: no declarados; no se puede garantizar un rendimiento adecuado en castellano.
+- Requisitos de hardware extremos: 1204,3 GB de pesos implican infraestructura multi-nodo y costes elevados de almacenamiento y cómputo.
+- Checkpoints sin garantía de calidad: al ser un repositorio de "ckpts", puede contener estados intermedios no aptos para uso directo.
+- Fecha de creación futura en los metadatos (2026-08-17): inconsistencia que conviene verificar antes de confiar en los datos del repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Icey444/ttground-r1-ckpts
-- Modelo base (referencia): Qwen2.5-VL-7B-Instruct (no se proporciona enlace directo en la informacion)
+- Repositorio en Hugging Face: https://huggingface.co/Icey444/ttground-r1-ckpts
+- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.

@@ -2,81 +2,90 @@
 
 ## Resumen
 
-`hirundo-io/Qwen3.5-0.8B-hardened` es un modelo multimodal de la familia Qwen3.5, desarrollado por el usuario `hirundo-io`. Según la información disponible en Hugging Face, se trata de un modelo de tipo `image-text-to-text`, es decir, capaz de procesar imágenes y texto para generar respuestas conversacionales. El modelo cuenta con 852.985.920 parámetros totales, lo que lo sitúa en la categoría de modelos compactos de aproximadamente 0,8B. El repositorio tiene un tamaño de 1,7 GB y los pesos se distribuyen en formato `safetensors`.
+Qwen3.5-0.8B-hardened es un ajuste fino del modelo base Qwen/Qwen3.5-0.8B, publicado por hirundo-io, cuyo objetivo declarado es el endurecimiento de seguridad frente a ataques de prompt injection y la eliminación de comportamientos no deseados mediante técnicas de *behavioral unlearning*. El modelo conserva la modalidad image-text-to-text del original (procesa imagen y texto de entrada y genera texto) y mantiene la licencia Apache 2.0 del modelo base.
 
-El nombre "hardened" sugiere un posible ajuste o endurecimiento del modelo base, aunque no se proporciona documentación al respecto. El acceso al repositorio está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face para poder descargar y utilizar el modelo. A día de hoy no se han registrado descargas ni likes, lo que indica que es un modelo poco conocido o de reciente publicación.
+Se trata de un modelo de 852.985.920 parámetros (aproximadamente 0,85 mil millones), lo que lo sitúa en la gama ultraligera, apta para despliegue en hardware de consumo y entornos con latencia estricta. El repositorio ocupa 1,7 GB en formato safetensors y es compatible con la librería transformers y con endpoints compatibles.
 
-## Especificaciones técnicas
+Su relevancia actual radica en la creciente demanda de modelos pequeños que puedan desplegarse en el borde (edge) con garantías de robustez frente a manipulación de instrucciones. No obstante, la información pública disponible es muy limitada: no se detallan idiomas soportados, composición del dataset de entrenamiento ni resultados de benchmarks, y el acceso está restringido (gated), requiriendo aceptar condiciones en Hugging Face.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) |
-| Parametros totales | 852.985.920 (0,8B) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (familia Qwen3.5, multimodal image-text-to-text); detalles internos no disponibles |
+| Parametros totales | 852.985.920 (aproximadamente 0,85 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; se asume compatibilidad con cuantizacion estandar de transformers, sin confirmar) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia Qwen3.5, descrita en la búsqueda web como una familia de modelos multimodales de código abierto. Su pipeline principal es `image-text-to-text`, lo que implica una arquitectura capaz de combinar un codificador visual con un modelo de lenguaje para generar texto condicionado a imágenes. No se dispone de información detallada sobre si se trata de un modelo decoder-only, encoder-decoder o híbrido, ni sobre la implementación concreta del módulo de visión.
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer multimodal de la familia Qwen3.5 orientado a tareas image-text-to-text. El ajuste realizado por hirundo-io se enmarca en técnicas de *behavioral unlearning*, es decir, la eliminación selectiva de comportamientos indeseados del modelo base, combinada con un endurecimiento explícito frente a prompt injection. Los tags del repositorio confirman estas dos líneas de trabajo: `behavioral-unlearning` y `prompt-injection` junto con `security-hardening`.
 
-En cuanto al entrenamiento, no hay datos públicos sobre el número de tokens utilizados, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. El sufijo "hardened" podría indicar un fine-tuning orientado a robustez o seguridad, pero no hay ninguna documentación que lo confirme. Por tanto, la información sobre el proceso de entrenamiento es, a día de hoy, no disponible.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas adicionales introducidas en el ajuste. Tampoco se documenta si se modificó la ventana de contexto o el tokenizador respecto al modelo base. Cualquier afirmación sobre estos puntos sería especulativa y, por tanto, se marca como no disponible.
 
 ## Capacidades
 
-- Procesamiento de imágenes y texto: el modelo puede recibir entradas multimodales (imagenes y texto) y generar texto conversacional.
-- Conversación multimodal: los tags de Hugging Face incluyen `conversational`, lo que indica su uso previsto para interacciones dialogadas.
-- Compatibilidad con Transformers: el modelo está diseñado para la librería `transformers` y es compatible con endpoints (`endpoints_compatible`).
-- No se ha documentado soporte para tool calling, function calling, agentes, razonamiento multi-paso ni capacidades de audio o visión en vídeo.
+- Generación de texto conversacional, heredada del modelo base Qwen3.5-0.8B.
+- Procesamiento de entrada multimodal imagen-texto (pipeline image-text-to-text): acepta imágenes junto con instrucciones textuales.
+- Endurecimiento frente a prompt injection: el ajuste busca resistir instrucciones maliciosas embebidas en el contexto o en las entradas.
+- Eliminación de comportamientos no deseados mediante *behavioral unlearning*.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que facilita su integración en infraestructuras de inferencia gestionadas.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponibles en la información proporcionada.
+- Capacidades multilingües: no disponibles (idiomas no especificados).
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Descripción automática de imágenes: por su tamaño compacto, puede desplegarse en aplicaciones móviles o servidores con GPU limitada para generar descripciones de fotos en tiempo real.
-- Extracción de texto de documentos escaneados: al combinar visión y lenguaje, puede transcribir texto presente en capturas de pantalla o documentos fotografiados.
-- Asistentes conversacionales en entornos edge: su reducido número de parámetros permite ejecutarlo en equipos con pocos recursos, como sistemas embebidos o servidores domésticos.
-- Moderación de contenido visual: puede analizar imágenes para detectar contenido inapropiado y generar alertas o descripciones de riesgo.
-- Accesibilidad para personas con discapacidad visual: integrado en una aplicación, puede describir escenas u objetos captados por la cámara del dispositivo.
-- Soporte técnico mediante capturas de pantalla: el usuario envía una captura de pantalla de un error o problema y el modelo genera una explicación o sugerencias de solución.
-- Análisis de gráficos y diagramas en documentación técnica: útil para interpretar figuras en informes o manuales, siempre que el modelo haya sido entrenado para ello.
+- Moderación y filtrado de entradas en aplicaciones LLM: el modelo puede emplearse como primera capa de detección de instrucciones maliciosas en prompts de usuario, aprovechando su entrenamiento específico contra prompt injection antes de reenviar la petición a un modelo mayor.
+- Asistentes conversacionales en el borde (edge): con 0,85 B de parámetros y pesos safetensors de 1,7 GB, puede desplegarse en dispositivos con recursos limitados para conversaciones multi-turno de dominio acotado.
+- Procesamiento de documentos con imagen y texto: al ser image-text-to-text, permite extraer y resumir información de capturas, formularios escaneados o diagramas acompañados de preguntas en lenguaje natural.
+- Automatización de soporte técnico de primer nivel: su tamaño reducido permite atender consultas frecuentes con baja latencia y coste por token mínimo, escalando a un modelo mayor los casos complejos.
+- Entornos con requisitos de privacidad: al poder ejecutarse en hardware local, facilita el procesamiento de datos sensibles sin salir de la infraestructura propia, siempre que se valide el comportamiento del ajuste.
+- Investigación en seguridad de LLM: sirve como banco de pruebas para evaluar técnicas de unlearning conductual y robustez frente a inyección de prompts en modelos de pequeña escala.
+- Prototipado rápido de pipelines multimodales: su compatibilidad con transformers y endpoints permite integrarlo en pruebas de concepto antes de migrar a modelos de mayor tamaño.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación comparativa para este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 852,9M parámetros, en precisión fp16 los pesos ocupan aproximadamente 1,7 GB, lo que coincide con el tamaño del repositorio. Para inferencia se estima una VRAM de 2-3 GB en fp16, y de 1-2 GB si se aplicara cuantización de 4 bits (no confirmada).
-- GPU recomendadas: el modelo es apto para GPUs de consumo como RTX 3060, RTX 4050 o similares con 4 GB o más de VRAM. No requiere GPUs de centro de datos como A100 o H100.
-- Compatibilidad con GPU de consumo: sí, siempre que se disponga de al menos 4 GB de memoria.
-- Opciones de despliegue: se puede servir con Transformers, vLLM, TGI u Ollama (en la búsqueda web aparece `qwen3.5:0.8b` en el catálogo de Ollama). Al ser un repositorio gated, se requiere autenticación para la descarga y el despliegue.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precisión completa (FP16/BF16): aproximadamente 1,7 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, alrededor de 2-3 GB según longitud de contexto.
+- Cuantización a 8 bits: aproximadamente 0,9-1,2 GB de VRAM para pesos.
+- Cuantización a 4 bits: aproximadamente 0,5-0,7 GB de VRAM para pesos.
+- GPU recomendadas: cualquier GPU de consumo moderna con al menos 4 GB de VRAM (por ejemplo, RTX 3050, RTX 4060, RTX 4090) es suficiente en FP16; para cuantización 4 bits basta con GPUs integradas o de gama baja con 2 GB.
+- Cabe en GPU de consumo: sí, en toda la gama actual, e incluso en placas con memoria unificada (Apple Silicon, iGPU con memoria compartida).
+- Opciones de despliegue: transformers (librería nativa del repositorio), endpoints compatibles; vLLM, llama.cpp, Ollama y TGI no están confirmados para esta arquitectura concreta (qwen3_5 multimodal), por lo que deben validarse.
+- Latencia y throughput estimados: no disponibles. Con 0,85 B de parámetros se espera una latencia muy baja en GPU moderna, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| hirundo-io/Qwen3.5-0.8B-hardened | 852.985.920 | no disponible | no disponible | Acceso restringido |
-| hirundo-io/Qwen3.5-4B-hardened | no disponible | no disponible | no disponible | Acceso restringido |
-| Qwen3.5 0.8B (base, via Ollama) | no disponible | no disponible | no disponible | Acceso libre (en Ollama) |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Enfoque de seguridad |
+|---|---|---|---|---|---|
+| Qwen3.5-0.8B-hardened | 0,85 B | no disponible | image-text-to-text | Apache 2.0 | Endurecido contra prompt injection y unlearning conductual |
+| Qwen/Qwen3.5-0.8B (base) | 0,85 B | no disponible | image-text-to-text | Apache 2.0 | Sin endurecimiento específico documentado |
+| Alternativas de ~1 B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para una comparativa técnica detallada de rendimiento o arquitectura. La única comparación clara es con la versión `4B-hardened` del mismo autor, que es un modelo de mayor tamaño pero con información igualmente limitada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparación se limita a parámetros, modalidad y licencia.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de poder descargar el modelo.
-- Licencia no disponible: no se puede determinar si el modelo es apto para uso comercial ni bajo qué términos.
-- Sin documentación: no se han publicado fichas técnicas, papers ni notas de versión que detallen capacidades, datos de entrenamiento o limitaciones.
-- Sin benchmarks: no hay evaluaciones públicas de razonamiento, conocimiento, código o visión, por lo que el rendimiento real es desconocido.
-- Riesgo de alucinación: al tratarse de un modelo de 0,8B, es previsible que presente una mayor tasa de errores y alucinaciones que modelos más grandes.
-- Sesgos no mitigados: no hay información sobre procesos de alineación ni filtrado de sesgos.
-- Longitud de contexto desconocida: no se especifica la ventana de contexto máxima, lo que dificulta planificar su uso en conversaciones largas o documentos extensos.
-- Sin soporte documentado para tool calling ni agentes: no se debe asumir compatibilidad con integraciones de herramientas sin verificación previa.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar la automatización de pipelines.
+- Información pública muy escasa: no se documentan idiomas, contexto, dataset de entrenamiento ni benchmarks, lo que dificulta evaluar su idoneidad para producción.
+- Riesgo de alucinación: inherente a los modelos de 0,85 B; la capacidad de razonamiento y la fidelidad factual son limitadas en comparación con modelos de mayor tamaño.
+- El endurecimiento frente a prompt injection no garantiza inmunidad: las técnicas de unlearning conductual pueden degradarse ante ataques novedosos o adaptativos; se recomienda evaluación adversarial propia.
+- Posible pérdida de capacidades por el unlearning: la eliminación de comportamientos puede afectar a la utilidad general del modelo en tareas legítimas; no hay documentación sobre el equilibrio alcanzado.
+- Idiomas no especificados: no puede asumirse un rendimiento multilingüe sólido sin validación previa.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y sus derivados deben cumplir las condiciones de Qwen; conviene revisar la licencia del modelo base antes de desplegar.
+- Sin datos de benchmarks ni de latencia: no es posible estimar su rendimiento real frente a alternativas sin pruebas propias.
+- Fecha de creación del repositorio (2026-09-05) y actualización (2026-09-30): verificar que el artefacto corresponde a la versión evaluada, dado el bajo número de descargas (6) y ausencia de likes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hirundo-io/Qwen3.5-0.8B-hardened
-- Versión 4B del mismo autor: https://huggingface.co/hirundo-io/Qwen3.5-4B-hardened
-- Variante en Ollama: https://ollama.com/library/qwen3.5:0.8b
+- Hugging Face: https://huggingface.co/hirundo-io/Qwen3.5-0.8B-hardened
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

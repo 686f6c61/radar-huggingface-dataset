@@ -33,5 +33,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "AI Chat - DeepAI",
+      "url": "https://deepai.org/chat",
+      "snippet": "AI Chat is a free AI assistant and chatbot. Ask questions, write text, create code, and make or edit images."
+    }
+  ]
 }

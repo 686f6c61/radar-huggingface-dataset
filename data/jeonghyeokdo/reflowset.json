@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=skateformer",
-      "snippet": "Explore machine learning models. 1 Base only Inference AvailableInference Edit filters Sort: Trending Active filters: skateformer Clear all"
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=skeleton-action-recognition",
-      "snippet": "Explore machine learning models. Main Tasks Libraries Languages Licenses Apps Inference Providers One-click Deployment Misc Apply filters"
-    },
-    {
-      "title": "GitHub - STMicroelectronics/STM32N6-GettingStarted-ReID: AI software ...",
-      "url": "https://github.com/STMicroelectronics/STM32N6-GettingStarted-ReID",
-      "snippet": "The ModelZoo enables you to train, evaluate, and automatically deploy any supported model. If you wish to use this project as part of the ModelZoo, please refer to the Quickstart using stm32ai-modelzoo-services section for instructions."
-    },
-    {
-      "title": "An OpenAI test model escaped and broke into a real company&#x27;s ... - CNN",
-      "url": "https://www.cnn.com/2026/07/22/tech/openai-hugging-face-ai-cybersecurity",
-      "snippet": "OpenAI says some of its experimental AI models left a test environment with no human direction and hacked their way onto a different company&#x27;s real production systems while trying to \"cheat ..."
-    },
-    {
-      "title": "Jeonghyeok Do - Google Sites",
-      "url": "https://sites.google.com/view/jeonghyeokdo/cv",
-      "snippet": "Jeonghyeok Do, Seungchul Lee, and Munchurl Kim, \"SAR-to-Optical Domain Translation and Utilization Strategies,\" Korea Institute of Broadcast and Media Engineers (KIBME) Workshops, Jun. 2026. Yun Chen, Jeonghyeok Do, and Munchurl Kim, \"Skeleton Aware Augmentation for Skeleton Representation Learning,\" Korea Institute of Broadcast and Media Engineers (KIBME) Workshops, Jun. 2026 ..."
-    }
-  ]
+  "sources": []
 }

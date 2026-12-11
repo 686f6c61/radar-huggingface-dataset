@@ -33,31 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "EllaPriest45/MinimaxH3_Styles · Hugging Face",
-      "url": "https://huggingface.co/EllaPriest45/MinimaxH3_Styles",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "EllaPriest45 (Ella G. Priest) - Hugging Face",
-      "url": "https://huggingface.co/EllaPriest45/models",
-      "snippet": "User profile of Ella G. Priest on Hugging Face"
-    },
-    {
-      "title": "GitHub - ai-models-lab/minimax-h3: MiniMax-H3-Hub, ComfyUI Workflows ...",
-      "url": "https://github.com/ai-models-lab/minimax-h3",
-      "snippet": "Official Hub for MiniMax H3 (minimaxh3.run) — An all-in-one open-source resource platform for MiniMax H3 (Hailuo AI 3.0), the state-of-the-art native multi-modal 2K AI video generation model with synchronized 3D stereo audio."
-    },
-    {
-      "title": "MiniMax H3 Model Files",
-      "url": "https://minimaxh3.run/minimax-h3-model-files-downloads",
-      "snippet": "Official MiniMax H3 repositories, ComfyUI model files, precision variants, folder paths, and GGUF status."
-    },
-    {
-      "title": "MiniMax Design: H3 LIVE NOW. Top-Tier Quality, Versatile References",
-      "url": "https://design.minimax.io/",
-      "snippet": "A new-generation multimodal AI agent that understands your creative intent and orchestrates image, video, voice and editing models — from idea to finished cut. Local files stay on your machine. Save your workflows as reusable Skills, and the agent learns your style over time."
-    }
-  ]
+  "sources": []
 }

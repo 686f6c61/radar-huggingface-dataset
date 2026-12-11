@@ -5,7 +5,7 @@
   "author": "altslate",
   "url": "https://huggingface.co/altslate/indic-router-embed-small",
   "created_at": "2026-12-09T23:53:00.000Z",
-  "updated_at": "2026-12-10T00:07:51.000Z",
+  "updated_at": "2026-12-11T06:36:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -63,7 +63,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": 140493696,
   "parameters_human": "140.5M",

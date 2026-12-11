@@ -2,96 +2,106 @@
 
 ## Resumen
 
-OCR-pipeline-historical-data es un conjunto de reconocedores de líneas de texto (line recognizers) para kraken, entrenados específicamente para transcribir escritura manuscrita del portugués brasileño del siglo XIX. El modelo lo publica el usuario KobayashiShiroe en Hugging Face y se emplea en el pipeline de OCR histórico del repositorio DeguShi/OCR-pipeline-historical-data. No es un modelo de lenguaje generativo, sino un modelo de reconocimiento óptico de escritura (HTR/OCR) orientado a documentos históricos.
+Los reconocedores de líneas Kraken de KobayashiShiroe son un conjunto de modelos de reconocimiento de escritura manuscrita (HTR) ajustados a partir de PP-OCRv6 *medium* para transcribir el *Livro de Registro de Leis nº 1* de São Carlos (Brasil, 1892-1894), un registro manuscrito en portugués brasileño del siglo XIX. El repositorio incluye los pesos del reconocedor (`st_c1m.safetensors` en su versión final v6 y `st_g3m.safetensors` en v5), una línea base de post-corrección basada en ByT5-small y el código del pipeline asociado, que añade un diccionario de época y un modelo de contexto de trigramas.
 
-Los reconocedores son un fine-tune de PP-OCRv6 *medium* (Kiessling, Zenodo 10.5281/zenodo.21788410) sobre recortes de líneas de 78 páginas del *Livro de Registro de Leis nº 1* (São Carlos, 1892–1894). El repositorio incluye dos ficheros de pesos: `st_c1m.safetensors` (v6, final) y `st_g3m.safetensors` (v5).
+El modelo no es un LLM generativo, sino un reconocedor de líneas de texto para la librería Kraken, orientado a digitalización de fondos documentales históricos. Su relevancia radica en que aborda un problema concreto y poco cubierto: la transcripción diplomática de manuscritos administrativos brasileños decimonónicos con una sola mano y un solo libro, con métricas publicadas sobre páginas retenidas.
 
-Su relevancia radica en la escasez de modelos HTR especializados en portugués histórico y en que documenta una cadena completa de transcripción con métricas de error sobre páginas no vistas. El tamaño del repositorio es de 0,1 GB y la licencia es de uso exclusivamente investigador.
+El repositorio ocupa 3,8 GB y combina los pesos del reconocedor con la línea base de corrección. La licencia es de uso exclusivamente de investigación (`research-use`), lo que condiciona fuertemente cualquier despliegue comercial.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Reconocedor de líneas kraken (fine-tune de PP-OCRv6 *medium*) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de reconocimiento de líneas, no de lenguaje) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | portugués (pt) |
-| Licencia | research-use (license: other) |
-| Formato de pesos | safetensors (`st_c1m.safetensors`, `st_g3m.safetensors`) |
+| Arquitectura | Reconocedor de líneas Kraken, ajustado desde PP-OCRv6 *medium* |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de reconocimiento de líneas, no generativo) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors) |
+| Idiomas soportados | Portugués (pt), portugués brasileño del siglo XIX |
+| Licencia | `research-use` (other); uso comercial restringido |
+| Formato de pesos | safetensors (`st_c1m.safetensors`, `st_g3m.safetensors`, `model.safetensors` para ByT5) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reconocedor de líneas para la librería kraken, construido como fine-tune de PP-OCRv6 *medium* (Kiessling, Zenodo 10.5281/zenodo.21788410). Trabaja sobre recortes de línea previamente segmentados, no sobre páginas completas; la segmentación y el post-procesado los aporta el pipeline externo. No se dispone de detalles sobre el número de parámetros ni sobre la composición interna de la arquitectura en la información proporcionada.
+El reconocedor se basa en PP-OCRv6 *medium* (Kiessling, Zenodo 10.5281/zenodo.21788410) y se ha ajustado con la librería Kraken para segmentación y reconocimiento de líneas manuscritas. El entrenamiento de `st_c1m` usó 20 épocas, tasa de aprendizaje 1e-4, aumento de datos, semilla 42 y una única NVIDIA L4. Los datos de entrenamiento son recortes de líneas de 78 páginas del mismo registro, con etiquetas de transcripción diplomática generadas con Gemini 4 Argon y alineadas a las líneas segmentadas; el autor indica explícitamente que esas etiquetas no fueron revisadas por una persona. Las 12 páginas con transcripción oficial y las 10 páginas de test nunca se vieron durante el entrenamiento.
 
-El entrenamiento se realizó con recortes de línea de 78 páginas del mismo registro. Las etiquetas son transcripciones diplomáticas generadas con Gemini 4 Argon y alineadas con las líneas segmentadas, sin revisión humana. Quedaron fuera del entrenamiento las 12 páginas con transcripción oficial y las 10 páginas de test. La configuración de `st_c1m` fue de 20 épocas, tasa de aprendizaje 1e-4, aumento de datos, semilla 42 y una única GPU NVIDIA L4. No se especifica el volumen de tokens ni el número de líneas de entrenamiento.
+El pipeline completo añade un diccionario de época y un modelo de contexto de trigramas sobre la salida del reconocedor, de modo que las métricas publicadas corresponden al sistema completo y no al reconocedor aislado. Como línea base independiente se incluye `postcorr_byt5_small/`, un `google/byt5-small` entrenado para corregir el texto codicioso de `st_c1m` sobre 80.000 pares sintéticos (líneas limpias de las 78 páginas de entrenamiento y leyes de ALESP 1889-1910, corrompidas con estadísticas de sustitución, borrado e inserción estimadas en 9 páginas de ajuste). Ese entrenamiento usó 1 época, batch 16 × 2, lr 5e-4, máximo 128 bytes, semilla 42 y una T4 (3.395 s), con transformers 4.51.3.
 
 ## Capacidades
 
-- Reconocimiento de escritura manuscrita (HTR) sobre recortes de línea de documentos históricos en portugués.
-- Transcripción diplomática de registros legales brasileños del siglo XIX.
-- Integración con la librería kraken y con el pipeline `ocr_pipeline` del repositorio del autor.
-- Post-procesado mediante diccionario de época y modelo de contexto de trigramas (aportado por el pipeline, no por el reconocedor).
-- Verificación de integridad de pesos mediante SHA-256 documentado por fichero.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Reconocimiento de líneas de escritura manuscrita sobre imágenes de documentos históricos, integrado en Kraken.
+- Transcripción diplomática de portugués brasileño decimonónico, incluyendo notación de ordinales como `1.º`.
+- Segmentación y reconocimiento dentro de un pipeline por lotes (`ocr_pipeline.batch`) con configuración JSON.
+- Post-corrección opcional mediante el modelo ByT5-small incluido como línea base (no usado por el pipeline).
+- Verificación de integridad de pesos mediante SHA-256 documentado para cada fichero.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión general, audio ni modo de pensamiento; es un reconocedor especializado, no un modelo conversacional.
+- Capacidad multilingüe: únicamente portugués.
 
 ## Casos de uso
 
-- Digitalización de libros de registro históricos: el reconocedor transcribe líneas segmentadas de registros legales del siglo XIX, un dominio con escasa cobertura en modelos OCR genéricos.
-- Investigación archivística en portugués brasileño: permite generar transcripciones de trabajo sobre fondos manuscritos para su posterior revisión por paleógrafos.
-- Construcción de corpus históricos: el pipeline asociado añade diccionario de época y modelo de trigramas, lo que facilita obtener texto limpio para análisis lingüístico diacrónico.
-- Preservación digital en instituciones: la licencia research-use encaja en proyectos académicos de digitalización con fines de conservación e investigación.
-- Evaluación de pipelines HTR: al publicar WER y CER sobre páginas retenidas y de test, sirve como referencia para comparar configuraciones de segmentación y post-procesado.
-- Prototipado de flujos kraken: el comando de uso documentado (`python -m ocr_pipeline.batch --config configs/final_v6.json`) permite desplegar un lote completo sobre un directorio de imágenes en un entorno con GPU.
-- Estudio de sesgos de etiquetado automático: al estar las etiquetas generadas por un modelo y no revisadas por personas, el modelo es útil para analizar cómo se propagan las convenciones de transcripción automática.
+- Digitalización de libros de registro municipal: el pipeline procesa lotes de imágenes de páginas y produce transcripciones diplomáticas con un CER del 1,68 % sobre páginas fuera de entrenamiento y selección, adecuado para fondos como el de la Fundação Pró-Memória de São Carlos.
+- Investigación histórica y jurídica: permite indexar y buscar leyes de 1892-1894 sin transcripción manual, usando el diccionario de época y el modelo de trigramas para mantener la ortografía original.
+- Creación de corpus lingüísticos diacrónicos: las transcripciones diplomáticas sirven para estudios de portugués brasileño del siglo XIX con notación original preservada.
+- Archivística y preservación digital: el pipeline por lotes con configuración JSON y verificación SHA-256 encaja en flujos de preservación que exigen trazabilidad de los pesos utilizados.
+- Evaluación de HTR en dominios históricos: los pesos y la línea base ByT5 permiten reproducir la comparativa de post-corrección y medir mejoras sobre texto codicioso.
+- Prototipado de corrección ortográfica histórica: el ByT5-small incluido sirve como referencia para entrenar correctores sobre pares sintéticos derivados de transcripciones propias.
+- Docencia y experimentación con Kraken: el repositorio ofrece un ejemplo completo de ajuste fino de PP-OCRv6 sobre una sola mano y un solo libro.
 
 ## Benchmarks y rendimiento
 
-Resultados del pipeline completo (v6), que incluye diccionario de época y modelo de contexto de trigramas; no corresponden al reconocedor aislado.
+Resultados del pipeline completo v6 (incluye diccionario de época y modelo de trigramas; no son del reconocedor aislado):
 
-| Conjunto de evaluación | Métrica | Valor |
+| Conjunto | Referencia | WER | CER |
+|---|---|---|---|
+| 3 páginas retenidas | Transcripción oficial | 18,74 % | 4,43 % |
+| 13 páginas fuera de entrenamiento y selección | Referencia diplomática | 4,10 % | 1,68 % |
+
+Resultados de la línea base ByT5-small (beam 4) frente al pipeline v6:
+
+| Sistema | WER retenidas | WER test |
 |---|---|---|
-| 3 páginas retenidas frente a transcripción oficial | WER | 18,74 % |
-| 3 páginas retenidas frente a transcripción oficial | CER | 4,43 % |
-| 13 páginas fuera de entrenamiento y selección frente a referencia diplomática | WER | 4,10 % |
-| 13 páginas fuera de entrenamiento y selección frente a referencia diplomática | CER | 1,68 % |
+| ByT5-small (reentrenamiento) | 21,89 % | 6,81 % |
+| ByT5-small (ejecución del paper) | 21,26 % | 6,86 % |
+| Pipeline v6 | 18,74 % | 3,49 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un modelo HTR.
+El autor advierte que el reentrenamiento de ByT5 no es bit-exacto respecto a la ejecución original del paper, cuyos pesos se perdieron.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,1 GB, lo que sugiere un modelo ligero que previsiblemente cabe en GPU de consumo, aunque no se confirma en la información proporcionada.
-- GPU de entrenamiento documentada: una NVIDIA L4.
-- GPU recomendadas: no disponibles; el pipeline se ha validado con NVIDIA L4.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente, pero el tamaño del repositorio (0,1 GB) es compatible con tarjetas de gama media.
-- Opciones de despliegue: kraken y el pipeline `ocr_pipeline` del repositorio DeguShi/OCR-pipeline-historical-data; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible; el reconocedor se ejecutó en una NVIDIA L4 durante el entrenamiento y el pipeline está pensado para inferencia por lotes en GPU.
+- GPU recomendadas: NVIDIA L4 (entrenamiento), T4 (entrenamiento de la línea base ByT5); cualquier GPU con soporte CUDA para Kraken en inferencia.
+- GPU de consumo: no se especifica compatibilidad con RTX 4090 u otras GPU de consumo; el tamaño de 3,8 GB del repositorio incluye pesos y código, pero no se detalla el reparto por fichero.
+- Opciones de despliegue: Kraken con el pipeline oficial (`python -m ocr_pipeline.batch --config configs/final_v6.json`), instalación vía `requirements.txt` y `setup_pipeline.py --skip-install`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Licencia | Contexto | Disponibilidad |
 |---|---|---|---|---|---|
-| OCR-pipeline-historical-data (este modelo) | HTR kraken, fine-tune de PP-OCRv6 medium | pt | no aplica | research-use | Hugging Face, 0 descargas |
-| PP-OCRv6 medium (modelo base) | OCR/HTR kraken | no disponible | no aplica | no disponible | Zenodo 10.5281/zenodo.21788410 |
-| Otros reconocedores kraken para portugués histórico | HTR kraken | pt | no aplica | variable | no disponible en la información proporcionada |
+| KobayashiShiroe/OCR-pipeline-historical-data | HTR Kraken (PP-OCRv6 medium ajustado) | pt | research-use | no aplica | Hugging Face, 0 descargas |
+| PP-OCRv6 medium (Kiessling, Zenodo) | OCR/HTR base | multilingüe | no disponible | no aplica | Zenodo |
+| google/byt5-small | Corrector seq2seq | multilingüe | no disponible | 128 bytes de salida en el ajuste | Hugging Face |
+| Tesseract / Kraken genéricos | OCR/HTR | multilingüe | open source | no aplica | Amplia |
 
-No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
+No se dispone de datos de benchmarks comparativos con otros reconocedores HTR en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre una única mano y un único libro: la generalización a otros escribanos, registros o épocas es limitada.
-- Las etiquetas de entrenamiento fueron generadas por Gemini 4 Argon y no revisadas por personas, por lo que el modelo puede reproducir errores y convenciones del etiquetador automático.
-- Aprendió la notación de sus etiquetas, por ejemplo `1.º` para ordinales, lo que puede producir transcripciones no literales respecto al original.
-- Solo soporta portugués; no hay evidencia de funcionamiento en otras lenguas.
-- Licencia research-use: restringe el uso comercial; debe revisarse antes de cualquier despliegue productivo.
-- Riesgo de alucinación y de sustituciones plausibles en pasajes degradados, propio de los modelos HTR.
-- Los resultados publicados corresponden al pipeline completo, no al reconocedor aislado, por lo que no deben atribuirse únicamente al modelo.
-- Las imágenes de origen pertenecen a la Fundação Pró-Memória de São Carlos; deben respetarse las condiciones de uso de la institución.
-- Sin descargas ni likes en Hugging Face: no hay validación comunitaria independiente.
+- Entrenado sobre una sola mano y un solo libro; la generalización a otras manos, libros o épocas es limitada.
+- Las etiquetas de entrenamiento fueron generadas automáticamente con Gemini 4 Argon y no revisadas por una persona, lo que introduce errores sistemáticos en el ground truth.
+- El modelo aprende la notación de sus etiquetas (por ejemplo, `1.º` para ordinales), que puede no coincidir con la ortografía original del documento.
+- Las métricas del pipeline incluyen diccionario y trigramas; no reflejan el reconocedor aislado.
+- Licencia `research-use`: el uso comercial está restringido y requiere evaluación legal.
+- Las imágenes de origen pertenecen a la Fundação Pró-Memória de São Carlos, con posibles restricciones adicionales sobre los datos.
+- Solo portugués; no hay soporte para otros idiomas ni para texto impreso moderno.
+- Riesgo de alucinación en la transcripción: al ser un reconocedor, puede generar caracteres o palabras plausibles pero incorrectos, especialmente en líneas degradadas.
+- No hay información sobre sesgos más allá del dominio documental acotado.
+- El repositorio tiene 0 descargas y 1 like, por lo que no hay evidencia de uso en producción ni validación externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/KobayashiShiroe/OCR-pipeline-historical-data
 - Repositorio del pipeline: https://github.com/DeguShi/OCR-pipeline-historical-data
-- Modelo base PP-OCRv6 medium (Kiessling): https://doi.org/10.5281/zenodo.21788410
+- PP-OCRv6 medium (Kiessling): https://doi.org/10.5281/zenodo.21788410
+- Librería Kraken: no disponible en la información proporcionada
+- Fundação Pró-Memória de São Carlos: no disponible en la información proporcionada

@@ -5,9 +5,9 @@
   "author": "Supernovallc",
   "url": "https://huggingface.co/Supernovallc/Supernova-TinyArc-Support-Mailer",
   "created_at": "2026-12-10T12:08:50.000Z",
-  "updated_at": "2026-12-10T12:29:51.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-10T14:04:16.000Z",
+  "license": "supernova-horizon",
+  "license_family": "unknown",
   "pipeline_tag": "text-generation",
   "library": null,
   "languages": [
@@ -23,7 +23,7 @@
     "en",
     "base_model:Supernovallc/Supernova-tinyArc",
     "base_model:finetune:Supernovallc/Supernova-tinyArc",
-    "license:apache-2.0",
+    "license:other",
     "region:us"
   ],
   "likes": 0,

@@ -2,94 +2,91 @@
 
 ## Resumen
 
-gemma-4-E2B-NVFP4 es una cuantizacion de precision NVFP4 (FP4 de 4 bits con escalas de bloque) del modelo google/gemma-4-E2B, publicada por Xylolabs. El objetivo es reducir el peso en memoria del checkpoint original manteniendo una fidelidad alta respecto al modelo en BF16, de modo que pueda servirse en GPUs NVIDIA con soporte para kernels FP4. El checkpoint resultante ocupa unos 7,97 GB y conserva el pipeline de generacion de texto multimodal (image-text-to-text) del modelo base.
+gemma-4-E2B-NVFP4 es una cuantización de precisión NVFP4 (FP4 de 4 bits) del modelo multimodal google/gemma-4-E2B, desarrollada por Xylolabs. El modelo base pertenece a la familia Gemma 4 de Google y, según la nomenclatura "E2B", corresponde a una variante de la familia con parámetros efectivos reducidos, aunque el checkpoint cuantizado declara 5.123.178.051 parámetros totales en sus safetensors. Se trata de un modelo image-text-to-text, es decir, acepta imágenes y texto como entrada y genera texto.
 
-La cuantizacion se ha construido con ModelOpt, empleando Full-Hessian Block-OBS e GPTQ intra-bloque con grupos de 16 pesos. Las proyecciones de atencion y los pesos de vision y del proyector se mantienen en BF16, por lo que la perdida de precision se concentra en las capas lineales del transformer. El modelo base declara 5.123.178.051 parametros en el repo, aunque el nombre "E2B" sugiere una variante con parametros activos reducidos; no se dispone de datos adicionales sobre su arquitectura interna.
+El objetivo de esta publicación es ofrecer una versión de 4 bits del modelo original que reduzca el espacio en disco y el ancho de banda de memoria manteniendo una fidelidad alta respecto al BF16 de referencia. El autor reporta una divergencia KL media de 0,033725 en la variante W4A16 y de 0,082891 en W4A4 sobre tres conjuntos de evaluación (WikiText-2, chat y texto reservado), con una tasa de respuestas greedy idénticas de 21 sobre 28.
 
-La relevancia practica de esta ficha es que documenta un checkpoint cuantizado de una familia reciente (Gemma 4) con licencia Apache 2.0, lo que permite uso comercial sin las restricciones de la licencia Gemma original. No obstante, el autor no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) y la unica metrica de calidad disponible es la divergencia KL frente al modelo BF16.
+Es relevante porque combina un modelo multimodal de la familia Gemma 4 con un esquema de cuantización moderno (ModelOpt NVFP4) orientado a GPUs NVIDIA Blackwell, e incluye una comparación explícita frente a llama.cpp Q4_K_M. El repositorio ocupa 8,0 GB y se publica bajo licencia Apache 2.0 heredada de la revisión fijada del modelo upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 5.123.178.051 |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles de capas no disponibles |
+| Parametros totales | 5.123.178.051 (según safetensors) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de servicio usa max-model-len 1024) |
-| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4); vision, proyector y proyecciones de atencion en BF16 |
+| Longitud de contexto | no disponible (el ejemplo de servicio usa `--max-model-len 1024`) |
+| Tipos de cuantizacion | NVFP4 W4A16 y W4A4 (ModelOpt); pesos de visión y proyector en BF16; proyecciones de atención en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (formato ModelOpt) |
+| Formato de pesos | safetensors (cuantización NVFP4 empaquetada) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es google/gemma-4-E2B, un modelo multimodal de la familia Gemma 4 que acepta imagen y texto como entrada y genera texto. Esta version no reentrena el modelo: es una cuantizacion post-entrenamiento (PTQ) sobre el checkpoint en el commit 433813a66963. La build aplica Full-Hessian Block-OBS combinado con GPTQ intra-bloque, usando grupos de 16 pesos, y conserva en BF16 los pesos de vision, el proyector y las proyecciones de atencion. El resultado son pesos NVFP4 empaquetados en safetensors compatibles con ModelOpt.
+El modelo es una cuantización, no un entrenamiento desde cero. Se construye sobre la revisión fijada `433813a66963` de google/gemma-4-E2B mediante ModelOpt NVFP4, con un procedimiento de Full-Hessian Block-OBS combinado con GPTQ intra-bloque y grupos de 16 pesos. Las proyecciones de atención, los pesos de visión y el proyector se mantienen en BF16, de modo que la cuantización afecta principalmente a las capas lineales del decoder de lenguaje.
 
-La innovacion tecnica principal es el uso de NVFP4, un formato de 4 bits con escalas por bloque pensado para aceleracion nativa en Blackwell. En Hopper, el autor indica que vLLM 0.34.0 ejecuto el checkpoint con el kernel `HummingNvFp4LinearKernel` en modo weight-only (W4A16, activaciones BF16); la aceleracion W4A4 real requiere NVIDIA Blackwell. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens ni si hubo RLHF o DPO.
+La inferencia se validó con vLLM 0.34.0 sobre hardware NVIDIA Hopper usando el kernel `HummingNvFp4LinearKernel` para GEMM FP4 con activaciones BF16 (weight-only). La aceleración nativa W4A4 requiere NVIDIA Blackwell. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO; esos datos corresponden a la model card upstream, no incluida en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a instrucciones, heredadas del modelo base Gemma 4.
-- Entrada multimodal imagen-texto: el checkpoint mantiene los pesos de vision y el proyector en BF16.
-- Razonamiento y codigo: capacidades propias del modelo base; no se documentan resultados especificos.
-- Tool calling y function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas; el campo de idiomas del repo esta vacio.
-- Modo thinking: no documentado en esta ficha.
+- Generación de texto y razonamiento en el decoder de lenguaje del modelo base.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con pesos de visión y proyector preservados en BF16.
+- Cuantización de pesos en 4 bits con fidelidad medida frente a BF16 (KL media 0,033725 en W4A16).
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con el ecosistema transformers.
+- Soporte de tool calling, agentes, modo thinking o audio: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue multimodal en produccion con requisitos de memoria ajustados: el checkpoint de 7,97 GB permite servir un modelo imagen-texto en una sola GPU con menos VRAM que la version BF16, usando vLLM con `--quantization modelopt_fp4`.
-- Inferencia de bajo coste en Blackwell: en GPUs con soporte W4A4 nativo se puede aprovechar la aceleracion FP4 para aumentar el throughput en tareas de generacion de texto a gran escala.
-- Procesamiento de documentos con imagen: al conservar vision en BF16, el modelo puede extraer texto y describir contenido de imagenes en pipelines de digitalizacion.
-- Prototipado e investigacion: al ser Apache 2.0, sirve para experimentar con cuantizacion FP4 y comparar fidelidad frente al modelo original.
-- Asistentes conversacionales de contexto corto: el ejemplo de servicio con `max-model-len 1024` encaja en chatbots de turnos breves donde prima el ahorro de memoria.
-- Evaluacion de tecnicas de cuantizacion: util como referencia para medir divergencia KL y acuerdo top-1 frente a BF16 en entornos de investigacion.
+- Despliegue de un modelo multimodal en GPUs Blackwell con aceleración W4A4: el esquema NVFP4 está pensado para explotar la aceleración nativa de FP4 en Blackwell, lo que permite servir el modelo con menor huella de memoria que el BF16 equivalente.
+- Inferencia en memoria reducida con vLLM: el checkpoint se sirve con `--quantization modelopt_fp4`, adecuado para entornos donde el presupuesto de VRAM es ajustado pero se dispone de Hopper o superior.
+- Procesamiento de documentos con imagen y texto: al conservar visión y proyector en BF16, el modelo puede emplearse en tareas de descripción de imágenes o extracción de información de capturas y documentos escaneados.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye BENCHMARKS.md con métricas de KL y top-1 frente a llama.cpp Q4_K_M, útil para equipos que comparan esquemas de compresión antes de adoptar uno.
+- Prototipado de asistentes conversacionales: con el ejemplo de servicio a 1024 tokens de contexto máximo, sirve para pruebas de conversación multi-turno de ventana corta.
+- Integración en pipelines con transformers: al ser compatible con la librería transformers y con endpoints, puede incorporarse en flujos de generación de texto existentes sin reescribir la infraestructura.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son metricas de fidelidad frente al modelo BF16 (self-KL), no benchmarks de tarea.
+Datos reportados por el autor en la model card (KL y top-1 frente a BF16; respuestas greedy idénticas sobre 28):
 
-| Variante | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | Media KL | Respuestas greedy |
+| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | KL media | Greedy |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| NVFP4-W4A16 | 7,969 GB | 0,032452 | 92,21% | 0,031859 | 92,10% | 0,036862 | 91,68% | 0,033725 | 21/28 |
-| NVFP4-W4A4 | 7,969 GB | 0,079591 | 87,64% | 0,080679 | 87,74% | 0,088403 | 87,39% | 0,082891 | 21/28 |
+| Xylolabs NVFP4-W4A16 | 7,969 GB | 0,032452 | 92,21% | 0,031859 | 92,10% | 0,036862 | 91,68% | 0,033725 | 21/28 |
+| Xylolabs NVFP4-W4A4 | 7,969 GB | 0,079591 | 87,64% | 0,080679 | 87,74% | 0,088403 | 87,39% | 0,082891 | 21/28 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Comparación declarada: W4A16 obtuvo 21/28 con KL media 0,033725, frente a llama.cpp Q4_K_M con 20/28 y KL media 0,098845. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 8 GB solo para pesos; con cache KV y overhead de servicio, se recomienda al menos 12-16 GB para contextos cortos.
-- GPUs recomendadas: NVIDIA Hopper (H100) para W4A16 con vLLM 0.34.0; NVIDIA Blackwell para aceleracion W4A4 nativa.
-- GPU de consumo: cabe en tarjetas con 16 GB o mas (por ejemplo RTX 4080/4090) para inferencia basica, aunque la aceleracion FP4 nativa no esta disponible en Ada.
-- Despliegue: vLLM con `--quantization modelopt_fp4`; compatibilidad con llama.cpp, Ollama o TGI no documentada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el checkpoint ocupa 7,969 GB en disco; la VRAM de inferencia será superior al incluir activaciones, caché KV y pesos en BF16 de visión, proyector y atención.
+- Aceleración nativa W4A4: requiere NVIDIA Blackwell. En Hopper se ejecuta con el kernel weight-only FP4 GEMM y activaciones BF16.
+- GPU recomendadas: NVIDIA Hopper (validado con vLLM 0.34.0) y Blackwell para W4A4 nativo. No hay datos de funcionamiento en GPUs consumer.
+- Despliegue: vLLM (`vllm serve Xylolabs/gemma-4-E2B-NVFP4 --quantization modelopt_fp4 --max-model-len 1024`); también transformers.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/gemma-4-E2B-NVFP4 | 5.123 M | no disponible | NVFP4 | Apache 2.0 | Hugging Face |
-| google/gemma-4-E2B (BF16) | 5.123 M | no disponible | BF16 | licencia Gemma | Hugging Face |
-| Otras cuantizaciones GGUF del mismo base | 5.123 M | no disponible | GGUF (Q4, Q5...) | Apache 2.0 segun release GGUF | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo con modelos de otras familias en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Cuantizacion | KL media | Licencia |
+|---|---|---:|---|---:|---|
+| Xylolabs/gemma-4-E2B-NVFP4 (W4A16) | 5.123.178.051 | no disponible | NVFP4 W4A16 | 0,033725 | apache-2.0 |
+| Xylolabs/gemma-4-E2B-NVFP4 (W4A4) | 5.123.178.051 | no disponible | NVFP4 W4A4 | 0,082891 | apache-2.0 |
+| llama.cpp Q4_K_M (referencia del autor) | no disponible | no disponible | Q4_K_M | 0,098845 | no disponible |
+| google/gemma-4-E2B (BF16 upstream) | no disponible | no disponible | BF16 | referencia | no disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de fidelidad: la media KL de 0,0337 (W4A16) y 0,0829 (W4A4) implica divergencia respecto a BF16, con acuerdo top-1 del 91,7% y 87,4% respectivamente.
-- Solo 21 de 28 respuestas greedy coinciden con el modelo BF16, lo que puede afectar a tareas sensibles a la precision.
-- La aceleracion W4A4 requiere Blackwell; en Hopper solo hay modo weight-only.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma del modelo base en esta ficha.
-- El campo de idiomas esta vacio en el repo; no se puede confirmar cobertura multilingue.
-- Aunque la licencia declarada es Apache 2.0, el autor indica que proviene del release GGUF de Xylolabs; conviene verificar los terminos del modelo base google/gemma-4-E2B antes de uso comercial.
-- El repo tiene 0 descargas y 0 likes, por lo que no hay validacion comunitaria del checkpoint.
-- No hay informacion sobre tool calling, agentes ni modo thinking; no asumir estas capacidades en produccion.
+- Es una cuantización de 4 bits: introduce degradación medible (KL media 0,033725 en W4A16 y 0,082891 en W4A4; top-1 del 92,21% y 87,64% respectivamente), por lo que no es equivalente bit a bit al BF16.
+- La aceleración nativa W4A4 solo está disponible en NVIDIA Blackwell; en otras arquitecturas se ejecuta como weight-only, con menor ventaja de rendimiento.
+- El ejemplo de servicio limita el contexto a 1024 tokens; la longitud de contexto real del modelo base no se especifica en la información disponible.
+- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe sin consultar la model card upstream.
+- Riesgo de alucinación y sesgos: inherentes al modelo base; no se documentan mitigaciones específicas en esta publicación.
+- Licencia Apache 2.0 heredada de la revisión fijada; conviene verificar los términos del modelo upstream antes de uso comercial.
+- El repositorio tiene pocas descargas (73) y ningún like, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E2B-NVFP4
-- Modelo base: https://huggingface.co/google/gemma-4-E2B
-- Commit del modelo base: https://huggingface.co/google/gemma-4-E2B/tree/433813a669639fd7eaa83155828e9000ed357d53
-- Model card upstream: https://huggingface.co/google/gemma-4-E2B/blob/433813a669639fd7eaa83155828e9000ed357d53/README.md
-- Repositorio de herramientas Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- [Hugging Face: Xylolabs/gemma-4-E2B-NVFP4](https://huggingface.co/Xylolabs/gemma-4-E2B-NVFP4)
+- [Modelo base: google/gemma-4-E2B (revisión fijada)](https://huggingface.co/google/gemma-4-E2B/tree/433813a669639fd7eaa83155828e9000ed357d53)
+- [Model card upstream](https://huggingface.co/google/gemma-4-E2B/blob/433813a669639fd7eaa83155828e9000ed357d53/README.md)
+- [BENCHMARKS.md del repositorio](./BENCHMARKS.md)
+- [Repositorio tensix-bfp-gptq de Xylolabs](https://github.com/XylolabsInc/tensix-bfp-gptq)

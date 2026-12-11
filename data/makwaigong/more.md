@@ -2,97 +2,91 @@
 
 ## Resumen
 
-MoRE (MHC-peptide binding pRediction Engine) es un framework de *deep learning* orientado a la prediccion de interacciones de union entre peptidos y moleculas del complejo mayor de histocompatibilidad (MHC). El repositorio, publicado por el autor MakWaiGong en Hugging Face y con codigo de referencia en GitHub, no contiene un modelo de lenguaje generativo, sino una coleccion de modelos y datasets para tareas de inmunoinformatica. Se organiza en cuatro componentes independientes: PPI-activity (prediccion de actividad de union MHC clase I y clase II), PPI-site (prediccion del sitio de union peptido-MHC, con modelos basados en ESM-2), pHLA (prediccion de union peptido-HLA) y pMHC-TCR (prediccion de union entre complejos pMHC y receptores de celulas T).
+MoRE (MHC-peptide binding pRediction Engine) es un framework de aprendizaje profundo orientado a la prediccion de interacciones de union entre peptidos y moleculas MHC. Lo desarrolla el autor MakWaiGong y se distribuye a traves de Hugging Face. A diferencia de un modelo de lenguaje generativo, se trata de un conjunto de modelos especializados en inmunoinformatica, con cuatro modulos diferenciados: prediccion de actividad de union MHC de clase I y clase II (PPI-activity), prediccion de sitios de union MHC-peptido basada en ESM-2 (PPI-site), prediccion de union pHLA y prediccion de union pMHC-TCR.
 
-El repositorio ocupa 46,1 GB e incluye tanto codigo fuente como datasets en CSV (por ejemplo, `tcr.csv` con 728 MB) y pesos entrenados en formato PyTorch `.pth`. Los modelos de PPI-activity, pHLA y pMHC-TCR son comparativamente ligeros (entre 131 MB y 132 MB por fichero), mientras que los modelos de PPI-site son mucho mayores: cuatro ficheros de entre 10,60 GB y 10,79 GB que, por el limite de 5 GB por archivo de Hugging Face, se distribuyen troceados en tres partes comprimidas que deben reensamblarse con `cat` o con el script `scripts/merge_chunks.sh`.
+El repositorio tiene un tamano de 46,1 GB y combina codigo fuente, conjuntos de datos en CSV y pesos entrenados en formato PyTorch (.pth). Los modelos del modulo PPI-site son los mas pesados, con ficheros individuales de entre 10,60 y 10,79 GB, divididos en fragmentos para respetar el limite de 5 GB por fichero de Hugging Face. El resto de modulos contienen modelos mucho mas ligeros, de aproximadamente 131-132 MB cada uno.
 
-La relevancia del proyecto radica en su ambito de aplicacion: la prediccion fiable de union peptido-MHC es una pieza central en el diseno de vacunas personalizadas contra el cancer, en la priorizacion de neoantigenos y en el desarrollo de terapias con celulas T. Sin embargo, la informacion publicada es muy escasa en cuanto a arquitectura detallada, datos de entrenamiento, licencia y resultados de evaluacion: el *model card* se limita practicamente a instrucciones de descarga y a la estructura de directorios, y no incluye metricas ni comparaciones con el estado del arte.
+La relevancia de MoRE radica en su enfoque multietapa sobre el problema de la presentacion antigenica: desde la prediccion de union peptido-MHC hasta la interaccion con el receptor de celulas T, pasando por la localizacion de sitios de union. Esto lo hace util para investigacion en inmunologia computacional, diseno de vacunas y estudio de respuestas inmunitarias mediadas por linfocitos T.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos basados en ESM-2 para el componente PPI-site; la arquitectura del resto de componentes (PPI-activity, pHLA, pMHC-TCR) no esta especificada en la informacion disponible |
-| Parametros totales | no disponible (los ficheros de pesos mayores ocupan 10,60-10,79 GB; si se almacenan en fp32, equivaldria a del orden de 2.700 millones de parametros, pero el autor no lo confirma) |
-| Parametros activos | no aplicable (no se describe una arquitectura MoE) |
-| Longitud de contexto | no aplicable (no es un modelo generativo de secuencias; procesa peptidos y secuencias proteicas de longitud fija segun la tarea) |
-| Tipos de cuantizacion | no disponible; los pesos se distribuyen en formato `.pth` sin versiones cuantizadas |
-| Idiomas soportados | no disponible; el dominio de aplicacion es secuencias biologicas (aminoacidos), no texto natural |
+| Arquitectura | Redes neuronales profundas; modulo PPI-site basado en ESM-2 (protein language model) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de contexto conversacional) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de secuencias biologicas, no de lenguaje natural) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch `.pth` (los ficheros de mas de 5 GB, troceados en partes `.part_aa/ab/ac` que deben reensamblarse) |
+| Formato de pesos | PyTorch (.pth); repositorio etiquetado con safetensors |
 | Tamano del repositorio | 46,1 GB |
-| Componentes | PPI-activity, PPI-site, pHLA, pMHC-TCR |
-| Datos incluidos | CSV de entrenamiento y test; `pMHC-TCR/data/tcr.csv` de 728 MB |
+| Modulos incluidos | PPI-activity, PPI-site, pHLA, pMHC-TCR |
+| Tamano de ficheros PPI-site | 10,60-10,79 GB por modelo (fragmentados en 3 partes) |
+| Tamano de ficheros PPI-activity/pHLA/pMHC-TCR | 131-132 MB por modelo |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible solo permite confirmar que el componente PPI-site, encargado de predecir el sitio de union peptido-MHC, esta basado en ESM-2, el modelo de lenguaje de proteinas de Meta. El repositorio distingue tres variantes de pesos para esta tarea: `more/` (10,79 GB), `esm_plain/` (10,63 GB) y `linear/` (10,60 GB), lo que sugiere una comparacion experimental entre una variante propia (`more`), una version basada directamente en ESM-2 sin ajuste adicional (`esm_plain`) y un modelo lineal de referencia. El nombre `best_pretrain_model.pth` dentro de `more/` apunta a un esquema de preentrenamiento seguido de ajuste fino, aunque no se detalla ni el numero de tokens, ni la composicion del dataset, ni si se emplearon tecnicas de alineacion como RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna de los modelos de PPI-activity, pHLA y pMHC-TCR. El modulo PPI-site se describe explicitamente como basado en ESM-2, un modelo de lenguaje de proteinas preentrenado, sobre el que se anaden cabezas de prediccion para la localizacion de sitios de union. El repositorio incluye variantes comparativas de este modulo: `more` (con pesos preentrenados y ajustados), `esm_plain` (ESM-2 plano) y `linear` (modelo lineal), lo que sugiere un diseno experimental para evaluar la contribucion del preentrenamiento y de la arquitectura frente a una linea base lineal.
 
-Para el resto de componentes (PPI-activity, pHLA y pMHC-TCR) no se especifica la arquitectura, el proceso de entrenamiento ni la procedencia de los datos, mas alla de la presencia de directorios `data/`, `src/` y `result/` con pesos de aproximadamente 131-132 MB. Los datasets se distribuyen en formato CSV, lo que facilita la reproducibilidad del entrenamiento si el usuario dispone del codigo, pero no hay ninguna descripcion publicada de las innovaciones tecnicas, el preprocesado o las estrategias de validacion empleadas.
+No se especifican en la model card el numero de tokens de entrenamiento, la composicion exacta de los datasets, ni si se emplearon tecnicas de ajuste como RLHF o DPO. Los conjuntos de datos se distribuyen como ficheros CSV dentro de cada modulo, incluido un fichero `tcr.csv` de 728 MB en pMHC-TCR. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal, que no aplican al caso de uso de prediccion de union.
 
 ## Capacidades
 
-- Prediccion de actividad de union entre peptidos y moleculas MHC de clase I y clase II (componente PPI-activity).
-- Prediccion del sitio de union peptido-MHC a nivel de residuo, mediante modelos basados en ESM-2 (componente PPI-site).
-- Prediccion de union peptido-HLA (componente pHLA).
-- Prediccion de union entre complejos pMHC y receptores de celulas T (componente pMHC-TCR).
-- Uso de representaciones de proteinas preentrenadas (ESM-2) como base para tareas de prediccion estructurada.
-- Soporte de *tool calling* / *function calling*: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplicable.
-- Capacidades especiales (modo *thinking*, vision, audio): no disponible.
+- Prediccion de actividad de union entre peptidos y MHC de clase I y clase II (modulo PPI-activity).
+- Prediccion de sitios de union MHC-peptido mediante modelos basados en ESM-2 (modulo PPI-site), con variantes `more`, `esm_plain` y `linear`.
+- Prediccion de union pHLA (peptido-HLA).
+- Prediccion de union pMHC-TCR, es decir, interaccion entre el complejo peptido-MHC y el receptor de celulas T.
+- Procesamiento de secuencias biologicas (aminoacidos) en lugar de texto en lenguaje natural.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales.
+- No se documentan capacidades multilingues; el modelo opera sobre secuencias de proteinas.
 
 ## Casos de uso
 
-- Priorizacion de neoantigenos en vacunas personalizadas contra el cancer: los componentes PPI-activity y pHLA permiten puntuar peptidos derivados de mutaciones tumorales segun su probabilidad de union a los alelos HLA del paciente, lo que ayuda a seleccionar los candidatos mas inmunogenicos antes de la sintesis y validacion experimental.
-- Diseno de vacunas contra patogenos: el modelo puede cribar bibliotecas de peptidos derivados de proteinas virales o bacterianas frente a un panel de alelos MHC de clase I y II, reduciendo el numero de candidatos que se llevan a ensayos de tetramero o ELISPOT.
-- Mapeo de epitopos a resolucion de residuo: el componente PPI-site, basado en ESM-2, predice que posiciones del peptido y del surco MHC contribuyen a la union, informacion util para el diseno racional de peptidos modificados con mayor afinidad.
-- Analisis de datos de inmunopeptidomica: los modelos pueden usarse para puntuar las listas de peptidos eluidos obtenidas por espectrometria de masas y discriminar entre ligandos reales y falsos positivos, complementando los motores de busqueda de espectros.
-- Evaluacion de reactividad cruzada en terapias con celulas T: el componente pMHC-TCR permite estimar la union entre un TCR concreto y distintos complejos pMHC, lo que resulta relevante para descartar reacciones cruzadas indeseadas antes de avanzar en el desarrollo de terapias adoptivas.
-- Estudios de autoinmunidad y asociacion HLA-enfermedad: la prediccion de union a alelos de clase II (incluidos los del sistema HLA-DQ y HLA-DR) permite explorar que peptidos propios o exogenos podrian presentarse de forma diferencial segun el genotipo HLA del individuo.
-- Filtrado previo en pipelines de diseno de peptidos terapeuticos: integrado como paso de cribado computacional antes de simulaciones de dinamica molecular o de ensayos de afinidad in vitro, con el objetivo de descartar candidatos con baja probabilidad de union.
+- Prediccion de presentacion antigenica en investigacion de vacunas: dado un conjunto de peptidos candidatos y alelos MHC, el modulo PPI-activity permite priorizar que peptidos tienen mayor probabilidad de unirse y ser presentados, reduciendo el espacio de busqueda experimental.
+- Identificacion de epítopos para inmunoterapia: el modulo PPI-site, basado en ESM-2, localiza los residuos del peptido implicados en la union, lo que ayuda a disenar variantes con mayor afinidad.
+- Analisis de reactividad de celulas T: el modulo pMHC-TCR permite evaluar si un complejo peptido-MHC concreto puede ser reconocido por un TCR dado, util en el estudio de respuestas inmunitarias especificas y en el diseno de terapias celulares.
+- Filtrado previo en pipelines de neoantigenos: combinando pHLA y PPI-activity se puede construir un flujo de priorizacion de mutaciones tumorales candidatas a generar neoantigenos inmunogenicos.
+- Comparacion de arquitecturas en inmunoinformatica: las variantes `more`, `esm_plain` y `linear` del modulo PPI-site permiten reproducir experimentos de ablation sobre el valor del preentrenamiento con ESM-2 frente a modelos lineales.
+- Reproduccion de experimentos academicos: el repositorio incluye codigo, datos y pesos, lo que facilita replicar los resultados y adaptar los modelos a nuevos conjuntos de datos de union MHC-peptido.
+- Analisis de repertorios TCR: con el fichero `tcr.csv` y el modulo pMHC-TCR se pueden explorar patrones de especificidad en repertorios de receptores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El *model card* del autor no incluye metricas de AUC, precision, recall ni comparaciones con otras herramientas del dominio (por ejemplo, NetMHCpan o MHCflurry), y los resultados de busqueda web proporcionados no contienen informacion relevante sobre este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para los modelos grandes de PPI-site: los ficheros de pesos ocupan entre 10,60 GB y 10,79 GB. Si se cargan en fp32, la inferencia requiere aproximadamente 11 GB solo para los pesos, mas el espacio para activaciones y entradas, por lo que se recomienda un minimo de 16 GB de VRAM.
-- VRAM estimada para los modelos pequenos (PPI-activity, pHLA, pMHC-TCR): aproximadamente 131-132 MB por fichero, por lo que son viables en cualquier GPU con 4 GB o mas, e incluso en CPU para lotes pequenos.
-- GPU recomendadas: para los modelos grandes, NVIDIA A100 (40/80 GB), H100 o RTX 4090 (24 GB) si el consumo de memoria se mantiene contenido y se procesan lotes pequenos; para los modelos pequenos, cualquier GPU consumer reciente.
-- Compatibilidad con GPU de consumo: los modelos de 131-132 MB caben en cualquier GPU consumer; los modelos de ~10,8 GB podrian caber en una RTX 4090 o RTX 3090 (24 GB) con lotes reducidos, aunque no hay confirmacion por parte del autor.
-- Opciones de despliegue: inferencia mediante PyTorch y los scripts incluidos en `src/` de cada componente; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no se trata de un modelo de lenguaje generativo.
-- Nota operativa: es imprescindible reensamblar los ficheros troceados con `cat` o con `bash scripts/merge_chunks.sh` antes de cargar los modelos grandes.
-- Latencia y throughput estimados: no disponible.
+- Los modelos de PPI-activity, pHLA y pMHC-TCR (131-132 MB cada uno) son ligeros y pueden ejecutarse en CPU o en GPUs de consumo con poca VRAM (por ejemplo, RTX 3060 o superiores).
+- Los modelos de PPI-site (10,60-10,79 GB por fichero) requieren almacenamiento suficiente para los fragmentos y el fichero reensamblado; para inferencia se recomienda una GPU con al menos 16-24 GB de VRAM, como RTX 4090, A100 o H100, dependiendo del tamano real del modelo y del batch.
+- La descarga completa del repositorio ocupa 46,1 GB; conviene descargar solo los modulos necesarios mediante `hf download` con patrones `--include`/`--exclude`.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al tratarse de pesos PyTorch, el despliegue se realiza mediante el codigo fuente incluido y PyTorch.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye datos de rendimiento, licencia ni especificaciones de herramientas comparables del mismo dominio, por lo que no es posible elaborar una comparativa cuantitativa. Las alternativas habituales en prediccion de union peptido-MHC (NetMHCpan, MHCflurry, BigMHC, entre otras) no aparecen mencionadas en el *model card* ni en los resultados de busqueda, y sus valores de parametros, contexto y rendimiento figuran como no disponibles en el material consultado.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MoRE | no disponible (~10,8 GB en los ficheros mayores) | no aplicable | no disponible | no disponible | Hugging Face y GitHub |
-| NetMHCpan | no disponible | no aplicable | no disponible | no disponible | no disponible |
-| MHCflurry | no disponible | no aplicable | no disponible | no disponible | no disponible |
-| BigMHC | no disponible | no aplicable | no disponible | no disponible | no disponible |
+| MoRE | Framework de prediccion MHC-peptido (varios modulos, ESM-2 en PPI-site) | no disponible | no aplica | no disponible | Hugging Face, 46,1 GB |
+| NetMHCpan / NetMHCIIpan | Predictores clasicos de union MHC-peptido | no disponible | no aplica | licencia academica | Distribucion academica |
+| MHCflurry | Predictor open source de presentacion antigenica | no disponible | no aplica | open source (BSD) | GitHub |
+| BigMHC | Modelo profundo de presentacion antigenica | no disponible | no aplica | no disponible | GitHub |
+
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer una comparacion cuantitativa con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de metricas de evaluacion publicadas: no es posible verificar la calidad de las predicciones ni compararlas con el estado del arte.
-- Licencia no declarada: al no especificarse una licencia en Hugging Face, no hay autorizacion explicita para uso comercial ni para redistribucion de los pesos o los datasets.
-- Informacion de arquitectura incompleta: solo se confirma el uso de ESM-2 en el componente PPI-site; el resto de componentes carece de descripcion tecnica.
-- Riesgo de sobreajuste a los alelos HLA presentes en los datos de entrenamiento: los alelos poco representados o ausentes pueden producir predicciones poco fiables. No se publica informacion sobre la cobertura alélica.
-- Sesgo de origen de datos: los datasets proceden de repositorios publicos de inmunopeptidomica, habitualmente sesgados hacia alelos comunes en poblaciones europeas, lo que puede reducir la equidad en el contexto de otras poblaciones.
-- Riesgo de falsos positivos y falsos negativos: como todo predictor de union, sus salidas deben validarse experimentalmente antes de cualquier aplicacion clinica o de desarrollo de vacunas.
-- Restricciones practicas de uso: los modelos grandes requieren reensamblar ficheros troceados y disponer de ~11 GB de almacenamiento adicional por cada uno, lo que complica su despliegue en entornos con espacio limitado.
-- Idiomas soportados: no aplicable, al trabajar con secuencias de aminoacidos y no con texto natural.
-- Caveat de fecha: el repositorio se creo en marzo de 2026 y se actualizo en septiembre de 2026 segun los metadatos, pero no hay historial de versiones ni notas de cambios publicadas.
-- Resultados de busqueda web no relevantes: las consultas devolvieron unicamente enlaces sobre ChatGPT, Reddit y foros sin relacion con el modelo, por lo que no se ha podido contrastar informacion adicional.
+- No se especifica la licencia, lo que impide determinar si el uso comercial esta permitido; es imprescindible contactar con el autor antes de cualquier uso en produccion.
+- No se documentan sesgos conocidos, pero al entrenarse sobre datasets biologicos concretos puede heredar sesgos de cobertura de alelos MHC, poblaciones o tipos de peptidos.
+- Riesgo de falsos positivos y falsos negativos en la prediccion de union; los resultados deben validarse experimentalmente y no deben usarse como unica evidencia.
+- No se documentan limitaciones de longitud de secuencia ni de idioma; el modelo no procesa lenguaje natural.
+- La model card no incluye detalles de entrenamiento, validacion ni metricas, lo que dificulta evaluar su robustez y generalizacion.
+- Los ficheros grandes estan fragmentados y deben reensamblarse manualmente con `cat` o con el script `scripts/merge_chunks.sh`; un reensamblado incorrecto puede corromper los pesos.
+- El repositorio mezcla codigo, datos y pesos; conviene revisar el codigo antes de ejecutarlo y descargar solo lo necesario para evitar consumir 46,1 GB de almacenamiento.
+- No hay evidencia de mantenimiento activo ni de soporte de la comunidad (0 descargas, 0 likes en el momento de la consulta).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MakWaiGong/MoRE
-- GitHub (referenciado en la cita del autor): https://github.com/MakWaiGong/MoRE
-- Documentacion de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en los resultados de busqueda web proporcionados.
+- Repositorio en Hugging Face: https://huggingface.co/MakWaiGong/MoRE
+- Repositorio GitHub citado en la model card: https://github.com/MakWaiGong/MoRE
+- Documentacion de Hugging Face CLI: https://huggingface.co/docs/huggingface_hub

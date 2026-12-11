@@ -35,16 +35,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI-KSK｜AI Models & ComfyUI Workflow Lab",
-      "url": "https://aiksk.cc/en/",
-      "snippet": "An independent AI model & creative lab Test frontier models. Build workflows that actually work. AI-KSK tests emerging image and video models and turns real results into reproducible workflows, tutorials and creative tools."
-    },
-    {
-      "title": "ComfyUI Workflows: Multi-Step AI Image & Video Workflows - Comfy",
-      "url": "https://comfy.org/hub/workflows/",
-      "snippet": "Browse ComfyUI workflows that chain AI models into finished images and videos, and run any of them right in your browser."
-    }
-  ]
+  "sources": []
 }

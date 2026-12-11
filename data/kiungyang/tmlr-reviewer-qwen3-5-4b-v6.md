@@ -2,89 +2,102 @@
 
 ## Resumen
 
-tmlr-reviewer-qwen3.5-4b-v6 es un ajuste fino de parámetros completos de Qwen/Qwen3.5-4B, un modelo multimodal de 4.539 millones de parámetros desarrollado por el usuario KiungYang. El modelo está especializado en una tarea muy concreta: actuar como revisor automático de artículos de investigación en aprendizaje automático para TMLR (Transactions on Machine Learning Research), evaluando la solidez (soundness) de las afirmaciones del manuscrito mediante lectura del texto OCR, inspección de figuras y ejecución de herramientas sobre el código de los autores.
+tmlr-reviewer-qwen3.5-4b-v6 es un ajuste fino de parametros completos del modelo multimodal Qwen/Qwen3.5-4B, desarrollado por el usuario KiungYang. El modelo esta especializado en una tarea muy concreta: revisar articulos de machine learning para TMLR (Transactions on Machine Learning Research) y emitir un juicio de solidez (soundness) sobre si las afirmaciones del articulo estan respaldadas por evidencia clara y convincente. Para ello lee el texto OCR del articulo, inspecciona las figuras como imagenes y examina el codigo del autor mediante herramientas.
 
-La relevancia del modelo radica en su enfoque de agente multi-turno con uso de herramientas (terminal, editor de ficheros y gestor de tareas) entrenado mediante GRPO con TRL, lo que le permite fundamentar cada punto de revisión en evidencia que ha abierto durante el episodio. No es un modelo de chat convencional: requiere el bucle de agente completo con su system prompt, esquemas de herramientas y presupuesto de tokens para funcionar según lo entrenado.
+Se trata de un modelo de 4.539.265.536 parametros (aproximadamente 4,5 mil millones) entrenado con GRPO (TRL 1.18.1) sobre 797 envios de TMLR, con un bucle de agente multi-turno que incluye tres herramientas (terminal, file_editor y task_tracker) y un presupuesto de episodio de 40.960 tokens de completado y 32 llamadas a herramientas. El checkpoint publicado corresponde al paso 160 de 199 pasos de optimizacion, seleccionado sobre la particion de validacion entre dos candidatos pre-registrados.
 
-Se trata de un checkpoint intermedio (paso 120 de 199 del optimizador GRPO) que será reemplazado por el modelo final en el mismo repositorio. El contexto de trabajo es de 45.056 tokens, con un presupuesto de episodio de 40.960 tokens de finalización compartidos entre salidas del modelo y resultados de herramientas.
+Es relevante porque demuestra un caso de uso de IA para revision cientifica asistida con fundamentacion estricta en evidencia y porque documenta con detalle el bucle de agente necesario para servir el modelo. Importante: no funciona como modelo de chat convencional; fuera del bucle de agente con su system prompt, sus tres herramientas y las reglas de finalizacion forzada, produce salidas fuera de distribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Qwen3.5 (Qwen3_5ForConditionalGeneration), modo no-thinking |
+| Arquitectura | Transformer multimodal (Qwen3_5ForConditionalGeneration), modo no-thinking |
 | Parametros totales | 4.539.265.536 (BF16) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 45.056 tokens (presupuesto de episodio: 40.960 tokens de finalizacion) |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16; no se documentan GGUF ni otras cuantizaciones) |
-| Idiomas soportados | no disponible (entrenado sobre envios TMLR en ingles) |
-| Licencia | Apache-2.0 (heredada de Qwen/Qwen3.5-4B) |
+| Longitud de contexto | 45.056 tokens |
+| Tipos de cuantizacion | no disponible (repo publicado en BF16; no se documentan cuantizaciones GGUF/AWQ) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (BF16), config.json, tokenizer y processor, chat_template.jinja |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal en modo no-thinking, y se ajusta con parámetros completos en BF16 usando DeepSpeed ZeRO-3. El entrenamiento emplea GRPO con TRL 1.18.1 en un bucle multi-turno con herramientas, con rollouts servidos por vLLM. Los datos son 797 envíos de TMLR (split de entrenamiento de una selección de 1.000 artículos enviados en 2025-08 o posterior), una época, con 4 artículos × 4 rollouts por paso de optimizador. Hiperparámetros: LR 1e-6 constante tras un 5 % de warm-up, KL β 0.02, clip 0.2, grad-norm clip 1.0, temperatura 0.7, top-p 0.8, top-k 20.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal con capacidad de procesar texto e imagenes, en modo no-thinking. El ajuste fino es de parametros completos en BF16 con DeepSpeed ZeRO-3 y GRPO como algoritmo de aprendizaje por refuerzo, usando el bucle multi-turno con herramientas de TRL 1.18.1 y rollouts servidos por vLLM. La politica inicial fue el modelo base con `enable_thinking=False`.
 
-El agente dispone de tres herramientas: `terminal` (bash en sandbox offline, 60 s, 64 KiB de salida), `file_editor` (vista de texto por rangos de línea con tope de 10.000 caracteres, vista de figuras como píxeles, creación y str_replace bajo `/work`) y `task_tracker`. La recompensa es la F1 por artículo de los puntos generados frente a las evaluaciones humanas de soundness, con un juez LLM (Qwen3.6-35B-A3B) que empareja cada punto generado con como máximo un punto humano restante, exigiendo alta relación y especificidad igual o mayor. Un JSON final inválido otorga recompensa cero y existen compuertas: al menos una llamada a herramienta y citación de evidencia realmente abierta. Las figuras llegan al modelo como imágenes de hasta 1.048.576 píxeles. El checkpoint no incluye la cabeza de predicción multi-token (`mtp.*`, 120.599.552 parámetros) del modelo base, por lo que la decodificación especulativa MTP no está disponible.
+Los datos de entrenamiento son 797 envios de TMLR (particion de entrenamiento de una seleccion de 1.000 articulos enviados a partir de 2025-08), con 1 epoca y 4 articulos x 4 rollouts por paso de optimizacion. El optimizador usa LR 1e-6 constante tras un calentamiento del 5 %, KL beta 0.02, clipping 0.2 y grad-norm clip 1.0; el muestreo emplea temperatura 0.7, top-p 0.8 y top-k 20. El presupuesto de episodio es de 40.960 tokens de completado compartidos entre salida del modelo y resultados de herramientas (contexto 45.056), 32 llamadas a herramientas, una reserva de 6.000 tokens antes de la finalizacion forzada y un tope de 6.144 tokens por turno del asistente.
+
+Las herramientas disponibles son `terminal` (bash en sandbox offline, 60 s, salida de 64 KiB), `file_editor` (ver texto por rangos de linea de hasta 10.000 caracteres, ver figuras como pixeles, crear/str_replace bajo /work) y `task_tracker`. Las figuras llegan a la politica como imagenes de hasta 1.048.576 pixeles cada una. La recompensa es el F1 por articulo de los puntos generados frente a las evaluaciones humanas de soundness, con un juez LLM (Qwen3.6-35B-A3B) que empareja cada punto generado con como maximo un punto humano restante, exigiendo alta relacion y especificidad igual o mayor. Un JSON final invalido puntua 0, y hay compuertas que exigen al menos una llamada a herramienta y que los puntos citen evidencia realmente abierta por el agente. El checkpoint base incluia una cabeza de prediccion multi-token (mtp.*, 120.599.552 parametros) que no se incluye en este repo, por lo que la decodificacion especulativa MTP no esta disponible con este checkpoint.
 
 ## Capacidades
 
-- Revisión de artículos de ML: genera un JSON con `answer` (Yes/No) y hasta 8 puntos, cada uno con `point_id`, `text`, `stance` (supports/challenges/uncertain) y `evidence` (ubicación en página, figura o código).
-- Razonamiento fundamentado en evidencia: cada punto debe citar evidencia que el agente haya abierto durante el episodio.
-- Uso de herramientas multi-turno: terminal bash, editor de ficheros y gestor de tareas, con hasta 32 llamadas por episodio.
-- Comprensión de imágenes: inspección de figuras del artículo como píxeles (hasta 1.048.576 píxeles por figura).
-- Lectura de texto OCR de artículos convertidos a Markdown.
-- Inspección de código de autores en un sandbox offline.
-- Finalización forzada: tras el aviso "finalize now" el bucle prohíbe el token `<tool_call>` (id 248058) mediante `logit_bias`, replicando el entrenamiento.
-- No es un modelo de chat general: sin el system prompt, las herramientas y el bucle de agente, su comportamiento queda fuera de distribución.
+- Revision de articulos cientificos de machine learning para la pregunta de soundness de TMLR, devolviendo un JSON con `answer` (Yes/No) y hasta 8 puntos con `point_id`, `text`, `stance` (supports/challenges/uncertain) y `evidence` (ubicaciones de pagina, figura o codigo).
+- Lectura de texto OCR de articulos y visualizacion de figuras como imagenes (hasta 1.048.576 pixeles por figura).
+- Uso de herramientas: ejecucion de bash en sandbox offline, edicion y visualizacion de ficheros, y seguimiento de tareas.
+- Razonamiento multi-paso dentro del bucle de agente, con presupuesto de tokens y de llamadas a herramientas.
+- Fundamentacion estricta en evidencia: los puntos deben citar localizaciones que el agente haya abierto durante el episodio.
+- Salida estructurada en JSON con restricciones de formato (maximo 8 puntos, maximo 200 palabras por punto).
+- No soporta modo thinking: el entrenamiento fue integramente en modo no-thinking y las etiquetas think de los rollouts estan vacias.
+- No es un modelo de chat general: sin el system prompt, las tres herramientas y las reglas del bucle, las respuestas quedan fuera de distribucion.
 
 ## Casos de uso
 
-- Revisión asistida de envíos a TMLR: el modelo lee el texto OCR, inspecciona figuras y ejecuta el código de los autores para emitir una evaluación de soundness estructurada en JSON, adecuada como primera pasada antes de la revisión humana.
-- Triaje de manuscritos en revistas de ML: integrado en un pipeline de gestión editorial, genera puntos de revisión con evidencia citable para priorizar qué artículos requieren revisores expertos.
-- Verificación de reproducibilidad: mediante la herramienta `terminal`, ejecuta scripts del código de los autores en un sandbox offline y contrasta los resultados con las afirmaciones del artículo.
-- Auditoría de afirmaciones empíricas: el agente abre las secciones y figuras relevantes y cita ubicaciones concretas (página, figura, código) para cada punto, lo que facilita la trazabilidad.
-- Formación de revisores: los puntos generados con `stance` y evidencia sirven como material didáctico para revisores noveles que aprenden a fundamentar objeciones.
-- Investigación sobre agentes con herramientas: el checkpoint y su bucle de entrenamiento (GRPO con recompensa F1 y juez LLM) son un caso de estudio reproducible para estudiar recompensas basadas en rúbricas y uso de herramientas en dominios especializados.
-- Detección de discrepancias entre código y texto: la combinación de `file_editor` y `terminal` permite contrastar lo declarado en el manuscrito con lo que realmente hace el código publicado.
+- Revision asistida de envios a TMLR: el modelo recibe el texto OCR del articulo, las figuras y el codigo del autor, y devuelve un juicio de soundness con puntos fundamentados que un editor o revisor humano puede usar como borrador.
+- Triaje previo de envios: ejecutar el modelo sobre articulos nuevos para detectar rapidamente si las afirmaciones estan respaldadas por evidencia, priorizando la carga de revisores humanos.
+- Auditoria de codigo de autores: gracias a la herramienta `terminal` y `file_editor`, el agente puede inspeccionar repositorios, ejecutar comandos en sandbox y verificar que los experimentos descritos se corresponden con el codigo entregado.
+- Verificacion de figuras y tablas: al recibir las figuras como imagenes, el modelo puede contrastar visualmente los resultados presentados con las afirmaciones del texto.
+- Generacion de informes estructurados de revision: la salida JSON con puntos, stance y evidencia encaja en pipelines que agreguen revisiones o las presenten en paneles de edicion.
+- Investigacion sobre agentes con herramientas: el repo incluye `demo/agent_loop.py`, `demo/DEMO_INTEGRATION.md` y una trayectoria de ejemplo, utiles como referencia para construir agentes de revision cientifica con GRPO y TRL.
+- Evaluacion de tecnicas de RL para fundamentacion: el modelo y su receta (recompensa F1 con juez LLM, compuertas de evidencia) sirven como caso de estudio reproducible para investigacion en RLHF/GRPO.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que la evaluación sobre el split reservado no se ha ejecutado para este paso del optimizador.
+Evaluacion en TMLR con el mismo bucle de agente y juez que la recompensa; F1 macro, precision y recall de los puntos generados frente a evaluaciones humanas de soundness, salida final invalida = 0; 100 articulos por particion, un episodio por articulo.
+
+| split | modelo | F1 | P | R | invalidos |
+|---|---|---|---|---|---|
+| dev | Qwen3.5-4B (base) | 0.300 | 0.415 | 0.274 | 0/100 |
+| dev | paso 160 (este modelo) | 0.340 | 0.498 | 0.298 | 0/100 |
+| dev | paso 199 (ultimo paso) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 9,1 GB solo para pesos, más overhead de activaciones, caché KV para 45.056 tokens y procesamiento de imágenes; en la práctica se recomienda al menos 24 GB para una instancia con `--max-num-seqs 4` y `--gpu-memory-utilization 0.90`.
-- GPU recomendadas: A100 (40/80 GB) o H100 para servir con vLLM y varias secuencias concurrentes; RTX 4090 (24 GB) puede alojar una instancia con pocas secuencias simultáneas.
-- Cabe en GPU de consumo: sí, en RTX 4090 o superiores con configuración conservadora de `max-num-seqs`; no se documentan cuantizaciones que reduzcan el requisito.
-- Despliegue: vLLM 0.23.0 con Transformers 5.12.0 y PyTorch 2.11 (stack probado), con `--enable-auto-tool-choice --tool-call-parser qwen3_xml`, `--enable-prefix-caching`, `--max-model-len 45056` y `--mm-processor-kwargs '{"max_pixels": 1048576}'`. No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El coste por episodio es elevado por el bucle de agente (hasta 32 llamadas a herramientas y 40.960 tokens de finalización).
+- VRAM estimada para inferencia en BF16: aproximadamente 9 GB solo para pesos, mas overhead de activaciones, cache KV para contexto de 45.056 tokens y procesamiento de imagenes; en la practica se recomienda al menos 24 GB para servir con comodidad.
+- GPU recomendadas: A100, H100 o B200 para produccion; el entrenamiento se realizo en B200 segun el nombre del run (`b200_tmlr1000_grpo_isoff_v6`).
+- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas (por ejemplo RTX 4090) usando cuantizacion, aunque no se documentan cuantizaciones oficiales; con BF16 y contexto completo el margen es ajustado.
+- Opciones de despliegue: vLLM 0.23.0 (stack probado con Transformers 5.12.0 y PyTorch 2.11), con `--max-model-len 45056`, `--enable-prefix-caching`, `--enable-auto-tool-choice`, `--tool-call-parser qwen3_xml`, `--mm-processor-kwargs '{"max_pixels": 1048576}'`, `--max-num-seqs 4` y `--gpu-memory-utilization 0.90`. Tambien es compatible con Transformers.
+- Cada peticion debe incluir `chat_template_kwargs={"enable_thinking": false}`, los tres esquemas de herramientas y `temperature=0.7, top_p=0.8, top_k=20`; tras el aviso de finalizacion del entorno, el bucle debe prohibir el token `<tool_call>` (id 248058) con `logit_bias={"248058": -100}`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tmlr-reviewer-qwen3.5-4b-v6 | 4.539 M | 45.056 | Revision TMLR con herramientas | Apache-2.0 | Hugging Face (checkpoint intermedio) |
-| Qwen/Qwen3.5-4B (base) | 4.539 M (+120,6 M MTP) | no disponible | Proposito general multimodal | Apache-2.0 | Hugging Face |
-| Qwen3.6-35B-A3B (juez del entrenamiento) | no disponible | no disponible | Juez LLM para emparejar puntos | no disponible | no disponible |
+| tmlr-reviewer-qwen3.5-4b-v6 | 4,5 B | 45.056 | Revision de soundness TMLR con agente y herramientas | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B (base) | 4,5 B | no disponible | Multimodal general | Apache 2.0 | Hugging Face |
+| Alternativas especializadas en revision cientifica | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparación se limita a parámetros, contexto, especialización y licencia.
+La unica comparacion con datos publicados es frente al modelo base: en la particion dev, el ajuste sube el F1 de 0.300 a 0.340 y la precision de 0.415 a 0.498, con recall practicamente estable (0.274 a 0.298) y sin salidas invalidas en ninguno de los dos casos.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio (paso 120 de 199): será reemplazado por el modelo final en el mismo repositorio; la evaluación sobre el split reservado no se ha ejecutado.
-- No funciona como modelo de chat convencional: sin el system prompt, las tres herramientas, los avisos de presupuesto y la regla de finalización forzada, queda fuera de distribución.
-- La recompensa solo acredita puntos que coinciden con evaluaciones humanas, por lo que las preocupaciones novedosas válidas no se recompensaron durante el entrenamiento.
-- Entrenado únicamente con envíos TMLR en inglés convertidos a Markdown por OCR; no ha visto otros formatos de documento ni otros idiomas.
-- Riesgo de alucinación mitigado parcialmente por la compuerta de evidencia abierta, pero el JSON final puede contener citas imprecisas si el agente no abrió la ubicación correcta.
-- El modo thinking debe permanecer desactivado (`enable_thinking: false`); activarlo sitúa al modelo en una distribución no vista y arrastra razonamientos previos a través del bucle de herramientas.
-- La decodificación especulativa MTP no está disponible en este checkpoint al no incluirse la cabeza `mtp.*`.
-- Licencia Apache-2.0 heredada del modelo base; se aplican también las limitaciones y sesgos del base Qwen3.5-4B.
-- Las revisiones humanas, decisiones y puntos de referencia no forman parte de las entradas ni se distribuyen con el repositorio.
+- No funciona como modelo de chat: sin el system prompt, las tres herramientas, los avisos de presupuesto y la regla de finalizacion forzada, las salidas quedan fuera de distribucion.
+- Entrenado exclusivamente en modo no-thinking; activar thinking lo situa en una distribucion no vista y el chat template arrastraria el razonamiento de turnos anteriores por el bucle de herramientas.
+- La decodificacion especulativa MTP no esta disponible porque la cabeza `mtp.*` no se incluye en el checkpoint.
+- Riesgo de alucinacion: aunque el entrenamiento exige citar evidencia abierta y las compuertas lo penalizan, el modelo puede producir puntos con evidencia mal atribuida o poco especifica; la validacion humana sigue siendo necesaria.
+- El rendimiento medido es modesto (F1 0.340 en dev); no debe usarse como sustituto de la revision humana.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse solo con envios de TMLR de 2025-08 en adelante, puede generalizar mal a otros venues, epocas o dominios cientificos.
+- Idiomas soportados: no disponible; los datos de entrenamiento son envios a TMLR, mayoritariamente en ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia enlazada es la del modelo base Qwen3.5-4B; conviene revisar sus terminos adicionales.
+- Las revisiones humanas, decisiones y puntos de referencia no forman parte de las entradas del modelo ni se distribuyen con el repositorio.
+- Requiere un stack especifico (vLLM 0.23.0, Transformers 5.12.0, PyTorch 2.11) y una configuracion precisa de muestreo y de prohibicion de tokens; desviarse de ella degrada la calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KiungYang/tmlr-reviewer-qwen3.5-4b-v6
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
-- Repositorio de entrenamiento (bucle de agente y demo): https://github.com/Hyun-Ryu/tmlr-reviewer
+- Guia de integracion del bucle de agente: `demo/DEMO_INTEGRATION.md` (en el repositorio del modelo)
+- Implementacion del bucle de agente: `demo/agent_loop.py` (en el repositorio del modelo)
+- Trayectoria de ejemplo: `demo/sample_trajectory/` (en el repositorio del modelo)
+- Articulos de demostracion preprocesados: `demo_papers/` (en el repositorio del modelo)

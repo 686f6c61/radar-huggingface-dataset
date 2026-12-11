@@ -2,79 +2,113 @@
 
 ## Resumen
 
-RoboEvalSolution es un repositorio publicado en Hugging Face por el usuario IliaLarchenko bajo licencia Apache 2.0. Por la información disponible, no se trata de un modelo de lenguaje con pesos publicados, sino de un artefacto asociado a RoboEval, un entorno de evaluación de agentes robóticos. La model card únicamente declara la licencia y no incluye descripción técnica, arquitectura ni datos de entrenamiento.
+RoboEvalSolution es la política ganadora del primer puesto en el RoboEval Challenge de CoRL 2026, una competición de manipulación bimanual en simulación con dos brazos Franka. Lo desarrolla Ilia Larchenko, investigador independiente, y se publica bajo licencia Apache-2.0. El modelo parte de π0.5, la vision-language-action de Physical Intelligence, y lo modifica para resolver ocho tareas concretas de manipulación robótica.
 
-El repositorio no presenta pipeline declarado, no especifica idiomas soportados y registra cero descargas y cero likes en el momento de la consulta. Fue creado y actualizado en la misma fecha (2026-11-01), lo que sugiere una publicación inicial sin iteraciones posteriores documentadas.
+La innovación principal no está en la arquitectura base, sino en el bucle de entrenamiento: un esquema de aprendizaje por refuerzo off-policy que utiliza como recompensa la puntuación exacta del challenge (el RoboEval Diagnostic Score, RDS), combinado con un ajuste de los parámetros de inferencia durante el propio entrenamiento mediante muestreo de Thompson. El resultado es una política que alcanza un RDS de 0,988 y un 99,3% de éxito en la evaluación final de los organizadores con 1.000 episodios por tarea.
 
-Dado que no se dispone de especificaciones de arquitectura, parámetros ni contexto, esta ficha se limita a reflejar los metadatos verificables del repositorio e indica explícitamente los apartados en los que la información no está disponible. No debe interpretarse como un modelo generativo listo para producción.
+Es relevante porque demuestra que el RL off-policy con recompensa directa del benchmark, aplicado sobre un VLA preentrenado, puede llevar el rendimiento en simulación hasta niveles casi perfectos. Ahora bien, el modelo está especializado exclusivamente en estas ocho tareas y este robot, y nunca se ha probado en un robot real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | π0.5: VLM PaliGemma + experto de acciones con flow matching, con value query, Q head y advantage conditioning |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en formato nativo de openpi) |
+| Idiomas soportados | no disponible (no hay prompt de texto; la entrada es task id) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | checkpoint openpi (repo de 4,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del artefacto en la model card ni en los metadatos del repositorio. No consta que sea un transformer, un modelo de mezcla de expertos (MoE) ni una arquitectura híbrida, y tampoco se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de alineación como RLHF o DPO.
+El modelo es un π0.5 modificado: un VLM PaliGemma que actúa como columna vertebral de percepción y un experto de acciones basado en flow matching que genera los chunks de acciones. Sobre esa base se añaden una value query, una Q head y un mecanismo de advantage conditioning, de modo que el propio modelo ejerce también de función de valor. Las acciones son chunks de 30 pasos (1,5 s a 20 Hz) de 14 dimensiones de efector final para ambos brazos: por brazo, posición 3D, vector de rotación 3D y comando de pinza, relativos a la pose comandada al inicio del chunk.
 
-El nombre del repositorio sugiere una relación con RoboEval, un benchmark orientado a la evaluación de agentes que operan en entornos robóticos o simulados, pero la información proporcionada no confirma si el artefacto contiene pesos de un modelo, configuraciones de evaluación, scripts o resultados. Cualquier afirmación adicional sobre su funcionamiento interno sería especulativa.
+El entrenamiento es un bucle de RL off-policy con ventajas calculadas a partir de la puntuación exacta del challenge (AWR, con advantage conditioning inspirada en RECAP). Cada rollout sirvió además como ensayo de muestreo de Thompson sobre unos 20 parámetros de inferencia, de forma que el ajuste de inferencia se aprende junto con la política. Los datos combinan las demostraciones oficiales de RoboEval, demostraciones propias generadas por script con recompensa completa desde estado privilegiado, más de 240.000 rollouts de la propia política y episodios de recuperación que continúan desde sus fallos. El único preentrenamiento externo es el modelo base π0.5 público. El coste total fue de unas 600 horas de GPU. Los pesos publicados son la media de dos checkpoints de la misma ejecución: 0,65 × paso 48250 + 0,35 × paso 58000.
 
 ## Capacidades
 
-- No se documentan capacidades de generación de texto, razonamiento, código ni matemáticas.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso, más allá de la posible relación nominal con el benchmark RoboEval.
-- No se especifican capacidades multilingües.
-- No se declaran capacidades especiales como modo de pensamiento, visión o audio.
-- No se dispone de información sobre el pipeline de inferencia asociado.
+- Manipulación bimanual en simulación sobre ocho tareas concretas: LiftPot, LiftTray, StackTwoBlocks, StackSingleBookShelf, CubeHandover, PackBox, PickSingleBookFromTable y RotateValve, todas en la variación PositionAndOrientation.
+- Percepción multimodal a partir de cinco cámaras RGB a 256×256 (cabeza, frontal, externa, muñeca izquierda y muñeca derecha).
+- Uso de propiocepción: posiciones y velocidades articulares y estados de las pinzas.
+- Condicionamiento por task id, sin prompt de texto.
+- Generación de acciones de efector final en chunks de 30 pasos a 20 Hz.
+- Función de valor integrada (Q head) que permite best-of-N sobre candidatos de acción.
+- Ajuste fino de inferencia por tarea: número de pasos de flow, temperatura de ruido, escala CFG, umbral de pinza y entradas ocultas.
+- No soporta tool calling, agentes de texto, visión general, audio ni razonamiento multi-paso en lenguaje natural.
 
 ## Casos de uso
 
-- Evaluación de agentes robóticos: si el repositorio contiene configuraciones o soluciones de referencia para RoboEval, podría emplearse como baseline para comparar el rendimiento de agentes en tareas de manipulación o navegación simulada. La información disponible no confirma este extremo.
-- Reproducción de experimentos: al estar publicado bajo Apache 2.0, podría servir para replicar resultados de evaluación de agentes, siempre que el contenido del repositorio incluya los artefactos necesarios.
-- Integración en pipelines de investigación: como artefacto auxiliar en flujos de experimentación con entornos simulados, sujeto a verificación previa del contenido real del repositorio.
-- Docencia y formación: uso como material de referencia en cursos sobre evaluación de agentes, únicamente si el contenido se valida.
-- Punto de partida para extensiones: la licencia permisiva permite modificaciones y redistribución, pero la ausencia de documentación limita su utilidad práctica sin inspección manual del repositorio.
-- Auditoría de benchmarks: posible uso para estudiar cómo se estructura una solución de referencia en RoboEval, condicionado a que el repositorio contenga dicha solución.
+- Investigación en RL para robótica: sirve como referencia reproducible de un bucle off-policy con recompensa de benchmark sobre un VLA preentrenado, útil para estudiar advantage conditioning y AWR en manipulación.
+- Reproducción de resultados del RoboEval Challenge: el repositorio permite lanzar el servidor de política y el rollout con los mismos ajustes por tarea para verificar las puntuaciones publicadas.
+- Punto de partida para transferencia a nuevas tareas: al ser Apache-2.0, se puede reentrenar con demostraciones propias para otras tareas de dos brazos en simulación.
+- Estudio de ajuste de inferencia: el código y los ajustes por tarea permiten analizar cuánto del rendimiento proviene del best-of-N con la Q head y del resto de parámetros.
+- Evaluación comparativa de políticas VLA: sirve como baseline fuerte (RDS 0,988) contra el que medir otras aproximaciones en el mismo simulador.
+- Formación y docencia: el vídeo de 10 minutos y el informe detallan la metodología, lo que lo hace útil para explicar RL off-policy aplicado a robótica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados con la puntuación oficial RoboEval Diagnostic Score (RDS):
+
+| Evaluación | Episodios por tarea | RDS | Éxito |
+|---|---:|---:|---:|
+| Evaluación final de los organizadores (semillas no publicadas), 1er puesto | 1.000 | 0,988 | 99,3% |
+| Semillas oficiales (1000–1049) | 50 | 0,987 | 99,25% |
+| Semillas aleatorias reservadas por el autor | 500 | 0,990 | 99,60% |
+
+| Tarea | Éxito oficial | RDS oficial | Éxito reservado | RDS reservado |
+|---|---:|---:|---:|---:|
+| LiftPot | 1,000 | 1,000 | 1,000 | 0,999 |
+| LiftTray | 0,980 | 0,984 | 0,998 | 0,998 |
+| StackTwoBlocks | 1,000 | 0,977 | 0,996 | 0,979 |
+| StackSingleBookShelf | 1,000 | 1,000 | 0,998 | 0,998 |
+| CubeHandover | 1,000 | 1,000 | 1,000 | 0,998 |
+| PackBox | 1,000 | 0,969 | 1,000 | 0,974 |
+| PickSingleBookFromTable | 0,960 | 0,967 | 0,988 | 0,988 |
+| RotateValve | 1,000 | 1,000 | 0,988 | 0,989 |
+
+Una ejecución de 50 episodios varía en torno a ±0,005 RDS, por lo que las filas oficial y reservada coinciden dentro del ruido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse tamaño ni arquitectura.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- GPU NVIDIA obligatoria; driver >= 580 para la compilación por defecto con CUDA 13 (con drivers más antiguos, `bash setup.sh --cuda12`).
+- Sistema Linux; no se ejecuta a través de `transformers`.
+- VRAM estimada: no disponible en la información proporcionada; el repo de pesos ocupa 4,5 GB.
+- GPU recomendadas: no disponible; el autor no especifica modelos concretos.
+- Entorno de simulación separado (`.venv-sim`) con MuJoCo y `MUJOCO_GL=egl`.
+- Despliegue mediante el repositorio propio: `scripts/serve_policy.py` para el servidor de política y `scripts/rollout.py` para la evaluación, con 20 workers en el ejemplo.
+- Latencia y throughput: no disponibles; el ajuste por tarea con best-of-N (6 candidatos en el ejemplo) es lento según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| RoboEvalSolution (IliaLarchenko) | no disponible | no disponible | Apache 2.0 | Solo licencia |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Base | Tareas | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RoboEvalSolution | π0.5 modificado | 8 tareas bimanuales en simulación | no disponible | Apache-2.0 | Pesos y código públicos |
+| π0.5 (Physical Intelligence) | VLA propia | Manipulación generalista | no disponible | no disponible en la información | Modelo base público citado |
+| Políticas del resto de participantes de RoboEval 2026 | no disponible | Mismas 8 tareas | no disponible | no disponible | Resultados en la web del challenge |
 
-No se dispone de información suficiente para identificar modelos comparables de la misma categoría, dado que no se ha confirmado que este repositorio contenga un modelo con pesos.
+No se dispone de datos de rendimiento de las alternativas en la información proporcionada, por lo que no es posible una comparación numérica más allá de la clasificación del challenge, donde esta política quedó primera.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, entrenamiento ni capacidades; cualquier uso en producción requeriría inspección manual del repositorio.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validación por parte de la comunidad.
-- No se especifican sesgos conocidos, riesgo de alucinación ni limitaciones de contexto o idioma, al no tratarse de un modelo documentado.
-- La licencia Apache 2.0 permite uso comercial y modificaciones, pero no exime de verificar la procedencia y licencia de los componentes incluidos en el repositorio.
-- El nombre sugiere relación con RoboEval, pero no se confirma oficialmente; no debe asumirse compatibilidad con dicho benchmark sin comprobación.
-- No se debe tratar este repositorio como un modelo listo para inferencia sin antes confirmar su contenido real.
+- Entrenada y evaluada únicamente en simulación; nunca se ha ejecutado en un robot real.
+- Ajustada a estas ocho tareas, este robot, estas cámaras y esta puntuación exacta; no se espera que funcione en otros entornos sin reentrenamiento.
+- Parte de la puntuación proviene de un ajuste de inferencia por tarea que es lento y difícil de justificar en un despliegue real.
+- No acepta prompts de texto; el condicionamiento es por task id y algunas tareas ocultan entradas en inferencia.
+- Riesgo de sobreajuste al benchmark: el autor tomó todas las decisiones sobre semillas reservadas y nunca ajustó con las oficiales, pero la recompensa de entrenamiento es la propia métrica del challenge.
+- No hay información sobre sesgos, alucinación o rendimiento multilingüe, dado que el modelo no procesa lenguaje natural.
+- Licencia Apache-2.0 permite uso comercial, pero la aplicabilidad fuera de simulación está por demostrar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/IliaLarchenko/RoboEvalSolution
+- Hugging Face: https://huggingface.co/IliaLarchenko/RoboEvalSolution
+- Código: https://github.com/IliaLarchenko/RoboEvalSolution
+- Informe: https://arxiv.org/abs/2611.11464
+- Página del proyecto: https://ilialarchenko.com/projects/roboeval2026/
+- Vídeo (charla de 10 minutos): https://youtu.be/LhbqENZuh1o
+- Challenge RoboEval CoRL 2026: https://robo-eval.github.io/challenge.html#results
+- RoboEval (Wang et al., 2025): https://arxiv.org/abs/2507.00435
+- Web de RoboEval: https://robo-eval.github.io
+- Dataset de demostraciones: https://huggingface.co/datasets/helen9975/roboeval_ee_delta_20hz_scaled
+- Ajustes de inferencia: https://github.com/IliaLarchenko/RoboEvalSolution/blob/main/configs/settings.json

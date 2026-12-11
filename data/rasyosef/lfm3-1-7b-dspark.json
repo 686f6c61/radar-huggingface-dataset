@@ -5,7 +5,7 @@
   "author": "rasyosef",
   "url": "https://huggingface.co/rasyosef/LFM3-1.7B-DSpark",
   "created_at": "2026-11-08T08:13:28.000Z",
-  "updated_at": "2026-11-29T03:34:08.000Z",
+  "updated_at": "2026-12-10T23:38:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 889,
+  "downloads_30d": 992,
   "trending_score": 0,
   "parameters": 316395009,
   "parameters_human": "316.4M",

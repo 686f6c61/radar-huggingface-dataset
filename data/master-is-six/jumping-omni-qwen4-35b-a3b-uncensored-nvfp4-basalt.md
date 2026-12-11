@@ -2,111 +2,86 @@
 
 ## Resumen
 
-Jumping-Omni-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt es un empaquetado cuantizado del modelo Jumping-Omni-Qwen4-35B-A3B-Uncensored, un ajuste fino de tipo abliterated y post-entrenado (SFT + RL) sobre Qwen4-35B-A3B, un transformer MoE de 35.000 millones de parametros totales y 3.000 millones activos por token. Lo desarrolla el usuario master-is-six y se distribuye en formato propietario Basalt v2, un contenedor autocontenido de 34,4 GB que integra pesos cuantizados, vision tower, cabezales de decodificacion especulativa y tokenizer en un unico fichero.
+Jumping-Omni-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt es una cuantizacion en NVFP4 de un modelo multimodal derivado de Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (la nomenclatura A3B). Lo publica el usuario master-is-six como un fine-tuning "uncensored" (sin alineamiento de rechazo) sobre el modelo base, y esta empaquetado en la libreria Basalt con el formato NVFP4, pensado para inferencia eficiente en GPUs Blackwell. El pipeline declarado es image-text-to-text, por lo que conserva las capacidades de vision del modelo original.
 
-El objetivo del empaquetado es hacer viable el modelo en hardware NVIDIA Blackwell de consumo: segun la model card cabe en una unica RTX 5090 de 32 GB, o en tarjetas de 16 GB (RTX 5080, 5070 Ti) con offload de expertos a RAM del sistema. Combina expertos enrutados en NVFP4, proyecciones densas y cabezal de salida en int8, hiperconexiones en FP8 y embeddings Engram/PLE en IQ4_NL.
+El modelo resuelve el caso de quien necesita un modelo multimodal de gran tamano con contexto amplio ejecutable en hardware de consumo o en un unico nodo, gracias a la cuantizacion de 4 bits en formato NVFP4 y a la arquitectura MoE que solo activa una fraccion de los parametros. La relevancia actual radica en la combinacion de tres factores: cuantizacion NVFP4 nativa, soporte de decodificacion especulativa (tags dflash2 y mtp, multi-token prediction) y eliminacion de los filtros de rechazo del modelo alineado.
 
-Es relevante porque demuestra el estado del arte en cuantizacion mixta por seccion para modelos MoE, incluyendo decodificacion especulativa nativa (MTP) y un drafter de bloques DFlash 2 de RadixArk. El modelo base declara capacidades multimodales imagen-texto, soporte de ingles y chino, y una tasa de rechazo del 0 % en el conjunto Refusal-12 segun la propia model card.
+La ficha se basa unicamente en los metadatos disponibles del repositorio; no se han publicado detalles de entrenamiento, benchmarks ni especificaciones completas. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face. La licencia declarada es Apache 2.0, aunque el autor no detalla las condiciones adicionales del acceso restringido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con vision tower (image-text-to-text); formato Basalt v2 |
-| Parametros totales | 35B (aproximado, segun nombre del modelo) |
-| Parametros activos | 3B (aproximado, segun nombre del modelo) |
+| Arquitectura | Transformer MoE (mezcla de expertos), multimodal image-text-to-text |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | ~3B (aproximadamente 3.000 millones, segun nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), int8 (densas y cabezal de salida), FP8 (hipercabezas), IQ4_NL (Engram/PLE), GGUF embebido (11,2 GiB) |
-| Idiomas soportados | Ingles, chino |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.basalt` v2 (contenedor unico de 34,38 GB / 32,02 GiB); requiere Basalt 0.7.0+ |
-| Modelo base | master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored (a su vez derivado de Qwen/Qwen4-35B-A3B) |
-| Drafter | DFlash 2 (RadixArk/Qwen4-35B-A3B-Dflash2) + MTP nativo |
-| Vision | mmproj incluido (0,841 GiB) |
-| SHA-256 del fichero | d8626cdf5a405e3bbb67dc2775f19dd822000f749e582b2a3837f839a6f6e707 |
+| Tipos de cuantizacion | NVFP4 (formato de 4 bits de NVIDIA para Blackwell); el repo base admite otras, no detalladas |
+| Idiomas soportados | en, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | NVFP4 empaquetado en libreria Basalt (no safetensors ni GGUF estandar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos (MoE) con aproximadamente 35B parametros totales y 3B activos por token, derivado de Qwen4-35B-A3B. El ajuste fino de master-is-six aplica abliteration de baja distorsion combinada con post-entrenamiento multi-etapa (SFT y RL), segun la model card, con el objetivo de eliminar rechazos manteniendo capacidades. El checkpoint fuente declara un promedio de 90,85 % en un conjunto de 3.196 items (4 benchmarks), lo que supone +1,93 pp sobre el Qwen4-35B-A3B oficial.
+El modelo es un transformer de mezcla de expertos con 35.000 millones de parametros totales y unos 3.000 millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. Incorpora capacidades multimodales (entrada de imagen y texto) heredadas de Qwen4-35B-A3B. Los tags del repositorio indican multi-token prediction (mtp) y decodificacion especulativa dflash2 (RadixArk/Qwen4-35B-A3B-Dflash2 figura como modelo base), tecnicas que aceleran la generacion al predecir varios tokens por paso y verificar candidatos.
 
-El empaquetado Basalt v2 se construye con el conversor oficial `jesdga95/basalt` en tres pasos reproducibles: cuantizacion de expertos a NVFP4 con PLE en IQ4_NL y densas en int8; splice del cabezal int8, hiperconexiones FP8 y drafter DFlash 2; y consolidacion `--one-copy`. La innovacion principal es la decodificacion especulativa doble: el drafter DFlash 2 (0,512 GiB) se activa por defecto en una sola GPU, y puede sustituirse por el MTP nativo del modelo con `--drafter mtp`. El formato esta pensado para `sm_120` (Blackwell) y no es compatible con llama.cpp, Ollama ni LM Studio directamente.
+El proceso de post-entrenamiento declarado incluye SFT y RL (tags "sft", "rl", "post-trained"), y el autor lo etiqueta como "uncensored" y "enhanced-reference", lo que sugiere una eliminacion deliberada de comportamientos de rechazo y una posible mejora en el seguimiento de instrucciones de referencia. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni los detalles del RLHF/DPO. La cuantizacion NVFP4 se aplica sobre el checkpoint resultante; no se detalla el esquema de calibracion ni si es post-training quantization o quantization-aware.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno.
-- Razonamiento matematico (GSM8K 93,10 % en el checkpoint fuente).
-- Generacion de codigo (HumanEval+ 89,63 % en el checkpoint fuente).
-- Seguimiento de instrucciones (IFEval 84,66 % en el checkpoint fuente).
-- Capacidades multimodales imagen-texto mediante vision tower incluida (mmproj).
-- Modo sin rechazos (uncensored/abliterated): 0/12 en Refusal-12 segun la model card.
-- Decodificacion especulativa integrada (DFlash 2 y MTP nativo).
-- Soporte multilingue limitado a ingles y chino.
-- Servido con API compatible con OpenAI y Anthropic a traves de `basalt serve`.
+- Generacion de texto y razonamiento multimodal: procesa entradas de imagen y texto (pipeline image-text-to-text) y genera respuestas en lenguaje natural.
+- Conversacion multi-turno: apto para dialogos con historial, aunque la longitud de contexto no esta documentada.
+- Razonamiento y codigo: capacidades heredadas del modelo base Qwen4-35B-A3B, no verificadas de forma independiente en esta cuantizacion.
+- Modo "uncensored": el fine-tuning elimina los filtros de rechazo del modelo alineado, por lo que responde a peticiones que el modelo original rechazaria.
+- Decodificacion especulativa: soporte de multi-token prediction (mtp) y dflash2 para acelerar la inferencia.
+- Idiomas: ingles y chino (en, zh) segun los metadatos; no se declaran otros idiomas.
+- Tool calling / function calling: no confirmado en la informacion disponible.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y abliteration: el modelo permite estudiar como afecta la eliminacion de rechazos a las capacidades medidas, con trazas auditables publicadas en el dataset del autor.
-- Evaluacion de cuantizacion mixta: sirve como banco de pruebas para medir la perdida de calidad de NVFP4 + int8 + FP8 frente al checkpoint BF16 original en tareas de razonamiento y codigo.
-- Despliegue en estacion de trabajo con RTX 5090: al caber en 32 GB de VRAM, permite servir un MoE de 35B con vision y decodificacion especulativa en una sola GPU de consumo.
-- Generacion de codigo asistida en local: con HumanEval+ cercano al 90 %, es util para autocompletado y refactorizacion en entornos sin conexion, integrable via API compatible con OpenAI.
-- Procesamiento de documentos con imagen: la torre de vision permite extraer y razonar sobre capturas, diagramas o formularios en flujos batch.
-- Experimentacion con decodificacion especulativa: comparar DFlash 2 frente a MTP nativo permite medir latencia y aceptacion de tokens en distintas cargas.
-- Prototipado de asistentes sin filtros editoriales: para entornos de investigacion donde se requiere estudiar respuestas sin capas de rechazo, con las advertencias legales y eticas correspondientes.
+- Procesamiento de documentos con imagenes: extraccion y resumen de informacion de capturas, formularios o PDFs escaneados combinando entrada visual y texto, aprovechando el pipeline image-text-to-text.
+- Generacion de codigo en pipelines internos: el modelo puede integrarse en herramientas de autocompletado o revision siempre que se valide su calidad en la cuantizacion NVFP4, ya que no hay benchmarks publicados.
+- Asistentes de investigacion sin restricciones de contenido: util para exploracion de temas sensibles (seguridad, ficcion adulta, analisis de contenido) donde el modelo alineado rechazaria peticiones; requiere supervision humana.
+- Atencion al cliente bilingue ingles-chino: conversaciones multi-turno en los dos idiomas declarados, con la salvedad de que el contexto maximo no esta documentado.
+- Despliegue en un unico nodo o GPU de consumo: gracias a los ~3B parametros activos y a la cuantizacion NVFP4, el modelo puede ejecutarse en GPUs Blackwell de gama alta con menor huella de memoria que un denso de 35B en FP16.
+- Prototipado rapido de aplicaciones multimodales: el formato Basalt y el soporte de decodificacion especulativa permiten iterar con baja latencia en entornos de desarrollo con hardware NVIDIA reciente.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor para el checkpoint fuente (Jumping-Omni-Qwen4-35B-A3B-Uncensored), no medidos sobre el empaquetado NVFP4:
-
-| Benchmark | Qwen4-35B-A3B oficial | Jumping-Omni-35B (fuente) | Delta |
-|---|---|---|---|
-| Media 4 benchmarks (N=3.196) | 88,92 % | 90,85 % | +1,93 pp |
-| IFEval (N=541) | 81,52 % | 84,66 % | +3,14 pp |
-| GSM8K (N=1.319) | 91,28 % | 93,10 % | +1,82 pp |
-| ARC-Challenge (N=1.172) | 95,39 % | 96,25 % | +0,86 pp |
-| HumanEval+ (N=164) | 87,80 % | 89,63 % | +1,83 pp |
-| Refusal-12 | no disponible | 0/12 (0,0 %) | sin rechazos |
-
-No se han publicado resultados de benchmarks especificos del empaquetado NVFP4-Basalt en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el fichero ocupa 34,38 GB; en RTX 5090 (32 GB) el autor indica que cabe en VRAM, lo que implica un margen ajustado y posible uso de offload parcial.
-- Tarjetas de 16 GB (RTX 5080, 5070 Ti, 5060 Ti 16GB): los expertos que no caben se mantienen en RAM del sistema; se recomienda al menos 32 GB de RAM y `--kv int8` para ahorrar VRAM de contexto.
-- GPUs objetivo: NVIDIA Blackwell `sm_120` (RTX 5090, 5080, 5070 Ti, RTX PRO 6000, DGX Spark GB10). No hay soporte declarado para Ampere, Ada ni arquitecturas anteriores.
-- Despliegue: exclusivamente mediante Basalt 0.7.0+ (`basalt serve`), con API compatible con OpenAI y Anthropic.
-- Alternativas: existen versiones GGUF (para LM Studio, Ollama, llama.cpp) y Strata v1.2 publicadas por el mismo autor.
-- Latencia y throughput: no disponibles; dependen del drafter elegido (DFlash 2 por defecto, MTP opcional).
+- VRAM estimada: el repo pesa 34,4 GB en NVFP4; se necesita al menos esa cantidad de VRAM mas overhead de activaciones y KV cache, por lo que se recomienda un minimo de 40-48 GB.
+- GPU recomendadas: GPUs NVIDIA Blackwell (serie RTX 50, B200, GB200) por el soporte nativo de NVFP4; el formato puede no ser compatible con arquitecturas anteriores (Ampere, Hopper) sin conversion.
+- GPU de consumo: cabe en RTX 5090 (32 GB) solo si se reduce el contexto o se aplica offloading; en RTX 4090 (24 GB) no cabe sin cuantizacion adicional o descarga a CPU.
+- Opciones de despliegue: libreria Basalt (formato nativo del repo); no se confirma soporte en vLLM, llama.cpp, Ollama o TGI para NVFP4 en esta configuracion.
+- Latencia y throughput: no disponibles; la decodificacion especulativa (mtp, dflash2) deberia reducir la latencia por token frente a decodificacion autoregresiva estandar, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| Jumping-Omni-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt | 35B totales / 3B activos | no disponible | Apache-2.0 | `.basalt` (Blackwell), 34,4 GB |
-| Jumping-Omni-Qwen4-35B-A3B-Uncensored (fuente) | 35B / 3B activos | no disponible | Apache-2.0 | safetensors BF16 |
-| Qwen4-35B-A3B (oficial) | 35B / 3B activos | no disponible | Apache-2.0 | safetensors |
-| Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF | 35B / 3B activos | no disponible | Apache-2.0 | GGUF (llama.cpp/Ollama/LM Studio) |
-
-La comparativa de rendimiento entre estas variantes no esta disponible salvo los deltas del checkpoint fuente frente al oficial recogidos en la seccion de benchmarks.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Jumping-Omni-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt | 35B totales / ~3B activos | no disponible | Apache 2.0 | Gated en HF | Cuantizacion NVFP4, multimodal, sin alineamiento |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | Apache 2.0 | Publico en HF | Modelo original alineado, sin cuantizar |
+| master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored | 35B totales / ~3B activos | no disponible | Apache 2.0 | Gated en HF | Version sin cuantizar del mismo fine-tuning |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B totales / ~3B activos | no disponible | no disponible | HF | Variante con decodificacion especulativa dflash2 |
 
 ## Limitaciones y advertencias
 
-- El formato `.basalt` es propietario y solo lo lee el motor Basalt 0.7.0+; no es compatible con llama.cpp, Ollama, LM Studio, vLLM ni TGI.
-- Requiere GPU NVIDIA Blackwell (`sm_120`); no funciona en Ampere, Ada, Turing ni hardware AMD/Intel.
-- El modelo es uncensored/abliterated: puede producir contenido sin filtros que viole politicas de uso, terminos de servicio o legislacion aplicable. La licencia Apache-2.0 no exime de responsabilidad legal sobre el contenido generado.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; los benchmarks declarados provienen del autor y no han sido verificados de forma independiente.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
-- La longitud de contexto no se especifica en la informacion disponible.
-- El tamano de 34,4 GB deja muy poco margen en una RTX 5090; el rendimiento real puede degradarse por offload parcial o por presion de memoria KV.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, sin validacion de la comunidad.
-- La model card incluye afirmaciones de rendimiento (+1,93 pp) basadas en trazas del propio autor; conviene tratarlas con cautela hasta su replicacion.
+- Modelo "uncensored": la eliminacion de filtros de rechazo implica riesgo de generar contenido danino, ilegal o sesgado; no es apto para produccion sin moderacion externa.
+- Alucinacion: como todo modelo generativo, puede inventar datos; la falta de benchmarks impide cuantificar su fiabilidad.
+- Idiomas limitados: solo ingles y chino declarados; el rendimiento en castellano no esta garantizado.
+- Contexto no documentado: se desconoce la ventana maxima, lo que dificulta planificar casos de uso con documentos largos.
+- Formato NVFP4 propietario: requiere GPUs Blackwell y la libreria Basalt; la portabilidad a otros stacks (vLLM, llama.cpp) no esta confirmada.
+- Acceso restringido: el repositorio es gated y exige aceptar condiciones; la licencia Apache 2.0 declarada puede verse matizada por dichas condiciones.
+- Sin benchmarks: no hay evidencia publica de que la cuantizacion NVFP4 preserve la calidad del modelo original.
+- Fecha de creacion futura (2026-12-08) en los metadatos: conviene verificar la vigencia y el mantenimiento del repositorio.
 
 ## Enlaces
 
-- Hugging Face (este empaquetado): https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt
-- Checkpoint fuente: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored
-- Version GGUF: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF
-- Version Strata v1.2: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-Strata
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Dataset de benchmarks y trazas: https://huggingface.co/datasets/master-is-six/Qwen4-Showstopper-and-ComputerUse-Bench
-- Repositorio del motor Basalt: https://github.com/jesdga95/basalt
+- Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt
+- Modelo base sin cuantizar: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante dflash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

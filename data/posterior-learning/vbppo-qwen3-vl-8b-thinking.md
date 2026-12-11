@@ -2,49 +2,50 @@
 
 ## Resumen
 
-vbppo-qwen3-vl-8b-thinking es un ajuste fino del modelo multimodal Qwen/Qwen3-VL-8B-Thinking, publicado por el grupo posterior-learning (vinculado al laboratorio DECLARE de Soujanya Poria). No se trata de un modelo entrenado desde cero, sino de un merge del adaptador LoRA resultante de un entrenamiento con VB-PPO (Verbalized-Belief PPO) sobre el modelo base, de modo que los pesos finales son idénticos al base salvo en los 252 módulos afectados por el adaptador.
+vbppo-qwen3-vl-8b-thinking es un ajuste fino del modelo multimodal Qwen3-VL-8B-Thinking de Alibaba Qwen, publicado por el usuario posterior-learning. Se trata de un modelo completo (no un adaptador) resultante de fusionar un LoRA de rango 16 sobre el modelo base mediante la regla de merge estándar en fp32 y almacenamiento en bf16. El pipeline declarado es image-text-to-text, por lo que acepta entradas conjuntas de imagen y texto.
 
-El objetivo del trabajo es corregir el fenómeno que los autores denominan "agentes perezosos": agentes de razonamiento que verbalizan una creencia sobre el estado del entorno pero actúan en contra de ella. Para ello, el entrenamiento introduce un reward específico sobre los tokens de creencia, evaluado por un juez LLM (DeepSeek V4.1 Flash), combinado con el reward de resultado habitual mediante un crítico con GAE. El escenario de entrenamiento son juegos multi-turno (suite_train_v1, 16 juegos por actualización, 50 actualizaciones).
+El modelo conserva la arquitectura y el tamaño del base: 8.767.123.696 parámetros (aproximadamente 8,8 mil millones), pesos en safetensors y un repositorio de 17,5 GB. La nomenclatura "vbppo" y "belief-action" sugiere un entrenamiento con optimización de política (PPO) orientado a tareas de creencia-acción, aunque la model card no documenta el dataset, el procedimiento de entrenamiento ni los hiperparámetros de RL más allá de los del LoRA.
 
-Es relevante porque ofrece un punto de partida reproducible para investigar alineación de creencias y acciones en agentes multimodales con ventanas de contexto largas (hasta 81.920 tokens de respuesta por partida y un límite de 16.384 tokens de pensamiento por turno). El modelo tiene 8.767.123.696 parámetros y un repositorio de 17,5 GB en safetensors.
+Su relevancia es limitada y experimental: acumula 130 descargas y 2 likes, no declara licencia ni idiomas soportados, y no publica resultados de benchmarks. Es un artefacto de investigación útil para quien quiera reproducir o evaluar el efecto del ajuste, no un modelo recomendado para producción sin validación previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3-VL), vision-lenguaje; pesos base con LoRA fusionado |
+| Arquitectura | Transformer multimodal (familia Qwen3-VL, vision-lenguaje); detalles internos no disponibles |
 | Parametros totales | 8.767.123.696 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el entrenamiento uso un limite de 16.384 tokens de pensamiento por turno y partidas de hasta 81.920 tokens de respuesta) |
-| Tipos de cuantizacion | No disponible (pesos almacenados en bf16) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (heredada del base Qwen3-VL-8B-Thinking, sin confirmar en la ficha) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
 | Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-VL-8B-Thinking, un transformer multimodal de tipo vision-lenguaje con modo de razonamiento (etiquetas think). Sobre él se aplicó un adaptador LoRA de rango 16 y alpha 32 sobre las proyecciones q, k, v, o, gate, up y down, entrenado con VB-PPO, una variante de PPO adaptada de Agent-BRACE (arXiv 2605.11436) en su forma por turno: cada turno el modelo emite un pensamiento, un estado de creencia y una acción. Los tokens de creencia reciben un reward de un juez LLM (DeepSeek V4.1 Flash) y el resto de tokens recibe el reward de resultado a través del crítico con GAE.
+El modelo es un Qwen3-VL-8B-Thinking completo al que se le ha incorporado un adaptador LoRA fusionado. El adaptador tenía rango 16, lora_alpha 32 y 252 módulos LoRA, y la fusión se aplicó con la regla W <- W + (lora_alpha / r) * B @ A, es decir, con escala 2, calculada en fp32 y almacenada en bf16. El sha256 del adaptador original es 3be0388638821a490220bcfba80cdaf365ddb389df7a6873a48e011c9cffbebd.
 
-El entrenamiento se ejecutó en la suite suite_train_v1 (16 juegos por actualización, 50 actualizaciones, checkpoint adapter-50), con rollout asíncrono sobre 4 GPU A100-80GB (2 para entrenamiento, 2 para generación) y una duración aproximada de 17,9 horas. La fusión se realizó con la regla W <- W + (lora_alpha / r) * B @ A (escala 2,0) en fp32 y almacenamiento en bf16; se fusionaron 252 módulos y el resto de tensores (498) quedaron byte-idénticos al base. El total de bytes de tensores coincide con el base (17.534.247.392).
+No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o PPO efectivo sobre el modelo fusionado. El nombre del repositorio (vbppo, belief-action) apunta a un ajuste con optimización de política para tareas de decisión, pero no hay detalles técnicos publicados sobre ese procedimiento. Tampoco se describen innovaciones de arquitectura propias: las capacidades de razonamiento multimodal y el modo thinking provienen del modelo base Qwen3-VL-8B-Thinking.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (image-text-to-text): acepta imágenes y texto como entrada.
-- Modo de pensamiento explícito (etiquetas think), heredado de Qwen3-VL-8B-Thinking.
-- Verbalización de estado de creencia por turno, capacidad inducida por el entrenamiento VB-PPO.
-- Razonamiento multi-turno y multi-paso orientado a agentes en entornos de juego.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible (se heredaría del base, pero no se documenta).
-- Capacidades multilingües: no disponibles en la informacion proporcionada.
-- Capacidades especiales adicionales (audio, visión de vídeo): no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento multimodal a partir de entradas de imagen y texto (pipeline image-text-to-text).
+- Modo thinking heredado del base Qwen3-VL-8B-Thinking, con etiquetas think para el razonamiento explícito.
+- Comprensión de imágenes: descripción, respuesta a preguntas visuales y extracción de información de capturas o documentos, sujeto a validación empírica del ajuste.
+- Conversación multi-turno (tag conversational).
+- Compatibilidad con endpoints de inferencia (tag endpoints_compatible).
+- Tool calling y function calling: no confirmado para este ajuste concreto; el base Qwen3-VL lo soporta, pero la fusión LoRA puede alterar ese comportamiento.
+- Capacidades multilingües: no disponibles en la ficha; dependen del base y no están verificadas tras el ajuste.
+- Soporte de agentes y razonamiento multi-paso: no documentado para este checkpoint.
 
 ## Casos de uso
 
-- Investigación en alineación de agentes: el modelo sirve como referencia para estudiar la coherencia entre creencia verbalizada y acción, comparando su comportamiento con el del base Qwen3-VL-8B-Thinking en los mismos entornos de juego.
-- Reproducción de experimentos VB-PPO: al ser un merge determinista del adaptador (sha256 documentado), permite replicar los resultados del paper sin necesidad de reentrenar.
-- Evaluación de jueces LLM como reward: útil para analizar cómo un juez externo (DeepSeek V4.1 Flash) moldea el comportamiento de un agente de 8B en tareas de creencia.
-- Agentes conversacionales multi-turno con contexto largo: el entrenamiento con partidas de hasta 81.920 tokens de respuesta lo hace adecuado para diálogos prolongados donde el estado debe mantenerse explícito.
-- Prototipado de pipelines de RL asíncrono: el esquema de 2 GPU de entrenamiento y 2 de generación sirve de plantilla para configuraciones con recursos limitados.
-- Análisis de trayectorias de razonamiento: los tokens de pensamiento y creencia permiten auditar por qué el agente elige una acción, útil en tareas de depuración de agentes.
+- Evaluación de investigación sobre ajuste PPO: serviría para comparar el comportamiento del modelo fusionado frente al Qwen3-VL-8B-Thinking original en tareas de decisión creencia-acción, midiendo si el LoRA cambia la política de respuesta.
+- Prototipado de asistentes visuales: al aceptar imagen y texto, puede emplearse en demos de pregunta-respuesta sobre capturas de pantalla o fotografías, con la cautela de que no hay benchmarks que garanticen calidad.
+- Análisis de documentos escaneados en un pipeline experimental: extracción de texto y respuesta a preguntas sobre facturas o formularios, siempre con revisión humana dado el riesgo de alucinación no medido.
+- Reproducción de experimentos de fusión LoRA: el repositorio documenta el sha256 del adaptador y la regla de merge, lo que permite verificar la reproducibilidad de la fusión en fp32/bf16.
+- Base para nuevos ajustes: al ser un modelo completo en safetensors, puede cargarse con transformers y servir como punto de partida para fine-tuning adicional en tareas multimodales específicas.
+- Pruebas de compatibilidad con endpoints: el tag endpoints_compatible permite desplegarlo en infraestructura de inferencia gestionada para validar latencia y comportamiento antes de invertir en un modelo con licencia clara.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16, los 8.767 millones de parámetros ocupan aproximadamente 17,5 GB de pesos, por lo que se necesitan al menos 20-24 GB de VRAM para inferencia con overhead; en cuantizaciones de 8 bits o 4 bits (no documentadas por el autor) el requisito bajaría, pero no hay datos publicados.
-- GPU recomendadas: A100-80GB o H100 para bf16 sin cuantizar y contextos largos; el entrenamiento se realizó en A100-80GB.
-- GPU de consumo: una RTX 4090 (24 GB) podría alojar los pesos en bf16 con margen ajustado, pero los contextos de 81.920 tokens harían inviable la inferencia sin cuantización u offloading.
-- Opciones de despliegue: transformers (formato nativo); vLLM, llama.cpp, Ollama o TGI no están confirmados en la informacion disponible.
+- VRAM estimada para inferencia en bf16: aproximadamente 17,5 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda al menos 24 GB para contextos cortos.
+- Cuantización a 8 bits: alrededor de 9 GB de pesos; a 4 bits, alrededor de 4,5 GB, aunque el autor no publica versiones cuantizadas y habría que generarlas.
+- GPU recomendadas: A100 40/80 GB, H100 o L40S para bf16 con contexto largo; RTX 4090 (24 GB) puede alojar el modelo en bf16 con contexto limitado.
+- GPU de consumo: cabe en RTX 4090 y, con cuantización, en GPUs de 12-16 GB como RTX 4070 Ti o RTX 4080, a costa de precisión y velocidad.
+- Opciones de despliegue: transformers (librería declarada), vLLM y TGI si el soporte de qwen3_vl está disponible en esas herramientas; llama.cpp/Ollama requerirían conversión a GGUF no publicada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| posterior-learning/vbppo-qwen3-vl-8b-thinking | 8,77B | No disponible | No disponible | Hugging Face (108 descargas) | Merge LoRA VB-PPO sobre Qwen3-VL-8B-Thinking |
-| Qwen/Qwen3-VL-8B-Thinking (base) | ~8,8B | No disponible | No disponible | Hugging Face | Modelo base sin ajuste de creencias |
-| Agent-BRACE (referencia metodologica) | No disponible | No disponible | No disponible | No disponible | Metodología de la que deriva VB-PPO |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+| posterior-learning/vbppo-qwen3-vl-8b-thinking | 8,77 B | no disponible | no disponible | Hugging Face, 130 descargas | Ajuste LoRA fusionado, sin benchmarks |
+| Qwen/Qwen3-VL-8B-Thinking | ~8 B | no disponible en esta ficha | licencia Qwen (consultar model card) | Hugging Face, ampliamente distribuido | Modelo base oficial, con documentación y benchmarks del autor |
+| Qwen/Qwen3-VL-8B-Instruct | ~8 B | no disponible en esta ficha | licencia Qwen (consultar model card) | Hugging Face | Variante sin modo thinking, orientada a instrucciones |
+| Modelos VLM de ~8 B de otros laboratorios (p. ej. familia Llama 3.2 Vision 11B) | ~11 B | no disponible en esta ficha | licencia Llama | Hugging Face | Alternativa multimodal de tamaño comparable; requiere verificación de licencia |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al heredar el base, arrastra los sesgos de Qwen3-VL-8B-Thinking.
-- Riesgo de alucinación: presente como en cualquier LLM; el entrenamiento busca reducir la incoherencia creencia-acción, no la alucinación factual.
-- Limitaciones de contexto o idioma: no se documentan límites oficiales de contexto ni cobertura idiomática; el entrenamiento se centró en juegos multi-turno, por lo que la generalización fuera de ese dominio es incierta.
-- Restricciones de licencia: la licencia no está disponible, lo que impide confirmar el uso comercial; debe consultarse la licencia del modelo base Qwen3-VL-8B-Thinking.
-- Caveat de producción: al ser un merge en bf16, las salidas pueden diferir ligeramente del base más adaptador en tiempo de ejecución.
-- El modelo está orientado a investigación; su entrenamiento con un juez LLM específico puede introducir dependencia de ese juez y sobreajuste a la suite de juegos.
-- El repositorio tiene solo 108 descargas y 2 likes, por lo que la validación comunitaria es escasa.
+- Licencia no declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor o consultar la licencia del base Qwen3-VL-8B-Thinking.
+- Idiomas no declarados: el comportamiento multilingüe tras la fusión LoRA no está verificado.
+- Sin benchmarks: no hay evidencia publicada de que el ajuste mejore al base en ninguna tarea; podría degradar capacidades previas.
+- Riesgo de alucinación: inherente a los modelos de lenguaje y no cuantificado para este checkpoint; en tareas visuales puede inventar contenido no presente en la imagen.
+- Procedencia y trazabilidad: el autor no documenta el dataset de entrenamiento del LoRA ni el procedimiento PPO, lo que impide auditar sesgos o contaminación.
+- Contexto: la longitud de contexto efectiva tras el ajuste no está confirmada; conviene probarla antes de usarla en producción.
+- Madurez: 130 descargas y 2 likes indican un artefacto de investigación con poca validación comunitaria.
+- Tool calling y agentes: no confirmados; la fusión LoRA puede haber alterado el formato de llamadas a herramientas del base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/posterior-learning/vbppo-qwen3-vl-8b-thinking
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Thinking
-- Paper: https://arxiv.org/abs/2611.32884
-- Página del proyecto: https://declare-lab.github.io/RLVB/
-- Referencia Agent-BRACE: arXiv 2605.11436 (citado en la model card, sin enlace directo)

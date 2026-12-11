@@ -2,108 +2,99 @@
 
 ## Resumen
 
-HiRE-release es un paquete de checkpoints de *behaviour cloning* (aprendizaje por imitación) publicado en Hugging Face por el usuario JimmyHan2004, pensado como punto de partida para el *fine-tuning* de políticas HiRE sobre tareas de manipulación del entorno MimicGen. No es un modelo de lenguaje ni un modelo multimodal de propósito general: es un conjunto de tres políticas de difusión (*diffusion policies*) para control robótico, una por tarea, empaquetadas junto a su configuración de entrenamiento original.
+HiRE-release es un paquete de checkpoints de politicas de comportamiento (behavior cloning) publicados por el autor JimmyHan2004 como base para el ajuste fino (finetuning) del metodo HiRE en tareas de manipulacion robotica. No se trata de un modelo de lenguaje, sino de un conjunto de pesos de politicas visomotoras entrenadas para cuatro tareas concretas de los benchmarks MimicGen y RoboMimic Tool Hang: Stack Three, Threading, Three Piece Assembly y Tool Hang.
 
-Cada política combina un codificador visual ResNet-18, una cabeza de acción UNet 1D y un horizonte de acción de ocho pasos. Las tres tareas incluidas son Stack Three (200 demostraciones, checkpoint de la época 75), Threading (30 demostraciones, época 100) y Three Piece Assembly (200 demostraciones, época 75), todas con semilla de *behaviour cloning* 42. Los checkpoints se copian sin modificar del dataset JimmyHan2004/MimicGen-pretrain e incluyen tanto los pesos `model` como los `ema`; el cargador de *fine-tuning* de HiRE selecciona `model`.
+Cada tarea incluye un checkpoint seleccionado y su configuracion Hydra asociada, que el cargador de finetuning de HiRE utiliza para reconstruir la arquitectura de la politica. Las tres tareas de MimicGen emplean difusion con imagenes de 96 x 96, mientras que Tool Hang usa flow matching con imagenes de 240 x 240 y 20 pasos de integracion Euler. Todas comparten un codificador visual ResNet-18, una cabeza de acciones UNet 1D y un horizonte de accion de ocho pasos.
 
-Su relevancia actual es acotada pero concreta: ofrece políticas base reproducibles (semillas fijas, configuración Hydra y hashes SHA256 en un `manifest.json`) para investigar en imitación robótica sin reentrenar desde cero. El repositorio ocupa 0,6 GB, acumula 0 descargas y 0 *likes*, no publica licencia ni resultados de benchmarks, y no incluye los pesos de la tarea Tool Hang.
+El interes del release es practico: proporciona puntos de partida reproducibles para quien quiera aplicar HiRE sobre estas tareas sin reentrenar desde cero. El repositorio ocupa 0,8 GB, no registra descargas ni likes en el momento de la consulta y no declara licencia explicita, lo que limita su uso comercial sin aclaracion previa del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de difusión (diffusion policy): codificador visual ResNet-18 + cabeza de acción UNet 1D |
+| Arquitectura | Politica visomotora con codificador ResNet-18, cabeza de acciones UNet 1D; difusion (MimicGen) o flow matching (Tool Hang) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje); horizonte de acción de 8 pasos |
-| Tipos de cuantizacion | no disponible (no se publican versiones cuantizadas) |
-| Idiomas soportados | en (etiqueta del repositorio, referida a la documentación; el modelo no procesa lenguaje natural) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (politica de control, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (checkpoints en precision original, sin variantes GGUF/AWQ) |
+| Idiomas soportados | en (etiqueta de la model card; no aplica a la tarea robotica) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`.pt`) con pesos `model` y `ema`; configuración en YAML de Hydra |
-| Tamano del repositorio | 0,6 GB (tres checkpoints + configuraciones) |
-| Tareas incluidas | Stack Three, Threading, Three Piece Assembly (Tool Hang no incluido) |
-| Entradas del modelo | Observaciones visuales procesadas por el codificador ResNet-18 y estado del robot (convención de acciones delta) |
-| Pipeline declarado | reinforcement-learning |
+| Formato de pesos | PyTorch `.pt` (payload con pesos `model` y `ema`); configuracion en YAML Hydra |
+| Tamano del repositorio | 0,8 GB |
+| Resolucion de imagen | 96 x 96 (MimicGen) y 240 x 240 (Tool Hang) |
+| Horizonte de accion | 8 pasos |
+| Pasos de integracion | 20 Euler (Tool Hang) |
+| Tareas incluidas | Stack Three, Threading, Three Piece Assembly, Tool Hang |
+| Checkpoints | `state_75.pt`, `state_100.pt`, `state_75.pt`, `state_500.pt` |
+| Semilla BC | 42 en las cuatro tareas |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una *diffusion policy*: un codificador visual ResNet-18 extrae representaciones de las observaciones y una cabeza de acción UNet 1D genera secuencias de acción mediante un proceso de difusión. El horizonte de acción es de ocho pasos, es decir, cada inferencia produce un *chunk* de ocho acciones consecutivas antes de volver a planificar. Los pesos publicados incluyen el modelo y su media móvil exponencial (`ema`), aunque el cargador de *fine-tuning* de HiRE usa únicamente `model`.
+Las politicas siguen un esquema de behavior cloning visomotor. La entrada visual se procesa con un codificador ResNet-18; la representacion resultante se combina con la propiocepcion del robot y alimenta una cabeza de acciones basada en UNet 1D que predice una secuencia de ocho acciones. En las tres tareas de MimicGen el generador es un modelo de difusion, mientras que Tool Hang emplea flow matching con 20 pasos de integracion Euler sobre imagenes de mayor resolucion (240 x 240).
 
-Los checkpoints provienen de *behaviour cloning* sobre demostraciones de MimicGen, con los siguientes datos por tarea:
+El entrenamiento se realizo por imitacion supervisada sobre demostraciones, con semilla 42 en todos los casos. El numero de demostraciones varia por tarea: 200 para Stack Three, 30 para Threading, 200 para Three Piece Assembly y 20 para Tool Hang, todas ellas demostraciones humanas proficientes en el caso de Tool Hang. Los checkpoints publicados corresponden a las epocas 75, 100, 75 y 500 respectivamente, y conservan tanto los pesos `model` como los `ema`; el cargador de finetuning de HiRE selecciona `model`.
 
-| Tarea | Demostraciones | Semilla BC | Checkpoint | Época |
-|---|---|---|---|---|
-| Stack Three | 200 | 42 | `stack_three/checkpoint/state_75.pt` | 75 |
-| Threading | 30 | 42 | `threading/checkpoint/state_100.pt` | 100 |
-| Three Piece Assembly | 200 | 42 | `three_piece_assembly/checkpoint/state_75.pt` | 75 |
-
-No se especifica en la información disponible el número de pasos de difusión en inferencia, el volumen total de datos de entrenamiento en *frames*, la composición exacta del dataset, ni si hubo etapas de RLHF, DPO o *reinforcement learning* posteriores al BC. La configuración Hydra original se conserva junto a cada checkpoint para restaurar la arquitectura, y el `manifest.json` registra la revisión de origen, las rutas, los *overrides* de entrenamiento y los hashes SHA256.
+La procedencia esta documentada en `manifest.json`: los tres checkpoints de MimicGen se copian sin modificacion del dataset `JimmyHan2004/MimicGen-pretrain` en la revision `e0d6818`, y el checkpoint de Tool Hang se publica sin modificacion, aunque su configuracion Hydra fue reconstruida a partir del registro archivado del run de W&B `72kac01d`, desanidando los campos `value` de nivel superior y omitiendo metadatos de logging. No es, por tanto, el `.hydra/config.yaml` original.
 
 ## Capacidades
 
-- Generación de trayectorias de acción robótica de ocho pasos por inferencia, condicionadas por observaciones visuales (codificador ResNet-18).
-- Ejecución de tres tareas de manipulación concretas: apilar tres objetos (Stack Three), enhebrar (Threading) y ensamblar tres piezas (Three Piece Assembly).
-- Punto de partida para *fine-tuning* con pocas demostraciones: la tarea Threading se entrena con solo 30 demostraciones, lo que la hace útil como referencia de régimen *low-data*.
-- Reutilización de la arquitectura vía configuración Hydra, lo que permite restaurar la política exacta antes de adaptarla a una tarea nueva.
-- Integración con el flujo de HiRE mediante `scripts/launch.py finetune`, seleccionando tarea, checkpoint y semilla.
-- No dispone de *tool calling*, *function calling*, soporte de agentes conversacionales, razonamiento multi-paso simbólico, capacidades multilingües, visión general, audio ni modo de razonamiento explícito (*thinking mode*). Es un modelo de política, no un LLM.
+- Ejecucion de politicas de manipulacion robotica en cuatro tareas especificas: apilar tres bloques, enhebrar, ensamblar tres piezas y colgar una herramienta.
+- Control visomotor a partir de imagenes de camara y propiocepcion de 9 dimensiones, con acciones delta de 7 dimensiones.
+- Prediccion de secuencias de accion con horizonte de 8 pasos.
+- Punto de partida para finetuning con el pipeline de HiRE (`scripts/launch.py finetune`).
+- Dos familias generativas: difusion (MimicGen) y flow matching (Tool Hang).
+- No soporta tool calling, function calling, agentes multi-paso, razonamiento textual ni capacidades multilingues; no es un modelo de lenguaje.
+- No dispone de modo thinking, vision general, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación con pocos datos: partir del checkpoint de Threading (30 demostraciones) para estudiar hasta qué punto el *fine-tuning* de HiRE mejora una política BC en regímenes de datos escasos.
-- Línea base reproducible en experimentos de robótica: al fijar semilla 42, configuración Hydra y hashes SHA256, sirve como referencia estable contra la que comparar nuevos algoritmos de imitación.
-- *Fine-tuning* multi-tarea sobre MimicGen: reutilizar los tres checkpoints como inicialización para tareas de apilado, ensamblaje e inserción en simulación, reduciendo el coste frente a entrenar desde cero.
-- Estudio de representaciones visuales: al ser un codificador ResNet-18 acoplado a una cabeza de difusión, permite analizar la transferibilidad de características visuales entre tareas de manipulación.
-- Evaluación de la brecha entre política base y política adaptada: comparar la tasa de éxito del checkpoint original frente al modelo afinado para cada tarea, con idéntica convención de acciones delta y orden de cámaras.
-- Reproducción de experimentos publicados: el bundle conserva los *payloads* originales (incluidos `model` y `ema`), lo que permite repetir configuraciones exactas en lugar de aproximarlas.
-- Docencia y prototipado en simulación: usar estos pesos como ejemplo didáctico de *diffusion policy* con horizonte de acción de ocho pasos, sin necesidad de entrenar durante horas.
+- Investigacion en imitation learning: usar los checkpoints como linea base reproducible para comparar variantes de HiRE sobre las mismas tareas y demostraciones, con semilla fija 42.
+- Finetuning en Stack Three: partir de `state_75.pt` y las 200 demostraciones para estudiar como el ajuste fino modifica la politica de apilado con imagenes de 96 x 96.
+- Experimentos de baja data en Threading: con solo 30 demostraciones, el checkpoint `state_100.pt` permite analizar la robustez del behavior cloning en tareas de precision.
+- Evaluacion de flow matching frente a difusion: comparar Tool Hang (flow matching, 240 x 240, 20 pasos Euler) con las tareas MimicGen (difusion, 96 x 96) para aislar el efecto del generador y la resolucion.
+- Reproduccion de resultados: restaurar la arquitectura mediante la configuracion Hydra incluida y verificar las metricas publicadas de las politicas base antes de introducir cambios.
+- Preparacion de pipelines de datos: servir como referencia para validar que las demostraciones procesadas y los ficheros `normalization.npz` cumplen el orden de camaras, la convencion de acciones delta y el subconjunto de demostraciones esperados.
+- Docencia y divulgacion: ilustrar un flujo completo de behavior cloning visomotor con checkpoints y configuraciones listos para ejecutar en un entorno simulado.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card no incluye tasas de éxito, retornos medios ni comparaciones cuantitativas con otras políticas; únicamente documenta número de demostraciones, semilla y época del checkpoint. Los resultados de la búsqueda web realizada no contienen información relevante sobre este modelo.
-
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. No se publican cifras oficiales. Como referencia orientativa no confirmada por el autor, el repositorio completo ocupa 0,6 GB para tres checkpoints (del orden de 200 MB por política), lo que sugiere un modelo pequeño en comparación con un LLM, pero se trata de una estimación derivada del tamaño del repositorio, no de un dato publicado.
-- GPU recomendadas: no disponible.
-- GPU de consumo: no hay confirmación oficial. Por el tamaño del repositorio y la arquitectura (ResNet-18 + UNet 1D), es plausible que quepa en GPU de consumo, pero esto es una inferencia y no un dato del autor.
-- Opciones de despliegue: no aplican vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo de lenguaje. El despliegue se realiza con PyTorch y el repositorio HiRE-Dice_RL, ejecutando `source scripts/set_path.sh` y `python scripts/launch.py finetune <tarea> --checkpoint <ruta> --seed 42`. Se requiere además el entorno de simulación MimicGen.
-- Dependencias externas: las demostraciones procesadas y sus ficheros `normalization.npz` correspondientes deben obtenerse por separado, respetando la misma tarea, orden de cámaras, convención de acciones delta y subconjunto de demostraciones que la política BC original.
-- Latencia y throughput: no disponible. El coste de inferencia depende del número de pasos de difusión, que no se especifica en la información proporcionada; nótese que el "horizonte de acción de ocho pasos" describe la longitud del *chunk* de acciones, no los pasos del proceso de difusión.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio completo ocupa 0,8 GB y los checkpoints individuales son de tamano reducido, por lo que es plausible su ejecucion en GPU de consumo, aunque no se confirma en la model card.
+- GPU recomendadas: no disponible. El codigo de HiRE no especifica requisitos minimos en la informacion proporcionada.
+- Cabe en GPU de consumo: probablemente si, dado el tamano del repositorio y el uso de ResNet-18, pero no confirmado por el autor.
+- Opciones de despliegue: el flujo oficial es el repositorio de codigo de HiRE (`scripts/launch.py finetune`, `scripts/download_checkpoints.py`) sobre un checkout con las tareas registradas en `configs/checkpoints.json`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de politica.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos cuantitativos (parámetros, tasas de éxito, latencia) de este bundle ni de alternativas en la información proporcionada, por lo que la comparación numérica no es posible. Como categorías comparables a nivel arquitectónico se pueden citar las *diffusion policies* para manipulación robótica y las políticas de *behaviour cloning* sobre MimicGen.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HiRE-release | Politicas BC visomotoras (difusion / flow matching) | no disponible | no aplica | no disponible | Hugging Face, 4 tareas |
+| MimicGen-pretrain | Checkpoints base de MimicGen | no disponible | no aplica | no disponible | Hugging Face (dataset referenciado) |
+| Alternativas de diffusion policy para manipulacion | Politicas de difusion | no disponible | no aplica | variable | no disponible |
 
-| Criterio | HiRE-release | Diffusion Policy (familia) | 3D Diffusion Policy (DP3) | BC baselines de robomimic |
-|---|---|---|---|---|
-| Tipo de política | Difusión con encoder ResNet-18 + UNet 1D | Difusión con encoder visual CNN | Difusión con representación 3D (nube de puntos) | *Behaviour cloning* (no difusión) |
-| Parámetros totales | no disponible | no disponible | no disponible | no disponible |
-| Horizonte de acción | 8 pasos | no disponible en la información proporcionada | no disponible en la información proporcionada | no disponible en la información proporcionada |
-| Tareas soportadas en el paquete | 3 (Stack Three, Threading, Three Piece Assembly) | no aplica (implementación, no pesos publicados por tarea) | no disponible | no disponible |
-| Licencia | no disponible | no disponible en la información proporcionada | no disponible en la información proporcionada | no disponible en la información proporcionada |
-| Disponibilidad | Pública en Hugging Face (0 descargas) | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparables en la informacion proporcionada para establecer una comparativa cuantitativa con otras politicas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: el repositorio no declara licencia, por lo que el uso comercial o la redistribución no están amparados por un permiso explícito. Verificar la licencia del dataset de origen (JimmyHan2004/MimicGen-pretrain) y del entorno MimicGen antes de cualquier uso en producción.
-- Alcance muy restringido: son tres políticas específicas para tres tareas de simulación, no un modelo general de robótica. No hay evidencia publicada de transferencia a robots reales (*sim2real*).
-- Sin métricas de rendimiento: no se publican tasas de éxito ni comparaciones, de modo que no se puede evaluar la calidad de las políticas a partir de la información disponible.
-- Dependencias no incluidas: las demostraciones procesadas y los ficheros `normalization.npz` deben obtenerse aparte. Si la tarea, el orden de cámaras, la convención de acciones delta o el subconjunto de demostraciones no coinciden, el *fine-tuning* puede degradarse de forma silenciosa.
-- Pesos ausentes: la tarea Tool Hang no está incluida en este bundle.
-- Riesgo de sobreajuste en regímenes de pocos datos: Threading se entrena con 30 demostraciones, un volumen reducido que puede limitar la generalización.
-- Sesgos: no hay auditoría ni tarjeta de datos. Al derivar de demostraciones teleoperadas, las políticas heredan los sesgos, la cinemática y las limitaciones de las trayectorias humanas registradas, incluidos sesgos de posición inicial y de estilo de manipulación.
-- Ausencia de validación comunitaria: 0 descargas y 0 *likes* en el momento de la consulta, y fecha de creación muy reciente (21 de septiembre de 2026), por lo que no existe retroalimentación independiente sobre su funcionamiento.
-- Sin soporte de lenguaje, *tool calling* ni agentes: no puede integrarse en *pipelines* conversacionales ni en flujos de CI/CD orientados a texto.
-- El bundle conserva tanto los pesos `model` como `ema`; el cargador de *fine-tuning* usa `model`. Mezclar ambos sin ajustar la configuración puede dar resultados distintos a los esperados.
+- Licencia no declarada: no se especifican condiciones de uso comercial ni de redistribucion; es necesario contactar con el autor antes de cualquier uso en produccion.
+- Alcance muy restringido: solo cuatro tareas de manipulacion en simulacion; no generaliza a otras tareas sin finetuning.
+- Dependencia estricta de datos: el finetuning exige demostraciones procesadas y `normalization.npz` con la misma tarea, orden de camaras, convencion de acciones delta y subconjunto de demostraciones que la politica BC original.
+- Configuracion de Tool Hang reconstruida: no es el `.hydra/config.yaml` original, sino una reconstruccion desde un run de W&B, lo que introduce un riesgo de discrepancia con el entrenamiento original.
+- Checkpoints preservados sin modificacion: incluyen pesos `model` y `ema`, y el cargador selecciona `model`; usar el peso equivocado altera el comportamiento esperado.
+- Riesgo de sobreajuste a las demostraciones: con 20 o 30 demostraciones en Tool Hang y Threading, la politica puede degradarse fuera de la distribucion de entrenamiento.
+- Sin metricas publicadas: no hay benchmarks en la informacion disponible para validar el rendimiento real de los checkpoints.
+- Sin soporte linguistico ni de razonamiento: no debe evaluarse con criterios de modelos de lenguaje; las etiquetas de idioma y pipeline de Hugging Face son herencia del registro, no una capacidad real.
+- Sin descargas ni validacion comunitaria: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la evidencia externa sobre su correcto funcionamiento.
 
 ## Enlaces
 
-- [Repositorio Hugging Face: JimmyHan2004/HiRE-release](https://huggingface.co/JimmyHan2004/HiRE-release)
-- [Dataset de origen: JimmyHan2004/MimicGen-pretrain](https://huggingface.co/datasets/JimmyHan2004/MimicGen-pretrain) (revisión `e0d681881f64771604353b5d2535c71d87e5d4a1`)
-- [Repositorio de código: HiRE-Dice_RL](https://github.com/JimmyZtHan/HiRE-Dice_RL)
-- [Sitio web del proyecto HiRE](https://hire-project.github.io/)
-
-Los resultados de la búsqueda web realizada no contienen enlaces relevantes a este modelo.
+- Modelo en Hugging Face: https://huggingface.co/JimmyHan2004/HiRE-release
+- Repositorio de codigo HiRE: https://github.com/HiRE-Project/HiRE
+- Sitio web del proyecto: https://hire-project.github.io/
+- Dataset de checkpoints MimicGen: https://huggingface.co/datasets/JimmyHan2004/MimicGen-pretrain
+- Guia de datos de Tool Hang: https://github.com/HiRE-Project/HiRE/blob/main/docs/data.md#robomimic-tool-hang
+- Run de W&B de referencia (Tool Hang): https://wandb.ai/dice-rl/robomimic-tool_hang-pretrain/runs/72kac01d

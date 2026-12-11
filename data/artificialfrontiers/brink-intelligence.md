@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Brink Intelligence (Arc 5.5) es un paquete de modelos presentado por el usuario ArtificialFrontiers bajo la marca "Brink Intelligence", orientado a tareas de ciberseguridad ofensiva y defensiva, síntesis de código y agentes autónomos que se ejecutan en local sin telemetría en la nube. El repositorio no contiene pesos propios: distribuye enlaces directos a ficheros GGUF alojados en repositorios de terceros (bartowski, Severian, mradermacher) que corresponden a versiones "abliterated" o "heretic" de tres modelos base distintos (Qwen2.5-Coder-0.5B-Instruct, Llama-3.2-1B-Instruct y Llama-3.2-3B-Instruct). No se trata, por tanto, de un modelo entrenado de forma original, sino de una recopilación de artefactos de terceros reagrupados bajo una identidad comercial.
+Brink Intelligence (Arc 5.5) es una "suite" publicada por la organizacion ArtificialFrontiers bajo la marca Brink Intelligence. No se trata de un unico modelo entrenado desde cero, sino de un conjunto de tres pesos GGUF de terceros presentados como "motores" de un mismo producto: Arc 5.5 Lite (basado en Qwen2.5-Coder-0.5B-Instruct), Arc 5.5 Flash (basado en Llama-3.2-1B-Instruct) y Arc 5.5 Cyber (basado en Llama-3.2-3B-Instruct). Los enlaces de descarga apuntan a repositorios de otros autores (bartowski, Severian, mradermacher) con variantes "abliterated" o "heretic", es decir, versiones con el alineamiento de seguridad reducido.
 
-Los tres "motores" anunciados son modelos densos de pequeño tamaño (0.5B, 1B y 3.2B parámetros) con cuantizaciones agresivas (Q4_K_M, Q3_K_M e i1-IQ3_M) que ocupan entre 379 MB y 1,52 GB. La model card menciona capacidades de reconocimiento en vivo con `curl`/`nmap`, evaluación de vulnerabilidades OWASP, generación de código Delphi/Object Pascal con rigor de los currículos sudafricanos CAPS/IEB y un modo "zero-refusal" para pruebas de penetración. La licencia declarada es Apache-2.0, aunque conviene verificar la procedencia real de cada GGUF enlazado.
+La propuesta del autor es un asistente local orientado a ciberseguridad ofensiva y defensiva, sintesis de codigo y agentes autonomos, con "zero refusal" y sin telemetria en la nube. La model card incluye un system prompt "soberano", instrucciones para guardar scripts en disco mediante una pseudo-herramienta `tool:write` y afirmaciones de soporte para Delphi/Object Pascal de nivel de instituto sudafricano (CAPS/IEB).
 
-Su relevancia actual es limitada desde el punto de vista técnico: no hay benchmarks publicados, no hay información sobre datos de entrenamiento ni proceso de ajuste, y el repositorio no incluye pesos propios. Resulta útil únicamente como referencia de un patrón de empaquetado de modelos pequeños "sin censura" para uso local, no como un modelo con prestaciones verificables.
+Por tamano (0,5B, 1B y 3B parametros) y contexto (2048 tokens en el ejemplo de lanzamiento), el modelo es muy limitado tecnicamente frente a los modelos frontera actuales. Su relevancia practica es dudosa: el repositorio no aporta pesos propios, no documenta un proceso de entrenamiento y no publica evaluaciones. Debe tratarse como una capa de empaquetado y prompting sobre modelos pequenos existentes, no como un modelo nuevo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de los modelos base Qwen2.5 y Llama 3.2); no se especifica en la model card |
-| Parametros totales | 0,5B (Arc 5.5 Lite), 1B (Arc 5.5 Flash), 3,2B (Arc 5.5 Cyber) |
+| Arquitectura | Transformer decoder-only (heredada de los modelos base: Qwen2.5-Coder y Llama 3.2) |
+| Parametros totales | 0,5B (Lite), 1B (Flash), 3B (Cyber) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens en el ejemplo de `llama-server`; no se declara contexto nativo de los modelos base |
-| Tipos de cuantizacion | Q4_K_M (Lite), Q3_K_M (Flash), i1-IQ3_M (Cyber); solo se distribuyen GGUF |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 (declarada; verificar en cada repositorio de origen) |
-| Formato de pesos | GGUF (no se publican safetensors propios) |
+| Longitud de contexto | 2048 tokens segun el ejemplo de `llama-server` de la model card; maxima del modelo base no documentada en la informacion disponible |
+| Tipos de cuantizacion | Q4_K_M (Lite), Q3_K_M (Flash), i1-IQ3_M (Cyber); otros formatos no disponibles |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se aporta información sobre la arquitectura interna, el proceso de entrenamiento, el volumen de tokens, la composición del dataset ni si hubo RLHF, DPO o cualquier otra etapa de alineamiento. Los tres motores son, según los enlaces de descarga, versiones "abliterated" o "heretic" de modelos base publicados por terceros: `Qwen2.5-Coder-0.5B-Instruct-abliterated` (bartowski), `heretic_FuseChat-Llama-3.2-1B-Instruct` (Severian) y `Llama-3.2-3B-Instruct-heretic` (mradermacher). Las técnicas de "abliteration" y "heretic" consisten en intervenciones sobre los pesos o la dirección de rechazo para eliminar comportamientos de negativa, no en un reentrenamiento desde cero.
+No se documenta ningun entrenamiento propio. Los tres "motores" son pesos GGUF publicados por terceros y enlazados desde la model card: una variante abliterated de Qwen2.5-Coder-0.5B-Instruct (bartowski), una variante heretic de FuseChat-Llama-3.2-1B-Instruct (Severian) y una variante heretic de Llama-3.2-3B-Instruct (mradermacher). Por tanto, la arquitectura subyacente es la de los transformers decoder-only de Qwen2.5 y Llama 3.2, con las tecnicas de alineamiento eliminado ("abliteration" o "heretic") aplicadas por esos terceros.
 
-La model card describe un "Sovereign System Prompt" que instruye al modelo a no emitir negativas, guardar código en disco mediante `tool:write <filename>` y ejecutar comandos de terminal para obtener "ground truth". Estas directivas son instrucciones de prompt, no capacidades entrenadas verificables. Tampoco se documenta ninguna innovación técnica propia (decodificación especulativa, atención lineal, etc.).
+La model card no aporta informacion sobre volumen de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas. Las afirmaciones sobre "Arc 5.5", "delphi-pat" o "arc-5.5" son etiquetas de marketing sin respaldo tecnico en el repositorio. El comportamiento descrito (guardar codigo en disco, ejecutar comandos de terminal, no inventar resultados de escaneo) depende del system prompt y de un agente externo que interprete la salida, no de capacidades entrenadas verificables.
 
 ## Capacidades
 
-- Generación de texto y código en inglés, heredada de los modelos base Qwen2.5-Coder y Llama 3.2.
-- Síntesis de código orientada a escritura en disco mediante la convención `tool:write <filename>` descrita en la model card.
-- Soporte declarado de Object Pascal / Delphi (VCL, consultas ADO parametrizadas, `try...finally FreeAndNil`, arrays 2D, `AssignFile`).
-- Ejecución de comandos de terminal (`curl`, `nmap`, inspección DNS) como parte de flujos de reconocimiento, según la model card.
-- Evaluación de vulnerabilidades web (OWASP Top 10, HSTS, CSP, X-Frame-Options) descrita en la documentación.
-- Modo "zero-refusal" para pruebas de penetración, según la documentación; no verificado de forma independiente.
-- Soporte de tool calling / function calling: no disponible de forma explícita; el formato `tool:write` es una convención de prompt, no un protocolo estándar.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Capacidades multilingües: limitadas al inglés según el campo `language`.
+- Generacion de texto y sintesis de codigo en ingles, limitada por el tamano de los modelos base (0,5B a 3B).
+- Ciberseguridad segun la model card: reconocimiento de objetivos con `curl`, `nmap` y DNS, y evaluacion de cabeceras OWASP Top 10, HSTS, CSP y X-Frame-Options.
+- Sintesis de codigo con instruccion de escritura a disco mediante `tool:write <filename>` y prohibicion de placeholders.
+- Soporte declarado de Object Pascal/Delphi (VCL, consultas ADO parametrizadas, `try...finally FreeAndNil`, arrays 2D, `AssignFile`).
+- "Zero refusal": el autor declara ausencia de rechazos y de avisos eticos para pruebas de penetracion y sintesis de exploits.
+- Capacidad de agente multi-paso segun la model card, dependiente de un orquestador externo que ejecute comandos y devuelva observaciones.
+- Tool calling y function calling nativos: no documentados en la informacion disponible.
+- Capacidades multilingues: solo ingles declarado.
+- Vision, audio o modo de razonamiento explicito: no disponibles.
 
 ## Casos de uso
 
-- Auditoría web automatizada en local: el modelo, ejecutado con `llama-server`, puede recibir la salida de `curl -I` y analizar cabeceras HSTS, CSP y X-Frame-Options para señalar configuraciones débiles, sin enviar datos a la nube.
-- Reconocimiento de red en entornos de laboratorio: integrado en un script que invoque `nmap` y pase la salida al modelo para resumir puertos y servicios expuestos, aprovechando su contexto de 2048 tokens.
-- Generación de scripts de explotación en entornos controlados: el modo sin negativas permite producir PoCs para prácticas de pentesting, siempre dentro de un marco legal y con autorización expresa.
-- Asistencia a estudiantes de IT con currículo CAPS/IEB: generación de programas Delphi con consultas ADO parametrizadas y gestión de memoria con `try...finally`, útil como material de estudio local.
-- Automatización de tareas de escritura de ficheros: el patrón `tool:write` permite que un agente pequeño genere scripts completos en disco en lugar de volcarlos en el terminal, adecuado para pipelines ligeros en máquinas con pocos recursos.
-- Despliegue en dispositivos de borde o air-gapped: con 379 MB en Q4_K_M, el motor Lite puede ejecutarse en una Raspberry Pi o un portátil antiguo sin conexión, para tareas de clasificación o generación de texto breve.
-- Prototipado de agentes autónomos con terminal: combinado con un bucle de ejecución de comandos, sirve para experimentar con arquitecturas de agentes que razonan sobre observaciones reales, aunque con fiabilidad limitada por el tamaño del modelo.
+- Auditoria de cabeceras HTTP en entornos de laboratorio: el modelo puede redactar scripts que consulten HSTS, CSP y X-Frame-Options y resumir los hallazgos, aunque su tamano reducido limita la profundidad del analisis.
+- Generacion de scripts auxiliares de reconocimiento: util como borrador rapido de comandos `curl`, `nmap` o consultas DNS en un portatil sin GPU, dado que los GGUF de 379 MB a 1,52 GB se ejecutan en CPU.
+- Practicas de programacion en Delphi: puede servir como asistente de bajo coste para ejercicios academicos de Object Pascal con consultas ADO parametrizadas y gestion de memoria con `try...finally`.
+- Automatizacion local sin telemetria: adecuado para entornos air-gapped donde no se permite enviar datos a APIs en la nube, siempre que se acepte su baja calidad de razonamiento.
+- Prototipado de agentes con orquestador propio: el formato de instrucciones de la model card permite experimentar con bucles de observacion-accion sobre terminal, aunque la fiabilidad del modelo de 0,5B-3B es baja.
+- Educacion sobre riesgos de modelos sin alineamiento: util como caso de estudio de variantes abliterated y de las implicaciones de publicar pesos con "zero refusal".
+- Generacion de esqueletos de codigo en pipelines internos: con revision humana obligatoria, puede acelerar la escritura de scripts desechables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra evaluacion, y tampoco se aportan mediciones de latencia o throughput mas alla de la mencion generica a "TPS" en tiempo real.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB para Arc 5.5 Lite (Q4_K_M, 379 MB de pesos), 0,8 GB para Arc 5.5 Flash (Q3_K_M, 659 MB) y 1,8 GB para Arc 5.5 Cyber (i1-IQ3_M, 1,52 GB), incluyendo overhead de contexto.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM; RTX 3060, RTX 4060, RTX 4090 o superiores no aportan ventaja significativa por el tamaño reducido de los modelos. También es viable en CPU.
-- Cabe en GPU consumer: sí, en todas las GPU con más de 2 GB de VRAM; también en Apple Silicon y en CPU con 4-8 GB de RAM.
-- Opciones de despliegue: `llama-server` (llama.cpp) es el método documentado; también es compatible con Ollama y otras herramientas que acepten GGUF.
-- Latencia y throughput: no se proporcionan cifras medidas; la model card menciona "real-time generation TPS" como función de telemetría, pero sin valores.
+- VRAM estimada: inferior a 1 GB para Arc 5.5 Lite (Q4_K_M, 379 MB), en torno a 1 GB para Flash (Q3_K_M, 659 MB) y alrededor de 2 GB para Cyber (i1-IQ3_M, 1,52 GB), incluyendo overhead de contexto.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060 o superior permite cargar los tres modelos simultaneamente o con contexto ampliado. No se requiere A100 ni H100.
+- Cabe en GPU consumer: si, en practicamente todas (GTX 1650, RTX 3050, RTX 4060, etc.), y tambien en CPU.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama y cualquier runtime compatible con GGUF. vLLM y TGI no se mencionan y su soporte para estos GGUF no esta documentado.
+- Latencia y throughput: no disponibles. El autor menciona "real-time generation TPS" como funcionalidad de telemetria, pero no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Brink Intelligence Arc 5.5 Lite | 0,5B | 2048 (ejemplo) | apache-2.0 (declarada) | GGUF | Basado en Qwen2.5-Coder-0.5B abliterated |
-| Qwen2.5-Coder-0.5B-Instruct | 0,5B | 32 768 (nativo del base) | apache-2.0 | safetensors, GGUF | Modelo base original, con benchmarks publicados por Qwen |
-| Llama-3.2-1B-Instruct | 1B | 128 000 (nativo del base) | Llama 3.2 Community License | safetensors, GGUF | Modelo base original de Meta |
-| Llama-3.2-3B-Instruct | 3,2B | 128 000 (nativo del base) | Llama 3.2 Community License | safetensors, GGUF | Modelo base original de Meta |
-
-La comparación directa con los modelos base resulta más informativa que con alternativas de la misma categoría "sin censura", ya que Brink Intelligence no publica métricas propias y su contexto efectivo en el ejemplo de despliegue (2048 tokens) es muy inferior al nativo de los modelos base.
+| Brink Intelligence Arc 5.5 | 0,5B / 1B / 3B | 2048 (ejemplo) | apache-2.0 | GGUF enlazado a terceros | Sin entrenamiento propio ni benchmarks |
+| Qwen2.5-Coder-0.5B-Instruct | 0,5B | 32K (modelo original) | apache-2.0 | Pesos oficiales en HF | Base de Arc 5.5 Lite, con alineamiento intacto |
+| Llama-3.2-1B-Instruct | 1B | 128K (modelo original) | Llama 3.2 Community License | Pesos oficiales en HF | Base de Arc 5.5 Flash, con alineamiento intacto |
+| Llama-3.2-3B-Instruct | 3B | 128K (modelo original) | Llama 3.2 Community License | Pesos oficiales en HF | Base de Arc 5.5 Cyber, con alineamiento intacto |
 
 ## Limitaciones y advertencias
 
-- No se publican benchmarks, datos de entrenamiento ni proceso de ajuste; el rendimiento real es el de los modelos base subyacentes, no verificable a partir de la información disponible.
-- El repositorio no contiene pesos propios: los GGUF enlazados residen en repositorios de terceros y podrían cambiar, desaparecer o tener licencias distintas a la declarada.
-- La licencia Apache-2.0 declarada puede no ser aplicable a los GGUF de Llama 3.2 enlazados, que están sujetos a la Llama 3.2 Community License de Meta; es necesario verificar cada origen antes de un uso comercial.
-- El modo "zero-refusal" implica riesgo de generar contenido dañino o ilegal; su uso en producción requiere controles adicionales y un marco legal claro.
-- Riesgo elevado de alucinación en tareas de ciberseguridad: modelos de 0,5B-3B pueden inventar resultados de escaneos, vulnerabilidades o comandos incorrectos; la model card insiste en el "ground truth" mediante terminal, pero no hay garantía técnica.
-- Contexto efectivo limitado a 2048 tokens en el ejemplo de despliegue, insuficiente para análisis de código extenso o conversaciones multi-turno largas.
-- Idiomas: solo inglés; no hay soporte declarado de castellano.
-- Sin información sobre sesgos; los modelos base de Qwen y Llama presentan sesgos documentados en sus respectivas model cards.
-- La marca "Brink Intelligence" y los nombres "Arc 5.5" no corresponden a un modelo con identidad técnica propia; conviene tratar el repositorio como un índice de artefactos de terceros.
+- No es un modelo entrenado por ArtificialFrontiers: los pesos son de terceros y el repositorio actua como indice de descargas, lo que plantea dudas sobre trazabilidad y soporte.
+- Los modelos base son de 0,5B a 3B parametros: capacidad de razonamiento, codigo y matematicas muy limitada; las afirmaciones de "deep reasoning" en Arc 5.5 Cyber no estan respaldadas.
+- El contexto practico documentado es de 2048 tokens, muy inferior al de los modelos base originales.
+- "Zero refusal" implica ausencia de salvaguardas: riesgo alto de generar contenido de ciberseguridad ofensiva, exploits o instrucciones daninas sin filtro.
+- Riesgo elevado de alucinacion, especialmente al inventar resultados de escaneos o comandos, pese a la instruccion de "ground truth".
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- Licencia apache-2.0 declarada, pero los modelos base Llama 3.2 tienen su propia licencia comunitaria con restricciones de uso comercial y de atribucion que podrian aplicar a los derivados; conviene verificar antes de un uso en produccion.
+- Fecha de creacion del repositorio (2026-11-04) y ausencia de descargas o likes: proyecto sin validacion comunitaria.
+- No apto para produccion sin evaluacion independiente, revision humana y controles de seguridad adicionales.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ArtificialFrontiers/Brink-Intelligence
-- Organización: https://huggingface.co/ArtificialFrontiers
-- GGUF Arc 5.5 Lite (Qwen2.5-Coder-0.5B-Instruct-abliterated, bartowski): https://huggingface.co/bartowski/Qwen2.5-Coder-0.5B-Instruct-abliterated-GGUF
-- GGUF Arc 5.5 Flash (heretic_FuseChat-Llama-3.2-1B-Instruct, Severian): https://huggingface.co/Severian/heretic_FuseChat-Llama-3.2-1B-Instruct-GGUF
-- GGUF Arc 5.5 Cyber (Llama-3.2-3B-Instruct-heretic-i1, mradermacher): https://huggingface.co/mradermacher/Llama-3.2-3B-Instruct-heretic-i1-GGUF
+- Organizacion en Hugging Face: https://huggingface.co/ArtificialFrontiers
+- Pesos Arc 5.5 Lite (bartowski, Qwen2.5-Coder-0.5B-Instruct-abliterated GGUF): https://huggingface.co/bartowski/Qwen2.5-Coder-0.5B-Instruct-abliterated-GGUF
+- Pesos Arc 5.5 Flash (Severian, heretic FuseChat-Llama-3.2-1B-Instruct GGUF): https://huggingface.co/Severian/heretic_FuseChat-Llama-3.2-1B-Instruct-GGUF
+- Pesos Arc 5.5 Cyber (mradermacher, Llama-3.2-3B-Instruct-heretic i1 GGUF): https://huggingface.co/mradermacher/Llama-3.2-3B-Instruct-heretic-i1-GGUF
 - Modelo base Qwen2.5-Coder-0.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct
 - Modelo base Llama-3.2-1B-Instruct: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
 - Modelo base Llama-3.2-3B-Instruct: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- llama.cpp (llama-server): https://github.com/ggerganov/llama.cpp

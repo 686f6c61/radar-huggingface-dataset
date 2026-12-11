@@ -2,82 +2,85 @@
 
 ## Resumen
 
-zils-mini-hj1 es un modelo de decisión de 4.539 millones de parámetros publicado por el usuario Charlie320 en Hugging Face. Se presenta como un "body" (cuerpo de pesos) para el pool de modelos tipo soup denominado `d3-mini`, asociado a la subred 127 de Bittensor (Zils). Técnicamente es un fine-tune del modelo base Qwen/Qwen3.5-4B, con pesos en BF16 y una torre de visión heredada del modelo padre.
+zils-mini-hj1 es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-4B publicado por el usuario Charlie320 en Hugging Face. Se presenta como un "body" (cuerpo de pesos) destinado al pool de modelos tipo "soup" denominado `d3-mini`, asociado a la subred 127 de Bittensor, una red descentralizada de entrenamiento e inferencia de modelos. El modelo parte de la media aritmetica uniforme de dos cuerpos con licencia Apache-2.0 (vllm-sr/d3-mini y torchcast-ai/torchcast-decision-4b) y se entrena mediante una LoRA de rango 64 fusionada posteriormente en los pesos base.
 
-El punto de partida no es el modelo base original, sino la media ponderada uniforme de dos cuerpos Apache-2.0 de la misma casa (`vllm-sr/d3-mini` y `torchcast-ai/torchcast-decision-4b`). Sobre esa mezcla se aplicó una única ejecución de LoRA de rango 64 (anchor 0.1, learning rate 5e-5, una época) que después se fusionó en los pesos resultantes. El resultado es un modelo orientado a la toma de decisiones en formato de examen, no a la conversación generalista.
+El modelo tiene 4.539.265.536 parametros (aproximadamente 4,54 mil millones) y se distribuye en formato safetensors con precision BF16, con un tamano de repositorio de 9,1 GB. La model card indica que los pesos de lenguaje estan entrenados mientras que la torre de vision procede del modelo padre, lo que sugiere una arquitectura multimodal heredada de Qwen3.5-4B. Esta orientado a tareas de decision y clasificacion estructurada ("decision-model"), no a generacion de texto abierta generica.
 
-Su relevancia es acotada y muy específica: sirve como pieza dentro de un ecosistema de evaluación y competición de modelos (subred Bittensor), no como un modelo de propósito general para producción. La información pública disponible es escasa: no hay pipeline declarado, no se listan idiomas soportados y no se han publicado resultados de benchmarks.
+Su relevancia es limitada y muy especifica: se trata de un modelo experimental con cero descargas y cero "likes" en el momento de la consulta, orientado al ecosistema de Bittensor y a la evaluacion mediante examenes de decision. No dispone de resultados de benchmarks publicados ni de documentacion de pipeline, por lo que debe evaluarse con cautela antes de cualquier uso en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B), con torre de visión heredada del padre |
-| Parámetros totales | 4.539.265.536 (aproximadamente 4,54 mil millones) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos publicados en BF16) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B); sin detalles adicionales disponibles |
+| Parametros totales | 4.539.265.536 (aproximadamente 4,54 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo Qwen/Qwen3.5-4B, un transformer denso de aproximadamente 4.500 millones de parámetros. Sobre esa base, el autor construye el modelo en dos fases. Primero calcula la media uniforme de los pesos de dos cuerpos Apache-2.0 (`vllm-sr/d3-mini` y `torchcast-ai/torchcast-decision-4b`), sin incluir ningún cuerpo de minero en el punto de partida. Después aplica un único ajuste LoRA de rango 64 con anchor 0.1, learning rate 5e-5 y una época, que se fusiona en los pesos de la mezcla. El resultado se distribuye en BF16 e incluye la torre de visión del modelo padre.
+La arquitectura subyacente es la de Qwen/Qwen3.5-4B, un transformer de aproximadamente 4,54 mil millones de parametros. La model card indica que el modelo se construye en el "chassis layout" con los pesos de lenguaje entrenados y la torre de vision heredada del modelo padre, lo que implica una estructura multimodal. No se detallan el numero de capas, la dimension oculta ni la longitud de contexto.
 
-El entrenamiento utilizó aproximadamente 109.000 filas. De ellas, una parte corresponde a ítems de decisión en formato de examen generados con la receta pública de autoría de Zils (`scripts/author_exam.py`) por Claude Opus y por un modelo abierto local, a partir únicamente de splits públicos de entrenamiento, más las respuestas del profesor de relay público de Zils. La otra parte son 63.840 decisiones tipadas procedentes del split de entrenamiento de `tasksource/tasksource-jev-typed-decisions`, filtradas a filas marcadas con `license_use: commercial`, texto mayoritariamente ASCII y un máximo de 200 filas por dataset de origen (413 fuentes), convertidas al formato de entrenamiento de Zils. El autor declara explícitamente que no se usaron ítems de examen de validador, ni ítems de examen semilla públicos, ni datos de clientes.
+El entrenamiento parte de la media aritmetica uniforme de los pesos de vllm-sr/d3-mini y torchcast-ai/torchcast-decision-4b (ambos Apache-2.0), sin incluir ningun cuerpo de minero. Sobre ese punto de partida se aplica una LoRA de rango 64 con tasa de aprendizaje 5e-5 durante una unica epoca, que se fusiona en los pesos. Los datos de entrenamiento suman aproximadamente 109.000 filas: por un lado, items de decision en formato de examen generados por Claude Opus y por un modelo abierto local a partir de filas de datasets publicos (incluyendo tareas de BIG-bench y respuestas de un "relay teacher" publico); por otro, 63.840 decisiones tipadas del split de entrenamiento de tasksource/tasksource-jev-typed-decisions, filtradas a filas con licencia de uso comercial, texto mayoritariamente ASCII y un maximo de 200 filas por dataset de origen (413 fuentes). No se emplearon items de examenes de validadores, examenes semilla publicos ni datos de clientes. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Toma de decisiones en formato de examen: el modelo está entrenado para resolver ítems de decisión tipados, presumiblemente con opciones y respuesta única.
-- Razonamiento sobre decisiones estructuradas: las 63.840 filas de decisiones tipadas sugieren capacidad para clasificar y elegir entre alternativas en dominios diversos (413 datasets de origen).
-- Visión: incorpora la torre de visión del modelo padre Qwen/Qwen3.5-4B, aunque no se documenta el alcance ni el rendimiento de esta capacidad.
-- Capacidades conversacionales generales: no documentadas; el modelo es un fine-tune especializado sobre un cuerpo de decisión, no un asistente generalista.
-- Tool calling / function calling: no disponible en la información pública.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; el filtro de entrenamiento priorizó texto mayoritariamente ASCII, lo que sugiere un sesgo hacia el inglés.
+- Tareas de decision y clasificacion estructurada en formato de examen ("decision-model").
+- Generacion de texto y razonamiento heredados del modelo base Qwen3.5-4B (no documentado de forma especifica para este fine-tune).
+- Capacidades multimodales potenciales por la torre de vision heredada, aunque no se documenta su funcionamiento en este ajuste.
+- Soporte de tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingues: no disponible (idiomas no especificados).
+- Capacidades especiales (modo thinking, audio): no disponible.
 
 ## Casos de uso
 
-- Evaluación en competiciones de modelos de decisión: el modelo está diseñado como cuerpo participante en el pool `d3-mini` de la subred 127 de Bittensor, por lo que su uso natural es responder ítems de examen de decisión dentro de ese circuito y comparar su rendimiento frente a otros cuerpos.
-- Investigación sobre weight averaging y LoRA: sirve como caso de estudio reproducible de mezcla uniforme de pesos más fusión de un LoRA de rango 64, útil para estudiar cómo afecta esta receta a un modelo base de 4B.
-- Clasificación de decisiones tipadas en dominios acotados: las 63.840 filas de entrenamiento proceden de 413 datasets con licencia comercial, lo que permite experimentar con tareas de elección entre opciones en esos dominios.
-- Prototipado de pipelines de evaluación automática: al estar en safetensors y BF16, puede cargarse en frameworks estándar para generar respuestas de examen y medir acierto frente a un conjunto de referencia propio.
-- Base para nuevos fine-tunes de decisión: al ser Apache-2.0 y derivar de Qwen, puede servir como punto de partida para ajustes adicionales orientados a dominios específicos.
-- Experimentos con la torre de visión heredada: permite comprobar si las capacidades visuales del padre sobreviven al proceso de mezcla y fine-tune, un caso relevante para estudiar la transferencia de capacidades multimodales tras el weight soup.
+- Evaluacion en examenes de decision: el modelo se entreno con items en formato de examen, por lo que puede emplearse para responder preguntas de opcion multiple o decisiones estructuradas en el contexto de la subred Bittensor 127.
+- Clasificacion de decisiones tipadas: los 63.840 ejemplos de tasksource-jev-typed-decisions sugieren uso en tareas de etiquetado y decision categorica sobre texto.
+- Participacion en el pool "soup" d3-mini: como cuerpo de pesos, puede combinarse con otros modelos del pool mediante promediado de pesos para generar variantes.
+- Investigacion sobre fine-tuning con LoRA de rango 64: sirve como caso de estudio de fusion de adaptadores sobre medias de pesos.
+- Experimentacion con modelos multimodales de ~4,5B: permite probar la torre de vision heredada en tareas de percepcion, aunque sin garantias documentadas.
+- Prototipado interno en entornos controlados: dado su caracter experimental, es adecuado para pruebas de concepto antes de comprometer recursos en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 9,1 GB solo para pesos (el tamaño del repositorio es de 9,1 GB), más overhead de activaciones y caché KV; en la práctica, se recomienda un mínimo de 12-16 GB de VRAM para contexto moderado.
-- VRAM estimada en cuantización de 8 bits: alrededor de 4,5-5 GB para pesos; en 4 bits, alrededor de 2,5-3 GB. Estas cifras son estimaciones a partir del número de parámetros, no datos publicados por el autor.
-- GPU recomendadas: A100, H100 o L40S para inferencia en BF16 con throughput alto; RTX 4090 (24 GB) para inferencia en BF16 con contexto limitado; RTX 3090, 4080 o 4070 Ti para cuantizaciones de 8 y 4 bits.
-- Cabe en GPU de consumo: sí, en BF16 en tarjetas de 16 GB o más con contexto reducido, y con holgura en cuantizaciones de 8 y 4 bits en tarjetas de 8-12 GB.
-- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama son compatibles en principio al tratarse de un transformer denso en safetensors derivado de Qwen; no hay configuración de despliegue publicada por el autor.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 9 GB solo para pesos (4,54B parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica, 12-16 GB en funcion de la longitud de contexto.
+- Cuantizacion a 8 bits: alrededor de 4,5-5 GB de pesos; a 4 bits: alrededor de 2,3-3 GB, aunque no se documentan ficheros GGUF ni cuantizaciones oficiales.
+- GPU recomendadas: A100, H100 o L40S para inferencia en BF16 con contexto largo; RTX 4090 (24 GB) o RTX 3090 (24 GB) para BF16 con contexto moderado.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en BF16 con contexto corto, o en 8 GB con cuantizacion (no oficial).
+- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama, siempre que se generen las cuantizaciones correspondientes; no se proporcionan ficheros GGUF en el repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| zils-mini-hj1 | 4,54 B | No disponible | Apache-2.0 | Decisión en formato de examen (fine-tune de Qwen3.5-4B) | Hugging Face, pesos safetensors |
-| Qwen/Qwen3.5-4B | Aproximadamente 4 B | No disponible en esta ficha | No disponible en esta ficha | Modelo base generalista y multimodal | Hugging Face |
-| vllm-sr/d3-mini | No disponible | No disponible | Apache-2.0 | Cuerpo de decisión del pool d3-mini | Hugging Face |
-| torchcast-ai/torchcast-decision-4b | No disponible | No disponible | Apache-2.0 | Cuerpo de decisión del pool d3-mini | Hugging Face |
+| zils-mini-hj1 | 4,54B | no disponible | Apache-2.0 | Hugging Face (0 descargas) | Fine-tune experimental orientado a decision |
+| Qwen/Qwen3.5-4B (base) | ~4B | no disponible | no disponible en la informacion | Hugging Face | Modelo base del que deriva |
+| vllm-sr/d3-mini | no disponible | no disponible | Apache-2.0 | Hugging Face | Cuerpo de partida del pool |
+| torchcast-ai/torchcast-decision-4b | no disponible | no disponible | Apache-2.0 | Hugging Face | Cuerpo de partida del pool |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: está entrenado para ítems de decisión en formato de examen, no para conversación abierta ni generación libre de texto; su uso fuera de ese dominio no está validado.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de su calidad frente a alternativas, ni siquiera frente a sus modelos padre.
-- Idiomas no declarados: el filtro de entrenamiento priorizó texto mayoritariamente ASCII, lo que probablemente limita el rendimiento en castellano y en otros idiomas no ingleses.
-- Riesgo de alucinación: no evaluado; al ser un fine-tune de decisión, puede producir respuestas plausibles pero incorrectas en ítems fuera de la distribución de entrenamiento.
-- Sesgos: no documentados; los datos de entrenamiento provienen de 413 datasets públicos con licencia comercial, cuyos sesgos individuales se heredan sin análisis agregado.
-- Licencia: Apache-2.0 permite uso comercial, pero el autor advierte que cada fila de entrenamiento conserva la licencia de su dataset de origen y recomienda revisar los términos de las fuentes antes de reutilizar el modelo. El repositorio contiene solo pesos.
-- Trazabilidad limitada: el modelo se apoya en tres modelos padre y en datos generados por Claude Opus y por un modelo abierto local, sin documentación detallada de la composición por dominio.
-- Ecosistema muy niche: su valor principal está dentro de la subred 127 de Bittensor; fuera de ese contexto, la documentación y el soporte son mínimos.
+- Modelo experimental con cero descargas y cero "likes": no hay evidencia de uso en produccion ni validacion externa.
+- Ausencia total de benchmarks publicados: no es posible estimar su calidad frente al modelo base.
+- Sesgos conocidos: no documentados, pero los datos de entrenamiento incluyen generacion por Claude Opus y un modelo abierto local, lo que puede introducir sesgos de esos generadores.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
+- Limitaciones de contexto e idioma: no disponibles; los idiomas soportados no estan especificados.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero los datos de entrenamiento conservan las licencias de sus fuentes (tasksource-jev-typed-decisions y datasets publicos), por lo que debe verificarse cada licencia antes de reutilizar.
+- La torre de vision procede del modelo padre y no se documenta si fue entrenada o evaluada en este ajuste.
+- No se incluyen ficheros GGUF ni cuantizaciones oficiales; el despliegue en hardware limitado requiere conversion manual.
+- El modelo esta vinculado al ecosistema Bittensor (subred 127), lo que puede implicar dependencias y terminos de uso especificos de esa red.
 
 ## Enlaces
 
@@ -86,3 +89,4 @@ No se han publicado resultados de benchmarks en la información disponible.
 - Cuerpo de partida 1: https://huggingface.co/vllm-sr/d3-mini
 - Cuerpo de partida 2: https://huggingface.co/torchcast-ai/torchcast-decision-4b
 - Dataset de decisiones tipadas: https://huggingface.co/datasets/tasksource/tasksource-jev-typed-decisions
+- BIG-bench (tareas de referencia): https://github.com/google/BIG-bench

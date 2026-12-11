@@ -2,103 +2,100 @@
 
 ## Resumen
 
-Robot-tics es un paquete de artefactos para un robot de guiado hospitalario simulado, no un modelo de lenguaje generativo unico. Lo publica el usuario ManhQuangAI como complemento del repositorio GitHub `QuangManhAI/Data-Science-Major-Project` (rama `feat/human-walk-animation`) y agrupa cinco componentes independientes: un detector de vision YOLO26n afinado con 17 clases hospitalarias, una politica de refuerzo PPO para navegacion en un simulador Godot, un sistema STT basado en PhoASR-whisper-small, un clasificador de intenciones PhoBERT y una cadena TTS con VieNeu-TTS v3 Turbo y el codec MOSS Audio Tokenizer Nano. Todo el conjunto ocupa 2,7 GB y esta pensado para descargarse directamente sobre la raiz del repositorio, de modo que las rutas coincidan con las que espera el codigo Python.
+Robot-tics es un paquete de artefactos de inferencia para un robot de guiado hospitalario simulado en Godot, publicado por el autor ManhQuangAI (usuario de GitHub QuangManhAI). No es un modelo de lenguaje unico, sino un conjunto de componentes acoplados: un detector de vision YOLO26n afinado con 17 clases hospitalarias, dos politicas de aprendizaje por refuerzo (PPO) para navegacion e interaccion, modulos de reconocimiento de identidad (YuNet, OSNet, SFace), un sistema de voz en vietnamita (STT PhoASR-whisper-small, NLU PhoBERT, TTS VieNeu-TTS v3 Turbo) y activos de audio para el simulador.
 
-El interes tecnico esta en la integracion completa de un pipeline de robot social en simulacion: percepcion visual, decision de navegacion, reconocimiento de voz, comprension de intenciones en vietnamita y sintesis de voz con 22 voces (8 masculinas y 14 femeninas adultas, 1.669 clips). La politica RL opera solo con vision (21 dimensiones de observacion, sin LiDAR), lo que simplifica el despliegue en entornos simulados pero limita la robustez frente a oclusiones. El detector YOLO26n reporta un mAP50 del 92,6 % sobre las 17 clases del dominio hospitalario.
+El objetivo declarado es reproducir la demo que ejecuta `run_simulation.py` del repositorio GitHub `QuangManhAI/Data-Science-Major-Project` (rama `feat/human-walk-animation`). El paquete se distribuye con la estructura de directorios exacta del repositorio para que los pesos caigan en las rutas que espera el codigo, y su uso previsto es exclusivamente el proyecto academico del autor.
 
-La relevancia es acotada: se trata de un artefacto de proyecto academico, con licencia `other` no estandarizada, repo privado y componentes de terceros con licencias incompatibles entre si para uso comercial (AGPL-3.0, GPL-3.0, Qualcomm Responsible AI License). No es un modelo de proposito general ni sustituye a un LLM; es un caso de estudio de integracion multimodal en robotica de servicio. El idioma principal del pipeline conversacional es el vietnamita.
+Su relevancia practica es limitada fuera de ese contexto: el repositorio es privado, las descargas y los likes en Hugging Face son cero, la licencia figura como "other" sin texto asociado y varios componentes heredan licencias restrictivas o copyleft (AGPL-3.0, GPL-3.0, Qualcomm Responsible AI License). La ficha describe, por tanto, un artefacto de investigacion reproducible mas que un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline multimodal: YOLO26n (deteccion), PPO (politica RL), Whisper-small fine-tune (STT), PhoBERT fine-tune (NLU), VieNeu-TTS v3 Turbo + MOSS Audio Tokenizer Nano (TTS) |
-| Parametros totales | no disponible (no se declara el recuento por componente) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX fp32 en TTS; `.pt` y `.onnx` en vision; no se documentan otras cuantizaciones |
-| Idiomas soportados | vietnamita (STT, NLU y TTS); el resto no disponible |
-| Licencia | `other` (repo privado, solo uso en el proyecto); componentes de terceros con Apache-2.0, Qualcomm Responsible AI License, AGPL-3.0 y GPL-3.0 |
-| Formato de pesos | safetensors, ONNX, PyTorch `.pt`, `.jar` (VnCoreNLP), CSV/WAV (dataset de voces) |
+| Arquitectura | Conjunto multimodal: YOLO26n (deteccion), politicas PPO con MLP sobre observaciones de 21-D y 35-D, PhoBERT fine-tune (NLU), PhoASR-whisper-small fine-tune (STT), VieNeu-TTS v3 Turbo con codec MOSS Audio Tokenizer Nano (ONNX) |
+| Parametros totales | No disponible (no se publica el recuento por componente) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos en `.pt` (PyTorch) y `.onnx`; TTS exportado en ONNX fp32. No se documentan otras cuantizaciones (int8, fp16, GGUF) |
+| Idiomas soportados | Vietnamita (STT, NLU, TTS y datos de voz); el resto de componentes es independiente del idioma |
+| Licencia | "other" (sin texto de licencia publicado); componentes de terceros con Apache-2.0, Qualcomm Responsible AI License, AGPL-3.0 y GPL-3.0 |
+| Formato de pesos | Safetensors, ONNX, `.pt` (checkpoints PyTorch) y `.jar` (VnCoreNLP) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no define una arquitectura unica sino una orquestacion de modulos heterogeneos. La percepcion usa YOLO26n afinado para detectar 17 clases de objetos hospitalarios, exportado tanto a PyTorch como a ONNX y con un mAP50 declarado del 92,6 %. La navegacion la resuelve una politica PPO denominada Pure-Vision V2, con un espacio de observacion de 21 dimensiones y sin entrada de LiDAR, entrenada en el simulador Godot del repositorio; el checkpoint activo es `PPOHospital-PureVisionV2_best.pt`. La capa de voz combina un fine-tune de PhoASR-whisper-small para reconocimiento, un PhoBERT afinado para clasificacion de intenciones (con segmentacion VnCoreNLP RDRSegmenter, que requiere Java 8 o superior) y una sintesis TTS con VieNeu-TTS v3 Turbo en ONNX fp32 acoplada al codec MOSS Audio Tokenizer Nano.
+El paquete combina cuatro subsistemas. El de vision es un YOLO26n afinado para detectar 17 clases de un entorno hospitalario, con mAP50 reportado de 92,6 % y exportacion a `.pt` y `.onnx`. La navegacion la resuelve una politica PPO denominada Pure-Vision V2, que recibe una observacion de 21 dimensiones sin LiDAR (solo vision) y se sirve mediante `rl_policy_server.py`. La interaccion la cubre una segunda politica PPO, Engagement V3, con observacion de 35 dimensiones y cuatro acciones descritas (girar hacia el interlocutor, levantar la cabeza y preguntar), que requiere la rama `feat/rl-v3-engagement`; existe una version anterior de 31 dimensiones para ramas previas.
 
-No se documentan en la informacion disponible el volumen de tokens, la composicion del dataset de entrenamiento, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones como decodificacion especulativa o atencion lineal. El unico dato cuantitativo de entrenamiento es el del corpus de voces: 1.669 clips de 22 hablantes adultos, con exclusion explicita de voces infantiles y de participantes que retiraron su consentimiento.
+El subsistema de voz encadena PhoASR-whisper-small afinado con datos hospitalarios para reconocimiento de habla, PhoBERT afinado para clasificacion de intencion y VnCoreNLP (RDRSegmenter, requiere Java 8 o superior) para la segmentacion de palabras que PhoBERT necesita. La sintesis usa VieNeu-TTS v3 Turbo en ONNX fp32 con el codec MOSS Audio Tokenizer Nano. El reconocimiento de identidad durante el guiado se apoya en YuNet para rostros, OSNet x0.25 entrenado en MSMT17 para reidentificacion de cuerpo y SFace solo para evaluacion. No se documentan volumenes de tokens, composicion del dataset, ni si hubo RLHF o DPO; el entrenamiento de las politicas es PPO sobre el simulador.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes para 17 clases de entorno hospitalario mediante YOLO26n, con exportacion ONNX para inferencia sin PyTorch.
-- Navegacion autonoma en simulacion Godot a partir exclusivamente de observaciones visuales (21 dimensiones), sin sensores LiDAR.
-- Reconocimiento de voz en vietnamita con un Whisper-small afinado sobre dominio hospitalario.
-- Clasificacion de intenciones de usuario en vietnamita con PhoBERT afinado, invocable con el flag `--nlu phobert`.
-- Segmentacion de palabras en vietnamita con VnCoreNLP RDRSegmenter (dependencia de Java).
-- Sintesis de voz en vietnamita con 22 timbres distintos (8 masculinos y 14 femeninos adultos) y cache de respuestas TTS.
-- Reproduccion de audio ambiental hospitalario desde el simulador.
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso generico ni modo de pensamiento.
+- Deteccion de objetos en imagenes del entorno hospitalario con 17 clases, en PyTorch y ONNX.
+- Navegacion reactiva basada solo en vision, sin sensor LiDAR, mediante politica PPO de 21 dimensiones.
+- Interaccion social basica: orientarse hacia el interlocutor, gestos de cabeza y formulacion de preguntas, mediante politica PPO de 35 dimensiones con cuatro acciones.
+- Reconocimiento de habla en vietnamita con vocabulario y acustica adaptados a un contexto hospitalario.
+- Clasificacion de intencion en vietnamita con PhoBERT fine-tune y segmentacion de palabras con VnCoreNLP.
+- Sintesis de voz en vietnamita con VieNeu-TTS v3 Turbo y codec MOSS, con cache de respuestas TTS.
+- Reidentificacion de personas durante el acompanamiento (YuNet, OSNet x0.25, SFace para evaluacion).
+- Reproduccion de escena en Godot con audio ambiente hospitalario y 22 voces NPC (8 masculinas y 14 femeninas adultas, 1669 clips).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision-lenguaje general ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Prototipado de robots de guiado en hospitales simulados: el conjunto permite levantar un agente completo en Godot con `run_simulation.py --controller rl --nlu phobert`, cubriendo percepcion, navegacion y dialogo sin integrar piezas por separado.
-- Investigacion en navegacion puramente visual: la politica PPO Pure-Vision V2 sirve como linea base para comparar agentes sin LiDAR en entornos con obstaculos estaticos y dinamicos.
-- Evaluacion de deteccion en dominio sanitario: el YOLO26n afinado con 17 clases hospitalarias permite medir el impacto del ajuste fino frente a un detector generico en imagenes de pasillos, camillas o equipamiento medico.
-- Sistemas de atencion al paciente en vietnamita: la cadena STT + NLU + TTS puede desplegarse como modulo de recepcion conversacional para orientar a pacientes hacia consultas o laboratorios.
-- Generacion de voces para NPC en simulacion: los 1.669 clips y el manifiesto `data/processed/manifest.csv` permiten poblar escenarios con multiples interlocutores y evaluar naturalidad percibida.
-- Docencia en integracion multimodal: el repositorio documenta el proceso paso a paso en `SETUP_FROM_HF.md`, lo que lo hace util como material de practicas sobre pipelines de robotica con RL, vision y voz.
-- Pruebas de estres de latencia en entornos simulados: la separacion en microservicios (`rl_policy_server.py`, servidor TTS, NLU) facilita medir el coste de cada etapa del pipeline conversacional.
+- Reproduccion de la demo academica: descargar el paquete en la raiz del repositorio y ejecutar `run_simulation.py --controller rl --nlu phobert` para obtener el mismo comportamiento que el autor valida en la rama `feat/human-walk-animation`.
+- Investigacion en navegacion solo-visual: la politica Pure-Vision V2 de 21 dimensiones sirve como linea base para comparar navegacion sin LiDAR frente a enfoques con sensores adicionales en entornos simulados.
+- Estudio de interaccion social en robots de servicio: la politica Engagement V3 permite experimentar con politicas que orientan el robot hacia el hablante y generan preguntas, util para analizar turnos de interaccion.
+- Prototipado de asistentes de voz en vietnamita: la cadena PhoASR + PhoBERT + VieNeu-TTS puede reutilizarse como referencia de pipeline STT-NLU-TTS en ese idioma, siempre que se respeten las licencias de cada componente.
+- Evaluacion de deteccion de objetos en dominio hospitalario: el YOLO26n afinado con mAP50 de 92,6 % y exportacion ONNX permite medir latencia y precision en hardware diverso antes de integrarlo en otro sistema.
+- Reidentificacion de acompanantes en simulacion: el conjunto YuNet + OSNet x0.25 permite probar seguimiento de personas durante un recorrido guiado, con SFace como metrica de evaluacion.
+- Docencia en sistemas multimodales: el paquete ejemplifica la integracion de vision, RL y voz en un unico bucle de simulacion, util como material de laboratorio.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Componente | Valor |
+| Componente | Metrica | Valor |
 |---|---|---|
-| mAP50 | YOLO26n hospital v6 | 92,6 % |
-| Clases detectadas | YOLO26n hospital v6 | 17 |
-| Dimension de observacion | Politica PPO Pure-Vision V2 | 21 |
+| YOLO26n hospitalario v6 | mAP50 | 92,6 % |
+| Politicas PPO (Pure-Vision V2, Engagement V3) | No disponible | No disponible |
+| STT PhoASR-whisper-small fine-tune | No disponible | No disponible |
+| NLU PhoBERT fine-tune | No disponible | No disponible |
+| TTS VieNeu-TTS v3 Turbo | No disponible | No disponible |
 
-No se han publicado resultados de benchmarks en la informacion disponible para el resto de componentes (STT, NLU, TTS, politica RL en tareas de exito). No se aportan cifras de MMLU, HumanEval, GSM8K ni equivalentes, dado que el paquete no contiene un LLM de proposito general.
+No se han publicado resultados de benchmarks del resto de componentes en la informacion disponible. No se aportan comparaciones con modelos similares ni cifras de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; el repo pesa 2,7 GB, por lo que la carga completa en memoria (vision + RL + STT + NLU + TTS) requiere al menos varios GB, pero no se especifica el pico real.
-- GPU recomendadas: no documentadas por el autor. Por el tamano de los componentes (YOLO26n, Whisper-small, PhoBERT-base), cabria esperar ejecucion viable en GPU de consumo, pero es una estimacion no confirmada.
-- Cabe en GPU de consumo: probablemente si para inferencia individual de cada modulo; sin dato oficial.
-- Opciones de despliegue: `onnxruntime` para los modulos ONNX (TTS y vision), PyTorch para los checkpoints `.pt`, servidor propio `rl_policy_server.py` y el runner `run_simulation.py` del repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefactos.
+- Almacenamiento: el repositorio ocupa 3,3 GB, incluyendo pesos, clips de voz y activos de audio; conviene reservar espacio adicional para el entorno virtual `.venv` y `.venv-tts`.
+- VRAM estimada para inferencia: no disponible. El unico dato objetivo es que el TTS se distribuye en ONNX fp32, lo que sugiere ejecucion en CPU; las politicas PPO son MLP de baja dimension y el detector YOLO26n es un modelo pequeno, por lo que el conjunto es previsiblemente ligero, pero no se publican cifras.
+- GPU recomendadas: no disponible. No se documenta ninguna GPU objetivo ni requisito minimo.
+- Compatibilidad con GPU de consumo: no confirmada por el autor; por el perfil de los componentes (YOLO26n, MLP pequenas, TTS ONNX), es plausible en GPUs de consumo, pero debe validarse en el entorno real.
+- Opciones de despliegue: ejecucion mediante el script `run_simulation.py` del repositorio y el servidor `rl_policy_server.py`; ONNX Runtime para los modelos exportados. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Dependencias de entorno: Java 8 o superior para VnCoreNLP; autenticacion con `hf auth login` porque el repositorio es privado; los ficheros `.data` de ONNX deben residir en el directorio del modelo, ya que ONNX Runtime rechaza rutas externas.
 - Latencia y throughput: no disponibles.
-- Requisitos adicionales: Java 8 o superior para VnCoreNLP; entorno virtual `.venv-tts` separado para la cadena TTS; token de Hugging Face con permiso de lectura por ser repo privado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Robot-tics (ManhQuangAI) | Paquete robotico multimodal (vision + RL + STT + NLU + TTS) | no disponible | no disponible | mAP50 92,6 % en 17 clases | `other`, repo privado | Hugging Face, acceso con token |
-| YOLOv8n / YOLO11n (Ultralytics) | Detector de objetos | ~3M | no aplica | mAP variable segun dataset | AGPL-3.0 / comercial | Publico |
-| Whisper-small (OpenAI) | STT | 244M | 30 s de audio | WER variable por idioma | MIT | Publico |
-| PhoBERT-base-v2 (VinAI) | Encoder de lenguaje vietnamita | ~135M | 256 tokens | Resultados en VLSP y tareas vietnamitas | AGPL-3.0 | Publico |
-
-La comparacion directa no es limpia porque Robot-tics es un conjunto integrado y no un modelo unico; los elementos anteriores son los bloques genericos sobre los que se construye o que resultan intercambiables. No se dispone de comparativas publicadas del pipeline completo frente a otros sistemas de robotica hospitalaria.
+No disponible. La informacion proporcionada no incluye modelos comparables de navegacion PPO en simulacion, deteccion hospitalaria ni pipelines de voz en vietnamita, y no se aportan metricas que permitan una comparacion rigurosa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia `other` sin texto legal publico en la informacion disponible: no hay base clara para uso comercial ni para redistribucion.
-- Componentes de terceros con licencias restrictivas o incompatibles: PhoBERT-base-v2 es AGPL-3.0, VnCoreNLP es GPL-3.0 y PhoASR-whisper-small usa la Qualcomm Responsible AI License; el uso comercial combinado es problemático.
-- El repositorio es privado y requiere token de Hugging Face con permiso de lectura; no es un artefacto abierto de facto.
-- Las voces NPC son grabaciones de personas reales: el autor restringe su uso al ambito del proyecto y pide mantener el repo privado. Riesgo legal y etico si se reutilizan fuera de ese contexto.
-- La politica RL se entrena solo con vision y sin LiDAR: previsiblemente fragil ante oclusiones, cambios de iluminacion o layouts distintos al simulador Godot.
-- Todo el pipeline esta orientado al vietnamita; no hay soporte documentado de otros idiomas en STT, NLU ni TTS.
-- No se documentan evaluaciones de sesgo, tasas de alucinacion ni robustez fuera del dominio hospitalario simulado.
-- Ausencia total de benchmarks en STT, NLU, TTS y exito de navegacion: no es posible estimar calidad en produccion.
-- Dependencia de Java para VnCoreNLP y de rutas exactas en el arbol del repositorio (onnxruntime rechaza ficheros `.data` fuera del directorio del modelo), lo que complica el despliegue en contenedores.
-- Proyecto academico sin mantenimiento declarado ni comunidad (0 descargas, 0 likes en el momento de la consulta).
+- Licencia "other" sin texto publicado: no hay base juridica clara para uso comercial ni para redistribucion.
+- Componentes de terceros con licencias restrictivas o copyleft: PhoBERT-base-v2 es AGPL-3.0, VnCoreNLP es GPL-3.0 y PhoASR-whisper-small hereda la Qualcomm Responsible AI License; esto condiciona cualquier uso mas alla del proyecto academico.
+- El autor indica explicitamente que el repositorio debe permanecer privado y que el uso previsto es el proyecto de fin de estudios.
+- Las voces NPC son grabaciones de personas reales (se excluyeron menores y personas que retiraron sus datos); su reutilizacion fuera del proyecto requiere consentimiento.
+- El paquete no incluye los modelos base PhoBERT-base-v2 ni PhoASR-whisper-small originales, por lo que no se puede reentrenar sin obtenerlos por separado.
+- Dependencia fuerte del codigo del repositorio: las politicas requieren ramas concretas (`feat/human-walk-animation`, `feat/rl-v3-engagement`) y dimensiones de observacion especificas (21-D y 35-D); mezclar versiones rompe la inferencia.
+- Ambito limitado al simulador Godot y a un unico dominio (hospital simulado); no hay evidencia de transferencia a robot fisico.
+- Cero descargas y cero likes, sin historial de validacion por terceros; la unica metrica publicada es el mAP50 del detector.
+- No se documentan sesgos, tasas de alucinacion ni evaluacion de robustez del STT o del NLU; el riesgo de errores en reconocimiento de habla y clasificacion de intencion en acentos no representados en el corpus es desconocido.
+- El idioma de la cadena de voz es exclusivamente vietnamita; no hay soporte multilingue declarado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ManhQuangAI/Robot-tics
 - Repositorio GitHub del proyecto: https://github.com/QuangManhAI/Data-Science-Major-Project (rama `feat/human-walk-animation`)
-- Guia de instalacion: `SETUP_FROM_HF.md` en la raiz del repositorio GitHub
-- YOLO26n (Ultralytics): https://github.com/ultralytics/ultralytics
-- Whisper (OpenAI): https://github.com/openai/whisper
-- PhoBERT (VinAI): https://github.com/VinAIResearch/PhoBERT
-- VnCoreNLP: https://github.com/vncorenlp/VnCoreNLP
-- Godot Engine: https://godotengine.org
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada
+- Guia de instalacion: fichero `SETUP_FROM_HF.md` en la raiz del repositorio GitHub
+- YOLO26: no disponible enlace especifico en la informacion proporcionada
+- PhoBERT: no disponible enlace especifico en la informacion proporcionada
+- PhoASR-whisper-small: no disponible enlace especifico en la informacion proporcionada
+- VieNeu-TTS: no disponible enlace especifico en la informacion proporcionada
+- MOSS Audio Tokenizer Nano: no disponible enlace especifico en la informacion proporcionada
+- VnCoreNLP: no disponible enlace especifico en la informacion proporcionada

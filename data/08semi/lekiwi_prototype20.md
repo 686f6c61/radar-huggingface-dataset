@@ -2,95 +2,94 @@
 
 ## Resumen
 
-`08semi/lekiwi_prototype20` es una política de robótica entrenada con el método Action Chunking with Transformers (ACT), un enfoque de aprendizaje por imitación que predice fragmentos cortos de acciones en lugar de pasos individuales. El modelo ha sido desarrollado por el usuario 08semi y publicado en Hugging Face Hub mediante la librería LeRobot de Hugging Face. Se trata de un prototipo orientado al robot móvil manipulador LeKiwi, concretamente a la variante `lekiwi_client`.
+`08semi/lekiwi_prototype20` es una política de robótica entrenada mediante aprendizaje por imitación con el método Action Chunking with Transformers (ACT), publicado en el artículo arXiv:2304.13705. No es un modelo de lenguaje: es un controlador visuomotor que, a partir de dos cámaras (frontal y de muñeca) y el estado articular del robot, predice secuencias cortas de acciones (chunks) para un brazo robótico de tipo LeKiwi. Lo desarrolla el usuario 08semi y se distribuye a través del ecosistema LeRobot de Hugging Face.
 
-El modelo no es un modelo de lenguaje: es una política visomotora que consume el estado articular del robot (9 dimensiones) junto con dos flujos de imagen (cámara frontal a 480x640 y cámara de muñeca a 640x480) y produce un vector de acción de 9 dimensiones a 30 FPS. Con 51,67 millones de parámetros y un repositorio de 0,6 GB, es un modelo compacto pensado para inferencia en tiempo real sobre hardware modesto.
+El modelo tiene 51.674.761 parámetros (unos 51,7 millones) y consume observaciones de estado de 9 dimensiones junto con dos imágenes RGB (3×480×640 y 3×640×480), produciendo acciones de 9 dimensiones. Se entrenó sobre el dataset `08semi/dataset_neo_arm`, con 93 episodios y 69.732 fotogramas a 30 FPS, durante 112.500 pasos con batch de 8 y learning rate de 1e-5.
 
-Su relevancia radica en que ejemplifica el flujo de trabajo actual de LeRobot para robótica de imitación: grabación de datos teleoperados, entrenamiento con ACT y despliegue directo con `lerobot-rollout`. No obstante, el entrenamiento registrado es extremadamente corto (11 pasos con batch size 8), por lo que debe considerarse un prototipo experimental y no una política lista para producción.
+Su relevancia es práctica: sirve como referencia reproducible de un pipeline completo de imitación en robot real (grabación de datos, entrenamiento y despliegue con `lerobot-rollout`). Es un prototipo de investigación con muy poca adopción (67 descargas, 0 likes) y sin evaluación publicada, por lo que debe tratarse como material de partida, no como política lista para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers), transformer con codificador visual y decodificador de acciones |
+| Arquitectura | ACT (Action Chunking with Transformers), transformer con encoder visual y decoder de acciones |
 | Parametros totales | 51.674.761 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (política por imitación, sin ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors de precisión completa) |
-| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (repo de 0,6 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; política por pasos con historial de observaciones) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin versiones cuantizadas publicadas) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje; la tarea se especifica como texto en inglés en el CLI) |
+| Licencia | no disponible (la model card indica "[More Information Needed]") |
+| Formato de pesos | safetensors (repo de 4,3 GB, librería lerobot) |
 
 ## Arquitectura y entrenamiento
 
-ACT combina un backbone visual (codificador de imágenes por cámara) con un transformer que fusiona las observaciones (estado articular de 9 dimensiones y las dos imágenes) y genera un chunk de acciones futuras de forma autorregresiva sobre ese horizonte. La predicción por chunks reduce el error de compounding y mejora la estabilidad frente a políticas paso a paso. La entrada `observation.state` tiene forma `(9,)`, las imágenes `observation.images.front` con forma `(3, 480, 640)` y `observation.images.wrist` con forma `(3, 640, 480)`, y la salida `action` tiene forma `(9,)`.
+ACT es un método de aprendizaje por imitación que predice chunks de acciones (varias acciones futuras de golpe) en lugar de un único paso, lo que reduce el error de acumulación y mejora la estabilidad en tareas de manipulación. La arquitectura combina un backbone visual (encoder de imágenes) con un transformer que fusiona las observaciones de estado y las representaciones visuales para generar la secuencia de acciones. En esta política concreta, las entradas son `observation.state` de forma (9,), `observation.images.front` de forma (3, 480, 640) y `observation.images.wrist` de forma (3, 640, 480); la salida es `action` de forma (9,).
 
-El entrenamiento se realizó sobre el dataset `08semi/dataset_neo_arm`, con 93 episodios, 69.732 frames a 30 FPS y una única tarea descrita genéricamente como "My task description". La configuración reportada es de solo 11 pasos de entrenamiento, batch size 8, optimizador AdamW, learning rate 1e-05 y semilla 1000, sobre LeRobot 0.7.1. No se documenta composición del dataset, aumentación de datos, ni uso de RLHF/DPO (no aplicable en este paradigma). El número de pasos es insuficiente para una convergencia significativa, lo que sugiere que el checkpoint es un artefacto de prueba del pipeline más que un modelo entrenado.
+El entrenamiento se realizó con LeRobot 0.7.1 sobre 93 episodios y 69.732 fotogramas a 30 FPS del dataset `08semi/dataset_neo_arm`, con 112.500 pasos, batch size 8, optimizador AdamW, learning rate 1e-5 y semilla 1000. No se documenta el uso de RLHF, DPO ni técnicas de refinamiento posteriores; es imitación supervisada pura sobre demostraciones teleoperadas. Tampoco se especifica la composición exacta del dataset ni la descripción de la tarea (la model card deja el campo como "My task description").
 
 ## Capacidades
 
-- Control visomotor de un robot LeKiwi: mapea estado articular e imágenes a acciones de 9 dimensiones.
-- Aprendizaje por imitación a partir de demostraciones teleoperadas.
-- Predicción de chunks de acción, lo que aporta suavidad y reduce el error acumulado.
-- Uso de dos cámaras simultáneas (frontal y de muñeca) para percepción multimodal.
-- Inferencia en tiempo real a 30 FPS sobre hardware de consumo.
-- Integración nativa con el ecosistema LeRobot (`lerobot-rollout`, `lerobot-train`).
+- Control visuomotor de un brazo robótico LeKiwi a partir de dos cámaras y el estado articular de 9 dimensiones.
+- Predicción de chunks de acciones para manipulación de objetos mediante imitación.
+- Ejecución en bucle cerrado a 30 FPS con `lerobot-rollout` sobre hardware real.
+- Entrenamiento reproducible con `lerobot-train` a partir de nuevos datasets de demostraciones.
 - No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
+- No dispone de modo thinking, visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- Prototipado de políticas de manipulación en LeKiwi: sirve como plantilla para validar el pipeline completo de LeRobot (grabación, entrenamiento, despliegue) antes de invertir en entrenamientos largos.
-- Investigación en aprendizaje por imitación: permite reproducir el flujo ACT con un dataset pequeño (93 episodios) y comparar variantes de arquitectura o hiperparámetros.
-- Docencia y formación en robótica: el modelo y su comando `lerobot-rollout` ofrecen un ejemplo mínimo y ejecutable de política visomotora.
-- Pruebas de integración de hardware: útil para verificar cámaras, calibración y puertos del robot antes de entrenar políticas definitivas.
-- Benchmark interno de latencia: con 51,7 M de parámetros, sirve para medir throughput de inferencia en GPUs de consumo dentro de un pipeline robótico.
-- Base para fine-tuning: puede reentrenarse sobre un dataset mayor o distinto (otra tarea, otro robot de la misma familia) partiendo de estos pesos.
+- Replicación de experimentos de imitación: usar la política como línea base para comparar variantes de ACT (distintos backbones visuales, tamaños de chunk, aumentos de datos) sobre el mismo robot LeKiwi.
+- Recolección y validación de pipelines de datos: el repo sirve para verificar el flujo completo de LeRobot (grabación, visualización del dataset, entrenamiento y rollout) antes de escalar a tareas propias.
+- Manipulación de objetos en laboratorio: ejecutar la política sobre el brazo para tareas de pick-and-place con las dos cámaras configuradas, ajustando la descripción de tarea en el CLI.
+- Docencia y formación en robótica: ejemplo tangible de aprendizaje por imitación con hardware de bajo coste (LeKiwi) y código abierto, útil en cursos de robótica o visión por computador.
+- Punto de partida para fine-tuning: reentrenar sobre un dataset propio con `lerobot-train --policy.type=act` y comparar curvas de pérdida y tasas de éxito frente a este prototipo.
+- Evaluación de robustez visual: probar la política bajo cambios de iluminación, posiciones de objeto o distracciones para medir su degradación, dado que no hay evaluación oficial publicada.
+- Integración en bancos de pruebas de políticas: cargar los pesos safetensors en un entorno simulado o real para pruebas automatizadas de latencia e inferencia a 30 FPS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se han proporcionado resultados de evaluación en robot real (tabla de éxito vacía).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una sección de evaluación vacía con la nota "No evaluation results have been provided for this policy yet", por lo que no existen tasas de éxito, métricas de error de acción ni comparaciones cuantitativas con otras políticas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (51,7 M de parámetros), holgada en cualquier GPU moderna.
-- GPU recomendadas: RTX 3060/4060 o superiores para inferencia en tiempo real; A100/H100 no son necesarias.
-- Cabe en GPU de consumo: sí, incluso en GPUs de gama baja y probablemente en CPU para inferencia a baja frecuencia.
-- Opciones de despliegue: `lerobot-rollout` (CLI oficial), scripts Python con la librería `lerobot`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a políticas robóticas).
-- Latencia y throughput: no disponibles; el sistema está diseñado para operar a 30 FPS, pero no se reportan mediciones.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 51,7 millones de parámetros en fp32 los pesos ocupan aproximadamente 0,2 GB, por lo que la carga en memoria es muy reducida y el cuello de botella real es el procesamiento de las dos cámaras a 30 FPS.
+- GPU recomendadas: cualquier GPU con CUDA capaz de ejecutar el encoder visual a 30 FPS; una RTX 3060 o superior es suficiente en la práctica, y A100/H100 no aportan ventaja significativa para este tamaño.
+- Cabe en GPU de consumo: sí, con margen amplio (RTX 3060, RTX 4060, RTX 4090, etc.).
+- Opciones de despliegue: `lerobot-rollout` (CLI oficial de LeRobot) sobre el robot LeKiwi; el resto de runtimes (vLLM, llama.cpp, Ollama, TGI) no aplican porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles; el diseño apunta a inferencia en tiempo real a 30 FPS, pero no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entradas | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| 08semi/lekiwi_prototype20 | 51,7 M | no aplica | ACT para LeKiwi | no disponible | Hugging Face (0 descargas) |
-| Políticas ACT de referencia en LeRobot | ~50 M (configuración típica) | no aplica | Manipulación genérica | Apache 2.0 (LeRobot) | Hugging Face / GitHub |
-| Diffusion Policy (referencia) | variable | no aplica | Imitación visomotora | MIT (repo original) | GitHub / Hugging Face |
+| 08semi/lekiwi_prototype20 | 51,7 M | 2 cámaras + estado (9,) | sin evaluación publicada | no disponible | Hugging Face (67 descargas) |
+| Políticas ACT de referencia en LeRobot | variable | 1-2 cámaras + estado | varía según dataset | normalmente Apache-2.0 en LeRobot | Hugging Face / GitHub |
+| Políticas Diffusion Policy | variable (mayor) | imágenes + estado | requiere más cómputo de inferencia | según implementación | Hugging Face / GitHub |
 
-No se dispone de datos de rendimiento comparables para este checkpoint concreto; la comparación se limita a parámetros y disponibilidad.
+No se dispone de datos cuantitativos para comparar el rendimiento de esta política con alternativas; la comparación anterior es cualitativa y se basa en la categoría del método (aprendizaje por imitación visuomotor), no en mediciones.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento insuficiente: 11 pasos con batch size 8 no permiten convergencia; la política probablemente no ejecuta la tarea de forma fiable.
-- Sin evaluación: no hay resultados de éxito en robot real, ni en simulación.
-- Dataset mínimo y de una sola tarea: 93 episodios con descripción genérica ("My task description"), lo que limita la generalización.
-- Sin licencia declarada: no se puede asumir uso comercial; es necesario contactar con el autor.
-- Sesgos: al ser un modelo de imitación, hereda los sesgos de las demostraciones (posiciones, iluminación, objetos y operador concretos).
-- Riesgo de alucinación en el sentido robótico: puede generar acciones plausibles pero incorrectas ante estados fuera de distribución.
-- Dependencia de hardware específico: cámaras y robot LeKiwi con nombres de observación concretos; no es portable a otros robots sin reentrenamiento.
-- Sin soporte multilingüe ni de texto: no debe emplearse para tareas de lenguaje.
-- Fecha de creación inusual (2026-12-08) y cero descargas/likes: tratar como artefacto experimental sin validación comunitaria.
+- Sin evaluación: no hay tasas de éxito ni validación en robot real, por lo que se desconoce su fiabilidad fuera del dataset de entrenamiento.
+- Dataset pequeño y de una sola tarea: 93 episodios y una descripción de tarea genérica ("My task description") limitan la generalización a posiciones, objetos e iluminaciones nuevas.
+- Sesgos de datos: al ser imitación de demostraciones teleoperadas, hereda los sesgos del operador (trayectorias, velocidades, posiciones preferidas) y puede fallar ante distribuciones distintas.
+- Riesgo de sobreajuste: 112.500 pasos con batch 8 sobre 93 episodios puede producir sobreajuste; no se documenta validación ni split de test.
+- Licencia no especificada: la model card indica "[More Information Needed]", lo que impide confirmar el uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
+- Dependencia de hardware concreto: entradas y salidas están fijadas a la configuración LeKiwi (9 dimensiones de estado y acción, cámaras front y wrist), por lo que no es portable a otros robots sin reentrenar.
+- Idiomas: no aplica como modelo de lenguaje, pero la tarea se pasa como texto en el CLI y no se documenta soporte multilingüe.
+- Advertencia de producción: al ser un prototipo con 0 likes y 67 descargas, no hay evidencia de uso en entornos reales; úsese solo en laboratorio con supervisión.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/08semi/lekiwi_prototype20
 - Dataset de entrenamiento: https://huggingface.co/datasets/08semi/dataset_neo_arm
-- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=08semi/dataset_neo_arm
-- Paper de ACT: https://huggingface.co/papers/2304.13705
+- Artículo ACT: https://huggingface.co/papers/2304.13705
+- Repositorio LeRobot: https://github.com/huggingface/lerobot
 - Guía ACT de LeRobot: https://huggingface.co/docs/lerobot/main/en/act
 - Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
-- Repositorio LeRobot: https://github.com/huggingface/lerobot
-- Guía de instalación: https://huggingface.co/docs/lerobot/main/en/installation
+- Instalación de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
 - Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Guía de grabación y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
-- Cheat-sheet de CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentación de inferencia: https://huggingface.co/docs/lerobot/main/en/inference
+- Grabación de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Referencia de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentación de inferencia (rollout): https://huggingface.co/docs/lerobot/main/en/inference
+- Visualizador de datasets de LeRobot: https://huggingface.co/spaces/lerobot/visualize_dataset?path=08semi/dataset_neo_arm

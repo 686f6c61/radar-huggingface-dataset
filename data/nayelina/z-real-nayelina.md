@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Z-Real-Nayelina es un modelo de generacion de imagenes texto-a-imagen obtenido mediante fine-tuning del modelo base Tongyi-MAI/Z-Image, desarrollado por el usuario nayelina. El modelo esta orientado a la generacion de imagenes de estilo realista con enfasis en contenido NSFW (desnudez), segun declara el propio autor en la model card. Se distribuye en formato diffusers y ocupa 18,5 GB en el repositorio de Hugging Face.
+Z-Real-Nayelina es un ajuste fino (finetune) del modelo de difusion texto-a-imagen Tongyi-MAI/Z-Image, publicado por el usuario nayelina en Hugging Face. El modelo esta orientado a la generacion de imagenes fotorrealistas con enfasis explicito en contenido NSFW (desnudez), segun declara el propio autor en la model card. Se distribuye en formato diffusers y el repositorio ocupa 18,5 GB.
 
-El modelo se presenta como la version 1.0 inicial, entrenada sobre un dataset propio de 100.000 imagenes seleccionadas manualmente. El entrenamiento se realizo en una GPU RTX PRO 6000. No se especifican la arquitectura interna, el numero de parametros ni la longitud de contexto, ya que se trata de un modelo de difusion para generacion de imagenes y no de un modelo de lenguaje.
+El autor indica que el entrenamiento se realizo sobre un dataset propio de 100.000 imagenes seleccionadas manualmente, empleando una GPU NVIDIA RTX PRO 6000. No se especifican detalles sobre el numero de pasos, la tasa de aprendizaje, el metodo de ajuste (LoRA, full fine-tune, DreamBooth, etc.) ni la composicion exacta del dataset mas alla de la mencion al contenido NSFW.
 
-La relevancia de esta ficha es limitada: se trata de un modelo con cero descargas y cero likes en el momento de la consulta, publicado el 8 de diciembre de 2026, sin documentacion tecnica detallada, sin benchmarks y con una licencia "other" que no especifica condiciones de uso comercial. Es relevante principalmente como ejemplo de fine-tuning comunitario sobre Z-Image para dominios especializados.
+La relevancia del modelo es limitada y muy especifica: se trata de un finetune de nicho para generacion de imagenes realistas de contenido adulto, construido sobre la arquitectura del modelo base Z-Image de Tongyi-MAI. No hay informacion publica sobre benchmarks, evaluaciones objetivas ni comparativas de calidad. La licencia figura como "other", lo que obliga a revisar los terminos concretos antes de cualquier uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion texto-a-imagen, basado en Tongyi-MAI/Z-Image) |
+| Arquitectura | Modelo de difusion texto-a-imagen (hereda la de Tongyi-MAI/Z-Image) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (no aplica a difusion texto-a-imagen) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (sin especificar condiciones) |
+| Idiomas soportados | no disponible (los prompts se procesan via el text encoder del modelo base) |
+| Licencia | other (terminos no detallados en la model card) |
 | Formato de pesos | diffusers (repositorio de 18,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo. Se sabe que es un fine-tuning del modelo Tongyi-MAI/Z-Image, un modelo de difusion para generacion de imagenes texto-a-imagen. El autor indica que entreno el modelo sobre un dataset propio de 100.000 imagenes cuidadosamente seleccionadas, con foco en desnudez NSFW, utilizando una GPU RTX PRO 6000. No se especifican el numero de pasos de entrenamiento, la tasa de aprendizaje, el metodo de fine-tuning (LoRA, full fine-tuning, DreamBooth, etc.) ni la composicion exacta del dataset.
+El modelo es un finetune del difusion transformer texto-a-imagen Tongyi-MAI/Z-Image. La model card no detalla la arquitectura interna (tipo de backbone, text encoder, scheduler, numero de parametros ni resolucion nativa), por lo que estos datos deben consultarse en la model card del modelo base. El pipeline declarado es text-to-image y la libreria es diffusers.
 
-No se mencionan innovaciones tecnicas adicionales, tecnicas de RLHF/DPO (no aplicables a un modelo de difusion en este contexto) ni detalles sobre el proceso de curacion del dataset mas alla del numero de imagenes.
+El entrenamiento se realizo sobre un dataset propio de 100.000 imagenes "cuidadosamente seleccionadas", con foco declarado en desnudez NSFW, usando una GPU RTX PRO 6000. No se especifica el metodo de ajuste, la configuracion de entrenamiento, el uso de RLHF/DPO (no aplicable en difusion de este tipo) ni innovaciones tecnicas adicionales. La version publicada es la v1.0, correspondiente al lanzamiento inicial.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen de estilo realista.
-- Generacion de contenido NSFW (desnudez), segun declara el autor.
-- Fine-tuning especializado sobre Z-Image para el dominio realista.
-- No se documentan capacidades de edicion de imagen, inpainting, controlnet ni otras tareas.
-- No se documentan capacidades multilingues en los prompts (no disponible).
-- No se documenta soporte de tool calling ni capacidades de agente (no aplica a modelos de difusion).
+- Generacion de imagenes fotorrealistas a partir de prompts de texto (text-to-image).
+- Especializacion en contenido NSFW de desnudez, segun declara el autor.
+- Estilismo realista derivado del ajuste sobre imagenes seleccionadas.
+- No se documentan capacidades de edicion de imagen, inpainting, controlnet ni img2img.
+- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo de difusion).
+- Capacidades multilingues: no disponibles; dependen del text encoder del modelo base.
+- No se documenta modo thinking, vision adicional ni audio.
 
 ## Casos de uso
 
-- Generacion de imagenes realistas para proyectos creativos personales: el modelo permite generar retratos y escenas de estilo fotografico a partir de prompts de texto, aprovechando el fine-tuning sobre 100.000 imagenes realistas.
-- Ilustracion de contenido para adultos en plataformas que permitan material NSFW: el modelo esta entrenado especificamente para desnudez, por lo que es adecuado para este nicho concreto, siempre que se cumplan las normativas legales aplicables.
-- Prototipado rapido de conceptos visuales: desarrolladores pueden usar el modelo para explorar variaciones de estilo realista antes de encargar produccion final.
-- Investigacion sobre fine-tuning de modelos de difusion: el modelo sirve como caso de estudio de un fine-tuning comunitario sobre Z-Image con un dataset de 100.000 imagenes.
-- Generacion de material de referencia para artistas: util para obtener referencias de pose, iluminacion y composicion en estilo realista.
-- Experimentacion con pipelines diffusers: al estar en formato diffusers, puede integrarse en flujos de trabajo que usen la libreria de Hugging Face para generacion de imagenes.
+- Generacion de imagenes fotorrealistas para proyectos creativos personales: el modelo produce imagenes realistas a partir de prompts, adecuado para ilustracion de nicho adulto bajo responsabilidad del usuario.
+- Investigacion sobre ajuste fino de modelos de difusion: sirve como ejemplo de finetune sobre Z-Image con un dataset propio de 100.000 imagenes, util para estudiar el efecto del ajuste en el estilo resultante.
+- Prototipado de pipelines text-to-image con diffusers: al estar en formato diffusers, puede integrarse en scripts de generacion por lotes para evaluar el comportamiento del finetune frente al modelo base.
+- Creacion de contenido para plataformas de contenido adulto que permitan este tipo de material y cumplan la legislacion aplicable.
+- Experimentacion con tecnicas de mitigacion de sesgos y filtrado: util para estudiar como un finetune NSFW se comporta frente a clasificadores de seguridad y sistemas de moderacion.
+- Comparacion de estilos realistas entre finetunes del mismo modelo base: permite evaluar diferencias de estetica y fidelidad frente a otros derivados de Z-Image.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 18,5 GB, por lo que se requiere al menos esa cantidad de VRAM para cargar los pesos en precision original (o menos con cuantizacion, no documentada).
-- GPU recomendadas: el autor entreno en una RTX PRO 6000; para inferencia se puede usar cualquier GPU con VRAM suficiente (A100, H100, RTX 4090, RTX 3090, etc.), aunque no se especifica.
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) o RTX 3090 (24 GB) si los pesos caben en 18,5 GB, pero no esta confirmado.
-- Opciones de despliegue: diffusers (libreria declarada); no se documentan otras opciones como ComfyUI, Automatic1111, etc.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio de pesos ocupa 18,5 GB, por lo que en precision completa se requiere una GPU con al menos ~20-24 GB de VRAM para cargar los pesos, sin contar activaciones.
+- GPU recomendadas: no especificadas por el autor. El entrenamiento se realizo en una NVIDIA RTX PRO 6000. Para inferencia, se puede intentar en GPUs de 24 GB o superiores (RTX 4090, A100, H100) segun el modelo base.
+- Cabe en GPU consumer: probablemente en RTX 4090 (24 GB) en funcion del modelo base y de la cuantizacion disponible; no confirmado.
+- Opciones de despliegue: diffusers (libreria declarada). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusion en la mayoria de casos).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Z-Real-Nayelina | no disponible | no aplica | no disponible | other | Hugging Face |
-| Tongyi-MAI/Z-Image (base) | no disponible | no aplica | no disponible | no disponible | Hugging Face |
-| Otros fine-tunes realistas de Z-Image | no disponible | no aplica | no disponible | variable | Hugging Face |
+| Z-Real-Nayelina | no disponible | no aplica | Finetune realista NSFW sobre Z-Image | other | Hugging Face (296 descargas) |
+| Tongyi-MAI/Z-Image | no disponible | no aplica | Modelo base texto-a-imagen | no disponible en esta ficha | Hugging Face |
+| Otros finetunes realistas de difusion | no disponible | no aplica | Realismo general o NSFW | variable | Hugging Face / Civitai |
 
-No se dispone de datos de rendimiento ni de parametros para establecer una comparativa cuantitativa fiable con alternativas.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido NSFW: el modelo esta entrenado explicitamente para generar desnudez, lo que conlleva riesgos legales y de cumplimiento en muchas jurisdicciones y plataformas.
-- Licencia "other": no se especifican las condiciones de uso comercial, por lo que no se puede garantizar su uso en produccion sin consultar al autor.
-- Sin documentacion tecnica: no hay informacion sobre arquitectura, parametros, metodos de entrenamiento ni evaluacion, lo que dificulta la reproducibilidad.
-- Riesgo de sesgos: al ser un fine-tuning sobre un dataset propio no documentado, pueden existir sesgos de representacion no identificados.
-- Riesgo de alucinacion visual: como todo modelo generativo, puede producir artefactos, anatomia incorrecta o resultados incoherentes con el prompt.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni validacion externa.
-- Fecha de publicacion futura (2026): la metadata indica una fecha posterior a la actual, lo que puede indicar un error o una publicacion programada; conviene verificar la integridad del repositorio.
-- No se documentan limitaciones de idioma en los prompts ni el soporte multilingue.
+- Contenido NSFW explicito: el modelo esta disenado para generar desnudez y material para adultos; no es apto para uso general ni para entornos sin control de edad.
+- Licencia "other": los terminos no estan detallados en la model card; es imprescindible revisar la licencia del modelo base (Tongyi-MAI/Z-Image) y la del autor antes de cualquier uso comercial.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar anatomias incorrectas, artefactos y resultados inconsistentes con el prompt.
+- Sesgos: el dataset de 100.000 imagenes seleccionadas manualmente puede introducir sesgos de estilo, etnia, cuerpo y composicion no documentados.
+- Falta de documentacion tecnica: no se detallan parametros, metodo de entrenamiento, hiperparametros ni evaluaciones, lo que dificulta la reproducibilidad.
+- Idiomas: no se especifica el soporte multilingue de los prompts; depende del text encoder heredado.
+- Uso responsable: el contenido generado puede estar sujeto a legislacion sobre material adulto, derechos de imagen y consentimiento; el usuario asume la responsabilidad legal.
+- Sin garantias de calidad ni soporte: modelo de nicho con muy pocas descargas (296) y me gusta (2), sin comunidad consolidada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nayelina/Z-Real-Nayelina
+- Civitai: https://civitai.red/models/3077664/z-real-nayelina
+- Web del autor: https://nayelina.com
 - Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image
-- Sitio web del autor: https://nayelina.com

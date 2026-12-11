@@ -2,52 +2,50 @@
 
 ## Resumen
 
-`Maxkdie/qwen-3.5-0.8b-dsgvo-fine` es un modelo publicado en Hugging Face por el usuario Maxkdie el 1 de noviembre de 2026. Por el identificador se deduce que se trata de un ajuste fino (fine-tuning) de un modelo de la familia Qwen 3.5 con aproximadamente 0,8 mil millones de parametros, orientado por el sufijo "dsgvo" al cumplimiento del Reglamento General de Proteccion de Datos (DSGVO es la denominacion alemana del RGPD). El modelo se distribuye bajo licencia MIT.
+qwen-3.5-0.8b-dsgvo-fine es un ajuste fino (fine-tuning) supervisado del modelo base Qwen/Qwen3.5-0.8B, publicado por el usuario Maxkdie en Hugging Face. Se ha entrenado mediante SFT (supervised fine-tuning) con la librería TRL de Hugging Face, según indica la propia model card, y se distribuye con licencia MIT. El nombre sugiere un enfoque hacia el cumplimiento del RGPD (DSGVO en aleman), aunque la model card no documenta el conjunto de datos ni el objetivo concreto del ajuste.
 
-La model card publicada es practicamente vacia: unicamente contiene la declaracion de licencia MIT, sin descripcion, sin datos de entrenamiento, sin especificaciones tecnicas ni ejemplos de uso. El repositorio no registra descargas ni interacciones en el momento de la consulta, y no se declara pipeline, idiomas soportados ni formato de pesos en los metadatos de Hugging Face.
+El modelo hereda la arquitectura y el tamano del Qwen3.5-0.8B original: un transformer de aproximadamente 0,8 mil millones de parametros, pensado para despliegue en entornos con recursos limitados. Al ser un ajuste fino, sus capacidades base (generacion de texto, razonamiento, codigo, multilingue) dependen en gran medida del modelo fundacional, y el ajuste SFT puede haber modificado el estilo de respuesta o especializado el comportamiento en un dominio concreto.
 
-Por tanto, esta ficha se limita a documentar lo que puede verificarse desde los metadatos publicos y a marcar explicitamente como "no disponible" todo aquello que el autor no ha hecho publico. No debe interpretarse como una evaluacion funcional del modelo: no hay evidencia publicada de su calidad, comportamiento ni idoneidad para produccion.
+La relevancia de esta ficha es limitada pero ilustrativa: se trata de un modelo derivado de un Qwen 3.5 de 0,8B con muy poca traccion (0 descargas, 0 likes en el momento de la consulta) y documentacion minima. Resulta util como ejemplo de pipeline de fine-tuning con TRL y como caso de estudio de modelos pequenos orientados a privacidad y cumplimiento normativo, pero no dispone de benchmarks publicados ni de una descripcion detallada del dataset de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el identificador, presumiblemente transformer derivado de Qwen 3.5; no confirmado por el autor) |
-| Parametros totales | no disponible (por el identificador, aproximadamente 0,8 mil millones; no confirmado por el autor) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-0.8B; detalles no disponibles) |
+| Parametros totales | Aproximadamente 0,8 mil millones (segun el nombre del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repo contiene safetensors; no se documentan GGUF ni otras variantes) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo mas alla de lo que sugiere su nombre. El identificador "qwen-3.5-0.8b" apunta a un modelo base de la familia Qwen 3.5 con un tamano del orden de 0,8 mil millones de parametros, y el sufijo "dsgvo-fine" sugiere un ajuste fino orientado a conformidad con el RGPD. Ninguno de estos extremos esta confirmado en la model card, que no contiene ninguna seccion descriptiva.
+El modelo es un ajuste fino del Qwen/Qwen3.5-0.8B, un transformer decoder-only de aproximadamente 0,8 mil millones de parametros. La model card no detalla la arquitectura interna del modelo base (numero de capas, dimensiones ocultas, tipo de atencion, uso de RoPE, etc.), por lo que estos datos deben consultarse en la ficha del modelo original. Tampoco se especifica si el modelo base emplea tecnicas como atencion lineal, decodificacion especulativa o modos de razonamiento extendido.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion alternativa. Toda esta informacion debe considerarse no disponible.
+El entrenamiento se realizo con SFT (supervised fine-tuning) utilizando TRL 1.17.1, Transformers 5.16.1, PyTorch 2.11.0+cu128, Datasets 4.8.5 y Tokenizers 0.23.1. No se documenta el numero de tokens de entrenamiento, la composicion del dataset, si hubo etapas de RLHF o DPO, ni hiperparametros como tasa de aprendizaje, batch size o numero de epocas. El nombre del modelo sugiere un enfoque hacia el cumplimiento del RGPD/DSGVO, pero no se aporta evidencia tecnica sobre el dataset utilizado ni sobre el comportamiento resultante.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay confirmacion de soporte de tool calling ni function calling.
-- No hay confirmacion de soporte para agentes o razonamiento multi-paso.
-- No hay confirmacion de capacidades multilingues ni de los idiomas cubiertos.
-- No hay confirmacion de modo de razonamiento explicito (thinking mode), vision, audio ni otras modalidades.
-- El nombre del modelo sugiere un proposito de ajuste orientado a cumplimiento normativo de proteccion de datos, pero el autor no describe que comportamiento concreto implementa.
+- Generacion de texto: hereda la capacidad del Qwen3.5-0.8B para producir texto coherente en conversaciones de un solo turno y multi-turno.
+- Razonamiento basico: al ser un modelo de 0,8B, su capacidad de razonamiento complejo es limitada en comparacion con modelos de mayor tamano; el ajuste SFT puede haber reforzado respuestas estructuradas en el dominio de entrenamiento.
+- Codigo y matematicas: no se documenta un refuerzo especifico en estas areas; la capacidad depende del modelo base.
+- Tool calling / function calling: no documentado en la model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no disponibles; la model card no especifica idiomas.
+- Capacidades especiales: no se documentan modos de pensamiento (etiquetas think), vision ni audio.
+- Formato conversacional: la model card incluye un ejemplo con `pipeline` que pasa una lista de mensajes con rol `user`, lo que indica soporte para plantillas de chat conversacional.
 
 ## Casos de uso
 
-Dado que no existe documentacion funcional publicada, los siguientes escenarios son hipotesis razonables derivadas del nombre del modelo y del tamano indicado, no casos validados por el autor:
-
-- Clasificacion y anonimizacion de datos personales: un modelo de ~0,8B ajustado para RGPD podria emplearse en tareas de etiquetado de campos con datos personales en textos o formularios, siempre que se valide su comportamiento con un conjunto de evaluacion propio.
-- Filtrado de contenido en pipelines de tratamiento de datos: uso como primera capa de deteccion de informacion sensible antes de almacenar o procesar registros, con revision humana posterior.
-- Asistencia en redaccion de avisos de privacidad: generacion de borradores de textos informativos a partir de plantillas, con supervision juridica obligatoria.
-- Despliegue en entornos con recursos limitados: por su tamano declarado, seria candidato a inferencia en CPU o GPU de gama baja, lo que facilitaria su uso en entornos on-premise con requisitos de soberania del dato.
-- Prototipado de asistentes internos: uso en pruebas de concepto de atencion a empleados sobre normativa interna de proteccion de datos, sin exposicion a produccion.
-- Evaluacion comparativa de ajustes finos: como referencia en experimentos academicos sobre fine-tuning para conformidad normativa, midiendo frente a su modelo base.
-
-En todos los casos, la ausencia de documentacion y de evaluaciones publicadas obliga a realizar una validacion propia antes de cualquier uso real.
+- Prototipado de asistentes conversacionales: el modelo puede usarse con `transformers.pipeline` para generar respuestas en un bucle de chat basico, gracias a su tamano reducido y a su formato conversacional documentado.
+- Fine-tuning adicional en dominios regulados: al ser un modelo pequeno con licencia MIT, sirve como punto de partida para ajustes especificos en entornos que requieren control de datos y cumplimiento normativo (por ejemplo, procesamiento de texto con requisitos de privacidad).
+- Despliegue en entornos con recursos limitados: con 0,8B de parametros, puede ejecutarse en CPU o en GPU de gama baja para tareas de generacion de texto de baja latencia.
+- Experimentacion academica con TRL: el repositorio incluye las versiones de framework utilizadas, lo que facilita reproducir el pipeline de SFT en trabajos de investigacion sobre ajuste supervisado.
+- Generacion de texto en aplicaciones de escritorio o embebidas: su tamano permite integrarlo en herramientas locales sin depender de APIs externas.
+- Evaluacion comparativa de ajustes finos: puede utilizarse como referencia en estudios sobre el efecto del SFT en modelos de menos de mil millones de parametros.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~0,8B en precision FP16, cabria esperar del orden de 2 GB de pesos, y alrededor de 1 GB o menos en cuantizaciones de 4 bits; estas cifras son estimaciones genericas por tamano, no datos publicados por el autor.
-- GPU recomendadas: no disponible. Por tamano, cualquier GPU consumer con 4 GB o mas de VRAM podria albergarlo en teoria, pero no hay confirmacion.
-- Compatibilidad con GPU consumer: probable por tamano, no confirmada.
-- Opciones de despliegue: no disponible. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores, ni se ha publicado el formato de pesos.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 0,8B en precision FP16 se estiman aproximadamente 1,6 GB de pesos, mas el overhead de activaciones y cache KV, lo que situa el requisito tipico en torno a 2-4 GB de VRAM.
+- GPU recomendadas: no documentadas; por tamano, cabria en GPUs consumer como RTX 3060, RTX 4060, RTX 4090, asi como en GPUs de datacenter (A100, H100) sobredimensionadas para este modelo.
+- Cabe en GPU consumer: si, previsiblemente en la mayoria de GPUs con 4 GB o mas de VRAM en FP16, y en CPU mediante cuantizacion (aunque no se distribuyen pesos GGUF en el repo).
+- Opciones de despliegue: transformers (documentado en la model card), y previsiblemente vLLM, TGI, llama.cpp u Ollama si se convierten los pesos a los formatos correspondientes; no se documenta ninguna integracion oficial.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque no se han publicado especificaciones, benchmarks ni formato de pesos del modelo. Como referencia de categoria, se indican alternativas de tamano comparable, aunque la comparacion con `Maxkdie/qwen-3.5-0.8b-dsgvo-fine` no puede completarse:
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Maxkdie/qwen-3.5-0.8b-dsgvo-fine | ~0,8B | No disponible | MIT | Hugging Face (0 descargas) | Ajuste SFT de Qwen3.5-0.8B; sin benchmarks |
+| Qwen/Qwen3.5-0.8B | ~0,8B | No disponible | No disponible en la informacion | Hugging Face | Modelo base del ajuste |
+| Otros modelos de ~1B (p. ej., Llama 3.2 1B, Gemma 3 1B) | ~1B | Variable | Licencias comunitarias | Hugging Face | Alternativas de tamano similar; datos no verificados en esta ficha |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion publica |
-|---|---|---|---|---|
-| Maxkdie/qwen-3.5-0.8b-dsgvo-fine | no disponible (~0,8B por el nombre) | no disponible | MIT | Practicamente inexistente |
-| Qwen 2.5 0.5B (Alibaba) | 0,5B | 32k (segun model card publica) | Apache 2.0 | Completa |
-| Qwen 2.5 1.5B (Alibaba) | 1,5B | 32k (segun model card publica) | Apache 2.0 | Completa |
-| Llama 3.2 1B (Meta) | 1,2B | 128k (segun model card publica) | Llama 3.2 Community License | Completa |
-
-Los datos de los modelos comparativos corresponden a sus model cards publicas y se incluyen solo como referencia de categoria; no se ha verificado su rendimiento frente a este ajuste fino.
+La comparativa con alternativas concretas no puede completarse con rigor porque no se dispone de datos de benchmarks ni de especificaciones detalladas del modelo base en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, datos de entrenamiento, evaluaciones ni limitaciones, lo que impide evaluar su calidad o seguridad.
-- Riesgo de alucinacion: no cuantificado ni documentado por el autor; debe asumirse el comportamiento tipico de un modelo de ~0,8B, con mayor propension a errores facticos que modelos de mayor tamano.
-- Sesgos: no se ha publicado ninguna evaluacion de sesgos, por lo que se desconocen los sesgos presentes en los datos de ajuste.
-- Idiomas: no se declaran idiomas soportados; no puede asumirse cobertura multilingue.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias ni asume responsabilidad sobre el comportamiento del modelo.
-- Uso en cumplimiento normativo: aunque el nombre sugiere un ajuste para RGPD, no existe ninguna certificacion, auditoria ni evaluacion publicada que respalde esa idoneidad; no debe utilizarse como unico mecanismo de cumplimiento.
-- Repositorio sin actividad: cero descargas y cero interacciones en el momento de la consulta, lo que reduce la probabilidad de que exista validacion por parte de la comunidad.
-- Procedencia del modelo base: no se especifica que version exacta de Qwen 3.5 se ha ajustado ni si se respetan las condiciones de la licencia del modelo base original.
+- Documentacion minima: la model card no describe el dataset de entrenamiento, los hiperparametros ni el objetivo del ajuste, lo que impide evaluar su calidad y sesgos.
+- Riesgo de alucinacion: como todo modelo de lenguaje de 0,8B, es propenso a generar informacion incorrecta, especialmente en tareas de razonamiento complejo o conocimiento factual.
+- Sesgos conocidos: no documentados; al heredar el modelo base, puede reproducir sesgos presentes en los datos de Qwen3.5-0.8B y en el dataset de SFT no especificado.
+- Limitaciones de contexto e idioma: no se especifican la longitud de contexto ni los idiomas soportados; el uso en produccion multilingue requeriria validacion empirica.
+- Restricciones de licencia: la licencia MIT permite uso comercial, pero debe verificarse que el modelo base Qwen3.5-0.8B tenga una licencia compatible; la model card del autor indica "licence: license" en los metadatos, lo que genera ambiguedad.
+- Falta de traccion y validacion: con 0 descargas y 0 likes, no hay evidencia de uso en produccion ni de evaluaciones independientes.
+- Caveat para produccion: no se recomienda su uso en produccion sin una evaluacion previa en el dominio objetivo y sin verificar la licencia del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Maxkdie/qwen-3.5-0.8b-dsgvo-fine
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Repositorio TRL: https://github.com/huggingface/trl

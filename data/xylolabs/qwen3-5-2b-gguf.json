@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3.5-2B-GGUF",
   "created_at": "2026-11-27T01:46:13.000Z",
-  "updated_at": "2026-12-08T05:09:11.000Z",
+  "updated_at": "2026-12-10T10:27:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 35157,
+  "downloads_30d": 36160,
   "trending_score": 0,
   "parameters": 1881825088,
   "parameters_human": "1.88B",

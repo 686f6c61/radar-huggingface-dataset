@@ -5,7 +5,7 @@
   "author": "itsme-nishanth",
   "url": "https://huggingface.co/itsme-nishanth/Mix-o-Llama-v2",
   "created_at": "2026-12-10T05:10:53.000Z",
-  "updated_at": "2026-12-10T05:29:18.000Z",
+  "updated_at": "2026-12-10T05:47:23.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 7,
   "trending_score": 0,
   "parameters": 162632448,
   "parameters_human": "162.6M",

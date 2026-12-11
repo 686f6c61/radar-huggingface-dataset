@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "tduongvn/scope-polyp",
+  "slug": "tduongvn-scope-polyp",
+  "author": "tduongvn",
+  "url": "https://huggingface.co/tduongvn/scope-polyp",
+  "created_at": "2026-12-09T16:16:46.000Z",
+  "updated_at": "2026-12-11T06:49:42.000Z",
+  "license": "research-only",
+  "license_family": "unknown",
+  "pipeline_tag": "image-segmentation",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "medical-imaging",
+    "polyp-segmentation",
+    "colonoscopy",
+    "pvt",
+    "pranet",
+    "image-segmentation",
+    "dataset:Kvasir-SEG",
+    "dataset:CVC-ClinicDB",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 366689907,
+  "storage_human": "367 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "AI and Polyp Detection During Colonoscopy - PMC - NIH",
+      "url": "http://go/v1/ATDNAQ3UZulKaxuf6AHcpfl_74J-pwRclhdO7ppCg4Lam5NoFgLxhhhamuXOU5uZPzLInSq9dkTxQ_LSdGtpbhcDccm3rg5utBj49kurtw8oLLFbNX2qWiZ6t6LUSjJnsq0VGRhjv6rXZakGNNsBfEDSbITd1JZ7m21jZEbheljeJViF8anRf3EFQZLTsQfRzlDTN_g1jo2Xr0qi36FsoENmLV4P",
+      "snippet": "Checking your browser before accessing pmc.ncbi.nlm.nih.gov · Click here if you are not automatically redirected after 5 seconds"
+    }
+  ]
+}

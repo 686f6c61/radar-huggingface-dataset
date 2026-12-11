@@ -49,11 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Helmholtz AI",
-      "url": "https://www.helmholtz.ai/",
-      "snippet": "Helmholtz AI Democratising AI across the Helmholtz Association We democratize AI and advance its capabilities for tackling frontier scientific questions while harnessing its power for solving the grand challenges facing society. We are an application-driven artificial intelligence platform accelerating science across the Helmholtz Association."
-    }
-  ]
+  "sources": []
 }

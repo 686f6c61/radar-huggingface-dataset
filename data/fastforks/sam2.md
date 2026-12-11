@@ -2,135 +2,106 @@
 
 ## Resumen
 
-SAM 2.1 (Segment Anything Model 2.1) es un modelo de segmentación de imágenes promptable desarrollado por Meta AI (Ravi et al. 2024). Este repositorio concreto, `fastforks/sam2`, es una model card publicada por el proyecto fastforks que describe la integración del modelo en su librería de inferencia portátil; no aloja pesos, sino que documenta las variantes oficiales, sus hashes SHA-256 y el rendimiento de los backends `portable` y `kernels`. El modelo resuelve el problema de la segmentación guiada por prompt: dada una imagen y una indicación (punto, caja o logits de máscara), devuelve máscaras con puntuaciones de calidad (IoU).
+SAM 2.1 (Segment Anything Model 2.1) es un modelo de segmentación de imágenes y vídeo con prompts desarrollado por Meta AI (Ravi et al., 2024). Este repositorio, `fastforks/sam2`, no contiene pesos propios: es una model card de integración que documenta cómo descargar los pesos originales de Meta, verificarlos por SHA-256 y ejecutarlos mediante la librería `fastforks`, con backends `portable` y `kernels` y soporte para Apple MLX.
 
-La arquitectura combina un codificador de imagen jerárquico Hiera, un cuello FPN y el codificador de prompt y decodificador de máscara de SAM con características de salto de alta resolución. En esta variante "image mode" no interviene la memoria de vídeo del SAM 2 completo: es segmentación de imagen pura. Existen cuatro variantes de tamaño (tiny, small, base-plus y large) bajo licencia Apache-2.0, lo que las hace aptas para uso comercial.
+El modelo resuelve la segmentación promptable: dado un punto, una caja o logits de máscara sobre una imagen, devuelve máscaras con puntuaciones de calidad (`pred_masks`, `iou_scores`). En modo vídeo, propaga el objeto promptado desde el primer fotograma mediante memoria de atención y codificador de memoria, con una variante opcional tipo SAMURAI que aplica un filtro de Kalman sobre la caja de la máscara para seleccionar entre las salidas multimáscara.
 
-Su relevancia actual reside en que ofrece segmentación de alta calidad con latencias muy bajas (13-68 ms por imagen en una RTX 5060 Ti) y un consumo de memoria moderado (300-760 MiB en fp16), lo que permite desplegarla en GPU de consumo. El proyecto fastforks añade además kernels optimizados que aceleran la inferencia entre 1,2x y 1,4x respecto al código original en fp32.
+Su relevancia actual reside en que ofrece segmentación de alta calidad en cuatro tamaños (tiny, small, base-plus, large) bajo licencia Apache-2.0, con latencias medidas de 13,9 a 49,1 ms en una RTX 5060 Ti 16 GB según variante y backend, lo que lo hace viable tanto en investigación como en producción sobre GPU de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer jerárquico Hiera (codificador de imagen) + FPN + codificador de prompt y decodificador de máscara de SAM con skip features de alta resolución |
-| Parametros totales | no disponible (cuatro variantes: tiny, small, base-plus, large) |
+| Arquitectura | Hiera (encoder jerarquico de imagen) + cuello FPN + prompt encoder / mask decoder de SAM con skip features de alta resolucion; memoria de atencion y encoder de memoria para video |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen redimensionada a 1024x1024) |
-| Tipos de cuantizacion | fp16 (por defecto en GPU), fp32 (CPU y referencia); no se documentan otras |
-| Idiomas soportados | no disponible (modelo de visión; el prompt de texto se menciona pero no se detalla su soporte lingüístico) |
-| Licencia | Apache-2.0 (código y checkpoints) |
-| Formato de pesos | `.pt` (PyTorch); los pesos no se alojan en este repositorio |
-| Pipeline | mask-generation |
-| Tarea | promptable_segmentation |
-| Salidas | `pred_masks`, `iou_scores` |
-| Backends | `portable`, `kernels` |
-| Entrada | una imagen más un prompt de punto, caja o texto |
-| Tamaño de entrada | cualquier H x W >= 1, redimensionada internamente a 1024x1024 |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen de cualquier H x W >= 1, redimensionada internamente a 1024x1024) |
+| Tipos de cuantizacion | fp32 (original), fp16 (portable y kernels); TensorRT en fp16 |
+| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
+| Licencia | Apache-2.0 (codigo y checkpoints); datos SA-1B bajo licencia de investigacion y SA-V bajo CC BY 4.0 |
+| Formato de pesos | `.pt` (PyTorch) descargados desde los enlaces del autor; no alojados en el repositorio |
+
+Variantes disponibles: `sam2.1-hiera-tiny`, `sam2.1-hiera-small`, `sam2.1-hiera-base-plus` y `sam2.1-hiera-large`.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de SAM 2 en su modo imagen. El codificador de imagen es una red Hiera jerárquica que extrae características multiescala; un cuello FPN las fusiona y el decodificador de máscara de SAM, junto con el codificador de prompt, genera las máscaras finales a partir de puntos, cajas o logits de máscara, apoyándose en características de salto de alta resolución para preservar el detalle de los bordes. En esta variante no hay memoria de vídeo: el módulo `module()` portable corresponde únicamente al codificador de imagen.
+SAM 2.1 emplea un encoder de imagen Hiera jerarquico, un cuello FPN y el esquema de prompt encoder / mask decoder heredado de SAM, enriquecido con features de salto de alta resolucion para producir mascaras precisas a partir de puntos, cajas o logits de mascara. En modo video, un codificador de memoria y una atencion de memoria propagan el objeto promptado en el primer fotograma a lo largo de la secuencia; las features de memoria se almacenan en bfloat16 como en la implementacion original. La variante `samurai` (Yang et al., 2024) anade un filtro de Kalman sobre la caja de la mascara para elegir entre las salidas multimascara y conservar solo fotogramas con confianza; a diferencia del SAMURAI original, que rastrea un unico objeto, esta implementacion mantiene un filtro y una memoria por objeto.
 
-Los datos de entrenamiento, según el paper original, son SA-1B y el conjunto de vídeo SA-V, más datos internos. SA-V se distribuye bajo CC BY 4.0 y SA-1B bajo su licencia de investigación. No se detallan en la información disponible el número de tokens ni la composición exacta del dataset, ni si hubo etapas de RLHF o DPO (no aplica habitualmente a modelos de segmentación). La innovación destacable del proyecto fastforks es la implementación de kernels optimizados para el backend `kernels`, que reducen el tiempo de inferencia entre 1,2x y 1,4x frente al backend `portable` y hasta 4x frente al código original en fp32.
+Segun el paper, el entrenamiento utiliza SA-1B y el dataset de video SA-V, ademas de datos internos. No se especifican en la informacion disponible el numero de tokens ni detalles de RLHF/DPO (no aplicables a un modelo de segmentacion). La innovacion destacable de esta integracion es el backend `kernels` con kernels fusionados para la parte de imagen (hasta 2,7x mas rapido que la implementacion original y 1,2-1,4x frente al backend `portable`), ademas de soporte de `torch.compile` y exportacion a ONNX/TensorRT. La parte de memoria de video aun no tiene kernels fusionados.
 
 ## Capacidades
 
-- Segmentación promptable de imagen: genera máscaras a partir de puntos, cajas o logits de máscara.
-- Puntuación de calidad de máscara mediante `iou_scores`.
-- Generación de máscaras en modo imagen (sin memoria de vídeo).
-- Procesamiento de imágenes de cualquier resolución, redimensionadas internamente a 1024x1024.
-- Soporte de prompt de texto mencionado en la model card (sin detalle sobre idiomas).
-- Dos backends de inferencia: `portable` (portabilidad) y `kernels` (rendimiento optimizado en CUDA).
-- Verificación de integridad de pesos mediante SHA-256 contra los ficheros oficiales de Meta.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Segmentacion promptable de imagen con puntos, cajas o logits de mascara, devolviendo mascaras y puntuaciones IoU.
+- Segmentacion y seguimiento de objetos en video mediante propagacion desde el primer fotograma (`SAM2VideoPredictor`).
+- Seguimiento multiobjeto con filtro de Kalman por objeto en el modo `samurai`.
+- Salidas multimascara con seleccion por confianza.
+- Ejecucion en backend `portable` (PyTorch) y backend `kernels` (kernels fusionados).
+- Soporte de `torch.compile` y exportacion a ONNX y TensorRT (fp16) para el encoder de imagen.
+- Ejecucion en Apple MLX: encoder, prompt encoder / mask decoder y tracker de video en `mx`.
+- El modulo `module()` exportable corresponde unicamente al encoder de imagen.
+- No dispone de tool calling, agentes ni capacidades linguisticas: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Segmentación interactiva en herramientas de edición de imagen: el usuario hace clic en un punto o dibuja una caja y el modelo devuelve la máscara del objeto con una puntuación de calidad, con latencias de 13-68 ms que permiten retroalimentación en tiempo real.
-- Extracción automática de recortes (matting) en pipelines de producción: con `sam2.1-hiera-small` o `tiny` se procesan imágenes a 1920x1080 en menos de 20 ms con unos 300 MiB de memoria, adecuado para procesamiento por lotes en GPU de consumo.
-- Anotación asistida de datasets de visión: el modelo genera máscaras candidatas a partir de cajas o puntos que un anotador humano corrige, reduciendo el coste de etiquetado en proyectos de detección y segmentación.
-- Preprocesado para modelos downstream: generar máscaras de objetos para aislar regiones antes de tareas de clasificación, OCR o análisis médico, aprovechando la preservación de bordes de las skip features de alta resolución.
-- Segmentación en aplicaciones de realidad aumentada o vídeo en tiempo casi real: al no usar memoria de vídeo, se puede aplicar fotograma a fotograma con el backend `kernels` a ~49 ms por imagen en la variante large.
-- Despliegue en entornos con memoria limitada: las variantes tiny y small caben en GPU de 8 GB o menos (304-330 MiB de pico en fp16 a 1024x1024), lo que permite ejecutar el modelo junto con otros componentes en la misma GPU.
-- Verificación de integridad en pipelines MLOps: el proyecto comprueba los pesos descargados contra hashes SHA-256, útil en entornos regulados donde se exige trazabilidad de los artefactos.
+- Anotacion asistida de datasets de vision: el modelo genera mascaras a partir de un clic o una caja sobre cada objeto, reduciendo el coste de etiquetado manual en pipelines de datos de entrenamiento.
+- Edicion de imagen y eliminacion de fondo: con un prompt de punto o caja se obtiene la mascara del objeto a recortar o sustituir; la variante tiny a 13,9 ms permite edicion interactiva en tiempo real.
+- Seguimiento de objetos en video de vigilancia o deporte: el modo video propaga el objeto promptado en el primer fotograma; el modo `samurai` con filtro de Kalman por objeto es adecuado para escenas con oclusiones.
+- Analisis medico o biologico asistido: segmentacion de estructuras en imagenes (microscopia, radiologia) usando cajas o puntos como prompt, con la variante large para mayor calidad.
+- Robotica y conduccion autonoma: generacion de mascaras de obstaculos o regiones de interes en tiempo real; la latencia de 8,56-38,1 ms con TensorRT en el encoder permite integrarlo en bucles de percepcion.
+- Preprocesado en pipelines de vision por computador: generacion de mascaras para tareas posteriores (deteccion, clasificacion por region, inpainting) mediante el backend `kernels` o exportacion ONNX.
+- Prototipado en equipos con hardware Apple: la implementacion MLX permite ejecutar encoder, decoder y tracker de video en silicio de Apple sin GPU NVIDIA.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de segmentación promptable sobre imagen sintética a 1024x1024 (RTX 5060 Ti 16 GB, sm_120):
+No se han publicado resultados de benchmarks de calidad (mIoU, J&F, etc.) en la informacion disponible. Si se incluyen mediciones de velocidad y memoria en una RTX 5060 Ti 16 GB (fp16, 1024x1024):
 
-| Modelo | Tiempo original fp32 (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs portable | Memoria pico portable (MiB asignada/reservada) | Memoria pico kernels (MiB asignada/reservada) |
-|---|---|---|---|---|---|---|
-| `sam2.1-hiera-base-plus` | 102,2 | 31,98 | 25,09 | 1,3x | 426 / 524 | 412 / 464 |
-| `sam2.1-hiera-large` | 243,1 | 67,99 | 48,81 | 1,4x | 760 / 828 | 742 / 768 |
-| `sam2.1-hiera-small` | 68,5 | 18,76 | 15,56 | 1,2x | 330 / 386 | 318 / 366 |
-| `sam2.1-hiera-tiny` | 61,3 | 16,63 | 13,91 | 1,2x | 316 / 362 | 304 / 382 |
+| Modelo | Original fp32 (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Memoria pico portable (MiB) |
+|---|---|---|---|---|---|
+| `sam2.1-hiera-base-plus` | 107 | 47,2 | 31,9 (25,4 con kernels) | 1,9x | 400 / 444 |
+| `sam2.1-hiera-large` | 242 | 86,4 | 68,0 (49,1 con kernels) | 1,8x | 730 / 768 |
+| `sam2.1-hiera-small` | 74,8 | 41,8 | 18,8 (15,6 con kernels) | 2,7x | 318 / 366 |
+| `sam2.1-hiera-tiny` | 66,3 | 38,0 | 16,6 (13,9 con kernels) | 2,7x | 304 / 382 |
 
-Tiempo de carga y primera llamada (segundos):
-
-| Modelo | Carga original | Carga portable | Carga kernels | Primera llamada original | Primera llamada portable | Primera llamada kernels |
-|---|---|---|---|---|---|---|
-| `sam2.1-hiera-base-plus` | 0,53 | 0,43 | 0,19 | 0,10 | 0,03 | 0,03 |
-| `sam2.1-hiera-large` | 2,92 | 1,10 | 0,39 | 0,24 | 0,07 | 0,05 |
-| `sam2.1-hiera-small` | 0,32 | 0,36 | 0,13 | 0,07 | 0,02 | 0,02 |
-| `sam2.1-hiera-tiny` | 0,41 | 0,25 | 0,11 | 0,13 | 0,02 | 0,01 |
-
-Rendimiento a tamaños fijos (tiempo ms / memoria pico asignada / reservada en MiB):
-
-| Modelo | Modo | 640x480 | 1280x720 | 1920x1080 |
-|---|---|---|---|---|
-| `sam2.1-hiera-base-plus` | portable | 32,0 / 395 / 540 | 31,9 / 402 / 558 | 32,1 / 415 / 568 |
-| `sam2.1-hiera-base-plus` | kernels | 25,1 / 408 / 472 | 25,1 / 415 / 490 | 25,3 / 428 / 472 |
-| `sam2.1-hiera-large` | portable | 68,2 / 724 / 936 | 68,6 / 732 / 948 | 68,3 / 745 / 954 |
-| `sam2.1-hiera-large` | kernels | 48,7 / 742 / 824 | 48,7 / 750 / 836 | 49,0 / 763 / 842 |
-| `sam2.1-hiera-small` | portable | 18,7 / 298 / 420 | 19,1 / 305 / 422 | 18,9 / 319 / 426 |
-| `sam2.1-hiera-small` | kernels | 15,4 / 310 / 356 | 15,5 / 317 / 358 | 15,6 / 331 / 346 |
-| `sam2.1-hiera-tiny` | portable | 16,7 / 285 / 410 | 16,6 / 292 / 410 | 16,8 / 305 / 426 |
-| `sam2.1-hiera-tiny` | kernels | 13,8 / 296 / 346 | 13,8 / 304 / 346 | 14,0 / 317 / 346 |
-
-Precisión: en CPU con float32, la diferencia máxima respecto al código original es <= 0,002; en GPU con float16, la diferencia media es <= 3 % y el p99 <= 15 % de la mediana del valor de referencia. No se han publicado resultados de benchmarks estándar (mIoU en COCO, etc.) en la información disponible.
+Con `torch.compile` y TensorRT (solo encoder de imagen, fp16): base-plus 16,7 ms, large 38,1 ms, small 9,93 ms, tiny 8,56 ms. Tiempos de carga entre 0,11 y 2,07 s segun variante y backend.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp16 a 1024x1024: 304-316 MiB (tiny), 318-330 MiB (small), 412-426 MiB (base-plus), 742-760 MiB (large) de memoria pico asignada; la reservada llega a 828 MiB en large con el backend kernels.
-- A 1080x1920 probado en RTX 5060 Ti 16 GB: 0,3 GiB pico (tiny y small), 0,4 GiB (base-plus), 0,7 GiB (large).
-- GPU recomendadas: cualquier GPU CUDA con al menos 2 GB de VRAM para las variantes pequeñas; RTX 5060 Ti 16 GB es el hardware de referencia de los benchmarks. Para la variante large en producción con lotes grandes se recomienda RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: sí, todas las variantes caben en GPU con 8 GB o menos en fp16 para una sola imagen.
-- Opciones de despliegue: librería fastforks con backends `portable` y `kernels`; el código original de Meta (`facebookresearch/sam2`) también está disponible como referencia.
-- Latencia: 13,9-49 ms por imagen a 1024x1024 con kernels según variante; 16,6-68 ms con portable.
-- Throughput estimado: aproximadamente 20-72 imágenes por segundo en una sola GPU RTX 5060 Ti según variante y backend (cálculo derivado de las latencias medidas, sin incluir solapamiento por lotes).
+- VRAM estimada: 0,3-0,4 GiB (tiny/small) y 0,4-0,7 GiB (base-plus/large) en fp16 a 1080x1920 con el backend portable; con TensorRT el pico sube a 414-1212 MiB incluyendo motor y PyTorch.
+- Cabe en cualquier GPU de consumo con al menos 2 GB de VRAM; probado en una RTX 5060 Ti 16 GB.
+- GPU recomendadas: RTX 3060/4060 o superiores para tiempo real; A100/H100 no son necesarias dado el bajo consumo, pero aceleran el procesamiento por lotes.
+- Opciones de despliegue: libreria `fastforks` (backends `portable` y `kernels`), PyTorch nativo, `torch.compile`, ONNX Runtime y TensorRT; Apple MLX para silicio de Apple.
+- Latencia medida: 13,9-49,1 ms por imagen 1024x1024 en RTX 5060 Ti 16 GB (kernels, fp16); el throughput no se especifica en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SAM 2.1 (este, vía fastforks) | 4 variantes (tiny a large) | imagen redimensionada a 1024x1024 | Apache-2.0 | pesos oficiales de Meta + integración fastforks | Segmentación promptable de imagen, sin memoria de vídeo en esta variante |
-| SAM 2 original (modo vídeo) | mismas variantes | vídeo con memoria | Apache-2.0 | `facebookresearch/sam2` | Añade seguimiento temporal en vídeo |
-| SAM 1 (Segment Anything) | ViT-B/L/H | imagen 1024x1024 | Apache-2.0 | Meta AI | Predecesor; sin arquitectura Hiera ni skip features mejoradas |
-| Otros segmentadores promptables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| SAM 2.1 (esta ficha) | no disponible (4 variantes) | imagen de cualquier tamano, redimensionada a 1024x1024; video | 13,9-49,1 ms en RTX 5060 Ti (kernels) | Apache-2.0 | pesos en dl.fbaipublicfiles.com |
+| SAM (v1) | no disponible | imagen | no disponible | Apache-2.0 | pesos publicos de Meta |
+| SAMURAI | basado en SAM 2 | video, un objeto | no disponible | no disponible | repo de Yang et al. |
+| SAM 2 original | no disponible | imagen y video | 66,3-242 ms fp32 (referencia de esta card) | Apache-2.0 | github.com/facebookresearch/sam2 |
+
+No se dispone de datos de calidad comparativa (mIoU) en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Este repositorio es solo una model card: no contiene pesos. La descarga y verificación de los ficheros oficiales corre a cargo del usuario.
-- El modo descrito es únicamente imagen; no incluye la memoria de vídeo del SAM 2 completo, por lo que no sirve para seguimiento temporal de objetos en secuencias.
-- No se documentan sesgos específicos del modelo en la información disponible; como modelo entrenado con SA-1B y SA-V, puede heredar los sesgos de representación de dichos datasets.
-- Riesgo de alucinación de máscaras: como todo segmentador promptable, puede generar máscaras plausibles pero incorrectas ante prompts ambiguos; las puntuaciones `iou_scores` deben usarse como filtro de confianza.
-- La model card advierte que el paquete de código original es de uso de investigación y recomienda revisar las cadenas de licencia antes de otros usos, aunque los checkpoints se declaran Apache-2.0.
-- SA-1B se distribuye bajo licencia de investigación, lo que puede condicionar el uso comercial derivado de datos entrenados con él según jurisdicción.
-- El soporte de prompt de texto se menciona pero no se detalla su alcance ni los idiomas cubiertos.
-- El rendimiento medido corresponde a una RTX 5060 Ti 16 GB (sm_120); en otras GPU los tiempos y la memoria pueden variar.
-- No se han publicado métricas de calidad de segmentación (mIoU, etc.) en la información disponible, solo paridad numérica con el código original.
+- Este repositorio no contiene pesos: es solo una model card; la descarga y verificacion SHA-256 corre a cargo del usuario.
+- El backend de memoria de video carece de kernels fusionados, por lo que el seguimiento en video es mas lento que la segmentacion de imagen.
+- El modo `samurai` se desvia del SAMURAI original al mantener un filtro y memoria por objeto en lugar de uno solo.
+- La licencia del codigo y los checkpoints es Apache-2.0, pero los datos de entrenamiento (SA-1B y SA-V) tienen licencias propias (investigacion y CC BY 4.0 respectivamente), lo que conviene revisar antes de usos comerciales derivados.
+- Riesgo de mascaras imprecisas en objetos muy pequenos, oclusiones severas o prompts ambiguos; las puntuaciones IoU deben usarse como filtro de calidad.
+- No es un modelo linguistico: no procesa texto, no soporta tool calling ni agentes, y la etiqueta "text prompt" de la model card no implica comprension de lenguaje natural.
+- Solo 13 descargas y 0 likes en el momento de la consulta: ecosistema de validacion muy limitado.
+- No hay datos publicados de sesgos ni de rendimiento en dominios especificos (medico, satelite) en la informacion disponible.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/sam2
-- Repositorio del proyecto fastforks: https://github.com/kleinicke/fastforks
+- Hugging Face: https://huggingface.co/fastforks/sam2
+- Codigo de la integracion: https://github.com/kleinicke/fastforks
 - Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original de SAM 2 (Meta): https://github.com/facebookresearch/sam2
-- Commit de referencia del código original: `2b90b9f`
-- Pesos oficiales SAM 2.1 (base-plus): https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_base_plus.pt
-- Pesos oficiales SAM 2.1 (large): https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_large.pt
-- Pesos oficiales SAM 2.1 (small): https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_small.pt
-- Pesos oficiales SAM 2.1 (tiny): https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt
-- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Fichero de hashes y variantes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/promptable_segmentation/models/sam2/card.toml
-- Evidencia de licencia (README de Meta): https://github.com/facebookresearch/sam2/blob/main/README.md
+- Codigo original de SAM 2: https://github.com/facebookresearch/sam2 (commit `2b90b9f`)
+- Pesos base-plus: https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_base_plus.pt
+- Pesos large: https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_large.pt
+- Pesos small: https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_small.pt
+- Pesos tiny: https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt
+- Hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/promptable_segmentation/models/sam2/card.toml

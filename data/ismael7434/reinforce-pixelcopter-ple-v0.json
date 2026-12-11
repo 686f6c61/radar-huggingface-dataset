@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ismael7434/Reinforce-Pixelcopter-PLE-v0 · Hugging Face",
-      "url": "https://huggingface.co/Ismael7434/Reinforce-Pixelcopter-PLE-v0",
-      "snippet": "Reinforce Agent playing Pixelcopter-PLE-v0 This is a trained REINFORCE agent playing Pixelcopter-PLE-v0."
-    },
-    {
-      "title": "Bear-ai/Reinforce-Pixelcopter-PLE-v0 · Hugging Face",
-      "url": "https://huggingface.co/Bear-ai/Reinforce-Pixelcopter-PLE-v0",
-      "snippet": "This is a trained model of a Reinforce agent playing Pixelcopter-PLE-v0 . To learn to use this model and train yours check Unit 4 of …"
-    },
-    {
-      "title": "Pixelcopter-PLE-v0 by Ankitha Sarika Pramod: Open Model",
-      "url": "https://savrn.com/models/pixelcopter-ple-v0",
-      "snippet": "2 days ago · anku1-1/Pixelcopter-PLE-v0: This is a trained model of a Reinforce agent playing CartPole-v1. To learn to use this model …"
-    },
-    {
-      "title": "aaronrmm/Reinforce-Pixelcopter-PLE-v0 - AI Model Zoo - BimAnt",
-      "url": "http://zoo.bimant.com/model/191414",
-      "snippet": "This is a trained model of a Reinforce agent playing Pixelcopter-PLE-v0 . To learn to use this model and train yours check Unit 4 of …"
-    },
-    {
-      "title": "vind/Reinforce-PixelCopter-PLE-v0_1 - AI Model Zoo - BimAnt",
-      "url": "https://zoo.bimant.com/model/197428",
-      "snippet": "This is a trained model of a Reinforce agent playing Pixelcopter-PLE-v0 . To learn to use this model and train yours check Unit 4 of …"
-    }
-  ]
+  "sources": []
 }

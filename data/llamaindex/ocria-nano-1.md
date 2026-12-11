@@ -2,100 +2,100 @@
 
 ## Resumen
 
-OCRia-nano-1 es un pipeline de modelos para el parseo de documentos en CPU desarrollado por LlamaIndex. No se trata de un modelo generativo al uso, sino de un conjunto de redes especializadas (detector de lineas, enrutador de escrituras, reconocedores OCR y LayoutNet para tablas y maquetacion) que se ejecutan dentro de LiteParse, el parser de documentos local y open source de LlamaIndex. Con solo 8,1 millones de parametros en total, destila las capacidades de OCRia-1, el VLM de documentos de 4B de LlamaIndex, reduciendo el tamano en un factor de 500.
+OCRia-nano-1.5 es una pipeline de 32 millones de parámetros para el parseo de documentos en CPU, desarrollada por LlamaIndex. No se trata de un modelo único con script de inferencia propio, sino de un conjunto de archivos (detector, enrutador, reconocedores y LayoutNet) que se ejecutan dentro de LiteParse, el parser de documentos local y de código abierto de LlamaIndex. Su función es convertir PDFs, imágenes y documentos de Office escaneados en Markdown o JSON con coordenadas de bounding box, incluyendo reconstrucción de tablas y orden de lectura.
 
-El modelo resuelve un problema muy concreto: extraer texto, tablas y estructura de maquetacion de PDFs escaneados y nativos digitales escribiendo Markdown o JSON con cajas delimitadoras, sin GPU y sin enviar documentos a servicios externos. Alcanza 59,2 en ParseBench-2, por delante de parsers de CPU como Indra (55,1) y Marker (52,5), y mejora la linea base de LiteParse con Tesseract (48,7). Procesa 27,8 paginas por segundo en 16 vCPU y 426 ms por pagina en un solo nucleo.
+El sistema combina un stack OCR de detector-reconocedor con LayoutNet, un modelo conjunto de tablas y layout. Un enrutador envía cada línea de texto a uno de cuatro reconocedores (latino, CJK, derecha-a-izquierda y un modelo de escrituras del mundo que cubre unas 17 escrituras adicionales). Los reconocedores leen recortes de texto de 48 px y fueron reentrenados sobre una mezcla multilingüe más amplia que la versión 1.0.
 
-Su relevancia actual radica en que ofrece un pipeline OCR multilingue (con enrutado por linea entre escrituras latinas, CJK, RTL y un modelo para unas 17 escrituras mas) que cabe en 60-75 MB junto con ONNX Runtime y funciona en CLI, Python, Node.js, navegador y edge runtimes via WebAssembly.
+La relevancia de esta versión está en su relación precisión-velocidad: alcanza 63,1 en ParseBench-2 y 78,3 en OmniParseBench, con más de 26 páginas por segundo en una máquina de 16 vCPU usando solo CPU, y funciona en CLI, Python, Node.js, navegador y runtimes de edge mediante WebAssembly. Compite directamente con soluciones que requieren GPU, como PaddleOCR-VL-1.8 o Granite-Docling-v2-500M.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline de redes especializadas: detector de lineas (depthwise-separable), enrutador de escrituras, reconocedores CTC y LayoutNet (tablas y maquetacion) |
-| Parametros totales | 8,1M (detector 0,08M; router 0,04M; reconocedor latino 0,80M; resto distribuido entre reconocedores y LayoutNet) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa por pagina, no por secuencia de contexto) |
-| Tipos de cuantizacion | int8 (reconocedor latino `rec_latin.onnx`); variante `rec_latin.u8.onnx` para x86 sin VNNI; resto en ONNX |
-| Idiomas soportados | Multilingue: latin, CJK, RTL (arabe, hebreo) y un modelo de escrituras del mundo para unas 17 escrituras adicionales |
-| Licencia | ocria-nano-1-license (license: other) |
-| Formato de pesos | ONNX (`det.onnx`, `router.onnx`, `rec_latin.onnx`, `rec_latin.u8.onnx`, modelos de LayoutNet) |
+| Arquitectura | Pipeline OCR detector-reconocedor + LayoutNet (HGNetV2-B0 con cabeza de atención axial) + enrutador de escrituras; runtime ONNX |
+| Parámetros totales | 32 millones (pipeline completo) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa página a página, no secuencia de tokens) |
+| Tipos de cuantización | No disponible (pesos ONNX listos para CPU; LiteParse permite seleccionar subconjuntos de modelos) |
+| Idiomas soportados | Multilingüe: latino, CJK, derecha-a-izquierda (árabe, hebreo) y unas 17 escrituras adicionales vía modelo de escrituras del mundo |
+| Licencia | ocria-nano-license (licencia propia, categoría "other") |
+| Formato de pesos | ONNX (runtime ONNX Runtime; también WebAssembly) |
 
 ## Arquitectura y entrenamiento
 
-OCRia-nano-1 no es un transformer generativo, sino un pipeline modular de vision por computador optimizado para CPU. El flujo lo orquesta LiteParse: renderiza la pagina (250 DPI por defecto), ejecuta el detector de lineas, el enrutador de escrituras que asigna un reconocedor a cada recorte de linea (y detecta lineas invertidas), aplica el reconocedor correspondiente, fusiona el texto OCR con la capa de texto del PDF y finalmente ejecuta LayoutNet para clasificar bloques de maquetacion (encabezados, listas, pies de pagina, tablas con celdas combinadas) y escribir Markdown o JSON con cajas delimitadoras.
+La arquitectura es una pipeline modular, no un transformer generativo único. Un detector localiza líneas de texto; un enrutador clasifica cada línea por escritura y la dirige a uno de cuatro reconocedores especializados que operan sobre recortes de 48 px. En paralelo, LayoutNet procesa un render de 768×768 de la página a través de un backbone HGNetV2-B0 para detectar tablas, clasificar bloques de layout (encabezados, listas, pies de figura, cabeceras y pies de página) y establecer el orden de lectura. Una cabeza de atención axial predice filas, columnas, cabeceras con spanning y celdas multilínea de cada tabla, incluidas cuadrículas sin bordes.
 
-Los modelos se destilan de OCRia-1, el VLM de documentos de 4B de LlamaIndex, con 1/500 de sus parametros. El reconocedor latino usa decodificacion CTC, cuantizacion int8 y soporta 791 caracteres. El entrenamiento y evaluacion se reportan en el informe tecnico (arXiv:2611.38018) y en ParseBench, el benchmark propio de LlamaIndex para parseo de documentos. No se detalla en la informacion disponible el numero de tokens ni la composicion exacta del dataset de entrenamiento.
+LiteParse orquesta el flujo completo: renderiza la página, ejecuta detector, enrutador y reconocedores, fusiona el texto OCR con la capa de texto del PDF, ejecuta LayoutNet y escribe Markdown o JSON con bounding boxes. Los reconocedores de la versión 1.5 se reentrenaron sobre una mezcla de datos multilingüe más amplia. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- OCR de texto sobre paginas escaneadas y nativas digitales, con cajas delimitadoras y confianza por palabra y linea.
-- Deteccion y clasificacion de maquetacion: encabezados, parrafos, listas, figuras, cabeceras y pies de pagina mediante LayoutNet.
-- Extraccion de tablas con filas, columnas y celdas de cabecera con expansion, exportadas como tablas Markdown o HTML con `colspan`/`rowspan`.
-- Enrutado automatico de escrituras por linea: latin, CJK, RTL (arabe, hebreo) y unas 17 escrituras adicionales mediante el modelo de escrituras del mundo.
-- Deteccion automatica de idioma y de lineas invertidas.
-- Fusion del texto OCR con la capa de texto del PDF para mejorar la fidelidad en documentos nativos digitales.
-- Salida en Markdown, texto plano o JSON con bloques de maquetacion y elementos de texto.
-- Ejecucion en CPU en CLI, Python, Node.js (Linux, macOS, Windows) y en navegador y edge runtimes via WebAssembly.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un componente de parseo, no un modelo conversacional.
+- OCR de texto impreso y manuscrito sobre escaneos degradados, formularios manchados y cartas manuscritas.
+- Parseo de PDFs, imágenes y documentos de Office a Markdown o JSON con bounding boxes.
+- Reconstrucción de estructura de tablas: filas, columnas, cabeceras con spanning multinivel, celdas multilínea y cuadrículas sin bordes.
+- Clasificación de layout y orden de lectura en documentos multicolumna (encabezados, párrafos, listas, cabeceras y pies de página).
+- Fusión de la capa de texto del PDF con el texto OCR para mejorar la fidelidad.
+- Soporte multilingüe con enrutamiento por escritura: latino, CJK, árabe, hebreo y unas 17 escrituras adicionales.
+- Ejecución en CPU, navegador y edge mediante WebAssembly.
+- Control selectivo de descarga de modelos (por ejemplo, solo escritura latina sin layout, unos 7 MB).
 
 ## Casos de uso
 
-- Digitalizacion de archivos escaneados: procesar lotes de PDFs escaneados en servidores sin GPU y obtener Markdown estructurado listo para indexar en un RAG, gracias a su velocidad de 27,8 paginas por segundo en 16 vCPU.
-- Ingesta de documentos para pipelines RAG: convertir facturas, contratos e informes a Markdown con tablas y encabezados preservados, manteniendo la estructura que necesitan los sistemas de recuperacion.
-- Extraccion de tablas financieras o tecnicas: LayoutNet identifica filas, columnas y celdas combinadas y las exporta como tablas Markdown o HTML, adecuado para informes anuales o datasheets.
-- Procesamiento en el navegador: usar la variante WebAssembly para parsear PDFs localmente en una aplicacion web sin enviar datos a un servidor, util en entornos con requisitos de privacidad.
-- Despliegue en edge y dispositivos sin GPU: el pipeline completo ocupa 60-75 MB con ONNX Runtime y se ejecuta en CPU, lo que permite integrarlo en contenedores ligeros o entornos embebidos.
-- Atencion al cliente y back office documental: extraer texto de tickets, albaranes o correspondencia escaneada multilingue (latin, CJK, arabe, hebreo) para alimentar sistemas de gestion documental.
-- Normalizacion de documentacion tecnica multilingue: el enrutador por linea permite procesar documentos que mezclan escrituras sin configuracion manual de idioma.
+- Digitalización de archivos escaneados: LiteParse con OCRia-nano-1.5 convierte lotes de PDFs e imágenes en Markdown estructurado sin GPU, adecuado para pipelines de ingesta documental a gran escala a más de 26 páginas por segundo en 16 vCPU.
+- Extracción de tablas financieras y administrativas: la cabeza de atención axial reconstruye formularios con cabeceras multinivel y celdas combinadas, útil para digitalizar balances, formularios de gastos o inventarios manteniendo la estructura de la cuadrícula.
+- Procesamiento de documentos multicolumna: LayoutNet asigna orden de lectura a bloques en guías, artículos académicos o periódicos, lo que permite generar Markdown coherente a partir de maquetaciones complejas.
+- Ingesta para RAG: la salida Markdown con bounding boxes se integra directamente en pipelines de recuperación aumentada, preservando la estructura de tablas y secciones para mejorar la calidad de los fragmentos indexados.
+- Despliegue en edge y navegador: la variante WebAssembly permite parsear documentos en el cliente o en dispositivos sin servidor, reduciendo costes de infraestructura y manteniendo los datos en local.
+- Digitalización multilingüe: el enrutador por escritura permite procesar documentos en árabe, hebreo, CJK y otras escrituras con el reconocedor adecuado, útil para organismos con fondos documentales heterogéneos.
+- Automatización de back office: integración vía CLI, Python o Node.js en flujos de contabilidad, seguros o administración pública para extraer datos de formularios escaneados sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / metrica | OCRia-nano-1 | Indra | Marker | LiteParse + Tesseract |
-|---|---|---|---|---|
-| ParseBench-2 (precision) | 59,2 | 55,1 | 52,5 | 48,7 |
-| Throughput (16 vCPU) | 27,8 pag/s | no disponible | no disponible | no disponible |
-| Latencia (1 nucleo) | 426 ms/pag | no disponible | no disponible | no disponible |
+| Benchmark | OCRia-nano-1.5 | Referencia |
+|---|---|---|
+| ParseBench-2 (global) | 63,1 | OCRia-nano-1.0: 5-8 puntos menos en texto; 6 puntos menos en tablas |
+| OmniParseBench | 78,3 | OCRia-nano-1.0: 5-8 puntos menos en texto |
+| olmOCR-Bench (páginas de matemáticas arXiv) | No disponible (cifra absoluta) | Casi 11 puntos más que OCRia-nano-1.0 |
+| Velocidad | >26 páginas/s en 16 vCPU, solo CPU | PaddleOCR-VL-1.8 y Granite-Docling-v2-500M requieren GPU |
 
-Los datos de ParseBench-2 y de velocidad provienen de la model card. No se han publicado en la informacion disponible resultados de benchmarks genericos como MMLU, HumanEval o GSM8K, ya que el modelo no es generativo.
+No se han publicado en la información disponible los resultados numéricos completos de olmOCR-Bench ni comparativas detalladas por categoría frente a PaddleOCR-VL-1.8 y Granite-Docling-v2-500M más allá de la figura del blog.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el pipeline esta disenado para CPU.
-- Almacenamiento: 60-75 MB para los modelos mas ONNX Runtime.
-- CPU: 27,8 paginas por segundo en 16 vCPU; 426 ms por pagina en un solo nucleo.
-- GPU: no necesaria; no se documenta soporte GPU en la informacion disponible.
-- Cabe en cualquier equipo consumer: portatiles, contenedores ligeros y entornos edge.
-- Opciones de despliegue: CLI (`lit parse`), Python (`liteparse`), Node.js (`@llamaindex/liteparse`), WebAssembly (`@llamaindex/liteparse-wasm`) y binario Rust (`cargo install liteparse`).
-- Variante `rec_latin.u8.onnx` para CPUs x86 sin instrucciones VNNI.
-- Se puede limitar la descarga de modelos por escritura (por ejemplo, solo latin sin layout ocupa 1,5 MB).
+- Inferencia en CPU: el diseño está optimizado para CPU; no requiere GPU. Más de 26 páginas por segundo en una máquina de 16 vCPU.
+- Memoria: el conjunto completo de modelos ocupa unos 60 MB, más ONNX Runtime; cabe holgadamente en cualquier equipo.
+- GPU: no necesaria; no se documentan requisitos de VRAM porque el runtime es ONNX en CPU.
+- GPU de consumo: irrelevante para este modelo; funciona en hardware sin GPU dedicada.
+- Despliegue: LiteParse en CLI (`pip install liteparse`, `npm i -g @llamaindex/liteparse`, `cargo install liteparse`), Python, Node.js, navegador y edge vía `@llamaindex/liteparse-wasm`, con ONNX Runtime como motor.
+- Latencia y throughput: más de 26 páginas por segundo en 16 vCPU; se puede reducir la descarga a unos 7 MB limitando a escritura latina y desactivando layout.
+- Almacenamiento: repositorio de 0,1 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | ParseBench-2 | Licencia | Ejecucion |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Hardware |
 |---|---|---|---|---|---|
-| OCRia-nano-1 | 8,1M | Pipeline OCR + layout en CPU | 59,2 | ocria-nano-1-license | CPU, WASM, edge |
-| Indra | no disponible | Parser de CPU | 55,1 | no disponible | CPU |
-| Marker | no disponible | Parser de documentos | 52,5 | no disponible | CPU/GPU |
-| LiteParse + Tesseract | no disponible | OCR clasico | 48,7 | open source | CPU |
+| OCRia-nano-1.5 | 32 M | No aplica (por página) | 63,1 ParseBench-2; 78,3 OmniParseBench | ocria-nano-license | CPU, WASM |
+| PaddleOCR-VL-1.8 | No disponible | No disponible | Comparado en figura del blog; requiere GPU | No disponible | GPU |
+| Granite-Docling-v2-500M | 500 M | No disponible | Comparado en figura del blog; requiere GPU | No disponible | GPU |
+| OCRia-nano-1.0 | 32 M (versión previa) | No aplica | 5-8 puntos menos en texto; 6 menos en tablas; ~11 menos en matemáticas arXiv | ocria-nano-license | CPU |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere LiteParse para renderizar paginas, orquestar el pipeline y escribir la salida; no incluye script de inferencia propio.
-- Al ser un pipeline OCR, hereda los errores tipicos de reconocimiento en documentos de baja calidad, rotados o con ruido; la confianza por linea permite filtrar, pero no corrige automaticamente.
-- Riesgo de alucinacion bajo en el sentido generativo, pero puede producir errores de segmentacion o de asignacion de bloques de maquetacion en paginas con estructuras atipicas.
-- La cobertura de escrituras depende del modelo de escrituras del mundo (unas 17 adicionales); no se detalla la lista completa ni la calidad por escritura.
-- Licencia `ocria-nano-1-license` (license: other): es necesario revisar el archivo LICENSE del repositorio antes de uso comercial; no se confirma en la informacion disponible que permita uso comercial sin restricciones.
-- El rendimiento reportado (27,8 pag/s) se mide en 16 vCPU; en hardware mas limitado la latencia por pagina aumenta (426 ms en un nucleo).
-- No soporta razonamiento, tool calling ni conversacion: no debe evaluarse como un LLM.
+- No es un modelo autónomo: los archivos deben usarse a través de LiteParse, que orquesta renderizado, detección, enrutamiento, reconocimiento y layout.
+- La licencia `ocria-nano-license` es una licencia propia (categoría "other"); es necesario revisar el archivo LICENSE del repositorio antes de cualquier uso comercial.
+- El rendimiento publicado se basa en benchmarks propios (ParseBench-2, OmniParseBench) y en una figura comparativa del blog; no se dispone de resultados independientes detallados.
+- El modelo procesa páginas individualmente; no mantiene contexto entre páginas ni razona sobre el documento completo.
+- La cobertura de escrituras, aunque amplia (latino, CJK, RTL y unas 17 adicionales), no está cuantificada por idioma en la información disponible.
+- Riesgo de errores en escaneos muy degradados, manuscritos complejos o tablas con estructuras irregulares no representadas en el entrenamiento; no se documentan tasas de error por categoría.
+- No se dispone de información sobre sesgos, composición del dataset de entrenamiento ni evaluaciones de robustez frente a documentos adversarios.
+- Requiere LiteParse 2.23 o posterior; tras actualizar desde OCRia-nano-1.0 es necesario volver a ejecutar `lit models pull ocria-nano`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/llamaindex/OCRia-nano-1
-- Informe tecnico: https://arxiv.org/abs/2611.38018
-- Blog de presentacion: https://www.llamaindex.ai/blog/introducing-ocria-nano-1
-- Documentacion de LiteParse para OCRia-nano: https://developers.llamaindex.ai/liteparse/guides/ocria-nano/
+- Blog post: https://www.llamaindex.ai/blog/introducing-ocria-nano-1-5
+- Informe técnico (arXiv): https://arxiv.org/abs/2611.38018
+- Documentación de LiteParse: https://developers.llamaindex.ai/liteparse/guides/ocria-nano/
 - Repositorio LiteParse: https://github.com/run-llama/liteparse
-- Modelo OCRia-1: https://huggingface.co/llamaindex/OCRia-1
-- Repositorio ParseBench: https://github.com/run-llama/ParseBench
-- Licencia: https://huggingface.co/llamaindex/OCRia-nano-1/blob/main/LICENSE
+- OCRia-1 (modelo mayor): https://huggingface.co/llamaindex/OCRia-1
+- ParseBench: https://github.com/run-llama/ParseBench
+- Sitio de LlamaIndex: https://www.llamaindex.ai

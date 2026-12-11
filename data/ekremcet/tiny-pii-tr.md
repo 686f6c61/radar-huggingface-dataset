@@ -2,98 +2,107 @@
 
 ## Resumen
 
-Tiny PII TR es un modelo compacto de reconocimiento de entidades nombradas (NER) especializado en la deteccion y redaccion de informacion personal identificable (PII) en turco, alineado con la normativa turca KVKK (proteccion de datos). Lo desarrolla ekremcet y se distribuye bajo licencia MIT. El modelo resuelve el problema de procesar texto sensible sin enviarlo a servidores externos: su tamano reducido permite ejecutarlo integramente en el navegador mediante Transformers.js y WebAssembly.
+`tiny-pii-tr` es un modelo de reconocimiento de entidades nombradas (NER) especializado en la deteccion y redaccion de datos personales (PII) en turco, disenado para cumplir con la normativa turca KVKK (equivalente al RGPD). Lo desarrolla el usuario ekremcet y se distribuye bajo licencia MIT. Se trata de un modelo Electra small destilado a partir de un teacher BERT turco de 110M de parametros, con solo 13,68 millones de parametros totales y un vocabulario WordPiece turco cased compartido de 32k tokens.
 
-Arquitectura Electra small (discriminador) con 13.678.617 parametros, destilada a partir de un profesor BERT turco de 110M. Comparte el vocabulario WordPiece turco cased de 32k tokens con el modelo base `dbmdz/electra-small-turkish-cased-discriminator`. La ventana de contexto no se especifica en la informacion disponible, aunque al derivar de Electra small la longitud maxima tipica seria de 512 tokens.
+Su propuesta de valor principal es la eficiencia extrema: el checkpoint cuantizado a INT8 en ONNX ocupa 13,54 MB y permite inferencia 100% en el navegador mediante `@huggingface/transformers` (WASM) con una latencia de aproximadamente 2,87 ms por parrafo en CPU. Esto posibilita redactar texto sensible en el propio dispositivo del usuario sin enviar datos a un servidor, algo critico en el tratamiento de PII bajo KVKK.
 
-Su relevancia actual radica en la combinacion de latencia (2,87 ms por parrafo en CPU), tamano (13,54 MB en ONNX INT8) y cobertura de 12 clases de entidades KVKK, lo que lo hace apto para despliegues en el borde y en navegador donde la privacidad es un requisito duro.
+El modelo cubre 12 clases de entidad (25 etiquetas BIO): PERSON, TCKN, VKN, PHONE, EMAIL, IBAN, CREDIT_CARD, ADDRESS, DATE_OF_BIRTH, PLATE, ACCOUNT_NO y SECRET. Esta pensado para despliegues en el borde (edge), navegador y entornos con requisitos estrictos de privacidad, no como un modelo generativo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Electra small (discriminador), token classification |
+| Arquitectura | Electra small (transformer encoder discriminador) |
 | Parametros totales | 13.678.617 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (modelo base Electra small, tipicamente 512 tokens) |
-| Tipos de cuantizacion | INT8/UINT8 ONNX (13,54 MB), FP32 ONNX (52,38 MB), FP32 safetensors (52,2 MB) |
-| Idiomas soportados | Turco (tr) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 ONNX (13,54 MB), FP32 ONNX (52,38 MB), safetensors PyTorch |
+| Idiomas soportados | turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, ONNX (FP32 e INT8) |
+| Formato de pesos | safetensors, ONNX (FP32 e INT8 cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Electra small configurado como clasificador de tokens (25 etiquetas BIO sobre 12 clases de entidad). Se obtuvo mediante destilacion de conocimiento desde un profesor `dbmdz/bert-base-turkish-cased` de 110M de parametros hacia el discriminador Electra small, usando divergencia KL a nivel de token mas entropia cruzada, con temperatura T=2.0 y alpha=0.6. Profesor y alumno comparten el mismo vocabulario WordPiece turco cased de 32k tokens, lo que facilita la alineacion de logits durante la destilacion.
+El modelo es un Electra small (discriminador) con cabecera de clasificacion de tokens, inicializado desde `dbmdz/electra-small-turkish-cased-discriminator`. Se entreno mediante destilacion desde un teacher BERT turco de 110M parametros (`dbmdz/bert-base-turkish-cased`) sobre el mismo vocabulario WordPiece turco cased de 32k tokens, lo que garantiza compatibilidad de tokenizacion entre teacher y student.
 
-El conjunto de entrenamiento consta de 306.000 documentos turcos abiertos y sinteticos: el corpus `BTX24/turkish-privacy-pii-ner` (CC-BY-4.0) con registros individuales y multi-frase empalmados, documentos KVKK sinteticos con multiples entidades (TCKN validos por Mod-11, IBAN validos por Mod-97, tarjetas validas por Luhn, pasaportes y numeros de cuenta turcos), sufijos aglutinantes, digitos agrupados de habla, variantes en mayusculas, minusculas y sin diacriticos. El objetivo declarado es la robustez ante trampas de nombres comunes turcos (Deniz, Guenes, Kaya, Demir, Aslan, Cicek) y numeros operativos no sensibles.
+La innovacion tecnica destacable no reside en la arquitectura sino en el pipeline de despliegue: exportacion a ONNX con cuantizacion INT8 que mantiene paridad practicamente exacta con FP32 (F1 de 99,95% en ambos casos sobre el test de BTX24), y compatibilidad con `@huggingface/transformers` para ejecucion WASM en navegador. El entrenamiento se enfoco en robustez ante fronteras morfologicas del turco (sufijos aglutinantes como `Ahmet Yılmaz'ın` o `Kadıköy/İstanbul'da`), texto conversacional/ASR, digitos agrupados, mayusculas, texto sin diacriticos y trampas de nombres comunes turcos (Deniz, Güneş, Kaya, Demir, Aslan, Çiçek). No se especifica el numero de tokens de entrenamiento ni si hubo RLHF/DPO (no aplica a un modelo discriminativo).
 
 ## Capacidades
 
-- Deteccion de 12 clases de entidad PII/KVKK: PERSON, TCKN, VKN, PHONE, EMAIL, IBAN, CREDIT_CARD, ADDRESS, DATE_OF_BIRTH, PLATE, ACCOUNT_NO y SECRET.
-- Clasificacion de tokens con etiquetado BIO (25 etiquetas) y agregacion de entidades para redaccion.
-- Robustez ante morfologia turca: sufijos aglutinantes en nombres y lugares (por ejemplo, formas con apostrofo y sufijos de caso).
-- Manejo de variantes de escritura: mayusculas, minusculas, texto sin diacriticos, estilo ASR y digitos agrupados de habla.
-- Reconocimiento de identificadores turcos especificos: TCKN de 11 digitos, VKN de 10 digitos, IBAN con prefijo TR, matriculas turcas y pasaportes.
-- Capacidad de ejecucion en navegador via Transformers.js (WASM) y en Python via transformers.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido segun la informacion disponible.
+- Deteccion de entidades PII en turco con 12 clases y 25 etiquetas BIO.
+- Redaccion (redaction) de texto sustituyendo entidades por marcadores como `[PERSON]`, `[TCKN]`, `[PHONE]`.
+- Reconocimiento de identificadores turcos especificos: TCKN (11 digitos), VKN (10 digitos), IBAN con prefijo TR, matricula de vehiculo, tarjeta de credito (Visa/Mastercard/Troy).
+- Manejo de fronteras morfologicas turcas: raiz del nombre antes de sufijos aglutinantes.
+- Robustez ante texto conversacional y ASR: nombres de una sola palabra, honorificos (`Ahmet Bey`), digitos agrupados en palabras.
+- Direcciones rurales y parciales (`Bağlar Mahallesi`, `köyü`, `mezrası`).
+- Tolerancia a texto en mayusculas, minusculas, sin diacriticos y con formatos variados de fecha (`DD.MM.YYYY`, `YYYY-MM-DD`, `15 Mayıs 1991`).
+- Discriminacion de falsos positivos en numeros operativos y fechas no personales (0 falsos positivos en 1.002 casos trampa del benchmark de estres).
+- No soporta tool calling, function calling, agentes ni generacion de texto: es un modelo exclusivamente de clasificacion de tokens.
+- Capacidad multilingue: solo turco.
 
 ## Casos de uso
 
-- Redaccion de PII en el navegador: el modelo procesa el texto localmente con Transformers.js y WASM, de modo que los datos personales del usuario nunca salen del dispositivo; adecuado para formularios, chats y editores web que deben cumplir KVKK.
-- Enmascaramiento en pipelines de atencion al cliente: deteccion de TCKN, IBAN, telefono y direccion en transcripciones o tickets antes de almacenarlos o enviarlos a sistemas analiticos.
-- Preprocesado de datos para entrenamiento de modelos: anonimizacion de corpus turcos antes de compartirlos o publicarlos, aprovechando la cobertura de 12 clases y la baja tasa de falsos positivos en texto limpio.
-- Cumplimiento normativo en backends ligeros: ejecucion en CPU con ONNX INT8 (13,54 MB) para redactar registros antes de escribirlos en logs o bases de datos, sin necesidad de GPU.
-- Procesamiento de documentos escaneados o digitalizados: extraccion y redaccion de identificadores en OCR de facturas, contratos y polizas turcas (VKN, IBAN, numero de poliza, direccion).
-- Moderacion y saneamiento de texto generado por ASR: el modelo tolera texto en minusculas, sin diacriticos y con digitos agrupados de habla, util para transcribir llamadas y redactar antes de su almacenamiento.
-- Extension de navegador o aplicacion de escritorio para privacidad: integracion como paso previo al envio de texto a APIs de terceros, con latencia de milisegundos por parrafo.
+- Redaccion de PII en el navegador: integrado via `@huggingface/transformers` con `dtype: "q8"` y `device: "wasm"`, permite que el texto del usuario nunca abandone el dispositivo, cumpliendo KVKK en formularios, chats o editores web.
+- Cumplimiento KVKK en atencion al cliente: preprocesar transcripciones de chats y correos para enmascarar TCKN, IBAN, telefono y direccion antes de almacenar o enviar a sistemas analiticos.
+- Anonimizacion de logs y bases de datos: pipeline por lotes en Python con `aggregation_strategy="simple"` para redactar registros antes de compartirlos con terceros o equipos de analitica.
+- Preprocesado de datos para entrenamiento de LLM: eliminar PII de corpus turcos antes de usarlos en fine-tuning, reduciendo riesgo legal y de memorizacion.
+- Enmascaramiento en herramientas de soporte y ticketing: redactar automaticamente el contenido de tickets entrantes en turco antes de que lleguen a agentes o a sistemas de clasificacion.
+- Procesamiento en el borde (edge): despliegue en dispositivos con recursos limitados (navegador, movil, IoT) sin GPU, gracias a los 13,54 MB del modelo INT8 y latencia de milisegundos.
+- Cumplimiento en entornos sanitarios o financieros turcos: anonimizar historiales y extractos antes de auditorias o cesion de datos.
+- Moderacion y publicacion de contenido: detectar y redactar datos personales en comentarios o foros de usuarios antes de publicarlos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (INT8 ONNX, 13,54 MB) sobre tres benchmarks retenidos de PII en turco:
+Resultados publicados por el autor sobre tres benchmarks retenidos de PII en turco (INT8 ONNX, 13,54 MB):
 
-| Benchmark | Documentos | Precision | Recall | F1 de entidad | FPR en texto limpio |
+| Benchmark | Documentos | Precision | Recall | Entity F1 | FPR en negativos |
 |---|---:|---:|---:|---:|---:|
-| BTX24/turkish-privacy-pii-ner test (10 clases) | 10.393 | 99,95% | 99,94% | 99,95% | no disponible |
-| Multi-Entity KVKK Stress (12 clases) | 2.600 | 99,89% | 99,89% | 99,89% | 0,00% (0/1.002) |
-| cagrigungor/turkish-pii-masking-benchmark (formato no visto) | 1.000 | no disponible | 98,20% (redaccion) / 93,17% (tipado) | no disponible | 3,00% (6/200 trampas) |
+| BTX24/turkish-privacy-pii-ner test (10 clases) | 10.393 | 99,95% | 99,94% | 99,95% | — |
+| Multi-Entity KVKK Stress (12 clases, 1k trampas) | 2.600 | 99,89% | 99,89% | 99,89% | 0,00% (0/1.002) |
+| cagrigungor/turkish-pii-masking-benchmark (formato no visto) | 1.000 | — | 98,20% (redaccion) / 93,17% (tipada) | — | 3,00% (6/200) |
 
-Recall tipado zero-shot en el benchmark externo por clase: ADDRESS 100,0%, DATE_OF_BIRTH 100,0%, EMAIL 100,0%, PHONE 100,0%, PLATE 100,0%, CREDIT_CARD 97,30%, PERSON 96,77%, ACCOUNT_NO 95,80%, IBAN 92,59%, TCKN 81,13%, SECRET 69,23%. Tasa de acierto en 200 casos negativos adversariales: 97,00%. Paridad FP32 frente a INT8: F1 de 99,95% frente a 99,95% en BTX24, 99,88% frente a 99,89% en Stress, y recall de redaccion de 98,74% frente a 98,20% en el benchmark externo.
+Recall tipado zero-shot en el benchmark externo por clase: ADDRESS 100,0%, DATE_OF_BIRTH 100,0%, EMAIL 100,0%, PHONE 100,0%, PLATE 100,0%, CREDIT_CARD 97,30%, PERSON 96,77%, ACCOUNT_NO 95,80%, IBAN 92,59%, TCKN 81,13%, SECRET 69,23%. Tasa de paso limpio del 97,00% sobre 200 casos trampa adversariales.
+
+Paridad FP32 vs INT8: BTX24 F1 99,95% en ambos; Stress F1 99,88% FP32 vs 99,89% INT8; recall de redaccion externa 98,74% FP32 (94,60% tipada) vs 98,20% INT8 (93,17% tipada).
+
+No se han publicado comparaciones directas con otros modelos de PII en turco en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo INT8 ONNX ocupa 13,54 MB y procesa un parrafo en aproximadamente 2,87 ms en CPU.
-- VRAM estimada: no requiere GPU; en GPU el consumo seria minimo (por debajo de 1 GB incluso en FP32).
-- GPU recomendadas: cualquiera con soporte CUDA u ONNX Runtime; no es necesario hardware dedicado.
-- Cabe en cualquier GPU de consumo e incluso en navegador via WASM, sin aceleracion grafica.
-- Opciones de despliegue: Transformers.js (`@huggingface/transformers`) con `dtype: "q8"` y `device: "wasm"`, transformers en Python con pipeline de token-classification, ONNX Runtime, y potencialmente llama.cpp no aplica (no es modelo generativo).
-- Latencia y throughput: alrededor de 2,87 ms por parrafo en CPU con WASM; throughput no publicado de forma explicita.
+- VRAM estimada: inferior a 1 GB en cualquier formato; el checkpoint INT8 ONNX ocupa 13,54 MB y el FP32 52,38 MB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU (RTX 4090, A100, H100) aceleraria el throughput pero es innecesaria para el caso de uso previsto.
+- Cabe en cualquier GPU consumer y en navegador via WASM.
+- Opciones de despliegue: `@huggingface/transformers` (WASM, navegador), `transformers` (Python), ONNX Runtime, potencialmente llama.cpp/Ollama no aplican (no es un modelo generativo), TGI/vLLM no son el objetivo principal aunque podrian servir el checkpoint de transformers.
+- Latencia: aproximadamente 2,87 ms por parrafo en CPU con WASM/INT8. Throughput no disponible mas alla de esa cifra.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---:|---|---|---|---|
-| ekremcet/tiny-pii-tr | 13,68M | no disponible (base 512) | MIT | NER PII turco KVKK | Hugging Face, ONNX, Transformers.js |
-| dbmdz/bert-base-turkish-cased | 110M | 512 | MIT | BERT turco general (profesor) | Hugging Face |
-| dbmdz/electra-small-turkish-cased-discriminator | 13,68M | 512 | MIT | Electra small turco (base) | Hugging Face |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| ekremcet/tiny-pii-tr | 13,68M | no disponible | turco | MIT | NER PII turco, edge/browser |
+| dbmdz/bert-base-turkish-cased (teacher) | 110M | 512 (BERT estandar) | turco | no disponible en la informacion | BERT base turco, proposito general |
+| dbmdz/electra-small-turkish-cased-discriminator (base) | ~13,5M | 512 (Electra estandar) | turco | no disponible en la informacion | Electra small turco, proposito general |
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos de PII turcos en la informacion proporcionada; el autor solo reporta resultados propios. El modelo base Electra small no realiza NER de PII por si mismo, por lo que la comparativa directa se limita al tamano y la licencia.
+No se dispone de datos de benchmarks comparativos con otros modelos especificos de PII en turco en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo monoidioma: solo turco; no cubre otros idiomas ni texto mixto turco-ingles de forma fiable.
-- Recall bajo en SECRET (69,23%) y TCKN (81,13%) en el benchmark externo, lo que puede dejar pasar identificadores sensibles en formatos no vistos.
-- Tasa de falsos positivos del 3,00% en casos negativos adversariales del benchmark externo; conviene validar en el dominio de despliegue.
-- Riesgo de alucinacion de entidades: al ser un clasificador de tokens, puede etiquetar numeros operativos o nombres comunes como PII en contextos ambiguos.
-- El contexto maximo no se documenta; con base Electra small se asume 512 tokens, insuficiente para documentos largos sin troceado.
-- Licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad de cumplimiento KVKK recae en el integrador.
-- Los benchmarks son en gran parte sinteticos o derivados del propio corpus de entrenamiento; la generalizacion a documentos reales no esta validada de forma independiente.
-- No es un modelo generativo: no redacta por si mismo, solo etiqueta; la sustitucion o enmascaramiento debe implementarla la aplicacion.
+- Solo soporta turco; no es multilingue.
+- Es un modelo discriminativo de clasificacion de tokens: no genera texto, no soporta tool calling ni agentes.
+- Recall mas bajo en clases concretas del benchmark externo: TCKN 81,13% y SECRET 69,23%, lo que implica riesgo de fugas en esos tipos de entidad en formatos no vistos.
+- Tasa de falsos positivos del 3,00% (6/200) sobre casos trampa adversariales en el benchmark externo; en produccion conviene validar con datos propios.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de clasificacion erronea en textos ambiguos o fuera de dominio.
+- Sesgos conocidos no documentados en la informacion disponible.
+- La licencia MIT permite uso comercial, pero el cumplimiento KVKK final es responsabilidad del integrador; el modelo es una ayuda, no una garantia legal.
+- No se especifica la longitud de contexto soportada; asumir el limite estandar de Electra (512 tokens) salvo verificacion.
+- El modelo base y el teacher tienen licencias no detalladas en la informacion; verificar antes de uso comercial si se redistribuyen derivados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ekremcet/tiny-pii-tr
-- Modelo base: https://huggingface.co/dbmdz/electra-small-turkish-cased-discriminator
-- Profesor de destilacion: https://huggingface.co/dbmdz/bert-base-turkish-cased
-- Corpus de entrenamiento: https://huggingface.co/datasets/BTX24/turkish-privacy-pii-ner
-- Benchmark externo: https://huggingface.co/datasets/cagrigungor/turkish-pii-masking-benchmark
+- Demo en navegador: https://ekrcet.com/redact/
 - Documentacion de Transformers.js: https://huggingface.co/docs/transformers.js
+- Modelo base: https://huggingface.co/dbmdz/electra-small-turkish-cased-discriminator
+- Teacher: https://huggingface.co/dbmdz/bert-base-turkish-cased
+- Benchmark BTX24: https://huggingface.co/datasets/BTX24/turkish-privacy-pii-ner
+- Benchmark externo: https://huggingface.co/datasets/cagrigungor/turkish-pii-masking-benchmark

@@ -2,56 +2,57 @@
 
 ## Resumen
 
-Inkling-2-Mini-LA-REAP-64E-GGUF es una cuantización GGUF de un modelo multimodal (image-text-to-text) derivado de `thinkingmachines/Inkling-2-Mini` mediante una técnica de poda de expertos denominada LA-REAP (Loop-Aware REAP), que reduce un MoE de 128 expertos a 64 expertos. El resultado es un modelo de aproximadamente 13.836 millones de parámetros totales que conserva la torre de visión y se distribuye en formato GGUF para su uso con llama.cpp, incluyendo un proyector visual F16 (`mmproj-F16.gguf`) y un drafter de decodificación especulativa DSpark.
+Inkling-2-Mini-LA-REAP-64E-GGUF es una distribución cuantizada en formato GGUF del modelo multimodal Inkling-2-Mini, publicado por el desarrollador independiente Muhammad Saim (saimcodes) bajo licencia Apache 2.0. El trabajo aplica una técnica propia de compresión denominada LA-REAP (Loop-Aware REAP), que combina poda de expertos estratificada por pasada y destilación de escalas de bloque GGUF anclada en L2, con el objetivo de reducir un MoE de 128 expertos a 64 expertos preservando la mayor parte de la capacidad del modelo original. El resultado es un modelo de aproximadamente 13.800 millones de parámetros totales que puede ejecutarse íntegramente en una GPU de consumo de 12 GB (RTX 3060), manteniendo la torre de visión y habilitando decodificación especulativa DSpark.
 
-El objetivo declarado por el autor (Muhammad Saim) es ejecutar el modelo íntegramente dentro de 12 GB de VRAM (RTX 3060) con menos de 3 GB de RAM de sistema, manteniendo la capacidad de visión y habilitando decodificación especulativa. Para ello publica varias cuantizaciones: IQ4_XS (7,74 GB), LA-Q4_Mix (8,86 GB, mezcla de precisión 4/5 bits), Q4_K_M (9,31 GB) y Q8_0 (14,81 GB).
+La relevancia de esta ficha radica en que documenta un caso poco habitual: una compresión académica con preprint en Zenodo, código reproducible en GitHub y telemetría verificada de VRAM, RAM y throughput en hardware de gama media. Frente a las cuantizaciones convencionales, el autor publica ablaciones comparativas de fidelidad distribucional (KLD, acuerdo top-1, perplejidad en WikiText-2) entre variantes de poda, lo que permite evaluar el coste real de la compresión.
 
-La relevancia actual radica en que permite desplegar un modelo MoE multimodal con contexto útil de hasta 64K tokens en hardware de consumo, algo poco habitual en esta categoría de tamaño. No obstante, los benchmarks publicados muestran una degradación notable frente al modelo sin podar de 128 expertos, especialmente en tareas de conocimiento (MMLU-Pro) y código (HumanEval), por lo que su idoneidad depende del caso de uso.
+El modelo se distribuye en varias cuantizaciones (IQ4_XS, LA-Q4_Mix, Q4_K_M, Q8_0) junto con archivos auxiliares: proyector de visión en F16, drafter especulativo DSpark en Q8_0 y una matriz de importancia de 392 entradas. La información sobre idiomas soportados y longitud de contexto nativa del modelo base no está disponible en la documentación proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) transformer multimodal, podada de 128 a 64 expertos mediante LA-REAP |
-| Parametros totales | 13.836.254.208 (~13,84 B, dato de safetensors) |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text), poda LA-REAP de 128 a 64 expertos |
+| Parametros totales | 13.836.254.208 (~13,8 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 64K tokens verificados en telemetría (configuración de servidor a 16K en quickstart) |
-| Tipos de cuantizacion | IQ4_XS, LA-Q4_Mix (mezcla 4/5 bits), Q4_K_M, Q8_0; proyector visual F16; drafter DSpark Q8_0 |
+| Longitud de contexto | no disponible (el quickstart usa `-c 16384`) |
+| Tipos de cuantizacion | IQ4_XS (7,74 GB), LA-Q4_Mix (8,86 GB), Q4_K_M (9,31 GB), Q8_0 (14,81 GB); proyector de visión F16; drafter DSpark Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); pesos nativos safetensors en el repo base `saimcodes/Inkling-2-Mini-LA-REAP-64E` |
+| Formato de pesos | GGUF (llama.cpp); safetensors nativos en el repo base `saimcodes/Inkling-2-Mini-LA-REAP-64E` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura MoE (128 expertos según las ablaciones publicadas), podado a 64 expertos mediante LA-REAP (Loop-Aware REAP). La técnica combina información de "loops" y una estrategia de selección de expertos basada en masa (mass) frente a media (mean) o frecuencia (freq_only), según se desprende de la tabla de ablaciones. La variante seleccionada (`la_reap_hybrid_64e`) alcanza un KLD medio de 0,5260 y una concordancia top-1 del 73,41% frente al modelo original, con perplejidad WikiText-2 de 12,93. La variante `LA-REAP-64E-tier1_1epoch_step40_disk` logra KLD 0,5193 y concordancia 73,46%, con PPL 12,88.
+El modelo base es un mixture-of-experts multimodal con torre de visión, del que esta distribución conserva 64 de los 128 expertos originales mediante LA-REAP. La técnica combina tres componentes según el preprint del autor: poda de expertos estratificada por pasada (pass-stratified expert pruning), selección de expertos basada en masa y en media (variantes `mass`, `mean`, `hybrid`, `max_only`) y destilación diferenciable de escalas de bloque GGUF anclada en L2. El repositorio incluye una matriz de importancia de 392 entradas generada con imatrix, empleada para guiar la cuantización mixta de precisión (4/5 bits) de la variante LA-Q4_Mix.
 
-El modelo conserva la torre de visión (pipeline image-text-to-text) mediante el proyector `mmproj-F16.gguf` (0,639 GB). Incluye un drafter de decodificación especulativa DSpark (`dspark-Inkling-2-Mini-Q8_0.gguf`, Q8_0, 0,504 GB) compatible con llama.cpp mediante `--spec-type draft-dspark`. También se publica una importance matrix (`imatrix.gguf`, 392 entradas) para guiar la cuantización. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
+Los datos de entrenamiento del modelo base (número de tokens, composición del corpus, uso de RLHF/DPO) no están disponibles en la información proporcionada. La innovación documentada se centra en la compresión: las ablaciones publicadas comparan variantes de poda sobre fidelidad distribucional, con la mejor variante (`LA-REAP-64E-tier1_1epoch_step40_disk`) alcanzando KLD medio de 0,5193, acuerdo top-1 del 73,46% y perplejidad de 12,88 en WikiText-2. El paquete incluye además un drafter especulativo DSpark (Q8_0, 0,504 GB) que habilita decodificación especulativa en llama.cpp mediante `--spec-type draft-dspark`.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento de múltiples pasos (etiqueta `conversational`).
-- Procesamiento de imagen y texto (image-text-to-text), con grounding visual mediante Set-of-Marks validado al 100% (5/5) en pruebas con Playwright.
-- Razonamiento matemático (GSM8K 88,3% en configuración `reasoning_effort=low`).
-- Generación de código Python (HumanEval 44,0% con tests unitarios ejecutados).
-- Decodificación especulativa mediante DSpark, con tasas de aceptación del 45-55% según configuración.
-- Soporte de chat con plantilla Jinja (`--jinja`), compatible con endpoints estilo OpenAI (`endpoints_compatible`).
-- Capacidad multimodal con proyector visual F16 separado.
-- No se documenta explícitamente soporte de tool calling ni function calling en la información disponible.
-- Idiomas soportados: no disponible.
+- Generación de texto conversacional multi-turno.
+- Razonamiento y matemáticas: GSM8K del 88,3% en la variante LA-Q4_Mix con `reasoning_effort=low`.
+- Generación de código: HumanEval del 44,0% con pruebas unitarias de Python ejecutadas.
+- Comprensión de imágenes (image-text-to-text) mediante el proyector `mmproj-F16.gguf`.
+- Grounding de interfaz de usuario: 5/5 en Set-of-Marks con Playwright sobre RTX 3060.
+- Decodificación especulativa DSpark integrada en llama.cpp (hasta 50,94 tok/s en IQ4_XS, 58,0 tok/s en edición de código, 55,3% de tasa de aceptación).
+- Compatibilidad con endpoints (`endpoints_compatible` según tags).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Modo thinking / etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Automatización de UI con agentes visuales: el modelo obtiene 5/5 (100%) en grounding Set-of-Marks con Playwright sobre RTX 3060, por lo que puede localizar elementos de interfaz en capturas de pantalla para pipelines de test E2E o RPA. Se recomienda SoM frente a coordenadas crudas (0/5 en regresión de píxeles).
-- Asistente conversacional local en estación de trabajo: con IQ4_XS (7,74 GB) cabe en 12 GB de VRAM y mantiene 48,7 tok/s de decodificación, adecuado para chat multi-turno con contexto de 16K tokens en una RTX 3060.
-- Procesamiento de documentos con imagen y texto: la torre de visión intacta y el contexto de hasta 64K permiten resumir o extraer información de capturas, formularios o figuras junto con texto largo, con un pico de 11,5 GB de VRAM a 64K.
-- Generación de código asistida en local: HumanEval 44,0% lo sitúa como asistente de autocompletado o generación de funciones Python en entornos sin GPU de datacenter; el autor publica además una variante Coder especializada.
-- Razonamiento matemático de nivel escolar: GSM8K 88,3% permite resolver problemas aritméticos y de word problems en aplicaciones educativas o de validación de cálculos.
-- Despliegue en portátiles o equipos con 16 GB de RAM: el pico de RAM de sistema es de 1,29 GB con IQ4_XS y DSpark, lo que permite ejecutarlo junto a otras aplicaciones.
-- Servicio HTTP compatible con OpenAI: `llama-server` expone endpoints compatibles, útil para prototipado de aplicaciones que consuman una API local sin depender de la nube.
+- Asistente conversacional local en GPU de consumo: con la cuantización IQ4_XS (7,74 GB) el modelo cabe en una RTX 3060 de 12 GB con visión y DSpark activos, usando 1,29 GiB de RAM de sistema, lo que permite desplegar un chatbot multimodal en un equipo de escritorio sin servidor dedicado.
+- Automatización de interfaz de usuario: el modelo alcanza 5/5 en grounding Set-of-Marks con Playwright a 3,01 s/paso, adecuado para agentes que localizan elementos de UI a partir de capturas de pantalla; se recomienda SoM frente a coordenadas crudas (0/5 en crudo).
+- Edición de código asistida en local: con 58,0 tok/s en tareas de edición de código y HumanEval del 44,0%, sirve para autocompletado y refactorización en entornos con requisitos de privacidad donde no se puede enviar código a la nube.
+- Razonamiento matemático de nivel escolar: GSM8K del 88,3% en modo de razonamiento bajo lo hace utilizable para tutores automáticos o verificación de problemas aritméticos en pipelines educativos.
+- Procesamiento de documentos con imagen: la torre de visión F16 permite extraer información de capturas, formularios o diagramas en flujos de digitalización por lotes ejecutados en hardware modesto.
+- Prototipado e investigación en compresión de MoE: el paquete incluye imatrix, drafter, ablaciones y toolkit de reproducción (`inkling-prune`), lo que permite reproducir experimentos de poda y cuantización sobre el mismo checkpoint.
+- Despliegue en endpoints compatibles: la etiqueta `endpoints_compatible` facilita servir el modelo a través de infraestructuras que aceptan la API de llama.cpp, con contexto configurable hasta 16.384 tokens en el ejemplo del autor.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (tamaños de muestra entre paréntesis; comparación con el modelo sin podar de 128 expertos donde se indica):
+Resultados publicados por el autor (tamaños de muestra entre paréntesis):
 
 | Benchmark | Resultado | Referencia (128E sin podar) |
 |---|---|---|
@@ -63,9 +64,9 @@ Resultados publicados por el autor (tamaños de muestra entre paréntesis; compa
 | Playwright UI Grounding (Set-of-Marks) | 5/5 (100%) | no disponible |
 | Playwright UI Grounding (coordenadas crudas) | 0/5 (0%) | no disponible |
 
-Ablaciones de fidelidad distribucional (KLD, top-1, PPL WikiText-2):
+Fidelidad distribucional de las variantes de poda (ablaciones del autor):
 
-| Variante | KLD medio | Top-1 | PPL |
+| Variante | KLD medio ↓ | Acuerdo top-1 ↑ | PPL WikiText-2 ↓ |
 |---|---|---|---|
 | freq_only_64e | 1,0628 | 70,27% | 13,15 |
 | pooled_reap_mean_64e | 0,7337 | 66,62% | 14,82 |
@@ -74,59 +75,54 @@ Ablaciones de fidelidad distribucional (KLD, top-1, PPL WikiText-2):
 | la_reap_mass_64e | 0,5484 | 72,79% | 12,93 |
 | la_reap_hybrid_64e | 0,5260 | 73,41% | 12,93 |
 | la_reap_max_only_64e | 0,5768 | 72,36% | 13,07 |
+| la_reap_hybrid_64e_tier0_disk | 0,5255 | 73,36% | 12,94 |
 | LA-REAP-64E-tier1_1epoch_step40_disk | 0,5193 | 73,46% | 12,88 |
 
-Telemetría en RTX 3060 12 GB + 16 GB RAM (extracto):
+Telemetría en RTX 3060 12 GB + 16 GB RAM (según el autor):
 
-| Configuración | VRAM pico (MiB) | RAM pico (MiB) | Decode (tok/s) | DSpark (tok/s) |
+| Configuración | VRAM pico | RAM pico | Decode | DSpark |
 |---|---|---|---|---|
-| LA-Q4_Mix 4K | 9819 | 1164 | 46,4 | — |
-| LA-Q4_Mix 16K | 10175 | 1587 | 42,2 | 46,6 |
-| LA-Q4_Mix 32K | 10487 | 1944 | 39,1 | — |
-| LA-Q4_Mix 64K | 11551 | 2653 | 33,3 | — |
-| IQ4_XS + mmproj + draft_max_2 (16K) | 11780 | 1318 | — | 50,9 (55,3% aceptación) |
-| IQ4_XS + mmproj + no_draft (16K) | 10201 | 1092 | 48,7 | — |
+| IQ4_XS + mmproj-F16 + DSpark | ~11.780 MiB (asignación servidor ≤11.234 MiB) | 1,29 GiB | no disponible | 50,94 tok/s (58,0 en edición de código) |
+| LA-Q4_Mix + mmproj-F16 + DSpark | no disponible | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada según cuantización: IQ4_XS 7,74 GB (pesos) con pico medido de 10,2-11,8 GB en RTX 3060; LA-Q4_Mix 8,86 GB con pico de 9,8-11,6 GB; Q4_K_M 9,31 GB (recomendado 12-16 GB); Q8_0 14,81 GB (recomendado 24 GB).
-- Proyector visual `mmproj-F16.gguf` añade 0,639 GB; drafter DSpark Q8_0 añade 0,504 GB.
-- GPU verificada: RTX 3060 12 GB. Por tamaño, Q4_K_M encaja en GPUs de 12-16 GB (RTX 4070 Ti, RTX 4080); Q8_0 requiere 24 GB (RTX 3090, RTX 4090, A100 40 GB, H100).
-- Cabe en GPU de consumo: sí, IQ4_XS y LA-Q4_Mix en RTX 3060 12 GB; Q8_0 en RTX 3090/4090 24 GB.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-bench`), con soporte de `--spec-type draft-dspark`, `--mmproj`, caché K/V q8_0 y `--jinja`. Compatible con endpoints estilo OpenAI.
-- Throughput medido: 48,7 tok/s (IQ4_XS, 16K, sin draft); 50,9 tok/s con DSpark draft_max_2; 33,3 tok/s a 64K con LA-Q4_Mix. Latencia de grounding SoM: 3,01 s/paso (5/5) y 15,48 s/paso en otra medición; coordenadas crudas 20,02 s/paso (0/5).
-- RAM de sistema: 1,09-1,32 GB con IQ4_XS; hasta 2,65 GB con LA-Q4_Mix a 64K.
+- VRAM estimada: 7,74 GB (IQ4_XS), 8,86 GB (LA-Q4_Mix), 9,31 GB (Q4_K_M), 14,81 GB (Q8_0), más 0,639 GB del proyector de visión y 0,504 GB del drafter DSpark.
+- GPU recomendadas: RTX 3060 12 GB para IQ4_XS y LA-Q4_Mix (configuración verificada por el autor); 12-16 GB para Q4_K_M; 24 GB para Q8_0 como referencia de calidad.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB con visión y DSpark activos según la telemetría publicada; en Windows 11 se recomienda IQ4_XS por el overhead de ~550 MiB del sistema operativo.
+- Opciones de despliegue: llama.cpp (`llama-server`) con `-fa on`, caché K/V en `q8_0`, `--jinja` y decodificación especulativa DSpark; compatible con endpoints según tags. Otras opciones como vLLM, Ollama o TGI no están documentadas en la información disponible.
+- Latencia y throughput: 50,94 tok/s en decodificación con DSpark (IQ4_XS), 58,0 tok/s en edición de código con 55,3% de aceptación; 3,01 s/paso en grounding SoM; RAM de sistema de 1,29 GiB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-LA-REAP-64E (este) | 13,84 B totales (MoE 64E) | hasta 64K | Apache 2.0 | GGUF + safetensors | Multimodal, podado de 128E, DSpark |
-| Inkling-2-Mini (base, 128E) | no disponible | no disponible | Apache 2.0 (según base) | safetensors | Referencia sin podar; MMLU-Pro 36,5%, ARC 95,2%, HellaSwag 64,0% |
-| Inkling-2-Mini-LA-REAP-64E-Coder-GGUF | misma base | no disponible | Apache 2.0 | GGUF | Variante especializada en código del mismo autor; 54,0 tok/s medios en RTX 3060 |
+| Inkling-2-Mini-LA-REAP-64E (esta ficha) | ~13,8 B (MoE 64E podado) | no disponible | Apache 2.0 | GGUF + safetensors en HF | Multimodal, DSpark, cabe en 12 GB |
+| Inkling-2-Mini (base, 128E) | no disponible | no disponible | Apache 2.0 | HF (`thinkingmachines/Inkling-2-Mini`) | Referencia sin podar: ARC 95,2%, HellaSwag 64,0%, MMLU-Pro 36,5% |
+| Inkling-2-Mini-LA-REAP-64E-Coder | ~13,8 B | no disponible | Apache 2.0 | HF (`saimcodes/...-Coder-GGUF`) | Variante especializada en código, 54,0 tok/s medio y 61,9 tok/s en edición |
 
 No se dispone de datos de benchmarks de modelos de terceros comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Degradación por poda: MMLU-Pro cae de 36,5% a 19,0% y ARC-Challenge de 95,2% a 84,8% respecto al modelo de 128 expertos; el conocimiento factual y el razonamiento avanzado se ven afectados.
-- HumanEval 44,0% limita su uso como generador de código en producción; el autor recomienda la variante Coder para ese fin.
-- Grounding visual por coordenadas crudas falla (0/5); es necesario usar Set-of-Marks.
-- Tamaños de muestra pequeños en benchmarks (50-250 ítems), lo que reduce la significancia estadística de los resultados.
-- Riesgo de alucinación no cuantificado en la información disponible; esperable en un modelo de 13,84 B con conocimiento degradado por poda.
-- Idiomas soportados no documentados; no se garantiza calidad multilingüe.
-- Soporte de tool calling y function calling no documentado explícitamente.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y la técnica LA-REAP deben verificarse por separado; los pesos derivados heredan la licencia del modelo base según el autor.
-- Configuración de servidor ajustada a `-np 1` (un solo slot) en las pruebas; el throughput puede degradarse con concurrencia.
-- Requiere llama.cpp con soporte de `--spec-type draft-dspark` y `mmproj`; versiones antiguas pueden no ser compatibles.
-- El repositorio ocupa 41,9 GB; la descarga selectiva de ficheros es necesaria para equipos con poco disco.
+- La poda de 128 a 64 expertos degrada claramente el rendimiento: MMLU-Pro cae del 36,5% al 19,0% y HellaSwag del 64,0% al 56,5% respecto al modelo sin podar.
+- El grounding por coordenadas crudas falla por completo (0/5); es imprescindible usar Set-of-Marks.
+- Riesgo de alucinación: no cuantificado en la información disponible; los benchmarks con muestras pequeñas (50-250 ejemplos) tienen alta varianza.
+- Idiomas soportados y longitud de contexto nativa no documentados; el ejemplo de despliegue limita el contexto a 16.384 tokens.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en producción; el modelo base pertenece a Thinking Machines y conviene revisar sus términos.
+- La telemetría de VRAM y throughput está medida en una única configuración (RTX 3060 12 GB, Windows 11) y puede no trasladarse a otros entornos.
+- Soporte de tool calling y modo thinking no confirmados en la documentación disponible.
+- El ecosistema de inferencia está centrado en llama.cpp; otras herramientas (vLLM, TGI) no están validadas.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/saimcodes/Inkling-2-Mini-LA-REAP-64E-GGUF
-- Pesos nativos safetensors: https://huggingface.co/saimcodes/Inkling-2-Mini-LA-REAP-64E
+- Repositorio Hugging Face: https://huggingface.co/saimcodes/Inkling-2-Mini-LA-REAP-64E-GGUF
+- Pesos safetensors nativos: https://huggingface.co/saimcodes/Inkling-2-Mini-LA-REAP-64E
 - Variante Coder: https://huggingface.co/saimcodes/Inkling-2-Mini-LA-REAP-64E-Coder-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Toolkit de poda y reproducción: https://github.com/saim-x/inkling-prune
+- Preprint (Zenodo): https://doi.org/10.5281/zenodo.25058774
+- PDF del paper en GitHub: https://github.com/saim-x/inkling-prune/blob/main/paper/saim2026_loop_aware_moe_compression.pdf
+- Código y benchmarks: https://github.com/saim-x/inkling-prune
+- ORCID del autor: https://orcid.org/0009-0002-0077-6012
+- Perfil del autor en X: https://x.com/saimcodes
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Contacto del autor: x_aci@hotmail.com

@@ -2,79 +2,89 @@
 
 ## Resumen
 
-El repositorio `DELTACORPS/mt5-intel` en Hugging Face no contiene un modelo de inteligencia artificial convencional (como un modelo de lenguaje o un modelo de visión), sino un **Expert Advisor (EA) para MetaTrader 5** denominado "MT5 INTEL — Autonomous Cognitive Neural Trading Brain". Se trata de un sistema de trading automatizado escrito íntegramente en MQL5, que implementa una arquitectura cognitiva de 10 capas para operar en mercados financieros sin depender de Python, DLLs, APIs externas ni servicios en la nube.
+MT5 INTEL es un Expert Advisor (EA) para MetaTrader 5 que se presenta como un sistema de trading cognitivo híbrido implementado íntegramente en MQL5. A pesar de su nombre, no se trata de un modelo de lenguaje ni de una variante de mT5: el repositorio de Hugging Face `DELTACORPS/mt5-intel` contiene el código fuente de un bot de trading algorítmico, no pesos de un modelo neuronal publicable. El autor lo describe como un "cerebro" autónomo que ejecuta un bucle cognitivo cerrado de observación, comprensión, predicción, planificación, ejecución, monitorización, aprendizaje y mejora.
 
-El autor, `DELTACORPS`, presenta el sistema como un "cerebro" de trading con capacidades de percepción multi-timeframe, forecasting probabilístico, razonamiento, planificación, gestión de riesgo y aprendizaje continuo en línea. Toda la lógica, incluida una red neuronal entrenable (MLP + GRU), filtros de Kalman, modelos bayesianos y de Markov, se ejecuta dentro de MQL5. Es relevante para desarrolladores e investigadores interesados en sistemas autónomos de trading algorítmico, aunque no para quienes buscan un modelo de IA reutilizable para tareas de NLP o generación de contenido.
+La arquitectura interna se organiza en diez capas denominadas "cognitivas" (córtex sensorial, córtex de patrones, memoria temporal, motor de pronóstico, razonamiento, planificación estratégica, inteligencia de riesgo, ejecución, autoevaluación y metaaprendizaje), apoyadas por componentes auxiliares como un perceptrón multicapa (MLP) y una GRU entrenables, un filtro de Kalman, un motor bayesiano, un modelo de Markov y un ensemble de ocho expertos. Todo el cómputo se ejecuta dentro del terminal MetaTrader 5, sin Python, sin DLLs, sin APIs externas y sin nube.
+
+La relevancia de esta ficha es limitada desde el punto de vista de evaluación de modelos de IA open source: no hay pesos publicados, no hay model card con datos de entrenamiento, no hay benchmarks reproducibles y el pipeline de Hugging Face figura como no disponible. Los datos objetivos del repositorio son escasos (0 descargas, 0 likes, sin licencia declarada, sin idiomas declarados), lo que obliga a marcar la mayoría de los campos técnicos como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema cognitivo hibrido en MQL5 (10 capas: sensory cortex, pattern cortex, temporal memory, forecast engine, reasoning engine, strategic planner, risk intelligence, execution engine, self-evaluation, meta-learning) |
+| Arquitectura | Sistema de trading en MQL5 con 10 capas cognitivas; MLP y GRU entrenables, filtro de Kalman, motor bayesiano, modelo de Markov y ensemble de 8 expertos |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (no se distribuyen pesos de modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; opera sobre series de precios multi-timeframe) |
+| Tipos de cuantizacion | no disponible (no se distribuyen pesos) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (la model card incluye una sección "License" sin contenido visible en la información proporcionada) |
+| Formato de pesos | no disponible (código fuente MQL5: `.mq5`, `.mqh`, `.set`) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un modelo neuronal preentrenado en el sentido clásico. Su "arquitectura" es un conjunto de módulos de software interconectados que implementan un bucle cognitivo cerrado: `Observe → Understand → Predict → Plan → Execute → Monitor → Learn → Improve`. Cada capa tiene una responsabilidad concreta: desde la percepción multi-timeframe (que genera un "Market State Tensor" de 40 dimensiones), pasando por la detección de patrones de mercado (trend, range, breakout, reversal, liquidity sweep, etc.), hasta la memoria temporal con un codificador GRU y recuperación episódica k-NN.
+El sistema se estructura en diez módulos que se ejecutan secuencialmente en cada ciclo: `SensoryCortex` construye un tensor de estado de mercado de 40 dimensiones a partir de cuatro timeframes simultáneos; `PatternCortex` clasifica el régimen (tendencia, rango, ruptura, reversión, acumulación, distribución, barrido de liquidez, compresión); `TemporalMemory` combina un codificador recurrente GRU con recuperación episódica k-NN sobre memoria a largo plazo; `ForecastEngine` fusiona ocho expertos independientes mediante log-odds bayesianos y un modelo de regímenes de Markov; y las capas restantes gestionan razonamiento, planificación de la operación, riesgo, ejecución, autoevaluación y metaaprendizaje.
 
-El componente de predicción combina un ensamblaje de 8 expertos (trend, momentum, mean-reversion, breakout, volatility, liquidity, neural MLP, adaptive) mediante consenso ponderado, log-odds bayesiano y un modelo de regímenes de Markov. El entrenamiento es **continuo y en línea**: la red neuronal se actualiza con los resultados de las operaciones, los pesos del ensamblaje se adaptan mediante "multiplicative weights", y un meta-aprendizaje ajusta umbrales, apetito de riesgo y objetivos. No se documentan datos de entrenamiento estáticos ni un proceso de RLHF/DPO, ya que el aprendizaje depende de la serie temporal de operaciones reales del usuario.
+El aprendizaje es online: el MLP y la GRU se entrenan con los resultados realizados, el ensemble ajusta pesos multiplicativos, los priors bayesianos se actualizan por régimen y un metaaprendizaje modula la aversión al riesgo y los objetivos. No se especifican en la información disponible el volumen de datos de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO (conceptos, por otra parte, propios de modelos de lenguaje y no de un EA de trading). Tampoco se detalla la innovación técnica concreta más allá de la combinación de filtros y ensembles descrita.
 
 ## Capacidades
 
-- **Percepción multi-timeframe**: el sistema analiza simultáneamente 4 marcos temporales (por ejemplo, M1, M5, H1, D1) para identificar la tendencia macro y evitar retrocesos o trampas de liquidez.
-- **Forecasting probabilístico**: genera predicciones de dirección, magnitud, riesgo y confianza mediante un ensamblaje de 8 expertos y un modelo de Markov.
-- **Planificación de operaciones**: construye planes de entrada, stop-loss, take-profit, escalado, re-entrada, trailing y break-even de forma automática.
-- **Gestión de riesgo**: incluye dimensionamiento de posición basado en volatilidad, límites de exposición, tope de apalancamiento por operación, y parada por drawdown.
-- **Aprendizaje en línea**: la red neuronal (MLP + GRU) y los pesos del ensamblaje se actualizan con los resultados de las operaciones cerradas, sin necesidad de reentrenamiento externo.
-- **Memoria persistente**: mantiene memoria a corto plazo (STM), medio plazo (MTM) y largo plazo (LTM) con memoria episódica y de operaciones, que se guarda en disco y se recarga al reiniciar.
-- **Validación integrada**: ejecuta pruebas de Monte-Carlo, walk-forward, stress y estabilidad de parámetros sobre la serie de operaciones reales.
-- **Explicabilidad**: cada decisión registra entradas, sub-puntuaciones, confianza, valor esperado, sesgo macro y riesgo de retroceso.
-
-No soporta generación de texto, tool calling, visión ni audio. No es un modelo multilingüe ni un sistema de agentes para tareas generales.
+- Percepción multi-timeframe: procesa simultáneamente una escalera de cuatro timeframes para estimar tendencia macro y riesgo de retroceso.
+- Detección de patrones de mercado: tendencia, rango, ruptura, reversión, acumulación, distribución, barrido de liquidez y compresión.
+- Pronóstico probabilístico: dirección, magnitud, riesgo y confianza mediante ensemble de ocho expertos, regímenes de Markov y fusión bayesiana.
+- Planificación de operaciones: entrada, stop loss, take profit, escalado, reentrada, trailing, break-even, salida de emergencia y "runners".
+- Gestión de riesgo: dimensionamiento por volatilidad, límite de drawdown, topes de exposición y presupuesto de riesgo, tope de apalancamiento por operación.
+- Aprendizaje online: red neuronal entrenable, adaptación de pesos del ensemble, priors bayesianos por régimen y metaaprendizaje de umbrales.
+- Memoria persistente entre sesiones: STM/MTM/LTM episódica, memoria de operaciones y pesos aprendidos que se guardan en disco y se recargan al reiniciar.
+- Explicabilidad: registro de entradas, subpuntuaciones, confianza, valor esperado, sesgo macro, riesgo de retroceso y rationale de cada decisión.
+- Validación integrada: Monte Carlo, walk-forward, pruebas de estrés y estabilidad de parámetros sobre la serie de operaciones en vivo.
+- No soporta tool calling, function calling, agentes multi-paso genéricos, visión, audio ni capacidades multilingües en el sentido habitual de un modelo de lenguaje.
 
 ## Casos de uso
 
-- **Trading algorítmico de alta frecuencia (scalping)**: el EA está diseñado para operar en marcos M1/M5 con un modo de scalping seleccionable manualmente, gestionando entradas y salidas rápidas con control de riesgo automático.
-- **Trading swing y de largo plazo**: el modo "Swing/Long" permite operar con objetivos más amplios y mantener posiciones durante varios días o semanas, adaptándose a la tendencia macro detectada por la percepción multi-timeframe.
-- **Trading híbrido**: el modo automático "Hybrid" combina scalping con la retención de "runners" (posiciones que se dejan correr) para capturar movimientos grandes, lo que resulta útil en mercados volátiles.
-- **Backtesting y validación de estrategias**: el sistema incluye un módulo de validación con pruebas de Monte-Carlo y walk-forward, que permite evaluar la robustez de la estrategia sobre datos históricos del broker.
-- **Gestión automatizada de riesgo en cuentas reales**: integra límites de drawdown, control de exposición y dimensionamiento por volatilidad, lo que lo hace adecuado como capa de gestión de riesgo sobre otras estrategias o como EA independiente.
-- **Investigación en sistemas cognitivos de trading**: para desarrolladores interesados en arquitecturas de agentes con memoria, ensamblaje de expertos y meta-aprendizaje aplicados a mercados financieros, el código MQL5 sirve como referencia de implementación.
+- Trading algorítmico en EURUSD: el EA se desarrolló y probó sobre EURUSD en MetaTrader 5 (build 5836), por lo que su uso más directo es la ejecución automatizada de estrategias en ese par dentro de una cuenta de bróker compatible.
+- Scalping de alta frecuencia en M1/M5: el modo Scalping permite operar en timeframes bajos aprovechando la percepción multi-timeframe para filtrar retrocesos y trampas de liquidez.
+- Swing trading de posiciones largas: el modo Swing/Long mantiene posiciones durante movimientos amplios, apoyándose en el sesgo macro calculado por la capa sensorial.
+- Modo híbrido con "runners": combinación de scalping de pequeñas ganancias con retención de una parte de la posición para capturar movimientos grandes, gestionada por el planificador estratégico.
+- Investigación y docencia sobre sistemas multiagente: el código MQL5 es legible y modular (10 capas, componentes auxiliares separados), lo que permite estudiar la integración de Kalman, Markov, bayesiano y ensembles en un entorno de trading real.
+- Validación de estrategias con pruebas integradas: el módulo `Validation` permite ejecutar Monte Carlo, walk-forward y pruebas de estrés sobre la serie de operaciones, útil para evaluar robustez antes de desplegar en cuenta real.
+- Backtesting y ajuste de parámetros: el preset `MT5INTEL_scalp_live.set` y la referencia de inputs permiten reproducir configuraciones y comparar resultados en el probador de estrategias de MetaTrader 5.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El README menciona una sección "Verified Results" y "Backtesting", pero no incluye métricas concretas (como win rate, profit factor, drawdown, etc.) en el texto proporcionado. Tampoco se ofrecen comparaciones con otros sistemas de trading o modelos de IA.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una sección "Verified Results", pero su contenido no está incluido en los datos proporcionados, por lo que no se pueden citar métricas de rentabilidad, drawdown, ratio de Sharpe ni comparaciones con otros sistemas.
 
 ## Requisitos de hardware
 
-- **Software**: MetaTrader 5 (build 4000 o superior recomendado; desarrollado en build 5836).
-- **Hardware**: cualquier PC capaz de ejecutar MetaTrader 5. No requiere GPU, ni VRAM, ni aceleración por hardware.
-- **Recursos**: suficiente historial de mercado del broker para el símbolo operado (desarrollado en EURUSD).
-- **Despliegue**: exclusivamente dentro de la plataforma MetaTrader 5. No se puede ejecutar con vLLM, llama.cpp, Ollama, TGI ni ningún otro runtime de modelos de lenguaje.
-- **Latencia y throughput**: no aplicable, ya que no es un modelo de inferencia de redes neuronales con requisitos de cómputo medibles.
+- VRAM estimada para inferencia: no aplica; el sistema se ejecuta como EA dentro de MetaTrader 5 y no requiere GPU.
+- GPU recomendadas: no aplica; el cómputo es CPU dentro del terminal.
+- Compatibilidad con GPU de consumo: no aplica.
+- Requisitos de software: MetaTrader 5 build 4000 o superior (desarrollado y probado en build 5836), MetaEditor para compilar (resultado esperado: 0 errores, 0 advertencias), y un símbolo con historial suficiente en el bróker (desarrollado en EURUSD).
+- Dependencias: ninguna librería de terceros, indicadores ni DLLs.
+- Opciones de despliegue: copia de la carpeta `MQL5/` del repositorio en la carpeta de datos del terminal, compilación en MetaEditor y ejecución del EA en el terminal; existe un preset de scalping listo para usar.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es comparable con modelos de lenguaje o de visión de Hugging Face. En el ámbito de Expert Advisors para MetaTrader 5, no se proporcionan datos de modelos alternativos ni benchmarks comparativos. Cualquier comparación con sistemas como mT5 (modelo multilingüe de T5) sería engañosa, ya que `mt5-intel` no comparte arquitectura ni propósito con ese modelo.
+No disponible. No se han identificado en la información proporcionada sistemas comparables de la misma categoría (EA cognitivos en MQL5 con ensemble, Markov y aprendizaje online) ni modelos de lenguaje con los que comparar parámetros, contexto o licencia. La comparación con modelos mT5 de Google quedaría fuera de lugar porque este repositorio no contiene pesos de un modelo de lenguaje.
 
 ## Limitaciones y advertencias
 
-- **No es un modelo de IA reutilizable**: no se distribuyen pesos, configuraciones de red ni embeddings. El código MQL5 es el único artefacto, y su funcionamiento depende de la plataforma MetaTrader 5.
-- **Licencia no especificada**: el README menciona una sección "License", pero el texto proporcionado no indica los términos. No se puede confirmar si el uso comercial está permitido o restringido.
-- **Riesgo financiero**: se trata de un sistema de trading automatizado. El rendimiento pasado no garantiza resultados futuros. El autor incluye un "Risk Disclaimer", pero no se detalla en la información disponible.
-- **Dependencia del broker**: el sistema requiere historial de mercado del broker y puede comportarse de forma diferente según el símbolo, el broker y las condiciones de ejecución.
-- **Sin validación externa**: los resultados de "Verified Results" no están respaldados por datos numéricos en el material proporcionado. La fiabilidad de las afirmaciones del autor no puede verificarse de forma independiente.
-- **No apto para tareas de NLP**: al no ser un modelo de lenguaje, no puede utilizarse para generación de texto, traducción, resumen ni ninguna tarea lingüística.
-- **Riesgo de alucinación**: no aplica en el sentido de modelos generativos, pero las decisiones del sistema pueden basarse en patrones históricos que no se repiten, lo que podría causar pérdidas.
+- No es un modelo de lenguaje: el nombre "mt5-intel" puede inducir a confusión con la familia mT5; el contenido es un Expert Advisor de trading en MQL5.
+- Ausencia de licencia declarada: no se especifican términos de uso comercial, redistribución ni modificación; esto impide evaluar su idoneidad para producción.
+- Sin pesos ni artefactos de modelo: no hay safetensors, GGUF ni ningún formato de modelo; solo código fuente MQL5.
+- Sin datos de entrenamiento ni benchmarks verificables: no se puede evaluar la calidad predictiva del sistema de forma independiente.
+- Riesgo financiero inherente: se trata de un sistema de trading automatizado; la model card incluye una sección "Risk Disclaimer" cuyo contenido no está disponible en la información proporcionada, pero cualquier despliegue en cuenta real conlleva riesgo de pérdida de capital.
+- Dependencia del bróker y del símbolo: el desarrollo se realizó en EURUSD y en un bróker concreto; el comportamiento puede variar con otros símbolos, spreads, comisiones y calidades de historial.
+- Riesgo de sobreajuste: el aprendizaje online y el metaaprendizaje pueden adaptarse a regímenes pasados y degradarse en condiciones de mercado no vistas.
+- Explicabilidad declarada pero no verificada: la model card afirma que cada decisión registra su rationale, pero no se aportan ejemplos ni trazas auditables en la información disponible.
+- Sin soporte multilingüe ni capacidades de visión, audio o tool calling en el sentido de un modelo de IA generativa.
+- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que limita la validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: [https://huggingface.co/DELTACORPS/mt5-intel](https://huggingface.co/DELTACORPS/mt5-intel)
-
-No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la información proporcionada. La búsqueda web devolvió resultados sobre el modelo mT5 de Google, soporte de Microsoft y un artículo de Intel sobre GenAI/LLM, ninguno de los cuales guarda relación con este repositorio.
+- Repositorio en Hugging Face: https://huggingface.co/DELTACORPS/mt5-intel
+- Documentación de arquitectura referenciada en la model card: `docs/ARCHITECTURE.md` (ruta dentro del repositorio)
+- Preset de scalping referenciado: `MQL5/Presets/MT5INTEL_scalp_live.set` (ruta dentro del repositorio)
+- Punto de entrada del EA: `MQL5/Experts/MT5INTEL/MT5_INTEL.mq5` (ruta dentro del repositorio)
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, demos ni repositorios adicionales.

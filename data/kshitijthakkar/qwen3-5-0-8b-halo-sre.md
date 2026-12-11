@@ -2,97 +2,99 @@
 
 ## Resumen
 
-Qwen3.5-0.8b-halo-sre es un ajuste fino del modelo base Qwen/Qwen3.5-0.8B, desarrollado por el usuario kshitijthakkar para la competición White Circle Halo (pista `ft-hf`). El modelo está especializado en análisis de causa raíz (RCA) de incidentes en entornos de fiabilidad de sistemas (SRE): recibe un resumen de telemetría de un incidente y debe identificar el componente que ha fallado y el tipo de fallo. La relevancia de este modelo no reside en su tamaño, sino en el proceso de post-entrenamiento aplicado: sobre un modelo de apenas 752 millones de parámetros, el ajuste fino eleva la precisión estricta del 6,2% al 39,6% en un conjunto de 410 incidentes retenidos.
+Qwen3.5-0.8B-halo-sre es un ajuste fino (fine-tune completo) del modelo base Qwen/Qwen3.5-0.8B, desarrollado por el usuario kshitijthakkar para la competición White Circle Halo (pista `ft-hf`). El modelo está especializado en análisis de causa raíz (root-cause analysis, RCA) de incidentes en entornos SRE: recibe un resumen de telemetría de un incidente y debe identificar el componente que falla y el tipo de fallo. Resuelve el problema de que un modelo generalista pequeño rara vez acierta el diagnóstico concreto aunque produzca respuestas bien formateadas.
 
-El modelo se distribuye bajo licencia Apache-2.0, en formato safetensors, con pesos en bfloat16 y compatible con la librería transformers. Su arquitectura es la del modelo base Qwen3.5, un transformer de la familia qwen3_5_text, con 752.393.024 parámetros totales según los safetensors. El repositorio ocupa 1,5 GB.
+El modelo base tiene 752.393.024 parámetros (aproximadamente 0,8B) y arquitectura transformer de la familia Qwen3.5, con la etiqueta `qwen3_5_text` en transformers. El ajuste se realizó con la herramienta Halo mediante SFT en dos etapas sobre un total de 1.113 filas de datos, en una única GPU H100 y en unos 14 minutos. La licencia es Apache-2.0 y el repositorio ocupa 3,0 GB en formato safetensors.
 
-Se trata de un modelo de nicho, entrenado con el framework Halo mediante dos etapas de SFT supervisado, y pensado para integrarse en flujos de diagnóstico automatizado de incidentes. No es un modelo de propósito general: su valor está en la tarea concreta de RCA sobre digests de telemetría.
+Su relevancia es doble: por un lado, demuestra que un modelo de menos de mil millones de parámetros puede mejorar de forma sustancial (de 8,3% a 38,8% de precisión estricta en 410 incidentes retenidos) en una tarea vertical muy específica; por otro, publica el dataset, el código y el procedimiento de reproducción, lo que lo convierte en un caso de estudio útil para quienes quieran replicar ajustes finos de bajo coste en dominios de operaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, tipo qwen3_5_text) |
+| Arquitectura | Transformer (familia Qwen3.5, tipo `qwen3_5_text`) |
 | Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el ejemplo de uso emplea bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer denso de 752 millones de parámetros. El post-entrenamiento se realizó con el framework Halo, mediante SFT completo (full fine-tune) a una tasa de aprendizaje de 1e-5 y con el modo de razonamiento ("thinking") desactivado. El entrenamiento se dividió en dos etapas: la primera usó 301 filas correspondientes a las propias respuestas del modelo base que fueron puntuadas como correctas; la segunda usó 812 filas con objetivos cortos, compuestas por líneas de evidencia citadas del incidente seguidas de la etiqueta (384 para RCAEval), las líneas de respuesta solas (348 para GenAI-ops) y respuestas trabajadas (80 para OpenRCA).
+El modelo parte del transformer denso Qwen3.5-0.8B y se somete a un fine-tune completo (no LoRA ni adaptadores) con la herramienta Halo, en dos etapas de SFT ejecutadas con `scripts/training/sft.py`. La etapa 1 usa 301 filas: respuestas del propio modelo base que fueron puntuadas como correctas. La etapa 2 usa 812 filas con objetivos cortos: para RCAEval, una línea de evidencia citada del incidente seguida de la etiqueta (384 filas); para GenAI-ops, solo las líneas de respuesta (348 filas); para OpenRCA, respuestas trabajadas (80 filas). El entrenamiento se hizo en una H100 con tasa de aprendizaje 1e-5, atención sdpa, sin packing y con el modo de razonamiento (thinking) desactivado.
 
-El ajuste se ejecutó en una GPU de portátil, configuración que Halo no lista como soportada, con atención sdpa y sin packing de secuencias. No se probó en una tarjeta de centro de datos. El formato de prompt es el de los ítems de evaluación del dataset kshitijthakkar/inkling-halo-sre, y la respuesta del modelo termina con las líneas `ROOT_CAUSE_COMPONENT:` y `FAULT_TYPE:`. No se dispone de información sobre la composición completa del dataset de preentrenamiento del modelo base ni sobre el número de tokens utilizados.
+Una innovación destacable es el enfoque de destilación de respuestas correctas del propio modelo base como semilla de entrenamiento, combinado con objetivos cortos que fuerzan al modelo a citar evidencia antes de emitir la etiqueta. El formato de respuesta termina con las líneas `ROOT_CAUSE_COMPONENT:` y `FAULT_TYPE:`, lo que facilita el parseo automático en pipelines. Los datos de entrenamiento de OpenRCA fueron escritos por un modelo más grande, lo que introduce dependencia de las condiciones de licencia de ese modelo generador.
 
 ## Capacidades
 
-- Análisis de causa raíz de incidentes: dado un digest de telemetría, identifica el componente fallido y el tipo de fallo.
-- Generación de texto conversacional en formato chat (pipeline text-generation).
-- Salida estructurada con etiquetas finales `ROOT_CAUSE_COMPONENT:` y `FAULT_TYPE:`.
-- Respuesta bien formada en el 99,9% de los casos según la model card (frente al 99,3% del modelo base), lo que indica que la mejora se centra en el contenido de la respuesta y no en el formato.
+- Generación de texto conversacional orientada a diagnóstico de incidentes.
+- Análisis de causa raíz: identifica componente fallido y tipo de fallo a partir de un resumen de telemetría.
+- Emisión de evidencia justificativa antes de la etiqueta final (en el formato de RCAEval).
+- Salida estructurada con campos `ROOT_CAUSE_COMPONENT:` y `FAULT_TYPE:` para integración automatizada.
+- Formato de prompt de chat compatible con `apply_chat_template` de transformers.
+- Modo de razonamiento (thinking) desactivado durante el entrenamiento; no se documenta soporte de modo thinking en esta variante.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (el entrenamiento se hizo con thinking desactivado).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingües: no disponible.
-- Capacidades especiales (visión, audio, modo thinking): no disponible; el modo thinking se desactivó explícitamente durante el entrenamiento.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Diagnóstico automatizado de incidentes en producción: el modelo recibe un resumen de telemetría y devuelve el componente y el tipo de fallo, lo que permite generar una primera hipótesis de causa raíz antes de la intervención humana. Es adecuado por su entrenamiento específico en RCAEval, OpenRCA y GenAI-ops.
-- Triaje de alertas en sistemas SRE: integrado en un pipeline que convierte alertas en digests de incidente, el modelo puede clasificar el fallo y priorizar la respuesta del equipo de guardia.
-- Asistencia a ingenieros de fiabilidad: como generador de hipótesis en herramientas internas de diagnóstico, aportando una propuesta de componente y fallo que el ingeniero valida.
-- Enriquecimiento de tickets de incidencia: a partir del texto de un ticket y su telemetría asociada, el modelo puede completar los campos de componente afectado y tipo de fallo de forma automática.
-- Evaluación y benchmarking de pipelines de RCA: sirve como modelo de referencia ligero para comparar estrategias de preprocesado de telemetría o de ingeniería de prompt en tareas de causa raíz.
-- Despliegue en entornos con recursos limitados: con 752 millones de parámetros y pesos en bfloat16, puede ejecutarse en hardware modesto, lo que lo hace apto para pruebas locales o entornos de borde donde no cabe un modelo mayor.
-- Generación de datos de entrenamiento para modelos mayores: sus respuestas etiquetadas pueden servir como material de destilación o de aumento de datos en tareas de RCA.
+- Triaje automático de incidentes en producción: el modelo recibe el digest de telemetría (métricas, logs, trazas resumidas) y devuelve el componente y el tipo de fallo, lo que permite enrutar la alerta al equipo correcto sin intervención humana inicial.
+- Asistente de guardia (on-call) en SRE: integrado en el chatops, sugiere una hipótesis de causa raíz al ingeniero de guardia, que la valida o descarta; su tamaño reducido permite desplegarlo junto al sistema de alertas.
+- Post-mortem asistido: dado un incidente ya resuelto, el modelo genera una primera propuesta de componente y fallo que el equipo revisa, acelerando la documentación.
+- Clasificación por lotes de incidentes históricos: al ser un modelo de 0,8B, se puede ejecutar sobre miles de incidentes archivados para etiquetarlos y construir métricas de recurrencia por componente.
+- Enriquecimiento de alertas en pipelines de observabilidad: el modelo actúa como paso de post-procesado que añade campos estructurados de causa raíz a cada alerta antes de enviarla a PagerDuty u Opsgenie.
+- Evaluación y benchmarking interno: sirve como referencia base para comparar recetas de ajuste fino en dominios de operaciones, dado que publica dataset, código y script de reproducción.
+- Filtrado previo en sistemas de RCA más grandes: al ser barato de inferir, puede descartar incidentes triviales o ya vistos antes de invocar un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card comparan el modelo base con las dos etapas de entrenamiento sobre 410 incidentes retenidos, con precisión estricta (componente y fallo correctos, y para OpenRCA todos los campos solicitados) y media de 4 semillas de muestreo. Todos los modelos se ejecutaron en el mismo motor vLLM con los mismos ajustes.
+Precisión estricta (componente y fallo correctos; para OpenRCA, todos los campos solicitados) sobre 410 incidentes retenidos, media de las semillas 0 a 2, ambos modelos evaluados con el mismo comando y en una H100:
 
-| Conjunto de evaluacion | n | Base | Tras etapa 1 | Final |
-|---|---|---|---|---|
-| Todos | 410 | 6,2% | 18,4% | 39,6% |
-| GenAI-ops en distribucion | 74 | 6,1% | 22,0% | 60,5% |
-| GenAI-ops familia retenida | 74 | 9,8% | 17,2% | 56,8% |
-| OpenRCA en distribucion | 30 | 5,8% | 15,8% | 19,2% |
-| OpenRCA sistema retenido | 80 | 1,6% | 9,7% | 11,9% |
-| RCAEval en distribucion | 73 | 9,6% | 29,8% | 49,7% |
-| RCAEval sistema retenido | 79 | 4,4% | 15,2% | 30,4% |
+| Conjunto de evaluacion | n | Base | Final |
+|---|---|---|---|
+| Todos | 410 | 8,3% | 38,8% |
+| GenAI-ops en distribucion | 74 | 11,3% | 55,9% |
+| GenAI-ops familia retenida | 74 | 9,9% | 50,9% |
+| OpenRCA en distribucion | 30 | 12,2% | 22,2% |
+| OpenRCA sistema retenido | 80 | 1,2% | 10,8% |
+| RCAEval en distribucion | 73 | 13,2% | 52,5% |
+| RCAEval sistema retenido | 79 | 5,1% | 33,3% |
 
-La mejora global es de +33,4 puntos (intervalo de confianza del 95%: +29,3 a +37,5). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La mejora global es de +30,5 puntos (IC 95%: +26,5 a +34,6). El modelo base ya producía una respuesta bien formada el 99,1% de las veces (el ajustado, el 100,0%), por lo que la ganancia se atribuye al contenido del diagnóstico y no al formato. No se han publicado resultados en benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 752 millones de parámetros en bfloat16, los pesos ocupan aproximadamente 1,5 GB; el uso total de VRAM depende de la longitud de contexto y del tamaño de lote, pero debería mantenerse holgadamente por debajo de 8 GB en configuraciones típicas.
-- GPU recomendadas: el modelo se entrenó en una GPU de portátil, por lo que cabe en GPUs de consumo. Para inferencia en producción se puede usar cualquier GPU con al menos 4-8 GB de VRAM; no se dispone de datos de rendimiento en A100 o H100.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, aunque no se han publicado mediciones concretas.
-- Opciones de despliegue: transformers (backend usado en la evaluación), vLLM (usado para los benchmarks de la model card) y, presumiblemente, llama.cpp u Ollama si se generan cuantizaciones, aunque no se documentan.
-- Latencia y throughput: no disponibles. La model card advierte de que el backend de transformers sin el kernel causal_conv1d es lento (varios minutos por lote en su portátil). En vLLM se obtuvieron resultados de evaluación, pero no se publican cifras de latencia o throughput.
+- VRAM estimada para inferencia: con 752 millones de parámetros, en bfloat16 requiere aproximadamente 1,5 GB solo para pesos; en fp16/bf16 con overhead de activaciones y caché KV, alrededor de 2-3 GB. En cuantización de 8 bits, en torno a 1 GB; en 4 bits, por debajo de 1 GB (estimaciones, no publicadas por el autor).
+- GPU recomendadas: el autor entrenó y evaluó en una NVIDIA H100. Para inferencia, cualquier GPU con al menos 4 GB de VRAM es suficiente en la práctica.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, e incluso en iGPU con suficiente memoria compartida en cuantización de 4 bits.
+- Opciones de despliegue: transformers (probado por el autor); por tamaño, es compatible con llama.cpp, Ollama, vLLM y TGI, aunque el autor no documenta estas integraciones (no disponible la verificación).
+- Latencia y throughput: no disponibles. El entrenamiento completo (dos etapas) tardó unos 14 minutos en una H100; la evaluación usó `batch_size 32` y `max_prefill 1.2e9`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Prestacion RCA | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kshitijthakkar/qwen3.5-0.8b-halo-sre | 752 M | no disponible | 39,6% estricto (410 incidentes) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-0.8B (base) | 752 M | no disponible | 6,2% estricto (410 incidentes) | Apache-2.0 | Hugging Face |
-| Modelos de RCA de mayor tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| qwen3.5-0.8b-halo-sre | 752 M | no disponible | RCA de incidentes SRE | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-0.8B (base) | 752 M | no disponible | Generacion general | Apache-2.0 | Hugging Face |
+| Modelos SRE/RCA de mayor tamano | no disponible | no disponible | RCA | no disponible | no disponible |
 
-La comparativa directa más relevante es con su modelo base, del que mejora en 33,4 puntos de precisión estricta. No se dispone de información sobre otros modelos especializados en RCA con los que compararlo de forma cuantitativa.
+La comparación directa más relevante es con su modelo base: mismo tamaño y licencia, pero el ajustado mejora la precisión estricta de 8,3% a 38,8% en el conjunto retenido. No se dispone de datos publicados de otros modelos especializados en RCA de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Precisión limitada: con un 39,6% de precisión estricta global, la mayoría de los incidentes siguen siendo diagnosticados incorrectamente. En OpenRCA el rendimiento es especialmente bajo (11,9% en sistema retenido).
-- Generalización limitada: los incidentes de RCAEval en distribución repiten el sistema, componente y fallo de los incidentes de entrenamiento, por lo que la medida más fiable de generalización es la de sistema retenido, con resultados notablemente inferiores.
-- Dependencia de datos sintéticos: los turnos de entrenamiento de OpenRCA fueron escritos por un modelo mayor, lo que introduce dependencia de las capacidades y sesgos de ese modelo.
-- Entrenamiento no validado en hardware de centro de datos: se entrenó en una GPU de portátil con sdpa y sin packing, configuración no soportada oficialmente por Halo.
-- Discrepancia entre backends: la evaluación con transformers y con vLLM arroja resultados distintos (29,3% frente a 31,7% en una muestra fija de 41 ítems), lo que debe tenerse en cuenta al comparar cifras.
-- Idiomas: no se documentan los idiomas soportados, por lo que no se puede garantizar un buen rendimiento fuera del inglés técnico de los datasets de entrenamiento.
-- Riesgo de alucinación: no se documenta explícitamente, pero es esperable en un modelo de este tamaño en tareas de diagnóstico; las respuestas deben validarse antes de usarse en producción.
-- Licencia: Apache-2.0 permite uso comercial, pero las salidas del modelo usadas como datos de entrenamiento heredan los términos de los modelos que las generaron, lo que puede afectar a su reutilización.
-- Datos de evaluación: la licencia de los datos de OpenRCA no está declarada por sus autores, lo que conviene verificar antes de su uso.
+- Con 0,8B de parámetros, la mayoría de incidentes siguen diagnosticándose mal; el propio autor señala que OpenRCA es el conjunto donde el rendimiento es más bajo (10,8% en sistema retenido).
+- Los incidentes de RCAEval en distribución repiten sistema, componente y fallo de los incidentes de entrenamiento, por lo que la métrica de sistema retenido es la medida más fiable de generalización.
+- Los turnos de entrenamiento de OpenRCA fueron escritos por un modelo mayor, lo que puede introducir sesgos de estilo y de contenido heredados de ese modelo.
+- Riesgo de alucinación: el modelo puede emitir un componente o fallo plausible pero incorrecto; no debe usarse como única fuente de verdad en producción sin validación humana o de sistemas.
+- Sesgos conocidos: no disponibles; no se documenta evaluación de sesgos.
+- Limitaciones de idioma: no se especifican los idiomas soportados; el entrenamiento y la evaluación se hicieron presumiblemente en inglés (no confirmado).
+- Restricciones de licencia: el modelo es Apache-2.0, pero las salidas de modelos usadas como datos de entrenamiento arrastran las condiciones de esos modelos; conviene revisar la procedencia antes de uso comercial.
+- Entrenado y evaluado en una sola H100 con atención sdpa y sin packing; el driver del host (570) estaba por debajo del mínimo de Halo (R580), por lo que se usó compatibilidad hacia delante de CUDA, lo que puede afectar a la reproducibilidad exacta.
+- No se documenta soporte de tool calling, agentes ni modo thinking en esta variante.
 
 ## Enlaces
 
@@ -100,5 +102,5 @@ La comparativa directa más relevante es con su modelo base, del que mejora en 3
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Dataset de entrenamiento: https://huggingface.co/datasets/kshitijthakkar/qwen3.5-0.8b-halo-sre
 - Dataset de evaluación: https://huggingface.co/datasets/kshitijthakkar/inkling-halo-sre
-- Framework Halo: https://github.com/whitecircle/halo
-- Código del proyecto (rama ft-hf): https://github.com/Mandark-droid/inkling-sre/tree/ft-hf
+- Repositorio Halo: https://github.com/whitecircle/halo
+- Código del ajuste (rama `ft-hf`): https://github.com/Mandark-droid/inkling-sre/tree/ft-hf

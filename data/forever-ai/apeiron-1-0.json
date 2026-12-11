@@ -38,7 +38,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 353,
+  "downloads_30d": 357,
   "trending_score": 0,
   "parameters": 4112079360,
   "parameters_human": "4.11B",
@@ -55,8 +55,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "axia-ai/Apeiron-1.0",
+  "renamed_at": "2026-12-11T08:32:44.490Z",
   "benchmarks": [],
   "sources": [
     {

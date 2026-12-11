@@ -5,7 +5,7 @@
   "author": "jagrit",
   "url": "https://huggingface.co/jagrit/ScreenGuard-VLM-4B-v3",
   "created_at": "2026-12-10T06:42:30.000Z",
-  "updated_at": "2026-12-10T06:44:39.000Z",
+  "updated_at": "2026-12-10T09:33:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

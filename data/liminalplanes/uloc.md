@@ -2,123 +2,115 @@
 
 ## Resumen
 
-uloc (Unified Ladder of Causation) es un modelo fundacional tabular de 52,1 millones de parámetros desarrollado por liminalplanes, publicado como preview v0.5.0 bajo licencia Apache 2.0. No es un modelo de lenguaje: es un transformer axial 2D entrenado para resolver, en un único forward pass sobre cualquier tabla numérica (n × d), las tres categorías de la jerarquía causal de Pearl (asociación, intervención y contrafactual) además del descubrimiento de grafos causales. El modelo se distribuye como safetensors en fp32 (208,2 MB) junto con código de inferencia sin dependencias de entrenamiento.
+uloc (Unified Ladder of Causation) es un modelo fundacional tabular de 52,1 millones de parametros desarrollado por liminalplanes, disenado para resolver de forma zero-shot las tres capas de la escalera de causalidad de Pearl (asociacion, intervencion y contrafactual) mas el descubrimiento de grafos causales, todo en un unico pase forward sobre tablas numericas o de tipo mixto. Frente a los enfoques clasicos de inferencia causal, que requieren pipelines especificos por tarea, uloc unifica prediccion distribucional, estimacion de efectos de tratamiento (ATE, CATE, ATT, dosis-respuesta), contrafactuales a nivel de unidad y descubrimiento de DAG en una sola API.
 
-El problema que aborda es la inferencia causal sobre datos observacionales tabulares sin reentrenamiento por tarea: estimación de efectos causales medios y condicionales (ATE, CATE, ATT), curvas dosis-respuesta, contrafactuales a nivel de unidad y descubrimiento de estructura causal con confundidores ocultos. La innovación arquitectónica clave es una atención por filas de coste estrictamente O(d · k), sin tensores O(d²), que le permite escalar hasta d = 1.000 columnas en un solo paso.
+La version publicada es v0.8.0 (Preview), explicitamente no apta para produccion, con pesos en fp32 de 208,2 MB y licencia Apache 2.0. El modelo se entreno exclusivamente con SCM sinteticos, tablas reales auditadas y ensayos controlados aleatorizados reales, sin fine-tuning especifico por tarea. Su relevancia actual radica en que ofrece estimaciones causales con intervalos de identificacion parcial al 90% e integracion de datos observacionales e interventivos, capacidades historicamente reservadas a metodos estadisticos ad hoc.
 
-Es relevante ahora porque propone un enfoque zero-shot para causalidad tabular, un área donde tradicionalmente cada dataset requiere un método específico (DoubleML, causal forests, TARNet, etc.). El modelo es un preview no apto para producción y su ecosistema es muy incipiente (0 descargas en el momento de la consulta), por lo que debe evaluarse con cautela.
+La arquitectura es un Axial Transformer 2D con atencion por filas de coste estrictamente O(d·k), lo que evita tensores O(d²) y le permite escalar a tablas con mas de 1.000 columnas. No procesa texto ni imagenes: su dominio es exclusivamente tabular.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer axial 2D (atención por filas, O(d · k), sin tensores O(d²)) |
+| Arquitectura | Axial Transformer 2D (atencion por filas, O(d·k)) |
 | Parametros totales | 52.052.452 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como ventana de tokens; opera sobre tablas n × d con d escalable a 1.000+ y n_ctx de referencia 96 en los benchmarks |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (escala a d = 1.000+ columnas) |
 | Tipos de cuantizacion | no disponible (pesos publicados en fp32) |
-| Idiomas soportados | no disponible (modelo numérico tabular, no lingüístico) |
+| Idiomas soportados | no aplica (modelo tabular, no linguistico) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (fp32, 208,2 MB) |
+| Libreria | uloc (propia) |
+| Version | v0.8.0 (Preview, no produccion) |
+| Tamano del repo | 0,8 GB |
 
 ## Arquitectura y entrenamiento
 
-uloc es un transformer axial bidimensional que trata la tabla como una rejilla de filas y columnas, aplicando atención por filas con coste lineal en el número de columnas. Esta elección evita la matriz de atención cuadrática y permite procesar tablas anchas (hasta d = 1.000) manteniendo latencias manejables. El modelo integra en una sola pasada cuatro cabeceras funcionales: predicción/imputación distribucional (rung 1), estimación de efectos interválicos con intervalos de identificación parcial al 90 % (rung 2), contrafactuales a nivel de unidad mediante filas gemelas factuales con sesgo de misma unidad (rung 3) y descubrimiento de aristas dirigidas y confundidores ocultos mediante momentos bilineales entre filas, pooling de shifts interválicos y refinamiento triangular disperso.
+uloc es un Axial Transformer 2D que trata una tabla `n × d` como una cuadricula: aplica atencion a lo largo del eje de filas con coste O(d·k) y evita por completo tensores cuadraticos en el numero de columnas, lo que le permite manejar tablas anchas (d > 1.000) sin explosion de memoria. El motor (`ULoCEngine`) activa automaticamente en `fit()` el cache KV de contexto, la codificacion de variables categoricas y booleanas, y un ensembling de test-time mediante Bayesian Model Averaging con `n_ens=4` y simetria de cambio de signo (configurable a `n_ens=1` para velocidad en un solo pase). El descubrimiento de grafos usa decodificacion DAG Bayes-optima en dos etapas.
 
-La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO (no aplica en un modelo tabular). Sí menciona que el checkpoint se evalúa sin fine-tuning específico por tarea y que soporta fusión de datos observacionales e interválicos mediante el argumento `interventions=`. La versión publicada es un preview no productivo (v0.5.0) exportado para evaluación temprana de la comunidad.
+El checkpoint publicado (`uloc_v30_clean.pt`) se entreno exclusivamente con SCM sinteticos, tablas reales de uso comercial auditadas y RCT reales, sin fine-tuning posterior por tarea. La model card no detalla el numero de tokens ni la composicion exacta del dataset, ni si hubo RLHF o DPO (no procede en un modelo tabular). Entre las innovaciones destacables estan la fusion de datos observacionales e interventivos mediante el parametro `interventions=`, los intervalos de identificacion parcial al 90% y el sesgo de unidad factual (`same_unit_bias`) para el razonamiento contrafactual a nivel de fila.
 
 ## Capacidades
 
-- Predicción distribucional e imputación sobre tablas numéricas (rung 1: asociación).
-- Estimación de efectos causales: ATE, CATE, ATT y curvas dosis-respuesta con tratamientos binarios o continuos (rung 2).
-- Intervalos de identificación parcial honestos al 90 % para estimaciones causales.
-- Fusión de datos observacionales e interválicos mediante máscara booleana de celdas do() conocidas.
-- Contrafactuales a nivel de unidad mediante abducción sobre filas factuales gemelas (rung 3).
-- Descubrimiento causal: aristas dirigidas (a -> b) y confundidores ocultos (a <-> b).
-- Operación zero-shot sobre cualquier tabla numérica sin reentrenamiento.
-- Escalado a d = 1.000 columnas con atención lineal por filas.
-- No soporta tool calling, agentes, visión, audio ni capacidades lingüísticas: es un modelo estrictamente numérico-tabular.
+- Capa 1 (asociacion): prediccion distribucional e imputacion mediante `predict(target, observe=...)`.
+- Capa 2 (intervencion): `intervene`, `ate`, `cate`, `att` y `dose_response` para `do()` simple o multiple, con tratamientos continuos o binarios.
+- Intervalos de identificacion parcial al 90% para efectos causales.
+- Fusion de datos observacionales e interventivos (`interventions=` con mascara booleana de celdas `do()` conocidas).
+- Capa 3 (contrafactual): `counterfactual(row, target, do=...)` con abduction a nivel de unidad sobre filas gemelas factuales.
+- Descubrimiento causal: `discover()` devuelve aristas dirigidas (`a -> b`) y confusores ocultos (`a <-> b`) con decodificacion DAG Bayes-optima.
+- Soporte de tablas numericas y de tipo mixto (numericas, categoricas y booleanas).
+- No soporta tool calling, agentes, vision, audio ni generacion de lenguaje: es un modelo tabular puro.
 
 ## Casos de uso
 
-- Análisis de precios y elasticidad: usar `dose_response("price", "revenue", values=[...])` para estimar cómo varía la facturación ante distintos niveles de precio, aprovechando los intervalos de identificación parcial al 90 % para cuantificar la incertidumbre antes de tomar decisiones comerciales.
-- Evaluación de campañas de descuento: `ate("discount", "revenue", t1=1.0, t0=0.0)` y `cate` segmentado por variables observadas permiten estimar el efecto incremental de un descuento y detectar segmentos donde no compensa aplicarlo.
-- Fusión de ensayos clínicos y datos observacionales: el argumento `interventions=` permite combinar un RCT pequeño con registros observacionales; en el benchmark LaLonde el error del ATT cae de 5.018 a 3.180 dólares al añadir 40 filas experimentales.
-- Descubrimiento de estructura en datos biológicos: `discover(threshold=0.5)` sobre redes de proteínas o expresión génica para proponer aristas causales y confundidores ocultos antes de diseñar experimentos de validación (con F1 modesto en Sachs, 0,231 a umbral 0,50).
-- Atribución y análisis de marketing mix: modelar ventas frente a inversión en canales con `predict` e `intervene` para separar asociación de causalidad y priorizar presupuesto por canal.
-- Análisis contrafactual individual en scoring de riesgo: `counterfactual(row, target, do=...)` sobre una fila concreta para responder preguntas del tipo "¿qué habría pasado con este cliente si hubiera recibido el tratamiento?", útil en churn y crédito.
-- Auditoría de modelos predictivos: usar el descubrimiento causal para verificar si las variables usadas por un modelo predictivo son causas plausibles o meros correlatos, reduciendo riesgo de decisiones basadas en confundidores.
+- Analisis de campanas de marketing: estimar el ATE y el CATE de un descuento sobre los ingresos con `ate("discount", "revenue", t1=1.0, t0=0.0)` y segmentar por `cate(...)` para decidir a que segmentos aplicar la promocion.
+- Optimizacion de precios: usar `dose_response("price", "revenue", values=[...])` para trazar la curva dosis-respuesta del precio y fijar el punto de maximizacion con intervalos de confianza.
+- Evaluacion de politicas publicas con RCT: fusionar datos observacionales con un piloto aleatorizado mediante `interventions=` para corregir el sesgo de seleccion, como demuestra el caso LaLonde.
+- Analisis de supervivencia y salud: estimar efectos de tratamiento en cohortes clinicas (tipo IHDP) con ATE, CATE y contrafactuales por paciente, aprovechando los intervalos de identificacion parcial.
+- Descubrimiento de redes biologicas: aplicar `discover()` sobre datos de expresion (tipo Sachs, 11 proteinas) para recuperar aristas dirigidas y confusores ocultos en un solo pase.
+- Contrafactuales a nivel de cliente: reescribir la fila de un cliente concreto con `counterfactual(row=42, target="revenue", do={"discount": 1.0})` para escenarios what-if individuales.
+- Analisis de admissions y scoring: modelar relaciones causales en datos tabulares de admisiones (tipo Law School) con prediccion, intervencion y grafo en una sola API.
+- Auditoria de sesgo en pipelines de datos: usar el grafo descubierto para identificar confusores ocultos antes de desplegar un modelo predictivo.
 
 ## Benchmarks y rendimiento
 
-Resultados zero-shot del checkpoint único, sin fine-tuning por tarea, según la model card:
+Resultados del checkpoint unico `uloc_v30_clean.pt` sin fine-tuning, con `n_ens=4` + sign-flip por defecto salvo donde se indique.
 
-| Benchmark | Tarea / rung | Resultado |
+| Benchmark | Tarea / capa | Resultado |
 |---|---|---|
-| IHDP Clinical (10 reps) | R2 ATE / CATE / R3 CF | ATE MAE 0,961 (cobertura 100 % al 90 %); CATE sqrtPEHE 5,067; R3 CF RMSE 4,435 |
-| LaLonde Data Fusion (verdad +1.794 $; naive -15.205 $) | R2 ATT fusion (k = 0 → 80 filas RCT) | Error ATT 5.018 $ → 4.184 $ → 3.180 $ → 3.431 $; cobertura 4/4 al 90 %; anchura IC 27,1k $ → 24,8k $ |
-| Law School Admissions (N=2000, d=4, 2-fold OOS) | R1 / R2 / R3 / grafo | MSE obs 0,890; MSE int 0,961; MSE CF 0,109; AUROC adyacencia 0,829 |
-| Amazon Sales (N=365, d=8, 5-fold OOS) | R1 / R2 / R3 | MSE obs 0,076; MSE int 1,107; MSE CF 1,180 |
-| Tuebingen Cause-Effect Pairs (102 pares reales) | Orientación bivariante | 60,2 % ponderado; 58,8 % sin ponderar (azar 50 %) |
-| Sachs 11-protein network (n=1000) | Descubrimiento biológico | F1 0,231 a umbral 0,50 (P=0,38, SHD=20); AUROC 0,533 |
-| OOD Random Fourier SEMs (n=256/1024, 30 SEMs) | R3 CF y descubrimiento ADMG | MSE CF 0,644/0,596; AUROC adyacencia 0,913/0,945 |
+| LaLonde Data Fusion (NSW + PSID, verdad +$1.794, naive -$15.205) | Capa 2 ATT/ATE con k = 0, 20, 40, 80 filas RCT | ATT err $1.764 / $1.241 / $141 / $256; ATE err $4.982 / $2.147 / $378 / $264; 8/8 cobertura CI 90% |
+| Sachs 11 proteinas (n=1000) | Descubrimiento biologico | F1 @0.25 = 0.385 (SHD=16); F1 DAG @f1 = 0.385 (P=0.62); AUROC 0.754 |
+| IHDP clinico (10 repeticiones) | Capa 2 ATE/CATE, capa 3 CF | ATE MAE 0.603 (100% cobertura CI 90%); CATE sqrtPEHE 4.412; RMSE CF 4.696 |
+| Tuebingen Cause-Effect Pairs (102 pares reales) | Orientacion bivariante | 71,2% ponderado; 64,7% sin ponderar (azar 50%) |
+| Law School Admissions (N=2000, d=4, 2-fold OOS) | Capas 1/2/3 + grafo | MSE obs 0.879; MSE int 0.938; MSE CF 0.039; AUROC adj 0.886 |
+| Amazon Sales (N=365, d=8, 5-fold OOS) | Capas 1/2/3 + grafo | MSE obs 0.076; MSE int 0.992; MSE CF 0.933; AUROC adj 0.662 |
+| OOD Random Fourier SEMs (n=256/1024, 30 SEMs) | Capa 1, CF y ADMG | MSE obs 0.676/0.814; MSE CF 0.666/0.589; AUROC adj 0.935/0.965; AUROC conf 0.788/0.726 |
+| Linear IV (n=1024, confusor oculto U) | Capas 1/2/3 + grafo | Obs -0.942 (exacto -0.957); Int +0.841 (exacto +0.861); CF +1.108 (exacto +1.250); 4/4 aristas verdaderas orientadas |
 
-Descubrimiento de grafos en CausalArena (submuestra de 720 tablas, 120 por split, n ≤ 1000):
+Descubrimiento de grafos en CausalArena (submuestra de 480 tablas, 80 por split, n ≤ 1000, `n_ens=1`):
 
-| Split | F1 @0,50 (P/R) | F1 @0,25 (P/R) | AUROC |
-|---|---|---|---|
-| synthetic obs | 0,575 (0,80/0,47) | 0,611 (0,69/0,57) | 0,872 |
-| synthetic obs_int | 0,578 (0,80/0,47) | 0,591 (0,66/0,56) | 0,867 |
-| semantic obs | 0,456 (0,71/0,34) | 0,518 (0,58/0,48) | 0,839 |
-| semantic obs_int | 0,481 (0,75/0,36) | 0,533 (0,61/0,49) | 0,841 |
-| formula obs | 0,401 (0,61/0,31) | 0,467 (0,47/0,48) | 0,824 |
-| formula obs_int | 0,465 (0,66/0,37) | 0,498 (0,51/0,50) | 0,829 |
-| Overall (n=720) | 0,493 (0,72/0,39) | 0,536 (0,59/0,51) | 0,845 |
-
-Escalado zero-shot en dimensiones (n_ctx = 96, Apple MPS):
-
-| Régimen | Latencia | R2m RMSE (cov90) | R3 RMSE (ganancia abducción) | edgeF1 / intDir |
+| Split | F1 @0.50 (P/R) | F1 @0.25 (P/R) | F1 DAG @f1 (P/R) | AUROC |
 |---|---|---|---|---|
-| d = 6 | 39 ms | 0,498 (0,89) | 0,561 (+0,114) | 0,610 / 0,80 |
-| d = 32 | 117 ms | 0,319 (0,95) | 0,614 (+0,196) | 0,616 / 0,81 |
-| d = 64 | 225 ms | 0,424 (0,86) | 0,466 (+0,444) | 0,574 / 0,96 |
-| d = 250 | 904 ms | 0,391 (0,83) | 0,323 (+0,491) | 0,436 / 0,92 |
-| d = 1.000 (4× OOD) | 11,3 s | 0,479 (0,92) | 0,304 (+0,381) | 0,715 / 1,00 |
-| Fusión confundida (d = 12) | k = 0 → 50 filas int | 0,432 → 0,318 → 0,214 → 0,168 (anchura 90 % 1,19 → 0,96; cov 0,93 → 1,00) | — | — |
+| synthetic obs | 0.589 (0.86/0.47) | 0.630 (0.75/0.57) | 0.620 (0.81/0.53) | 0.873 |
+| synthetic obs_int | 0.586 (0.84/0.47) | 0.611 (0.72/0.56) | 0.603 (0.78/0.52) | 0.868 |
+| semantic obs | 0.454 (0.77/0.33) | 0.523 (0.62/0.47) | 0.518 (0.67/0.43) | 0.842 |
+| semantic obs_int | 0.481 (0.79/0.36) | 0.540 (0.64/0.48) | 0.527 (0.68/0.44) | 0.850 |
+| formula obs | 0.402 (0.65/0.30) | 0.483 (0.52/0.47) | 0.461 (0.55/0.41) | 0.826 |
+| formula obs_int | 0.469 (0.70/0.36) | 0.535 (0.58/0.51) | 0.513 (0.61/0.45) | 0.834 |
+| Overall (n=480) | 0.497 (0.77/0.38) | 0.553 (0.64/0.51) | 0.541 (0.68/0.46) | 0.849 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint fp32 ocupa 208,2 MB, por lo que cabe holgadamente en cualquier GPU consumer con más de 1 GB libre; el consumo real depende del tamaño de la tabla (n × d) y de la longitud de contexto configurada (n_ctx = 96 en los benchmarks).
-- GPU recomendadas: cualquier GPU con soporte PyTorch y MPS o CUDA; los benchmarks de escalado se ejecutaron en Apple MPS. Para tablas de d = 1.000 y n grande, se recomienda una GPU con al menos 8-16 GB para evitar swap.
-- Cabe en GPU consumer: sí, en RTX 3060/4060 y superiores, e incluso en Apple Silicon vía MPS.
-- Opciones de despliegue: instalación vía `pip install "git+https://huggingface.co/liminalplanes/uloc"` y uso de `ULoCEngine.from_pretrained`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo tabular).
-- Latencia y throughput: 39 ms para d = 6, 117 ms para d = 32, 225 ms para d = 64, 904 ms para d = 250 y 11,3 s para d = 1.000 (4× OOD) en Apple MPS con n_ctx = 96.
+- Pesos fp32 de 208,2 MB: inferencia posible en CPU y en cualquier GPU consumer con mas de 2 GB de VRAM.
+- GPU recomendadas: no se especifican en la model card; por tamano, cabe holgadamente en RTX 3060, RTX 4090, A100 y H100.
+- Cabe en GPU consumer: si, sin cuantizacion, dado el reducido tamano del checkpoint.
+- Opciones de despliegue: la libreria propia `uloc` (`pip install "git+https://huggingface.co/liminalplanes/uloc"`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El coste de atencion es O(d·k) por filas; `n_ens=1` reduce el coste frente al ensembling por defecto de `n_ens=4`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / escala | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| uloc v0.5.0 | Transformer axial tabular causal | 52,1 M | d hasta 1.000+ | Apache 2.0 | Hugging Face (preview) |
-| Causal forests / DoubleML | Métodos estadísticos clásicos | no aplica | dependen de d y n | varias (MIT, etc.) | librerías establecidas |
-| TARNet / CFRNet | Redes neuronales para efectos causales | típicamente < 1 M | requieren entrenamiento por dataset | MIT | repos de investigación |
-| TabPFN | Transformer tabular fundacional (predictivo, no causal) | ~ 11 M (v1) | tablas pequeñas | no comercial en versiones iniciales | Hugging Face |
+| Modelo | Parametros | Contexto / alcance | Enfoque | Licencia |
+|---|---|---|---|---|
+| uloc v0.8.0 | 52,1 M | Tablas d = 1.000+, 3 capas + grafo | Axial Transformer 2D zero-shot | Apache 2.0 |
+| DoWhy (Microsoft) | no aplica (framework) | No aplica | Biblioteca de inferencia causal clasica | MIT |
+| CausalML (Uber) | no aplica (framework) | No aplica | Meta-learners y uplift modeling | Apache 2.0 |
+| EconML (Microsoft) | no aplica (framework) | No aplica | Estimacion heterogenea de efectos | MIT |
 
-No se dispone de comparativas directas publicadas entre uloc y estos métodos en la información proporcionada; la comparación es cualitativa por categoría y licencia.
+No se dispone de datos de benchmarks comparativos directos con otros modelos fundacionales tabulares en la informacion proporcionada; la comparativa se limita a frameworks de inferencia causal clasicos, que no son modelos neuronales y requieren especificacion manual del grafo y del estimador.
 
 ## Limitaciones y advertencias
 
-- Preview no productivo: la model card califica explícitamente los pesos como no aptos para producción, destinados a evaluación temprana.
-- Ecosistema incipiente: 0 descargas y 1 like en el momento de la consulta; sin validación independiente de la comunidad.
-- Rendimiento modesto en descubrimiento causal real: F1 de 0,231 en Sachs y AUROC de 0,533, cerca del azar; la orientación bivariante en Tuebingen es solo 8-10 puntos por encima del azar.
-- Sesgos: al ser un modelo numérico entrenado sobre distribuciones tabulares, puede heredar sesgos de los datasets de entrenamiento (no detallados) y producir estimaciones causales sesgadas si los supuestos de identificación no se cumplen.
-- Riesgo de alucinación estructural: el descubrimiento de grafos puede proponer aristas espurias; requiere validación con conocimiento de dominio o experimentos.
-- Limitaciones de idioma: no aplica, pero no procesa texto ni variables categóricas no codificadas numéricamente.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado de preview y la ausencia de garantías desaconsejan su uso en producción sin validación propia.
-- Dependencia de la máscara de intervenciones: la calidad de la fusión observacional-intervalo depende de que `interventions=` refleje correctamente las celdas do() conocidas; una máscara errónea invalida las estimaciones.
-- Escalado temporal: a d = 1.000 la latencia sube a 11,3 s por inferencia en MPS, lo que limita su uso interactivo en tablas muy anchas.
+- Version Preview (v0.8.0): los pesos estan explicitamente marcados como no aptos para produccion, solo para pruebas tempranas y evaluacion comunitaria.
+- Riesgo de alucinacion causal: el descubrimiento de grafos puede devolver aristas espurias; los F1 en CausalArena oscilan entre 0,40 y 0,63 segun el split, con recall limitado.
+- Dependencia de supuestos: los intervalos de identificacion parcial y los contrafactuales asumen supuestos de identificacion que la model card no detalla exhaustivamente.
+- Dominio restringido a datos tabulares: no procesa texto, imagenes ni audio; no soporta tool calling ni agentes.
+- Idiomas: no aplica; no hay capacidades linguisticas que evaluar.
+- Licencia Apache 2.0: permite uso comercial, pero el estado Preview desaconseja su despliegue en produccion sin validacion propia.
+- Sin datos publicados sobre sesgos, robustez ante valores faltantes extremos ni comportamiento con d muy superior a 1.000.
+- La evaluacion en CausalArena se realizo sobre una submuestra de 480 tablas (80 por split) y no sobre las 6.000 del release completo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/liminalplanes/uloc
-- Instalación: `pip install "git+https://huggingface.co/liminalplanes/uloc"` (versión etiquetada: `@v0.5.0`)
-- No se han encontrado en la información disponible papers, blogs, repositorios adicionales ni demos fuera de la model card de Hugging Face.
+- Hugging Face: https://huggingface.co/liminalplanes/uloc
+- Instalacion: `pip install "git+https://huggingface.co/liminalplanes/uloc@v0.8.0"`
+- No se han encontrado en la informacion disponible enlaces adicionales a papers, blogs, repositorios o demos.

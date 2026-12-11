@@ -2,53 +2,52 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-233-comfyui-workflows` no es un modelo de pesos en el sentido habitual, sino un repositorio de flujos de trabajo (workflows) para ComfyUI orientados a la generacion de video con el modelo LTX 2.3. El autor, AI-KSK, publica cinco grafos JSON que cubren image-to-video, digital human con audio, generacion de primer/ultimo fotograma a partir de una o cuatro imagenes, y digital human sin audio. El repositorio no contiene pesos de modelo (tamano de 0.0 GB), sino la configuracion de nodos, samplers, sigmas, valores latentes y LoRAs necesarios para reproducir los pipelines descritos.
+Este repositorio no contiene un modelo de IA en sentido estricto, sino una coleccion de cinco flujos de trabajo (workflows) para ComfyUI construidos sobre el modelo de generacion de video LTX 2.3. Lo publica el usuario AI-KSK como complemento de un episodio de video divulgativo, y su funcion es empaquetar en archivos JSON las configuraciones de nodos, samplers, valores sigma y LoRAs necesarias para reproducir distintos pipelines de video generativo.
 
-La propuesta se articula en torno a dos ideas tecnicas: un mecanismo de "Prompt Relay" y un renderizado en tres niveles ("three-tier rendering") aplicado de forma transversal a los cinco grafos. Ademas se menciona una LoRA de razonamiento VBVR en su version final de 390K, que el autor distingue explicitamente de la build de 96000, advirtiendo que no son intercambiables.
+El contenido gira en torno a la tecnica denominada Prompt Relay y a un esquema de renderizado en tres niveles (three-tier rendering). Incluye ademas una LoRA de razonamiento VBVR de 390K pasos, que el autor presenta como la version final de esa adaptacion. Los flujos cubren image-to-video, digital humans con audio, generacion de primer/ultimo fotograma multi-imagen y variantes sin audio.
 
-Es relevante ahora porque LTX 2.3 es una familia de modelos de generacion de video texto-a-video e imagen-a-video, y este repositorio actua como suite de produccion reproducible para quienes ya trabajan con dicho modelo en ComfyUI. No obstante, la informacion disponible es escasa: no se publican especificaciones del modelo base, benchmarks ni detalles de entrenamiento, por lo que muchos campos de esta ficha quedan como "no disponible".
+La relevancia es practica mas que cientifica: sirve como punto de partida reproducible para quien quiera montar pipelines de text-to-video o image-to-video en ComfyUI sin reconstruir a mano la topologia de nodos. No hay pesos de modelo en el repositorio (tamano de 0.0 GB), por lo que no es desplegable por si mismo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene workflows de ComfyUI para LTX 2.3, no pesos) |
+| Arquitectura | no disponible (el repositorio contiene workflows JSON para ComfyUI sobre LTX 2.3, no pesos de modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun la model card) |
-| Licencia | other (licencia no estandar, sin terminos detallados en la informacion disponible) |
-| Formato de pesos | no aplica: el repositorio contiene archivos JSON de workflow de ComfyUI (5 grafos); no incluye safetensors ni GGUF |
+| Idiomas soportados | en |
+| Licencia | other |
+| Formato de pesos | JSON de workflows ComfyUI (no contiene safetensors, GGUF ni pesos binarios) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe la arquitectura del modelo subyacente (LTX 2.3) ni aporta informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset o tecnicas de alineacion como RLHF o DPO. Lo que si documenta es la estructura de los grafos de ComfyUI: cinco workflows con recuentos de nodos concretos (image-to-video con 57 nodos, digital human con audio con 75, primer/ultimo fotograma 1-a-4 con 92, primer/ultimo fotograma multi-imagen con 82, y digital human simple/dual sin audio con 57). El autor indica que los valores completos de LoRA, sampler, sigma y latentes han sido extraidos y parseados del JSON.
+El repositorio no documenta la arquitectura del modelo subyacente, LTX 2.3, mas alla de su uso como motor de generacion de video dentro de ComfyUI. Lo que si describe es la composicion de los grafos: cinco archivos JSON con recuentos de nodos concretos (57 nodos para image-to-video, 75 para digital human con audio, 92 para primer/ultimo fotograma 1-a-4, 82 para primer/ultimo fotograma multi-imagen y 57 para digital human simple/dual sin audio).
 
-Las innovaciones tecnicas que menciona la model card son el "Prompt Relay" y el renderizado en tres niveles, aplicados de forma consistente en los cinco grafos, junto con un bypass que convierte cualquier grafo image-to-video en text-to-video. Se incluye ademas una LoRA de razonamiento VBVR en su build final de 390K, que el autor diferencia de la build de 96000 y declara no intercambiable. No se detalla la arquitectura interna de LTX 2.3 (tipo de transformer, atencion, mecanismo de difusion) en la informacion proporcionada.
+La innovacion tecnica que se destaca es Prompt Relay, un mecanismo de encadenamiento de prompts dentro del grafo, y el renderizado en tres niveles, que el autor aplica de forma transversal a todos los flujos. Se menciona tambien una LoRA VBVR de razonamiento de 390K pasos, con la advertencia explicita de que no es intercambiable con las builds de 96000. No se aportan datos sobre volumen de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de video a partir de imagen (image-to-video) mediante un grafo de 57 nodos.
+- Generacion de video a partir de imagen (image-to-video) mediante grafos de 57 nodos.
 - Conversion de cualquier grafo image-to-video en text-to-video mediante un bypass documentado.
-- Generacion de video con primer y ultimo fotograma a partir de una sola imagen, con interpolacion 1-a-4 (grafo de 92 nodos).
-- Generacion con primer y ultimo fotograma a partir de multiples imagenes de referencia (grafo de 82 nodos).
-- Digital human con audio: pipeline de 75 nodos orientado a la sintesis de avatares parlantes sincronizados con una pista de audio.
-- Digital human sin audio, en variante simple y dual (grafo de 57 nodos).
-- Integracion de LoRA de razonamiento VBVR (build 390K) para mejorar la adherencia a prompts no vistos.
-- Renderizado en tres niveles ("three-tier rendering") aplicado de forma transversal a todos los grafos.
-- Soporte de "Prompt Relay" para el encadenamiento de prompts a lo largo de la generacion.
-- Idioma de los prompts y de la documentacion: ingles.
+- Generacion de digital humans con pista de audio (75 nodos).
+- Generacion de digital humans simple y dual sin audio (57 nodos).
+- Generacion de video a partir de primer y ultimo fotograma con interpolacion 1-a-4 (92 nodos).
+- Generacion multi-imagen con primer y ultimo fotograma (82 nodos).
+- Encadenamiento de prompts mediante Prompt Relay.
+- Renderizado en tres niveles para pulido de calidad visual.
+- Integracion de LoRA VBVR de razonamiento para mejorar la adherencia al prompt.
 
 ## Casos de uso
 
-- Produccion de video publicitario a partir de una imagen de producto: el grafo image-to-video de 57 nodos permite animar un fotograma estatico con control de sampler, sigma y latentes, adecuado para generar clips cortos sin rodaje.
-- Creacion de avatares parlantes para formacion corporativa: el grafo de digital human con audio (75 nodos) sincroniza un retrato con una pista de voz, util para e-learning y videos explicativos con un presentador virtual.
-- Interpolacion de secuencias con primer y ultimo fotograma: el grafo 1-a-4 (92 nodos) permite definir el estado inicial y final de una escena y generar los fotogramas intermedios, apropiado para transiciones controladas en postproduccion.
-- Storyboarding con multiples referencias visuales: el grafo multi-imagen (82 nodos) admite varias guias, lo que resulta util para mantener coherencia de personaje o escenario entre planos.
-- Prototipado rapido de text-to-video sin imagen de partida: el bypass documentado convierte un grafo image-to-video en text-to-video, lo que agiliza la exploracion de ideas antes de fijar una imagen semilla.
-- Automatizacion de contenido para redes sociales: los flujos pueden ejecutarse en ComfyUI y, segun los enlaces, en RunningHub, lo que facilita la generacion por lotes de clips cortos con parametros fijos.
-- Investigacion sobre adherencia a prompts: la LoRA VBVR de 390K esta pensada para que prompts no vistos "aparezcan" en el resultado, lo que sirve para estudiar el cumplimiento de instrucciones en generacion de video.
+- Prototipado rapido de pipelines de video generativo: importar los JSON en ComfyUI y disponer de un grafo funcional sin reconstruir la topologia de nodos manualmente, util para equipos que evaluan LTX 2.3 antes de invertir en infraestructura.
+- Produccion de avatares parlantes: el flujo de digital human con audio (75 nodos) permite generar video sincronizado con una pista de voz, aplicable a formacion corporativa, locuciones o contenido para redes.
+- Interpolacion entre fotogramas clave: el grafo 1-a-4 de primer/ultimo fotograma sirve para animar transiciones entre dos imagenes fijas, por ejemplo en storyboards o animaticos publicitarios.
+- Control creativo con multiples referencias: el flujo multi-imagen (82 nodos) admite varias guias visuales, adecuado para mantener consistencia de personaje o producto a lo largo de una secuencia.
+- Experimentacion con LoRA de razonamiento: la VBVR de 390K permite probar como afecta la adherencia al prompt en escenarios con instrucciones complejas, comparandola con la build de 96000.
+- Migracion de image-to-video a text-to-video: el bypass documentado permite reutilizar el mismo grafo para generacion puramente textual, reduciendo el mantenimiento de dos pipelines separados.
+- Reproduccion de tutoriales: los enlaces a RunningHub y Civitai permiten contrastar el resultado local con una ejecucion en la nube antes de desplegar.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +55,51 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende del modelo base LTX 2.3 y de la configuracion de los grafos, datos que no se detallan.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (entorno nativo de los workflows); los enlaces apuntan tambien a RunningHub como plataforma de ejecucion en la nube.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio no incluye pesos ni especifica requisitos; dependera del modelo LTX 2.3 subyacente y de la resolucion y duracion del video objetivo.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible. La generacion de video suele requerir mas VRAM que la inferencia de texto, pero no se aportan cifras.
+- Opciones de despliegue: ComfyUI como entorno principal; los flujos tienen espejos ejecutables en RunningHub (plataforma en la nube) y en Civitai.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion objetiva con otras suites de workflows de generacion de video.
+| Aspecto | AI-KSK ksk-video-233-comfyui-workflows | Flujos ComfyUI genericos para video | Repositorios de pesos LTX 2.3 |
+|---|---|---|---|
+| Tipo de artefacto | Workflows JSON + LoRA referenciada | Workflows JSON | Pesos del modelo |
+| Parametros | no disponible | no disponible | no disponible |
+| Contexto | no disponible | no disponible | no disponible |
+| Rendimiento | sin benchmarks publicados | sin benchmarks publicados | sin benchmarks publicados |
+| Licencia | other | variable | no disponible |
+| Disponibilidad | Hugging Face, ModelScope, Civitai, RunningHub | variable | no disponible |
+
+No se dispone de datos cuantitativos para establecer una comparacion de rendimiento con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo: es una coleccion de workflows JSON, por lo que su utilidad depende de disponer del modelo LTX 2.3 y de las LoRAs referenciadas.
-- La ganancia de VBVR se describe como mejora de "compliance" (adherencia al prompt), no de amplitud de movimiento; el autor aclara que los prompts no vistos aparecen en lugar de mejorar la dinamica.
-- Con condicionamiento multi-imagen fuerte, el beneficio de VBVR se reduce, ya que cuatro guias insertadas ya restringen mucho el resultado.
-- El image-to-video con prompts de segmento puede producir un resultado tipo talking-head sin pista de audio, pero el autor advierte que no equivale a un digital human guiado por audio.
-- Las builds de VBVR de 390K y 96000 no son intercambiables segun el autor; mezclarlas puede alterar el comportamiento esperado.
-- Licencia "other": no se detallan los terminos, por lo que el uso comercial requiere revision directa de las condiciones del autor y de las del modelo base LTX 2.3.
-- Idioma documentado: solo ingles.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, aunque son inherentes a los modelos generativos de video.
-- Repositorio sin descargas ni likes en el momento de la consulta y con tamano de 0.0 GB, lo que limita la evidencia de uso en produccion.
+- El repositorio no contiene pesos de modelo (0.0 GB); es exclusivamente un paquete de workflows y no es autosuficiente para inferencia.
+- La licencia figura como "other" sin texto legal adjunto en la informacion disponible, lo que impide determinar condiciones de uso comercial; es necesario consultar el repositorio original antes de un despliegue productivo.
+- El propio autor advierte que la mejora de VBVR afecta a la adherencia al prompt, no a la amplitud de movimiento: los prompts no vistos "aparecen" en lugar de mejorar la dinamica.
+- Con condicionamiento multi-imagen fuerte, el beneficio de VBVR se reduce, ya que cuatro guias insertadas restringen en gran medida el resultado.
+- El image-to-video con prompts por segmento puede producir un resultado de tipo talking-head sin pista de audio, lo que no equivale a un digital human guiado por audio.
+- Las builds de LoRA de 390K y 96000 no son intercambiables; mezclarlas puede degradar el resultado.
+- El repositorio incluye enlaces de afiliado y de invitacion (88API, RunningHub) con posible beneficio economico para el autor; conviene tratarlos como promocion y no como recomendacion tecnica neutral.
+- Idioma documentado: unicamente ingles.
+- Riesgo de alucinacion y sesgos: no evaluables sin acceso al modelo base ni a sus datos de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-233-comfyui-workflows
-- Workflow image-to-video 2.0 (RunningHub): https://www.runninghub.ai/post/2050910752227250177/?inviteCode=rh-v1111
-- Workflow audio digital human 2.0 (RunningHub): https://www.runninghub.ai/post/2050906015968837633/?inviteCode=rh-v1111
-- Workflow 1-to-4 multi-image first/last frame 2.0 (RunningHub): https://www.runninghub.ai/post/2050914490237112321/?inviteCode=rh-v1111
-- Workflow multi-image first/last frame 2.0 (RunningHub): https://www.runninghub.ai/post/2050912405437333506/?inviteCode=rh-v1111
-- Workflow single/dual digital human 2.0 sin audio (RunningHub): https://www.runninghub.ai/post/2050915982742433793/?inviteCode=rh-v1111
-- Tutorial en video (YouTube): https://www.youtube.com/watch?v=1oVIWDqje-E
-- Original en chino (Bilibili): https://www.bilibili.com/video/BV1uhRyBGEFi
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-233-comfyui-workflows
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-233-comfyui-workflows
+- Video tutorial en YouTube: https://www.youtube.com/watch?v=1oVIWDqje-E
+- Video original en Bilibili: https://www.bilibili.com/video/BV1uhRyBGEFi/
+- Workflow image-to-video 2.0 en RunningHub: https://www.runninghub.ai/post/2072999033297477632?inviteCode=rh-v1111
+- Workflow audio digital human 2.0 en RunningHub: https://www.runninghub.ai/post/2072999032622194688?inviteCode=rh-v1111
+- Workflow 1-a-4 multi-imagen primer/ultimo fotograma 2.0 en RunningHub: https://www.runninghub.ai/post/2072999030323716096?inviteCode=rh-v1111
+- Workflow LTX 2.3 multi-imagen primer/ultimo fotograma 2.0 en RunningHub: https://www.runninghub.ai/post/2050912405437333506/?inviteCode=rh-v1111
+- Workflow digital human simple/dual sin audio 2.0 en RunningHub: https://www.runninghub.ai/post/2072999034278944768?inviteCode=rh-v1111
+- Civitai, digital human simple/dual sin audio: https://civitai.com/models/3066084
+- Civitai, image-to-video 2.0: https://civitai.com/models/3066085
+- Civitai, 1-a-4 multi-imagen primer/ultimo fotograma 2.0: https://civitai.com/models/3066086
+- Civitai, multi-imagen primer/ultimo fotograma 2.0: https://civitai.com/models/3066087
+- Civitai, audio digital human 2.0: https://civitai.com/models/3066089
+- Recursos del creador en Quark: https://pan.quark.cn/s/20c6f6f8d87b

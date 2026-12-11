@@ -2,77 +2,83 @@
 
 ## Resumen
 
-Neural-Hueristic-Research es un repositorio publicado en Hugging Face por el usuario Hamid191 bajo licencia MIT. El nombre sugiere un proyecto de investigación orientado a heurísticas neuronales, pero la model card no contiene descripción, documentación técnica ni instrucciones de uso: únicamente declara la licencia. El repositorio tiene un tamaño de 0.0 GB, lo que indica que no aloja pesos de modelo, sino artefactos serializados con `joblib` (la etiqueta principal del repo).
+Neural-Hueristic-Research es un repositorio de pesos de un modelo neuronal de pequeno tamano publicado por el usuario Hamid191 en Hugging Face. A diferencia de un modelo de lenguaje generativo, el contenido descrito en la model card corresponde a checkpoints de PyTorch (ficheros `.pt` de aproximadamente 437 KB cada uno) que guardan un `state_dict`, una configuracion de modelo, estadisticas de normalizacion del objetivo (`target_mean`, `target_std`) y una discretizacion en bins (`bin_edges`). El nombre del repositorio y la metrica reportada (MAE de validacion) sugieren un regresor entrenado para aproximar heuristicas numericas, no un transformer de proposito general.
 
-No se dispone de información sobre arquitectura, número de parámetros, longitud de contexto ni datos de entrenamiento. La etiqueta `joblib` apunta a objetos Python serializados (típicamente modelos de scikit-learn o pipelines de preprocesado), no a un modelo de lenguaje con pesos en safetensors o GGUF. Por tanto, no debe evaluarse como un LLM ni como un modelo generativo.
+El repositorio incluye tres ejecuciones con semillas 42, 43 y 44, lo que apunta a un estudio de reproducibilidad o de sensibilidad a la inicializacion. Solo se reporta la metrica de validacion para la semilla 42 (MAE 0.2886 en la mejor epoca, que segun la tabla es la epoca 1). No se dispone de informacion sobre arquitectura, numero de parametros, contexto, idiomas ni capacidades generativas.
 
-Su relevancia actual es limitada: cero descargas y cero likes en el momento de la consulta, sin pipeline declarado ni documentación. Se trata de un repositorio de investigación personal, no de un artefacto listo para producción.
+La relevancia de esta ficha es limitada para quien busque un modelo de lenguaje: se trata de un artefacto de investigacion pequeno, sin pipeline declarado, sin descargas y con documentacion minima. Resulta util unicamente como referencia de reproducibilidad para el autor o para quien quiera inspeccionar el formato de los checkpoints.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible (checkpoints PyTorch con `model_state` y `model_config`) |
+| Parametros totales | no disponible (tamano de fichero 437189 bytes por checkpoint) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el formato `joblib` no admite cuantización de pesos tipo GGUF/AWQ) |
+| Tipos de cuantizacion | no disponible (pesos en punto flotante PyTorch, sin variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `joblib` (objetos Python serializados) |
+| Formato de pesos | `.pt` (PyTorch, cargable con `torch.load(path, map_location="cpu")`); no hay safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. La única señal técnica es la etiqueta `joblib`, que en el ecosistema Python se asocia a la serialización de objetos como estimadores de scikit-learn, pipelines de preprocesado o estructuras de datos auxiliares. Esto es incompatible con un transformer de gran escala, cuyos pesos se distribuyen habitualmente en safetensors, GGUF, PyTorch binario o formatos equivalentes.
+La model card no describe la arquitectura interna. Lo unico inferible del contenido del checkpoint es que se guardan `model_state`, `model_config`, `target_mean`, `target_std`, `bin_edges`, `config`, `git_commit` y `seed`. La presencia de `target_mean` y `target_std` indica normalizacion estandar del objetivo de regresion, y `bin_edges` sugiere que el objetivo se discretiza en intervalos, posiblemente para evaluacion o para una cabeza de clasificacion auxiliar.
 
-Tampoco hay datos sobre volumen de entrenamiento, composición del dataset, técnicas de alineación (RLHF, DPO) ni innovaciones técnicas. El tamaño del repositorio (0.0 GB) refuerza la conclusión de que no contiene pesos de un modelo entrenado de forma convencional.
+Se documentan tres ejecuciones con semillas 42, 43 y 44, todas con el mismo tamano de fichero (437189 bytes), lo que sugiere la misma arquitectura e hiperparametros. Los ajustes de entrenamiento de cada ejecucion se remiten a `results/training/final_summary.csv`, no incluido en la informacion disponible. No hay datos sobre numero de tokens, composicion del dataset, RLHF, DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica metrica publicada es el MAE de validacion de la semilla 42: 0.2886, alcanzado en la epoca 1.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad de generación de texto, razonamiento, código, matemáticas ni visión.
-- No hay evidencia de soporte de tool calling o function calling.
-- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
-- No se declaran capacidades multilingües.
-- No se declaran modos especiales (thinking mode, audio, visión).
-- El único contenido verificable es la presencia de artefactos serializados con `joblib`, presumiblemente parte de un experimento de investigación sobre heurísticas neuronales.
+- No es un modelo generativo de texto: no hay evidencia de generacion de lenguaje, razonamiento, codigo, matematicas ni vision.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues.
+- Capacidad inferible: regresion numerica sobre un objetivo normalizado, con posible discretizacion en bins segun `bin_edges`.
+- Capacidad inferible: carga en CPU mediante `torch.load` con `map_location="cpu"`, lo que facilita la inspeccion y la ejecucion en entornos sin GPU.
+- No se documenta modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Reproducción de experimentos de investigación: el repositorio podría contener objetos `joblib` (estimadores, pipelines) que un investigador cargue con `joblib.load()` para replicar un experimento concreto, siempre que el autor documente previamente las dependencias y la versión de las librerías.
-- Estudio de metodologías de heurísticas neuronales: útil como material de referencia académica para comparar enfoques de optimización heurística asistida por modelos, sin garantías de reproducibilidad al no haber documentación.
-- Integración en pipelines de scikit-learn: si los artefactos son estimadores compatibles con la API de scikit-learn, podrían insertarse en un `Pipeline` para tareas de preprocesado o predicción, previa inspección manual del contenido.
-- Docencia y formación: como ejemplo de publicación de artefactos de investigación en Hugging Face, útil para ilustrar buenas y malas prácticas de documentación de model cards.
-- Auditoría de seguridad de artefactos: el formato `joblib` permite ejecución de código arbitrario al deserializar, por lo que el repositorio sirve como caso práctico para formar a equipos en el análisis de riesgos de `pickle`/`joblib` antes de cargar ficheros de terceros.
-- Base para un fork documentado: un equipo podría bifurcar el repositorio, inspeccionar los objetos y publicar una versión con model card completa, requisitos de entorno y ejemplos de uso.
+- Reproduccion de experimentos: cargar `neural_heuristic_seed42.pt` con `torch.load` y comparar el MAE de validacion (0.2886) con el reportado, verificando el SHA256 del fichero para descartar corrupcion.
+- Estudio de sensibilidad a la inicializacion: comparar las tres semillas (42, 43, 44) para medir la varianza del MAE entre ejecuciones, dado que solo la semilla 42 tiene metrica reportada.
+- Aproximacion de heuristicas numericas: usar el modelo como regresor sustituto de una heuristica costosa, siempre que el usuario conozca el dominio de entrada y respete `target_mean` y `target_std` en el preprocesado y postprocesado.
+- Integracion en pipelines de investigacion: incorporar el checkpoint como componente de un experimento mayor en PyTorch, aprovechando que el fichero incluye `git_commit` y `seed` para trazabilidad.
+- Auditoria de artefactos: inspeccionar `model_config` y `bin_edges` para documentar el espacio de salida del modelo antes de reutilizarlo.
+- Docencia y prototipado: ejemplo minimo de publicacion de pesos con verificacion de integridad mediante hash SHA256, util como plantilla de buenas practicas de reproducibilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Metrica | Semilla 42 | Semilla 43 | Semilla 44 |
+|---|---|---|---|
+| Mejor MAE de validacion | 0.2886 | no disponible | no disponible |
+| Mejor epoca | 1 | no disponible | no disponible |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. No se dispone de comparaciones con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplicable; no hay pesos de un modelo neuronal de gran escala que cargar en GPU.
-- GPU recomendadas: no aplicable para inferencia de un LLM. Si los artefactos `joblib` contienen estimadores de scikit-learn, la ejecución es principalmente en CPU.
-- Compatibilidad con GPU de consumo: no disponible; depende por completo del contenido real de los ficheros serializados, que no se ha inspeccionado.
-- Opciones de despliegue: no aplican vLLM, llama.cpp, Ollama ni TGI, ya que no hay pesos en formatos compatibles. La carga se haría con `joblib.load()` en un entorno Python con las dependencias exactas del autor.
+- VRAM estimada para inferencia: inferior a 1 GB; cada checkpoint ocupa 437189 bytes en disco y el modelo es de escala muy reducida.
+- GPU recomendadas: no se requiere GPU; el autor indica explicitamente `map_location="cpu"`.
+- Compatibilidad con GPU de consumo: si, cualquier GPU con PyTorch instalado, aunque no aporta ventaja frente a CPU por el tamano del modelo.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje con formato compatible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables de la misma categoría a partir de la información proporcionada, y el repositorio no declara pipeline ni tarea, lo que impide establecer una comparación técnica rigurosa con alternativas.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (regresores de heuristicas con checkpoints PyTorch de este tamano y publicados con este formato).
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card solo contiene la licencia, sin descripción, uso previsto, limitaciones ni ejemplos.
-- Riesgo de seguridad en la carga: `joblib` utiliza `pickle` internamente y puede ejecutar código arbitrario al deserializar. Nunca cargar estos artefactos en entornos de producción sin auditar antes el contenido y aislar la ejecución (contenedor, sandbox, usuario sin privilegios).
-- Cero adopción verificable: 0 descargas y 0 likes, sin señales de validación por parte de la comunidad.
-- Idiomas no declarados: imposible evaluar sesgos lingüísticos o cobertura multilingüe.
-- Riesgo de alucinación: no evaluable al no tratarse de un modelo generativo documentado.
-- Licencia MIT: permite uso comercial y modificación, pero no exime de responsabilidad sobre el contenido ni sobre las dependencias de terceros que los artefactos pudieran arrastrar.
-- Repositorio de 0.0 GB: si se esperaba un modelo entrenado, el artefacto no está presente o se publicó de forma incompleta.
-- Fecha de creación futura (2026-11-07): metadato anómalo que conviene verificar antes de citar el repositorio.
+- Documentacion minima: la model card no describe arquitectura, datos de entrenamiento, dominio de aplicacion ni rango valido de entradas.
+- Metrica incompleta: solo la semilla 42 reporta MAE de validacion; las semillas 43 y 44 aparecen sin metrica, lo que impide evaluar la estabilidad del entrenamiento.
+- Mejor epoca igual a 1: el mejor MAE se alcanza en la primera epoca, lo que puede indicar sobreajuste temprano o un criterio de seleccion poco informativo; conviene revisar `results/training/final_summary.csv`, no incluido.
+- Riesgo de uso indebido: al no ser un modelo de lenguaje, no debe emplearse para generacion de texto, atencion al cliente ni tareas de razonamiento; hacerlo produciria resultados sin sentido.
+- Ausencia de cuantizaciones: no hay versiones GGUF, AWQ ni GPTQ, por lo que no es desplegable en runtimes de inferencia habituales para LLM.
+- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; la responsabilidad del uso recae en el integrador.
+- Integridad: verificar siempre el SHA256 de cada fichero antes de cargarlo, ya que `torch.load` ejecuta codigo de deserializacion y un fichero manipulado podria ser peligroso.
+- Idiomas y sesgos: no disponibles; no hay informacion sobre composicion del dataset que permita evaluar sesgos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Hamid191/Neural-Hueristic-Research
-- Artículo de referencia sobre IA para construir modelos científicos (Anthropic): https://www.anthropic.com/research/teaching-ai-to-build-scientific-models
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios de codigo ni demos adicionales.

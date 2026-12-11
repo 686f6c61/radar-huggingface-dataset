@@ -2,104 +2,102 @@
 
 ## Resumen
 
-indic-embed-small es un modelo de embeddings de frases (sentence embeddings) de 140 millones de parámetros desarrollado por altslate, diseñado específicamente para las lenguas de la India tal y como sus hablantes las escriben en la práctica: en escritura nativa, romanizadas (por ejemplo, "kal meeting cancel ho gayi") y con mezcla de código (code-mixing, hinglish). El modelo también cubre el inglés y establece un espacio de representación compartido entre las distintas formas de escritura, de modo que una consulta romanizada queda cerca de su original en escritura nativa y de su traducción al inglés.
+indic-embed-small es un modelo de embeddings de frases de 140 millones de parámetros desarrollado por altslate, diseñado específicamente para las lenguas de la India tal y como la gente las escribe realmente: en escritura nativa, en forma romanizada ("kal meeting cancel ho gayi") y con mezcla de código, además de inglés. El problema que resuelve es concreto: hasta ahora, buscar documentos en escritura nativa con consultas romanizadas (o al revés) obligaba a transliterar previamente, lo que introducía errores y fricción. Este modelo hace que una frase romanizada, su original en escritura nativa y su traducción al inglés queden próximas en el espacio vectorial, de modo que la búsqueda cruzada funciona directamente.
 
-Técnicamente es un proceso de destilación de BAAI/bge-m3 (568M parámetros) sobre jhu-clsp/mmBERT-small, una arquitectura ModernBERT de 140M parámetros. La innovación principal es el objetivo de entrenamiento: las entradas romanizadas y nativas se alinean con el embedding del profesor para la frase nativa, mientras que las entradas en lenguas índicas se alinean con el embedding del profesor para la traducción al inglés. Esto permite búsqueda semántica cruzada entre escrituras sin necesidad de transliterar previamente.
+Técnicamente es una destilación de BAAI/bge-m3 (568M) sobre la arquitectura jhu-clsp/mmBERT-small, con una cabeza de proyección que produce vectores de 1024 dimensiones normalizados en L2 (coseno equivalente a producto escalar). La longitud máxima de entrada usada en entrenamiento es de 128 tokens. Cubre once idiomas: hindi, bengalí, tamil, telugu, marati, guyaratí, canarés, malabar, panyabí, urdu e inglés.
 
-El modelo es relevante para aplicaciones de recuperación de información, búsqueda semántica y deduplicación en contextos multilingües indios, donde la variabilidad de escritura (romanización, transliteración, code-mixing) es un problema recurrente. La revisión commercial-clean del 5 de diciembre de 2026 sustituyó un dataset de licencia incierta por datos generados y de licencia verificada, manteniendo o mejorando los resultados. La licencia Apache 2.0 y el tamaño reducido lo hacen apto para despliegue en producción y en el navegador mediante ONNX.
+La relevancia actual del modelo reside en su enfoque en el multilingüismo real de la India, donde la mezcla de código y la escritura romanizada son la norma en mensajería y redes sociales, no la excepción. La revisión comercial-limpia de diciembre de 2026 eliminó un dataset cuya licencia no era confirmable para uso comercial, retrenando desde cero con la misma receta y obteniendo resultados iguales o ligeramente mejores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), destilado de BAAI/bge-m3 |
+| Arquitectura | Transformer encoder (ModernBERT, base jhu-clsp/mmBERT-small) con cabeza de proyección |
 | Parametros totales | 140.493.696 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens (longitud máxima usada en entrenamiento) |
-| Tipos de cuantizacion | fp32 y fp16 en ONNX; no hay int8 (la cuantización dinámica int8 degrada demasiado: coseno medio 0.94 frente a fp32) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (máximo usado en entrenamiento) |
+| Tipos de cuantizacion | fp32, fp16, ONNX (fp32 y fp16); int8 descartado por pérdida de calidad |
 | Idiomas soportados | en, hi, bn, ta, te, mr, gu, kn, ml, pa, ur |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors, ONNX (fp32 y fp16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de jhu-clsp/mmBERT-small, un encoder ModernBERT de 140M parámetros, y se entrena mediante destilación desde BAAI/bge-m3 (568M). La salida es un vector de 1024 dimensiones, normalizado en L2, de modo que la similitud coseno equivale al producto escalar. El entrenamiento se estructura en cuatro rondas, con la selección de checkpoint realizada sobre los splits de desarrollo.
+El modelo parte de jhu-clsp/mmBERT-small, un encoder ModernBERT de 140M de parámetros, sobre el que se añade una cabeza de proyección que transforma los estados de tokens en un vector de frase de 1024 dimensiones, normalizado en L2. La innovación principal es el esquema de destilación: se entrena para que las entradas romanizadas y nativas mapeen al embedding del profesor (BAAI/bge-m3) de la frase nativa, y para que las entradas en lenguas indias mapeen al embedding del profesor de su traducción al inglés. Esto alinea en un mismo espacio vectorial la forma romanizada, la nativa y la traducción inglesa.
 
-El objetivo de destilación alinea tres tipos de entrada con los embeddings del profesor: las entradas romanizadas y las nativas se aproximan al embedding del profesor para la frase en escritura nativa, mientras que las entradas en lenguas índicas se aproximan al embedding del profesor para la traducción al inglés. Los datos de entrenamiento incluyen pares de Dakshina (romanizado-nativo), FLORES (inglés-índico), SNLI (frases cotidianas en inglés, añadidas en la v2 para mejorar la similitud gradual) y, tras la revisión commercial-clean, pares de Hinglish generados por Ornith-1.5-35B-A3B (MIT), el split de entrenamiento de COMI-LINGUA MT y el split de entrenamiento de PHINC (ambos CC BY 4.0). No se requiere prefijo ni instrucción en la inferencia.
+El entrenamiento se realizó en cuatro rondas, seleccionando el checkpoint final sobre los splits de desarrollo. La revisión comercial-limpia de diciembre de 2026 retrenó desde cero tras eliminar el dataset findnitai/english-to-hinglish (licencia no confirmada para uso comercial), sustituyendo sus pares Hinglish→inglés por chat Hinglish generado con Ornith-1.5-35B-A3B (MIT), el split de entrenamiento de COMI-LINGUA MT y el split de entrenamiento de PHINC (ambos CC BY 4.0). No se menciona uso de RLHF ni DPO; el objetivo es puramente de similitud contrastiva destilada.
 
 ## Capacidades
 
-- Generación de embeddings de frases de 1024 dimensiones, normalizados en L2, para similitud coseno.
-- Alineación cross-lingual entre escritura nativa, romanizada y traducción al inglés para diez lenguas índicas más inglés.
-- Manejo de code-mixing y hinglish, incluyendo texto romanizado tal y como se escribe en conversaciones reales.
-- Búsqueda semántica cruzada entre escrituras: consultas romanizadas contra documentos en escritura nativa y viceversa.
-- Extracción de características para similitud de frases (pipeline sentence-similarity).
-- Inferencia en navegador y Node mediante transformers.js con ONNX fp32 y fp16.
-- Compatible con text-embeddings-inference y endpoints de Hugging Face.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo exclusivamente de embeddings.
+- Generación de embeddings de frases para similitud semántica y recuperación de información.
+- Búsqueda cruzada entre escritura nativa y romanizada sin transliteración previa.
+- Búsqueda cruzada entre lenguas indias e inglés (consultas en inglés sobre documentos en hindi, tamil, etc.).
+- Manejo de mezcla de código (code-mixing) y hinglish, frecuente en mensajería y redes sociales.
+- Vectores de 1024 dimensiones normalizados en L2, listos para similitud coseno.
+- No requiere prefijo ni instrucción en la consulta.
+- Compatible con sentence-transformers, transformers.js (navegador y Node) y text-embeddings-inference.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo de embeddings, no generativo.
+- No tiene visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Búsqueda semántica en corpus índicos con consultas romanizadas: un usuario escribe "kal meeting cancel ho gayi" y el sistema recupera documentos en escritura devanagari, tamil o bengalí sin transliterar la consulta, gracias a la alineación cross-escritura del modelo.
-- Atención al cliente multilingüe: indexar el histórico de conversaciones en escritura nativa y permitir que los agentes busquen por frases romanizadas o en inglés, con recuperación de contexto relevante en las diez lenguas soportadas.
-- Deduplicación de contenidos en redes sociales: detectar publicaciones equivalentes escritas en romanizado, nativo o mezcla de código, un escenario frecuente en plataformas indias donde el mismo mensaje circula en múltiples formas.
-- Moderación de contenido y clustering de temas: agrupar mensajes por similitud semántica independientemente de la escritura, facilitando el análisis de tendencias en tiempo real.
-- Sistemas de recomendación y descubrimiento: calcular similitud entre perfiles, artículos o productos descritos en distintas lenguas y escrituras para generar recomendaciones cross-linguales.
-- RAG (retrieval-augmented generation) sobre documentación multilingüe: usar el modelo como recuperador en pipelines que alimentan a un LLM generativo, con la ventaja de su reducido tamaño y su capacidad de ejecutarse en CPU o en el navegador.
-- Búsqueda en aplicaciones web sin backend pesado: integración mediante transformers.js con el modelo ONNX fp16 (282 MB) para búsqueda semántica local en el cliente.
+- Búsqueda en centros de atención al cliente: indexar conversaciones y tickets en escritura nativa (hindi, tamil, bengalí) y permitir que los agentes consulten en romanizado o en inglés, sin transliterar manualmente. El modelo garantiza que "kal meeting cancel ho gayi" recupere el ticket original en devanagari.
+- Moderación de contenido en redes sociales: detectar mensajes duplicados o similares entre distintas escrituras y lenguas, incluyendo hinglish y mezcla de código, para agrupar reportes del mismo contenido tóxico escrito de formas distintas.
+- Búsqueda semántica en comercio electrónico: consultas de producto escritas en romanizado ("sasta phone chahiye") contra catálogos en escritura nativa, con recuperación directa sin capa de transliteración.
+- Deduplicación de corpus multilingües: agrupar documentos casi idénticos que aparecen en distintas lenguas indias y en inglés, usando la alineación cross-lingual del espacio vectorial.
+- Enrutamiento de soporte multilingüe: clasificar la intención de un mensaje entrante comparándolo con embeddings de plantillas de intención en inglés, independientemente de la lengua y escritura del usuario.
+- Búsqueda en aplicaciones web sin backend pesado: desplegar el modelo en ONNX fp16 (282 MB) con transformers.js en el navegador para búsqueda local sobre documentos del usuario, sin enviar datos a servidores.
+- Agrupación de noticias regionales: clusterizar titulares de distintos medios en varias lenguas indias para detectar la misma historia cubierta en hindi, tamil y telugu.
 
 ## Benchmarks y rendimiento
 
-Los conjuntos de test están reservados: ninguna frase de los mismos (ni de sus splits de desarrollo) se usó en entrenamiento. Recall@1 se promedia en ambas direcciones y sobre las diez lenguas; STS es Spearman multiplicado por 100.
+Los test sets están retenidos: ninguna frase de ellos ni de sus splits de desarrollo se usó en entrenamiento. Recall@1 se promedia en ambas direcciones y sobre los 10 idiomas; STS es Spearman × 100.
 
-| Modelo | Parámetros | Romanizado ↔ nativo (Dakshina) | Inglés ↔ índico (FLORES) | Inglés ↔ índico romanizado (FLORES) | Inglés ↔ índico STS | Inglés STS |
+| Modelo | Params | Romanizado ↔ nativo (Dakshina) | Inglés ↔ indio (FLORES) | Inglés ↔ indio romanizado (FLORES) | STS inglés ↔ indio | STS inglés |
 |---|---|---|---|---|---|---|
-| altslate/indic-embed-small (esta revisión) | 140M | 0.993 | 0.999 | 0.996 | 53.0 | 84.1 |
+| **altslate/indic-embed-small** (esta revisión) | 140M | **0.993** | 0.999 | **0.996** | 53.0 | 84.1 |
 | revisión anterior (v2, f8207bb) | 140M | 0.992 | 0.999 | 0.996 | 53.0 | 83.9 |
 | primera versión (v1) | 140M | 0.993 | 0.999 | 0.996 | 53.0 | 80.0 |
-| l3cube-pune/indic-sentence-similarity-sbert | 237M | 0.824 | 0.996 | 0.652 | 56.3 | 85.3 |
-| BAAI/bge-m3 (profesor) | 568M | 0.608 | 0.999 | 0.413 | 53.2 | 84.8 |
-| sentence-transformers/LaBSE | 471M | 0.507 | 1.000 | 0.423 | 56.5 | 72.2 |
+| Horizon-Labs/multilingual-embedding-base | 307M | 0.610 | 0.998 | 0.399 | 48.5 | 77.9 |
+| Horizon-Labs/multilingual-embedding-small | 140M | 0.569 | 0.998 | 0.364 | 46.5 | 78.4 |
+
+La ventaja es especialmente marcada en la recuperación romanizado ↔ nativo (0.993 frente a 0.569–0.610 de los competidores) y en inglés ↔ indio romanizado (0.996 frente a 0.364–0.399). En STS inglés ↔ indio la diferencia es menor pero favorable (53.0 frente a 46.5–48.5).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0.6 GB en fp32 y 0.3 GB en fp16, dado el tamaño de 140M parámetros y las salidas de 1024 dimensiones.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 4090 o RTX 3060 ejecutan el modelo con holgura. En entornos de servidor, A100 o H100 permiten alto throughput por batching, aunque el modelo no las requiere.
-- Cabe en GPU consumer y también en CPU: el modelo ONNX fp16 ocupa 282 MB y el fp32 564 MB, por lo que puede ejecutarse en navegador y en dispositivos con recursos limitados.
-- Opciones de despliegue: sentence-transformers, transformers.js (navegador y Node), text-embeddings-inference, endpoints de Hugging Face y ONNX Runtime.
-- Latencia y throughput: no se han publicado cifras concretas en la información disponible. La longitud máxima de 128 tokens mantiene el coste de inferencia bajo.
+- VRAM estimada para inferencia: aproximadamente 0.6 GB en fp32, 0.3 GB en fp16, más overhead de activaciones y tokenizador; en la práctica cabe en cualquier GPU con 2 GB o más.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es más que suficiente; en servidor, A100 o H100 no aportan ventaja significativa por el pequeño tamaño, salvo para alto throughput por lotes.
+- Cabe en GPU consumer: sí, en todas las GPU con al menos 2 GB de VRAM; también en CPU para cargas moderadas.
+- Opciones de despliegue: sentence-transformers (probado con 5.1.2/transformers 4.57.6 y 6.3.0/transformers 5.24.0), transformers.js (probado con @huggingface/transformers 4.3.2 en Node 22), text-embeddings-inference y ONNX Runtime.
+- Latencia y throughput: no se han publicado cifras concretas de latencia o throughput en la información disponible. El tamaño reducido y la ventana de 128 tokens sugieren latencias de milisegundos por frase en GPU consumer, pero es una estimación no verificada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Dakshina (romanizado ↔ nativo) | Inglés STS | Licencia | Disponibilidad |
+| Modelo | Params | Contexto | Romanizado ↔ nativo | STS inglés | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| altslate/indic-embed-small | 140M | 128 tokens | 0.993 | 84.1 | Apache 2.0 | Hugging Face, ONNX, transformers.js |
-| l3cube-pune/indic-sentence-similarity-sbert | 237M | no disponible | 0.824 | 85.3 | no disponible en la información | Hugging Face |
-| BAAI/bge-m3 | 568M | no disponible | 0.608 | 84.8 | no disponible en la información | Hugging Face |
-| sentence-transformers/LaBSE | 471M | no disponible | 0.507 | 72.2 | no disponible en la información | Hugging Face |
-| intfloat/multilingual-e5-small | 118M | no disponible | no disponible | no disponible | no disponible en la información | Hugging Face |
+| altslate/indic-embed-small | 140M | 128 tokens | 0.993 | 84.1 | apache-2.0 | Hugging Face, ONNX, transformers.js |
+| Horizon-Labs/multilingual-embedding-small | 140M | no disponible | 0.569 | 78.4 | no disponible | Hugging Face |
+| Horizon-Labs/multilingual-embedding-base | 307M | no disponible | 0.610 | 77.9 | no disponible | Hugging Face |
+| BAAI/bge-m3 (profesor) | 568M | 8192 tokens | no disponible | no disponible | MIT | Hugging Face |
 
-La ventaja diferencial de indic-embed-small es el rendimiento en romanizado ↔ nativo (0.993 frente a 0.824 del siguiente mejor) y en inglés ↔ índico romanizado (0.996 frente a 0.652), con un tamaño mucho menor que bge-m3 y LaBSE. En inglés STS puro, l3cube-pune y bge-m3 obtienen puntuaciones ligeramente superiores.
+La comparación con bge-m3 es relevante porque es el modelo profesor: indic-embed-small lo destila a un cuarto de tamaño, sacrificando contexto largo (128 frente a 8192 tokens) pero ganando en el caso de uso específico de romanizado y mezcla de código, que bge-m3 no cubre de forma nativa.
 
 ## Limitaciones y advertencias
 
-- La longitud máxima de entrada es de 128 tokens; textos más largos se truncan y pueden perder información relevante.
-- El modelo está especializado en diez lenguas índicas más inglés; su rendimiento en otras lenguas no está documentado.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento; su uso se limita a embeddings y similitud.
-- No se han publicado análisis de sesgos en la información disponible; como todo modelo entrenado con datos web, puede reflejar sesgos presentes en los corpus.
-- El riesgo de alucinación no aplica directamente al ser un modelo de embeddings, pero la similitud semántica puede producir falsos positivos en dominios muy especializados.
-- La cuantización int8 dinámica degrada la calidad (coseno medio 0.94 frente a fp32); si se necesita reducir tamaño, usar fp16 (coseno mínimo 0.9997).
-- No debe usarse el pipeline feature-extraction: haría mean-pooling de los estados de 384 dimensiones y omitiría la cabeza de proyección; hay que leer la salida sentence_embedding.
-- La licencia Apache 2.0 permite uso comercial, pero la revisión commercial-clean eliminó un dataset de licencia incierta; las versiones anteriores (v1, v2) podrían no ser aptas para uso comercial.
-- No se han publicado cifras de latencia ni throughput en la información disponible.
+- Ventana de contexto muy corta: 128 tokens, suficiente para frases y párrafos breves, pero insuficiente para documentos largos o conversaciones multi-turno sin trocear.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento; solo genera embeddings.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos en similitud cuando dos frases comparten vocabulario pero difieren en significado.
+- La cuantización int8 degrada la calidad de forma notable (coseno medio 0.94 frente a fp32), por lo que no se ofrece archivo int8; en fp16 la pérdida es mínima (coseno mínimo 0.9997).
+- No usar el pipeline feature-extraction: haría mean-pooling de los estados de 384 dimensiones y omitiría la cabeza de proyección, produciendo vectores incorrectos.
+- Cobertura limitada a once idiomas; otras lenguas indias o dialectos no están soportados.
+- La licencia apache-2.0 permite uso comercial, pero la revisión comercial-limpia eliminó un dataset por incertidumbre de licencia; conviene revisar la procedencia de los datos si se requiere trazabilidad legal estricta.
+- El rendimiento en STS inglés ↔ indio (53.0) es moderado en términos absolutos, aunque superior a los competidores; para tareas de similitud fina en ese par conviene validar con datos propios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/altslate/indic-embed-small
 - Demo de búsqueda romanizada: https://huggingface.co/spaces/altslate/indic-romanized-search
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Profesor (bge-m3): https://huggingface.co/BAAI/bge-m3
-- Modelo comparable l3cube-pune: https://huggingface.co/l3cube-pune/indic-sentence-similarity-sbert
-- Modelo comparable LaBSE: https://huggingface.co/sentence-transformers/LaBSE
-- Modelo comparable multilingual-e5-small: https://huggingface.co/intfloat/multilingual-e5-small
-- Revisión anterior (v2): https://huggingface.co/altslate/indic-embed-small/tree/f8207bb
+- Modelo profesor: https://huggingface.co/BAAI/bge-m3
+- Horizon-Labs/multilingual-embedding-base: https://huggingface.co/Horizon-Labs/multilingual-embedding-base
+- Horizon-Labs/multilingual-embedding-small: https://huggingface.co/Horizon-Labs/multilingual-embedding-small

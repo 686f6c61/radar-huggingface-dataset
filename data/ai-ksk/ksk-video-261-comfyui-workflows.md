@@ -2,79 +2,90 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-261-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de Hugging Face publicado por el usuario AI-KSK que actúa como punto de entrada a una serie de tutoriales sobre flujos de trabajo de ComfyUI para generación de vídeo con SCAIL-2 a resolución 704P. El repositorio no contiene pesos, checkpoints ni archivos JSON de workflow: el tamaño declarado es de 0.0 GB y la model card remite a cuatro publicaciones externas alojadas en RunningHub.
+`AI-KSK/ksk-video-261-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de Hugging Face que actúa como punto de distribución de cuatro flujos de trabajo (workflows) de ComfyUI para generación de vídeo con la familia de modelos SCAIL-2 a resolución 704P. El autor, AI-KSK, lo publica como material complementario de un tutorial en vídeo (episodio 261) alojado en Bilibili y YouTube, orientado a la creación de vídeo de larga duración mediante bucles (looping).
 
-El contenido descrito en la model card gira en torno a cuatro flujos de trabajo en bucle ("looping workflows") orientados a generación de vídeo de larga duración, con soporte para personaje único o dual y para modos de conducción (drive) o edición por referencia. La relevancia actual es limitada para desarrolladores que busquen un modelo descargable, ya que se trata de material didáctico enlazado, no de artefactos ejecutables localmente.
+El repositorio tiene un tamaño de 0,0 GB y no incluye los archivos JSON de los workflows: la model card indica explícitamente "No workflow JSON shipped". Los flujos se distribuyen a través de enlaces externos a RunningHub, Civitai y ModelScope. Por tanto, el repositorio funciona como índice de recursos y no como artefacto ejecutable autónomo.
 
-Dado que el repositorio no incluye pesos ni código, los datos técnicos sobre arquitectura, parámetros o entrenamiento no están disponibles. La información disponible se limita a metadatos del repositorio y a la descripción del tutorial.
+Es relevante ahora únicamente para usuarios que sigan el tutorial del autor y quieran localizar los flujos SCAIL-2 de vídeo en bucle; no aporta pesos, arquitectura ni datos de entrenamiento propios. La información técnica disponible sobre el modelo subyacente (SCAIL-2) es muy limitada en la documentación proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene pesos; referencia a SCAIL-2 sin detallar arquitectura) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (repositorio de workflows, no modelo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en (según metadatos del repositorio) |
-| Licencia | other (sin texto de licencia especificado en la información disponible) |
-| Formato de pesos | no disponible (el repositorio no incluye pesos; tamaño 0.0 GB) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (segun metadatos del repositorio) |
+| Licencia | other (sin detalle de terminos) |
+| Formato de pesos | no disponible (no se incluyen pesos; no se incluyen JSON de workflows) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. El repositorio no contiene pesos, checkpoints ni documentación técnica sobre la arquitectura del modelo SCAIL-2 al que hace referencia. La model card únicamente describe la existencia de cuatro flujos de trabajo de ComfyUI para generación de vídeo en bucle a 704P, con modos de personaje único/dual y de conducción o edición por referencia.
+No disponible. El repositorio no contiene un modelo entrenado ni documentación sobre arquitectura, datos de entrenamiento, número de tokens, composición del dataset o técnicas de alineación como RLHF o DPO. Se trata de un contenedor de recursos para ComfyUI que referencia los modelos SCAIL-2 alojados en otras plataformas.
 
-No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF, DPO u otras). Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
+La model card describe cuatro flujos de trabajo orientados a generación de vídeo: personaje único o doble, modo drive o reference-edit, y generación en bucle para vídeo de larga duración. No se especifican innovaciones técnicas del modelo subyacente ni detalles de implementación.
 
 ## Capacidades
 
-- Generación de vídeo a resolución 704P mediante flujos de trabajo de ComfyUI, según la descripción del tutorial.
-- Generación de vídeo en bucle ("looping") para secuencias de larga duración.
-- Soporte de personaje único y de doble personaje en los flujos descritos.
-- Modos de "drive" (conducción) y de "reference-edit" (edición por referencia) según la model card.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, matemáticas, código ni multimodalidad de texto.
-- Capacidades multilingües: no disponibles; el repositorio declara únicamente `en`.
+- Generación de vídeo en bucle para secuencias de larga duración, segun la descripcion del tutorial.
+- Soporte de personaje único y de doble personaje en los flujos de trabajo.
+- Modos de "drive" (conduccion por referencia de movimiento) y "reference-edit" (edicion por referencia), segun la model card.
+- Resolución de trabajo a 704P.
+- Integración con ComfyUI como entorno de ejecución de los flujos.
+- No se documentan capacidades de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Prototipado de vídeo generativo en ComfyUI: el tutorial sirve como guía para montar un pipeline de generación de vídeo a 704P con SCAIL-2, útil para equipos que quieran evaluar el flujo antes de invertir en infraestructura.
-- Generación de vídeo de larga duración: los flujos en bucle permiten producir secuencias continuas sin cortes, adecuado para contenido narrativo o demostraciones extendidas.
-- Animación de personajes duales: el soporte de doble personaje facilita escenas de diálogo o interacción entre dos figuras generadas.
-- Edición por referencia: el modo reference-edit permite modificar un vídeo existente tomando una referencia visual, útil en postproducción o iteración creativa.
-- Conducción de movimiento ("drive"): aplicable a la transferencia de movimiento desde una fuente a un personaje generado, útil en animación y doblaje visual.
-- Material formativo para equipos: dado que no se distribuyen JSON, el repositorio actúa como índice de tutoriales externos para formación interna en generación de vídeo con ComfyUI.
+- Creación de vídeo de larga duración en bucle: los flujos permiten encadenar segmentos generados para producir secuencias continuas, adecuado para clips de duración extendida donde un único pase no basta.
+- Animación de personaje único a partir de una referencia: el modo drive permite trasladar movimiento de un vídeo de referencia a un personaje generado, útil en animación de retratos o avatares.
+- Edición de vídeo por referencia: el modo reference-edit permite modificar un vídeo existente guiándose por una imagen o clip de referencia, aplicable a posproducción y retoques.
+- Escenas con dos personajes: los flujos de doble personaje sirven para diálogos o interacciones entre dos sujetos generados de forma coherente.
+- Prototipado rápido en ComfyUI: investigadores y creadores pueden montar los flujos en su instalación local de ComfyUI para experimentar con SCAIL-2 a 704P.
+- Reproducción de tutoriales: útil para quienes siguen el episodio 261 del autor y necesitan localizar los recursos exactos usados en el vídeo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no incluye pesos ni especifica requisitos).
+- VRAM estimada para inferencia: no disponible.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (según los tags y la model card); no se documentan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a generación de vídeo.
+- Opciones de despliegue: ComfyUI (entorno previsto por los flujos); alternativamente, las plataformas en la nube RunningHub y ModelScope referenciadas por el autor.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos de arquitectura, parámetros ni rendimiento del modelo SCAIL-2 referenciado, ni de alternativas comparables documentadas en la información proporcionada. El repositorio, además, no distribuye pesos, por lo que una comparación técnica con otros modelos de generación de vídeo no puede establecerse con rigor.
+No disponible. No se dispone de información sobre modelos comparables de generación de vídeo con bucle ni sobre las especificaciones de SCAIL-2 que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos, checkpoints ni archivos JSON de workflow; su valor es exclusivamente como índice de tutoriales externos.
-- La licencia es "other" sin texto especificado, por lo que las condiciones de uso comercial son indeterminadas y deben consultarse con el autor antes de cualquier despliegue en producción.
-- El idioma declarado es únicamente inglés (`en`), lo que limita la documentación y posiblemente las indicaciones del flujo a ese idioma.
-- Los tutoriales dependen de enlaces externos a RunningHub con códigos de invitación, lo que introduce dependencia de un servicio de terceros y riesgo de enlaces no permanentes.
-- No hay información sobre sesgos, riesgo de alucinación visual o limitaciones de contexto del modelo SCAIL-2 subyacente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por parte de la comunidad.
-- No se documentan requisitos de hardware, por lo que la viabilidad de ejecución local es desconocida.
+- El repositorio no contiene los archivos JSON de los workflows ("No workflow JSON shipped"); hay que obtenerlos desde los enlaces externos indicados.
+- No contiene pesos del modelo; es un índice de recursos, no un artefacto desplegable.
+- La licencia es "other" sin términos detallados; verificar condiciones antes de cualquier uso comercial.
+- Los enlaces a RunningHub incluyen códigos de invitación que pueden beneficiar económicamente al autor; la model card lo declara.
+- La model card incluye enlaces de afiliado a la plataforma 88API; tratarlos como publicidad.
+- Idiomas declarados: únicamente inglés en los metadatos, aunque el tutorial original está en Bilibili (contenido en chino).
+- No hay información sobre sesgos, alucinaciones o limitaciones del modelo SCAIL-2 subyacente.
+- Fecha de creación y actualización en 2026 según los metadatos; verificar vigencia de los enlaces externos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-261-comfyui-workflows
-- Tutorial 1 (RunningHub): https://www.runninghub.ai/post/2065059863197208578/?inviteCode=rh-v1111
-- Tutorial 2 (RunningHub): https://www.runninghub.ai/post/2065060329721253889/?inviteCode=rh-v1111
-- Tutorial 3 (RunningHub): https://www.runninghub.ai/post/2064973862177173505/?inviteCode=rh-v1111
-- Tutorial 4 (RunningHub): https://www.runninghub.ai/post/2064974434917769218/?inviteCode=rh-v1111
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-261-comfyui-workflows
+- Tutorial original en Bilibili: https://www.bilibili.com/video/BV1w2Ei6pEsJ/
+- Tutorial original en YouTube: https://youtu.be/_LbRVl9hwnI
+- RunningHub (China): https://www.runninghub.cn/post/2065059863197208578/?inviteCode=rh-v1111
+- RunningHub (internacional): https://www.runninghub.ai/post/2072998857560334336?inviteCode=rh-v1111
+- RunningHub (internacional, flujo 2): https://www.runninghub.ai/post/2065059863197208578/?inviteCode=rh-v1111
+- RunningHub (internacional, flujo 3): https://www.runninghub.ai/post/2065060329721253889/?inviteCode=rh-v1111
+- RunningHub (internacional, flujo 4): https://www.runninghub.ai/post/2064973862177173505/?inviteCode=rh-v1111
+- RunningHub (internacional, flujo 5): https://www.runninghub.ai/post/2064974434917769218/?inviteCode=rh-v1111
+- Colección Quark del autor: https://pan.quark.cn/s/f2a5b3c4de5a
+- ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-261-comfyui-workflows
+- Civitai (dos personajes, drive de vídeo largo): https://civitai.com/models/2694378
+- Civitai (edición con referencia única, episodio 261): https://civitai.com/models/3051810
+- Civitai (drive de criatura única, episodio 261): https://civitai.com/models/3051811
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

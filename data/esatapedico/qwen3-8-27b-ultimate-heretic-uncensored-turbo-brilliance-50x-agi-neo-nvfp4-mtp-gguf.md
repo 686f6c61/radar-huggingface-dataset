@@ -2,95 +2,93 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo entrenado desde cero, sino una familia de siete cuantizaciones GGUF del tune comunitario `DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored`, una variante "sin censura" del modelo denso Qwen3.8-27B. El trabajo de conversión y empaquetado lo firma el usuario `esatapedico`, que parte de su propio checkpoint NVFP4 de 256 tensores y construye una escalera de precisión sobre un backbone de 448 tensores idéntico byte a byte entre todas las variantes. El resultado es un conjunto de ficheros orientados a inferencia en `llama.cpp` sobre GPUs Blackwell (sm_120) con decodificación especulativa MTP integrada.
+Este repositorio publica una familia de siete ficheros GGUF del modelo DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored, un ajuste fino del Qwen3.8-27B de Alibaba. El modelo base es un transformer denso de 27B parámetros con arquitectura híbrida: capas Gated DeltaNet combinadas con Gated Attention cada cuarta capa, e incluye una cabeza MTP (Multi-Token Prediction) embebida para decodificación especulativa. El autor del repositorio, esatapedico, no ha entrenado el modelo: su aportación es exclusivamente numérica, convirtiendo un checkpoint NVFP4 a GGUF y construyendo una escalera de precisión sobre las cabezas de salida.
 
-La arquitectura del modelo base es un transformer denso híbrido de 27B con Gated DeltaNet y Gated Attention cada cuarta capa, más una cabeza MTP (Multi-Token Prediction) embebida que actúa como drafter para decodificación especulativa sin necesidad de un modelo auxiliar. El repositorio incluye además un proyector de visión (`mmproj-BF16.gguf`) que habilita entrada multimodal al combinarse con cualquiera de los siete ficheros.
+La propuesta diferencial del repositorio es que los siete ficheros comparten un backbone NVFP4 idéntico byte a byte de 448 tensores (verificado con SHA-256 por tensor), y solo difieren en la precisión del `lm_head`, el token embedding y la cabeza MTP. Esto permite elegir el equilibrio entre VRAM y calidad de salida sin cambiar el núcleo del modelo. Todos los ficheros incorporan la cabeza MTP, de modo que la decodificación especulativa funciona sin un drafter separado mediante `--spec-type draft-mtp`.
 
-Su relevancia práctica es doble: por un lado, demuestra un flujo de cuantización NVFP4 a GGUF con verificación SHA-256 por tensor; por otro, ofrece siete puntos de operación entre 14,86 GB y 19,69 GB que permiten ajustar el uso de VRAM frente a la pérdida de perplejidad. La licencia declarada es Apache 2.0, aunque conviene revisar la cadena de modelos base antes de un uso comercial.
+El modelo está pensado para GPUs Blackwell (sm_120) con soporte de NVFP4 en llama.cpp, y se distribuye bajo licencia Apache 2.0. Es relevante para quienes quieran ejecutar un modelo de 27B con decodificación especulativa integrada y control fino sobre el coste de memoria de las capas de salida. Conviene señalar que el dato de parámetros totales del repositorio en safetensors (460,7 millones) no es coherente con un modelo de 27B, por lo que se trata de un artefacto de los metadatos y no del tamaño real del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso híbrido: Gated DeltaNet + Gated Attention cada cuarta capa, con cabeza MTP embebida |
-| Parametros totales | 27B (modelo base declarado); el checkpoint safetensors del repo registra 460.730.096 parámetros, dato inconsistente con el nombre del modelo |
+| Arquitectura | Transformer denso hibrido: Gated DeltaNet + Gated Attention cada cuarta capa, con cabeza MTP embebida |
+| Parametros totales | 27B (segun nombre del modelo base); el campo safetensors del repo indica 460.730.096, dato no coherente con el modelo |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | NVFP4 (backbone), Q2_K, Q3_K, IQ4_XS, Q5_0, Q6_K, Q8_0, BF16 según la variante y el grupo de tensores (lm_head, token_embd, cabeza MTP) |
-| Idiomas soportados | Inglés y multilingüe (según tags del repositorio) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Backbone NVFP4; cabezas en Q2_K, Q3_K, Q4_K, Q5_0, IQ4_XS, Q6_K, Q8_0 y BF16 segun tier |
+| Idiomas soportados | Ingles y multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (siete ficheros) + proyector de visión GGUF en BF16 |
+| Formato de pesos | GGUF (siete tiers) y proyector de vision GGUF BF16 |
+| Tamano del repo | 350,2 GB |
+| Tensores por tier | 1.314 (1.122 originales + 192 companeros `.scale`) |
+| Backbone compartido | 448 tensores NVFP4 identicos byte a byte entre tiers |
+| Vectores `ssm_alpha` | 48, en F32 |
+| GPU objetivo | NVIDIA Blackwell (sm_120) |
+| Decodificacion especulativa | MTP embebido (`--spec-type draft-mtp`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina capas de atención clásica con Gated DeltaNet, un mecanismo de estado recurrente con compuertas que sustituye a la atención en tres de cada cuatro capas. Esta hibridación reduce el coste de cómputo y memoria en contextos largos frente a un transformer denso convencional del mismo tamaño. La cabeza MTP permite predecir varios tokens por paso y se emplea como drafter interno en `llama.cpp` mediante `--spec-type draft-mtp`, sin necesidad de cargar un modelo especulador separado.
+El modelo base es un transformer denso de 27B parámetros con una arquitectura híbrida que alterna capas Gated DeltaNet (un mecanismo de estado recurrente lineal) con capas Gated Attention cada cuarta capa. Esta combinación busca reducir el coste de atención en secuencias largas manteniendo la calidad de un transformer convencional. El modelo incorpora además una cabeza MTP (Multi-Token Prediction) que predice varios tokens por paso y actúa como drafter interno para decodificación especulativa, lo que acelera la generación sin necesidad de un modelo borrador externo.
 
-No se dispone de información sobre el corpus de entrenamiento, el número de tokens, ni sobre si el tune de DavidAU incluyó RLHF, DPO u otras fases de alineamiento. El trabajo de `esatapedico` se limita a la conversión numérica: parte de un checkpoint NVFP4 de 256 tensores, normaliza 192 tensores adicionales a NVFP4 y mantiene los 48 vectores `ssm_alpha` en F32, dando lugar a un backbone de 448 tensores idéntico byte a byte en las siete variantes. Cada fichero contiene 1.122 tensores en total y la integridad se verifica con SHA-256 por tensor y por fichero.
+El ajuste fino Ultimate-Heretic Turbo-Brilliance-50x-AGI-NEO es obra de DavidAU y no se documentan en la información disponible los detalles de su dataset, número de tokens, composición ni si hubo RLHF o DPO. La model card del repositorio de esatapedico se limita a describir el proceso de conversión y cuantización: un checkpoint NVFP4 de 256 tensores convertido a GGUF, más 192 tensores normalizados a NVFP4 al construir los tiers, con verificación SHA-256 por tensor del backbone compartido. La innovación técnica destacable de este repositorio es la escalera de precisión sobre las cabezas de salida, que permite ajustar el coste de memoria de las capas que más afectan a la calidad y a la velocidad de decodificación.
 
 ## Capacidades
 
-- Generación de texto en inglés y otros idiomas, con el sesgo multilingüe heredado de la familia Qwen.
-- Razonamiento y conversación multi-turno, condicionados por el tune "Heretic Uncensored" del modelo base.
-- Entrada multimodal de imagen gracias al proyector `mmproj-BF16.gguf`, que se carga con `--mmproj` junto a cualquier variante.
-- Decodificación especulativa MTP integrada en todos los ficheros, lo que acelera la generación sin drafter externo.
-- Compatibilidad con el ecosistema `llama.cpp` para inferencia local y serving.
-- No se documenta soporte explícito de tool calling, function calling ni flujos de agentes multi-paso en la información disponible.
+- Generación de texto y conversación multi-turno con plantilla de chat embebida.
+- Razonamiento y matemáticas, heredados del modelo base Qwen3.8-27B (sin datos de benchmark en la información disponible).
+- Generación de código, presumiblemente por herencia del modelo base (no verificado en la información disponible).
+- Capacidades de visión mediante el proyector `mmproj-BF16.gguf`, que se empareja con cualquier tier usando `--mmproj`.
+- Decodificación especulativa con cabeza MTP integrada en todos los ficheros (`--spec-type draft-mtp`), sin drafter externo.
+- Soporte multilingüe según los tags del repositorio (inglés y multilingüe).
+- Ajuste "uncensored" y "heretic" del modelo base, orientado a reducir rechazos en la generación.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU Blackwell: los siete ficheros están pensados para `llama.cpp` sobre sm_120, de modo que un equipo con RTX 50 series puede servir el modelo con la variante que mejor encaje en su VRAM.
-- Despliegue con presupuesto de VRAM ajustado: la variante VERY-LOW (14,86 GB) permite cargar el modelo en GPUs de 16 GB, mientras que VERY-HIGH (19,69 GB) aprovecha tarjetas de 24 GB con cabezas en BF16.
-- Generación de texto interactiva con baja latencia: la cabeza MTP embebida actúa como drafter y acelera la decodificación en `llama.cpp` sin cargar un modelo especulador adicional.
-- Experimentación con modelos sin censura: el tune "Heretic Uncensored" está orientado a investigación sobre comportamiento de modelos sin las restricciones de alineamiento habituales, siempre con revisión de contenido en producción.
-- Análisis de imágenes con un LLM local: combinando cualquier variante con `mmproj-BF16.gguf` se obtiene un pipeline multimodal que responde a preguntas sobre imágenes sin depender de APIs externas.
-- Evaluación de pipelines de cuantización: la escalera de siete niveles con backbone idéntico y verificación SHA-256 sirve para medir el impacto de la precisión en lm_head, embeddings y cabeza MTP sobre la perplejidad y la velocidad.
-- Prototipado de asistentes conversacionales multilingües en entornos aislados, donde el modelo se ejecuta íntegramente en hardware propio.
+- Despliegue local en GPU Blackwell: los tiers de 14,86 GB a 19,69 GB permiten ejecutar un modelo de 27B en una sola GPU consumer de gama alta con memoria suficiente, eligiendo el tier según la VRAM libre.
+- Generación de texto interactiva de baja latencia: la cabeza MTP embebida activa decodificación especulativa sin drafter separado, lo que reduce el tiempo por token en comparación con decodificación autoregresiva estándar.
+- Procesamiento de imágenes y documentos: el proyector `mmproj-BF16.gguf` añade visión al modelo, útil para descripción de imágenes, extracción de información de capturas o análisis de diagramas.
+- Prototipado de asistentes conversacionales sin filtros restrictivos: el ajuste "uncensored" del modelo base lo hace adecuado para entornos de investigación donde se necesita estudiar el comportamiento del modelo sin rechazos sistemáticos.
+- Evaluación comparativa de cuantizaciones: al compartir backbone idéntico byte a byte, los siete tiers permiten medir el impacto aislado de la precisión de `lm_head` y embeddings sobre la calidad de salida, útil para investigación en cuantización.
+- Inferencia en entornos con memoria limitada: el tier VERY-LOW (14,86 GB) permite ejecutar el modelo en GPUs con 16 GB de VRAM sacrificando precisión en las cabezas.
+- Integración en llama.cpp: los ficheros GGUF son compatibles con el ecosistema llama.cpp, lo que facilita su uso en aplicaciones de escritorio y servidores ligeros.
 
 ## Benchmarks y rendimiento
 
-El autor publica perplejidad sobre un corpus diverso (menor es mejor), con un ancla de referencia de 3,2445:
-
-| Variante | Perplejidad |
-|---|---|
-| VERY-LOW | 3,3414 ± 0,07566 |
-| COMPACT-LOW | 3,3559 ± 0,07670 |
-| LOW | 3,3237 ± 0,07518 |
-| MEDIUM | 3,3206 ± 0,07531 |
-| MID-HIGH | 3,3351 ± 0,07585 |
-| HIGH | 3,3207 ± 0,07530 |
-| VERY-HIGH | 3,3089 ± 0,07469 |
-
-La horquilla completa se sitúa entre un 2 % y un 3,5 % por encima del ancla. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni perplejidad para ninguno de los siete tiers, y tampoco se documentan mediciones de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 14,86 GB (VERY-LOW) y 19,69 GB (VERY-HIGH) solo para los pesos; hay que sumar el espacio de contexto KV y, si se usa visión, los 0,93 GB del proyector.
-- GPUs recomendadas: Blackwell sm_120 (RTX 50 series) por el soporte NVFP4; también cabe en A100 y H100, aunque el rendimiento de NVFP4 está optimizado para la generación Blackwell.
-- Consumer GPU: sí, en tarjetas de 16 GB con VERY-LOW o COMPACT-LOW y en tarjetas de 24 GB con MEDIUM, MID-HIGH, HIGH o VERY-HIGH.
-- Despliegue: `llama.cpp` es el runtime objetivo; para decodificación especulativa hay que activar `--spec-type draft-mtp`. No se documenta soporte en vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: entre 14,86 GB (tier VERY-LOW) y 19,69 GB (tier VERY-HIGH) solo para los pesos; hay que añadir la memoria para el contexto KV y el proyector de visión (0,93 GB) si se usa.
+- GPU recomendadas: NVIDIA Blackwell (sm_120) por el soporte nativo de NVFP4; el repositorio está construido explícitamente para esta arquitectura.
+- GPU consumer: los tiers bajos y medios caben en GPUs de 16-24 GB de VRAM; los tiers HIGH y VERY-HIGH requieren al menos 20-24 GB para los pesos.
+- Opciones de despliegue: llama.cpp con soporte NVFP4 y `--spec-type draft-mtp`; no se documentan otras opciones (vLLM, TGI) en la información disponible.
+- Proyector de visión: `mmproj-BF16.gguf` (0,93 GB) se carga con `--mmproj` junto a cualquier tier.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Este repositorio (Qwen3.8-27B Ultimate Heretic NVFP4 MTP GGUF) | 27B denso | No disponible | GGUF NVFP4 + escalera de precisión | Apache 2.0 | Siete variantes, MTP embebido, visión opcional |
-| `DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored` | 27B denso | No disponible | Safetensors | No disponible | Modelo base del tune; sin cuantizar |
-| `esatapedico/Qwen3.8-27B-...-NVFP4` (256 tensores) | 27B denso | No disponible | NVFP4 | Apache 2.0 | Checkpoint clásico del que parte esta familia |
-| `esatapedico/Qwen3.8-27B-...-NVFP4-W4A16-T400` | 27B denso | No disponible | W4A16 (400 tensores) | Apache 2.0 | Checkpoint de serving con otra estrategia de cuantización |
+| Este repositorio (Qwen3.8-27B Ultimate-Heretic) | 27B denso | No disponible | Apache 2.0 | GGUF NVFP4 | MTP embebido, siete tiers, vision opcional |
+| DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored | 27B denso | No disponible | No disponible | Safetensors | Modelo base del que deriva este repositorio |
+| Qwen3.8-27B (Alibaba) | 27B denso | No disponible | No disponible | No disponible | Modelo original sin ajuste fino |
 
-No se dispone de datos de benchmarks comparativos con modelos de otras familias, por lo que la comparación se limita a las variantes del mismo linaje.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- El tune "Heretic Uncensored" está diseñado para reducir las restricciones de alineamiento; puede generar contenido inapropiado y requiere filtros propios en producción.
-- Riesgo de alucinación inherente a un modelo de 27B sin datos públicos de evaluación en razonamiento o matemáticas.
-- Los datos de parámetros son inconsistentes: el nombre indica 27B, pero el checkpoint safetensors del repo registra 460.730.096 parámetros; conviene verificar el tamaño real antes de dimensionar el hardware.
-- La perplejidad publicada está entre un 2 % y un 3,5 % por encima del ancla, con solapamiento de intervalos entre variantes; la elección de tier no debe basarse solo en ese dato.
-- El soporte de NVFP4 está atado a Blackwell sm_120; en GPUs anteriores el rendimiento puede degradarse o requerir conversión.
-- La licencia Apache 2.0 se declara en este repositorio, pero la cadena de modelos base (DavidAU y Qwen3.8) debe revisarse por separado antes de un uso comercial.
-- No se documenta longitud de contexto, soporte de tool calling ni idiomas distintos del inglés y "multilingual" genérico.
-- El repositorio ocupa 234,1 GB, por lo que la descarga completa de las siete variantes exige espacio de almacenamiento considerable.
+- El dato de parámetros totales del repositorio en safetensors (460,7 millones) no es coherente con un modelo de 27B; no debe usarse como referencia de tamaño.
+- El ajuste "uncensored" y "heretic" puede producir contenido que los modelos alineados rechazarían; requiere supervisión en producción y revisión de políticas de uso.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad en la información disponible.
+- Longitud de contexto no documentada; no se puede garantizar el rendimiento en secuencias largas.
+- El repositorio está construido para NVFP4 en GPUs Blackwell (sm_120); en hardware anterior el soporte puede ser limitado o inexistente.
+- Los tiers con cabezas en Q2_K y Q3_K (VERY-LOW, COMPACT-LOW) pueden degradar la calidad de salida de forma apreciable.
+- El modelo base y su dataset de ajuste fino no están documentados en la información disponible; se desconoce la composición de los datos de entrenamiento.
+- La licencia Apache 2.0 se aplica al repositorio de conversión, pero conviene verificar la licencia del modelo base y del ajuste de DavidAU antes de uso comercial.
+- No se documentan resultados de benchmarks ni pruebas de perplejidad para ninguno de los tiers publicados.
 
 ## Enlaces
 
@@ -98,4 +96,4 @@ No se dispone de datos de benchmarks comparativos con modelos de otras familias,
 - Modelo base: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored
 - Checkpoint NVFP4 de 256 tensores: https://huggingface.co/esatapedico/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-NVFP4
 - Checkpoint W4A16 de 400 tensores: https://huggingface.co/esatapedico/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-NVFP4-W4A16-T400
-- Sitio del autor de la conversión: https://www.esatapedico.com
+- Sitio del autor: https://www.esatapedico.com

@@ -2,102 +2,90 @@
 
 ## Resumen
 
-Dvi-Model-7B es un ajuste fino (finetune) del modelo Qwen2.5-Coder-7B publicado por el usuario Clobax-Creator en Hugging Face. Se trata de un modelo causal de generación de texto especializado en código, derivado directamente del checkpoint base de Alibaba Cloud (Qwen) y distribuido bajo licencia Apache 2.0. El repositorio tiene 7.615.616.512 parámetros reales según los pesos en safetensors, lo que confirma que mantiene la arquitectura original de Qwen2.5-Coder-7B sin cambios estructurales.
+Dvi-Model-7B es un modelo de lenguaje de 7.615.616.512 parámetros (7,61B) publicado por el usuario Clobax-Creator en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una fusión (merge) mediante SLERP (Spherical Linear Interpolation) de dos modelos base: Qwen/Qwen2.5-Coder-7B-Instruct, orientado a generación de código e instrucciones, y deepseek-ai/DeepSeek-R1-Distill-Qwen-7B, orientado a razonamiento analítico multi-paso. El objetivo declarado es combinar la síntesis de código estructurada con la deducción lógica paso a paso en un único checkpoint de 7,6B.
 
-La model card del autor reproduce prácticamente la documentación oficial de Qwen2.5-Coder-7B-Instruct, por lo que las especificaciones técnicas, la arquitectura y las capacidades descritas corresponden al modelo base de Qwen más que a un desarrollo propio del autor. No se documentan en la información disponible los detalles del proceso de ajuste fino aplicado, el dataset utilizado ni los hiperparámetros empleados.
+El modelo emplea la arquitectura Qwen2.5 (transformer causal de 28 capas) y hereda el tokenizador y la plantilla de chat ChatML del modelo Qwen. La fusión se realizó capa a capa con curvas de interpolación complementarias para los bloques de self-attention y MLP, lo que busca equilibrar ambos dominios de capacidad. Se distribuye bajo licencia Apache 2.0 y con pesos en safetensors.
 
-El modelo es relevante como ejemplo de la práctica habitual de publicar derivados de Qwen2.5-Coder con ajustes específicos, aunque en este caso concreto no hay evidencia pública de benchmarks propios ni de diferencias medibles respecto al modelo base. Su interés principal radica en la base sólida sobre la que se construye: un modelo de 7.610 millones de parámetros con contexto nativo de 32.768 tokens extensible a 131.072 mediante YaRN y licencia permisiva para uso comercial.
+Es relevante ahora por dos motivos: por un lado, ilustra la práctica extendida de crear modelos híbridos código-razonamiento sin coste de entrenamiento; por otro, la propia model card advierte de que esta versión está **deprecada** por un bug en la fusión del tokenizador, y remite a una versión corregida (Clobax-Creator/DVI-MODEL-8B). Con solo 80 descargas y 1 like, es un experimento de nicho, no un modelo listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con RoPE, SwiGLU, RMSNorm y Attention QKV bias |
-| Parametros totales | 7.615.616.512 (7,61B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens nativos; 131.072 con YaRN (factor 4.0) |
-| Tipos de cuantizacion | No especificados por el autor; al ser compatible con transformers y safetensors, admite cuantizaciones estandar (GGUF, AWQ, GPTQ) mediante herramientas externas |
-| Idiomas soportados | Inglés (en) según la model card; el modelo base Qwen2.5-Coder tiene cobertura multilingüe más amplia no declarada aquí |
+| Arquitectura | Transformer causal (Qwen2.5, 28 capas) |
+| Parámetros totales | 7.615.616.512 (7,61B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos publicados en float16/safetensors) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
-| Capas | 28 |
-| Cabezas de atención | 28 para Q, 4 para KV (GQA) |
-| Parámetros no-embedding | 6,53B |
-| Modelo base | Qwen/Qwen2.5-Coder-7B |
-| Tamaño del repositorio | 15,2 GB |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura transformer estándar de la familia Qwen2.5, con 28 capas, atención con Grouped Query Attention (28 cabezas de consulta y 4 de clave-valor), normalización RMSNorm, activación SwiGLU, codificaciones posicionales rotatorias (RoPE) y sesgo en las proyecciones QKV. El contexto nativo configurado en `config.json` es de 32.768 tokens, ampliable a 131.072 mediante escalado YaRN con factor 4.0, técnica que el autor documenta siguiendo la guía oficial de Qwen.
+El modelo es una fusión por SLERP de dos checkpoints de la familia Qwen2.5 de 7B, ambos con arquitectura transformer causal de 28 capas y tokenizador compatible. No hay entrenamiento adicional: los pesos resultan de interpolar esféricamente los tensores de los modelos base. La configuración de merge documentada aplica curvas distintas por tipo de bloque: para `self_attn` usa los coeficientes `[0.0, 0.5, 0.3, 0.7, 1.0]`, para `mlp` usa `[1.0, 0.5, 0.7, 0.3, 0.0]` (complementaria), y para el resto de capas y embeddings un valor fijo de `0.5`, con `dot_threshold = 0.9995`. La idea es que la atención herede más del modelo de código en unas capas y del de razonamiento en otras, mientras el MLP hace lo contrario.
 
-Según la model card heredada del modelo base, Qwen2.5-Coder se entrenó sobre 5,5 billones de tokens que combinan código fuente, datos de grounding texto-código y datos sintéticos, con etapas de preentrenamiento y postentrenamiento. No se detalla en la información disponible qué ajuste adicional aplicó Clobax-Creator sobre el checkpoint base, ni si hubo RLHF, DPO o supervisión específica. Tampoco se documentan innovaciones técnicas propias del derivado.
+No se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF/DPO, ya que no hubo entrenamiento: las capacidades provienen íntegramente de los modelos base. La innovación técnica es, por tanto, el esquema de merge por capas; no se mencionan decodificación especulativa, atención lineal ni otras optimizaciones de inferencia. La model card indica que esta versión está deprecada por un bug en la fusión del tokenizador.
 
 ## Capacidades
 
-- Generación de código en múltiples lenguajes de programación, con especial énfasis en tareas de escritura, razonamiento y corrección de código.
-- Razonamiento sobre código: explicación de fragmentos, detección de errores y propuesta de correcciones.
-- Razonamiento matemático y competencias generales heredadas de la familia Qwen2.5.
-- Conversación multi-turno mediante plantilla de chat (`apply_chat_template`).
-- Soporte de contexto largo hasta 131.072 tokens con configuración YaRN.
-- Compatibilidad con pipelines de `transformers`, `text-generation-inference` y despliegue en endpoints compatibles.
-- Capacidad de actuar como base para agentes de código, según la documentación del modelo original.
-- Capacidades multilingües del modelo base no declaradas explícitamente en esta ficha (solo se lista inglés).
+- Generación de texto y conversación multi-turno con plantilla ChatML.
+- Generación de código: funciones, algoritmos y explicación de la lógica (heredado de Qwen2.5-Coder-7B-Instruct).
+- Razonamiento multi-paso y cadenas de deducción (heredado de DeepSeek-R1-Distill-Qwen-7B; la model card menciona etiquetas think en el modelo de origen).
+- Seguimiento de instrucciones con rol de sistema.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma declarada.
+- Tool calling / function calling: no disponible de forma explícita en la información proporcionada.
+- Soporte de agentes: no documentado.
+- Visión o audio: no soportado (modelo solo de texto).
 
 ## Casos de uso
 
-- Asistente de programación en IDE: el modelo puede autocompletar funciones, generar tests unitarios y explicar código existente, aprovechando su especialización en código y su contexto de 32.768 tokens para manejar archivos completos.
-- Revisión de código automatizada en pipelines de CI/CD: integrado mediante la API de transformers o TGI, puede analizar diffs y sugerir correcciones antes del merge, con la ventaja de su licencia Apache 2.0 para uso comercial.
-- Generación de documentación técnica: a partir de código fuente y comentarios, el modelo produce descripciones de API y guías de uso, tarea para la que el entrenamiento en grounding texto-código resulta adecuado.
-- Migración de código entre lenguajes: su capacidad de razonamiento sobre código permite traducir fragmentos entre lenguajes manteniendo la semántica, útil en proyectos de modernización de legacy.
-- Chatbot de soporte para desarrolladores: con contexto largo puede mantener conversaciones multi-turno sobre una base de código extensa, respondiendo dudas sobre arquitectura o dependencias.
-- Análisis de repositorios completos: configurando YaRN para 131.072 tokens, puede procesar múltiples archivos en una sola pasada para tareas de auditoría o resumen de proyectos.
-- Generación de consultas SQL y scripts de automatización: tareas de código estructurado donde el modelo base demuestra buen rendimiento según la documentación de Qwen.
+- Asistencia a programadores en el editor: el modelo puede generar funciones y explicar su lógica, como en el ejemplo de la model card (subcadena palindrómica más larga), aprovechando la base Qwen2.5-Coder.
+- Explicación de algoritmos con razonamiento paso a paso: útil para material didáctico donde se pide no solo el código sino la justificación de cada decisión.
+- Revisión de fragmentos de código con razonamiento: dado un bloque, el modelo puede analizar casos límite y proponer correcciones, aunque requiere validación humana.
+- Prototipado de scripts en Python: generación rápida de utilidades y funciones auxiliares en entornos de desarrollo exploratorio.
+- Generación de problemas de programación con solución razonada: para bancos de ejercicios o tests internos, combinando código y explicación.
+- Experimentación en investigación sobre merges de modelos: sirve como caso de estudio de fusión SLERP por capas para quienes investigan técnicas de model merging.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al blog oficial de Qwen2.5-Coder para los resultados del modelo base, pero no aporta métricas propias del ajuste fino de Clobax-Creator.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 15,2 GB de pesos, más overhead de activaciones y caché KV, lo que sitúa el requisito práctico en torno a 16-18 GB.
-- VRAM estimada en cuantización de 8 bits: alrededor de 8 GB; en 4 bits: alrededor de 4-5 GB, aunque estas cuantizaciones no las publica el autor y habría que generarlas con herramientas externas.
-- GPU recomendadas para FP16: A100 40GB, H100, L40S o RTX 4090 (24 GB) para inferencia con contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en FP16 con contexto limitado, y en GPUs de 8-12 GB si se cuantiza a 4-8 bits.
-- Opciones de despliegue: `transformers` (versión igual o superior a 4.37.0), vLLM (recomendado por el autor para contexto largo con YaRN estático), text-generation-inference, y herramientas de cuantización como llama.cpp u Ollama previa conversión a GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada; el autor remite a la tabla de velocidad de la documentación de Qwen.
+- VRAM estimada en float16: aproximadamente 15,2 GB solo para pesos (7,61B × 2 bytes), más overhead de activaciones y caché KV; en la práctica, 18-24 GB.
+- En cuantización de 8 bits: en torno a 8 GB de pesos; en 4 bits, unos 4-5 GB (estimación, no confirmada por el autor).
+- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 (24 GB) para float16 sin cuantizar.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 (24 GB) en float16; en GPUs de 8-12 GB requiere cuantización.
+- Opciones de despliegue: transformers (documentado), text-generation-inference (etiqueta `text-generation-inference`), endpoints compatibles; llama.cpp/Ollama no documentados pero viables si se generan GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dvi-Model-7B (este) | 7,61B | 32.768 (131.072 con YaRN) | Apache 2.0 | Hugging Face, 0 descargas | Finetune de Qwen2.5-Coder-7B sin benchmarks propios |
-| Qwen2.5-Coder-7B-Instruct | 7,61B | 32.768 (131.072 con YaRN) | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base oficial, con benchmarks publicados por Qwen |
-| Qwen2.5-Coder-7B (base) | 7,61B | 32.768 (131.072 con YaRN) | Apache 2.0 | Hugging Face | Checkpoint preentrenado sin instrucciones |
-| DeepSeek-Coder-6.7B-Instruct | 6,7B | 16.384 | DeepSeek License (uso comercial con condiciones) | Hugging Face | Alternativa de tamaño similar, contexto menor |
+| Dvi-Model-7B | 7,61B | no disponible | Merge código + razonamiento | Apache 2.0 | Hugging Face (deprecado) |
+| Qwen2.5-Coder-7B-Instruct | 7B | no disponible en esta ficha | Código e instrucciones | Apache 2.0 | Hugging Face (oficial) |
+| DeepSeek-R1-Distill-Qwen-7B | 7B | no disponible en esta ficha | Razonamiento destilado | no disponible en esta ficha | Hugging Face (oficial) |
+| DVI-MODEL-8B (versión corregida) | no disponible | no disponible | Merge corregido | no disponible | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo para Dvi-Model-7B, por lo que la comparación se limita a parámetros, enfoque y licencia.
 
 ## Limitaciones y advertencias
 
-- No se documenta el proceso de ajuste fino: se desconoce qué datos se usaron, si hubo alineación adicional o si el modelo difiere del base en comportamiento.
-- Ausencia total de benchmarks propios: no hay evidencia de que el finetune mejore o degrade el rendimiento del Qwen2.5-Coder-7B original.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que implica ausencia de validación por parte de la comunidad.
-- La model card reproduce la del modelo base sin adaptaciones sustanciales, lo que puede inducir a confusión sobre las capacidades reales del derivado.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en generación de APIs o funciones inexistentes.
-- Idioma declarado únicamente inglés: el rendimiento en castellano no está garantizado ni documentado.
-- El contexto de 131.072 tokens requiere configuración manual de YaRN y puede degradar el rendimiento en textos cortos si se aplica el escalado de forma estática (advertencia del propio autor).
-- Licencia Apache 2.0 permisiva para uso comercial, pero conviene verificar que el derivado cumpla las condiciones del modelo base de Qwen.
-- Fecha de creación del repositorio (2026-12-08) posterior a la del modelo base, sin trazabilidad pública del proceso de entrenamiento.
+- **Versión deprecada**: la model card indica un bug en la fusión del tokenizador y recomienda usar Clobax-Creator/DVI-MODEL-8B en su lugar. No debería desplegarse en producción.
+- Riesgo de cadenas de razonamiento excesivamente verbosas o errores lógicos sutiles en casos límite, según el propio autor.
+- Solo inglés declarado; sin soporte multilingüe documentado.
+- Riesgo de alucinación inherente a modelos de 7B y a merges sin evaluación publicada.
+- Sin benchmarks: no hay evidencia cuantitativa de que el merge supere a ninguno de los dos modelos base.
+- El código generado debe revisarse y probarse antes de usarse en producción (advertencia explícita del autor).
+- Licencia Apache 2.0, pero conviene verificar las condiciones de los modelos base (Qwen2.5 y DeepSeek-R1-Distill) para uso comercial.
+- Proyecto de un solo autor, con muy poca tracción (80 descargas, 1 like) y sin mantenimiento garantizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Clobax-Creator/Dvi-Model-7B
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B
-- Modelo base instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Blog oficial de Qwen2.5-Coder: https://qwenlm.github.io/blog/qwen2.5-coder-family/
-- Repositorio GitHub: https://github.com/QwenLM/Qwen2.5-Coder
-- Documentación de Qwen: https://qwen.readthedocs.io/en/latest/
-- Paper Qwen2.5-Coder: https://arxiv.org/abs/2409.12186
-- Paper YaRN: https://arxiv.org/abs/2309.00071
-- Paper Qwen2: https://arxiv.org/abs/2407.10671
-- Chat de Qwen: https://chat.qwenlm.ai/
-- Documentación de despliegue con vLLM: https://qwen.readthedocs.io/en/latest/deployment/vllm.html
-- Benchmarks de velocidad: https://qwen.readthedocs.io/en/latest/benchmark/speed_benchmark.html
+- Modelo base Qwen2.5-Coder-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+- Modelo base DeepSeek-R1-Distill-Qwen-7B: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B
+- Versión corregida mencionada: https://huggingface.co/Clobax-Creator/DVI-MODEL-8B
+- Enlace del autor a scripts y proyectos: https://static.hf.space/

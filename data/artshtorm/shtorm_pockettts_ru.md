@@ -2,103 +2,100 @@
 
 ## Resumen
 
-Shtorm_PocketTTS_RU es un modelo de síntesis de voz (text-to-speech) en ruso desarrollado por el usuario ArtShtorm, publicado en Hugging Face bajo licencia CC-BY-4.0. Se trata de un finetune del modelo kyutai/pocket-tts de Kyutai Labs, especializado en la lectura de libros: busca una locución "de audiolibro", con entonación natural y capacidad de clonar una voz a partir de una referencia corta. El modelo cuenta con 109.502.146 parámetros (~109,5 M) y un repositorio de 0,4 GB en formato safetensors.
+Shtorm-PocketTTS-RU es un modelo de síntesis de voz (text-to-speech) en ruso, desarrollado por el usuario independiente ArtShtorm como un fine-tuning del modelo pocket-tts de Kyutai Labs. Está diseñado específicamente para la lectura de audiolibros: busca una entonación natural y una cadencia regular de narración, y añade clonación de voz a partir de una referencia corta de audio. Con unos 109,5 millones de parámetros, es un modelo ligero que puede ejecutarse en CPU.
 
-Arquitectónicamente sigue el diseño compacto de pocket-tts: 6 capas y aproximadamente 100 M de parámetros, pensado para funcionar con rapidez incluso en CPU. El autor indica que el entrenamiento partió de un modelo profesor de 24 capas (derivado de una versión inglesa de 24 capas de Kyutai) y aplicó destilación hacia 6 capas con el guidance "horneado" (integrado), evitando el doble paso en generación. El tokenizador es SentencePiece entrenado sobre un corpus ruso de 4000 tokens.
+La arquitectura hereda la del pocket-tts original: una red de 6 capas con un tokenizador SentencePiece entrenado sobre un corpus ruso de 4000 tokens. El repositorio distribuye dos variantes de configuración, "fast" y "slow", que difieren en la cadencia de la locución (no en la calidad), además de la versión anterior v1. El modelo solo admite texto en cirílico: la escritura latina y los dígitos deben normalizarse a ruso antes de la síntesis.
 
-Es relevante porque demuestra que es posible adaptar un modelo TTS pequeño y ligero a un idioma concreto (ruso) y a un dominio específico (lectura de libros) manteniendo un coste computacional bajo, algo útil para despliegues en hardware modesto o sin GPU.
+Es relevante para quien necesite narración en ruso con voz personalizada en entornos con recursos limitados, ya que el tamaño reducido permite inferencia en CPU sin GPU dedicada. La licencia CC-BY-4.0 facilita su uso comercial con atribución, siempre que se respeten las restricciones éticas sobre clonación de voz.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer compacto de 6 capas (arquitectura pocket-tts de Kyutai) |
-| Parametros totales | 109.502.146 (~109,5 M) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible; el autor recomienda fragmentos de texto de hasta ~180 caracteres |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se publican cuantizaciones) |
+| Arquitectura | Red neuronal de 6 capas basada en pocket-tts (Kyutai); tokenizador SentencePiece de 4000 tokens |
+| Parametros totales | 109.502.146 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (recomendación del autor: fragmentos de ~120-180 caracteres) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Ruso (ru) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors |
-| Modelo base | kyutai/pocket-tts (relacion: finetune) |
-| Libreria | pocket-tts |
-| Tamano del repositorio | 0,4 GB |
+| Formato de pesos | Safetensors |
+| Tamano del repositorio | 1,3 GB |
+| Modelo base | kyutai/pocket-tts (fine-tuning) |
+| Variantes incluidas | fast (config.yaml), slow (config_slow.yaml) y v1 (carpeta v1/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura pocket-tts de Kyutai, descrita por el autor como un transformer de 6 capas y unos 100 M de parámetros. El proceso de entrenamiento indicado en la model card consiste en tomar un modelo profesor de 24 capas (procedente de una versión inglesa de 24 capas de Kyutai) y destilarlo en la variante de 6 capas con el guidance integrado, de modo que la generación no requiere doble pasada. El tokenizador es un SentencePiece entrenado sobre un corpus en ruso con un vocabulario de 4000 tokens.
+El modelo parte de la arquitectura de pocket-tts de Kyutai, una red de 6 capas y aproximadamente 100 millones de parámetros pensada para síntesis de voz rápida, incluso en CPU. Sobre esa base, el autor ha realizado un fine-tuning para ruso con un tokenizador SentencePiece propio, entrenado sobre un corpus ruso y compartido por las variantes v1 y v2. El texto de entrenamiento estaba anotado con marcas de acentuación (acento agudo, U+0301), de modo que el modelo aprende a colocar el estrés léxico cuando se le indica.
 
-La especialización es explícitamente hacia la lectura de libros: el modelo fue ajustado para lograr una locución uniforme, con entonación viva y soporte de clonación de voz a partir de una referencia de audio corta (el autor recomienda 5 segundos de habla limpia y una frase completa). También se entrenó con texto acentuado mediante el signo acuto (U+0301), lo que permite controlar la posición de las sílabas tónicas en la síntesis.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card describe dos configuraciones de inferencia, "fast" y "slow", que ajustan la cadencia de la locución: en una misma capa de prueba la diferencia es de aproximadamente el 7 % en duración (11:01 frente a 11:48). La versión v2 (01.10.2026) mejora la versión v1 (26.09.2026), que se conserva en el repositorio.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en ruso a partir de texto escrito.
-- Lectura de libros y textos largos con estilo de audiolibro.
-- Clonacion de voz por referencia: el modelo copia el timbre, el tempo y la banda de frecuencia a partir de un audio de referencia corto (~5 s recomendados).
-- Control de acentuacion mediante el signo acuto (U+0301) en el texto de entrada.
-- Soporte de dialogos y parrafos, con metricas diferenciadas para ambos tipos de contenido.
-- Salida de audio a la frecuencia de muestreo definida por el modelo (`model.sample_rate`).
-- No dispone de tool calling ni function calling.
-- No dispone de modo agente ni razonamiento multi-paso.
-- No dispone de capacidades de vision ni de audio de entrada mas alla de la referencia de voz para clonacion.
+- Síntesis de voz en ruso a partir de texto en cirílico.
+- Clonación de voz mediante una referencia de audio de unos 5 segundos con una frase completa; el modelo replica timbre, tempo y banda de frecuencia.
+- Dos estilos de locución seleccionables: "fast" (más vivo, con mayor rango de entonación) y "slow" (pausas más amplias y tono más uniforme).
+- Control de acentuación léxica mediante el acento agudo (U+0301) en el texto de entrada.
+- Orientación específica a lectura de libros: cadencia regular y entonación natural para pasajes largos.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni uso como agente.
+- No dispone de capacidades multimodales de entrada (visión, audio de entrada salvo la referencia de voz para clonación) ni de modo de razonamiento.
 
 ## Casos de uso
 
-- Produccion de audiolibros: el modelo esta ajustado especificamente para lectura de libros con entonacion uniforme, y permite generar horas de narracion en lote a partir de un unico texto, con clonacion de una voz consistente para todo el titulo.
-- Accesibilidad para personas con discapacidad visual: conversion de articulos, documentos o libros electronicos a audio en ruso con una voz natural y comprensible (CER del 1,6 % en parrafos de libro).
-- Doblaje y locucion de contenido editorial: narracion de noticias, boletines o revistas con una voz clonada que mantenga el estilo de una marca o locutor concreto.
-- Asistentes de voz embebidos en ruso: al ser un modelo de ~109,5 M de parametros y ejecutable en CPU, puede integrarse en dispositivos con recursos limitados que necesiten sintesis de voz local.
-- Generacion de podcasts o contenido educativo: lectura de guiones y dialogos con control de acentuacion para asegurar la pronunciacion correcta de terminos tecnicos o nombres propios.
-- Prototipado rapido de interfaces de voz: gracias a su tamano reducido y a la libreria pocket-tts, permite iterar en la generacion de audio sin depender de GPUs de gama alta.
-- Personalizacion de voces para contenidos multimedia: clonacion de la voz de un narrador autorizado para series de audio o materiales corporativos, siempre con consentimiento explicito del propietario de la voz.
-- Postproduccion de audio para videojuegos o e-learning: generacion por lotes de lineas de dialogo con una voz consistente y controlable en velocidad y entonacion mediante la referencia.
+- Producción de audiolibros en ruso: el modelo está ajustado para narración de texto largo con cadencia de lectura, por lo que puede sintetizar capítulos por fragmentos de 120-180 caracteres y concatenar el audio resultante.
+- Clonación de la voz de un narrador: con una muestra de 5 segundos de una frase completa se puede mantener un timbre consistente a lo largo de todo un libro, siempre con consentimiento del titular de la voz.
+- Generación de contenido editorial en ruso: artículos, boletines o notas de prensa convertidos a audio con una voz personalizada de marca.
+- Accesibilidad: lectura en voz alta de documentos y contenidos web en ruso para usuarios con discapacidad visual, con despliegue en CPU sin GPU.
+- Prototipado y demos de asistentes de voz en ruso: al ser un modelo ligero, permite iterar rápido en entornos de desarrollo sin infraestructura de GPU.
+- Localización de material formativo: cursos y manuales en ruso narrados con una voz uniforme, aprovechando las variantes fast y slow para ajustar el ritmo al contenido.
+- Síntesis por lotes en servidores sin acelerador: el tamaño de ~100 M de parámetros y la inferencia en CPU lo hacen adecuado para pipelines de generación de audio a gran escala con coste bajo.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de calidad de sintesis medidas sobre 7 voces por 5 semillas, para parrafo de libro y dialogo:
+Datos publicados por el autor para la versión v1, medidos sobre 7 voces y 5 semillas, en un párrafo de libro y en un diálogo:
 
 | Metrica | Parrafo de libro | Dialogo |
 |---|---|---|
 | CER (inteligibilidad) | 1,6 % | 4,0 % |
 | UTMOS (calidad de audio) | 3,64 | 3,52 |
-| Obstrucciones / cortes | 0 de 70 | 0 de 70 |
+| Cortes o interrupciones | 0 de 70 | 0 de 70 |
 
-No se han publicado resultados de benchmarks comparativos adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un modelo de sintesis de voz.
+No se han publicado resultados de benchmarks comparativos con otros modelos TTS en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,44 GB en fp32 y 0,22 GB en fp16, calculado a partir de los 109,5 M de parametros; el autor indica que el modelo esta pensado para funcionar rapido en CPU. Estas cifras son estimaciones basadas en el recuento de parametros, no datos publicados por el autor.
-- GPU recomendadas: no se especifican en la informacion disponible. Por tamano, cualquier GPU moderna con al menos 1-2 GB de memoria libre deberia ser suficiente (por ejemplo, GTX 1650, RTX 3060, RTX 4090, A100, H100), aunque no hay cifras oficiales.
-- Compatibilidad con GPU de consumo: si, cabe en cualquier GPU de consumo actual e incluso en CPU, dado el tamano reducido del modelo.
-- Opciones de despliegue: la model card muestra el uso mediante la libreria `pocket-tts` (`TTSModel.load_model`) y `scipy.io.wavfile` para guardar la salida. No se mencionan otros motores (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible.
-- Latencia y throughput: no disponibles. El autor solo indica que es "rapido y en CPU".
+- VRAM estimada para inferencia: no disponible; el modelo está pensado para ejecutarse en CPU, por lo que no requiere GPU dedicada.
+- GPU recomendadas: no aplica de forma estricta; cualquier GPU moderna (RTX 4090, A100, H100) puede ejecutarlo, pero el diseño prioriza CPU.
+- Cabe en GPU de consumo: sí, con amplio margen, dado el tamaño de ~109,5 M de parámetros y un repositorio de 1,3 GB.
+- Opciones de despliegue: la librería pocket-tts (carga mediante `TTSModel.load_model` con configuración remota `hf://`).
+- Latencia y throughput estimados: no disponibles; el autor solo indica que es "rápido" y apto para CPU, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Parametros | Licencia | Notas |
-|---|---|---|---|---|
-| Shtorm_PocketTTS_RU | Ruso | ~109,5 M | CC-BY-4.0 | Finetune de pocket-tts para audiolibro; clonacion de voz |
-| kyutai/pocket-tts | Ingles (base) | ~100 M aprox. | No disponible en la informacion proporcionada | Modelo base del que deriva este finetune |
-| Silero TTS | Ruso y otros | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Alternativa conocida de TTS en ruso ligero |
-| XTTS-v2 (Coqui) | Multilingue (incluye ruso) | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | TTS multilingue con clonacion de voz |
+| Modelo | Parametros | Idiomas | Clonacion de voz | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Shtorm-PocketTTS-RU | ~109,5 M | Ruso | Sí (referencia de ~5 s) | CC-BY-4.0 | Hugging Face |
+| kyutai/pocket-tts (base) | ~100 M | No especificado en la información disponible | No disponible en la información | No disponible en la información | Hugging Face |
+| Alternativas TTS multilingües de gran tamano (p. ej. XTTS, Bark) | No disponible en la información | Múltiples | Variable | Variable | No disponible en la información |
 
-Los datos de parametros, contexto y rendimiento de las alternativas no estan disponibles en la informacion proporcionada, por lo que la comparacion se limita a categoria e idioma.
+No se dispone de datos de benchmarks comparativos con otros modelos TTS en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pausas excesivamente largas en algunos signos de puntuacion, segun reconoce el propio autor.
-- Atenuacion de la amplitud en fragmentos largos (la voz se vuelve mas baja hacia el final); el autor propone corregirlo con normalizacion de volumen a la salida.
-- Recomendacion de dividir el texto en fragmentos de hasta ~180 caracteres para evitar el problema anterior.
-- La clonacion de voz debe realizarse unicamente con el consentimiento explicito del propietario de la voz; el autor prohibe su uso para suplantacion, desinformacion o fines dañinos o ilegales.
-- Licencia CC-BY-4.0: requiere atribucion. Es necesario citar al autor del finetune y a Kyutai Labs como autor del modelo base al reutilizar o redistribuir el modelo.
-- Idiomas: solo ruso. No hay soporte multilingue declarado.
-- Al ser un modelo TTS pequeno, puede producir errores de pronunciacion o acentuacion en palabras poco frecuentes o nombres propios; el uso del signo acuto puede mitigarlo.
-- Como todo modelo generativo, puede presentar alucinaciones a nivel acustico (sonidos o palabras no presentes en el texto de entrada), aunque no se cuantifica en la informacion disponible.
-- No se documentan sesgos especificos (de genero, acento o dialecto) en la informacion proporcionada.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no hay validacion externa de la comunidad ni informes de produccion.
+- Solo admite texto en cirílico: la escritura latina y los dígitos deben normalizarse a ruso antes de la síntesis; el autor indica que la compatibilidad con latín está en desarrollo.
+- Las pausas en los signos de puntuación son en ocasiones demasiado largas.
+- En fragmentos largos se produce una atenuación del volumen hacia el final; el autor recomienda fragmentos de 120-180 caracteres y normalización de volumen en la salida.
+- La variante "fast" puede acelerar en exceso con voces lentas, y la "slow" puede alargar demasiado con voces lentas; la elección depende de la voz y del criterio del usuario.
+- Riesgo de alucinación o artefactos en la prosodia: no se documentan tasas de error más allá del CER de v1 (1,6 % en párrafo y 4,0 % en diálogo).
+- Sesgos conocidos: no se documentan en la información disponible.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero exige citar al autor y el modelo base de Kyutai.
+- Clonación de voz restringida: solo con consentimiento explícito del titular de la voz; prohibido su uso para suplantación, desinformación o fines ilícitos.
+- Al ser un fine-tuning de un modelo base, hereda las limitaciones del pocket-tts original no documentadas en esta ficha.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ArtShtorm/Shtorm_PocketTTS_RU
-- Modelo base en Hugging Face: https://huggingface.co/kyutai/pocket-tts
-- Repositorio de pocket-tts (Kyutai): https://github.com/kyutai-labs/pocket-tts
+- Modelo en Hugging Face: https://huggingface.co/ArtShtorm/Shtorm-PocketTTS-RU
+- Versión v1: https://huggingface.co/ArtShtorm/Shtorm-PocketTTS-RU/tree/main/v1
+- Modelo base: https://huggingface.co/kyutai/pocket-tts
+- Repositorio de pocket-tts: https://github.com/kyutai-labs/pocket-tts

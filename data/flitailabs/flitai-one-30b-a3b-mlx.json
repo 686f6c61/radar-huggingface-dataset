@@ -5,7 +5,7 @@
   "author": "flitailabs",
   "url": "https://huggingface.co/flitailabs/flitai-one-30b-a3b-mlx",
   "created_at": "2026-12-04T11:38:59.000Z",
-  "updated_at": "2026-12-09T05:22:08.000Z",
+  "updated_at": "2026-12-11T07:42:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 60,
+  "downloads_30d": 81,
   "trending_score": 0,
   "parameters": 30532122624,
   "parameters_human": "30.53B",

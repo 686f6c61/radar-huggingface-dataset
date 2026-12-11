@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "aybarsayan/Aybars-Bilge-9B-Base-GGUF",
+  "slug": "aybarsayan-aybars-bilge-9b-base-gguf",
+  "author": "aybarsayan",
+  "url": "https://huggingface.co/aybarsayan/Aybars-Bilge-9B-Base-GGUF",
+  "created_at": "2026-12-11T11:19:11.000Z",
+  "updated_at": "2026-12-11T11:19:14.000Z",
+  "license": "bilge-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "turkish",
+    "text-generation",
+    "tr",
+    "en",
+    "base_model:BILGEM-AI/Bilge-9B-base",
+    "base_model:quantized:BILGEM-AI/Bilge-9B-base",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "BILGEM-AI/Bilge-9B-base",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

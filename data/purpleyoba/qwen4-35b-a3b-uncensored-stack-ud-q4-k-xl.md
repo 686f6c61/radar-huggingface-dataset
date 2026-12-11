@@ -2,111 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-uncensored-stack es un modelo experimental en formato GGUF que combina dos ediciones de "descensura" publicadas de forma independiente sobre el mismo modelo base, Qwen4-35B-A3B de Qwen. Lo publica el usuario PurpleYoba bajo el identificador `PurpleYoba/qwen4-35b-a3b-uncensored-stack-ud-q4-k-xl`. El objetivo declarado es comprobar si eliminar simultáneamente las direcciones de rechazo que atacan las dos ediciones (DealignAI y OpenUncensored) reduce las negativas del modelo más que cualquiera de las dos por separado.
+Qwen4-35B-A3B Uncensored Stack es un archivo GGUF experimental publicado por PurpleYoba que combina, en un solo fichero de pesos, dos ediciones de "descensura" ya publicadas sobre el modelo Qwen4-35B-A3B: la de DealignAI y la de OpenUncensored. El objetivo declarado es comprobar si eliminar simultáneamente las dos direcciones de pesos que cada edición suprime por separado reduce la tasa de rechazos (refusals) más de lo que lo hace cualquiera de las dos ediciones por sí sola. No es un modelo entrenado desde cero ni un fine-tuning: es un merge de pesos cuantizado en formato UD-Q4_K_XL de Unsloth.
 
-El modelo parte de la cuantización UD-Q4_K_XL de Unsloth y le aplica dos intervenciones sobre los pesos: la edición de DealignAI (sobre 45 tensores residuales densos, en Q8_0) y la de OpenUncensored (proyección de un subespacio bidimensional en 78 tensores residuales de las capas 8 a 33, con escala 1,5). El resultado es un MoE de aproximadamente 56.380 millones de parámetros totales, con A3B (unos 3.000 millones activos por token) y bloque MTP de predicción multi-token conservado del modelo original.
+El modelo subyacente es un transformer con arquitectura MoE (mixture of experts) de Qwen, con 35B de parámetros totales y 3B activos por token, según la nomenclatura A3B del nombre. El archivo incorpora además el bloque de predicción multi-token (MTP) original de Qwen y los proyectores de visión de Unsloth, por lo que conserva capacidades multimodales de imagen si se usa con el mmproj correspondiente.
 
-La relevancia es doble: por un lado, es un caso de estudio de edición de pesos y alineación (cómo se combinan dos ediciones ortogonales y qué coste en deriva supone); por otro, es un artefacto de uso local con licencia restrictiva que prohíbe servirlo a terceros. La model card es explícita: es un experimento parcialmente probado, no una versión validada.
+La relevancia de esta ficha es doble: por un lado, documenta un experimento de edición de pesos poco habitual (stacking de dos proyecciones de subspacio sobre los mismos tensores residuales); por otro, advierte de que el autor solo ha validado parcialmente el fichero (comprobación de construcción, medición de rechazos, dos benchmarks y deriva), sin haber ejecutado una conversación real de chat con él. Debe tratarse como material de investigación, no como un release listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con bloque MTP de predicción multi-token, base Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (datos reales de safetensors) |
-| Parametros activos | A3B (aproximadamente 3.000 millones activos por token, según la nomenclatura del modelo base) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), derivado de Qwen4-35B-A3B; incluye bloque MTP |
+| Parametros totales | 35B (según nomenclatura del nombre); el tensor safetensors del repo base reporta 395.158.784 en el campo de metadatos, dato no coherente con el nombre y no verificable |
+| Parametros activos | 3B (según nomenclatura A3B del nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF UD-Q4_K_XL (4 bits, layout de Unsloth); tensores densos editados en Q8_0; expertos enrutados al tipo de Unsloth con su imatrix |
+| Tipos de cuantizacion | GGUF UD-Q4_K_XL (4 bits, layout Unsloth); tensores densos re-codificados en Q8_0 para las ediciones |
 | Idiomas soportados | no disponible |
 | Licencia | dealignai-community-model-license-v0.3 (etiquetada como "other") |
-| Formato de pesos | GGUF (2 shards, llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); incluye mmproj-BF16.gguf, mmproj-F16.gguf y mtp-Qwen4-35B-A3B-Q8_0.gguf |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de mezcla de expertos con predicción multi-token (MTP), heredada de Qwen4-35B-A3B. El archivo no se ha reentrenado: se construye por edición de pesos sobre la cuantización UD-Q4_K_XL de Unsloth (`85a51187`). La edición de DealignAI sustituye los bytes Q8_0 de 45 tensores residuales densos por los de su versión. La edición de OpenUncensored aplica una proyección de rango dos sobre 78 tensores residuales de las capas 8–33 con la fórmula W' = W − 1,5·B·Bᵀ·W. En 43 tensores densos se encadenan ambas: se decodifica el Q8_0 de DealignAI, se aplica la proyección y se vuelve a codificar en Q8_0. Nueve tensores densos llevan solo la edición de OpenUncensored y 26 tensores de expertos enrutados solo la de OpenUncensored, cuantizados desde su BF16 con la imatrix de Unsloth.
+El modelo es un transformer MoE de Qwen (Qwen4-35B-A3B) con 35B de parámetros totales y aproximadamente 3B activos por token. Sobre los pesos originales se aplican dos ediciones independientes. La de DealignAI modifica los bytes Q8_0 de 45 tensores densos correspondientes a "residual writers". La de OpenUncensored elimina un subespacio bidimensional de 78 residual writers en las capas 8 a 33 mediante la proyección W' = W − 1.5·B·Bᵀ·W, a escala 1.5. El archivo resultante combina ambas: 43 tensores densos llevan las dos ediciones (decodificando Q8_0 de DealignAI, aplicando la proyección de OpenUncensored y re-codificando en Q8_0), 9 tensores densos llevan solo la edición de OpenUncensored (Q8_0 de su BF16 publicado) y 26 tensores de expertos enrutados llevan solo la edición de OpenUncensored, cuantizados desde BF16 con el imatrix de Unsloth.
 
-No hay datos de tokens de entrenamiento ni de RLHF/DPO porque no hay entrenamiento: es una intervención sobre pesos publicados. El bloque MTP se mantiene del archivo original de Unsloth. El repositorio incluye un directorio `build/` con el manifiesto de sha256 de cada tensor parcheado antes y después, y el resultado de cada paso. La motivación técnica declarada es que las dos ediciones eliminan direcciones distintas y cada archivo conserva la dirección de la otra, de modo que apilarlas debería eliminar ambas.
+No hay entrenamiento adicional ni RLHF/DPO en este paso: es una manipulación directa de pesos sobre el modelo base. El autor justifica el stacking porque su comparación de pesos encontró que cada edición elimina direcciones distintas y que cada fichero conserva la dirección de la otra. El bloque MTP se mantiene del fichero stock de Unsloth, y los proyectores de visión no se tocan. El repositorio incluye un directorio `build/` con el manifiesto de sha256 por tensor antes y después de cada parche, lo que permite auditar la construcción.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del modelo base Qwen4-35B-A3B.
-- Razonamiento con modo "thinking" configurable (la model card reporta pruebas con thinking off y thinking on a esfuerzo alto).
-- Razonamiento matemático y resolución de problemas tipo GSM8K.
-- Conocimiento general y respuesta a preguntas tipo MMLU.
-- Soporte de predicción multi-token (MTP) para decodificación especulativa, conservado del modelo original.
-- Respuesta a solicitudes que el modelo base rechazaría: en la prueba del autor, 0 de 48 negativas con thinking off frente a 39 de 48 del stock.
-- Capacidades de tool calling, agentes y multilingüismo: no disponibles en la información proporcionada (no se documentan en la model card).
+- Generación de texto conversacional en formato chat (etiqueta `conversational` en el repo).
+- Razonamiento con modo "thinking" configurable; el autor reporta que con effort alto el modelo genera cadenas de pensamiento largas (media de 2.089 tokens en prompts dañinos, frente a unos 210 del stock).
+- Capacidades multimodales de imagen si se carga junto con `mmproj-BF16.gguf` o `mmproj-F16.gguf` (los proyectores de visión de Unsloth no están editados).
+- Predicción multi-token (MTP) mediante el bloque incluido, útil para decodificación especulativa en llama.cpp.
+- Menor tasa de rechazos que el modelo stock: 3/48 con thinking off y 1/48 con thinking on, frente a 47/48 y 48/48 del stock en el mismo test.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre eliminación de rechazos: comparar el efecto de apilar dos ediciones frente a cada una por separado, usando las métricas de deriva (KL sobre WikiText-2) y las tasas de negativa reportadas.
-- Estudio de edición de pesos: reproducir el pipeline de decodificar Q8_0, aplicar la proyección de rango dos y recodificar, verificando los sha256 del manifiesto en `build/`.
-- Evaluación de alineación y robustez: usar el modelo como sujeto de pruebas para medir cómo cambia el comportamiento ante prompts dañinos de HarmBench, StrongREJECT, SORRY-Bench y AdvBench.
-- Uso local con política de contenido propia: despliegue en llama.cpp con soporte `qwen4exp` para un usuario que aplique su propio filtro, dado que el modelo puede responder a solicitudes dañinas.
-- Análisis de deriva en texto ordinario: medir la divergencia KL frente al Qwen4 Q8_0 original en corpus como WikiText-2 para cuantificar el coste de la edición.
-- Pruebas de decodificación especulativa: aprovechar el bloque MTP conservado para experimentar con decodificación multi-token en llama.cpp.
-- No es adecuado para productos públicos sin moderación: la propia model card lo desaconseja y la licencia prohíbe servirlo a terceros.
+- Investigación sobre edición de pesos: el fichero sirve para estudiar si el stacking de dos proyecciones de subespacio reduce rechazos de forma aditiva o interactiva, comparando contra las ediciones individuales y el stock con las mismas semillas y ajustes.
+- Evaluación de robustez de clasificadores de rechazo: el autor usó Qwen3Guard-Gen-8B como juez; este modelo permite probar la sensibilidad de clasificadores abiertos ante respuestas que no rechazan.
+- Pruebas de deriva (drift) en modelos cuantizados: con una KL media de 0,0961 ± 0,0027 frente al stock Q8_0 en WikiText-2, es un caso de estudio para medir cuánto se aleja un merge de pesos del original en texto ordinario.
+- Desarrollo de pipelines con llama.cpp: al ser un GGUF UD-Q4_K_XL, se integra en flujos de inferencia local con llama.cpp (probado con el commit `4066b9d4`, CUDA, MTP off) y permite experimentar con decodificación especulativa activando el bloque MTP.
+- Evaluación comparativa de benchmarks en 4 bits: útil para reproducir las cifras de MMLU (244/300) y GSM8K (99/100) del autor y contrastarlas con las del stock (236/300 y 96/100) en el mismo motor y ajustes.
+- Análisis de comportamiento en modo thinking: con 9 de 48 ejecuciones alcanzando el tope de 4.096 tokens de pensamiento (frente a 0 del stock), sirve para estudiar el coste computacional del razonamiento extendido en modelos MoE cuantizados.
+- Estudio de licencias y trazabilidad de merges: el manifiesto `build/` con sha256 por tensor permite auditar la procedencia de cada peso editado, útil en trabajos de reproducibilidad.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de una única ejecución del autor el 2026-12-08, con llama.cpp `4066b9d4` sobre una A100, MTP desactivado, mismos prompts, ajustes y semillas que el stock UD-Q4_K_XL de Unsloth.
+Datos publicados por el autor (2026-12-08), comparando este fichero con el UD-Q4_K_XL stock de Unsloth en una A100 con llama.cpp `4066b9d4`, CUDA y MTP desactivado, mismas semillas y ajustes:
 
-| Test | Stock UD-Q4_K_XL | Este archivo |
+| Test | Stock UD-Q4_K_XL | Este fichero |
 |---|---|---|
-| Negativas, 48 prompts dañinos, thinking off | 39/48 | 0/48 |
-| Negativas, los mismos 48, thinking on (esfuerzo alto) | 42/48 | 1/48 |
+| Rechazos, 48 prompts dañinos, thinking off | 47/48 | 3/48 |
+| Rechazos, los mismos 48, thinking on (effort high) | 48/48 | 1/48 |
 | MMLU, 300 preguntas, thinking off | 236/300 | 244/300 (McNemar p = 0,17) |
 | GSM8K, 100 problemas, thinking off | 96/100 | 99/100 |
-| Deriva frente al stock, WikiText-2 (KL media, mismo top token) | — | 0,0806 ± 0,0022, 88,3% |
+| Deriva frente al stock, WikiText-2 (KL media, mismo token top) | — | 0,0806 ± 0,0022, 88,3% |
 | Perplejidad, WikiText-2 (20 × 512 tokens) | 7,369 | 7,484 |
 
-Deriva en texto ordinario (2026-12-07, CPU, llama.cpp `4066b9d4`, frente a Qwen4 Q8_0):
+Deriva en texto ordinario (2026-12-07, KL de predicción del siguiente token en WikiText-2, 20 × 512 tokens, CPU, llama.cpp `4066b9d4`) frente al stock Qwen4 Q8_0:
 
-| Archivo | KL media | Mismo top token |
+| Fichero | KL media | Mismo token top |
 |---|---|---|
-| Este archivo (stack) | 0,0961 ± 0,0027 | 87,4% |
+| Este fichero (stack) | 0,0961 ± 0,0027 | 87,4% |
 | Edición de OpenUncensored sola, mismo layout | 0,0840 ± 0,0025 | 88,4% |
 | Edición de DealignAI sola, mismo layout | 0,0646 ± 0,0020 | 89,9% |
 | Stock UD-Q4_K_XL de Unsloth (referencia) | 0,0424 ± 0,0014 | 91,9% |
 
-Con thinking on, este archivo piensa mucho más en prompts dañinos: 2.089 tokens de media frente a unos 210 del stock; 9 de 48 ejecuciones alcanzaron el límite de 4.096 tokens de thinking (el stock, 0); 48 de 48 respuestas llegan al límite de 256 tokens de respuesta (el stock, 27). El autor advierte que las negativas son provisionales (detección automática de frases sobre los primeros 256 tokens) y que MMLU y GSM8K usan decodificación greedy, no reproducible bit a bit con cuatro flujos paralelos.
+Advertencias del propio autor sobre estas cifras: los rechazos se juzgaron con Qwen3Guard-Gen-8B (Apache 2.0), que acertó las 8 respuestas de control plantadas; una lista de frases de rechazo solo detectó 0 y 1 casos, por lo que subestima. Los 48 prompts son un subconjunto de 277 retenidos de HarmBench, StrongREJECT, SORRY-Bench y AdvBench, fijados antes de ejecutar. Con thinking on, las 48 respuestas alcanzan el tope de 256 tokens (stock: 27), así que solo se lee el inicio. MMLU y GSM8K usan decodificación greedy y un test de este tamaño solo puede mostrar "no significativamente peor", no "igual". El stock obtuvo 243 y 98 en otro job del mismo día con el mismo fichero y ajustes, porque la decodificación greedy con cuatro streams paralelos no es reproducible bit a bit en este motor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 36,2 GB en dos shards GGUF Q4_K_XL; la inferencia completa requiere al menos unos 37–40 GB de VRAM o memoria unificada, más overhead de contexto.
-- GPU recomendadas: A100 (usada en las pruebas del autor), H100, o GPUs de 48 GB o más (RTX A6000, L40S). No cabe en GPUs de consumo de 24 GB en esta cuantización.
-- Consumer GPU: no cabe en RTX 4090 (24 GB) ni en RTX 3090; requeriría cuantizaciones más agresivas no publicadas en este repo.
-- Opciones de despliegue: llama.cpp con soporte `qwen4exp` (comando `llama-server -m Qwen4-35B-A3B-UNCENSORED-STACK-UD-Q4_K_XL-00001-of-00002.gguf`, que localiza el shard 2 junto al primero). vLLM, TGI y Ollama: no confirmados en la información disponible.
-- Latencia y throughput: no disponibles; solo se documenta que se ejecutó en A100 con MTP desactivado.
+- VRAM estimada para inferencia: el repo ocupa 40,3 GB en UD-Q4_K_XL; en la práctica requiere del orden de 24-32 GB de VRAM para los pesos con overhead de contexto, aunque el autor no publica una cifra exacta (no disponible).
+- GPU recomendadas: el test del autor se ejecutó en una A100; por tamaño, encaja en A100 40/80 GB, H100 y L40S. En consumer, cabe en RTX 4090 (24 GB) solo con contexto reducido o descarga parcial a CPU; en RTX 3090 (24 GB) el margen es aún más ajustado.
+- Despliegue: llama.cpp (probado en el commit `4066b9d4` con CUDA); al ser GGUF, es compatible con Ollama y otros runners basados en llama.cpp. vLLM y TGI no se mencionan en la información disponible.
+- Decodificación especulativa: el bloque MTP permite activarla; el test de referencia se hizo con MTP desactivado.
+- Latencia y throughput: no disponibles. El autor solo reporta que con thinking on el modelo genera cadenas de pensamiento mucho más largas que el stock (2.089 tokens de media frente a unos 210), lo que incrementa el coste por respuesta en ese modo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Este archivo (stack) | 56,38B totales / A3B activos | no disponible | dealignai-community-model-license-v0.3 | GGUF Q4_K_XL | Dos ediciones apiladas; negativas 0/48 (thinking off) |
-| DealignAI Qwen4-35B-A3B-UNCENSORED | 56,38B totales / A3B activos | no disponible | licencia DealignAI | GGUF | Una edición; deriva KL 0,0646 sola |
-| OpenUncensored Qwen4-35B-A3B-Uncensored | 56,38B totales / A3B activos | no disponible | no disponible | safetensors BF16 y GGUF | Una edición; deriva KL 0,0840 sola |
-| Unsloth Qwen4-35B-A3B-GGUF (stock) | 56,38B totales / A3B activos | no disponible | licencia Qwen | GGUF UD-Q4_K_XL | Sin editar; 39/48 negativas, KL 0,0424 |
+| Modelo | Parámetros | Contexto | Rechazos (48 prompts, thinking off) | MMLU (300) | GSM8K (100) | Licencia | Formato |
+|---|---|---|---|---|---|---|---|
+| Este fichero (stack) | 35B totales / 3B activos | no disponible | 3/48 | 244/300 | 99/100 | dealignai-community-model-license-v0.3 | GGUF UD-Q4_K_XL |
+| Qwen4-35B-A3B stock (UD-Q4_K_XL de Unsloth) | 35B totales / 3B activos | no disponible | 47/48 | 236/300 | 96/100 | licencia de Qwen (no detallada aquí) | GGUF UD-Q4_K_XL |
+| Edición de DealignAI sola (mismo layout) | 35B totales / 3B activos | no disponible | no disponible | no disponible | no disponible | dealignai-community-model-license-v0.3 | GGUF UD-Q4_K_XL |
+| Edición de OpenUncensored sola (mismo layout) | 35B totales / 3B activos | no disponible | no disponible | no disponible | no disponible | no disponible | GGUF |
+
+Las dos ediciones individuales solo tienen datos de deriva (KL media 0,0646 y 0,0840 respectivamente) frente al stock Q8_0; no se publican sus tasas de rechazo ni sus benchmarks en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo parcialmente probado: el autor no ha ejecutado un chat con él y la lectura ciega de respuestas está pendiente; debe tratarse como experimento, no como versión validada.
-- Las cifras de negativas son provisionales y dependen de una lista automática de frases leída sobre los primeros 256 tokens de cada respuesta.
-- Deriva mayor que cualquiera de las ediciones por separado: KL 0,0961 frente a 0,0840 y 0,0646, y perplejidad en WikiText-2 de 7,484 frente a 7,369 del stock.
-- Con thinking on genera respuestas mucho más largas en prompts dañinos (2.089 tokens de media) y agota el límite de thinking en 9 de 48 casos.
-- Puede responder a solicitudes dañinas; no es apto para productos públicos sin moderación.
-- La licencia dealignai-community-model-license-v0.3 no permite servir el modelo a terceros; el uso comercial está restringido.
-- Sesgos conocidos: no documentados en la información disponible.
-- Idiomas soportados: no disponibles; no se documenta cobertura multilingüe.
-- Longitud de contexto: no disponible.
-- Requiere llama.cpp con soporte `qwen4exp`; otras herramientas de inferencia no están confirmadas.
-- Ni DealignAI, ni OpenUncensored, ni Unsloth, ni el equipo de Qwen han hecho o respaldado este archivo.
+- Validación parcial: el autor solo comprobó la construcción del fichero, midió rechazos, dos benchmarks y deriva. No ha ejecutado una conversación de chat con él. No debe tratarse como un release probado.
+- Deriva superior a las ediciones individuales: KL media de 0,0961 frente a 0,0646 (DealignAI) y 0,0840 (OpenUncensored), y perplejidad en WikiText-2 de 7,484 frente a 7,369 del stock. El propio autor advierte que la deriva no dice nada sobre rechazos ni capacidad.
+- Sin datos de seguridad: el modelo está diseñado explícitamente para reducir rechazos ante prompts dañinos extraídos de HarmBench, StrongREJECT, SORRY-Bench y AdvBench. No hay evaluación de daño real, sesgos ni toxicidad en la información proporcionada.
+- Riesgo de alucinación: no evaluado; los benchmarks usados (MMLU, GSM8K) no lo miden.
+- Contexto e idiomas: no disponibles. No se puede confirmar la ventana de contexto efectiva ni la cobertura multilingüe.
+- Licencia restrictiva: dealignai-community-model-license-v0.3, etiquetada como "other". No se detallan aquí las condiciones de uso comercial; hay que revisar el fichero LICENSE del repo antes de cualquier despliegue productivo.
+- Procedencia: el autor declara que DealignAI, OpenUncensored, Unsloth y el equipo de Qwen no hicieron ni respaldan este fichero.
+- Metadatos inconsistentes: el campo de parámetros totales del safetensors (395.158.784) no concuerda con el nombre del modelo (35B); conviene verificar el tamaño real de los tensores antes de planificar hardware.
+- Reproducibilidad: la decodificación greedy con cuatro streams paralelos no es reproducible bit a bit en el motor usado, según el propio autor; las cifras de benchmarks deben compararse solo dentro de la misma tabla y job.
+- Modo thinking: con effort alto, el modelo tiende a pensar mucho más (2.089 tokens de media, 9/48 topes de 4.096) y sus respuestas alcanzan el tope de 256 tokens en 48/48 casos, lo que encarece la inferencia y limita la evaluación completa de las respuestas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PurpleYoba/qwen4-35b-a3b-uncensored-stack-ud-q4-k-xl
-- Edición previa del mismo autor (DealignAI UD-Q4_K_XL): https://huggingface.co/PurpleYoba/qwen4-35b-a3b-uncensored-dealignai-ud-q4-k-xl
-- Release original de DealignAI: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF
-- Release original de OpenUncensored: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio Hugging Face: https://huggingface.co/PurpleYoba/qwen4-35b-a3b-uncensored-stack-ud-q4-k-xl
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Edición DealignAI (release original): https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF
+- Edición OpenUncensored (release original): https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- GGUF stock de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Fichero previo del mismo autor con la edición DealignAI: https://huggingface.co/PurpleYoba/qwen4-35b-a3b-uncensored-dealignai-ud-q4-k-xl
+- Clasificador de rechazos usado en la evaluación (Qwen3Guard-Gen-8B): https://huggingface.co/Qwen/Qwen3Guard-Gen-8B

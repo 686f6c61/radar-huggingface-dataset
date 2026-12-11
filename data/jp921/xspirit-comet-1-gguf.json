@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "JP921/xspirit-comet-1-GGUF",
+  "slug": "jp921-xspirit-comet-1-gguf",
+  "author": "JP921",
+  "url": "https://huggingface.co/JP921/xspirit-comet-1-GGUF",
+  "created_at": "2026-12-11T06:55:05.000Z",
+  "updated_at": "2026-12-11T06:55:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 444414848,
+  "storage_human": "444 MB",
+  "context_length": 40960,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

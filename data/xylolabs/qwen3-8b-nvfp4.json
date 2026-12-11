@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3-8B-NVFP4",
   "created_at": "2026-12-08T22:04:38.000Z",
-  "updated_at": "2026-12-08T22:06:58.000Z",
+  "updated_at": "2026-12-11T02:36:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

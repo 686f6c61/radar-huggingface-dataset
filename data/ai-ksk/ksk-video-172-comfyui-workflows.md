@@ -1,71 +1,78 @@
 # AI-KSK/ksk-video-172-comfyui-workflows
 
 ## Resumen
-El repositorio AI-KSK/ksk-video-172-comfyui-workflows no contiene un modelo de lenguaje ni pesos de red neuronal. Es una coleccion de ficheros de flujo de trabajo (workflows) de ComfyUI exportados en formato JSON, asociados al episodio 172 del canal AI-KSK. El tamano del repositorio es de 0.0 GB y no incluye ningun artefacto de inferencia.
 
-Los ficheros cubren tareas de postproduccion de video y audio: fusion de segmentos, manifiestos de segmentos, traduccion de subtitulos y generacion de texto a voz (TTS) en varios idiomas (japones, coreano, portugues y espaniol). Tambien incluye un workflow llamado `openclaw.json`, presumiblemente vinculado al tema del episodio (integracion de agentes con acceso a escritorio).
+`AI-KSK/ksk-video-172-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de artefactos asociados al episodio 172 de un tutorial en vídeo sobre ComfyUI y la herramienta OpenClaw, publicado por el usuario AI-KSK. El repositorio contiene, segun la model card, dos imagenes de portada del episodio y referencias a recursos externos alojados en Quark, ademas de un enlace al vídeo original en Bilibili. No se distribuyen pesos, checkpoints ni configuracion de inferencia.
 
-Este repositorio es relevante unicamente como material didactico de acompanamiento del video de Bilibili. No debe evaluarse como modelo: no hay arquitectura, parametros, contexto, licencia ni idiomas declarados. Cualquiera de esos campos se marca como no disponible en esta ficha.
+La model card indica explicitamente que el workflow JSON redistribuible de ComfyUI "no esta disponible actualmente", por lo que el repositorio no cumple la funcion que sugiere su nombre. El tamano del repositorio es de 0.0 GB y no se declaran pipeline, licencia ni idiomas soportados. Las descargas y los likes son cero en el momento de la consulta, lo que es coherente con un artefacto auxiliar de un tutorial y no con un modelo publicado para uso general.
+
+Por tanto, esta ficha documenta un repositorio vacio o casi vacio desde el punto de vista de un modelo de IA. Cualquier evaluacion tecnica de arquitectura, entrenamiento o rendimiento carece de objeto, y los datos que se muestran a continuacion reflejan esa ausencia de informacion de forma explicita.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; son workflows ComfyUI en JSON) |
+| Arquitectura | no disponible (no es un modelo de IA; repositorio de recursos de tutorial) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los workflows cubren japones, coreano, portugues y espaniol) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (ficheros JSON de workflow, no safetensors ni GGUF) |
+| Formato de pesos | no disponible (el repositorio no contiene pesos; tamano 0.0 GB) |
 
 ## Arquitectura y entrenamiento
-No aplica. El repositorio no contiene un modelo entrenado, sino grafos de nodos de ComfyUI serializados en JSON que referencian modelos externos que deben existir en el entorno de ejecucion del usuario. La model card indica explicitamente que son "tutorial workflows, not packaged products" y que referencian modelos que deben estar presentes en el entorno.
 
-No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO), porque no existe un proceso de entrenamiento asociado a este repositorio.
+No aplica. El repositorio no contiene un modelo entrenado, ni checkpoints, ni configuracion de arquitectura. La model card describe un episodio de tutorial sobre ComfyUI y OpenClaw, con dos imagenes de portada y enlaces a recursos externos (Quark, Bilibili). No se declara proceso de entrenamiento, dataset, tokens, RLHF ni DPO.
+
+La unica indicacion tecnica relevante es la ausencia declarada del workflow JSON de ComfyUI, que era el artefacto que el titulo del repositorio sugeria distribuir. Sin ese fichero, el repositorio no aporta material reproducible para pipelines de generacion.
 
 ## Capacidades
-- Orquestacion de pipelines de video/audio en ComfyUI mediante grafos JSON.
-- Fusion de segmentos (`merge_segments.json` y variantes por idioma).
-- Gestion de manifiestos de segmentos (`segment_manifest_*.json`).
-- Traduccion de segmentos de subtitulos (`translated_segments.json`, multiples copias).
-- Preparacion de colas de TTS (`tts_pending_*.json`) en japones, coreano, portugues y espaniol.
-- Extraccion y ordenacion de segmentos desde SRT (`source_segments_from_srt_sorted.json`).
-- Workflow `openclaw.json` orientado a integracion de agentes con control de escritorio segun el titulo del episodio.
-- No incluye generacion de texto, razonamiento, codigo, vision ni tool calling por si mismo.
+
+- No se declara ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas, vision, audio ni tool calling.
+- No hay soporte documentado de function calling ni de razonamiento multi-paso.
+- No hay indicacion de capacidades multilingues; el campo de idiomas figura como no disponible.
+- No hay modo thinking ni etiquetas think documentadas.
+- El unico contenido funcional descrito son dos imagenes de portada del episodio 172.
 
 ## Casos de uso
-- Reproduccion de tutorial: cargar los JSON en ComfyUI para seguir paso a paso el flujo mostrado en el episodio 172 y entender como se encadenan nodos de segmentacion, traduccion y TTS.
-- Localizacion de video a varios idiomas: usar los manifiestos y colas TTS en japones, coreano, portugues y espaniol como plantilla para doblar contenido propio, sustituyendo las rutas y modelos por los del entorno local.
-- Postproduccion de subtitulos: partir de `source_segments_from_srt_sorted.json` para convertir un SRT en segmentos ordenados y luego aplicar `merge_segments.json` para recomponer el video con los cortes deseados.
-- Base para pipelines de doblaje automatizado: adaptar `tts_pending_*.json` como estructura de cola para un servicio TTS propio (por ejemplo, integrando un modelo TTS local o una API externa).
-- Estudio de estructura de workflows ComfyUI: analizar los JSON como referencia de como se serializan nodos, conexiones y parametros en ComfyUI para disenar grafos propios.
-- Integracion de agentes con escritorio: explorar `openclaw.json` como punto de partida para configurar un agente que ejecute comandos en Windows, segun el enfoque descrito en el episodio.
+
+- Consulta de recursos de un tutorial: el repositorio sirve como punto de entrada a los enlaces externos (Bilibili, Quark) del episodio 172, aunque los recursos principales estan fuera de Hugging Face.
+- Referencia documental de un episodio: util para quien quiera localizar el vídeo original y las portadas asociadas.
+- No es adecuado para inferencia, generacion de texto, generacion de imagen, agentes ni integracion en pipelines de produccion, al no contener pesos ni workflow.
+- No es adecuado para fine-tuning ni destilacion, al no incluir checkpoints.
+- No es adecuado para evaluacion comparativa de modelos, al no existir modelo que evaluar.
+- No es adecuado como dependencia de software, al no distribuir codigo ni JSON de workflow segun la propia model card.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. Al no tratarse de un modelo, no existen metricas de MMLU, HumanEval, GSM8K ni equivalentes.
+
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable, por lo que no procede comparar MMLU, HumanEval, GSM8K ni metricas equivalentes.
 
 ## Requisitos de hardware
-- VRAM: no disponible; depende enteramente de los modelos externos que referencien los workflows.
-- GPU recomendadas: no disponible por la misma razon; ComfyUI funciona en GPU NVIDIA consumer y profesional, pero el requisito real lo impone el modelo cargado en cada nodo.
-- Cabe en GPU consumer: no disponible como dato del repositorio; depende de los modelos referenciados.
-- Opciones de despliegue: ComfyUI como entorno de ejecucion de los workflows; los nodos pueden invocar modelos en formato safetensors, GGUF o checkpoints propios de ComfyUI.
-- Latencia y throughput: no disponible.
+
+- VRAM estimada para inferencia: no aplica, no hay pesos que cargar.
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica.
+- Latencia y throughput: no aplica.
 
 ## Comparativa con modelos similares
-No disponible. Este repositorio no es un modelo y no tiene comparables directos en la categoria de modelos de IA. Como mucho podria compararse con otros repositorios de workflows ComfyUI, pero no se dispone de datos de esos repositorios en la informacion proporcionada.
+
+No disponible. No existe una categoria de modelos comparable, ya que el repositorio no publica un modelo. Cualquier comparacion con modelos de lenguaje, vision o video seria artificial y enganosa.
 
 ## Limitaciones y advertencias
-- No es un modelo: no genera texto, imagenes ni audio por si mismo; solo describe grafos que invocan modelos externos.
-- Los workflows referencian modelos que deben existir en el entorno; sin ellos, los JSON no se ejecutan correctamente.
-- La model card advierte que son workflows de tutorial, no productos empaquetados, por lo que pueden requerir ajustes de rutas, versiones de nodos y dependencias.
-- Licencia no disponible: no se puede asumir permiso de uso comercial ni de redistribucion de los JSON.
-- Cero descargas y cero likes en el momento de la consulta; sin validacion de la comunidad.
-- El contenido del episodio esta en chino y el repositorio no incluye documentacion detallada en castellano ni en ingles.
-- Riesgo de alucinacion: no aplica al repositorio en si, pero los modelos externos invocados por los workflows pueden alucinar en tareas de traduccion o TTS.
-- El workflow `openclaw.json` implica control de escritorio; conviene revisarlo antes de ejecutarlo en produccion por posibles efectos sobre el sistema.
-- Repositorio creado y actualizado el 2026-11-15, con apenas cinco segundos entre ambas fechas; sin historial de mantenimiento.
+
+- El repositorio no contiene el workflow JSON de ComfyUI que su nombre sugiere; la model card lo declara no disponible.
+- No se declara licencia, lo que impide conocer las condiciones de uso comercial o redistribucion.
+- El contenido incluye un enlace de afiliado a la plataforma 88API, marcado como tal en la model card; conviene tratarlo como promocion y no como recomendacion tecnica.
+- Los recursos principales del tutorial se alojan en Quark y Bilibili, fuera de Hugging Face, con la volatilidad y las condiciones de acceso que ello implica.
+- La model card incluye la advertencia de que la publicacion es independiente y no esta afiliada a los autores de los modelos ni a RunningHub.
+- No debe citarse como modelo de IA en comparativas, articulos tecnicos ni evaluaciones de rendimiento.
+- Riesgo de confusion: el nombre del repositorio puede llevar a creer que se distribuyen workflows funcionales de ComfyUI, cuando no es el caso.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-172-comfyui-workflows
-- Video del episodio en Bilibili: https://www.bilibili.com/video/BV123foBEEWj/
+
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-172-comfyui-workflows
+- Vídeo original en Bilibili: https://www.bilibili.com/video/BV123foBEEWj/
+- Recursos en Quark citados en la model card: https://pan.quark.cn/s/cef2b724f6fc
+- Enlace de afiliado a 88API (marcado como promocion en la model card): https://88api.ai/sign-up?aff=usx3

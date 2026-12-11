@@ -2,105 +2,106 @@
 
 ## Resumen
 
-Bonsai-2-2B-Local-Android es un modelo publicado en Hugging Face por el usuario GDALabs bajo el identificador GDALabs/Bonsai-2-2B-Local-Android. La informacion disponible en el momento de redactar esta ficha se limita a los metadatos del repositorio: licencia Apache-2.0, region "us", 0 descargas y 0 "likes", con fecha de creacion y de ultima actualizacion identicas (17 de octubre de 2026, tal como figuran en la ficha de Hugging Face). La model card no contiene mas que el campo de licencia, sin descripcion, arquitectura, datos de entrenamiento ni instrucciones de uso.
+Bonsai 2 2B Local for Android es una aplicación Android instalable desarrollada por GDA Labs que permite ejecutar localmente el modelo Ternary Bonsai 2 2B de PrismML en teléfonos ARM64, sin cuenta, sin nube y sin conexión a red. No se trata de un modelo nuevo entrenado por GDA Labs, sino de un runner no oficial que empaqueta el fork de llama.cpp de PrismML compilado con el NDK de Android para ejecución en CPU, junto con una interfaz Kotlin/Compose y una capa JNI propia. El modelo subyacente es un transformer ternario de 2B parámetros en formato GGUF, con cuantización Q2_0 como opción por defecto.
 
-A partir de la nomenclatura del identificador puede inferirse que se trata de la segunda iteracion de una familia denominada Bonsai, con un tamano en torno a los 2.000 millones de parametros y orientada a ejecucion local en dispositivos Android. Es importante subrayar que esta lectura procede unicamente del nombre del repositorio y no esta confirmada por ninguna declaracion del autor en la informacion disponible.
+La relevancia del proyecto es práctica: demuestra inferencia offline real en hardware de gama media. El autor reporta 4,51 tokens/s, 2,8 s de TTFT y 832 MiB de memoria pico de proceso en un Redmi Note 13 5G con 6 GB de RAM física, con contexto configurable de 2K o 4K tokens. El APK principal (575,6 MB) incluye el modelo Q2_0 oficial, por lo que no requiere descarga adicional tras la instalación.
 
-El interes potencial de un modelo de estas caracteristicas residiria en el segmento de LLM pequenos para inferencia en el borde, donde la demanda se concentra en modelos de 1 a 3.000 millones de parametros con licencias permisivas capaces de funcionar sin conexion en telefonos y tabletas. No obstante, sin model card, sin pipeline declarado y sin resultados publicados, no es posible validar ninguna de esas hipotesis ni recomendar su uso en produccion.
+El proyecto se distribuye bajo licencia Apache 2.0 con código fuente incluido, y declara explícitamente que no reclama afiliación ni respaldo de PrismML. La aplicación no solicita permisos de INTERNET, Bluetooth ni ubicación, y no arranca ningún servidor HTTP local. Es una preview temprana: la validación en teléfono físico del paquete nuevo, la ejecución de tests de instrumentación Android y la firma de producción están pendientes según la propia documentación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible; el identificador sugiere ~2B, sin confirmar por el autor |
-| Parametros activos | no disponible (no hay indicios de que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible |
-| Desarrollador | GDALabs |
-| Fecha de creacion | 2026-10-17 |
-| Fecha de ultima actualizacion | 2026-10-17 |
-| Pipeline declarado | no disponible |
-| Region declarada | us |
-| Descargas | 0 |
-| Likes | 0 |
+| Arquitectura | Transformer ternario (modelo subyacente Ternary Bonsai 2 2B de PrismML); runner sobre fork de llama.cpp compilado para ARM64 |
+| Parametros totales | 2B (modelo subyacente) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 2K / 4K configurables en la app |
+| Tipos de cuantizacion | Q2_0 (por defecto, incluida en el APK); PQ2_0 y PTQ1_0 mediante importación externa con manifiestos fijados |
+| Idiomas soportados | Inglés (UI en inglés; precisión multilingüe del modelo no establecida) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
+| Tamano del repo | 0,6 GB |
+| Plataforma | Android 9 / API 28 o superior, ARM64 |
+| Permisos de red | Ninguno (sin INTERNET, Bluetooth ni ubicación) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. No consta si se trata de un transformer denso, de una arquitectura de mezcla de expertos (MoE), de un modelo de espacio de estados (SSM) o de un diseno hibrido, ni tampoco el numero exacto de capas, dimensiones ocultas, cabezas de atencion o tipo de tokenizador.
+El modelo subyacente, Ternary Bonsai 2 2B de PrismML, es un transformer de 2B parámetros con pesos ternarios, distribuido en GGUF y pensado para inferencia eficiente en CPU. GDA Labs no entrena ni modifica los pesos: empaqueta el fork de llama.cpp de PrismML sin modificar, compilado con Android NDK para ejecución ARM64 en CPU, y lo conecta mediante una capa JNI específica de la aplicación y un adaptador C++ sobre la interfaz de inferencia upstream. La app añade una capa Kotlin/Compose para la interfaz de chat, gestión de modelos y ajustes.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del corpus, uso de ajuste supervisado, RLHF, DPO u otra tecnica de alineamiento, ni sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o cuantizacion integrada. El unico dato tecnico verificable es la licencia Apache-2.0 declarada en la model card.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original. La model card del runner no documenta innovaciones de decodificación especulativa ni atención lineal. Lo que sí se documenta es la validación heredada del núcleo nativo sin cambios: 3 salidas exactas de prompt renderizado que coinciden con la referencia de escritorio oficial, 34 casos Hadamard y 450 casos de operaciones ternarias. Estas comprobaciones son independientes del informe de rendimiento en teléfono del propietario.
 
 ## Capacidades
 
-No se ha publicado ninguna descripcion de capacidades en la informacion disponible. En consecuencia, no puede confirmarse ninguno de los siguientes extremos, que quedan pendientes de verificacion:
-
-- Generacion de texto, razonamiento, codigo o matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo de razonamiento explicito, vision, audio): no disponible.
-- Modo de ejecucion en dispositivo (la etiqueta "Local-Android" del identificador sugiere este enfoque, sin confirmar).
+- Generación de texto conversacional multi-turno en local, sin conexión a red.
+- Inferencia exclusivamente de texto en CPU (sin visión).
+- Contexto configurable de 2K o 4K tokens desde la interfaz.
+- Control de generación con streaming y botón de parada, límites de salida de 256, 512 o 1024 tokens sin descargar el modelo.
+- Carga y descarga explícita del modelo, verificación SHA-256 en la importación y cancelación en segundo plano.
+- Historial de conversaciones cifrado localmente.
+- Modo de bajo consumo de memoria.
+- Importación de GGUF compatibles con verificación de integridad.
+- Interfaz en inglés con temas claro y oscuro.
+- No incluye tool calling, function calling, agentes, razonamiento multi-paso declarado, visión, audio ni aceleración Vulkan.
 
 ## Casos de uso
 
-Dado que no hay documentacion tecnica publicada, los escenarios siguientes son hipotesis de aplicacion condicionadas a que el modelo resulte ser un LLM denso de ~2.000 millones de parametros con soporte de inferencia local. No deben tomarse como capacidades confirmadas.
-
-- Asistente de texto sin conexion en aplicaciones Android: un modelo de este tamano cuantizado a 4 bits podria integrarse en una app mediante runtimes de inferencia en dispositivo, ofreciendo resumenes, reescritura y respuestas a preguntas sin enviar datos a la nube.
-- Clasificacion y extraccion de informacion en el dispositivo: etiquetado de textos, deteccion de intenciones o extraccion de entidades en flujos de trabajo moviles donde la latencia de red y la privacidad son limitantes.
-- Autocompletado y asistencia de escritura en teclados y editores: generacion de sugerencias de frase corta con presupuestos de latencia estrictos, aprovechando el bajo coste de un modelo de ~2B cuantizado.
-- Prototipado rapido en portatiles sin GPU dedicada: ejecucion en CPU mediante llama.cpp u Ollama para validar ideas de producto antes de escalar a modelos mayores.
-- Generacion de codigo en entornos con restricciones de seguridad: si el modelo soporta instrucciones de codigo, podria usarse en asistentes locales de autocompletado en IDE sin exponer el repositorio a servicios externos.
-- Filtrado y moderacion previa en el borde: criba de contenido en el propio dispositivo antes de recurrir a un modelo mayor en servidor, reduciendo coste de inferencia y consumo de ancho de banda.
-- Educacion y tutoria offline: despliegue en tablets o dispositivos de bajo coste en entornos con conectividad limitada, siempre que los idiomas soportados cubran el caso de uso.
+- Asistente de chat totalmente offline en movilidad: la app funciona en modo avión con Wi-Fi desactivado y USB desconectado, adecuada para entornos sin cobertura o con requisitos de privacidad estrictos, ya que no hay cuenta ni telemetría.
+- Demostración y evaluación de inferencia LLM en dispositivo: útil para investigadores que quieran medir latencia y memoria en hardware Android de gama media con un modelo ternario de 2B, usando las métricas reportadas como referencia inicial.
+- Procesamiento de texto sensible sin salida de datos: al no tener permiso de INTERNET ni servidor HTTP local, el contenido del chat no abandona el dispositivo, lo que encaja en escenarios de borradores o notas confidenciales.
+- Pruebas de cuantización ternaria en ARM64: el runner permite importar PQ2_0 y PTQ1_0 con manifiestos fijados, lo que facilita comparar formatos de pesos en el mismo dispositivo.
+- Base para desarrollo de aplicaciones Android con LLM embebido: el código fuente incluye scripts de compilación, dependencias fijadas y snapshot del código nativo, lo que sirve como punto de partida para integrar el runtime en otras apps.
+- Validación de pipelines de build Android con NDK y JNI: el proyecto documenta compilaciones Debug y Release, 15 tests JVM por variante, lint con 0 errores y comprobaciones de alineación de 16 KiB, útil como referencia de empaquetado.
+- Chat de texto en dispositivos con 6 GB de RAM: el modo de bajo consumo y el pico de 832 MiB reportado permiten plantear su uso en teléfonos de gama media, siempre con verificación previa en el hardware concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, GSM8K, HumanEval) en la información disponible. La model card indica explícitamente que no se reclama ninguna puntuación MMLU/MGSM ni paridad multilingüe.
 
-No constan puntuaciones en MMLU, HumanEval, GSM8K, MT-Bench ni en ninguna otra evaluacion estandar, ni comparaciones con modelos de tamano similar. Cualquier cifra que se atribuya a este modelo sin una fuente verificable debe considerarse no fiable.
+| Métrica | Valor reportado por el propietario |
+|---|---|
+| Dispositivo | Xiaomi Redmi Note 13 5G, Android 14, 6 GB RAM |
+| Velocidad de generación | 4,51 tokens/s |
+| Tiempo hasta el primer token | 2,8 s |
+| Memoria pico de proceso | 832 MiB |
+| Límite de salida configurado | 256 tokens |
+
+Estas cifras son observaciones del propietario, no un benchmark reproducido de forma independiente ni una media entre ejecuciones. No se han confirmado la versión de la app, el formato exacto del modelo, el prompt, la longitud de contexto, el número de hilos, el modo de razonamiento, el número de ejecuciones ni los registros en bruto. La memoria pico es un máximo del proceso, no la memoria exclusiva del modelo ni el uso total del dispositivo.
 
 ## Requisitos de hardware
 
-Las siguientes cifras son estimaciones derivadas del tamano nominal de ~2.000 millones de parametros que sugiere el identificador, no de especificaciones publicadas por el autor. Deben tratarse como orientativas.
-
-- VRAM estimada para inferencia: en torno a 4-5 GB en FP16, 2-3 GB en cuantizacion de 8 bits y 1,5-2 GB en cuantizacion de 4 bits, para un modelo denso de ~2B.
-- GPU de clase servidor: no requiere A100 ni H100 para inferencia en un solo flujo; estas solo tendrian sentido para servir muchas peticiones concurrentes.
-- GPU de consumo: cabe con holgura en tarjetas con 6-8 GB o mas de VRAM, como RTX 3060, RTX 4060 o RTX 4090, y previsiblemente tambien en GPUs integradas con memoria unificada.
-- Ejecucion en CPU: viable en cuantizaciones de 4 y 8 bits con llama.cpp en equipos de escritorio modernos.
-- Despliegue en Android: la etiqueta del identificador apunta a este escenario; los runtimes habituales para este fin son llama.cpp, MLC-LLM y motores de inferencia en dispositivo, aunque el autor no confirma ninguno.
-- Servidores de inferencia en GPU: vLLM o TGI serian opciones estandar si el modelo se publica en safetensors, extremo no confirmado.
-- Latencia y throughput: no disponible. Dependera del hardware, de la cuantizacion y del runtime empleado; no se han publicado mediciones.
+- VRAM/RAM estimada: el autor reporta 832 MiB de memoria pico de proceso en un dispositivo con 6 GB de RAM física; no se establece un mínimo universal de RAM.
+- GPU: no se usa GPU; la inferencia es exclusivamente en CPU ARM64. No hay aceleración Vulkan.
+- Cabe en móviles consumer ARM64 con Android 9 / API 28 o superior; el caso validado es un Redmi Note 13 5G con 6 GB de RAM.
+- Almacenamiento: el APK con modelo incluido ocupa 575,6 MB; la instalación guarda además una copia privada del modelo y sobrecarga de instalador, nativo e historial, por lo que el tamaño del APK no equivale al tamaño instalado.
+- Despliegue: aplicación Android propia con runtime llama.cpp embebido; no se documenta soporte para vLLM, TGI, Ollama ni llama.cpp de escritorio en esta ficha.
+- Latencia y throughput: 2,8 s de TTFT y 4,51 tokens/s según el propietario, sin reproducibilidad independiente ni resultados térmicos o de batería.
 
 ## Comparativa con modelos similares
 
-No hay datos publicados sobre Bonsai-2-2B-Local-Android, por lo que la comparacion se limita a situarlo frente a alternativas conocidas de la categoria de 1,5-2,6 mil millones de parametros. Los valores de los modelos comparados proceden de sus propias fichas publicas y deben verificarse en la fuente original.
+| Modelo | Parámetros | Contexto | Formato | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| Bonsai 2 2B Local for Android (GDA Labs) | 2B (ternario) | 2K / 4K | GGUF + APK Android | Apache 2.0 | App Android ARM64 CPU |
+| Ternary Bonsai 2 2B (PrismML) | 2B (ternario) | no disponible | GGUF | no disponible en esta ficha | llama.cpp / escritorio |
+| Alternativas de 2B en GGUF para móvil | no disponible | no disponible | GGUF | no disponible | llama.cpp, Ollama |
 
-| Modelo | Parametros | Contexto | Licencia | Datos de rendimiento |
-|---|---|---|---|---|
-| Bonsai-2-2B-Local-Android | no disponible (~2B segun el identificador) | no disponible | Apache-2.0 | no disponible |
-| Qwen2.5-1.5B | 1,54B | 32.768 tokens | Apache-2.0 | publicados por el autor |
-| Gemma 2 2B | 2,6B | 8.192 tokens | terminos de uso de Gemma | publicados por el autor |
-| SmolLM2-1.7B | 1,7B | 8.192 tokens | Apache-2.0 | publicados por el autor |
-
-La comparacion directa de rendimiento no es posible: no existen cifras de Bonsai-2-2B-Local-Android con las que contrastar. En cuanto a licencia, Apache-2.0 es la opcion mas permisiva del grupo, lo que seria un punto a favor si el modelo finalmente se distribuye con pesos abiertos y documentacion suficiente.
+No se dispone de datos de benchmarks comparativos ni de otras alternativas verificadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card, arquitectura descrita, datos de entrenamiento ni guia de uso. No es posible reproducir ni auditar el modelo con la informacion disponible.
-- Trazabilidad limitada: el repositorio no tiene descargas ni "likes", no declara pipeline y no enlaza papers, repositorios ni demos.
-- Riesgo de alucinacion: desconocido en terminos cuantitativos, pero aplicable a cualquier LLM de esta escala si finalmente lo es; no se han publicado evaluaciones de fidelidad.
-- Sesgos: no evaluados ni documentados.
-- Idiomas: se desconoce por completo la cobertura linguistica; no debe asumirse un buen rendimiento en castellano.
-- Licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion, siempre que se conserven los avisos de atribucion correspondientes. Debe verificarse que los pesos y los datos de entrenamiento no arrastren restricciones adicionales no declaradas en la ficha.
-- Idoneidad para produccion: no recomendable sin una evaluacion propia previa. La falta de especificaciones, de pesos verificados y de resultados publicados impide estimar fiabilidad, latencia o coste.
-- Fechas de publicacion inusuales: la ficha registra creacion y actualizacion el 17 de octubre de 2026, dato que conviene contrastar antes de citarlo.
+- Proyecto preview temprano: la instalación, la interfaz y la inferencia del paquete nuevo en teléfono físico están pendientes de probar, al igual que los tests de instrumentación Android, la firma de producción y una comparación de rebuild independiente.
+- Cifras de rendimiento no reproducidas de forma independiente: son observaciones del propietario sin logs en bruto ni configuración confirmada; no garantizan el comportamiento en otros teléfonos.
+- Solo texto y solo CPU: sin visión, sin aceleración Vulkan y sin mensajería mesh.
+- Contexto limitado a 2K o 4K tokens; las respuestas largas alcanzaron el límite de 256 tokens y el aumento por defecto a 512 no se ha probado aún en el teléfono del propietario.
+- Idioma: interfaz solo en inglés y precisión multilingüe del modelo no establecida; las traducciones generadas pueden ser inexactas.
+- Sin benchmarks estándar publicados (MMLU, GSM8K) ni paridad multilingüe verificada; riesgo de alucinación inherente a un modelo de 2B sin evaluación pública disponible.
+- Sin soporte universal de RAM declarado ni resultados térmicos o de batería.
+- Licencia Apache 2.0 permite uso comercial, pero el proyecto es un runner no oficial sin afiliación ni respaldo de PrismML; verificar la licencia del modelo subyacente antes de distribuirlo.
+- No se incluyen pesos editados ni sin censura; cualquier modificación de pesos queda fuera del alcance del proyecto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/GDALabs/Bonsai-2-2B-Local-Android
-- Perfil del autor en Hugging Face: https://huggingface.co/GDALabs
-- Papers, blogs, repositorios o demos: no disponible en la informacion proporcionada.
+- Modelo original de PrismML: https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-gguf
+- Documentación de build y validación: archivos BUILD.md y PROGRESS.md incluidos en el repositorio
+- Inventario de artefactos: artifact-inventory.json y SHA256SUMS en el repositorio
+- Código fuente: Bonsai-Local-0.2.3-source.zip en el repositorio

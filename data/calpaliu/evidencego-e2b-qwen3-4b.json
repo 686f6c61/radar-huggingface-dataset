@@ -5,7 +5,7 @@
   "author": "calpaliu",
   "url": "https://huggingface.co/calpaliu/evidencego-e2b-qwen3-4b",
   "created_at": "2026-12-10T07:25:55.000Z",
-  "updated_at": "2026-12-10T11:24:29.000Z",
+  "updated_at": "2026-12-10T20:59:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

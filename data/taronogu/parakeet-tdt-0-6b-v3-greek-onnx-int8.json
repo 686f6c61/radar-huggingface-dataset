@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "taronogu/parakeet-tdt-0.6b-v3-greek-onnx-int8",
+  "slug": "taronogu-parakeet-tdt-0-6b-v3-greek-onnx-int8",
+  "author": "taronogu",
+  "url": "https://huggingface.co/taronogu/parakeet-tdt-0.6b-v3-greek-onnx-int8",
+  "created_at": "2026-12-11T05:33:58.000Z",
+  "updated_at": "2026-12-11T05:36:32.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnxruntime",
+  "languages": [
+    "el"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "parakeet",
+    "tdt",
+    "greek",
+    "automatic-speech-recognition",
+    "el",
+    "base_model:Petrouil/parakeet-tdt-0.6b-v3-greek",
+    "base_model:quantized:Petrouil/parakeet-tdt-0.6b-v3-greek",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 952436892,
+  "storage_human": "952 MB",
+  "context_length": null,
+  "base_model": "Petrouil/parakeet-tdt-0.6b-v3-greek",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

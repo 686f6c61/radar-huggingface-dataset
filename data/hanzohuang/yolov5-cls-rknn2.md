@@ -2,89 +2,88 @@
 
 ## Resumen
 
-YOLOv5-Cls-RKNN2 es una coleccion de modelos de clasificacion de imagenes derivados de los clasificadores oficiales de YOLOv5 v7.0 (variantes n, s y m), convertidos y compilados especificamente para las NPU de los SoC Rockchip RK3576 y RK3588 mediante RKNN Toolkit2. El modelo lo publica el usuario HanzoHuang dentro de una coleccion de conversiones personalizadas del Rockchip Model Zoo y no introduce pesos nuevos: parte de los checkpoints de clasificacion publicados por Ultralytics en su release v7.0 y los reexporta a formato RKNN2 en precision FP16 e INT8.
+YOLOv5-Cls-RKNN2 es un paquete de artefactos precompilados del modelo YOLOv5 en su variante de clasificación de imágenes, convertidos al formato RKNN2 para su ejecución sobre NPU de Rockchip (RK3576 y RK3588). Lo publica el usuario HanzoHuang en Hugging Face como parte de una colección más amplia de exportaciones Ultralytics para Rockchip, y no constituye un modelo entrenado desde cero, sino una distribución de pesos oficiales de YOLOv5 v7.0 recompilados con RKNN Toolkit2.
 
-El problema que resuelve es la brecha entre los pesos de investigacion en PyTorch/ONNX y el despliegue real sobre aceleradores de borde Rockchip. La conversion incluye el grafo ONNX intermedio, la compilacion con RKNN Toolkit2 y una lista de calibracion basada en COCO128 para las variantes INT8, de modo que un integrador puede ejecutar clasificacion sobre la NPU del RK3588 o del RK3576 sin tener que reproducir el pipeline de conversion.
+El problema que resuelve es la brecha entre los pesos de referencia de Ultralytics (PyTorch/ONNX) y el despliegue real en placas embebidas con acelerador NPU Rockchip: el repositorio entrega binarios `.rknn` ya compilados, junto con metadatos y manifiesto de hashes, para variantes n, s y m en FP16 e INT8 y para ambos chips. Esto ahorra al integrador el ciclo de conversión, calibración y validación en placa.
 
-Es relevante ahora por el auge de la inferencia en el borde sobre hardware de bajo consumo: los SoC RK3588 y RK3576 son habituales en placas SBC, cajas industriales y dispositivos de vision embebida, y disponer de clasificadores YOLOv5 ya compilados con hashes verificables reduce el trabajo de portabilidad. La ficha se limita a lo documentado en el repositorio; no hay informacion publicada sobre precision, latencia ni regimen de entrenamiento, por lo que esos apartados se marcan como no disponibles.
+Por su naturaleza, es relevante para quienes despliegan clasificación de imágenes en dispositivos de borde con RK3576 o RK3588, no para entrenamiento ni para inferencia en GPU convencional. El repositorio ocupa 1,2 GB y no registra descargas ni likes en el momento de la consulta. La información disponible no detalla arquitectura interna más allá de la referencia a YOLOv5 v7.0, ni parámetros, ni contexto, ni idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN de clasificacion derivada de YOLOv5 v7.0 (variantes n, s y m); grafo exportado a ONNX y compilado con RKNN Toolkit2 |
-| Parametros totales | no disponible (tres variantes: n, s y m; el repositorio no publica el recuento) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | FP16 e INT8 |
-| Idiomas soportados | no disponible (clasificacion de imagenes; sin etiquetas de idioma) |
-| Licencia | GPL-3.0 |
-| Formato de pesos | RKNN2 (compilado para NPU Rockchip); incluye grafo ONNX intermedio y manifiesto de hashes |
+| Arquitectura | YOLOv5 v7.0, variante de clasificación (CNN), compilada a RKNN2 |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | FP16 e INT8 (calibración INT8 con lista COCO128) |
+| Idiomas soportados | no disponible (modelo de clasificación de imágenes) |
+| Licencia | other, `upstream-terms-by-artifact`; incluye GPL-3.0 de la release original |
+| Formato de pesos | RKNN2 (`.rknn`), con ONNX intermedio en el proceso de conversión |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la red de clasificacion de YOLOv5 v7.0, una CNN por convoluciones que Ultralytics publica junto al detector en el mismo release. El repositorio no describe la topologia interna ni el numero de capas; lo unico documentado es el origen de los pesos y el proceso de conversion. No hay informacion sobre el dataset de entrenamiento original, el numero de imagenes, el regimen de aumento de datos ni si se aplico algun ajuste fino posterior: los checkpoints se toman tal cual del release v7.0.
+Se trata de una red convolucional de la familia YOLOv5 en su tarea de clasificación, según los pesos de la release v7.0 de Ultralytics. El repositorio no aporta detalles sobre el dataset de entrenamiento original, el número de tokens (no aplica) ni el proceso de ajuste; esa información reside en la documentación de Ultralytics. La innovación técnica del artefacto no está en el modelo, sino en el pipeline de conversión: exportación a ONNX y compilación con RKNN Toolkit2 para las NPU de RK3576 y RK3588.
 
-La innovacion tecnica de esta publicacion esta en el pipeline de despliegue, no en el modelo. Se exporta el grafo a ONNX y se compila con RKNN Toolkit2 para las NPU de RK3576 y RK3588, generando artefactos en FP16 e INT8. La cuantizacion INT8 emplea una lista de calibracion basada en COCO128 incluida en `source/calibration.json`. El script `source/convert-extended.py` documenta el proceso y acepta `--yolov5-source` para apuntar a un checkout de la fuente v7.0. El repositorio incluye `manifest.json` con los hashes de todas las salidas y conserva los hashes y URLs originales de los pesos en el directorio `source`.
+Los builds se organizan por versión de toolkit (`models/v2.3.2` y `models/v2.5.0`), tarea, variante, chip y precisión. La versión 2.3.2 incluye clasificación, detección y segmentación; la 2.5.0 solo detección y segmentación. La calibración INT8 emplea la lista COCO128 incluida en `source/calibration.json`. El manifiesto `manifest.json` registra los hashes de salida y el recibo de conversión documenta el grafo fuente y el compilador empleado.
 
 ## Capacidades
 
-- Clasificacion de imagenes: asigna una clase a una imagen de entrada usando los clasificadores YOLOv5 n, s y m.
-- Despliegue en NPU Rockchip: artefactos compilados para RK3576 y RK3588 en FP16 e INT8.
-- Verificacion de integridad: manifiesto con hashes de todas las salidas y de los pesos originales.
-- Reproducibilidad: scripts de conversion y lista de calibracion incluidos en el repositorio.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision-lenguaje, tool calling, agentes ni capacidades multilingues: es exclusivamente un clasificador de imagenes.
-- No se documenta modo thinking, audio ni entrada multimodal.
+- Clasificación de imágenes en dispositivos con NPU Rockchip RK3576 y RK3588.
+- Variantes de tamaño n, s y m en FP16 e INT8 para ambos chips.
+- Ejecución acelerada por NPU mediante el runtime RKNN2.
+- Conversión reproducible: scripts en `source/convert-extended.py` con soporte para checkout de YOLOv5 v7.0.
+- Verificación de integridad mediante hashes en el manifiesto.
+- No incluye generación de texto, razonamiento, código, matemáticas, visión generativa, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Clasificacion en dispositivos de borde con RK3588: desplegar el artefacto RKNN2 directamente sobre la NPU permite clasificar imagenes en placas SBC o cajas industriales sin cargar el runtime de PyTorch, reduciendo consumo y latencia frente a CPU.
-- Inspeccion visual industrial con RK3576: usar la variante INT8 en lineas de produccion para categorizar piezas o detectar defectos por clase, aprovechando la compilacion especifica para ese SoC.
-- Prefiltrado en pipelines de vision: emplear el clasificador n o s como etapa rapida que descarte imagenes irrelevantes antes de un detector o de un modelo mayor, aligerando la carga del resto del pipeline.
-- Prototipado rapido en Rockchip Model Zoo: servir como punto de partida para validar el flujo ONNX a RKNN2 antes de convertir modelos propios, ya que el repositorio incluye el script de conversion y el manifiesto de hashes.
-- Clasificacion embebida en camaras inteligentes: integrar el modelo FP16 en firmware de dispositivos con RK3588 para etiquetar fotogramas en tiempo real sin conexion a la nube.
-- Verificacion de cadena de suministro de modelos: usar los hashes de `manifest.json` y del directorio `source` para auditar que los artefactos desplegados corresponden a los pesos GPL-3.0 originales de Ultralytics.
-- Docencia y experimentacion con cuantizacion: comparar FP16 frente a INT8 sobre el mismo grafo para estudiar el impacto de la calibracion COCO128 en un clasificador conocido.
+- Clasificación en cámaras IP con RK3588: desplegar la variante INT8 m para etiquetar fotogramas en tiempo real en el propio dispositivo, evitando enviar vídeo a la nube.
+- Inspección visual en línea de producción con RK3576: usar la variante s FP16 para clasificar piezas por categoría en una placa de bajo consumo integrada en la maquinaria.
+- Puerta de acceso con reconocimiento de escena: la variante n INT8 permite clasificar imágenes capturadas por una cámara frontal en un dispositivo alimentado por batería.
+- Preprocesado en pipelines de robótica: filtrar imágenes por clase antes de pasarlas a un detector o segmentador del mismo zoo, reduciendo carga computacional.
+- Prototipado rápido en placas Rockchip: al estar precompilado, el integrador puede validar latencia y precisión en la placa objetivo sin montar el toolchain de conversión.
+- Clasificación de documentos o productos en terminales de punto de venta con RK3588: usar la variante m FP16 para tareas de categorización con requisitos moderados de precisión.
+- Evaluación comparativa de precisión FP16 frente a INT8: el par de artefactos por variante permite medir la pérdida de exactitud de la cuantización en el hardware final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de precision top-1/top-5, latencia ni throughput para ninguna de las variantes (n, s, m) ni para ninguna de las precisiones (FP16, INT8), ni en RK3576 ni en RK3588.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU de los SoC Rockchip RK3576 y RK3588. Los artefactos RKNN2 estan compilados para esas plataformas y no son ejecutables directamente en GPU de escritorio ni en CPU convencional sin el runtime correspondiente.
-- VRAM estimada para inferencia: no disponible. Al ser modelos para NPU integrada, el recurso relevante es la memoria del sistema compartida del SoC, no la VRAM de una GPU discreta.
-- GPU recomendadas: no aplica. Para ejecutar los pesos originales en PyTorch o ONNX haria falta una GPU convencional, pero el repositorio no documenta requisitos para ese escenario.
-- Compatibilidad con GPU de consumo: no aplica a los artefactos publicados. El modelo esta pensado para aceleradores Rockchip, no para RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: runtime RKNN en RK3576/RK3588; el grafo ONNX intermedio puede ejecutarse con ONNX Runtime en otras plataformas, aunque no se documenta ni se garantiza.
-- Latencia y throughput estimados: no disponibles.
+- Hardware objetivo: NPU integrada en SoC Rockchip RK3576 y RK3588; no está pensado para GPU de escritorio ni para CPU convencional.
+- VRAM: no aplica; el consumo es de memoria del sistema compartida con la NPU, cuyo valor no se detalla en la información disponible.
+- GPU recomendadas: no aplica. Para inferencia en GPU habría que usar los pesos originales de YOLOv5 v7.0 de Ultralytics.
+- Cabe en hardware de borde: sí, en placas con RK3576 o RK3588; no en GPU de consumo, al no ser un formato ejecutable por CUDA.
+- Despliegue: runtime RKNN2 de Rockchip; no es compatible con vLLM, llama.cpp, Ollama ni TGI, que son herramientas para modelos de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Tarea | Formato | Hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLOv5-Cls-RKNN2 (este) | no disponible (n, s, m) | no aplica | RKNN2, ONNX | GPL-3.0 | Hugging Face, 0 descargas |
-| Clasificadores YOLOv5 v7.0 (Ultralytics) | no disponible | no aplica | PyTorch, ONNX | GPL-3.0 | GitHub, releases oficiales |
-| Otras conversiones del Rockchip Model Zoo | no disponible | no aplica | RKNN2 | segun modelo | Repositorios de Rockchip |
+| YOLOv5-Cls-RKNN2 (este) | Clasificación | RKNN2 | RK3576, RK3588 | other / GPL-3.0 upstream | Hugging Face |
+| YOLOv5 v7.0 (Ultralytics) | Clasificación, detección, segmentación | PyTorch, ONNX | GPU, CPU | GPL-3.0 | GitHub, releases |
+| Exportaciones Ultralytics RKNN (colección HanzoHuang) | Detección y segmentación | RKNN2 | RK3576, RK3588 | other | Hugging Face |
 
-La comparativa se limita a lo verificable: este repositorio reempaqueta los clasificadores oficiales de YOLOv5 v7.0 anadiendo la compilacion RKNN2, la calibracion INT8 y el manifiesto de hashes. No se dispone de datos de rendimiento para contrastar con alternativas como MobileNet, ResNet o EfficientNet compilados para Rockchip, por lo que la comparacion cuantitativa se marca como no disponible.
+La comparación con modelos de lenguaje no procede por tratarse de una red de visión. Frente a los pesos originales de Ultralytics, este repositorio añade la compilación para NPU Rockchip y la calibración INT8, a costa de quedar atado al hardware y al runtime de Rockchip.
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-3.0: cualquier distribucion de software que incorpore el modelo o un trabajo derivado debe cumplir las obligaciones de copyleft de la GPL, lo que puede ser incompatible con productos propietarios de firmware cerrado.
-- Sin datos de precision: no hay metricas top-1/top-5 publicadas, ni para FP16 ni para INT8, por lo que no se puede estimar la perdida de exactitud introducida por la cuantizacion.
-- Calibracion limitada: la cuantizacion INT8 usa COCO128 como conjunto de calibracion, un subconjunto pequeno y generico que puede no representar el dominio de despliegue real.
-- Dependencia de hardware: los artefactos estan compilados para RK3576 y RK3588; no hay garantia de funcionamiento en otros SoC Rockchip ni en plataformas no Rockchip.
-- Riesgo de clasificacion erronea: al ser un clasificador de imagenes, hereda los sesgos y errores de los pesos originales de YOLOv5 v7.0, cuyo dataset de entrenamiento no se documenta en este repositorio.
-- Sin soporte de texto ni idiomas: no es un modelo de lenguaje y no admite prompts, tool calling ni conversacion.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Fechas del repositorio: creado y actualizado en noviembre de 2026 segun los metadatos de Hugging Face, lo que conviene verificar antes de asumir su vigencia.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
+- Solo ejecutable en NPU Rockchip RK3576 y RK3588 mediante RKNN2; no funciona en CUDA, ROCm ni CPU estándar.
+- La licencia es `other` con términos por artefacto (`upstream-terms-by-artifact`) e incluye GPL-3.0 de la release original; conviene revisar `LICENSES.md` antes de un uso comercial.
+- La cuantización INT8 puede degradar la precisión respecto a FP16; no se publican métricas de esa pérdida.
+- Los builds de la versión 2.3.2 fueron probados en su placa objetivo según el recibo de conversión; no se garantiza el mismo comportamiento en otras revisiones de hardware o firmware.
+- No se documentan sesgos ni riesgos de alucinación por no ser un modelo generativo; los sesgos heredados dependen del dataset de entrenamiento original de YOLOv5, no detallado aquí.
+- Repositorio sin descargas ni likes registrados: no hay evidencia de uso en producción ni de validación por terceros.
+- La información sobre parámetros, latencia y precisión no está disponible en la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HanzoHuang/YOLOv5-Cls-RKNN2
-- Release oficial YOLOv5 v7.0: https://github.com/ultralytics/yolov5/releases/tag/v7.0
-- Codigo fuente YOLOv5 v7.0: https://github.com/ultralytics/yolov5/tree/v7.0
-- Manifiesto de hashes: https://huggingface.co/HanzoHuang/YOLOv5-Cls-RKNN2/blob/main/manifest.json
-- Directorio de pesos originales: https://huggingface.co/HanzoHuang/YOLOv5-Cls-RKNN2/tree/main/source
-- Licencia GPL-3.0 del repositorio: https://huggingface.co/HanzoHuang/YOLOv5-Cls-RKNN2/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/HanzoHuang/YOLOv5-Cls-RKNN2
+- Colección de exportaciones Ultralytics RKNN: https://huggingface.co/collections/HanzoHuang/ultralytics-rknn-exports-6af1d088ba04ccf2dcbf81c2
+- Release YOLOv5 v7.0: https://github.com/ultralytics/yolov5/releases/tag/v7.0
+- Código fuente YOLOv5 v7.0: https://github.com/ultralytics/yolov5/tree/v7.0
+- Avisos de licencia del repositorio: https://huggingface.co/HanzoHuang/YOLOv5-RKNN2/blob/main/LICENSES.md

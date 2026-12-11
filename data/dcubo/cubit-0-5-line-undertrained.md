@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Cubit Line 0.5 es un modelo de lenguaje de pequeno tamano desarrollado por el usuario DCubo (conocido en YouTube como @cubo_cube) y publicado en Hugging Face bajo licencia MIT. Se trata de un experimento personal entrenado desde cero en un portatil, con un enfoque exclusivo en el idioma ruso. El autor lo describe explicitamente como un modelo no completamente entrenado, propenso a errores factuales, matematicos y a las alucinaciones, por lo que debe considerarse una prueba de concepto mas que una herramienta de produccion.
+Cubit Line 0.5 es un modelo de lenguaje de pequeno tamano entrenado desde cero por un autor individual (DCubo) en un ordenador portatil. Se distribuye bajo licencia MIT y esta especializado exclusivamente en ruso; el propio autor advierte que su conocimiento del ingles es practicamente nulo. El modelo se presenta explicitamente como un experimento inacabado, no como un producto listo para produccion.
 
-El repositorio ocupa apenas 0,2 GB, lo que situa al modelo en la categoria de modelos muy pequenos (probablemente por debajo de los 100 millones de parametros, aunque el dato exacto no esta disponible). A pesar de su tamano reducido, el modelo es capaz de mantener conversaciones basicas en ruso, y su interes principal reside en su caracter didactico y experimental: demuestra que es posible entrenar un modelo conversacional desde cero con recursos limitados.
+La informacion publicada no incluye datos sobre arquitectura, numero de parametros, longitud de contexto ni proceso de entrenamiento mas alla de la composicion del dataset. El repositorio ocupa 0,2 GB, lo que sugiere un modelo de muy pocos parametros y pesos probablemente en precision reducida. No se ha publicado ninguna evaluacion cuantitativa.
 
-La relevancia de esta ficha es limitada para entornos de produccion, pero resulta util como referencia para quienes se inician en el entrenamiento de modelos de lenguaje, para estudiar el comportamiento de modelos infraentrenados y para comprender los limites de los modelos de muy bajo parametraje en tareas de razonamiento y conocimiento factual.
+Su relevancia es limitada y de caracter divulgativo: sirve como ejemplo de entrenamiento desde cero a pequena escala y de los resultados tipicos de un modelo infraentrenado (alucinaciones frecuentes, errores facticos y matematicos, degradacion fuera de la temperatura recomendada).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer de lenguaje, segun el formato de pesos) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible (repo de 0,2 GB) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32 o fp16) |
-| Idiomas soportados | ruso (principal); ingles muy limitado |
+| Tipos de cuantizacion | no disponible; se distribuyen pesos en safetensors |
+| Idiomas soportados | ruso (principal); ingles muy limitado segun el autor |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo. Por el formato de pesos (safetensors) y el uso de la libreria `tokenizers`, se deduce que se trata de un transformer decoder-only de tipo GPT entrenado desde cero, aunque no se especifican el numero de capas, dimensiones ocultas, cabezas de atencion ni la longitud de contexto. El tamano del repositorio (0,2 GB) sugiere un modelo de muy pocos parametros, probablemente en el rango de decenas de millones.
+No se especifica la arquitectura en la model card. Por el metodo de uso descrito (carga de un unico archivo .safetensors con `torch`, `safetensors` y `tokenizers`, sin mencion de configuracion de atencion, MoE ni componentes hibridos) cabe suponer un transformer decoder-only convencional, pero es una inferencia, no un dato confirmado.
 
-El entrenamiento se realizo en un portatil y utilizo una mezcla de dialogos propios del autor, la Wikipedia en ruso y dos datasets de Den4ikAI: `russian_instructions` y `russian_dialogues`. No se menciona el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El propio autor indica que el modelo "no esta completamente entrenado", lo que sugiere un proceso de preentrenamiento y ajuste truncado o de baja calidad.
+El entrenamiento se realizo desde cero en un portatil. La composicion del dataset declarada es: dialogos propios del autor, Wikipedia en ruso y dos conjuntos de datos de Den4ikAI (`russian_instructions` y `russian_dialogues`). No se indica numero de tokens, mezcla proporcional, uso de RLHF/DPO ni ninguna innovacion tecnica. El autor califica el modelo de infraentrenado ("undertrained") y senala que el codigo de la interfaz de chat se genero con ayuda de IA.
 
 ## Capacidades
 
-- Generacion de texto conversacional basico en ruso.
-- Mantenimiento de dialogos multi-turno simples (con memoria de chat configurable, aunque el autor recomienda memoria 0).
-- Comprension limitada del ingles, con respuestas gramaticalmente incorrectas y mezcla de idiomas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, vision, audio ni capacidades multimodales.
-- Capacidad de matematicas y conocimiento factual muy limitada, segun el propio autor.
+- Generacion de texto conversacional en ruso, con memoria de chat configurable (0-1 turnos recomendados).
+- Dialogo multi-turno basico con temperatura en torno a 0,5.
+- No hay evidencia de soporte de tool calling ni function calling.
+- No hay evidencia de capacidades de agente ni razonamiento multi-paso.
+- No hay soporte de vision, audio ni modo de razonamiento extendido.
+- Multilingue: practicamente limitado al ruso; el ingles produce salidas degeneradas segun el propio autor.
+- No se declaran capacidades de codigo ni matematicas; el autor indica explicitamente que falla en ambas.
 
 ## Casos de uso
 
-- Experimentacion educativa: sirve para estudiar el comportamiento de un modelo entrenado desde cero con recursos minimos, analizando sus fallos de coherencia y factualidad en un entorno controlado.
-- Pruebas de pipelines de inferencia: al ser un modelo pequeno en safetensors, puede utilizarse para validar scripts de carga con `torch`, `safetensors` y `tokenizers` antes de escalar a modelos mayores.
-- Generacion de dialogos sinteticos en ruso para aumento de datos: util para crear ejemplos conversacionales de baja calidad que luego se filtran manualmente.
-- Demostraciones de chatbots basicos en entornos offline: su bajo peso permite ejecutarlo en portatiles sin GPU dedicada para charlas informales en ruso.
-- Investigacion sobre infraentrenamiento: permite comparar curvas de perdida y calidad de respuesta frente a modelos completamente entrenados del mismo tamano.
-- Prototipado de interfaces de chat: el script `cubit_chat.py` incluido por el autor puede servir como base para construir una UI minima de conversacion.
+- Experimentacion educativa sobre entrenamiento desde cero: util para ilustrar el comportamiento de un modelo pequeno infraentrenado y comparar curvas de perdida o calidad de generacion en funcion del volumen de datos.
+- Pruebas de interfaz de chat local: el script `cubit_chat.py` permite validar flujos de carga de safetensors, gestion de memoria de conversacion y ajuste de temperatura en un entorno minimo.
+- Generacion de dialogos sinteticos en ruso para prototipos: con temperatura baja y revision humana, puede producir respuestas conversacionales de estilo informal para maquetas de UI.
+- Docencia sobre limitaciones de los LLM: sus fallos facticos y matematicos documentados lo convierten en un caso practico para explicar alucinacion y sobreajuste a estilos de dialogo.
+- Pruebas de robustez y evaluacion de filtros: sirve como caso negativo para validar pipelines de moderacion o de deteccion de salidas degeneradas.
+- Demostracion en charlas o videos: el autor lo difunde a traves de su canal de YouTube como ejemplo de proyecto personal de bajo coste.
+- No es adecuado para atencion al cliente, generacion de codigo en produccion, extraccion de datos ni ninguna tarea que requiera precision factica.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +53,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para un repositorio de 0,2 GB; en la practica cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU y en GPU integradas. Cualquier GPU con al menos 2 GB de VRAM es suficiente.
-- Cabe en GPU consumer: si, en todas las gamas (GTX 1050, RTX 3050, RTX 4090, etc.).
-- Opciones de despliegue: el autor proporciona un script propio (`cubit_chat.py`) basado en `torch`, `safetensors` y `tokenizers`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible con precision; el repositorio de 0,2 GB sugiere que la inferencia cabe holgadamente en cualquier GPU de consumo con 4 GB o mas, e incluso podria ejecutarse en CPU.
+- GPU recomendadas: no se indican; cualquier GPU con soporte CUDA para PyTorch es suficiente.
+- Cabe en GPU de consumo: si, previsiblemente en gamas de entrada (GTX 1650, RTX 3050 y superiores), aunque es una estimacion basada en el tamano del repositorio.
+- Opciones de despliegue: el autor solo documenta un script propio (`cubit_chat.py`) con PyTorch, safetensors y tokenizers. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, y la ausencia de pesos GGUF hace improbable su uso directo en llama.cpp sin conversion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Cubit Line 0.5 | no disponible (muy pequeno) | no disponible | ruso | MIT | Hugging Face |
-| TinyLlama 1.1B | 1,1B | 2048 | ingles (multilingue limitado) | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B | 0,5B | 32k | multilingue | Apache 2.0 | Hugging Face |
-| SmolLM2-135M | 135M | 2048 | ingles | Apache 2.0 | Hugging Face |
-
-La comparacion es orientativa: Cubit Line 0.5 no publica parametros ni contexto, y su calidad esta muy por debajo de cualquiera de las alternativas citadas, que estan completamente entrenadas y alineadas. Su unico punto diferencial es el enfoque monoidioma en ruso y su licencia MIT permisiva.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion fundamentada con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo explicitamente infraentrenado: el autor advierte que comete errores factuales y matematicos y que alucina con frecuencia.
-- Ingles practicamente inexistente: las respuestas en ingles son gramaticalmente incorrectas y mezclan idiomas.
-- Sesgos conocidos: no documentados, pero al entrenarse con dialogos propios y datasets de terceros puede heredar sesgos de esas fuentes.
-- Riesgo de alucinacion elevado, incluso en ruso.
-- Longitud de contexto no documentada; se desconoce su capacidad real para conversaciones largas.
-- Licencia MIT: permite uso comercial, pero la calidad del modelo hace inviable su uso en produccion sin un reentrenamiento profundo.
-- No hay garantias de soporte, mantenimiento ni actualizaciones por parte del autor.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad.
+- Modelo explicitamente infraentrenado: el autor advierte de errores facticos, fallos en matematicas y alta tasa de invencion de contenido.
+- Alucinacion elevada y sistematica segun la propia model card.
+- Idiomas: solo ruso de forma fiable; el ingles produce salidas degeneradas.
+- Longitud de contexto desconocida, lo que impide planificar su uso en tareas con documentos largos.
+- Sin benchmarks ni evaluacion independiente: no hay evidencia cuantitativa de calidad.
+- Licencia MIT: permite uso comercial y modificacion, pero la ausencia de garantias y la baja calidad hacen desaconsejable cualquier uso en produccion.
+- Sesgos: no documentados; al entrenarse con dialogos personales y datasets de terceros, puede reflejar sesgos de esas fuentes sin analisis publicado.
+- Dependencia de un script propio no empaquetado: no hay integracion estandar con ecosistemas de inferencia, lo que anade friccion de despliegue.
+- Codigo de la interfaz generado con asistencia de IA y no auditado publicamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DCubo/Cubit-0.5-Line-undertrained
-- Canal de YouTube del autor: @cubo_cube (mencionado en la model card)
-- Dataset russian_instructions de Den4ikAI: no disponible en la informacion proporcionada
-- Dataset russian_dialogues de Den4ikAI: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/DCubo/Cubit-0.5-Line-undertrained
+- Canal de YouTube del autor: @cubo_cube
+- Datasets de referencia citados por el autor: Den4ikAI `russian_instructions` y `russian_dialogues` (disponibles en Hugging Face, sin enlace directo proporcionado)

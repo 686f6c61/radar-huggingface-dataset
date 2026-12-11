@@ -2,105 +2,105 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-Kurdish-Sorani es un ajuste fino del modelo base Qwen/Qwen3.5-0.8B-Base, desarrollado por SoftMax Research & Development Division (SoftMaxRD), orientado a dotar de competencia en kurdo central (sorani, código ISO `ckb`) a un modelo de apenas 853 millones de parámetros. El problema que aborda es la escasez de modelos ligeros con calidad aceptable en sorani, una lengua con recursos digitales limitados y con una ortografía que se confunde frecuentemente con la árabe-persa. El modelo se distribuye con licencia Apache 2.0 y pesos en safetensors y GGUF.
+Qwen3.5-0.8B-Kurdish-Sorani es un modelo de lenguaje de 852.985.920 parámetros (aproximadamente 0,85 mil millones) desarrollado por SoftMax Research & Development Division, especializado en kurdo central (sorani, código ISO `ckb`). Se obtiene mediante un ajuste completo del modelo base Qwen/Qwen3.5-0.8B-Base a través de un pipeline de cuatro etapas: preentrenamiento continuo (CPT), recocido de CPT equilibrado por dominio, ajuste supervisado (SFT) y optimización directa de preferencias (DPO). La versión `v3` corresponde a la rama `main` del repositorio.
 
-La relevancia del modelo reside en su pipeline de entrenamiento en tres etapas: preentrenamiento continuo (CPT) sobre 503,14 millones de tokens (85,1% sorani, 14,9% inglés y código de replay), ajuste supervisado (SFT) sobre 80.000 ejemplos de chat y optimización directa de preferencias (DPO) sobre 10.000 pares. Según la model card, esta combinación reduce la perplejidad de validación en sorani de 13,54 a 3,69 y alcanza una precisión de recompensa del 97,4% en DPO, con cero caracteres árabes no normalizados en las generaciones de muestra.
+El modelo resuelve el problema de la escasa cobertura del kurdo sorani en los modelos fundacionales multilingües, ofreciendo generación de texto, razonamiento matemático básico y código con ortografía sorani normalizada (0 % de caracteres árabes/persas sin normalizar según la model card). Su relevancia actual radica en su tamaño reducido y en la publicación de cuantizaciones GGUF calibradas con `imatrix` que permiten inferencia 100 % offline en navegador mediante WebAssembly, en móviles y en CPU de borde.
 
-El modelo está pensado para inferencia en el borde: los GGUF cuantizados con imatrix calibrada en sorani ocupan 535 MB (Q4_K_M) y 812 MB (Q8_0), lo que permite ejecución 100% offline en navegador mediante WASM y en dispositivos móviles. Es, por tanto, una propuesta de nicho para aplicaciones de traducción, corrección ortográfica y asistencia conversacional en kurdo sorani con requisitos de hardware mínimos.
+La arquitectura subyacente es la del modelo Qwen3.5, de tipo transformer multimodal (etiqueta `image-text-to-text`), aunque en este ajuste la torre de visión permanece congelada y el foco es la generación de texto. La longitud de contexto no se especifica en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), derivada de Qwen3.5-0.8B-Base |
-| Parametros totales | 852.985.920 (aproximadamente 853 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (imatrix calibrada en sorani), GGUF Q8_0; pesos nativos bf16 |
-| Idiomas soportados | Kurdo central/sorani (ckb), ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers), GGUF (llama.cpp) |
+| Arquitectura | Transformer (base Qwen3.5, pipeline `image-text-to-text`); visión congelada durante el ajuste |
+| Parametros totales | 852.985.920 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (con embeddings Q6_K) y Q8_0; pesos nativos en bf16 |
+| Idiomas soportados | kurdo central/sorani (`ckb`), inglés (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (bf16), GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-0.8B-Base, un transformer multimodal de la familia Qwen3.5 con capacidad de entrada image-text-to-text, aunque la model card indica que la torre de visión se mantuvo congelada durante el CPT. El ajuste se realizó con fine-tuning completo de 752,4 millones de parámetros entrenables (la visión queda excluida). El pipeline consta de tres fases verificadas: CPT sobre 503,14 millones de tokens únicos con una mezcla del 85,1% sorani y 14,9% inglés/código como replay para evitar el olvido catastrófico; SFT sobre 80.000 ejemplos ChatML en sorani (matemáticas verificadas, código limpio, comprensión lectora, QA en kurdo y pares EN↔CKB) durante 2 épocas con bucketing por longitud; y DPO sobre 10.000 pares de preferencia centrados en seis modos de fallo típicos del sorani (errores matemáticos, ortografía árabe, clíticos, fuga de idioma, bucles y truncamiento).
+El modelo parte de Qwen/Qwen3.5-0.8B-Base, un transformer de aproximadamente 0,85 mil millones de parámetros con capacidad multimodal de entrada (imagen-texto). El ajuste se realizó en cuatro etapas documentadas. La primera, CPT, empleó 503,14 millones de tokens únicos (85,1 % sorani y 14,9 % de repetición en inglés y código), con ajuste completo de 752,4 millones de parámetros y la torre de visión congelada; la perplejidad de validación en sorani bajó de 13,54 a 3,69 (reducción de 3,67 veces) y la de repetición se situó en 16,75.
 
-La innovación técnica más destacable es la exportación GGUF con matriz de importancia (imatrix) calibrada específicamente sobre texto sorani nativo, lo que preserva la morfología kurda bajo cuantización de 4 bits. La model card reporta métricas concretas: perplejidad de validación en sorani de 13,54 a 3,69 (reducción de 3,67×), perplejidad de replay de 16,75, pérdida de validación SFT de 1,2096 a 0,7727, pérdida DPO de 0,6931 a 0,1500, precisión de recompensa del 97,4% y margen de 8,97. No se especifica en la información disponible si se aplicó RLHF adicional, decodificación especulativa u otras optimizaciones de atención.
+La segunda etapa consistió en un recocido de CPT equilibrado por dominio con un conjunto limpio (`cpt_anneal`) compuesto al 65 % por materiales sorani sobremuestreados de física, química, historia y wiki, y al 35 % por repetición de FineWeb-Edu y código de GitHub; se usó un LoRA de rango 64 en todas las capas lineales, fusionado después en bf16. La tercera etapa, SFT (`sft_v3`), utilizó 25.993 ejemplos ChatML en sorani limpios y equilibrados por dominio (diálogos multiturno, RAG con abstención, física/química/matemáticas verificadas, Python y SQL validados por AST, ocho system prompts diversos), alcanzando una pérdida de validación de 0,7161 (frente a 0,7727 en `v2`). La cuarta etapa, DPO (`dpo_v3`), empleó 5.537 pares de preferencia en sorani con `beta=0.15` y `lr=1e-5`, logrando una pérdida de evaluación de 0,2553, una precisión de recompensa del 94,9 % y un margen saludable de 3,27 (frente al 8,97 sobreexplotado de `v2`). Las cuantizaciones GGUF se calibraron con `llama-imatrix` sobre 60 documentos de validación sorani reservados.
 
 ## Capacidades
 
-- Generación de texto conversacional en kurdo sorani estándar y en inglés.
-- Razonamiento aritmético multi-paso: la model card muestra un ejemplo resuelto de cálculo de distancia con desglose paso a paso.
-- Traducción bidireccional inglés↔sorani, con ejemplo verificado en la model card.
-- Corrección ortográfica y normalización: convierte texto con caracteres árabes-persas no normalizados a ortografía sorani estándar (ejemplo `زانكۆي` → `زانکۆی`).
-- Comprensión lectora y QA en kurdo (ciencia, cultura general).
-- Generación de código limpio y matemáticas verificadas, según la composición del dataset SFT.
-- Soporte de plantilla de chat ChatML con rol de sistema y parámetro `enable_thinking` en la plantilla, lo que sugiere un modo de razonamiento opcional (etiquetas think) desactivable.
-- Entrada multimodal image-text-to-text heredada del modelo base, aunque la torre de visión se congeló durante el entrenamiento y no se documenta su calidad en sorani.
-- Ejecución offline en navegador mediante WASM (`@wllama/wllama`) y en CPU de borde con llama.cpp.
+- Generación de texto conversacional en kurdo sorani estándar, con normalización ortográfica (0 % de caracteres árabes/persas sin normalizar según la model card).
+- Razonamiento matemático de nivel básico y resolución de problemas verbales (por ejemplo, cálculo de precio original tras descuento).
+- Generación de código en Python y SQL, con validación AST en el conjunto de entrenamiento.
+- Conocimiento factual en dominios de física, química, historia y cultura general, reforzado mediante el recocido de CPT.
+- Comprensión lectora con abstención: el modelo declina responder cuando la información no está en el contexto proporcionado (100 % de abstención en 5/5 preguntas no respondibles en la evaluación `v3`).
+- Soporte de diálogo multiturno con plantilla ChatML y ocho system prompts distintos.
+- Capacidad multimodal de entrada heredada del modelo base (imagen-texto), aunque la torre de visión no se ajustó.
+- Compatibilidad con `enable_thinking=False` en la plantilla de chat; la model card menciona etiquetas think para el control del modo de razonamiento.
+- Inferencia 100 % offline en navegador vía WebAssembly con `@wllama/wllama`, y en CPU de borde mediante GGUF.
 
 ## Casos de uso
 
-- Traducción EN→CKB en producción: el modelo traduce frases completas al sorani estándar, como demuestra el ejemplo de la model card, y su tamaño de 535 MB en Q4_K_M permite desplegarlo en un servicio de traducción de bajo coste o incluso en el cliente.
-- Corrección ortográfica automatizada: normaliza texto sorani escrito con caracteres árabes-persas (ك, ي) a la ortografía kurda estándar (ک, ی), útil en pipelines de limpieza de corpus y en editores de texto para hablantes nativos.
-- Asistente conversacional offline en navegador: con el GGUF Q4_K_M y `@wllama/wllama`, se puede ofrecer un chatbot en sorani que funcione sin conexión ni servidor, adecuado para zonas con conectividad limitada.
-- Tutor educativo de matemáticas en kurdo: el modelo resuelve problemas aritméticos paso a paso en sorani, lo que permite construir una aplicación de apoyo escolar para estudiantes kurdo-hablantes.
-- Atención al cliente en sorani: con 853 M de parámetros y licencia Apache 2.0, se puede desplegar en CPU para responder consultas frecuentes en kurdo en organismos públicos o empresas de la región del Kurdistán.
-- Generación de contenido y resúmenes en kurdo: redacción de artículos, respuestas de QA y material divulgativo en sorani (el ejemplo de la model card explica qué es la IA en kurdo), con la ventaja de que el modelo cabe en un móvil.
-- Investigación lingüística y creación de corpus: al ser un modelo pequeño y abierto, sirve como base para experimentos de adaptación lingüística de bajo coste y para generar datos sintéticos en sorani.
+- Atención al cliente en kurdo sorani: el modelo puede gestionar conversaciones multiturno con contexto conversacional y responder con ortografía normalizada, adecuado para despliegues en CPU de borde o navegador sin backend.
+- Asistente educativo de física, química e historia: el recocido de CPT sobremuestreó estos dominios en sorani, por lo que puede usarse como tutor de refuerzo escolar con respuestas verificadas en el conjunto de entrenamiento.
+- Generación de código en entornos con recursos limitados: al producir Python y SQL validados por AST, puede integrarse en asistentes de programación ligeros o en pipelines de revisión de código para desarrolladores kurdoparlantes.
+- RAG con abstención: su capacidad de declinar respuestas cuando el contexto no contiene la información (100 % en la evaluación `v3`) lo hace apto para sistemas de preguntas y respuestas sobre documentación corporativa en sorani, reduciendo invenciones.
+- Despliegue web offline: con el GGUF Q4_K_M de 534,7 MB y `@wllama/wllama`, puede ejecutarse íntegramente en el navegador del usuario, útil para aplicaciones de privacidad estricta o zonas con conectividad limitada.
+- Traducción y redacción asistida inglés-sorani: el modelo conserva repetición en inglés (14,9 % del CPT) y puede apoyar tareas de traducción o generación de contenido bilingüe en medios y administración pública.
+- Procesamiento en móviles y dispositivos de borde: el GGUF Q4_K_M a unos 38–40 tok/s en CPU permite asistentes de voz o texto embebidos en aplicaciones móviles sin conexión.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Los únicos datos de rendimiento son métricas internas de entrenamiento:
+La model card publica una evaluación de 200 preguntas en sorani (7 categorías: historia, física, química, política/cívica, comprensión lectora con abstención, matemáticas y código diversos, fluidez/ortografía) comparando `v2` y `v3`:
 
-| Metrica | Antes | Despues |
-|---|---|---|
-| Perplejidad validacion sorani (CPT) | 13,54 | 3,69 |
-| Perplejidad replay (CPT) | No disponible | 16,75 |
-| Perdida validacion SFT | 1,2096 | 0,7727 |
-| Perdida DPO | 0,6931 | 0,1500 |
-| Precision de recompensa DPO | No disponible | 97,4% |
-| Margen DPO | No disponible | 8,97 |
-| Caracteres arabes no normalizados (muestras) | No disponible | 0 |
+| Métrica (200 preguntas) | v2 | v3 (main) | Mejora |
+|---|---:|---:|---:|
+| Pérdida de validación SFT | 0,7727 | 0,7161 | −0,0566 |
+| Caracteres árabes/persas sin normalizar | 0,0 % | 0,0 % | Ortografía perfecta |
+| Tasa de truncamiento a mitad de frase | 30,0 % (60/200) | 3,0 % (6/200) | −27,0 % (10× menos) |
+| Abstención en RAG no respondible | 20,0 % (1/5) | 100,0 % (5/5) | +80,0 % |
+| Precisión en matemáticas diversas | 20,0 % (2/10) | 60,0 % (6/10) | +40,0 % (3×) |
+| Precisión en código diverso | 60,0 % (6/10) | 80,0 % (8/10) | +20,0 % |
+| Cumplimiento de formato MCQ | 0,0 % (0/60) | 25,0 % (15/60) | +25,0 % |
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Métricas de entrenamiento adicionales: pérdida de evaluación DPO de 0,2553, precisión de recompensa del 94,9 % y margen de 3,27. No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 1,7 GB solo para pesos (853 M × 2 bytes), más overhead de activaciones y caché KV; en la práctica, entre 2 y 3 GB.
-- GGUF Q8_0: 812 MB de pesos, ejecutable en CPU con llama.cpp.
-- GGUF Q4_K_M: 535 MB de pesos, pensado para WASM en navegador y CPU de borde.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060/4060 o superior sobra para bf16. En A100/H100 el modelo queda enormemente infrautilizado.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2-3 GB de VRAM (GTX 1650, RTX 3050, etc.) y en iGPU/NPU con cuantización Q4.
-- Opciones de despliegue: transformers (AutoModelForImageTextToText), llama.cpp (`llama-cli -hf ...:Q4_K_M`), Ollama, `@wllama/wllama` para navegador. No se documenta compatibilidad con vLLM o TGI en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bf16: aproximadamente 1,7 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, unos 2–3 GB.
+- GGUF Q4_K_M: 534,7 MB en disco, apto para CPU y GPU con muy poca memoria; GGUF Q8_0: 811,8 MB.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (RTX 3050, RTX 4060, GTX 1660) para bf16; A100/H100 no son necesarias por el tamaño del modelo.
+- Cabe holgadamente en GPU consumer e incluso en CPU de borde; la model card reporta unos 38–40 tok/s en CPU con Q4_K_M.
+- Opciones de despliegue: `transformers` (con `AutoModelForImageTextToText`), `llama.cpp` (`llama-cli`), Ollama, y navegador mediante `@wllama/wllama` (WebAssembly). No se mencionan vLLM ni TGI en la información disponible.
+- Latencia y throughput: solo se documenta el rendimiento en CPU (~38–40 tok/s con Q4_K_M); no hay datos de GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SoftMaxRD/Qwen3.5-0.8B-Kurdish-Sorani | 853 M | No disponible | ckb, en | Apache 2.0 | Hugging Face, GGUF, WASM |
-| Qwen/Qwen3.5-0.8B-Base (modelo base) | 853 M | No disponible | Multilingue (sin garantia en ckb) | Apache 2.0 | Hugging Face |
-| Modelos multilingues ligeros tipo Qwen2.5-0.5B / 1.5B | 0,5-1,5 B | 32k (segun version) | Multilingue | Apache 2.0 | Hugging Face |
+| Qwen3.5-0.8B-Kurdish-Sorani (este) | 852.985.920 | no disponible | ckb, en | Apache-2.0 | Hugging Face, GGUF, WASM |
+| Qwen/Qwen3.5-0.8B-Base | ~0,8B | no disponible | multilingüe (sin detalle) | Apache-2.0 (según base) | Hugging Face |
+| Modelos sorani de mayor tamaño | no disponible | no disponible | ckb | no disponible | no disponible |
 
-La comparativa directa con alternativas especializadas en sorani no está disponible en la información proporcionada. Frente al modelo base, la diferencia principal es la adaptación al kurdo sorani (perplejidad 3,69 frente a la del base, no reportada) y la disponibilidad de GGUF con imatrix calibrada en sorani. Frente a modelos multilingües ligeros de propósito general, la ventaja es la calidad específica en ckb y la normalización ortográfica; la desventaja es el menor alcance idiomático.
+No se dispone en la información proporcionada de benchmarks comparativos frente a otros modelos especializados en sorani, por lo que la comparación cuantitativa de rendimiento queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al entrenarse mayoritariamente con corpus sorani (85,1%), puede reflejar sesgos de las fuentes de datos utilizadas, no especificadas.
-- Riesgo de alucinación: inherente a un modelo de 853 M de parámetros; la model card reporta que el DPO corrigió errores matemáticos y bucles, pero no cuantifica la tasa de alucinación en producción.
-- Limitaciones de idioma: fuera del sorani y el inglés, el rendimiento no está garantizado; el replay de inglés y código es solo del 14,9%, por lo que el inglés puede degradarse respecto al modelo base.
-- Contexto: la longitud de contexto no se especifica en la información disponible, lo que impide planificar aplicaciones con ventanas largas.
-- Visión: aunque el modelo es image-text-to-text, la torre de visión se congeló durante el CPT y no se documenta su calidad en tareas con imágenes en sorani.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-0.8B-Base y de las fuentes del dataset `SoftMaxRD/kurdish-sorani-tier-c`.
-- Producción: no hay benchmarks estándar publicados ni datos de latencia/throughput; las métricas reportadas son internas de entrenamiento y no garantizan calidad en dominios no vistos.
-- Formato de chat: requiere aplicar la plantilla ChatML con el rol de sistema en sorani para obtener el comportamiento esperado; el parámetro `enable_thinking` controla el modo de razonamiento.
+- Tamaño reducido (0,85B parámetros): la precisión en matemáticas diversas es del 60 % y en código del 80 % sobre 10 preguntas, insuficiente para tareas de razonamiento complejo o producción crítica sin verificación.
+- El cumplimiento de formato MCQ es solo del 25 % (15/60), lo que limita su uso en evaluaciones automatizadas de opción múltiple.
+- Tasa de truncamiento a mitad de frase del 3 % (6/200) en la evaluación `v3`; conviene fijar `max_new_tokens` generosos y comprobar la integridad de las respuestas.
+- Riesgo de alucinación factual fuera de los dominios reforzados (física, química, historia); la abstención en RAG es buena solo cuando el contexto está bien delimitado.
+- Cobertura lingüística limitada a sorani e inglés; no se garantiza un rendimiento adecuado en kurdo kurmanji, árabe u otros idiomas.
+- La torre de visión no se ajustó durante el entrenamiento, por lo que las capacidades multimodales heredadas pueden degradarse en contextos sorani.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías; verificar la procedencia de los datos de entrenamiento (`kurdish-sorani-tier-c`) para cumplimiento normativo.
+- El modelo base Qwen3.5 puede introducir sesgos culturales o políticos; no se documentan evaluaciones de sesgo en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SoftMaxRD/Qwen3.5-0.8B-Kurdish-Sorani
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
-- Dataset de entrenamiento: https://huggingface.co/datasets/SoftMaxRD/kurdish-sorani-tier-c
-- Rama CPT: https://huggingface.co/SoftMaxRD/Qwen3.5-0.8B-Kurdish-Sorani/tree/cpt
-- Rama SFT: https://huggingface.co/SoftMaxRD/Qwen3.5-0.8B-Kurdish-Sorani/tree/sft
+- Dataset de entrenamiento: https://huggingface.co/datasets/SoftMaxRD/kurdish-sorani-tier-c/tree/v3
+- Benchmark de 200 preguntas: https://huggingface.co/datasets/SoftMaxRD/kurdish-sorani-tier-c/blob/v3/benchmark/sorani_bench_200.jsonl
+- Demo WebAssembly: https://huggingface.co/spaces/SoftMaxRD/kurdish-sorani-wasm
+- Código fuente de la demo WASM: https://huggingface.co/SoftMaxRD/Qwen3.5-0.8B-Kurdish-Sorani/tree/main/wasm-demo
 - Sitio del autor: https://soft-max.com/

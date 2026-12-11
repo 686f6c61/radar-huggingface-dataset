@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 24,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "nhuyhoan2004/Qwen3.5-finetuning-lora",
-  "renamed_at": "2026-12-04T10:22:30.909Z",
+  "renamed_to": "hoannh2004/Qwen3.5-finetuning-lora",
+  "renamed_at": "2026-12-11T11:38:14.086Z",
   "benchmarks": [],
   "sources": []
 }

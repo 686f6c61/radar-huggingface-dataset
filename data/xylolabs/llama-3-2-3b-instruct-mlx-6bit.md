@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Llama-3.2-3B-Instruct-MLX-6bit es una versión cuantizada a 6 bits del modelo meta-llama/Llama-3.2-3B-Instruct, publicada por Xylolabs y empaquetada en formato MLX para su ejecución eficiente en hardware Apple Silicon. El modelo base, desarrollado por Meta y liberado en septiembre de 2024, es un transformer autorregresivo de 3.212.749.824 parámetros (3,21B) optimizado para diálogo multilingüe, recuperación agéntica y resumen. Esta variante concreta reduce el peso de los pesos a 2,77 GB, lo que permite ejecutarlo en equipos con memoria unificada modesta.
+Llama-3.2-3B-Instruct-MLX-6bit es una versión cuantizada a 6 bits en formato MLX del modelo meta-llama/Llama-3.2-3B-Instruct, publicada por Xylolabs. El modelo base es un transformer autorregresivo de 3.212.749.824 parámetros desarrollado por Meta, afinado con SFT y RLHF para diálogo multilingüe y casos de uso agénticos. Esta release concreta convierte los pesos originales a un formato optimizado para el framework MLX de Apple, lo que permite ejecutar el modelo de forma eficiente en hardware Apple Silicon (chips M1, M2, M3, M4 y superiores).
 
-La relevancia de esta ficha radica en que ofrece una alternativa práctica para desplegar un modelo de 3B en Macs sin renunciar apenas a calidad: según las métricas del autor, la cuantización a 6 bits mantiene un acuerdo top-1 del 97,65 % en WikiText-2 y del 97,80 % en datos de chat respecto a la referencia BF16 en GPU completa, con una divergencia KL media de 0,001929. Frente a las variantes de 4 y 3 bits del mismo autor, el salto de calidad es notable, y frente a la de 8 bits el ahorro de espacio (2,77 GB frente a 3,41 GB) es significativo.
+La relevancia de esta ficha radica en que ofrece una alternativa de despliegue local en Mac con una ventana de contexto reducida a 8k tokens (frente a los 128k del modelo original en BF16), tal como documenta la model card para las versiones cuantizadas de Llama 3.2. El repositorio ocupa 2,8 GB y los pesos en 6 bits pesan 2,77 GB, con una degradación mínima frente a la referencia BF16: KL de 0,001929 en WikiText-2 y un 97,65% de coincidencia top-1.
 
-El modelo conserva las capacidades del Llama 3.2 original: contexto de 128k tokens en la versión completa (8k en la cuantizada según la model card), soporte oficial de ocho idiomas (inglés, alemán, francés, italiano, portugués, hindi, español y tailandés), GQA y embeddings compartidos. Está pensado para asistentes conversacionales, reescritura de consultas y aplicaciones móviles o de escritorio con IA local.
+Xylolabs publica además variantes de 3, 4 y 8 bits, lo que permite ajustar el equilibrio entre tamaño y fidelidad. El modelo conserva la licencia Llama 3.2 Community License del original, con restricciones comerciales específicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autorregresivo con Grouped-Query Attention (GQA) y embeddings compartidos |
+| Arquitectura | Transformer autorregresivo optimizado (Llama 3.2), con Grouped-Query Attention (GQA) y shared embeddings |
 | Parametros totales | 3.212.749.824 (3,21B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128k tokens en el modelo base; 8k en la versión cuantizada según la model card |
-| Tipos de cuantizacion | 6 bits (esta release); el autor publica también 3, 4 y 8 bits |
-| Idiomas soportados | Inglés, alemán, francés, italiano, portugués, hindi, español y tailandés (oficiales) |
-| Licencia | llama3.2 (Llama 3.2 Community License) |
-| Formato de pesos | safetensors (formato MLX) |
+| Longitud de contexto | 8k tokens en la versión cuantizada (128k en el modelo original BF16) |
+| Tipos de cuantizacion | 6 bits (MLX); el autor publica también 3, 4 y 8 bits |
+| Idiomas soportados | Inglés, alemán, francés, italiano, portugués, hindi, español y tailandés (soporte oficial); entrenado en una colección más amplia |
+| Licencia | Llama 3.2 Community License |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura Llama 3.2: transformer autorregresivo con atención de consultas agrupadas (GQA) para mejorar la escalabilidad en inferencia y embeddings compartidos entre la capa de entrada y la de salida. El entrenamiento de Meta combinó hasta 9 billones de tokens de una mezcla nueva de datos públicos en línea, con un corte de conocimiento en diciembre de 2023. Las versiones instruct se alinearon mediante supervised fine-tuning (SFT) y RLHF para ajustarse a preferencias humanas de utilidad y seguridad.
+El modelo base es un transformer autorregresivo de Llama 3.2 con atención de consultas agrupadas (GQA) y embeddings compartidos, diseñado para mejorar la escalabilidad en inferencia. Según la model card, el modelo original fue preentrenado con hasta 9 billones (9T) de tokens sobre una mezcla nueva de datos públicos en línea, con fecha de corte de conocimiento en diciembre de 2023. Las versiones instruct se afinan con supervisión (SFT) y aprendizaje por refuerzo con retroalimentación humana (RLHF) para alinear el comportamiento con preferencias humanas de utilidad y seguridad.
 
-Esta release de Xylolabs no reentrena el modelo: aplica cuantización de pesos a 6 bits y los convierte al formato MLX, la librería de Apple para cómputo en silicio propio. El autor reporta métricas de fidelidad frente a la referencia BF16 en GPU completa (control self-KL de 0,000000), con divergencia KL de 0,001929 en WikiText-2, 0,002904 en datos de chat y 0,002717 en un conjunto held-out, además de un "answer check" de 7/7. No se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
+Esta release de Xylolabs no reentrena ni modifica el comportamiento del modelo: aplica cuantización de 6 bits sobre los pesos originales (commit `0cb88a4f764b`) y los empaqueta en formato MLX. La model card reporta métricas de fidelidad frente a una referencia BF16 en GPU completa, con un control self-KL de 0,000000, lo que indica que la metodología de evaluación compara la salida cuantizada con la del modelo sin cuantizar. No se documentan innovaciones adicionales como decodificación especulativa o atención lineal en esta release.
 
 ## Capacidades
 
 - Generación de texto y diálogo multilingüe en ocho idiomas oficiales, incluido el español.
-- Razonamiento y respuesta a instrucciones gracias al ajuste SFT + RLHF del modelo base.
-- Generación de código y texto técnico (la model card indica salida de texto y código).
-- Recuperación agéntica y resumen de documentos, casos de uso declarados por Meta para la familia.
-- Reescritura de consultas y prompts, orientada a asistentes de escritura.
-- Soporte de conversaciones multi-turno con contexto largo (hasta 8k tokens en la versión cuantizada).
-- No se documenta soporte explícito de tool calling, function calling ni modo thinking en la información disponible.
-- No dispone de capacidades de visión ni audio (modelo solo texto).
+- Razonamiento y tareas de resumen, recuperación de conocimiento y aplicaciones agénticas, según los usos previstos del modelo base.
+- Generación de código, ya que el modelo base produce texto y código como salida.
+- Soporte de conversaciones multi-turno en formato chat (modelo instruct).
+- Capacidades agénticas de recuperación y resumen declaradas por Meta para la familia Llama 3.2 instruct.
+- No se documenta soporte explícito de tool calling o function calling en la información disponible.
+- No se documenta modo thinking, visión ni audio en esta variante (el modelo base es solo texto).
+- Capacidades multilingües limitadas a los idiomas oficialmente soportados; el resto requiere fine-tuning según la licencia.
 
 ## Casos de uso
 
-- Asistente conversacional local en macOS: el formato MLX permite cargar el modelo en una Mac con memoria unificada y mantener conversaciones multi-turno sin conexión, aprovechando el contexto de 8k tokens de la versión cuantizada.
-- Reescritura y expansión de consultas en buscadores internos: el modelo base está optimizado para query rewriting, y la variante de 6 bits conserva el 97,80 % de acuerdo top-1 en datos de chat, suficiente para producción de bajo riesgo.
-- Resumen de documentos y actas: con 8k tokens de contexto puede procesar informes, correos largos o transcripciones y generar resúmenes en español, uno de los idiomas oficiales.
-- Generación de borradores de código y explicaciones técnicas: útil en editores locales o plugins de escritorio que necesiten autocompletado y explicación de fragmentos sin enviar datos a la nube.
-- Atención al cliente de primera línea en aplicaciones móviles: al ser un modelo de 3B cuantizado a 2,77 GB, puede integrarse en apps de iOS/iPadOS con MLX y gestionar respuestas frecuentes con latencia baja.
-- Prototipado de pipelines agénticos de recuperación: la familia Llama 3.2 está orientada a tareas de knowledge retrieval y summarization, y esta variante sirve para validar flujos RAG en local antes de escalar a modelos mayores.
-- Traducción y localización ligera entre los ocho idiomas soportados, especialmente en combinaciones con español, francés, italiano o portugués.
+- Asistente conversacional local en Mac: el modelo puede gestionar diálogos multi-turno en español y otros idiomas directamente en Apple Silicon mediante MLX, sin necesidad de GPU dedicada, gracias a su tamaño de 2,77 GB en 6 bits.
+- Prototipado rápido en portátiles Apple: investigadores pueden cargar el modelo con la librería mlx y evaluar respuestas instruct en local con una fidelidad del 97,65% top-1 respecto a BF16, adecuado para experimentos que no requieran la ventana completa de 128k.
+- Generación de código en entornos de desarrollo locales: al producir texto y código, puede integrarse en editores o scripts de automatización en macOS para autocompletado y explicación de fragmentos, con la ventaja de no enviar datos a la nube.
+- Resumen de documentos de extensión moderada: con 8k tokens de contexto, es apto para resumir artículos, informes o hilos de conversación que quepan en esa ventana, ejecutándose de forma privada en el dispositivo.
+- Aplicaciones de privacidad por diseño: al ejecutarse localmente en hardware Apple, permite procesar texto sensible (notas clínicas, contratos) sin salida a servidores externos, cumpliendo requisitos de confidencialidad.
+- Evaluación comparativa de cuantizaciones: sirve como referencia de 6 bits frente a las variantes de 3, 4 y 8 bits del mismo autor para medir el impacto de la cuantización en tareas concretas antes de elegir un tamaño en producción.
+- Educación y demos offline: útil para talleres y demostraciones en entornos sin conectividad, donde se necesita un modelo instruct multilingüe ligero que quepa en memoria unificada de un Mac.
 
 ## Benchmarks y rendimiento
 
-Métricas de fidelidad de cuantización publicadas por el autor frente a la referencia BF16 en GPU completa:
+La model card reporta métricas de fidelidad de cuantización frente a la referencia BF16 (no benchmarks de tareas como MMLU o HumanEval):
 
 | Variante | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| MLX 6-bit (esta) | 2,77 GB | 0,001929 | 97,65 % | 0,002904 | 97,80 % | 0,002717 | 96,71 % | 7/7 |
-| MLX 8-bit | 3,41 GB | 0,001313 | 98,14 % | 0,001379 | 98,69 % | 0,001863 | 97,75 % | no disponible |
-| MLX 4-bit | 1,85 GB | 0,037574 | 90,15 % | 0,041731 | 91,31 % | 0,050510 | 87,10 % | no disponible |
-| MLX 3-bit | 1,680 GB | 0,097052 | 85,86 % | 0,104113 | 86,78 % | 0,112110 | 81,71 % | 7/7 |
+| MLX 6-bit | 2,77 GB | 0,001929 | 97,65% | 0,002904 | 97,80% | 0,002717 | 96,71% | 7/7 |
+| MLX 8-bit | 3,41 GB | 0,001313 | 98,14% | 0,001379 | 98,69% | 0,001863 | 97,75% | no disponible |
+| MLX 4-bit | 1,85 GB | 0,037574 | 90,15% | 0,041731 | 91,31% | 0,050510 | 87,10% | no disponible |
+| MLX 3-bit | 1,680 GB | 0,097052 | 85,86% | 0,104113 | 86,78% | 0,112110 | 81,71% | 7/7 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible para esta release cuantizada.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: unos 2,77 GB solo para los pesos; con overhead de runtime MLX conviene reservar 4-5 GB de memoria unificada.
-- Hardware objetivo: Apple Silicon (series M1, M2, M3, M4 y superiores) con al menos 8 GB de memoria unificada; 16 GB recomendable para contextos largos.
-- No está pensado para GPU NVIDIA/AMD: el formato MLX es específico del ecosistema Apple.
-- Opciones de despliegue: runtime MLX (mlx-lm) en macOS; no es compatible directamente con vLLM, llama.cpp, Ollama o TGI sin reconversión de pesos.
-- Latencia y throughput: no disponibles en la información proporcionada; dependerán del chip Apple concreto y de la longitud de contexto.
+- VRAM/memoria unificada estimada: los pesos en 6 bits ocupan 2,77 GB; con overhead de runtime MLX, se recomienda al menos 4-6 GB de memoria unificada libre.
+- Hardware objetivo: chips Apple Silicon (M1, M2, M3, M4 y superiores) con memoria unificada; el formato MLX no está pensado para GPU NVIDIA.
+- Cabe en cualquier Mac con 8 GB o más de memoria unificada; en modelos con 16 GB o más hay margen para contexto largo y otras aplicaciones.
+- Opciones de despliegue: librería `mlx` (MLX LM) en macOS; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en esta release, ya que el formato es específico de MLX.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Para GPU NVIDIA o despliegue en servidor, sería necesario usar los pesos originales BF16 o una cuantización GGUF/AWQ, no esta release.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| Xylolabs Llama-3.2-3B-Instruct-MLX-6bit | 3,21B | 8k (cuantizado) | llama3.2 | MLX safetensors, 2,77 GB |
-| Xylolabs Llama-3.2-3B-Instruct-MLX-8bit | 3,21B | 8k (cuantizado) | llama3.2 | MLX safetensors, 3,41 GB |
-| Xylolabs Llama-3.2-3B-Instruct-MLX-4bit | 3,21B | 8k (cuantizado) | llama3.2 | MLX safetensors, 1,85 GB |
-| meta-llama/Llama-3.2-3B-Instruct (BF16) | 3,21B | 128k | llama3.2 | safetensors, referencia completa |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs Llama-3.2-3B-Instruct-MLX-6bit | 3,21B | 8k (cuantizado) | MLX safetensors | Llama 3.2 Community | Hugging Face, 40 descargas |
+| Xylolabs Llama-3.2-3B-Instruct-MLX-8bit | 3,21B | 8k (cuantizado) | MLX safetensors | Llama 3.2 Community | Hugging Face |
+| Xylolabs Llama-3.2-3B-Instruct-MLX-4bit | 3,21B | 8k (cuantizado) | MLX safetensors | Llama 3.2 Community | Hugging Face |
+| meta-llama/Llama-3.2-3B-Instruct (BF16) | 3,21B | 128k | safetensors | Llama 3.2 Community | Hugging Face |
 
-Frente a la variante de 8 bits, la de 6 bits pierde entre 0,4 y 1 punto porcentual de acuerdo top-1 pero ahorra un 19 % de espacio. Frente a la de 4 bits, gana entre 7 y 10 puntos de top-1 a cambio de un 50 % más de tamaño. La referencia BF16 completa ofrece el contexto de 128k íntegro, pero requiere bastante más memoria y no está empaquetada para MLX.
+Las variantes del mismo autor difieren en tamaño y fidelidad: 8 bits ofrece mayor precisión (98,14% top-1 en WikiText-2) a costa de 3,41 GB; 4 bits reduce a 1,85 GB con caída notable (90,15% top-1); 3 bits baja a 1,680 GB con 85,86% top-1. El modelo original BF16 conserva la ventana de 128k tokens, mientras que las versiones cuantizadas se limitan a 8k según la model card.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 6 bits introduce una divergencia medible (KL ≈ 0,002-0,003) frente a BF16; en tareas de alta precisión puede ser insuficiente.
-- El contexto se reduce a 8k tokens en la versión cuantizada según la model card, muy por debajo de los 128k del modelo base.
-- Riesgo de alucinación inherente a un modelo de 3B: menor fiabilidad factual que modelos de mayor tamaño en dominios especializados.
-- Sesgos heredados del dataset de entrenamiento de Meta; no se documentan evaluaciones de sesgo específicas para esta cuantización.
-- La licencia Llama 3.2 Community License impone restricciones de uso comercial, obligaciones de atribución y políticas de uso aceptable; conviene revisarla antes de desplegar en producción.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es portable a servidores NVIDIA sin reconversión.
-- No se documenta soporte de tool calling ni de modo thinking; para flujos agénticos complejos puede requerir prompting manual o fine-tuning.
-- Modelo estático con corte de conocimiento en diciembre de 2023; no incorpora información posterior.
+- La ventana de contexto se reduce a 8k tokens en la versión cuantizada, frente a los 128k del modelo original; esto limita tareas de contexto largo.
+- Riesgo de alucinación inherente a los modelos de lenguaje de 3B parámetros; la cuantización puede amplificar ligeramente las desviaciones, aunque el KL reportado es bajo (0,001929 en WikiText-2).
+- Sesgos conocidos del modelo base Llama 3.2, derivados de los datos de preentrenamiento y del proceso de RLHF; no se documentan evaluaciones de sesgo específicas para esta release.
+- Licencia Llama 3.2 Community License: permite uso comercial con restricciones (por ejemplo, obligaciones de atribución "Built with Llama" y límites para empresas con más de 700 millones de usuarios mensuales); debe revisarse el texto completo antes de producción.
+- Restricciones de la Acceptable Use Policy de Meta, incluidas en `USE_POLICY.md`.
+- Solo texto: no soporta visión ni audio.
+- Compatibilidad limitada a MLX y hardware Apple Silicon; no es portable a GPU NVIDIA sin reconversión.
+- El modelo es estático (entrenado con un dataset offline con corte en diciembre de 2023); no incorpora conocimiento posterior.
+- El número de descargas (40) y likes (0) es bajo, lo que sugiere poca validación comunitaria de esta release concreta.
 
 ## Enlaces
 
@@ -98,9 +100,9 @@ Frente a la variante de 8 bits, la de 6 bits pierde entre 0,4 y 1 punto porcentu
 - Variante 8 bits: https://huggingface.co/Xylolabs/Llama-3.2-3B-Instruct-MLX-8bit
 - Variante 4 bits: https://huggingface.co/Xylolabs/Llama-3.2-3B-Instruct-MLX-4bit
 - Variante 3 bits: https://huggingface.co/Xylolabs/Llama-3.2-3B-Instruct-MLX-3bit
-- Benchmarks del autor: https://huggingface.co/Xylolabs/Llama-3.2-3B-Instruct-MLX-6bit/blob/main/BENCHMARKS.md
+- Repositorio de herramientas del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Licencia Llama 3.2: https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/LICENSE
-- Repositorio Llama Models: https://github.com/meta-llama/llama-models
-- Llama Recipes: https://github.com/meta-llama/llama-recipes
+- README de Llama Models: https://github.com/meta-llama/llama-models/blob/main/README.md
+- Recetas de Llama: https://github.com/meta-llama/llama-recipes
 - Paper referenciado (arxiv:2204.05149): https://arxiv.org/abs/2204.05149
 - Paper referenciado (arxiv:2405.16406): https://arxiv.org/abs/2405.16406

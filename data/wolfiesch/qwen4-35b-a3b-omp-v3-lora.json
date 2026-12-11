@@ -65,10 +65,10 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "SWE-bench Verified (500 tasks, stock oh-my-pi 19.4.5, merged bf16, 600s)",
+      "task": "SWE-bench Verified (500 tasks, stock oh-my-pi 19.4.5, merged bf16, 250 model requests, no time limit)",
       "dataset": "SWE-bench Verified",
       "metric": "Resolved (%)",
-      "value": 74.4
+      "value": 75
     }
   ],
   "sources": []

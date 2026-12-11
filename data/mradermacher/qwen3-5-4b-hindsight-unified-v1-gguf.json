@@ -29,8 +29,6 @@
     "bf16",
     "en",
     "pt",
-    "base_model:ytfsic/Qwen3.5-4B-Hindsight-Unified-v1",
-    "base_model:quantized:ytfsic/Qwen3.5-4B-Hindsight-Unified-v1",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",

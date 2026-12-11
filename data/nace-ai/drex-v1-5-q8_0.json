@@ -5,7 +5,7 @@
   "author": "nace-ai",
   "url": "https://huggingface.co/nace-ai/drex-v1.5-Q8_0",
   "created_at": "2026-10-09T22:06:13.000Z",
-  "updated_at": "2026-12-08T23:49:24.000Z",
+  "updated_at": "2026-12-11T04:10:28.000Z",
   "license": "nace-ai-open-rail-m",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 4,
-  "downloads_30d": 4363,
+  "downloads_30d": 4354,
   "trending_score": 0,
   "parameters": 8955900929,
   "parameters_human": "8.96B",

@@ -2,87 +2,83 @@
 
 ## Resumen
 
-LingBot-VA AgileX es un conjunto de checkpoints de ajuste supervisado (SFT) derivados del modelo base robbyant/lingbot-va-base, perteneciente al proyecto LingBot-VA de Robbyant. Se trata de un modelo de robótica orientado a la generación de acciones y vídeo para control de brazos manipuladores, empaquetado en formato diffusers con componentes compartidos de VAE, codificador de texto UMT5 y tokenizador. El repositorio, publicado por el usuario Ame233, contiene tres variantes de tarea específicas para el robot AgileX: pour (verter), opendraw (abrir cajón) y pick (recoger).
+LingBot-VA AgileX es un conjunto de checkpoints de ajuste fino supervisado (SFT) derivados del modelo base robbyant/lingbot-va-base, publicado por el usuario Ame233 en Hugging Face. Se trata de un modelo de robotica orientado a la generacion de acciones (vision-language-action, VLA) que reutiliza la arquitectura del proyecto LingBot-VA del equipo Robbyant: un Transformer de difusion condicionado por un codificador de texto UMT5 y un VAE congelado, con pipeline declarado como `robotics`.
 
-El modelo resuelve el problema de la adaptación de un modelo fundacional visión-lenguaje-acción a tareas concretas de manipulación mediante fine-tuning supervisado. Frente al modelo base, estos checkpoints incorporan pesos de transformer ajustados por tarea en distintos pasos de entrenamiento (checkpoint-800, 900 y 1000 para pour; checkpoint-1000 para opendraw y pick), manteniendo congelados los componentes de percepción y lenguaje, que se copian byte a byte del repositorio original con revision fija.
+El repositorio no contiene un modelo unico, sino varios checkpoints especificos por tarea para el robot AgileX: `pour` (verter), `opendraw` (abrir cajon) y `pick` (recoger), cada uno con sus directorios de Transformer en distintos pasos de entrenamiento (800, 900 y 1000). Los componentes compartidos (VAE, text encoder y tokenizer) se copian byte a byte del modelo base sin modificaciones, y solo el Transformer se ajusta por tarea.
 
-Es relevante ahora porque ejemplifica el patrón de publicación de checkpoints de robótica por tarea sobre un modelo base abierto bajo licencia Apache 2.0, lo que facilita reproducibilidad, comparación entre pasos de entrenamiento y reutilización de componentes compartidos sin duplicar el coste de almacenamiento del codificador de texto y el VAE. El repositorio ocupa 65,1 GB y no registra descargas ni valoraciones en el momento de la consulta.
+Su relevancia es practica: demuestra el flujo de especializacion de un modelo VLA generico a tareas concretas de manipulacion robotica mediante SFT, manteniendo la licencia Apache 2.0 del proyecto original. El repositorio pesa 188,4 GB, lo que refleja la presencia de multiples checkpoints y de los componentes compartidos duplicados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (pipeline diffusers) con VAE (AutoencoderKLWan), codificador de texto UMT5 y tokenizador T5; implementación LingBot-VA |
+| Arquitectura | Transformer de difusion (LingBot-VA) con VAE congelado y codificador de texto UMT5 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin variantes cuantizadas) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformer, vae, text_encoder en tres shards con índice) |
+| Formato de pesos | safetensors (libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el diseño del proyecto LingBot-VA: un transformer de difusión que genera acciones y vídeo condicionado por texto, con un VAE de la familia AutoencoderKLWan para la parte visual y un codificador de texto UMT5 (con tokenizador T5) para las instrucciones en lenguaje natural. Los componentes `vae/`, `text_encoder/` y `tokenizer/` se copian literalmente del modelo base robbyant/lingbot-va-base en la revision `68b7bc1b35da6ddc67ea94c4ceb58d768fbb3f9c` y permanecen congelados durante el SFT; los hashes SHA256 por fichero están registrados en `shared_components.json`.
+El modelo sigue la implementacion de LingBot-VA: un Transformer de difusion que genera acciones roboticas condicionadas por instrucciones de texto procesadas por un codificador UMT5, con un VAE (`AutoencoderKLWan`) congelado que actua como componente de representacion visual. Los directorios `vae/`, `text_encoder/` y `tokenizer/` se copian literalmente del modelo base robbyant/lingbot-va-base (revision `68b7bc1b35da6ddc67ea94c4ceb58d768fbb3f9c`) y no se modifican durante el ajuste.
 
-El entrenamiento consiste en fine-tuning supervisado por tarea sobre el modelo base, con checkpoints intermedios conservados: para la tarea pour se publican los pasos 800, 900 y 1000, y para opendraw y pick únicamente el paso 1000. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO. La normalización de acciones y la configuración de ejecución específicas de cada tarea deben aportarse por separado, ya que no están incluidas en los componentes compartidos.
+El entrenamiento consiste en SFT especifico por tarea sobre el Transformer, con checkpoints en los pasos 800, 900 y 1000 para `pour`, y paso 1000 para `opendraw` y `pick`. No se detalla en la model card el volumen de datos, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La normalizacion de acciones y la configuracion de ejecucion deben aportarse por separado, ya que no estan incluidas en los componentes compartidos.
 
 ## Capacidades
 
-- Generación de acciones de manipulación robótica condicionadas por instrucciones en lenguaje natural, mediante el transformer de difusión ajustado por tarea.
-- Generación de vídeo/predicción visual asociada a la ejecución, gracias al VAE compartido del pipeline.
-- Ejecución de tres tareas concretas sobre el robot AgileX: verter (pour), abrir cajón (opendraw) y recoger (pick).
-- Comprensión de instrucciones textuales a través del codificador UMT5 con tokenizador T5.
-- Selección de checkpoint por paso de entrenamiento en la tarea pour (800, 900, 1000), lo que permite evaluar la evolución del ajuste.
-- Reutilización de componentes congelados entre tareas, lo que reduce el coste de carga y almacenamiento en despliegues multi-tarea.
-- Soporte de tool calling, agentes multi-paso, razonamiento matemático general, visión de propósito general, audio o modo thinking: no disponible en la información proporcionada.
+- Generacion de acciones roboticas para manipulacion (verter, abrir cajones, recoger objetos) en el robot AgileX.
+- Control condicionado por instrucciones en lenguaje natural a traves del codificador UMT5.
+- Especializacion por tarea mediante checkpoints independientes seleccionables.
+- Reutilizacion de componentes congelados (VAE, text encoder, tokenizer) para todas las tareas.
+- Integracion con el ecosistema diffusers para carga de pesos.
+- No se documentan capacidades de tool calling, agentes multi-paso, vision general, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Manipulación robótica de laboratorio con AgileX: cargar el checkpoint `checkpoint-1000/transformer/` de la tarea pick junto con los componentes compartidos en la raíz del repositorio para ejecutar una política de recogida de objetos sobre el brazo AgileX, aportando la normalización de acciones específica de la tarea.
-- Vertido controlado de líquidos o materiales: usar los checkpoints de pour (800, 900 o 1000) para comparar estabilidad y precisión del vertido según el paso de entrenamiento y elegir el que mejor se ajuste al entorno real.
-- Apertura de cajones en entornos de almacén: desplegar el checkpoint de opendraw para tareas de extracción de piezas, integrado en un pipeline de control que combine la instrucción textual con la observación visual del VAE.
-- Evaluación comparativa de checkpoints: emplear los tres pasos de pour para medir la curva de aprendizaje del SFT y decidir cuándo detener el ajuste en futuras tareas del mismo robot.
-- Investigación en modelos fundacionales visión-lenguaje-acción: reutilizar los componentes congelados (VAE, UMT5, tokenizador) como base para nuevos fine-tunings por tarea sin duplicar el almacenamiento del codificador de texto y el VAE.
-- Reproducibilidad y auditoría: verificar la integridad de los componentes compartidos mediante los hashes SHA256 de `shared_components.json` y la revision fija del modelo base antes de desplegar en producción.
-- Despliegue multi-tarea en un mismo robot: cargar una única copia de los componentes compartidos y conmutar entre los directorios de transformer de cada tarea según la instrucción recibida.
+- Manipulacion robotica de vertido (`pour`): usar el checkpoint `checkpoint-1000/transformer/` para ejecutar la tarea de verter con el robot AgileX, seleccionando el paso de entrenamiento mas avanzado para mayor estabilidad.
+- Apertura de cajones (`opendraw`): cargar `agilex_opendraw/checkpoint-1000/transformer/` junto con los componentes compartidos para tareas de interaccion con mobiliario.
+- Recogida de objetos (`pick`): emplear `agilex_pick/checkpoint-1000/transformer/` en pipelines de picking en entornos controlados.
+- Evaluacion comparativa de checkpoints: comparar los pasos 800, 900 y 1000 de `pour` para estudiar la evolucion del rendimiento durante el SFT y elegir el punto de despliegue optimo.
+- Investigacion en VLA: servir como referencia para estudiar el ajuste fino de un modelo de difusion VLA a tareas concretas manteniendo componentes congelados.
+- Prototipado en laboratorio: desplegar el modelo en un AgileX real o simulado para validar politicas de manipulacion antes de entrenar modelos propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 65,1 GB, pero el tamaño de cada transformer por tarea y el de los componentes compartidos no se detallan en la información proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el peso del repositorio y la ausencia de variantes cuantizadas impiden confirmarlo.
-- Opciones de despliegue: carga mediante la librería diffusers (`AutoencoderKLWan` para `subfolder="vae"`, `UMT5EncoderModel` para `subfolder="text_encoder"`, `T5TokenizerFast` para `subfolder="tokenizer"`) junto con la implementación LingBot-VA para el transformer. Soporte en vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible; el repositorio completo ocupa 188,4 GB, aunque en inferencia solo se carga un Transformer por tarea mas los componentes compartidos.
+- GPU recomendadas: no disponible en la model card; por el tamano del repo se requiere almacenamiento amplio y probablemente GPU de datacenter (A100/H100) para carga completa.
+- Compatibilidad con GPU de consumo: no confirmada; depende del tamano real del Transformer, que no se especifica.
+- Opciones de despliegue: carga via diffusers (`AutoencoderKLWan`, `UMT5EncoderModel`, `T5TokenizerFast`) y la implementacion de LingBot-VA del repositorio upstream.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ame233/lingbot-va-agilex | no disponible | no disponible | SFT por tarea sobre LingBot-VA para robot AgileX | Apache 2.0 | Hugging Face (0 descargas) |
-| robbyant/lingbot-va-base | no disponible | no disponible | Modelo base visión-lenguaje-acción del que derivan estos checkpoints | Apache 2.0 | Hugging Face |
-| Otros modelos fundacionales de robótica comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| LingBot-VA AgileX (este) | no disponible | no disponible | Apache 2.0 | Checkpoints SFT por tarea para AgileX |
+| robbyant/lingbot-va-base | no disponible | no disponible | Apache 2.0 | Modelo base del que deriva, sin especializar |
+| Otros VLA open source | no disponible | no disponible | variable | No se dispone de datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Los checkpoints están ajustados exclusivamente para tres tareas del robot AgileX (pour, opendraw, pick); su uso fuera de esas tareas o con otra morfología de robot no está respaldado por la información disponible.
-- La normalización de acciones y la configuración de ejecución específicas de cada tarea no están incluidas en el repositorio y deben aportarse por separado; sin ellas el transformer no es directamente utilizable.
-- El transformer requiere la implementación LingBot-VA; no es cargable solo con diffusers estándar.
-- No se documentan sesgos, tasas de alucinación ni comportamiento fuera de distribución; en robótica real, los fallos de política pueden provocar daños físicos, por lo que se recomienda validación en simulación y límites de par/velocidad antes de producción.
-- Idiomas soportados no disponibles; el codificador UMT5 es multilingüe por diseño, pero no se confirma el rendimiento en castellano para estas tareas.
-- Longitud de contexto no disponible, lo que limita la planificación de instrucciones largas o historiales multi-turno.
-- El repositorio no registra descargas ni valoraciones y procede de un autor individual sobre un modelo base de terceros; conviene revisar los hashes de `shared_components.json` y la revision fija del upstream antes de confiar en él.
-- Licencia Apache 2.0 permite uso comercial, pero deben conservarse los avisos de atribución al proyecto Robbyant LingBot-VA y al modelo base.
+- Modelo especializado exclusivamente en tareas AgileX (`pour`, `opendraw`, `pick`); no es un modelo generalista.
+- La normalizacion de acciones y la configuracion de ejecucion no estan incluidas y deben aportarse por separado, lo que puede provocar fallos si se omiten.
+- Requiere la implementacion especifica de LingBot-VA para cargar el Transformer; no basta con diffusers estandar.
+- No se documentan sesgos, tasas de alucinacion ni cobertura idiomatica.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion comunitaria del rendimiento.
+- Aunque la licencia es Apache 2.0, conviene verificar la atribucion al proyecto Robbyant y revisar el LICENSE incluido.
+- El gran tamano del repositorio (188,4 GB) puede dificultar el despliegue en entornos con almacenamiento limitado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Ame233/lingbot-va-agilex
-- Perfil del autor: https://huggingface.co/Ame233/models
+- Hugging Face: https://huggingface.co/Ame233/lingbot-va-agilex
 - Modelo base: https://huggingface.co/robbyant/lingbot-va-base
-- Model card del modelo base (revision fija): https://huggingface.co/robbyant/lingbot-va-base/blob/68b7bc1b35da6ddc67ea94c4ceb58d768fbb3f9c/README.md
-- Árbol de ficheros del modelo base (revision fija): https://huggingface.co/robbyant/lingbot-va-base/tree/68b7bc1b35da6ddc67ea94c4ceb58d768fbb3f9c
-- Código upstream: https://github.com/Robbyant/lingbot-va
+- Revision del modelo base: https://huggingface.co/robbyant/lingbot-va-base/tree/68b7bc1b35da6ddc67ea94c4ceb58d768fbb3f9c
+- Model card upstream: https://huggingface.co/robbyant/lingbot-va-base/blob/68b7bc1b35da6ddc67ea94c4ceb58d768fbb3f9c/README.md
+- Codigo upstream: https://github.com/Robbyant/lingbot-va

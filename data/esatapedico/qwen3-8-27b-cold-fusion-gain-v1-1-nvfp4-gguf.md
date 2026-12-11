@@ -2,108 +2,102 @@
 
 ## Resumen
 
-Qwen3.8-27B-Cold-Fusion-GAIN-V1.1-NVFP4-GGUF es una familia de seis ficheros GGUF derivados del modelo Qwen3.8-27B en su variante "Cold Fusion" (ajuste GAIN + Unsloth) publicada por DavidAU. El modelo subyacente es un transformer denso híbrido de 27.320.698.112 parámetros que combina capas Gated DeltaNet (atención lineal) con capas de atención completa cada cuatro capas, incorpora una torre de visión nativa, una cabeza MTP (multi-token prediction) para decodificación especulativa y un contexto nativo de 262.144 tokens. El trabajo de este repositorio, firmado por el usuario esatapedico, se limita a la conversión numérica: parte del checkpoint NVFP4 de windowsxp811203 y construye una escalera de precisión sobre las cabezas (`lm_head`, `token_embd`, cabeza MTP), manteniendo un backbone NVFP4 de 448 tensores byte-idéntico en todas las variantes.
+Qwen3.8-27B-Cold-Fusion-GAIN-V1.1-NVFP4-GGUF es una familia de seis ficheros GGUF derivados del modelo Qwen3.8-27B-Cold-Fusion-GAIN-V1.1 de DavidAU, un ajuste fino "Cold Fusion" (GAIN + Unsloth) sobre Qwen3.8-27B. El autor de esta conversión es esatapedico, que parte de la cuantización NVFP4 intermedia publicada por windowsxp811203. El modelo subyacente es un transformer denso híbrido de 27.320.698.304 parámetros que combina capas Gated DeltaNet con Gated Attention cada cuarta capa, ventana de contexto nativa de 262.144 tokens, cabeza MTP (multi-token prediction) embebida para decodificación especulativa y torre de visión nativa.
 
-La relevancia de esta publicación es práctica: permite ejecutar un modelo de 27B con contexto de 262K en GPUs de consumo de 16 GB mediante cuantización NVFP4 nativa (grupo de 16, escalas fp8-e4m3) y decodificación especulativa integrada, sin necesidad de un modelo drafter separado. Los seis ficheros van de 14,86 GB a 19,69 GB y comparten exactamente el mismo backbone, de modo que la elección entre ellos es una decisión puramente de VRAM frente a precisión de cabezas.
+La relevancia de esta publicación no está en el modelo en sí, sino en la ingeniería de cuantización: los seis ficheros comparten un backbone de 448 tensores en NVFP4 nativo byte-idéntico (verificado con SHA-256 por tensor) y se diferencian únicamente en la precisión de lm_head, token_embd y la cabeza MTP. Esto permite elegir un compromiso entre VRAM y calidad sin tocar el núcleo de pesos. Los tamaños van de 14,86 GB (VERY-LOW) a 19,69 GB (VERY-HIGH), lo que hace el modelo desplegable en configuraciones consumer de doble GPU de 16 GB.
 
-El modelo está orientado a generación de texto conversacional, con soporte multilingüe declarado y compatibilidad con endpoints. La licencia es Apache 2.0. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las únicas métricas son de perplejidad y velocidad de decodificación medidas por el autor de la conversión en hardware de consumo.
+El público objetivo son desarrolladores que quieran ejecutar un modelo de 27B con contexto largo, visión y decodificación especulativa integrada en llama.cpp sobre hardware Blackwell (sm_120), sin necesidad de un drafter separado. La licencia Apache 2.0 facilita el uso comercial, aunque conviene revisar la cadena de dependencias upstream.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso híbrido: Gated DeltaNet (atención lineal) + Gated Attention cada cuarta capa; torre de visión nativa; cabeza MTP integrada |
-| Parámetros totales | 27.320.698.112 (27,32B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens (262K nativo) |
-| Tipos de cuantización | NVFP4 (grupo 16, escalas fp8-e4m3) en el backbone; cabezas en Q2_K, IQ4_XS, Q3_K, Q5_0, Q6_K, Q8_0 y BF16 según tier |
-| Idiomas soportados | Inglés y multilingüe (sin lista cerrada de idiomas) |
+| Arquitectura | Transformer denso híbrido: Gated DeltaNet + Gated Attention cada cuarta capa, con torre de visión y cabeza MTP |
+| Parametros totales | 27.320.698.304 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens (contexto nativo) |
+| Tipos de cuantizacion | Backbone NVFP4 nativo (group size 16, escalas fp8-e4m3); cabezas en Q2_K, IQ4_XS, Q5_0, Q6_K, Q8_0 y BF16 según tier |
+| Idiomas soportados | Inglés y multilingüe (sin listado cerrado en la información disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (seis ficheros); checkpoint fuente en compressed-tensors NVFP4A16 |
-| Tamaño del repositorio | 101,0 GB |
-| Tensores del backbone | 448 tensores NVFP4 byte-idénticos en todos los tiers (verificados por SHA-256) |
-| Hardware objetivo | Blackwell sm_120 (RTX 50xx); NVFP4 requiere soporte nativo de la arquitectura |
+| Formato de pesos | GGUF (seis ficheros); el checkpoint fuente es NVFP4A16 en compressed-tensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 27,32B parámetros con una arquitectura híbrida: la mayor parte de las capas emplea Gated DeltaNet, un mecanismo de atención lineal con estado recurrente, mientras que cada cuarta capa utiliza atención completa (Gated Attention). Esta combinación busca reducir el coste de cómputo y memoria en contextos largos sin renunciar por completo a la atención cuadrática en puntos clave de la red. El contexto nativo es de 262.144 tokens y el modelo incluye una torre de visión (proyector multimodal) y una cabeza MTP para decodificación especulativa.
+El modelo base es un transformer denso de 27B con una arquitectura híbrida: intercala capas de atención lineal Gated DeltaNet con capas de Gated Attention completa cada cuatro capas. Esta combinación busca reducir el coste computacional y de memoria del contexto largo manteniendo la capacidad de atención global. Incorpora además una cabeza MTP (multi-token prediction) que actúa como drafter interno para decodificación especulativa, y una torre de visión nativa que el ajuste Cold Fusion dejó intacta (los 334 tensores del proyector son byte-idénticos a los del modelo base, según la model card).
 
-Sobre el entrenamiento del modelo original no se dispone de información en la documentación proporcionada: no se detalla el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. Lo que sí se documenta es el proceso de ajuste "Cold Fusion" de DavidAU (GAIN + Unsloth) y la cadena de cuantización: el checkpoint de windowsxp811203 cuantiza todas las capas Linear a NVFP4 verdadero (grupo 16, escalas fp8-e4m3) y mantiene deliberadamente en BF16 la torre de visión, la ruta de atención lineal DeltaNet, `lm_head`, embeddings y la cabeza MTP. La conversión a GGUF normaliza el backbone del modelo de lenguaje a un bloque uniforme de 448 tensores NVFP4, dejando los 256 tensores NVFP4 originales intactos y byte-idénticos, y retipando la ruta DeltaNet de BF16 a NVFP4 una sola vez. Los vectores `ssm_alpha` permanecen en F32.
-
-La innovación técnica destacable es la integración de la cabeza MTP en todos los ficheros, lo que habilita decodificación especulativa con `--spec-type draft-mtp` sin drafter externo. La torre de visión se conserva sin modificar: los 334 tensores del proyector son byte-idénticos a los del modelo base, y se empareja con el `mmproj-BF16.gguf` de DavidAU mediante `--mmproj`.
+El ajuste "Cold Fusion" de DavidAU combina GAIN y Unsloth sobre Qwen3.8-27B; la model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La cadena de cuantización sí está documentada: windowsxp811203 cuantizó todas las capas Linear a NVFP4 verdadero manteniendo en BF16 la torre de visión, la ruta DeltaNet, lm_head, embeddings y la cabeza MTP; esatapedico convirtió ese checkpoint a GGUF con `convert_hf_to_gguf.py --outtype auto`, generó mapas de override por tensor y reconstruyó cada tier con `llama-quantize --tensor-type-file`, normalizando el backbone a un bloque uniforme de 448 tensores NVFP4 y dejando los 256 tensores NVFP4 originales intactos (verificado con SHA-256). La innovación destacable es la decodificación especulativa MTP integrada en cada fichero (`--spec-type draft-mtp`), sin drafter externo.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con ventana de 262.144 tokens.
-- Razonamiento y matemáticas: capacidades heredadas del modelo base Qwen3.8-27B (sin métricas publicadas en este repositorio).
-- Generación de código: no se documentan evaluaciones específicas en la información disponible.
-- Visión: soporte multimodal mediante la torre nativa, emparejando cualquier tier con `mmproj-BF16.gguf` y el flag `--mmproj`.
-- Decodificación especulativa integrada: cabeza MTP incluida en los seis ficheros, activable con `--spec-type draft-mtp`.
-- Multilingüe: declarado en los metadatos (inglés y multilingüe), sin listado explícito de idiomas.
-- Compatibilidad con endpoints: etiqueta `endpoints_compatible` en los metadatos del repositorio.
-- No se documenta soporte explícito de tool calling, function calling ni flujos de agentes multi-paso en la información proporcionada.
+- Generación de texto conversacional y de propósito general en inglés y multilingüe.
+- Razonamiento multi-paso y cadenas de pensamiento (el modelo base Qwen3.8 soporta modo thinking con etiquetas think).
+- Comprensión de imágenes mediante la torre de visión nativa, emparejando cualquier tier con el `mmproj-BF16.gguf` de DavidAU mediante `--mmproj`.
+- Decodificación especulativa con la cabeza MTP embebida, que acelera la generación sin drafter separado.
+- Procesamiento de contexto largo gracias a los 262.144 tokens nativos, adecuado para documentos extensos y conversaciones multi-turno.
+- Capacidad de ajuste fino posterior y de integración en pipelines llama.cpp.
+- No se documenta en la información disponible soporte explícito de tool calling o function calling, ni de audio.
 
 ## Casos de uso
 
-- Asistencia conversacional de contexto largo: el modelo puede mantener conversaciones multi-turno con documentos extensos dentro de la ventana de 262K tokens, útil para análisis de contratos, expedientes o bases de conocimiento sin fragmentación.
-- Análisis de documentos con imágenes: combinando cualquier tier con `mmproj-BF16.gguf`, se pueden procesar capturas, diagramas o páginas escaneadas junto con texto en una misma sesión.
-- Despliegue en estación de trabajo con GPU de consumo: los tiers VERY-LOW (14,86 GB) y LOW (15,53 GB) permiten ejecutar un modelo de 27B en GPUs de 16 GB, como las RTX 5070 Ti o 5060 Ti empleadas por el autor, con decodificación especulativa activa.
-- Generación de texto a gran velocidad de prefill: con 1.830-1.864 tok/s en pp512, el modelo es adecuado para tareas donde el prompt domina el coste, como resumen de documentos largos o clasificación por lotes con contexto extenso.
-- Investigación en cuantización: la escalera de seis tiers con backbone idéntico permite estudiar el impacto aislado de la precisión de `lm_head`, embeddings y cabeza MTP sobre la perplejidad (4,61-4,73) y la velocidad de decodificación (28,2-32,2 tok/s).
-- Evaluación de decodificación especulativa MTP: sirve como banco de pruebas para medir la ganancia de la cabeza MTP integrada frente a decodificación autoregresiva estándar en llama.cpp.
-- Prototipado multimodal local: al mantener la torre de visión en BF16, se puede validar pipelines de visión-lenguaje sin depender de APIs externas.
+- Asistente conversacional de contexto largo: con 262.144 tokens de ventana, el modelo puede mantener conversaciones multi-turno con historial extenso o ingerir documentos completos sin truncar, usando el tier MID-HIGH para equilibrar precisión y VRAM.
+- Análisis de documentos con imágenes: combinando cualquier tier con el proyector de visión `mmproj-BF16.gguf`, se pueden procesar capturas, diagramas o páginas escaneadas junto a texto en un mismo prompt.
+- Inferencia local en estación de trabajo con doble GPU consumer: los tiers LOW y VERY-LOW (15,53 GB y 14,86 GB) caben en configuraciones de dos GPU de 16 GB con tensor split, como la RTX 5070 Ti + RTX 5060 Ti que el autor usa para sus pruebas.
+- Generación asistida de código y texto técnico: el modelo base Qwen3.8 tiene buen desempeño en código; el tier HIGH o VERY-HIGH, con lm_head en BF16, preserva mejor la fidelidad de la distribución de salida para tareas sensibles a la precisión.
+- Despliegue en servidor con llama.cpp: el formato GGUF y la decodificación MTP integrada permiten servir el modelo con `llama-server` y `--spec-type draft-mtp`, obteniendo aceleración de decode sin infraestructura adicional.
+- Investigación en cuantización: la familia de seis tiers con backbone byte-idéntico y cabezas de precisión variable es un banco de pruebas controlado para estudiar el impacto de la precisión de lm_head y embeddings en perplejidad y velocidad.
+- Prototipado de aplicaciones multimodales en local: al no requerir servicios en la nube, encaja en escenarios con requisitos de privacidad donde los datos no pueden salir de la máquina.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor de la conversión proporciona únicamente mediciones de perplejidad y velocidad en llama-bench (pp512/tg128), con ejecuciones únicas sobre doble GPU RTX 5070 Ti / 5060 Ti de 16 GB con reparto tensorial:
+La model card incluye observaciones de sanidad del autor (ejecuciones únicas, RTX 5070 Ti 16 GB + RTX 5060 Ti 16 GB, tensor split, llama-bench pp512/tg128). No son benchmarks formales y no hay datos de MMLU, HumanEval ni GSM8K.
 
-| Tier | Tamaño | PPL (source-diverse.txt) | pp512 tok/s | tg128 tok/s |
-|---|---|---|---|---|
-| VERY-LOW | 14,86 GB | 4,73 | 1844 | 32,2 |
-| LOW | 15,53 GB | 4,65 | 1840 | 31,5 |
-| MEDIUM | 16,38 GB | 4,65 | 1863 | 30,7 |
-| MID-HIGH | 16,91 GB | 4,61 | 1830 | 30,5 |
-| HIGH | 17,57 GB | 4,65 | 1856 | 28,2 |
-| VERY-HIGH | 19,69 GB | 4,65 | 1864 | 28,2 |
+| Tier | Perplejidad (source-diverse.txt) | pp512 tok/s | tg128 tok/s |
+|---|---|---|---|
+| VERY-LOW | 4,73 | 1844 | 32,2 |
+| LOW | 4,65 | 1840 | 31,5 |
+| MEDIUM | 4,65 | 1863 | 30,7 |
+| MID-HIGH | 4,61 | 1830 | 30,5 |
+| HIGH | 4,65 | 1856 | 28,2 |
+| VERY-HIGH | 4,65 | 1864 | 28,2 |
 
-La perplejidad se mantiene estable dentro de un margen del 2,6 % en toda la escalera, lo que indica que la cuantización de cabezas apenas afecta a la calidad medida. La velocidad de decodificación sí sigue la precisión de las cabezas: el tier VERY-LOW es un 14 % más rápido en tg128 que HIGH y VERY-HIGH.
+La perplejidad se mantiene plana dentro de un ~2,6 % en toda la escalera, lo que indica que la cuantización apenas cuesta calidad incluso en el tier más pequeño. La velocidad de decodificación sigue la precisión de las cabezas: VERY-LOW es el más rápido en generación (32,2 tok/s) y VERY-HIGH el más lento (28,2 tok/s). El prefill es prácticamente constante (~1830-1864 tok/s).
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 15 y 21 GB para los pesos según tier (14,86-19,69 GB), más overhead de contexto KV y buffers de llama.cpp. Con contexto de 262K completo, el consumo de KV puede ser muy superior al de los pesos.
-- GPU recomendadas: arquitectura Blackwell sm_120 con soporte nativo de NVFP4, es decir, RTX 50xx (5070 Ti, 5080, 5090) y GPUs de datacenter Blackwell (B200). El autor valida con RTX 5070 Ti + RTX 5060 Ti de 16 GB en reparto tensorial.
-- GPU de consumo: sí, los tiers VERY-LOW y LOW caben en 16 GB; MEDIUM y MID-HIGH quedan ajustados en 16 GB y requieren gestión cuidadosa del contexto; HIGH y VERY-HIGH necesitan más de 16 GB o reparto entre dos GPUs.
-- Despliegue: llama.cpp (conversión y cuantización realizadas con `convert_hf_to_gguf.py` y `llama-quantize`), llama-bench para medición, y flags `--spec-type draft-mtp` y `--mmproj`. No se documenta compatibilidad con vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: prefill de 1.830-1.864 tok/s (pp512) y decodificación de 28,2-32,2 tok/s (tg128) en la configuración de doble GPU citada; no se proporcionan latencias en otras configuraciones.
+- VRAM estimada: entre 14,86 GB (VERY-LOW) y 19,69 GB (VERY-HIGH) solo para los pesos; hay que sumar el contexto KV y el proyector de visión si se usa.
+- GPU recomendadas: el autor valida en RTX 5070 Ti (16 GB) + RTX 5060 Ti (16 GB) con tensor split. Para un solo tier MID-HIGH o superior conviene una GPU de 24 GB o más (RTX 4090, RTX 5090, A100, H100).
+- Cabe en consumer GPU: sí, los tiers LOW y VERY-LOW en configuraciones de doble GPU de 16 GB; los tiers HIGH y VERY-HIGH requieren 20 GB o más de VRAM agregada.
+- Despliegue: llama.cpp (`llama-cli`, `llama-server`, `llama-bench`), con `--spec-type draft-mtp` para activar la decodificación especulativa y `--mmproj` para visión. No se documenta soporte en vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: según las mediciones del autor, prefill de ~1830-1864 tok/s y decode de 28,2-32,2 tok/s en la configuración de doble GPU mencionada. Son cifras orientativas de una sola ejecución, no un benchmark reproducible.
+- Nota de compatibilidad: el backbone NVFP4 nativo está pensado para Blackwell sm_120; en arquitecturas anteriores el soporte de NVFP4 en llama.cpp puede ser limitado o inexistente.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo frente a alternativas, por lo que la comparación se limita a características estructurales verificables. Las alternativas indicadas son el checkpoint NVFP4 original del que deriva y el modelo base sin cuantizar.
-
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Cold-Fusion-GAIN-V1.1-NVFP4-GGUF (este) | 27,32B | 262K | GGUF, 6 tiers (14,86-19,69 GB) | Apache 2.0 | Hugging Face, 593 descargas |
-| windowsxp811203/Qwen3.8-27B-Cold-Fusion-GAIN-V1.1-NVFP4 | 27,32B | 262K | compressed-tensors NVFP4A16 | Apache 2.0 (heredada) | Hugging Face (checkpoint fuente) |
-| DavidAU/Qwen3.8-27B-Cold-Fusion-GAIN-V1.1 | 27,32B | 262K | safetensors (BF16) | Apache 2.0 (heredada) | Hugging Face (modelo original) |
+| Qwen3.8-27B-Cold-Fusion-GAIN-V1.1-NVFP4-GGUF (este) | 27,3B denso | 262.144 | Apache 2.0 | GGUF, 6 tiers, 14,86-19,69 GB | Backbone NVFP4, MTP integrado, visión |
+| Qwen3.8-27B-Cold-Fusion-GAIN-V1.1 (DavidAU, original) | 27,3B denso | 262.144 | Apache 2.0 | Pesos completos en BF16 | Modelo fuente del ajuste Cold Fusion |
+| windowsxp811203/Qwen3.8-27B-Cold-Fusion-GAIN-V1.1-NVFP4 | 27,3B denso | 262.144 | Apache 2.0 | compressed-tensors NVFP4A16 | Checkpoint intermedio del que parte esta conversión |
+| Qwen3.8-27B base | 27B denso | 262.144 | Apache 2.0 | Pesos completos | Modelo original sin ajuste Cold Fusion |
 
-No se dispone de información sobre modelos de otros autores con los que comparar parámetros, contexto, rendimiento y licencia de forma rigurosa.
+No se dispone en la información proporcionada de comparativas con modelos de otros linajes (Llama, Mistral, Gemma) en la misma categoría de tamaño y contexto.
 
 ## Limitaciones y advertencias
 
-- Requiere hardware Blackwell sm_120 para aprovechar NVFP4 de forma nativa; en arquitecturas anteriores el soporte de NVFP4 en llama.cpp puede no estar disponible o degradar el rendimiento.
-- No se han publicado evaluaciones de sesgos, alucinación ni robustez para este ajuste ni para el modelo base en la documentación proporcionada.
-- El contexto de 262K es nativo, pero el consumo de KV cache a esa longitud puede exceder la VRAM de GPUs de consumo; en la práctica el contexto útil será menor salvo en configuraciones de alta memoria.
-- Los idiomas soportados se declaran como "inglés y multilingüe" sin lista cerrada; la calidad fuera del inglés no está verificada.
-- Las mediciones de perplejidad y velocidad son ejecuciones únicas del autor de la conversión, no un benchmark reproducible con protocolo estándar; deben tomarse como orientativas.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda de la cadena de modelos base y ajustes intermedios; conviene verificar los términos de DavidAU y de windowsxp811203 antes de un despliegue en producción.
-- El modelo es un ajuste comunitario ("Cold Fusion", GAIN + Unsloth) sobre Qwen3.8-27B, no una versión oficial de Qwen; el soporte y las garantías son las del publicador.
-- No se documenta soporte de tool calling ni de flujos de agentes; no debe asumirse sin validación previa.
-- El repositorio ocupa 101 GB, lo que implica descargas parciales selectivas por tier.
+- La model card no documenta sesgos conocidos del ajuste Cold Fusion; al ser un fine-tune de Qwen3.8, hereda los sesgos del modelo base y de los datos de ajuste, no detallados.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no hay evaluación específica de factualidad en la información disponible.
+- El soporte multilingüe está declarado de forma genérica ("multilingual") sin listado de idiomas ni evaluación por idioma; el castellano no está confirmado explícitamente.
+- La licencia Apache 2.0 se aplica a esta conversión, pero conviene verificar la cadena upstream (DavidAU, windowsxp811203) por si alguno de los eslabones añade restricciones adicionales.
+- El backbone NVFP4 nativo depende de hardware Blackwell (sm_120); en GPUs anteriores el rendimiento o la compatibilidad pueden degradarse o fallar.
+- Las cifras de rendimiento son de una sola ejecución en una configuración concreta de doble GPU; no deben tomarse como benchmark reproducible ni extrapolarse a otros sistemas.
+- El repo ocupa 201,9 GB en total por contener los seis ficheros; la descarga selectiva de un solo tier es imprescindible en la práctica.
+- La cabeza MTP requiere `--spec-type draft-mtp` en llama.cpp; sin esa opción se pierde la aceleración especulativa.
+- No se documenta soporte de tool calling ni de function calling, lo que limita su uso en pipelines de agentes que dependan de esas capacidades.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/esatapedico/Qwen3.8-27B-Cold-Fusion-GAIN-V1.1-NVFP4-GGUF
-- Checkpoint NVFP4 fuente: https://huggingface.co/windowsxp811203/Qwen3.8-27B-Cold-Fusion-GAIN-V1.1-NVFP4
+- Hugging Face (este modelo): https://huggingface.co/esatapedico/Qwen3.8-27B-Cold-Fusion-GAIN-V1.1-NVFP4-GGUF
+- Modelo base de la conversión: https://huggingface.co/windowsxp811203/Qwen3.8-27B-Cold-Fusion-GAIN-V1.1-NVFP4
 - Modelo original de DavidAU: https://huggingface.co/DavidAU/Qwen3.8-27B-Cold-Fusion-GAIN-V1.1
-- Proyector de visión `mmproj-BF16.gguf`: https://huggingface.co/DavidAU/Qwen3.8-27B-Cold-Fusion-GAIN-V1.1-NM-DAU-NEO-MAX-MTP-GGUF
+- GGUF de DavidAU con proyector de visión: https://huggingface.co/DavidAU/Qwen3.8-27B-Cold-Fusion-GAIN-V1.1-NM-DAU-NEO-MAX-MTP-GGUF
 - Sitio del autor de la conversión: https://www.esatapedico.com

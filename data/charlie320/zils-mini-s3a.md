@@ -2,49 +2,51 @@
 
 ## Resumen
 
-zils-mini-s3a es un modelo de decisión de 4.539 millones de parámetros publicado por el usuario Charlie320 en Hugging Face, concebido como un "body" (cuerpo de pesos) para el pool de mezclas `d3-mini` del ecosistema Zils, asociado a la subred 127 de Bittensor. Se trata de un fine-tune de Qwen/Qwen3.5-4B en el formato de "chassis" del proyecto, con pesos en BF16 y la torre de visión heredada del modelo padre. Su propósito es resolver tareas de decisión en formato de examen dentro de ese ecosistema, no la generación de texto generalista.
+zils-mini-s3a es un modelo de decisión de 4.539 millones de parámetros (4,5 mil millones) publicado por el usuario Charlie320 en Hugging Face bajo licencia Apache 2.0. Se trata de un fine-tune de Qwen/Qwen3.5-4B orientado a tareas de decisión en formato de examen, desarrollado como "body" (cuerpo) para el pool de mezclas `d3-mini` de Zils, un sistema asociado a la subred 127 de Bittensor. El modelo combina pesos en BF16 con una torre de visión heredada del modelo padre y pesos de lenguaje entrenados específicamente.
 
-El modelo se ha construido promediando el punto de partida (la media de los miembros del soup mini del 11 de noviembre y el body de la línea propia del autor) con tres ejecuciones de LoRA ancladas de rango 64 con semillas distintas, promediadas entre sí. Los datos de entrenamiento son ítems de decisión en formato de examen generados con la receta pública de autoría de Zils por Claude Opus y por un modelo local abierto, a partir únicamente de splits públicos, más las respuestas del profesor de relevo público de Zils.
+El modelo se construye a partir de la media de los miembros del pool mini del 11 de noviembre y una línea base propia del autor, sobre la que se aplicaron tres ejecuciones LoRA de rango 64 con semillas distintas, cuyos resultados se promediaron. Los datos de entrenamiento consisten en ítems de decisión en formato de examen generados con la receta pública de autoría de Zils, a partir de filas de conjuntos de datos públicos (incluyendo tareas de BIG-bench y otros datasets, mayoritariamente en splits de validación y test reservados).
 
-La relevancia de este modelo es acotada y muy específica: sirve como pieza intercambiable en un pool de mezclas para una competición de modelos descentralizada. No dispone de model card con especificaciones de contexto, idiomas o benchmarks, y su publicación (12 de noviembre de 2026) no registra descargas ni interacciones. Cualquier evaluación de capacidades generales debe hacerse empíricamente, ya que el autor no aporta datos de rendimiento.
+La relevancia de este modelo es acotada: se publica como componente de un ecosistema de evaluación y mezcla de modelos (soup pool) más que como un asistente generalista. No obstante, su tamaño de 4,5 mil millones de parámetros, su contexto presumiblemente heredado de Qwen3.5-4B y su licencia permisiva lo hacen potencialmente interesante para experimentación en tareas de clasificación y decisión estructurada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune de Qwen/Qwen3.5-4B en layout "chassis" de Zils); torre de visión heredada del padre |
-| Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer (fine-tune de Qwen/Qwen3.5-4B), con torre de visión heredada del padre |
+| Parametros totales | 4.539.265.536 (4,5 mil millones) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible (heredada presumiblemente de Qwen3.5-4B, sin confirmar) |
 | Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | no disponible (la model card indica "language weights trained" sin detallar idiomas) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen/Qwen3.5-4B, un transformer denso de aproximadamente 4.500 millones de parámetros, sobre el que se aplica un fine-tune en el layout de "chassis" del proyecto Zils. El modelo conserva la torre de visión del modelo padre, por lo que mantiene la capacidad multimodal de origen, aunque la model card no detalla cómo se ha entrenado esa torre ni si se ha congelado. Los pesos se distribuyen en BF16 en un repositorio de 9,1 GB.
+El modelo parte de Qwen/Qwen3.5-4B y se entrena mediante un esquema de "model soup" o mezcla de pesos: el punto de partida es la media de los 11 miembros del pool mini del 11 de noviembre junto con una línea base propia del autor ("house-lineage body"). Sobre esa base se ejecutan tres entrenamientos LoRA independientes con rango 64 y semillas distintas, cuyos adaptadores se promedian para obtener los pesos finales. El resultado se publica en BF16 con los pesos de lenguaje entrenados y la torre de visión conservada del modelo padre.
 
-El entrenamiento parte de un punto inicial que es la media de los 11 miembros del soup mini del 11 de noviembre y el body de la línea propia del autor. Sobre ese punto se ejecutan tres LoRA ancladas de rango 64 con semillas diferentes, cuyos resultados se promedian. Los datos son ítems de decisión en formato de examen, generados con la receta pública `scripts/author_exam.py` por Claude Opus y por un modelo local abierto, restringidos a splits públicos, más las respuestas del profesor de relevo público de Zils. No se emplearon ítems de examen de validador ni ítems semilla públicos. No se documenta el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO.
+Los datos de entrenamiento son ítems de decisión en formato de examen, generados con la receta pública de autoría de Zils (`scripts/author_exam.py`) por Claude Opus y por un modelo abierto local. Las fuentes son filas de conjuntos de datos públicos: splits de entrenamiento para las familias de tareas conocidas y, para las tareas de nuevo dominio, filas de los pools públicos de tareas nuevas listados en dicha receta (archivos de tareas de BIG-bench y splits de otros datasets públicos, mayoritariamente de validación y test reservados), excluyendo las tareas de BIG-bench usadas en los exámenes semilla públicos. También se incluyen respuestas del profesor de retransmisión público de Zils. El autor declara que no se usaron ítems de exámenes de validadores ni ítems semilla públicos. No se especifica el número total de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Tareas de decisión en formato de examen dentro del ecosistema Zils (subred 127 de Bittensor): el modelo está entrenado específicamente para responder ítems de este tipo.
-- Procesamiento multimodal: hereda la torre de visión de Qwen/Qwen3.5-4B, aunque no se detalla el alcance ni el estado de entrenamiento de dicha torre.
-- Generación de texto y razonamiento general: capacidad heredada del modelo base Qwen3.5-4B, no verificada ni documentada por el autor.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: la model card menciona "language weights trained" sin especificar idiomas ni niveles de competencia.
-- Modo de pensamiento (thinking mode): no disponible en la información proporcionada.
+- Generación de texto y razonamiento en formato de decisión estructurada (selección de opciones tipo examen).
+- Clasificación y toma de decisiones sobre ítems con formato predefinido.
+- Capacidades de visión heredadas de la torre del modelo padre Qwen3.5-4B (sin validación específica en la información disponible).
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo de pensamiento (etiquetas think): no disponible.
+- Capacidades especiales: entrenamiento específico para el ecosistema Zils (subred 127 de Bittensor) como cuerpo de un pool de mezclas.
 
 ## Casos de uso
 
-- Participación en el pool de mezclas `d3-mini` de Zils: el modelo se usa como cuerpo de pesos candidato dentro del soup, promediándose con otros miembros para producir el modelo final del pool. Es su uso previsto y el único documentado por el autor.
-- Evaluación de ítems de decisión en formato de examen: sirve para responder preguntas de opción múltiple o formato examen en el marco de la subred 127, gracias a su entrenamiento específico con la receta de autoría pública.
-- Investigación sobre model souping: al ser el resultado del promedio de tres LoRA de rango 64 con semillas distintas, es un caso de estudio útil para analizar la estabilidad y el efecto del promediado de adaptadores sobre un mismo punto de partida.
-- Experimentación con fine-tuning anclado: permite estudiar cómo un punto de partida compuesto (media de soup más body propio) condiciona el resultado de adaptadores LoRA de rango 64, comparándolo con fine-tunes directos sobre Qwen3.5-4B.
-- Prototipado de clasificación y decisión con base multimodal: para tareas internas que requieran decidir entre opciones con entrada de texto e imagen, aprovechando la torre de visión heredada, siempre con validación empírica previa.
-- Reproducibilidad de recetas de autoría de datos: los scripts públicos de Zils permiten regenerar ítems de examen similares a los de entrenamiento, lo que facilita auditar el sesgo y la distribución del dataset empleado.
+- Evaluación de modelos de decisión en formato de examen: el modelo se puede usar como candidato dentro de un pool de mezclas para medir su rendimiento en ítems de decisión estructurada, aprovechando su entrenamiento específico en ese formato.
+- Investigación sobre model soups y promediado de LoRA: sirve como caso de estudio reproducible de la técnica de promediar tres adaptadores LoRA de rango 64 sobre una media de pesos, útil para estudiar la estabilidad de este tipo de mezclas.
+- Clasificación de opciones múltiples en dominios acotados: dado su entrenamiento con ítems de examen de familias de tareas conocidas, puede emplearse para tareas de selección entre alternativas donde el formato de entrada sea similar.
+- Experimentación con fine-tuning sobre Qwen3.5-4B: al ser un fine-tune completo con licencia Apache 2.0, sirve como punto de partida para ajustes posteriores en tareas de decisión.
+- Componente en pipelines de mezcla de modelos (Bittensor subnet 127): su propósito declarado es ser un "body" del pool `d3-mini`, por lo que su uso natural es integrarse en ese ecosistema de mezcla y evaluación.
+- Prototipado de asistentes con capacidad de visión: la torre de visión heredada permite experimentar con entradas multimodales, aunque sin garantías de calidad al no haberse validado específicamente.
+- Investigación sobre datos sintéticos de entrenamiento: el pipeline de autoría de exámenes con modelos generadores (Claude Opus y un modelo abierto local) puede replicarse y estudiarse usando este modelo como referencia.
 
 ## Benchmarks y rendimiento
 
@@ -52,45 +54,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 9-10 GB solo para los pesos, más overhead de activaciones y caché KV; con contexto largo, el consumo puede superar los 12-14 GB.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 5-6 GB de pesos, más overhead.
-- VRAM estimada en cuantización de 4 bits: aproximadamente 3-4 GB de pesos, más overhead; cabe en GPUs de consumo con 8 GB o más.
-- GPU recomendadas: A100 40/80 GB o H100 para despliegue en BF16 con lotes grandes; RTX 4090 (24 GB) y RTX 3090 (24 GB) para BF16 con contexto moderado; RTX 4070 Ti / 4080 (16 GB) para BF16 ajustado o cuantización de 8 bits.
-- GPU de consumo: sí cabe, en tarjetas con 8 GB o más si se cuantiza a 4 bits; en BF16 requiere al menos 12-16 GB para un uso cómodo.
-- Opciones de despliegue: vLLM y TGI para servido en BF16; llama.cpp y Ollama si se generan versiones GGUF (no publicadas en el repositorio); Transformers con `device_map="auto"` para pruebas.
-- Latencia y throughput estimados: no disponibles; no hay mediciones publicadas por el autor.
+- VRAM estimada para inferencia en BF16: aproximadamente 9 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, se recomienda al menos 16-24 GB para contexto moderado.
+- VRAM estimada en cuantización de 8 bits: alrededor de 5-6 GB de pesos; en 4 bits, alrededor de 3 GB de pesos (aunque el autor no publica versiones cuantizadas).
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para BF16 con contexto amplio; RTX 3090 (24 GB) también es viable.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 (16 GB) con cuantización, y potencialmente en GPUs de 12 GB si se cuantiza a 4 bits.
+- Opciones de despliegue: vLLM, TGI, llama.cpp (previa conversión a GGUF), Ollama (previa conversión) y transformers con PyTorch.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| zils-mini-s3a | 4.539 M | no disponible | Apache 2.0 | Fine-tune de decisión para el pool Zils d3-mini | Hugging Face, safetensors BF16 |
-| Qwen/Qwen3.5-4B | ~4.000 M (modelo base) | no disponible en esta ficha | según modelo base | Modelo generalista multimodal | Hugging Face |
-| Maincode/Matilda-Decision-v1-Mini | no disponible | no disponible | no disponible | Modelo de decisión, base declarada del fine-tune | Hugging Face |
-| PelaAI/KnowLine-4B-Gen5 | ~4.000 M (por nombre) | no disponible | no disponible | Modelo de conocimiento de 4B, base declarada | Hugging Face |
+| zils-mini-s3a | 4,5 mil millones | no disponible | Apache 2.0 | Hugging Face | Fine-tune de decisión para el pool Zils |
+| Qwen/Qwen3.5-4B | 4 mil millones (aprox.) | no disponible | no disponible | Hugging Face | Modelo base del que deriva |
+| Maincode/Matilda-Decision-v1-Mini | no disponible | no disponible | no disponible | Hugging Face | Modelo base declarado, también orientado a decisión |
+| PelaAI/KnowLine-4B-Gen5 | 4 mil millones (aprox.) | no disponible | no disponible | Hugging Face | Modelo base declarado de tamaño similar |
 
-La comparación cuantitativa de rendimiento no es posible: ninguno de los modelos comparables tiene benchmarks publicados en la información disponible, y el autor de zils-mini-s3a no aporta métricas propias.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación, por lo que el rendimiento real es desconocido y debe medirse antes de cualquier uso en producción.
-- Especialización estrecha: el modelo está entrenado para ítems de decisión en formato de examen del ecosistema Zils; su comportamiento fuera de ese dominio no está documentado y probablemente degrade respecto al modelo base.
-- Riesgo de alucinación: no cuantificado; al ser un fine-tune sobre un modelo de 4B sin evaluación publicada, el riesgo es el propio del modelo base más el inducido por el ajuste.
-- Sesgos: los datos de entrenamiento fueron generados por Claude Opus y por un modelo local abierto siguiendo una receta concreta, lo que puede introducir sesgos de estilo, distribución y contenido de esos generadores; no se documenta ninguna mitigación.
-- Idiomas: la model card no especifica qué idiomas cubren los "language weights trained"; no se debe asumir cobertura multilingüe sin verificación.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor advierte de que el repositorio solo contiene pesos y que deben revisarse los términos de los datasets de origen antes de reutilizarlos. Además, la licencia del modelo base Qwen3.5-4B debe respetarse en la medida en que sea aplicable.
-- Contexto: no se indica la longitud de contexto soportada; no se debe asumir la del modelo base sin comprobación empírica.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, publicación reciente y sin mantenimiento documentado; no hay garantía de soporte ni de actualizaciones.
-- Uso en producción: no recomendado sin una evaluación propia exhaustiva, dado que no existe model card detallada, ni métricas, ni versionado de datos.
+- Modelo de nicho: está diseñado como componente de un pool de mezclas para la subred 127 de Bittensor, no como asistente generalista; su rendimiento fuera de ese contexto no está validado.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de su calidad en tareas estándar (MMLU, HumanEval, GSM8K, etc.).
+- Riesgo de alucinación: inherente a los modelos de lenguaje de este tamaño; no se ha caracterizado su tasa de error en la información disponible.
+- Idiomas soportados no declarados: no se puede garantizar un rendimiento adecuado en castellano u otros idiomas distintos del inglés.
+- Sesgos: los datos de entrenamiento provienen de conjuntos públicos y de respuestas generadas por modelos (Claude Opus y un modelo abierto local), lo que puede introducir sesgos de esos generadores y de los datasets de origen.
+- Restricciones de licencia: los pesos se publican bajo Apache 2.0, pero el autor advierte de que se deben comprobar los términos de los conjuntos de datos de origen antes de reutilizar el modelo; además, la licencia del modelo base Qwen3.5-4B debe verificarse por separado.
+- Contexto y cuantizaciones no documentados: no se especifica la longitud de contexto efectiva ni se ofrecen versiones cuantizadas oficiales.
+- Fecha de creación inusual (2026): el repositorio indica fechas de creación y actualización en noviembre de 2026, lo que puede deberse a errores de metadatos; conviene verificar la integridad del repositorio antes de usarlo en producción.
+- Uso comercial: permitido por la licencia Apache 2.0, pero sujeto a las condiciones de los datasets de origen y del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Charlie320/zils-mini-s3a
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo base declarado: https://huggingface.co/qhoenix/zils-mini-decision-l13_avg678
-- Modelo base declarado: https://huggingface.co/joamCriff123/zils-mini-sx3
-- Modelo base declarado: https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.2
-- Modelo base declarado: https://huggingface.co/Maincode/Matilda-Decision-v1-Mini
-- Modelo base declarado: https://huggingface.co/PelaAI/KnowLine-4B-Gen5
-- Repositorio de autoría de datos (referenciado en la model card, sin URL): `scripts/author_exam.py` de la receta pública de Zils
-- Subred de Bittensor asociada (sin URL en la información): subnet 127
+- Modelo base Qwen/Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Modelo base qhoenix/zils-mini-decision-l13_avg678: https://huggingface.co/qhoenix/zils-mini-decision-l13_avg678
+- Modelo base joamCriff123/zils-mini-sx3: https://huggingface.co/joamCriff123/zils-mini-sx3
+- Modelo base perplexity-ai/pplx-decider-flash-v1.2: https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.2
+- Modelo base Maincode/Matilda-Decision-v1-Mini: https://huggingface.co/Maincode/Matilda-Decision-v1-Mini
+- Modelo base PelaAI/KnowLine-4B-Gen5: https://huggingface.co/PelaAI/KnowLine-4B-Gen5

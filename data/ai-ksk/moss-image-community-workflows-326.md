@@ -2,91 +2,95 @@
 
 ## Resumen
 
-`AI-KSK/moss-image-community-workflows-326` no es un modelo de IA, sino una coleccion de seis grafos ComfyUI exportados en formato JSON acompanados de seis posters promocionales en proporcion 3:4. El repositorio acompana a un video de actualizaciones comunitarias de MOSS-Image publicado por AI-KSK y esta pensado como material tutorial para usuarios que ya trabajan con el modelo de difusion MOSS-Image en ComfyUI. El tamano del repositorio es de 0,0 GB y no contiene pesos de modelo, scripts de entrenamiento ni fotografias de referencia.
+`AI-KSK/moss-image-community-workflows-326` no es un modelo de IA, sino una coleccion de grafos de ComfyUI exportados en formato JSON que acompanan a un video tutorial de la comunidad sobre MOSS-Image. El repositorio contiene seis grafos autocontenidos para tareas de generacion de imagen (referencia de personaje, texto-a-imagen en QHD, experimentos de estilo con LoRA SFT, retratos de belleza, generacion en ocho pasos y una comparativa de recetas de 50/8/4 pasos), junto con seis posters promocionales en formato 3:4. El autor es AI-KSK y la licencia no esta declarada.
 
-Cada grafo JSON es autocontenido en cuanto a estructura de nodos, pero requiere descargar por separado los checkpoints y adaptadores upstream correspondientes. Los flujos cubren tareas como generacion texto-a-imagen en QHD, referencia de personaje, experimentos de estilo con LoRA SFT, retratos de belleza, generacion en ocho pasos con un modelo afinado y una comparativa de recetas de 50, 8 y 4 pasos. No se trata, por tanto, de una release de modelo ni de un espejo de pesos.
+El problema que resuelve es practico: ofrece configuraciones de muestreo ya ajustadas y reproducibles para distintos flujos de trabajo sobre el modelo de difusion MOSS-Image, de modo que un usuario de ComfyUI pueda cargar un JSON y replicar los ajustes del tutorial sin tener que reconstruir el grafo a mano. Es relevante para quienes experimentan con MOSS-Image en local y quieren recetas concretas de pasos, CFG, dimensiones de latent y adaptadores LoRA.
 
-La relevancia de este repositorio es practica: ofrece recetas de configuracion concretas (dimensiones, pasos, CFG, adaptadores) que un desarrollador puede importar directamente en ComfyUI para reproducir o adaptar pipelines de generacion de imagen con MOSS-Image. La ausencia de pesos y de informes de rendimiento verificados limita su uso como referencia de benchmarks, pero lo convierte en un recurso util de configuracion y aprendizaje.
+Conviene subrayar que el repositorio no contiene pesos de modelo, scripts de entrenamiento ni informes de rendimiento medidos. Cada grafo depende de checkpoints y adaptadores alojados en otros repositorios (Comfy-Org/MOSS-Image, entre otros), por lo que su utilidad esta ligada a la disponibilidad de esos componentes upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (coleccion de grafos ComfyUI para el modelo de difusion MOSS-Image) |
+| Arquitectura | no disponible (no es un modelo; coleccion de grafos ComfyUI para MOSS-Image) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (checkpoints `*_int8_convrot.safetensors`), BF16 (text encoder Qwen3.5 9B) |
-| Idiomas soportados | no disponible (la model card declara `en` a nivel de metadatos) |
+| Tipos de cuantizacion | no disponible (los grafos referencian checkpoints INT8 y BF16 upstream) |
+| Idiomas soportados | no disponible (metadatos de la model card declaran `en`) |
 | Licencia | no disponible |
-| Formato de pesos | JSON (grafos ComfyUI); los pesos referenciados son safetensors, no incluidos en el repo |
+| Formato de pesos | no contiene pesos; los grafos son JSON de ComfyUI y los componentes upstream son `.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define ni entrena ningun modelo. Su contenido son seis grafos ComfyUI que orquestan el modelo de difusion MOSS-Image junto con componentes auxiliares: un text encoder Qwen3.5 de 9B en BF16, el VAE de FLUX.2 (`flux2-vae.safetensors`) y checkpoints base o SFT de MOSS-Image en INT8 (`moss_image_base_int8_convrot.safetensors` o `moss_image_sft_int8_convrot.safetensors`). Algunos grafos anaden LoRAs especificos: CharRef v2 1.0, hires LoRA v0.4 1.0, una LoRA de rango 256 con escala 1.49 para experimentos SFT, Beauty 1.0 y el par Kromoss + DMD2 1.0 para generacion en ocho pasos.
+El repositorio no entrena ningun modelo. Se trata de una coleccion de seis grafos de ComfyUI exportados, cada uno con su propia configuracion activa de muestreo. El grafo 01 (CharRef v2) opera a 832x1216, 50 pasos, CFG 3, con el adaptador CharRef v2 1.0 y sampler Euler con sgm_uniform. El grafo 02 (MAX ULTRA QHD) genera directamente a 2560x1440 con 40 pasos, CFG 3 y un hires LoRA v0.4 a escala 1.0. El grafo 04 (SFT Style Lab) trabaja a 1024x1024, 25 pasos, CFG 3 y un LoRA de rango 256 a escala 1.49. El grafo 05 (Beauty) usa 1024x1024, 30 pasos, CFG 3, el adaptador Beauty 1.0 y SLG 22. El grafo 06 (Kromoss 8-Step) emplea un backbone afinado con DMD2 a 1024x1024, 8 pasos y CFG 1. El grafo 07 compara recetas de 50, 8 y 4 pasos con CFG 3/1/1 y adaptadores distintos.
 
-Las configuraciones exportadas varian por flujo: el grafo de referencia de personaje usa 832×1216, 50 pasos, CFG 3 y sampler Euler con `sgm_uniform`; el de QHD genera a 2560×1440 con 40 pasos y CFG 3; el de estilo SFT trabaja a 1024² con 25 pasos; el de retratos de belleza a 1024² con 30 pasos, CFG 3 y SLG 22; el de ocho pasos usa 1024², 8 pasos y CFG 1; y el laboratorio de pasos compara recetas de 50, 8 y 4 pasos con CFG 3/1/1 y adaptadores distintos. No se documenta en la informacion disponible ningun detalle sobre el dataset de entrenamiento de MOSS-Image, el numero de tokens, ni si hubo RLHF o DPO.
+Todos los grafos dependen de componentes externos: los checkpoints `moss_image_base_int8_convrot.safetensors` o `moss_image_sft_int8_convrot.safetensors`, el text encoder `qwen3.5_9b_bf16.safetensors` y el VAE `flux2-vae.safetensors`, alojados en Comfy-Org/MOSS-Image. El backbone Kromoss se descarga de un autor separado. El grafo de CharRef requiere ademas la extension de nodos personalizados Ostris. No se documenta en el repositorio ningun proceso de entrenamiento, composicion de dataset ni tecnica de alineacion.
 
 ## Capacidades
 
-- Generacion texto-a-imagen con MOSS-Image en resoluciones desde 1024² hasta 2560×1440 (QHD).
-- Generacion condicionada por referencia de personaje mediante CharRef v2 y los nodos de edicion de Ostris para MOSS-Image.
-- Experimentacion de estilo mediante LoRA SFT de rango 256, orientada a explorar diferencias de ajuste fino.
-- Generacion de retratos de belleza con configuracion especifica (CFG 3, SLG 22, 30 pasos).
-- Generacion de alta velocidad en ocho pasos combinando un backbone afinado (Kromoss) con DMD2.
-- Comparativa controlada de recetas de muestreo (50, 8 y 4 pasos) en un mismo grafo.
-- Integracion nativa en ComfyUI mediante nodos de MOSS-Image.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking, al no tratarse de un modelo de lenguaje.
+- Generacion de imagen texto-a-imagen mediante MOSS-Image con recetas de muestreo preconfiguradas.
+- Generacion condicionada por referencia de personaje (CharRef v2) para mantener la identidad de un sujeto entre escenas.
+- Generacion directa en resolucion QHD (2560x1440) con hires LoRA.
+- Experimentacion de estilo mediante LoRA SFT de rango 256.
+- Generacion de retratos de belleza con el adaptador Beauty y SLG 22.
+- Generacion rapida en ocho pasos con un backbone afinado con DMD2.
+- Comparativa controlada de recetas de 50, 8 y 4 pasos en un mismo grafo.
+- No soporta tool calling, agentes, razonamiento multi-step ni procesamiento de audio; es exclusivamente un conjunto de flujos de imagen.
 
 ## Casos de uso
 
-- Prototipado rapido de pipelines de imagen: importar cualquiera de los seis JSON en ComfyUI para obtener una configuracion funcional de MOSS-Image sin partir de cero, ajustando despues los selectores de modelo a las rutas locales.
-- Generacion de ilustraciones en QHD: el grafo `02_MOSS_MAX_ULTRA_QHD` produce imagenes a 2560×1440 con 40 pasos y CFG 3, adecuado para material grafico que requiere resolucion alta sin reescalado posterior.
-- Creacion de personajes consistentes: el grafo `01_MOSS_CharRef` emplea CharRef v2 y los nodos de edicion de Ostris para condicionar la generacion por una referencia de personaje, util en narrativa visual o series de ilustraciones.
-- Retratos para marketing o redes: el grafo `05_MOSS_Beauty` aplica una configuracion especifica de retrato (1024², 30 pasos, SLG 22) orientada a resultados de belleza facial.
-- Iteracion rapida en produccion: el grafo `06_MOSS_Kromoss_8Step` reduce la generacion a 8 pasos con CFG 1, lo que disminuye el coste computacional por imagen en fases de exploracion o generacion masiva.
-- Evaluacion de compromiso calidad/velocidad: el grafo `07_MOSS_StepLab` compara en un mismo entorno recetas de 50, 8 y 4 pasos con adaptadores distintos, permitiendo decidir que configuracion usar segun latencia y calidad aceptable.
-- Material docente y tutoriales: los seis grafos y sus posters sirven como base para explicar en talleres o videos como se estructura un pipeline de difusion en ComfyUI con text encoder, VAE y LoRAs.
+- Replicacion de tutoriales: un usuario que sigue el video de AI-KSK puede cargar el JSON correspondiente y obtener la misma configuracion de sampler, pasos y CFG sin reconstruir el grafo manualmente.
+- Consistencia de personaje en ilustracion: el grafo CharRef v2 a 832x1216 con 50 pasos y CFG 3 permite generar escenas manteniendo la identidad de un personaje de referencia, util para narrativa visual seriada.
+- Produccion de fondos y escenarios en alta resolucion: el grafo QHD genera a 2560x1440 con 40 pasos y hires LoRA, adecuado para material de fondo que se recortara o reescalara en postproduccion.
+- Exploracion de estilo artistico: el grafo SFT Style Lab con LoRA de rango 256 a escala 1.49 sirve para comparar la influencia de un adaptador de estilo sobre la salida base.
+- Retrato comercial: el grafo Beauty con 30 pasos, adaptador Beauty 1.0 y SLG 22 esta orientado a retratos con enfasis en acabado estetico, util para pruebas de concepto en fotografia generada.
+- Iteracion rapida en prototipado: el grafo Kromoss de ocho pasos con CFG 1 reduce el coste por muestra y permite barrer prompts o semillas a mayor velocidad antes de pasar a recetas de 50 pasos.
+- Evaluacion comparativa de recetas: el grafo StepLab de 50/8/4 pasos permite medir en una sola sesion el compromiso entre calidad y coste computacional de tres configuraciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el repositorio no contiene un informe de rendimiento completamente evaluado, y los posters incluidos son material tutorial, no ejemplos verificados de salida del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio declara explicitamente que no incluye informes de rendimiento medidos ni ejemplos de salida verificados; los posters incluidos son material de tutorial, no salidas de inferencia comprobadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende del checkpoint MOSS-Image seleccionado (INT8), del text encoder Qwen3.5 9B en BF16 y del VAE de FLUX.2, cuyos requisitos no se detallan en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; la generacion a 2560×1440 con 40 pasos y el text encoder de 9B en BF16 sugieren requisitos elevados, pero no se aportan cifras.
-- Opciones de despliegue: ComfyUI con soporte nativo de MOSS-Image (build actualizado), mas la extension de nodos personalizados de Ostris para el grafo CharRef. No se mencionan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible en la informacion proporcionada. Depende del checkpoint MOSS-Image subyacente (INT8 o BF16), del text encoder Qwen3.5 de 9B en BF16 y del VAE FLUX.2.
+- GPU recomendadas: no disponible. La generacion a 2560x1440 del grafo QHD y el text encoder de 9B en BF16 sugieren requisitos de memoria elevados, pero no se documentan cifras.
+- Compatibilidad con GPU de consumo: no disponible; no se confirma que los grafos quepan en tarjetas consumer.
+- Opciones de despliegue: ComfyUI con soporte nativo de MOSS-Image (build actualizado), mas la extension de nodos Ostris para el grafo CharRef.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables, y este repositorio es una coleccion de grafos, no un modelo con el que establecer comparaciones cuantitativas.
+No disponible. El repositorio no es un modelo y no se han proporcionado alternativas comparables en la informacion recibida.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene ningun peso de modelo ni LoRA, ni scripts de entrenamiento, ni fotografia de referencia para CharRef; el usuario debe descargar los componentes upstream por su cuenta.
-- Los posters incluidos son material tutorial y no ejemplos verificados de inferencia; no deben usarse como prueba de calidad del modelo.
-- Los enlaces a RunningHub incluyen un codigo de referido del autor, y las versiones alojadas pueden cambiar de forma independiente a los JSON exportados.
-- La numeracion de directorios omite el modulo 03; no existe en esta release de seis flujos.
-- Los grafos requieren una build de ComfyUI con soporte nativo de MOSS-Image; versiones antiguas pueden no incluir los nodos necesarios.
-- La licencia no esta declarada en la informacion disponible, por lo que no puede confirmarse el uso comercial ni las condiciones de redistribucion.
-- No se documentan sesgos, tasas de alucinacion visual ni limitaciones de idioma del modelo subyacente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validacion por parte de la comunidad.
+- No contiene pesos de modelo ni adaptadores LoRA; sin los componentes upstream de Comfy-Org/MOSS-Image y del autor de Kromoss, los grafos no son ejecutables.
+- Los posters de portada son material de tutorial y no salidas de inferencia verificadas; no deben tomarse como referencia de calidad.
+- Las versiones alojadas en RunningHub pueden cambiar de forma independiente a los JSON exportados; hay que revisar los ajustes en vivo antes de ejecutar.
+- Los enlaces a RunningHub incluyen un codigo de referido del autor, lo que puede generar un beneficio economico para el creador.
+- La licencia no esta declarada, por lo que el uso comercial de los grafos queda sin marco legal explicito.
+- El grafo CharRef requiere una extension de nodos de terceros (Ostris) y no incluye la foto de referencia de origen.
+- No hay garantia de compatibilidad con builds antiguos de ComfyUI; se exige una version con soporte nativo de MOSS-Image.
+- No se documentan sesgos, tasas de alucinacion ni limitaciones de idioma del modelo subyacente.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/moss-image-community-workflows-326
 - Componentes ComfyUI de MOSS-Image: https://huggingface.co/Comfy-Org/MOSS-Image
 - Instrucciones nativas de ComfyUI para MOSS-Image: https://github.com/OpenMOSS/MOSS-Image/blob/main/comfyui/README.md
-- Adaptador CharRef v2: https://huggingface.co/7err4/MOSS-Image-CharRef
-- Nodos de edicion de Ostris para MOSS-Image: https://github.com/ostri (enlace truncado en la model card)
 - Video tutorial en YouTube: https://youtu.be/bvntROsEru0
 - Video tutorial en Bilibili: https://www.bilibili.com/video/BV1UYnU6qEGK/
-- Workflow 01 en Civitai: https://civitai.com/models/3020391/moss-image-charref-v2-character-reference
-- Workflow 02 en Civitai: https://civitai.com/models/3020393/moss-max-ultra-qhd-text-to-image
-- Workflow 04 en Civitai: https://civitai.com/models/3020394/moss-image-sft-style-lab
-- Workflow 05 en Civitai: https://civitai.com/models/3020395/moss-image-beauty-portrait-workflow
-- Workflow 06 en Civitai: https://civitai.com/models/3020396/kromoss-8-step-text-to-image
-- Workflow 07 en Civitai: https://civitai.com/models/3020397/moss-image-50-8-4-step-comparison-lab
+- Workflow 01 CharRef v2 en RunningHub: https://www.runninghub.ai/post/2114399090003243009?inviteCode=rh-v1111
+- Workflow 01 CharRef v2 en Civitai: https://civitai.com/models/3020391/moss-image-charref-v2-character-reference
+- Workflow 02 MAX ULTRA QHD en RunningHub: https://www.runninghub.ai/post/2114399092683112450?inviteCode=rh-v1111
+- Workflow 02 MAX ULTRA QHD en Civitai: https://civitai.com/models/3020393/moss-max-ultra-qhd-text-to-image
+- Workflow 04 SFT Style Lab en RunningHub: https://www.runninghub.ai/post/2114399087264362498?inviteCode=rh-v1111
+- Workflow 04 SFT Style Lab en Civitai: https://civitai.com/models/3020394/moss-image-sft-style-lab
+- Workflow 05 Beauty Portrait en RunningHub: https://www.runninghub.ai/post/2114399590594588674?inviteCode=rh-v1111
+- Workflow 05 Beauty Portrait en Civitai: https://civitai.com/models/3020395/moss-image-beauty-portrait-workflow
+- Workflow 06 Kromoss 8-Step en RunningHub: https://www.runninghub.ai/post/2114399595850051585?inviteCode=rh-v1111
+- Workflow 06 Kromoss 8-Step en Civitai: https://civitai.com/models/3020396/kromoss-8-step-text-to-image
+- Workflow 07 StepLab 50/8/4 en RunningHub: https://www.runninghub.ai/post/2114400597616455681?inviteCode=rh-v1111
+- Workflow 07 StepLab 50/8/4 en Civitai: https://civitai.com/models/3020397/moss-image-50-8-4-step-comparison-lab

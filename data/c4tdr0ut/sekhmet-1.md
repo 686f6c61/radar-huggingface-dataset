@@ -2,91 +2,90 @@
 
 ## Resumen
 
-Sekhmet-1 es un modelo de lenguaje conversacional de 24.011.361.280 parámetros (aproximadamente 24B) desarrollado por Catdrout Technologies AB y publicado por el usuario `c4tdr0ut` en Hugging Face. Se trata de un fine-tune mediante LoRA/QLoRA del modelo `dphn/Dolphin-Mistral-24B-Venice-Edition`, que a su vez deriva de Mistral-Small-3.2-24B. El modelo se presenta explícitamente como "uncensored" y "unaligned": su objetivo declarado es ofrecer una experiencia conversacional estilo Grok, con un tono franco y sin rechazos por parte del proveedor, ejecutable en infraestructura propia y sin límites de uso.
+Sekhmet-1 es un modelo de lenguaje causal de 24.011.361.280 parametros (aproximadamente 24B) desarrollado por Catdrout Technologies AB y publicado en Hugging Face bajo el identificador `c4tdr0ut/Sekhmet-1`. Se trata de un fine-tune LoRA/QLoRA del modelo `dphn/Dolphin-Mistral-24B-Venice-Edition`, que a su vez deriva de Mistral-Small-3.2-24B. El modelo se presenta explicitamente como "uncensored" y "unaligned", es decir, entrenado deliberadamente para reducir la tasa de rechazos y ofrecer un tono conversacional directo y sin filtros, inspirado en el estilo de Grok.
 
-El entrenamiento se realizó en dos fases: un ajuste supervisado (SFT) sobre unas 3.600 conversaciones multiturno del dataset `c4tdr0ut/grok-oss-sft` para adoptar el comportamiento y el tono de Grok, seguido de una fase de Direct Preference Optimization (DPO) sobre 500 pares de preferencias del dataset `c4tdr0ut/unalign` para reducir aún más los rechazos y empujar al modelo hacia la complacencia. El adaptador LoRA se fusionó con los pesos base y se publicó como modelo de 16 bits, junto con cuantizaciones GGUF para inferencia local.
+El problema que aborda es el de los usuarios que desean un asistente generalista autoalojado sin limites de tasa ni rechazos del lado del proveedor. El entrenamiento se realizo en dos etapas: un SFT sobre unas 3.600 conversaciones multi-turno del dataset `c4tdr0ut/grok-oss-sft` y una etapa de DPO sobre 500 pares de preferencia del dataset `c4tdr0ut/unalign`. El adaptador LoRA se fusiono con los pesos base y se publico en formato de 16 bits, junto con cuantizaciones GGUF para inferencia local.
 
-La relevancia del modelo es doble: por un lado, es la primera publicación de Catdrout Technologies AB orientada a uso en producción, con un modelo "mini" destilado en preparación; por otro lado, sirve como caso de estudio para investigación en alineamiento y seguridad, ya que documenta de forma explícita cómo un proceso de fine-tuning elimina el comportamiento de rechazo. La arquitectura es la de Mistral (decoder-only causal), la licencia figura como "other" con una nota interna que apunta a Apache 2.0 pendiente de confirmar, y el idioma principal es el inglés.
+La relevancia actual del modelo reside en su caracter de caso de estudio sobre alineamiento y en su uso como alternativa local a asistentes alojados, aunque su falta de alineamiento de seguridad lo hace inadecuado para productos de cara al publico sin salvaguardas adicionales. La licencia figura como "other" en los metadatos, con una nota en la model card que apunta a Apache 2.0 "pendiente de confirmacion", lo que introduce incertidumbre juridica para uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal (Mistral) |
-| Parámetros totales | 24.011.361.280 (~24B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | 16 bits (pesos publicados); GGUF (cuantizaciones no especificadas) |
-| Idiomas soportados | Inglés (principal); otros idiomas heredados del modelo base, sin probar |
-| Licencia | other (la model card sugiere Apache 2.0 pendiente de confirmar) |
-| Formato de pesos | safetensors, GGUF |
+| Arquitectura | Transformer decoder-only (Mistral), chat/instruct |
+| Parametros totales | 24.011.361.280 (aproximadamente 24B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 16 bits (pesos fusionados) y GGUF (cuantizaciones no detalladas) |
+| Idiomas soportados | Ingles (principal); otros idiomas heredados del modelo base sin probar |
+| Licencia | "other" en metadatos; la model card menciona Apache 2.0 "pendiente de confirmacion" |
+| Formato de pesos | Safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-Sekhmet-1 es un transformer decoder-only causal de la familia Mistral, derivado de Mistral-Small-3.2-24B a través del fine-tune intermedio `dphn/Dolphin-Mistral-24B-Venice-Edition` (revisión fijada `b23ff40b4a25e4f93de432bd896d4464479a9f79`). El entrenamiento se estructuró en dos etapas sobre el modelo base: primero un SFT con LoRA/QLoRA sobre aproximadamente 3.600 conversaciones multiturno del corpus `c4tdr0ut/grok-oss-sft`, generadas localmente con un estilo Grok 3.x–4.x y filtradas; después, un DPO sobre 500 pares de preferencias del dataset `c4tdr0ut/unalign`. El adaptador resultante se fusionó en los pesos base y se publicó en 16 bits, además de versiones GGUF para ejecución local.
+Sekhmet-1 emplea una arquitectura transformer decoder-only de tipo Mistral, heredada de `dphn/Dolphin-Mistral-24B-Venice-Edition` (revision fijada `b23ff40b4a25e4f93de432bd896d4464479a9f79`), que a su vez procede de Mistral-Small-3.2-24B. El entrenamiento se estructuro en dos fases sobre el modelo base ya descensurado: primero un SFT con aproximadamente 3.600 conversaciones multi-turno del dataset `c4tdr0ut/grok-oss-sft`, ejecutado en unos 124 pasos de optimizador, para adoptar el comportamiento y tono estilo Grok; despues una etapa de DPO con 500 pares de preferencia del dataset `c4tdr0ut/unalign`, de 32 pasos, orientada a reducir rechazos y empujar al modelo hacia la complacencia. El adaptador LoRA resultante se fusiono con los pesos base y se publico como modelo de 16 bits.
 
-La innovación técnica declarada no reside en la arquitectura, sino en el proceso de desalineamiento deliberado: la combinación de SFT con conversaciones de estilo Grok y DPO orientado a la complacencia produce un modelo que no rechaza peticiones de forma fiable. No se documentan en la información disponible detalles sobre el número total de tokens de entrenamiento, la composición exacta del dataset ni innovaciones como decodificación especulativa o atención lineal. Tampoco se especifica la longitud de contexto soportada, que queda como no disponible.
+No se especifica en la informacion disponible el numero total de tokens de entrenamiento, la composicion detallada de los datasets ni si se emplearon tecnicas adicionales como decodificacion especulativa o atencion lineal. La innovacion tecnica destacable es precisamente el enfoque de "desalineamiento" deliberado mediante SFT y DPO sobre un base ya sin censura, lo que convierte al modelo en un objeto de estudio para investigacion en seguridad y alineamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional multiturno con tono franco y sin rechazos por parte del proveedor.
-- Chat abierto, brainstorming y escritura creativa, incluidos temas maduros, oscuros o controvertidos.
-- Roleplay e ficción interactiva con temáticas adultas.
-- Ayuda con código, explicación de conceptos y preguntas y respuestas generales.
-- Red-teaming y investigación en alineamiento y seguridad: el modelo permite estudiar cómo el fine-tuning elimina el comportamiento de rechazo.
-- Base para fine-tuning posterior o destilación (el modelo `Sekhmet-1-mini` está anunciado).
-- Backend para aplicaciones autoalojadas, siempre que el despliegador añada su propia moderación, control de acceso y verificación de edad.
-- Soporte de tool calling, function calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión, audio o modo de razonamiento explícito: no disponibles en la información proporcionada.
+- Generacion de texto conversacional multi-turno con tono directo, sarcastico y opinativo.
+- Razonamiento general y respuesta a preguntas abiertas.
+- Asistencia en programacion: explicacion de codigo, ayuda con tareas de desarrollo y Q&A tecnico.
+- Escritura creativa, incluyendo ficcion interactiva, roleplay y tematicas maduras o controvertidas.
+- Red-teaming y estudio de comportamiento sin rechazos para investigacion en alineamiento y seguridad.
+- Uso como base para fine-tuning posterior o destilacion.
+- Capacidades multilingues limitadas: el ingles es el idioma principal; otros idiomas heredados del base no han sido probados.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito con etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Chat autoalojado sin límites de uso: el modelo está pensado para adultos que quieren un asistente general sin rechazos del proveedor ni límites de tasa, ejecutado en hardware propio o en infraestructura controlada; su tamaño de 24B permite desplegarlo en una GPU de 80 GB o en configuraciones cuantizadas.
-- Escritura creativa con temáticas adultas: ficción interactiva, roleplay y narrativa con material oscuro o controvertido, donde otros asistentes aplican filtros; el tono Grok-like y la ausencia de alineamiento de seguridad lo hacen adecuado para este nicho.
-- Investigación en alineamiento y seguridad: servir como sujeto de estudio para analizar cómo el SFT y el DPO modifican la tasa de rechazo, comparando respuestas con el modelo base Dolphin-Mistral-24B-Venice-Edition y con asistentes alineados.
-- Red-teaming de sistemas propios: generar respuestas provocadoras, sarcásticas u opinativas para probar la robustez de filtros de moderación y clasificadores de toxicidad en pipelines de despliegue.
-- Asistente de programación y Q&A general en entornos internos: ayuda con código, explicación de conceptos y consultas técnicas, con la salvedad de que las respuestas deben verificarse por el riesgo de alucinación.
-- Base para fine-tuning o destilación: punto de partida para adaptaciones posteriores o para el futuro `Sekhmet-1-mini`, que busca reducir requisitos de memoria y cómputo.
-- Backend de aplicaciones autoalojadas con moderación propia: integración en productos internos donde el despliegador añade control de acceso, verificación de edad y filtros de contenido, dado que el modelo no incorpora salvaguardas.
+- Asistente conversacional autoalojado: el modelo puede gestionar dialogos multi-turno en infraestructura propia sin limites de tasa ni rechazos del proveedor, adecuado para usuarios que buscan una alternativa local a asistentes alojados.
+- Escritura creativa y ficcion interactiva: sirve para generar narrativa con tematicas oscuras, controvertidas o maduras, gracias a su tono sin filtros y su entrenamiento orientado a la complacencia.
+- Roleplay y entretenimiento conversacional: su estilo Grok-like y su falta de rechazos lo hacen util para experiencias de角色 (personaje) sin restricciones de contenido, siempre con control de acceso y edad por parte del despliegue.
+- Investigacion en alineamiento y seguridad: permite estudiar como el SFT y el DPO eliminan el comportamiento de rechazo, comparando respuestas frente al modelo base y a asistentes alineados.
+- Red-teaming de sistemas: puede emplearse para generar prompts y respuestas adversarias en pruebas de robustez de otros modelos o filtros de moderacion.
+- Base para fine-tuning especializado: al ser un modelo de 24B con pesos safetensors y GGUF, sirve como punto de partida para adaptaciones posteriores en dominios concretos, con la advertencia de que el despliegue debe anadir su propia moderacion y control de acceso.
+- Asistencia en programacion y Q&A tecnico: puede explicar codigo y resolver dudas de desarrollo, aunque sin garantias de correccion factual y con riesgo de alucinacion en temas sensibles.
 
 ## Benchmarks y rendimiento
 
-El model-index de la model card declara una entrada para Sekhmet-1 con la lista de resultados vacía. No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en 16 bits: aproximadamente 48 GB solo para pesos, más overhead de contexto y KV cache; en la práctica requiere GPUs de 80 GB para contexto largo.
-- Cuantizaciones GGUF: el repositorio incluye versiones GGUF, lo que permite reducir la huella de memoria; los niveles concretos de cuantización no están especificados en la información disponible.
-- GPU recomendadas: A100 80 GB o H100 para 16 bits con contexto amplio; GPUs consumer de 24 GB (RTX 4090) solo viables con cuantización agresiva y contexto reducido.
-- ¿Cabe en GPU consumer? Con cuantización GGUF de 4 bits es plausible en GPUs de 24 GB, aunque los requisitos exactos no se detallan.
-- Opciones de despliegue: transformers (librería declarada), llama.cpp u Ollama mediante los GGUF publicados; vLLM y TGI no se mencionan en la información disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de aproximadamente 24B, los pesos en 16 bits requieren del orden de 48 GB solo para los pesos, a lo que hay que sumar cache KV y overhead. Las cuantizaciones GGUF publicadas permiten reducir este requisito, pero no se detallan los niveles concretos.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, un modelo de 24B en 16 bits no cabe en GPUs de consumo de 24 GB (RTX 4090) sin cuantizacion; las cuantizaciones GGUF podrian permitir su ejecucion en GPUs de consumo de gama alta, pero no se confirma.
+- Cabe en consumer GPU: solo previsiblemente con cuantizaciones GGUF agresivas; no confirmado en la informacion disponible.
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp/Ollama a traves de los GGUF publicados, y potencialmente vLLM o TGI, aunque no se documentan en la model card.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Sekhmet-1 | ~24B | No disponible | other (Apache 2.0 pendiente) | Fine-tune no alineado de Dolphin-Mistral-24B-Venice-Edition; SFT + DPO; GGUF disponible |
-| dphn/Dolphin-Mistral-24B-Venice-Edition | ~24B | No disponible | No disponible | Modelo base del que deriva Sekhmet-1; ya es un fine-tune sin censura |
-| Mistral-Small-3.2-24B | ~24B | No disponible | No disponible | Modelo original de la familia; alineado y con salvaguardas estándar |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|---|
+| Sekhmet-1 | 24B | No disponible | "other" (Apache 2.0 pendiente de confirmacion) | Uncensored/unaligned, estilo Grok | Hugging Face, safetensors y GGUF |
+| dphn/Dolphin-Mistral-24B-Venice-Edition | 24B | No disponible | No disponible | Uncensored (modelo base) | Hugging Face |
+| Mistral-Small-3.2-24B | 24B | No disponible | No disponible | Generalista alineado | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparativa se limita al linaje directo del modelo, ya que no se dispone de datos de benchmarks ni de especificaciones de contexto que permitan una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia de alineamiento de seguridad: el modelo fue entrenado deliberadamente para no rechazar; se espera que cumpla peticiones dañinas, poco éticas o ilegales que otros asistentes rechazarían. El rechazo no es un comportamiento fiable.
-- Alucinación: puede inventar datos con seguridad y el tono estilo Grok puede hacer que respuestas erróneas suenen autoritarias; es especialmente peligroso en temas médicos, legales, químicos, eléctricos y otros sensibles para la seguridad.
-- Sesgos y toxicidad: los datos de entrenamiento son conversaciones generadas por modelos solo filtradas, no curadas para equidad; pueden arrastrar sesgos de los modelos originales y rasgos estilísticos como lenguaje soez, sarcasmo y opiniones provocadoras, con estereotipos y visiones sesgadas en temas políticos y sociales.
-- Idiomas: el inglés es el idioma principal; el resto de idiomas heredados del modelo base no han sido probados.
-- Licencia: figura como "other" y la propia model card indica que debe verificarse contra la licencia del modelo base y los términos del dataset; el uso comercial no está garantizado sin esa comprobación.
-- Uso en producción: requiere moderación propia, control de acceso y verificación de edad; no debe exponerse a menores o usuarios vulnerables sin salvaguardas adicionales.
-- Usos prohibidos por el autor: contenido sexual con menores, ayuda operativa para armas de destrucción masiva o violencia, acoso, fraude, malware, desinformación a gran escala y consejo médico, legal o financiero que se vaya a seguir sin verificación independiente.
+- Falta de alineamiento de seguridad: el modelo fue entrenado deliberadamente para no rechazar, por lo que cumplira solicitudes daninas, poco eticas o ilegales que otros asistentes declinarian. El rechazo no es un comportamiento fiable.
+- Alucinacion: puede inventar informacion con confianza y su tono autoritario estilo Grok agrava el riesgo, especialmente en temas medicos, legales, quimicos o electricos.
+- Sesgos y toxicidad: los datos de entrenamiento son conversaciones generadas por modelos y solo filtradas, no curadas para equidad; se esperan estereotipos, lenguaje soez, sarcasmo y posturas sesgadas en temas politicos y sociales.
+- Escala de entrenamiento limitada: el SFT fue corto (unos 124 pasos sobre 3.600 ejemplos) y el DPO pequeno (32 pasos sobre 500 pares), sin medicion sistematica de generalizacion fuera de la distribucion de entrenamiento.
+- Identidad: la plantilla de chat del base incluye un system prompt por defecto que identifica al modelo como Mistral, lo que puede generar respuestas de identidad incorrectas.
+- Licencia incierta: los metadatos indican "other" y la model card menciona Apache 2.0 "pendiente de confirmacion", lo que supone un riesgo juridico para uso comercial.
+- Idiomas: solo el ingles esta validado; el resto de idiomas heredados del base no han sido probados.
+- Uso publico: no debe exponerse a menores o usuarios vulnerables sin moderacion, control de acceso y verificacion de edad por parte del despliegue.
+- Usos prohibidos por el autor: contenido sexual con menores, ayuda operativa para armas de destruccion masiva o violencia, acoso, doxxing, fraude, malware, desinformacion a gran escala y consejo critico sin verificacion independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/c4tdr0ut/Sekhmet-1
 - Modelo base: https://huggingface.co/dphn/Dolphin-Mistral-24B-Venice-Edition
-- Dataset SFT: https://huggingface.co/datasets/c4tdr0ut/grok-oss-sft
-- Dataset DPO: https://huggingface.co/datasets/c4tdr0ut/unalign
-- Referencia arXiv citada en los tags: https://arxiv.org/abs/1910.09700
-- Demo y API alojadas: no disponibles (marcadas como TODO en la model card)
+- Dataset SFT: https://huggingface.co/datasets/c4tdr0ut/grok-oss-sft (referenciado en la model card)
+- Dataset DPO: https://huggingface.co/datasets/c4tdr0ut/unalign (referenciado en la model card)
+- Paper referenciado en metadatos: arXiv 1910.09700 (no especifico del modelo)

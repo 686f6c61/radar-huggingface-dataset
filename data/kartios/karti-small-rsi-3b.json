@@ -46,31 +46,5 @@
   "renamed_to": "KartiOS/Karti-Small-Agent-3B",
   "renamed_at": "2026-11-11T03:07:28.482Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - karti-b/ETF-trading: Creating an ETF portfolio and following ...",
-      "url": "https://github.com/karti-b/ETF-trading",
-      "snippet": "Here we&#x27;ll try to implement one of many very popular hedge fund strategies by creating a portfolio of an ETF and it&#x27;s underlying stocks. I am going to create an algorithm that tracks every single stock from the ETF and manages portfolio by moving capital between ETF itself and underlying stocks. The main trigger of buying/selling stocks is based on Relative Strength Index (RSI) indicator."
-    },
-    {
-      "title": "Cartesia | AI that learns and interacts like humans",
-      "url": "https://www.cartesia.ai/",
-      "snippet": "Our team has pioneered breakthrough AI architectures, including state space models (SSMs), Mamba & H-Nets. Our research manifests our mission — we architect AI that learns from and interacts with the world like humans do."
-    },
-    {
-      "title": "LLM Leaderboard - Comparison of AI models from OpenAI, Anthropic ...",
-      "url": "https://artificialanalysis.ai/leaderboards/models",
-      "snippet": "Comparison and ranking the performance of over 250 AI models (LLMs) across key metrics including intelligence, price, performance and speed (output speed - tokens per second & latency - TTFT), context window & others."
-    },
-    {
-      "title": "Small Open Source Models | Artificial Analysis",
-      "url": "https://artificialanalysis.ai/models/open-source/small",
-      "snippet": "Small open source models from 4B to 40B parameters. Fast and affordable models with limited capabilities and low latency."
-    },
-    {
-      "title": "CivArchive (CivitAI Archive) - AI Model Archive",
-      "url": "https://civitaiarchive.com/",
-      "snippet": "Browse and discover AI models from CivitAI, TensorArt, and SeaArt. Community-driven archive preserving access to AI resources."
-    }
-  ]
+  "sources": []
 }

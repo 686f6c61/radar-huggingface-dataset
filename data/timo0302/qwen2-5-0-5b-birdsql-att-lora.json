@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "timothyngtinhang/qwen2.5-0.5b-birdsql-att-lora",
+  "renamed_at": "2026-12-11T06:03:16.408Z",
   "benchmarks": [],
   "sources": []
 }

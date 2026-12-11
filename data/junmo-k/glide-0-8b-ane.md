@@ -2,95 +2,104 @@
 
 ## Resumen
 
-GLiDE-0.8B-ane es una conversión del modelo de decisión GLiDE-0.8B de Fastino, empaquetada por junmo-k para ejecutarse sobre la Apple Neural Engine (ANE) mediante la herramienta ANERun. No es un modelo generativo de propósito general: recibe un estado y un conjunto de preguntas con respuestas candidatas, y devuelve una decisión junto con las probabilidades asociadas a cada opción. Esta orientado a tareas de clasificación y elección estructurada, no a la generación libre de texto.
+GLiDE-0.8B-ANE es una conversión del modelo de decisión GLiDE-0.8B de Fastino, empaquetada por junmo-k para ejecutarse de forma nativa en la Apple Neural Engine (ANE) mediante el runtime ANERun. No es un modelo generativo de texto al uso: recibe un estado y un conjunto de preguntas con respuestas candidatas, y devuelve la decisión seleccionada junto con las probabilidades asociadas a cada candidata. El paquete está pensado para inferencia local en Mac con Apple Silicon, sin depender de GPU dedicadas ni de servicios en la nube.
 
-El paquete se distribuye como código fuente en FP16 que ANERun compila para el dispositivo concreto, verifica la colocación en la ANE y prepara los grafos nativos. La conversión introduce ajustes numéricos específicos para el hardware, como el escalado de operandos matriciales por potencias de dos (la ANE descarta productos por debajo del rango normal de FP16) y la resolución del bloque recurrente mediante complementos de Schur.
+El modelo subyacente se apoya en componentes de Qwen3.5-0.8B (bajo licencia Apache 2.0) y añade una cabeza de decisión propia de Fastino, distribuida bajo la licencia comunitaria fastino-community. El repositorio contiene 254.279.680 parámetros reales en formato safetensors (1,5 GB), lo que refleja que el checkpoint empaquetado no incluye el total nominal de 0,8B del modelo original, sino una conversión FP16 optimizada para el motor neuronal de Apple.
 
-Los pesos reales declarados en safetensors suman 254.279.680 parámetros, aunque el nombre comercial del modelo haga referencia a 0.8B; conviene tener en cuenta esta discrepancia al planificar recursos. El modelo base es fastino/GLiDE-0.8B, construido sobre componentes Qwen3.5-0.8B, y la licencia resultante es la Fastino Community License.
+La relevancia de esta ficha radica en dos factores: por un lado, demuestra un flujo de despliegue de modelos de decisión en hardware de consumo Apple con verificación de fidelidad numérica frente al checkpoint original en FP32; por otro, introduce restricciones de licencia y de plataforma (macOS 27, chips verificados) que condicionan por completo su uso en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bloque recurrente (derivada de Qwen3.5-0.8B), empaquetada para Apple Neural Engine |
-| Parámetros totales | 254.279.680 (según safetensors) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (se han probado entradas de hasta 3.105 tokens) |
-| Tipos de cuantización | FP16 (paquete fuente); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (el conjunto de validación incluye inglés y coreano) |
-| Licencia | fastino-community (Fastino Community License); componentes Qwen3.5-0.8B bajo Apache 2.0 |
-| Formato de pesos | safetensors (código fuente FP16 compilado por ANERun) |
+| Arquitectura | Transformer derivado de Qwen3.5-0.8B con bloque recurrente y cabeza de decisión (modelo de decisión, no generativo) |
+| Parametros totales | 254.279.680 (safetensors del paquete convertido) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la model card menciona entradas de prueba de hasta 3.105 tokens) |
+| Tipos de cuantizacion | FP16 (conversión del checkpoint original FP32); no se documentan otras cuantizaciones |
+| Idiomas soportados | inglés y coreano en el conjunto de validación; cobertura completa no disponible |
+| Licencia | fastino-community (otros términos); componentes Qwen3.5-0.8B bajo Apache 2.0 |
+| Formato de pesos | safetensors (paquete fuente FP16 para ANERun) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLiDE-0.8B es un modelo de decisión construido sobre componentes Qwen3.5-0.8B. La conversión para ANE mantiene la estructura del checkpoint original e incorpora dos adaptaciones numéricas: el escalado de operandos matriciales por potencias de dos para evitar el flush a cero de productos por debajo del rango normal de FP16 en la Neural Engine, y la resolución del bloque recurrente mediante complementos de Schur. El paquete se distribuye como grafos fuente que ANERun compila para la arquitectura concreta del chip.
+El paquete es una conversión, no un entrenamiento nuevo. La arquitectura de partida es la de GLiDE-0.8B de Fastino, que combina componentes de Qwen3.5-0.8B con un bloque recurrente y una cabeza de decisión que produce probabilidades sobre respuestas candidatas. La conversión a FP16 para la Neural Engine introduce dos ajustes técnicos documentados: el escalado de operandos matriciales por potencias de dos (porque la ANE descarta productos por debajo del rango normal de FP16) y la resolución del bloque recurrente mediante complementos de Schur. Estos cambios buscan preservar la fidelidad numérica del original en FP32.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La model card indica explícitamente que las evaluaciones de tarea deben consultarse en el checkpoint original de Fastino, y que las diferencias medidas en este paquete corresponden únicamente a la fidelidad de la conversión.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de datos ni si hubo fases de RLHF o DPO en el modelo base. La model card remite a las evaluaciones de tarea del checkpoint original de Fastino para conocer el rendimiento del modelo subyacente, y limita las métricas propias a la fidelidad de la conversión.
 
 ## Capacidades
 
-- Toma de decisiones estructurada: recibe un estado y preguntas con respuestas candidatas y devuelve la opción seleccionada junto con probabilidades.
-- Preguntas de elección múltiple y de tipo sí/no.
-- Procesamiento de entradas cortas y largas (el conjunto de validación incluye entradas de 622 a 3.105 tokens).
-- Manejo de inglés y coreano en las pruebas de validación.
-- Ejecución local en Apple Silicon sobre la Neural Engine mediante ANERun.
-- No se documentan capacidades de generación de texto libre, código, matemáticas, visión, tool calling ni razonamiento multi-paso.
+- Toma de decisiones sobre respuestas candidatas: dado un estado y una pregunta con opciones, devuelve la opción seleccionada y las probabilidades de cada candidata.
+- Preguntas de elección múltiple y de tipo sí/no, según el conjunto de validación del autor.
+- Procesamiento de entradas largas: el conjunto de prueba incluye entradas de 622 a 3.105 tokens.
+- Soporte bilingüe verificado en inglés y coreano (22 entradas de cada idioma en la validación).
+- Ejecución local en Apple Silicon mediante el runtime ANERun, con colocación verificada en la Neural Engine.
+- No se documentan capacidades de generación libre de texto, tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Clasificación de intenciones en asistentes locales: el modelo puede recibir el estado de la conversación y un conjunto de intenciones candidatas, y devolver la más probable, aprovechando su ejecución en la ANE sin salir del dispositivo.
-- Enrutamiento de consultas en pipelines: dado un texto de entrada y varias categorías o destinos posibles, seleccionar la ruta adecuada con una probabilidad asociada que permita aplicar umbrales.
-- Moderación o filtrado binario: usar preguntas de tipo sí/no para decidir si un contenido cumple una política, con la probabilidad como señal de confianza.
-- Extracción de decisiones en flujos de agents: actuar como componente de decisión determinista dentro de un sistema mayor, donde otro modelo genera el texto y GLiDE elige entre opciones predefinidas.
-- Procesamiento de documentos largos en local: con entradas de hasta varios miles de tokens, evaluar fragmentos extensos y responder preguntas de elección sobre ellos en un Mac con Neural Engine.
-- Aplicaciones de privacidad estricta: al ejecutarse íntegramente en el dispositivo mediante ANERun, es adecuado para escenarios donde los datos no pueden enviarse a la nube.
-- Prototipado de modelos de decisión en investigación: permite comparar el comportamiento del checkpoint original (FP32 en CPU) con la versión FP16 en ANE, con diferencias de probabilidad documentadas.
+- Clasificación y enrutamiento de consultas: el modelo puede recibir un estado (por ejemplo, el texto de una consulta) y un conjunto de categorías candidatas, y devolver la categoría más probable. Es adecuado por su latencia baja (mediana de 99-119 ms en entradas cortas) y su ejecución local.
+- Preguntas de verificación sí/no en pipelines de validación: útil para comprobar condiciones binarias sobre un estado, como la coherencia de un campo o la presencia de un requisito, con probabilidades asociadas para umbralizar.
+- Moderación ligera o triaje previo: al devolver probabilidades por candidata, permite fijar umbrales y derivar casos dudosos a un modelo mayor, reduciendo coste en el dispositivo.
+- Asistentes locales en Mac: integrado vía ANERun, puede resolver decisiones de desambiguación dentro de una aplicación de escritorio sin enviar datos a la nube, lo que encaja en escenarios de privacidad.
+- Evaluación de respuestas en sistemas de anotación: dado un estado y varias respuestas candidatas, selecciona la más plausible, útil para preetiquetado en flujos de revisión humana.
+- Despliegue en hardware Apple de consumo: para equipos con M4 o M5 Ultra verificados, permite incorporar un modelo de decisión sin GPU dedicada, con un instalador que descarga unos 1,51 GB y compila los grafos para el dispositivo (331 s en un M4).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card proporciona métricas de fidelidad de conversión y latencia:
+La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K u otros); remite a las evaluaciones del checkpoint original de Fastino. Los datos disponibles miden fidelidad de la conversión frente al original en FP32 y latencia.
 
-| Métrica | Valor |
-|---|---|
-| Coincidencia de respuesta con el original (52 entradas) | 52/52 en M4 Mac mini y M5 Ultra Mac Studio |
-| Diferencia máxima de probabilidad, entradas cortas (44) | mediana 0,00055; p90 0,0023; máximo 0,0053 |
-| Diferencia máxima de probabilidad, entradas largas (8) | mediana 0,0010; p90 0,0030; máximo 0,0030 |
-| Latencia entradas cortas (servidor caliente) | 119 ms (M4) / 99 ms (Mac Studio) |
-| Latencia entradas largas | 1,41 s (M4) / 1,13 s (Mac Studio) |
-| Tiempo de instalación (fuente en disco) | 331 s en M4 |
+| Conjunto | Mediana (diferencia absoluta máx. de probabilidad) | Percentil 90 | Máximo |
+|---|---:|---:|---:|
+| 44 entradas cortas | 0,00055 | 0,0023 | 0,0053 |
+| 8 entradas largas (622-3.105 tokens) | 0,0010 | 0,0030 | 0,0030 |
+
+| Métrica de latencia | M4 Mac mini (h16g) | M5 Ultra Mac Studio (h17d) |
+|---|---:|---:|
+| Entradas cortas (mediana) | 119 ms | 99 ms |
+| Entradas largas | 1,41 s | 1,13 s |
+
+Las 52 respuestas del conjunto de validación coincidieron con la opción seleccionada por el original en ambos equipos, con diferencias idénticas entre ellos.
 
 ## Requisitos de hardware
 
-- Ejecución exclusiva sobre Apple Neural Engine en las arquitecturas `h16g` (M4 base) y `h17d` (M5 Ultra), probadas en macOS 27.0.1 con Xcode 27 y Metal Toolchain.
-- No soportado en M4 Pro, M4 Max, M5, M5 Pro, M5 Max ni en la familia M1 a M3.
-- Descarga de instalación de aproximadamente 1,51 GB, más espacio adicional para activos derivados y caché nativa.
-- Requiere ANERun 0.3.6 o superior.
-- Despliegue mediante `anerun models install --model glide-0.8b` y `anerun serve --model glide-0.8b`.
-- No aplican opciones de despliegue como vLLM, llama.cpp, Ollama o TGI: el paquete está ligado al runtime ANERun y a la ANE.
-- Throughput y latencia estimados: ver tabla de benchmarks (119 ms y 1,41 s en M4 para entradas cortas y largas respectivamente).
+- Plataforma: Apple Silicon con macOS 27; el instalador requiere ANERun 0.3.6 o superior (0.3.7 o superior para instalar en cualquier Mac Apple Silicon tras la compilación).
+- Objetivos verificados: M4 Mac mini (h16g) y M5 Ultra Mac Studio (h17d), probados con macOS 27.0.1, Xcode 27 y Metal Toolchain.
+- Chips no verificados: M4 Pro, M4 Max, M5, M5 Pro, M5 Max y M1 a M3; el instalador imprime un enlace a un informe de chip prellenado y solo activa el paquete si las respuestas coinciden con el original.
+- Espacio en disco: descarga de aproximadamente 1,51 GB, más espacio adicional para activos derivados y caché nativa.
+- VRAM: no aplica en el sentido de GPU dedicada; la inferencia se ejecuta en la Neural Engine y en memoria unificada del sistema Apple Silicon.
+- Opciones de despliegue: ANERun (`anerun models install --model glide-0.8b` y `anerun serve --model glide-0.8b`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Latencia: mediana de 119 ms (M4) y 99 ms (Mac Studio) en entradas cortas; 1,41 s y 1,13 s en entradas largas. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (modelos de decisión empaquetados para ANE) con datos de parámetros, contexto o rendimiento que permitan una comparación rigurosa.
+No se dispone de datos de benchmarks de tareas del modelo base en la información proporcionada, por lo que la comparación se limita a características estructurales.
+
+| Modelo | Parámetros | Contexto | Formato / plataforma | Licencia |
+|---|---|---|---|---|
+| GLiDE-0.8B-ANE (este) | 254.279.680 en safetensors | no disponible | safetensors FP16 para ANE | fastino-community |
+| fastino/GLiDE-0.8B (original) | 0,8B nominal | no disponible | checkpoint original FP32 | fastino-community |
+| Qwen3.5-0.8B (componente base) | 0,8B | no disponible | safetensors | Apache 2.0 |
+
+No se han identificado en la información disponible otros modelos de decisión comparables con empaquetado equivalente para Apple Neural Engine.
 
 ## Limitaciones y advertencias
 
-- Modelo de decisión, no generativo: no produce texto libre; solo elige entre respuestas candidatas y devuelve probabilidades.
-- Compatibilidad de hardware muy restringida: solo M4 base y M5 Ultra; el resto de chips Apple Silicon no están soportados todavía.
-- Dependencia del runtime ANERun y de la cadena de herramientas de Apple (Xcode 27, Metal Toolchain), lo que limita la portabilidad.
-- Discrepancia entre el nombre comercial (0.8B) y los parámetros reales declarados (254 millones); verificar antes de dimensionar recursos.
-- Idiomas soportados no documentados formalmente; las pruebas solo cubren inglés y coreano.
-- Riesgo de alucinación no evaluado en esta información; al tratarse de un modelo de decisión, el riesgo se traslada a elecciones incorrectas con probabilidad asociada.
-- Licencia Fastino Community: exige atribución en uso comercial y un acuerdo separado con Fastino para uso comercial en producción por entidades por encima del umbral de ingresos anuales especificado en la licencia.
-- Los componentes Qwen3.5-0.8B subyacentes conservan términos Apache 2.0, lo que conviene revisar junto con la licencia principal.
-- Las métricas de fidelidad miden solo la conversión frente al checkpoint original; no avalan la calidad de las decisiones del modelo en tareas reales.
+- No es un modelo generativo: no produce texto libre, solo selecciona entre respuestas candidatas y devuelve probabilidades.
+- Cobertura de idiomas limitada en la validación (inglés y coreano); el rendimiento en castellano u otros idiomas no está documentado.
+- Riesgo de alucinación no evaluado en esta conversión; las métricas publicadas miden fidelidad numérica frente al original, no corrección de las decisiones.
+- Licencia fastino-community: exige atribución en uso comercial y un acuerdo separado con Fastino para uso comercial en producción por entidades que superen el umbral de ingresos anuales especificado en la licencia.
+- Restricción de plataforma: requiere macOS 27 y Apple Silicon; solo M4 y M5 Ultra están verificados, y en chips no verificados el paquete solo se activa si las respuestas de prueba coinciden con el original.
+- Dependencia de ANERun 0.3.6 o superior y del toolchain de Metal; no hay soporte documentado para otros runtimes.
+- El tamaño del paquete (254 millones de parámetros en safetensors) no coincide con el nominal de 0,8B del modelo base, por lo que las comparaciones de rendimiento con el original deben hacerse con cautela.
+- No hay información sobre sesgos, robustez ante entradas adversarias ni comportamiento fuera de distribución.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/junmo-k/glide-0.8b-ane)
-- [Modelo base Fastino GLiDE-0.8B](https://huggingface.co/fastino/GLiDE-0.8B)
-- [Checkpoint original fijado](https://huggingface.co/fastino/GLiDE-0.8B/tree/34f575d63c5c8fdc608e59cd8bcc649064904835)
-- [Proyecto ANERun](https://github.com/junmo-kim/ANERun)
-- [Licencia Fastino Community](LICENSE)
-- [Aviso de conversión](NOTICE)
-- [Licencia base Qwen3.5-0.8B](licenses/Qwen3.5-0.8B-LICENSE)
+- Repositorio del paquete: https://huggingface.co/junmo-k/glide-0.8b-ane
+- Modelo base: https://huggingface.co/fastino/GLiDE-0.8B
+- Checkpoint original fijado: https://huggingface.co/fastino/GLiDE-0.8B/tree/34f575d63c5c8fdc608e59cd8bcc649064904835
+- Proyecto ANERun: https://github.com/junmo-kim/ANERun
+- Licencia del paquete: LICENSE (incluido en el repositorio)
+- Aviso de conversión: NOTICE (incluido en el repositorio)
+- Licencia base de Qwen: licenses/Qwen3.5-0.8B-LICENSE (incluida en el repositorio)

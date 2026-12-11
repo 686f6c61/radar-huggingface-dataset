@@ -2,105 +2,112 @@
 
 ## Resumen
 
-`fastforks/lineart-anime` es un preprocesador de deteccion de lineas para ControlNet 1.1, empaquetado por `fastforks` bajo su propia libreria. No es un modelo generativo: es un detector de bordes especializado en ilustracion anime que convierte una imagen RGB en un mapa de lineas `[H, W]` en el rango [0, 1], pensado como entrada para pipelines de ControlNet (line art, HED, PiDiNet, TEED/Anyline). El modelo subyacente es el `LineartAnimeDetector` de `controlnet_aux`, equivalente al nodo "Anime Lineart" de ComfyUI.
+Lineart anime es un preprocesador de deteccion de bordes especializado en ilustraciones de estilo anime, integrado en el ecosistema ControlNet 1.1. Se trata de una U-Net pix2pix de 8 niveles con normalizacion por instancias y 54 millones de parametros que transforma una imagen de estilo anime en un dibujo de lineas limpio, utilizable como mapa de control para modelos de difusion tipo ControlNet. El modelo original procede de lllyasviel (autor de ControlNet) y se distribuye a traves del paquete `controlnet_aux`; esta ficha corresponde al repositorio `fastforks/lineart-anime`, que no aloja pesos sino que actua como tarjeta de modelo y descriptor de variantes para el runtime fastforks.
 
-Tecnicamente es una U-Net pix2pix de 8 niveles con normalizacion de instancia y 54 millones de parametros. El repositorio de Hugging Face es solo la model card: no aloja pesos. `fastforks` descarga los pesos originales de `lllyasviel/Annotators` y los verifica contra un SHA-256 registrado en la propia card. La licencia del codigo es MIT; el autor no declara una licencia separada para los pesos, y la card asume MIT a partir del codigo.
+El modelo resuelve un problema concreto dentro del pipeline de generacion de imagen controlada: extraer lineas de contorno estables y coherentes de una ilustracion anime para condicionar la generacion posterior. No es un modelo generativo ni un LLM, sino un extractor de caracteristicas de imagen (image-to-image) que produce un mapa de bordes `[H, W]` en el rango [0, 1]. Su relevancia actual radica en que permite reutilizar pesos ya establecidos (los de lllyasviel/Annotators) con implementaciones optimizadas (portable, kernels, torch.compile, TensorRT) y con verificacion de integridad mediante SHA-256.
 
-Su relevancia es practica: permite integrar el preprocesado de line art anime en un pipeline moderno (CUDA, PyTorch, backend portable) con latencias muy bajas y paridad numerica verificada frente al codigo original, sin depender de la implementacion de referencia de `controlnet_aux`.
+La ficha describe un componente experimental de bajo coste computacional: 54 M de parametros, inferencia en milisegundos y un consumo de memoria que ronda los 200-400 MiB para resoluciones de hasta 1080x1920. No dispone de datos de idiomas ni de contexto textual, ya que opera exclusivamente sobre imagenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net pix2pix, 8 niveles, normalizacion de instancia |
+| Arquitectura | U-Net pix2pix, 8 niveles, normalizacion por instancias |
 | Parametros totales | 54 M |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, sin contexto textual) |
-| Tipos de cuantizacion | fp16 (por defecto en GPU), fp32; TensorRT fp16; no se documentan GGUF ni INT8 |
-| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
-| Licencia | codigo MIT; pesos sin licencia separada declarada (la card asume MIT) |
-| Formato de pesos | `netG.pth` (PyTorch), alojado en `lllyasviel/Annotators`; este repo no contiene pesos |
+| Longitud de contexto | no disponible (modelo de imagen, sin contexto textual) |
+| Tipos de cuantizacion | fp32 y fp16 (precision de ejecucion); no se documentan cuantizaciones enteras |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | other / no-licence-stated; uso comercial: no |
+| Formato de pesos | netG.pth (PyTorch); pesos no alojados en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una U-Net pix2pix de 8 niveles con normalizacion de instancia, 54 M de parametros, que opera sobre imagenes de entrada de cualquier resolucion `H x W >= 32` rellenadas a un multiplo de 32. La salida es un mapa de bordes `[H, W]` float en [0, 1] a la resolucion de entrada, donde 1 indica linea. No emplea atencion ni mecanismos de decodificacion especulativa: el coste computacional se concentra en convoluciones cuDNN y normalizacion de instancia, motivo por el cual el autor descarta un backend de kernels personalizados ("no custom kernel measured to pay off").
+La arquitectura es una U-Net pix2pix con 8 niveles de profundidad y normalizacion por instancias, disenada para traduccion imagen-a-imagen. Recibe una imagen RGB y devuelve un mapa de lineas y bordes `[H, W]` en [0, 1], donde 1 indica presencia de linea. La entrada puede ser de cualquier tamano H x W mayor o igual a 32, con padding hasta un multiplo de 32; se ha probado hasta 1080x1920 en fp16 sobre una RTX 5060 Ti de 16 GB, con un pico de memoria asignada de 0,2 GiB (0,3 GiB reservada).
 
-No se detalla el volumen de datos de entrenamiento. La card de ControlNet 1.1 describe el modelo de line art anime como entrenado sobre ilustraciones anime y sus correspondientes dibujos de linea. No se documenta RLHF, DPO ni fine-tuning por preferencias, algo esperable en un modelo de preprocesado. La innovacion destacable es de ingenieria: el backend "portable" reproduce el comportamiento del codigo original con paridad numerica verificada (CPU float32: max |diff| <= 0.002; GPU fp16: mean |diff| <= 0.02, p99 <= 0.25).
+Los pesos son los originales de lllyasviel/Annotators (ControlNet 1.1), identificados por el SHA-256 `ccabdcc3f5cf...`. La model card indica que ControlNet 1.1 describe el modelo de line art anime como entrenado sobre ilustraciones anime y sus correspondientes dibujos de lineas, aunque no se detalla el numero de tokens ni la composicion exacta del dataset. No se documenta RLHF, DPO ni tecnicas de alineacion, al no tratarse de un modelo de lenguaje. La innovacion destacable no esta en la arquitectura sino en el runtime: fastforks ofrece backends `portable` y `kernels`, con paridad verificada frente al codigo original (diferencia maxima absoluta menor o igual a 0,002 en CPU fp32; error medio menor o igual a 0,02 y p99 menor o igual a 0,25 en GPU fp16).
 
 ## Capacidades
 
-- Deteccion de lineas y bordes sobre imagenes de ilustracion anime, generando un mapa de lineas limpio apto como condicionamiento de ControlNet.
-- Entrada de una unica imagen RGB; salida de un mapa `[H, W]` en [0, 1] a la resolucion de entrada.
-- Resolucion de entrada flexible: cualquier `H x W >= 32`, rellenada a multiplo de 32; probado hasta 1080x1920 en fp16 sobre RTX 5060 Ti 16 GB.
-- Integracion como preprocesador en el ecosistema ControlNet (`line art`, HED, PiDiNet, TEED/Anyline); M-LSD devuelve ademas segmentos de linea recta (fuera de este modelo concreto).
-- Backend portable con soporte de `torch.compile` y TensorRT fp16.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual.
+- Extraccion de line art a partir de imagenes de estilo anime, generando un mapa de bordes binario continuo en [0, 1].
+- Deteccion de bordes y contornos con salida a la resolucion de entrada (padded a multiplo de 32).
+- Integracion como preprocesador de ControlNet 1.1 (equivalente a `LineartAnimeDetector` de `controlnet_aux` y al nodo "Anime Lineart" de ComfyUI).
+- Compatibilidad con los backends `portable` y `kernels` del runtime fastforks.
+- Aceleracion mediante `torch.compile` y TensorRT (fp16), con reducciones de latencia documentadas.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues, por no ser un modelo de lenguaje.
+- No dispone de modo thinking, vision general, audio ni otras capacidades multimodales mas alla del procesamiento de imagen.
 
 ## Casos de uso
 
-- Preprocesado para ControlNet en generacion de anime: se ejecuta el detector sobre la imagen de referencia y se pasa el mapa de lineas como condicionamiento a un modelo de difusion con ControlNet lineart, garantizando que el resultado respete el trazo original.
-- Limpieza de bocetos y lineart: convertir una ilustracion coloreada o un sketch ruidoso en un mapa de lineas binario para su posterior entintado o coloreado automatizado.
-- Pipeline de ComfyUI: sustituye al nodo "Anime Lineart" con un backend con latencia medida (8,36 ms a 1080x1920 en el backend portable frente a 25,2 ms del original), util para iteracion interactiva.
-- Procesado por lotes de catalogos de ilustracion: extraer lineart de cientos de imagenes para entrenamiento de modelos de line art o para indexacion por silueta.
-- Rotoscopia y vectorizacion asistida: generar mapas de bordes de fotogramas de animacion para reconstruir trazos o alimentar herramientas de vectorizacion.
-- Control de consistencia en produccion de assets: fijar la estructura de un personaje mediante su lineart y variar color o estilo con un modelo de difusion, manteniendo la silueta.
-- Investigacion en preprocesadores de ControlNet: banco de pruebas reproducible con paridad numerica frente al codigo original y metricas de latencia y memoria publicadas.
+- Preprocesado para ControlNet en generacion de imagen: se extrae el line art de una ilustracion anime y se usa como mapa de control para condicionar un modelo de difusion, manteniendo la composicion y los contornos originales.
+- Limpieza y vectorizacion de bocetos: a partir de un dibujo o ilustracion con ruido, el modelo produce un mapa de lineas limpio que puede servir de base para entintado digital o conversion a vectores.
+- Pipelines de animacion 2D: extraccion automatizada de lineas por fotograma para tareas de reentintado, interpolacion o restauracion, gracias a su latencia de milisegundos por imagen.
+- Herramientas de edicion grafica: integracion en plugins o nodos de ComfyUI para ofrecer al usuario una previsualizacion inmediata del line art antes de aplicar un ControlNet.
+- Generacion de datasets de pares imagen-linea: produccion masiva de pares (ilustracion, dibujo de lineas) para entrenar o evaluar otros modelos de extraccion de bordes o de difusion controlada.
+- Prototipado e investigacion en vision por computador: evaluacion de tecnicas de deteccion de bordes sobre BSDS500 con un modelo ligero de 54 M de parametros y bajo consumo de memoria.
+- Despliegue en hardware de consumo: ejecucion en GPU consumer (por ejemplo, RTX 5060 Ti de 16 GB) con un pico de memoria inferior a 0,4 GiB, lo que permite coexistir con otros modelos en la misma GPU.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (RTX 5060 Ti 16 GB, sm_120). "Original" se refiere al codigo de referencia de `controlnet_aux`.
+Resultados de precision sobre BSDS500 (correspondencia de fronteras oficial, tolerancia 0,0075 de la diagonal, 99 umbrales, predicciones de 8 bits sin adelgazamiento):
 
-| Escenario | Original | Portable | torch.compile | TensorRT fp16 |
+| Variante | Dataset | original fp32 (ODS / OIS / AP %) | portable fp32 | kernels |
 |---|---|---|---|---|
-| 1080x1920, tiempo (ms) | 25,2 | 8,36 | no medido | no medido |
-| 1080x1920, memoria pico asignada (MiB) | 407 | 241 | no medido | no medido |
-| 1024x1024, tiempo (ms) | no medido | 3,86 | 2,80 | 1,54 |
-| 1024x1024, memoria pico asignada (MiB) | no medido | 161 | 180 | 304 (engine + torch) |
+| lineart-anime | BSDS500 test (200 imagenes) | 38,40 / 41,95 / 23,84 | 38,40 / 41,94 / 23,84 | no disponible |
+| lineart-anime | BSDS500 test (primeras 75 imagenes) | 38,23 / 41,73 / 23,76 | 38,23 / 41,71 / 23,76 | 38,24 / 41,69 / 23,76 |
 
-| Metrica de arranque | Original | Portable |
-|---|---|---|
-| Carga del modelo (s) | 0,74 | 0,82 |
-| Primera llamada (s) | 0,04 | 0,01 |
+Rendimiento y memoria (RTX 5060 Ti 16 GB, sm_120; entrada sintetica 1080x1920):
 
-Preparacion: compilacion en frio 10,3 s; build ONNX + engine 13,4 s. No se publican resultados en benchmarks academicos (MMLU, HumanEval, etc.) por tratarse de un modelo de vision; la unica validacion es la paridad con el codigo original descrita arriba.
+| Modelo | Tiempo original (ms) | Tiempo portable (ms) | Tiempo kernels (ms) | Aceleracion kernels vs portable | Memoria pico original (MiB, alloc/reserved) | portable | kernels |
+|---|---|---|---|---|---|---|---|
+| lineart-anime | 25,2 | 8,36 | 6,50 | 1,3x | 407 / 448 | 241 / 284 | 217 / 244 |
+
+Aceleracion adicional con compilacion (entrada 1024x1024 y 1080x1920):
+
+| Entrada | portable (ms) | torch.compile (ms) | TensorRT fp16 (ms) | kernels (ms) |
+|---|---|---|---|---|
+| 1024x1024 | 3,86 | 2,80 | 1,54 | 3,62 |
+| 1080x1920 | 8,36 | 4,92 | 3,74 | 6,50 |
+
+Tiempos de carga y primera llamada: carga de 0,74 s (original), 0,82 s (portable) y 0,54 s (kernels, 1024x1024); primera llamada de 0,04 s (original), 0,01 s (portable) y 0,13 s (kernels, 1024x1024). La preparacion de `torch.compile` requiere 10,3 s (1024x1024) y 22,1 s (1080x1920); la construccion de ONNX + engine TensorRT requiere 13,4 s y 16,6 s respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM: minima. La memoria pico asignada es de 241 MiB a 1080x1920 en fp16 y 161 MiB a 1024x1024 en el backend portable.
-- GPU recomendadas: cualquier GPU CUDA con soporte fp16; el autor mide sobre RTX 5060 Ti 16 GB (sm_120). Tambien funciona en CPU en float32.
-- Cabe holgadamente en GPU de consumo: cualquier tarjeta con 4 GB o mas es suficiente; incluso integradas con CUDA.
-- Despliegue: libreria `fastforks` (`pip install fastforks`), backend portable con PyTorch, `torch.compile` y exportacion a TensorRT fp16. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision de este tipo).
-- Latencia: 8,36 ms a 1080x1920 (portable), 3,86 ms a 1024x1024 (portable), 2,80 ms con `torch.compile` y 1,54 ms con TensorRT fp16.
+- VRAM estimada para inferencia: aproximadamente 0,2-0,4 GiB de memoria pico del asignador de PyTorch segun resolucion y backend (241 MiB asignados / 284 MiB reservados en 1080x1920 con portable; 379-402 MiB con TensorRT incluyendo engine y torch).
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; los benchmarks se realizaron sobre RTX 5060 Ti 16 GB (sm_120). Para produccion de alto throughput, A100 o H100 no son necesarias por el reducido tamano del modelo, pero permitirian mayor paralelismo.
+- Cabe holgadamente en GPU consumer: el modelo ocupa menos de 0,5 GiB, por lo que puede convivir con otros modelos en GPUs de 8 GB o superiores.
+- Opciones de despliegue: runtime fastforks con backends `portable` y `kernels`; exportacion a ONNX y TensorRT; `torch.compile`; el codigo original de `controlnet_aux` como referencia.
+- Latencia y throughput estimados: 3,86-8,36 ms por imagen en 1024x1024-1080x1920 con portable; 1,54-3,74 ms con TensorRT fp16; 3,62-6,50 ms con kernels. El throughput depende del batching y de la resolucion, pero a 1024x1024 en TensorRT se superan las 600 imagenes por segundo en teoria (1,54 ms por imagen en una sola GPU).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `fastforks/lineart-anime` | 54 M | Deteccion de lineart anime | Imagen `H x W >= 32`, multiplo de 32 | Codigo MIT; pesos sin licencia separada | Repo de card; pesos en `lllyasviel/Annotators` |
-| `lllyasviel/Annotators` (LineartAnimeDetector) | 54 M | Deteccion de lineart anime | Igual | Sin licencia de pesos declarada | Hugging Face |
-| HED (preprocesador ControlNet) | no disponible | Bordes genericos | Imagen | no disponible | `controlnet_aux` |
-| PiDiNet (preprocesador ControlNet) | no disponible | Bordes genericos | Imagen | no disponible | `controlnet_aux` |
+| Modelo | Parametros | Tipo | Contexto / resolucion | Licencia | Uso comercial | Disponibilidad |
+|---|---|---|---|---|---|---|
+| lineart-anime (este) | 54 M | U-Net pix2pix (line art anime) | hasta 1080x1920 probado | other / no-licence-stated | no | pesos en lllyasviel/Annotators; runtime fastforks |
+| HED (ControlNet preprocessor) | no disponible | Detector de bordes holistico | resolucion de entrada | no disponible | no disponible | incluido en controlnet_aux |
+| PiDiNet (ControlNet preprocessor) | no disponible | Detector de bordes eficiente | resolucion de entrada | no disponible | no disponible | incluido en controlnet_aux |
+| TEED / Anyline (ControlNet preprocessor) | no disponible | Detector de bordes | resolucion de entrada | no disponible | no disponible | incluido en controlnet_aux |
 
-La comparativa directa es con el propio detector original de `lllyasviel/Annotators`: mismos pesos, misma salida, pero `fastforks` anade verificacion SHA-256, backend portable mas rapido (8,36 ms frente a 25,2 ms) y menor memoria pico. Frente a HED o PiDiNet, el modelo esta especializado en ilustracion anime y produce trazos mas limpios en ese dominio, a costa de un rendimiento inferior en fotografias.
+Los datos de parametros y licencia de HED, PiDiNet y TEED no se detallan en la informacion proporcionada; se listan como alternativas de la misma categoria (preprocesadores de bordes para ControlNet) sin cifras verificadas.
 
 ## Limitaciones y advertencias
 
-- Es un preprocesador, no un generador: no produce imagenes finales, solo mapas de bordes.
-- Especifico de ilustracion anime; su comportamiento en fotografia real o ilustracion no anime no esta documentado y probablemente sea inferior al de detectores genericos como HED.
-- El repositorio no contiene pesos: la inferencia depende de descargar `netG.pth` desde `lllyasviel/Annotators` y de que el SHA-256 coincida. Si el autor original elimina o modifica el archivo, el flujo se rompe.
-- Licencia ambigua: el codigo es MIT, pero el autor no declara licencia de pesos. La card asume MIT "a partir del codigo"; para uso comercial conviene verificar la licencia original en `controlnet_aux` antes de desplegar.
-- Tier "experimental" segun la propia card; no hay validacion en benchmarks academicos ni evaluacion de sesgos.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si de artefactos: en zonas de bajo contraste o texturas complejas el mapa de lineas puede omitir trazos o introducir ruido.
-- No hay soporte de lotes documentado ni de video; el procesado frame a frame requeriria orquestacion externa.
-- La paridad con el original es aproximada (p99 de error absoluto hasta 0,25 en fp16), suficiente para condicionamiento pero no para comparaciones pixel a pixel.
+- Licencia restrictiva: la licencia es "other" con nombre "no-licence-stated" y uso comercial marcado como "no". Es un paquete de uso en investigacion; debe revisarse el archivo LICENSE antes de cualquier otro uso.
+- Los pesos no se alojan en este repositorio: fastforks los descarga desde lllyasviel/Annotators y los verifica por SHA-256, por lo que la disponibilidad depende de ese repositorio externo.
+- Especializacion de dominio: el modelo esta entrenado para ilustraciones anime y sus line drawings; su comportamiento sobre fotografias u otros estilos no esta documentado y puede degradarse.
+- Riesgo de alucinacion: al ser un extractor de bordes, puede generar lineas espurias o perder contornos finos en imagenes con bajo contraste, ruido o texturas complejas.
+- Sin soporte de texto ni multilingue: no procesa prompts, instrucciones ni lenguaje natural.
+- Paridad aproximada: en GPU fp16 el error medio absoluto es menor o igual a 0,02 y el p99 menor o igual a 0,25, lo que puede introducir diferencias visibles frente al original en casos limite.
+- Entrada limitada: requiere H x W mayor o igual a 32 y padding a multiplo de 32; resoluciones muy altas no se han probado mas alla de 1080x1920.
+- Sin datos de sesgo: no se documentan sesgos conocidos, pero al estar entrenado sobre un corpus no especificado de ilustraciones anime, puede heredar sesgos estilisticos y de representacion de ese corpus.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fastforks/lineart-anime
-- Pesos originales: https://huggingface.co/lllyasviel/Annotators
+- Repositorio Hugging Face: https://huggingface.co/fastforks/lineart-anime
 - Codigo de fastforks: https://github.com/kleinicke/fastforks
-- Kernels de fastforks: https://huggingface.co/fastforks/kernels
-- Codigo original (controlnet_aux): https://github.com/huggingface/controlnet_aux
-- Licencia del codigo original: https://github.com/huggingface/controlnet_aux/blob/b1aac318b15c4e65a21bc516dc236ad4bf593d46/src/controlnet_aux/lineart_anime/LICENSE
-- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Card TOML con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/edges/models/lineart_anime/card.toml
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Codigo original de controlnet_aux (commit fijado): https://github.com/huggingface/controlnet_aux/tree/b1aac318b15c
+- Pesos del autor (lllyasviel/Annotators): https://huggingface.co/lllyasviel/Annotators
+- Archivo LICENSE del modelo original: https://github.com/huggingface/controlnet_aux/blob/b1aac318b15c4e65a21bc516dc236ad4bf593d46/src/controlnet_aux/lineart_anime/LICENSE
+- Documentacion de benchmarks de fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Descriptor de variantes (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/edges/models/lineart_anime/card.toml

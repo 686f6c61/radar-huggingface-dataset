@@ -2,97 +2,96 @@
 
 ## Resumen
 
-`hierarchical-latent-subgoals` es un conjunto de pesos de política (policy) para robótica, no un modelo de lenguaje. Lo publica Takahiro Morimoto (Miraiyochi, inc.) como material de reproducción del extended abstract del workshop UniReps 2026 titulado "Predicted Future Latents as Subgoals: Hierarchical Policies Outperform Flat Policies Beyond the Training Goal Distance". El problema que aborda es el control goal-conditioned de horizonte largo: una política plana entrenada con ciertas distancias al objetivo degrada su rendimiento cuando se le piden objetivos más lejanos que los vistos en entrenamiento, y la propuesta jerárquica mitiga esa degradación.
+`Miraiyochi/hierarchical-latent-subgoals` es un conjunto de pesos de políticas jerárquicas para robótica basadas en imitación, publicados por Takahiro Morimoto (Miraiyochi, inc.) como material de reproducción del extended abstract del workshop UniReps 2026 titulado "Predicted Future Latents as Subgoals: Hierarchical Policies Outperform Flat Policies Beyond the Training Goal Distance". No es un modelo de lenguaje: es un par de políticas (jerárquica y plana) entrenadas sobre los entornos PushT y LIBERO-Long para control robótico condicionado a objetivos.
 
-La arquitectura es una política jerárquica de dos niveles implementada dentro de una única red con flow matching, sin búsqueda en tiempo de test. Cada 16 pasos de entorno, el nivel superior genera en el espacio latente de un codificador visual congelado la observación esperada 16 pasos hacia delante; el nivel inferior toma ese latente como subobjetivo y emite los siguientes 8 acciones. Cada checkpoint jerárquico se acompaña de una política plana entrenada con los mismos datos y con el número de parámetros ajustado a menos del 0,1 %, lo que permite una comparación controlada.
+La propuesta técnica es una política jerárquica de dos niveles construida con flow matching y sin búsqueda en tiempo de inferencia. Cada 16 pasos de entorno, el nivel superior genera, en el espacio latente de un codificador visual congelado, el latente de la observación esperada 16 pasos hacia delante; el nivel inferior toma ese latente como subobjetivo y emite los siguientes 8 acciones. Cada checkpoint jerárquico se acompaña de una política plana entrenada con los mismos datos y con el número de parámetros ajustado a menos del 0,1 %, lo que permite una comparación controlada.
 
-El repositorio ocupa 1,7 GB e incluye pesos para dos entornos: PushT (con un encoder ViT-tiny tipo LeWorldModel congelado) y LIBERO-Long (`libero_10`, con V-JEPA 2 ViT-L y T5-base congelados). Es relevante para investigadores en imitation learning y control jerárquico que necesiten reproducir o comparar políticas con subobjetivos latentes, aunque no sirve como modelo de propósito general: no procesa lenguaje natural de forma generativa ni genera texto.
+Su relevancia es experimental: el trabajo sostiene que las políticas jerárquicas superan a las planas cuando la distancia al objetivo excede la vista durante el entrenamiento. El repositorio incluye pesos, configuraciones, registros de entrenamiento y particiones de datos fijas para PushT, además de los pesos de LIBERO-Long.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política jerárquica de dos niveles con flow matching, implementada en una única red; nivel superior predice latente futuro, nivel inferior genera acciones |
-| Parametros totales | 74.846.727 (jerárquica, LIBERO-Long) frente a 74.854.568 (plana, diferencia < 0,1 %) |
+| Arquitectura | Política jerárquica de dos niveles con flow matching; nivel superior genera latentes futuros como subobjetivos, nivel inferior genera acciones |
+| Parametros totales | 74.846.727 (jerárquica LIBERO-Long) frente a 74.854.568 (plana LIBERO-Long); PushT no disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica como contexto de texto; horizonte de control: nivel superior cada 16 pasos de entorno, nivel inferior emite 8 acciones |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el modelo no es lingüístico; en LIBERO-Long consume embeddings de instrucciones de T5-base) |
+| Longitud de contexto | No aplica; horizonte de 16 pasos de entorno para el subobjetivo y 8 acciones por llamada al nivel inferior |
+| Tipos de cuantizacion | No disponible; pesos en precisión de entrenamiento (`.pt`) |
+| Idiomas soportados | No disponible (el modelo no procesa lenguaje natural como tarea principal; LIBERO usa instrucciones codificadas con T5-base congelado) |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch), pesos EMA; incluye `SHA256SUMS`, `model_configs.json` y `language.json` |
+| Formato de pesos | PyTorch `.pt` (checkpoints EMA), más `model_configs.json`, `language.json` y ficheros `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-La política se divide en dos niveles que conviven en una sola red y se ejecutan sin búsqueda en tiempo de test. El nivel superior, cada 16 pasos de entorno, predice en el espacio latente de un codificador visual congelado el latente de la observación esperada 16 pasos más adelante. Ese latente actúa como subobjetivo para el nivel inferior, que genera los siguientes 8 acciones mediante flow matching. La formulación es goal-conditioned: la política recibe un objetivo final y lo descompone en subobjetivos latentes intermedios.
+La política jerárquica combina dos niveles de flow matching. El nivel superior opera sobre el espacio latente de un codificador visual congelado y produce el latente previsto a 16 pasos; el nivel inferior consume ese latente como subobjetivo y genera un bloque de 8 acciones. No se emplea búsqueda en tiempo de prueba, de modo que la inferencia es una pasada directa por ambos niveles. En PushT el codificador congelado es un ViT-tiny tipo LeWorldModel (Hi-LeWM); en LIBERO-Long se usa V-JEPA 2 ViT-L junto con T5-base congelado para las instrucciones de lenguaje.
 
-En PushT se usa un encoder ViT-tiny tipo LeWorldModel congelado (`pusht_hi_lewm_epoch15_object.ckpt`, distribuido aparte con Hi-LeWM en Zenodo, DOI 10.5281/zenodo.21353240). En LIBERO-Long se emplean V-JEPA 2 ViT-L (`facebook/vjepa2-vitl-fpc64-256`) y T5-base (`google-t5/t5-base`) congelados, con las instrucciones codificadas en `language.json`. Los checkpoints de LIBERO-Long se entrenaron 30k updates con semilla 42. En PushT hay dos configuraciones: `pusht_main_reproduction` (distancias de objetivo de entrenamiento d ∈ {25, 50, 75}, 30k updates, semilla 42, rerun posterior) y `pusht_train150` (d ∈ {25, 50, 75, 100, 150}, semilla 42), que son los pesos reportados en el paper. Cada checkpoint jerárquico viene con su política plana equivalente en parámetros entrenables, lo que aísla el efecto de la jerarquía frente al de la capacidad.
+El entrenamiento es de imitación (behavior cloning con flow matching) sobre datos de demostración. Los checkpoints de PushT se entrenaron con 30k actualizaciones y distancias de objetivo de entrenamiento d ∈ {25, 50, 75} en la reproducción principal, y d ∈ {25, 50, 75, 100, 150} en la extensión `pusht_train150`, que es la configuarión reportada en el paper. LIBERO-Long se entrenó también con 30k actualizaciones y semilla 42. Cada checkpoint jerárquico tiene su pareja plana con parámetros igualados al 0,1 %, lo que aísla el efecto de la jerarquía frente a la capacidad del modelo.
 
 ## Capacidades
 
-- Control robótico goal-conditioned en PushT y LIBERO-Long (`libero_10`).
-- Descomposición jerárquica de objetivos: predicción de latentes futuros como subobjetivos intermedios.
-- Generación de acciones por flow matching, sin búsqueda en tiempo de test.
-- Generalización más allá de la distancia de objetivo vista en entrenamiento (resultado central del abstract).
-- Condicionamiento por instrucciones en LIBERO-Long mediante embeddings congelados de T5-base.
-- Comparación controlada frente a política plana con parámetros equiparados.
-- No soporta tool calling, function calling, agentes de texto, visión general, audio ni generación de lenguaje.
+- Generación de acciones robóticas condicionadas a un objetivo en entornos de manipulación 2D (PushT) y de manipulación con instrucciones de lenguaje (LIBERO-Long, suite `libero_10`).
+- Predicción de latentes futuros en el espacio de un codificador visual congelado, usados como subobjetivos intermedios.
+- Planificación implícita en dos escalas temporales: subobjetivo cada 16 pasos y bloque de 8 acciones.
+- Ejecución sin búsqueda en tiempo de prueba, lo que reduce el coste de inferencia frente a métodos de planificación con rollout.
+- Condicionamiento por instrucciones de lenguaje en LIBERO mediante embeddings de T5-base congelado.
+- Generalización a distancias de objetivo mayores que las vistas en entrenamiento (d = 100 y 150 en PushT), que es la hipótesis central del trabajo.
+- No soporta tool calling, function calling, agentes de texto, visión general ni audio; no es un modelo multimodal de propósito general.
 
 ## Casos de uso
 
-- Reproducción de resultados del abstract: cargar `pusht_train150/seed_42` y `libero_long/ema_030000.pt` con el código del repositorio para verificar las curvas de éxito frente a la política plana emparejada.
-- Estudio de generalización fuera de rango: evaluar los checkpoints en las tareas beyond-range incluidas en `pusht_data/` para medir la caída de rendimiento al aumentar la distancia al objetivo.
-- Ablación de la jerarquía: comparar `hierarchical` frente a `flat_direct_goal` o `flat` con parámetros equiparados a menos del 0,1 %, aislando el efecto de los subobjetivos latentes.
-- Investigación en imitation learning con flow matching: usar los pesos como baseline en experimentos de políticas generativas para manipulación.
-- Sustitución de codificadores visuales: al estar congelados y distribuidos aparte, permite probar otros encoders latentes manteniendo la estructura de dos niveles.
-- Punto de partida para planificación latente de horizonte largo: la predicción de latentes a 16 pasos es un componente reutilizable en pipelines de control jerárquico con JEPA.
-- Docencia y divulgación: ejemplo ejecutable de política jerárquica con subobjetivos latentes sobre benchmarks estándar de robótica.
+- Investigación en imitación jerárquica: reproducir la comparación controlada entre política jerárquica y plana con parámetros igualados, usando los checkpoints y los registros de entrenamiento incluidos.
+- Manipulación robótica 2D con objetivos lejanos: emplear los pesos de `pusht_train150` para tareas PushT donde la distancia al objetivo supera la vista en entrenamiento, escenario en el que la política jerárquica reporta ventaja.
+- Benchmarking de políticas en LIBERO-Long: usar los pesos `libero_long/{hierarchical,flat}/ema_030000.pt` como línea base reproducible con instrucciones de lenguaje codificadas por T5.
+- Estudio de representaciones latentes: analizar los latentes predichos por el nivel superior en el espacio del codificador congelado para evaluar qué información codifican los subobjetivos.
+- Ablación de horizonte: modificar los horizontes de 16 pasos y 8 acciones en el código del repositorio para medir el efecto sobre la tasa de éxito a distintas distancias de objetivo.
+- Docencia y divulgación: ilustrar flow matching aplicado a control y políticas jerárquicas con un caso de tamaño reducido (menos de 75 M de parámetros) y datos públicos.
+- Reutilización de codificadores: sustituir el codificador visual congelado por otro (por ejemplo, un ViT propio) y reentrenar solo los niveles de política, dado que el codificador no forma parte de los pesos distribuidos.
 
 ## Benchmarks y rendimiento
 
-La model card reporta comparaciones jerárquica menos plana en PushT (rerun de semilla 42): +24 puntos a d = 100 y +26 puntos a d = 150, frente a +14 / +14 en la ejecución original de la semilla 42. El paper promedia tres semillas (42, 43, 44), pero esos seis checkpoints no se conservaron. No se publican en la información disponible valores absolutos de tasa de éxito, MMLU, HumanEval, GSM8K ni métricas de LIBERO-Long.
+La model card no incluye una tabla de resultados numéricos completa, pero sí reporta la comparación principal en PushT para la reproducción de la semilla 42: la política jerárquica supera a la plana en +24 puntos a d = 100 y +26 puntos a d = 150, frente a +14 y +14 en la ejecución original de la semilla 42 del paper. El paper promedia tres semillas (42, 43, 44), pero esos seis checkpoints no se conservaron. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni métricas de ese tipo, que no aplican a este modelo.
 
-| Configuracion | Distancia d | Diferencia jerarquica - plana (rerun semilla 42) |
-|---|---|---|
-| PushT main | 100 | +24 puntos |
-| PushT main | 150 | +26 puntos |
-| PushT main (ejecucion original semilla 42) | 100 | +14 puntos |
-| PushT main (ejecucion original semilla 42) | 150 | +14 puntos |
+| Metrica | Jerarquica vs. plana (PushT, reproduccion seed 42) |
+|---|---|
+| Diferencia a d = 100 | +24 puntos |
+| Diferencia a d = 150 | +26 puntos |
+| Diferencia a d = 100 (seed 42 original) | +14 puntos |
+| Diferencia a d = 150 (seed 42 original) | +14 puntos |
+| LIBERO-Long | No disponible en la informacion proporcionada |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El repositorio pesa 1,7 GB y los pesos de política rondan los 75 M de parámetros (unos 300 MB en fp32 por checkpoint), pero hay que sumar los codificadores congelados: V-JEPA 2 ViT-L y T5-base en LIBERO-Long, y el ViT-tiny de LeWorldModel en PushT.
-- GPU recomendadas: no disponible. V-JEPA 2 ViT-L es el componente más exigente y encaja con GPUs de 24 GB o superiores (RTX 4090, A100, H100); para PushT basta una GPU consumer de gama media-alta.
-- Cabe en GPU consumer: probablemente sí para PushT; para LIBERO-Long depende de la VRAM necesaria para V-JEPA 2 ViT-L, dato no publicado.
-- Opciones de despliegue: PyTorch con el código de `github.com/miraiyochi-ai/hierarchical-latent-subgoals`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con menos de 75 M de parámetros por política, los pesos caben holgadamente en cualquier GPU consumer, pero el codificador visual congelado (V-JEPA 2 ViT-L en LIBERO, ViT-tiny en PushT) domina el coste de memoria y no se distribuye con este repositorio.
+- GPU recomendadas: cualquier GPU con soporte PyTorch; para LIBERO-Long conviene una GPU con al menos 16 GB para cargar V-JEPA 2 ViT-L junto con la política. Para PushT basta una GPU de gama media.
+- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 8 GB o más, siempre que se cargue el codificador visual adecuado.
+- Opciones de despliegue: PyTorch nativo con el código del repositorio `miraiyochi-ai/hierarchical-latent-subgoals`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; la inferencia no usa búsqueda en tiempo de prueba, lo que evita rollouts costosos, pero no se publican medidas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de alternativas en la información proporcionada, por lo que la comparación se limita a características estructurales.
-
-| Modelo | Tipo | Parametros | Contexto / horizonte | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / horizonte | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hierarchical-latent-subgoals | Política jerárquica con flow matching | 74,8 M (LIBERO-Long) | Subobjetivo cada 16 pasos, 8 acciones por ciclo | MIT | Hugging Face + GitHub |
-| Política plana emparejada (`flat`) | Política plana con flow matching | 74,85 M | Sin jerarquía | MIT | Incluida en el mismo repo |
-| Metro-WM (arXiv 2609.31868) | Planificación latente con JEPA y subobjetivos | No disponible | Horizonte largo | No disponible | Paper |
+| hierarchical-latent-subgoals (este) | ~74,85 M (LIBERO-Long) | Subobjetivo a 16 pasos, 8 acciones por bloque | Jerárquico con flow matching y latentes futuros | MIT | Pesos en HF, codificadores externos |
+| Política plana emparejada (incluida en el repo) | ~74,85 M | Acciones directas al objetivo | Flow matching plano | MIT | Pesos en HF |
+| Otras políticas de imitación para PushT/LIBERO | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone en la información proporcionada de comparaciones con políticas jerárquicas alternativas (por ejemplo, basadas en RL o en planificadores clásicos) ni con modelos de la misma categoría fuera de la política plana emparejada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no responde preguntas y no admite tool calling ni uso conversacional.
-- Los pesos de la configuración principal de PushT del paper (semillas 42, 43, 44) se perdieron; `pusht_main_reproduction` es un rerun de la semilla 42 y solo reproduce aproximadamente los números por semilla.
-- Los codificadores visuales y de lenguaje no están incluidos: hay que descargar el checkpoint de LeWorldModel desde Zenodo y V-JEPA 2 ViT-L y T5-base desde Hugging Face, con sus propias licencias y requisitos.
-- Evaluación limitada a dos entornos simulados (PushT y LIBERO-Long); no hay evidencia de transferencia a robots reales en la información disponible.
-- Riesgo de alucinación en el sentido de predicciones latentes inexactas a 16 pasos; no se documentan métricas de calibración de esos subobjetivos.
-- Sesgos: no documentados. En robótica, los sesgos provienen de la distribución de demostraciones y del simulador, no evaluados aquí.
-- Uso comercial permitido por la licencia MIT, pero sujeta además a las licencias de los pesos congelados de terceros.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validación mínimo.
-- Sin datos publicados de latencia, throughput ni requisitos de VRAM.
+- Los pesos de la reproducción principal de PushT no son idénticos a los del paper: son una repetición posterior de la semilla 42 y solo reproducen aproximadamente los números por semilla.
+- Los seis checkpoints originales de las semillas 42, 43 y 44 del ajuste principal de PushT no se conservaron.
+- Los codificadores visuales congelados no se incluyen: el ViT-tiny de PushT está en Zenodo (DOI 10.5281/zenodo.21353240) y V-JEPA 2 ViT-L y T5-base deben descargarse de Hugging Face. Sin ellos los pesos no son ejecutables.
+- Las rutas dentro de los ficheros de registro apuntan a las máquinas de entrenamiento y no son portables directamente.
+- El alcance es experimental y de reproducción académica: dos entornos concretos (PushT y LIBERO-Long), sin validación en robots reales en la información disponible.
+- No hay datos publicados sobre sesgos, alucinación o robustez fuera de distribución más allá de la extensión de distancia de objetivo en PushT.
+- La licencia MIT permite uso comercial, pero la idoneidad para producción no está avalada por evaluaciones externas ni por métricas de latencia y throughput.
+- No es un modelo de lenguaje: no debe evaluarse con benchmarks de texto ni usarse para tareas de generación lingüística.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Miraiyochi/hierarchical-latent-subgoals
-- Código: https://github.com/miraiyochi-ai/hierarchical-latent-subgoals
-- Encoder PushT (Hi-LeWM, Zenodo): https://doi.org/10.5281/zenodo.21353240
-- V-JEPA 2 ViT-L: https://huggingface.co/facebook/vjepa2-vitl-fpc64-256
-- T5-base: https://huggingface.co/google-t5/t5-base
-- Paper relacionado (Metro-WM): https://arxiv.org/abs/2609.31868
+- Hugging Face: <https://huggingface.co/Miraiyochi/hierarchical-latent-subgoals>
+- Código: <https://github.com/miraiyochi-ai/hierarchical-latent-subgoals>
+- Codificador PushT (Hi-LeWM, Zenodo): <https://doi.org/10.5281/zenodo.21353240>
+- V-JEPA 2 ViT-L: <https://huggingface.co/facebook/vjepa2-vitl-fpc64-256>
+- T5-base: <https://huggingface.co/google-t5/t5-base>

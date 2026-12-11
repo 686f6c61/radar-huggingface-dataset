@@ -2,109 +2,107 @@
 
 ## Resumen
 
-Connect-four-gf256 es un modelo experimental de IA para juegos desarrollado por Christof Ckal (Chris4K) que aprende a jugar Conecta 4 mediante aritmética entera sobre el cuerpo finito GF(2⁸). Su rasgo distintivo es que el tronco de la red no utiliza multiplicaciones-acumulaciones en coma flotante: en su lugar combina operaciones XOR, consultas a tablas S-box aprendidas y sumas enteras. Se trata de un proyecto de investigación con doble propósito: demostrar que una arquitectura basada en aritmética entera puede aprender una política de juego, y medir con honestidad la brecha entre imitar a un profesor (acuerdo del 59,6 % en entrenamiento) y jugar bien de verdad (pierde frente a heurísticas simples de 1 y 2 niveles de profundidad).
+connect-four-gf256 es un modelo neuronal experimental desarrollado por Christof Ckal (usuario Chris4K en Hugging Face) que aprende a jugar a las cuatro en raya (Connect Four) mediante aprendizaje supervisado. Su particularidad es que el tronco principal de la red es un programa entero sobre el cuerpo de Galois GF(2⁸): usa XOR, búsquedas en tablas S-box aprendidas y sumas enteras en lugar de multiplicaciones-acumulaciones en coma flotante. El modelo imita a un profesor de búsqueda negamax alpha-beta y se publica junto con un corpus sintético de 320.000 partidas y un conjunto de validación disjunto por tablero.
 
-El modelo tiene 8.422.496 parámetros (32,3 MB), se ejecuta íntegramente en CPU y está implementado en PyTorch bajo licencia MIT. Aunque su utilidad práctica como jugador es limitada —pierde contra un minimax básico—, resulta relevante como caso de estudio en supervisión por imitación de políticas de búsqueda, evaluación rigurosa de modelos de juego y exploración de alternativas sin coma flotante al transformer convencional.
+El proyecto destaca por su honestidad metodológica: no solo publica el modelo, sino también una medición rigurosa de su fuerza real de juego. El modelo gana al jugador aleatorio el 85,2 % de las partidas y a una política de columna central el 90,5 %, pero pierde contra una heurística de 1 ply (37,2 % de victorias), contra un lookahead de 2 ply (24,3 %) y contra minimax (41,8 %). El autor subraya que la concordancia con el profesor (59,6 % en entrenamiento, 41,0 % en validación) y la fuerza de juego son cosas distintas.
+
+Con 8.422.496 parámetros y 32,3 MB, es un modelo pequeño de inferencia exclusiva en CPU. No es un modelo de lenguaje: es una pieza de investigación sobre aritmética entera en redes neuronales aplicada a un dominio de juego resuelto, y su relevancia actual reside en demostrar empíricamente los límites de la imitación de un profesor de búsqueda acotada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tronco GF(2⁸) entero (XOR + S-box + sumas enteras) con read-out float32 |
+| Arquitectura | Red con tronco GF(2⁸) entero (XOR + S-box) y read-out float32; 3 capas, dimensión 32, lags [0,1,2,3,4,5,6,7,8,9,10,20] |
 | Parametros totales | 8.422.496 (32,3 MB) |
-| Parametros activos | no disponible (no es MoE; todos los parámetros se usan en cada pasada) |
-| Longitud de contexto | 192 (lags: 0-10, 20) |
-| Tipos de cuantizacion | no disponible (el tronco es aritmética entera nativa; el read-out es float32) |
-| Idiomas soportados | no aplicable (modelo de juego, no de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 192 |
+| Tipos de cuantizacion | no disponible (inferencia en CPU, sin cuantización publicada) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (repositorio de 0,0 GB publicado; dataset en repositorio aparte) |
+| Formato de pesos | no disponible (repo de 0,0 GB; librería PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline es: tablero → transcripción en bytes (formato v2, 10 bytes por jugada) → tronco GF(256) → read-out float32 → logits sobre 7 columnas. El tronco consta de 3 capas con dimensión d=32, 12 lags temporales (0 a 10 y 20) y contexto de 192. La descomposición de parámetros es: embeddings 8.192, coeficientes 288, tablas S-box 24.576, wiring 576, read-out 8.388.608 y bias 256. Es importante el scoping honesto del autor: el tronco no tiene operaciones MAC en coma flotante, pero el read-out float32 concentra el 99,6 % de los parámetros, por lo que el modelo completo no es un programa "cero FLOPs".
+El tronco del modelo es un programa entero sobre GF(2⁸): el tablero se serializa en un transcript de bytes (formato v2, 10 bytes por jugada), que atraviesa tres capas de XOR, búsquedas en tablas S-box aprendidas y sumas enteras. La salida pasa por un read-out en float32 que produce logits para las 7 columnas. El desglose de parámetros es: embeddings 8.192, coeficientes 288, S-box 24.576, cableado 576, read-out 8.388.608 y sesgos 256. El autor aclara que el read-out concentra el 99,6 % de los parámetros, por lo que el modelo completo no es un programa de cero FLOPs, aunque el tronco no tenga multiplicaciones-acumulaciones en coma flotante.
 
-El entrenamiento es supervisado por imitación: cada jugada de cada partida se etiqueta con el movimiento elegido por un profesor de búsqueda negamax con poda alfa-beta (99,0 % de las etiquetas, one-hot) y, en el 1,0 % restante, por un solver exacto acotado (max_empty=7) que devuelve conjuntos de empate multietiqueta. El corpus consta de 320.000 partidas sintéticas generadas por el profesor jugando contra sí mismo, más un holdout de 4.000 partidas disjuntas por tablero. La configuración de entrenamiento incluye batch 16 y seed 32. Cabe destacar que el corpus publicado es una versión reparada: una versión anterior tenía un campo corrupto final en el 39,5 % de las filas.
+El entrenamiento es supervisado sobre 320.000 partidas sintéticas generadas por un profesor de búsqueda negamax alpha-beta que juega contra sí mismo. El 99,0 % de las etiquetas (4.516.452 posiciones) provienen de este profesor con objetivos one-hot; el 1,0 % restante (47.209 posiciones) provienen de un solver exacto acotado (max_empty=7) que devuelve el conjunto completo de jugadas empatadas, y el 65,6 % de esas etiquetas reparten masa entre varias jugadas igualmente óptimas. El corpus publicado es el reparado: una versión anterior tenía un campo final corrupto en 126.537 de 320.000 filas (39,5 %) y el entrenador ahora rechaza ese tipo de corpus. La validación es disjunta por tablero (4.000 partidas).
 
 ## Capacidades
 
-- Selección de columna en Conecta 4: produce logits sobre las 7 columnas y distribuye sus jugadas por todas ellas (recuerdo no nulo por columna en holdout: [39, 55, 94, 175, 78, 48, 23]).
-- Lectura real del tablero: no es una política degenerada constante; responde a la configuración del tablero.
-- Inferencia exclusivamente en CPU, sin necesidad de GPU.
-- Derrota a un jugador aleatorio (85,2 %) y a una política de columna central (90,5 %) en enfrentamientos directos.
-- No disponible: tool calling, agentes, capacidades multimodales o procesamiento de lenguaje natural.
+- Juego de cuatro en raya: selecciona una columna entre 7 posibles dado un tablero.
+- Lectura del tablero: sus elecciones se distribuyen por las siete columnas (recall no nulo en todas ellas en el holdout: [39, 55, 94, 175, 78, 48, 23]), sin colapsar en una política constante.
+- Imitación de un profesor de búsqueda: concuerda con el profesor en el 59,6 % de las posiciones de entrenamiento y el 41,0 % del holdout.
+- Inferencia en CPU sin GPU: todo el tronco es aritmética entera.
+- No soporta tool calling, function calling, agentes, multilingüismo, visión, audio ni modo de razonamiento; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Docencia de aprendizaje supervisado por imitación: el repositorio publica corpus, objetivos por jugada y holdout disjunto, ideal para ejercicios de entrenamiento y evaluación de políticas.
-- Investigación en aritmética entera sin coma flotante: sirve como base para experimentar con troncos GF(2⁸), tablas S-box aprendidas y su sustituibilidad por MACs float.
-- Estudio de la brecha imitación-rendimiento: el proyecto documenta explícitamente que un 59,6 % de acuerdo con el profesor no implica fuerza de juego, un material excelente para cursos de evaluación de modelos.
-- Benchmark educativo de IA para juegos: puede usarse como oponente de referencia débil (entre aleatorio y heurística 1-ply) en torneos de prácticas.
-- Demo interactiva desplegable en CPU: gracias a su tamaño (32,3 MB) y ejecución en CPU, puede servirse en servidores modestos con aislamiento por sesión, como hace la demo oficial en c4.tensorgarten.de.
-- Análisis de calidad de datos: el caso de la corpus corrupta (126.537 filas reparadas) es un ejemplo real de validación de integridad de datos con checksums SHA256.
+- Investigación sobre aritmética entera en redes neuronales: sirve como banco de pruebas reproducible para estudiar si un tronco GF(2⁸) puede sustituir a las multiplicaciones-acumulaciones en coma flotante en tareas de decisión, con código, corpus y métricas publicados.
+- Enseñanza de evaluación de modelos: el repositorio separa explícitamente concordancia con el profesor y fuerza de juego, lo que lo convierte en un caso de estudio para cursos de machine learning sobre por qué la precisión de imitación no equivale a rendimiento en la tarea.
+- Demostración web interactiva: el modelo se despliega en CPU en https://c4.tensorgarten.de con sesiones aisladas por visitante, útil para mostrar inferencia en producción sin GPU.
+- Referencia para el análisis de profesores de búsqueda: permite estudiar cómo un profesor alpha-beta acotado transfiere (o no) conocimiento a un alumno pequeño, comparando el 37,2 % frente a la heurística de 1 ply con el 59,6 % de concordancia en entrenamiento.
+- Reproducción de experimentos de destilación: el corpus de 320.000 partidas con objetivos por jugada (N, 19, 7) permite reentrenar variantes y comparar curvas de convergencia con las publicadas.
+- Pruebas de robustez de datos: el caso del corpus corrupto reparado (39,5 % de filas afectadas) sirve como ejemplo de validación de integridad de datasets con SHA256SUMS en pipelines de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor: 600 partidas por brazo (3 seeds) contra el checkpoint liberado.
+Resultados publicados por el autor con el checkpoint liberado, 600 partidas por brazo:
 
 | Oponente | Tasa de victoria del modelo | Veredicto |
 |---|---:|---|
-| Jugador aleatorio | 85,2 % | lo supera |
-| Política de columna central | 90,5 % | lo supera |
-| Heurística 1-ply | 37,2 % | pierde |
-| Lookahead 2-ply | 24,3 % | pierde |
+| Jugador aleatorio | 85,2 % | le gana |
+| Política de columna central | 90,5 % | le gana cara a cara |
+| Heurística de 1 ply | 37,2 % | pierde |
+| Lookahead de 2 ply | 24,3 % | pierde |
 | Minimax | 41,8 % | pierde |
 
-Curva de convergencia (acuerdo con el profesor y resultados de partida):
+Concordancia con el profesor: 59,6 % en entrenamiento y 41,0 % en holdout disjunto por tablero.
 
-| Step | Acuerdo (train) | Holdout disjunto | vs heurística 1-ply | vs aleatorio |
+Curva de convergencia seleccionada (paso, concordancia train, holdout, frente a heurística 1 ply, frente a aleatorio):
+
+| Paso | Concordancia train | Holdout | vs 1-ply | vs aleatorio |
 |---:|---:|---:|---:|---:|
 | 0 | 16,3 % | 11,9 % | 9-39 | 36-12 |
-| 2000 | 40,2 % | 27,9 % | 10-38 | 37-11 |
 | 6000 | 50,9 % | 36,7 % | 15-33 | 38-10 |
-| 10000 | 56,0 % | 40,8 % | 19-29 | 37-11 |
 | 14000 | 57,5 % | 38,1 % | 23-25 | 44-4 |
 | 18000 | 59,6 % | 41,0 % | 16-32 | 41-7 |
-| 26000 | 58,7 % | 39,1 % | 15-33 | 38-10 |
 | 30000 | 59,4 % | 42,0 % | 18-30 | 38-10 |
 | 34000 | 58,5 % | 41,8 % | 14-34 | 43-5 |
 
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K), lo cual es esperable dado que no es un modelo de lenguaje.
-
 ## Requisitos de hardware
 
-- Inferencia exclusivamente en CPU; no requiere GPU ni VRAM.
-- Tamaño del modelo: 32,3 MB, trivialmente ejecutable en cualquier máquina moderna, incluidos portátiles y contenedores ligeros.
-- Cabe con holgura en cualquier hardware; no hay requisitos de GPU dedicada (no aplicable a RTX 4090, A100, etc.).
-- Despliegue: la demo oficial se sirve en CPU con aislamiento por sesión; el modelo se integra en PyTorch y puede empaquetarse en un Space de Hugging Face (la demo oficial enmarca un servidor externo con verificación de origen).
-- Latencia y throughput: no disponible (aunque el tamaño reducido y la ejecución en CPU sugieren latencias bajas para inferencia por jugada).
+- VRAM estimada: 0 GB; inferencia exclusiva en CPU.
+- GPU recomendadas: ninguna necesaria; el modelo está pensado para CPU.
+- Cabe en cualquier equipo consumer: 32,3 MB de pesos y 8,4 millones de parámetros.
+- Opciones de despliegue: PyTorch en CPU; el autor mantiene un servidor desplegado en CPU en https://c4.tensorgarten.de con aislamiento de sesión verificado.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-Comparativa con otras aproximaciones de IA para Conecta 4 (según datos del propio repositorio):
+| Modelo | Parámetros | Contexto | Fuerza de juego | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| connect-four-gf256 | 8.422.496 | 192 | Pierde contra heurística 1-ply (37,2 %), 2-ply (24,3 %) y minimax (41,8 %); gana a aleatorio (85,2 %) | MIT | Pesos en Hugging Face, dataset separado, demo web |
+| Profesor negamax alpha-beta (referencia interna) | no disponible | no disponible | Etiqueta el 99,0 % del corpus; referencia de imitación | no disponible | Código en el repo del proyecto |
+| Solver exacto acotado (max_empty=7) | no disponible | no disponible | Etiqueta el 1,0 % del corpus con conjuntos de empates | no disponible | src/c4/exact_solver.py |
+| Heurística de 1 ply (referencia de evaluación) | 0 | no aplica | Gana al modelo (62,8 % de las partidas) | no disponible | Definida en la evaluación del repo |
 
-| Modelo / oponente | Enfoque | Fuerza frente al modelo | Notas |
-|---|---|---|---|
-| Chris4K/connect-four-gf256 | Red GF(256) entera, 8,4 M parámetros, imitación de búsqueda | — | 85,2 % vs aleatorio; pierde vs heurísticas |
-| Minimax clásico | Búsqueda alfa-beta determinista | 58,2 % de victorias sobre el modelo | No necesita entrenamiento; supera al modelo |
-| Lookahead 2-ply | Búsqueda superficial | 75,7 % de victorias sobre el modelo | Regla simple que supera al modelo |
-| Heurística 1-ply | Comprobación "ganar ahora / bloquear ahora" | 62,8 % de victorias sobre el modelo | Tres líneas de código; supera al modelo |
-
-No existen otros modelos neuronales comparables publicados en la información disponible; la comparación relevante es precisamente contra reglas de búsqueda clásicas, que superan al modelo pese a su simplicidad.
+No se dispone de otros modelos públicos de cuatro en raya con tronco GF(2⁸) para comparar directamente en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Fuerza de juego limitada: pierde contra una heurística de 1 nivel y contra minimax; no debe usarse como oponente competitivo serio.
-- Brecha imitación-rendimiento: el 59,6 % de acuerdo con el profesor en entrenamiento y el 41,0 % en holdout no se traducen en fuerza de juego, algo que el propio autor documenta como hallazgo central.
-- El profesor es una política de búsqueda acotada, no una prueba de optimalidad: ninguna etiqueta debe interpretarse como "conjunto de movimientos óptimos", pese a que Conecta 4 es un juego resuelto.
-- Dependencia del read-out float32: el 99,6 % de los parámetros está en el read-out, por lo que la narrativa "sin FLOPs" solo aplica al tronco.
-- Calidad de datos: el corpus anterior contenía un 39,5 % de filas corruptas; conviene verificar los SHA256SUMS si se usa el dataset.
-- Licencia MIT sin restricciones para uso comercial, aunque al ser un proyecto de investigación con 0 descargas, no hay comunidad ni soporte consolidados.
-- No disponible: evaluación de sesgos (no aplicable), soporte multilingüe (no aplicable) ni garantías de mantenimiento a largo plazo.
+- Fuerza de juego limitada: pierde contra heurísticas triviales de 1 y 2 ply y contra minimax; no debe presentarse como un jugador fuerte.
+- El profesor es una política de búsqueda acotada, no una prueba de optimalidad; ninguna etiqueta del dataset representa el conjunto de jugadas óptimas del juego resuelto.
+- La concordancia con el profesor (59,6 % train, 41,0 % holdout) no predice la fuerza de juego, como demuestra la comparación con la heurística de 1 ply.
+- Sesgos conocidos: no disponibles más allá de la distribución de elecciones por columna publicada.
+- Riesgo de alucinación: no aplica en el sentido de modelos de lenguaje, pero el modelo puede elegir jugadas perdedoras con alta confianza al imitar un profesor imperfecto.
+- Limitaciones de idioma y contexto: no es un modelo de lenguaje; el contexto de 192 se refiere a la ventana de transcript del tablero.
+- Licencia MIT: permite uso comercial, pero el modelo es una pieza de investigación sin garantías de rendimiento en producción.
+- El corpus original tenía un 39,5 % de filas corruptas; solo debe usarse el corpus reparado con SHA256SUMS verificados.
+- Inferencia solo en CPU: no hay soporte GPU ni formatos GGUF publicados.
 
 ## Enlaces
 
-- Modelo: https://huggingface.co/Chris4K/connect-four-gf256
+- Modelo en Hugging Face: https://huggingface.co/Chris4K/connect-four-gf256
 - Dataset: https://huggingface.co/datasets/Chris4K/connect-four-gf256
-- Demo jugable (servidor en vivo): https://c4.tensorgarten.de
-- Hugging Face Space (interfaz estática): https://huggingface.co/spaces/Chris4K/connect-four-gf256
-- Paper o repositorio de código fuente: no disponible (el código se menciona como `src/c4/exact_solver.py` dentro del repositorio, sin URL independiente publicada)
+- Demo interactiva: https://c4.tensorgarten.de
+- Space de Hugging Face: https://huggingface.co/spaces/Chris4K/connect-four-gf256

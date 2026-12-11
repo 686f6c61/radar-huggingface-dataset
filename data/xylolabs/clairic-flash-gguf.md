@@ -2,57 +2,56 @@
 
 ## Resumen
 
-Clairic Flash GGUF es la versión cuantizada en formato GGUF de Cloudflare/clairic-flash, un modelo multimodal de 9B parámetros desarrollado por Cloudflare como fine-tune de Qwen/Qwen3.5-9B para extracción estructurada de información. Xylolabs se encarga de la conversión a GGUF y de la cuantización, publicando nueve variantes de cuantización más un proyector multimodal en BF16 para su uso con llama.cpp.
+Clairic Flash GGUF es la distribucion cuantizada en formato GGUF de Cloudflare/clairic-flash, un modelo multimodal de 9B parametros afinado a partir de Qwen/Qwen3.5-9B especificamente para extraccion de informacion estructurada. Lo publica Xylolabs, que se ha encargado de la conversion a GGUF y de la generacion de las cuantizaciones, manteniendo el codificador de vision para entrada de imagen. El objetivo del modelo es convertir documentos e imagenes en salidas tipadas y conformes a un esquema JSON, un caso de uso donde los modelos generalistas suelen fallar por deriva de formato.
 
-El modelo resuelve el problema de la extracción de información tipada a partir de entradas de texto e imagen, con soporte para salida estructurada mediante esquemas JSON. Incluye el codificador visual para entrada de imágenes, aunque omite la cabeza de extracción tipada de Cloudflare y el bloque de predicción multi-token no utilizado del checkpoint original.
+La relevancia practica de esta publicacion esta en que permite ejecutar un modelo multimodal de 9B con ventana de contexto de hasta 256K en hardware de consumo, algo impensable con los pesos originales en BF16. La model card incluye una tabla de precision por cuantizacion (divergencia KL y acuerdo top-1 frente a inferencia f32), lo que facilita elegir el compromiso tamano/calidad con datos medidos en lugar de estimaciones.
 
-Es relevante ahora porque permite ejecutar un modelo multimodal de 9B con contexto declarado de hasta 256K tokens en hardware de consumo (RTX 4090, Mac Studio, DGX Spark), manteniendo una fidelidad de cuantización alta: Q8_0 alcanza un 97,95% de acuerdo top-1 frente a inferencia f32 en BF16, y Q4_K_M mantiene un 94,72%.
+Es importante senalar que esta version GGUF no incluye la cabeza de extraccion tipada de Cloudflare ni el bloque de prediccion multi-token del checkpoint original, por lo que el comportamiento puede diferir del modelo base en las tareas para las que fue disenado. La licencia es Apache 2.0 y el formato esta pensado para llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (fine-tune de Qwen/Qwen3.5-9B), con codificador visual |
-| Parametros totales | 8.953.803.264 (8,95B) |
+| Arquitectura | Transformer multimodal (image-text-to-text), fine-tune de Qwen3.5-9B; incluye codificador de vision |
+| Parametros totales | 8.953.803.264 (aproximadamente 9B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256K tokens (según tabla de hardware del autor) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, IQ3_M, Q2_K; mmproj en BF16 |
+| Longitud de contexto | hasta 256K segun la tabla de hardware de la model card; el ejemplo de ejecucion usa 32768 |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, IQ4_NL, Q3_K_M, IQ3_M, IQ3_S, IQ3_XXS, Q2_K, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors para el modelo base) |
+| Formato de pesos | GGUF (llama.cpp); incluye mmproj BF16 para vision e imatrix |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Cloudflare/clairic-flash es un fine-tune de Qwen/Qwen3.5-9B orientado a extracción estructurada de información, con pipeline image-text-to-text. La versión GGUF conserva el codificador visual (proyector multimodal mmproj en BF16, 0,92 GB) pero excluye la cabeza de extracción tipada de Cloudflare y el bloque de predicción multi-token no utilizado del checkpoint. La arquitectura subyacente es un transformer denso de 9B parámetros, sin mezcla de expertos.
+El modelo base es un fine-tune de Qwen/Qwen3.5-9B, un transformer denso de aproximadamente 9B parametros con capacidades multimodales (entrada de imagen y texto). Cloudflare lo ajusto para extraccion estructurada, anadiendo una cabeza de extraccion tipada y un bloque de prediccion multi-token en el checkpoint original. La version GGUF conserva el codificador de vision (empaquetado aparte en `mmproj-clairic-flash-BF16.gguf`, 0,92 GB) pero omite tanto la cabeza tipada como el bloque de prediccion multi-token, que no se usan en inferencia con llama.cpp.
 
-El proceso de cuantización emplea imatrix (se incluye clairic-flash.imatrix.gguf, 8,8 MB) y produce nueve variantes con fidelidad medida frente a inferencia f32 sobre pesos BF16 en texto mixto. La model card no detalla la composición del dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO; esos datos corresponden al modelo base de Cloudflare y no se reproducen aquí.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card tampoco detalla innovaciones de atencion o decodificacion mas alla de lo heredado de Qwen3.5. Si se documenta el uso de una imatrix (`clairic-flash.imatrix.gguf`, 8,8 MB) para guiar la cuantizacion, lo que mejora la fidelidad de los quants de baja precision.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno.
-- Entrada de imágenes (image-text-to-text) mediante el proyector multimodal incluido.
-- Salida estructurada: soporte de esquemas JSON vía response_format con json_schema en llama-server o --json-schema en llama-cli.
-- Extracción de información tipada, propósito principal del fine-tune.
-- Modo thinking configurable mediante chat-template-kwargs (enable_thinking), con etiquetas think.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Soporte de plantilla Jinja (--jinja) para formateo de chat.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento general, heredados de Qwen3.5-9B.
+- Extraccion de informacion estructurada: salida JSON conforme a un esquema proporcionado en la peticion (`response_format` con `json_schema` en llama-server, `--json-schema` en llama-cli).
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text) mediante el proyector mmproj.
+- Modo thinking configurable: la plantilla de chat acepta `enable_thinking` (el ejemplo de la model card lo desactiva).
+- Soporte de plantilla Jinja (`--jinja`) para formateo de conversaciones.
+- Capacidades multilingues: no disponible.
+- Tool calling y comportamiento agentico: no disponible de forma explicita en la informacion proporcionada.
 
 ## Casos de uso
 
-- Extracción estructurada de datos de facturas y documentos: el modelo recibe una imagen o texto y devuelve JSON validado contra un esquema, lo que permite integrarlo en pipelines de digitalización contable sin post-procesado manual.
-- Procesamiento de formularios escaneados: gracias al codificador visual y a la ventana de 256K tokens, puede procesar lotes de documentos en una sola sesión manteniendo el contexto.
-- Enriquecimiento de bases de datos: extracción de entidades y campos tipados desde correos, contratos o tickets para poblar tablas relacionales con salida JSON conforme a esquema.
-- Asistente de atención al cliente con contexto largo: gestión de conversaciones multi-turno con historial extenso gracias a los 256K tokens de contexto, ejecutable en una RTX 4090 con Q8_0.
-- Automatización de clasificación documental: uso del modo thinking desactivado para respuestas rápidas y deterministas en tareas de etiquetado estructurado.
-- Despliegue en estaciones de trabajo Apple Silicon: con Q4_K_M (5,69 GB) funciona en un Mac mini M4 de 32 GB a 17,8 tok/s de generación y 210 tok/s de prompt processing, adecuado para prototipado local.
-- Extracción multimodal en el borde: con IQ4_XS (5,27 GB) cabe en GPUs de 8-12 GB, permitiendo procesamiento de imágenes en entornos con recursos limitados.
+- Extraccion de datos de facturas y albaranes: se envia la imagen del documento junto con un esquema JSON de campos (importe, fecha, emisor, lineas) y el modelo devuelve la estructura rellenada, gracias al codificador de vision y a la salida guiada por esquema.
+- Digitalizacion de formularios escaneados: conversion de formularios en papel a registros JSON validables en un pipeline de ingestión, usando Q4_K_M para reducir requisitos de memoria en servidores modestos.
+- Procesamiento de tickets y justificantes en gestion de gastos: extraccion de importes, comercios y categorias con salida tipada que se inserta directamente en una base de datos sin postprocesado de cadenas.
+- Analisis de documentos legales o contractuales con contexto largo: la ventana de hasta 256K permite procesar contratos extensos o expedientes completos en una sola pasada para extraer clausulas y metadatos.
+- Enriquecimiento de catalogos de producto: a partir de fichas tecnicas o imagenes de producto, generar atributos estructurados (dimensiones, materiales, compatibilidades) para poblar un catalogo.
+- Extraccion de entidades en imagenes de pantalla o capturas: conversion de tablas o listados visibles en capturas a JSON estructurado para automatizacion de back office.
+- Despliegue en local para datos sensibles: al caber en una RTX 4090 en Q8_0 y en GPUs de 8-12 GB con cuantizaciones Q4/IQ4, permite procesar documentos confidenciales sin salir de la infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica métricas de fidelidad de cuantización (KL media y acuerdo top-1 frente a f32 sobre pesos BF16, en texto mixto):
+La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K), pero si una tabla de fidelidad de cuantizacion frente a inferencia f32 sobre pesos BF16, medida en texto mixto:
 
-| Cuantizacion | Tamano | KL media | Top-1 |
+| Cuantizacion | Tamano | KL media | Acuerdo top-1 |
 |---|---:|---:|---:|
 | Q8_0 | 9,53 GB | 0,0072 | 97,95% |
 | Q6_K | 7,37 GB | 0,0132 | 96,94% |
@@ -64,50 +63,41 @@ No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) 
 | IQ3_M | 4,48 GB | 0,1510 | 87,25% |
 | Q2_K | 3,93 GB | 0,1670 | 86,37% |
 
-Velocidad medida con llama-bench (batch 1):
-
-| Hardware | Runtime | Fichero | Prompt processing | Generación | Contexto |
-|---|---|---|---:|---:|---:|
-| Mac mini M4, 32 GB | llama-bench b12531, Metal | Q4_K_M | 210,42 tok/s (pp512) | 17,83 tok/s (tg128) | depth 0 |
-| Mac mini M4, 32 GB | llama-bench b12531, Metal | Q4_K_M | 200,62 tok/s (pp512) | 17,34 tok/s (tg128) | depth 4096 |
-| MacBook Pro M5 Max, 128 GB | llama-bench e4b620af1, Metal | Q4_K_M | 2473,02 tok/s (pp512) | 71,00 tok/s (tg128) | depth 0 |
-| MacBook Pro M5 Max, 128 GB | llama-bench e4b620af1, Metal | Q4_K_M | 2026,88 tok/s (pp512) | 71,02 tok/s (tg128) | depth 4096 |
+No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde ~4 GB (Q2_K, 3,93 GB) hasta ~9,5 GB (Q8_0, 9,53 GB), más ~0,92 GB del proyector multimodal BF16 si se usa entrada de imagen.
-- GPU recomendadas: RTX 4090 / RTX 3090 (24 GB) para Q8_0 con contexto 256K; RTX 5090 (32 GB); RTX 6000 Ada o 2 x 24 GB (48 GB); H100 (80 GB); H200 (141 GB); B200 (192 GB); B300 (288 GB); RTX PRO 6000 Blackwell (96 GB).
-- Cabe en GPU de consumo: sí; Q8_0 en RTX 4090/3090 y RTX 5090; Q4_K_M (5,69 GB) en GPUs de 8 GB o superiores.
-- Memoria unificada: DGX Spark (128 GB), Mac Studio M5 Max (128 GB), Mac Studio M5 Ultra (256/512 GB).
-- Despliegue: llama.cpp (llama-server, llama-cli, llama-bench), versión e4b620af1 o superior; compatible con endpoints.
-- Latencia y throughput: ver tabla de velocidad medida; en Mac mini M4 con Q4_K_M, ~17,8 tok/s de generación y ~210 tok/s de prompt processing; en MacBook Pro M5 Max, ~71 tok/s de generación y ~2473 tok/s de prompt processing.
+- VRAM estimada: desde unos 4 GB con Q2_K (3,93 GB) hasta unos 10,5 GB con Q8_0 (9,53 GB), sumando el proyector de vision (0,92 GB) y el margen para el contexto KV.
+- GPU recomendadas: RTX 4090 o RTX 3090 (24 GB) para Q8_0 con contexto de 256K; RTX 5090 (32 GB); RTX 6000 Ada o dos GPUs de 24 GB (48 GB); H100 (80 GB); B200 (192 GB); B300 (288 GB).
+- Cabe en GPU de consumo: si. En 24 GB se ejecuta Q8_0 con contexto completo; en GPUs de 8-12 GB son viables Q4_K_M (5,69 GB) o IQ4_XS (5,27 GB) con contexto reducido.
+- Opciones de despliegue: llama.cpp (llama-server, llama-cli), con soporte de `--jinja`, `-ngl` para offload y `--mmproj` para vision. Requiere llama.cpp e4b620af1 o posterior. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato GGUF |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
 |---|---|---|---|---|---|
-| Clairic Flash GGUF (Xylolabs) | 8,95B | 256K | Texto + imagen | Apache 2.0 | Sí (9 cuantizaciones) |
-| Cloudflare/clairic-flash (base) | 8,95B | no disponible | Texto + imagen | Apache 2.0 | No |
-| Qwen/Qwen3.5-9B (base del fine-tune) | ~9B | no disponible | Texto | no disponible | no disponible |
+| Clairic Flash GGUF (Xylolabs) | ~9B | hasta 256K | si | Apache 2.0 | GGUF |
+| Cloudflare/clairic-flash (base) | ~9B | no disponible | si | Apache 2.0 | safetensors |
+| Qwen/Qwen3.5-9B | ~9B | no disponible | no disponible | no disponible | safetensors |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La diferencia principal entre Clairic Flash GGUF y su modelo base es el formato (GGUF frente a safetensors) y la omision de la cabeza de extraccion tipada y del bloque de prediccion multi-token.
 
 ## Limitaciones y advertencias
 
-- La versión GGUF no incluye la cabeza de extracción tipada de Cloudflare ni el bloque de predicción multi-token del checkpoint; el comportamiento de extracción estructurada depende del esquema JSON pasado en la petición, no de la cabeza original.
-- Los idiomas soportados no están documentados en la información disponible; no se puede garantizar un rendimiento multilingüe.
-- Riesgo de alucinación inherente a modelos generativos; en extracción estructurada conviene validar la salida contra el esquema JSON.
-- Las cuantizaciones bajas (Q3_K_M, IQ3_M, Q2_K) degradan notablemente la fidelidad: acuerdo top-1 entre 86% y 88%, frente a más del 94% en Q4_K_M y superiores. No se recomiendan para producción.
-- Requiere llama.cpp e4b620af1 o superior; versiones anteriores pueden no cargar correctamente el modelo o el proyector multimodal.
-- El contexto de 256K se declara en la tabla de hardware, pero no se especifica si el modelo base fue entrenado con esa longitud; el rendimiento en contextos muy largos no está verificado con benchmarks.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar el fichero LICENSE incluido y las condiciones del modelo base de Cloudflare.
-- No hay datos publicados de sesgos conocidos en la información disponible.
+- La version GGUF no incluye la cabeza de extraccion tipada de Cloudflare ni el bloque de prediccion multi-token; el comportamiento en extraccion estructurada puede diferir del modelo base original.
+- Las cuantizaciones por debajo de 4,5 bits por peso (IQ3_S, IQ3_XXS, IQ2_*, IQ1_*) estan marcadas como pendientes y pensadas para entornos con memoria muy limitada; la perdida de fidelidad es notable (acuerdo top-1 por debajo del 88% en Q3 y Q2).
+- Riesgo de alucinacion inherente a los modelos de 9B, especialmente en extraccion de campos ausentes en el documento; conviene validar la salida contra el esquema y contra reglas de negocio.
+- No hay informacion sobre sesgos conocidos ni sobre el conjunto de idiomas soportados; el rendimiento fuera del ingles o del chino (idiomas habituales en la familia Qwen) no esta documentado.
+- El contexto maximo de 256K depende de la memoria disponible para la cache KV; en GPUs de 24 GB con Q8_0 el contexto completo es viable segun la model card, pero en cuantizaciones menores con GPUs mas pequenas habra que reducirlo.
+- El uso comercial esta permitido por la licencia Apache 2.0, pero se recomienda revisar el fichero LICENSE incluido y las condiciones del modelo base Cloudflare/clairic-flash.
+- Requiere una version concreta de llama.cpp (e4b620af1 o posterior); versiones anteriores pueden no cargar correctamente el modelo o el proyector de vision.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Xylolabs/clairic-flash-GGUF
 - Modelo base: https://huggingface.co/Cloudflare/clairic-flash
-- Modelo Qwen base del fine-tune: https://huggingface.co/Qwen/Qwen3.5-9B
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio de herramientas de cuantización Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Modelo Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
 - Licencia: https://huggingface.co/Xylolabs/clairic-flash-GGUF/blob/main/LICENSE
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq

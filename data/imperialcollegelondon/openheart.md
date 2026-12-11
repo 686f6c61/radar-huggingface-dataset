@@ -2,76 +2,87 @@
 
 ## Resumen
 
-OpenHeart es un modelo publicado en Hugging Face por ImperialCollegeLondon bajo licencia MIT. La model card asociada está prácticamente vacía: únicamente declara la licencia, sin descripción, sin arquitectura, sin datos de entrenamiento ni resultados de evaluación. No se dispone de información sobre el número de parámetros, la longitud de contexto, los idiomas soportados ni el pipeline de uso previsto.
+OpenHeart es un modelo de segmentación de imágenes médicas basado en nnU-Net v2, desarrollado por el Computational Cardiac Imaging Group del MRC Laboratory of Medical Sciences y el Imperial College London. Su función es segmentar resonancias magnéticas cardíacas de cine en eje corto (short-axis cine cardiac MRI) en tres estructuras: el pool sanguíneo del ventrículo izquierdo (LV), el miocardio del ventrículo izquierdo y el pool sanguíneo del ventrículo derecho (RV). El modelo está entrenado específicamente en cohortes de pacientes con miocardiopatía hipertrófica (HCM).
 
-El repositorio presenta cero descargas y cero likes en el momento de la consulta, y fue creado el 2 de noviembre de 2026 sin actualizaciones posteriores. Esto indica una publicación reciente y sin adopción pública documentada, por lo que no existe evidencia externa sobre su comportamiento, calidad o idoneidad para tareas concretas.
+A diferencia de los modelos generativos de lenguaje, OpenHeart es un modelo discriminativo de segmentación de imágenes, por lo que no genera texto ni admite instrucciones en lenguaje natural. Se distribuye como pesos de nnU-Net v2 con cinco folds de validación cruzada, cada uno entrenado sobre entre 1.039 y 1.040 volúmenes y validado sobre los 259-260 restantes, a partir de un total de 1.299 volúmenes etiquetados procedentes de cinco centros hospitalarios.
 
-Dada la ausencia total de especificaciones técnicas, esta ficha se limita a reflejar lo que el autor declara explícitamente (la licencia MIT y la institución responsable) y marca como "no disponible" cualquier dato que no pueda verificarse. Cualquier evaluación práctica del modelo requiere inspeccionar directamente los archivos del repositorio, que no se detallan en la información proporcionada.
+Su relevancia radica en que proporciona una segmentación cardíaca reproducible y de código abierto (licencia MIT) integrada en el ecosistema OpenHeart, lo que facilita la investigación en imagen cardíaca sin depender de herramientas propietarias. No obstante, el propio autor lo restringe a uso de investigación y advierte que no debe emplearse para decisiones clínicas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | nnU-Net v2, trainer `nnUNetTrainer`, configuración `2d` |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (no es modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | carpeta de resultados nnU-Net (checkpoints `.pth` + ficheros `.json` de configuración), no safetensors ni GGUF |
+| Entrada | un volumen de cine en eje corto (NIfTI), un canal |
+| Clases de salida | 1 = pool sanguíneo LV, 2 = miocardio LV, 3 = pool sanguíneo RV |
+| Folds | 5 folds de validación cruzada (`hcm/fold_0` … `hcm/fold_4`) |
+| Datos de entrenamiento | 1.299 volúmenes etiquetados (fin de diástole y fin de sístole) de 5 centros |
+| Tamano del repositorio | 1,1 GB |
+| Framework | nnU-Net v2 |
+| Pipeline | image-segmentation |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos disponibles. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida o cualquier otra variante, así como el número de capas, la dimensión de los embeddings o el mecanismo de atención empleado.
+OpenHeart emplea nnU-Net v2 en su configuración `2d` con el trainer estándar `nnUNetTrainer`. nnU-Net es un método auto-configurable de segmentación biomédica que determina automáticamente el preprocesado, la arquitectura de red y el esquema de entrenamiento a partir de las propiedades del dataset; en este caso se ha fijado la configuración 2D, lo que implica que el modelo procesa cortes individuales del volumen en lugar de la volumetría completa. La red produce una segmentación multiclase con tres etiquetas (LV blood pool, LV myocardium y RV blood pool).
 
-Tampoco hay datos sobre el corpus de entrenamiento: número de tokens, composición del dataset, idiomas incluidos, uso de RLHF, DPO u otras técnicas de alineación, ni innovaciones técnicas destacables. La única información verificable es la licencia MIT declarada en el frontmatter de la model card.
+El entrenamiento se realizó mediante validación cruzada de cinco folds sobre 1.299 volúmenes de cine en eje corto en fin de diástole y fin de sístole, procedentes de pacientes con miocardiopatía hipertrófica de cinco centros distintos. Cada fold se entrenó sobre 1.039-1.040 volúmenes y se validó sobre los 259-260 restantes. La model card no especifica el número de épocas, la función de pérdida concreta ni si se aplicaron técnicas de aumento de datos más allá de las que nnU-Net incorpora por defecto. En inferencia, si no se especifica `folds`, se ejecutan los cinco folds y se promedian sus predicciones; ejecutar un único fold (`folds=[1]` o `--folds 1`) es aproximadamente cinco veces más rápido.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para flujos agénticos o razonamiento multi-paso.
-- No se especifican capacidades multilingües.
-- No se indica la existencia de modo de razonamiento (thinking mode), visión, audio ni otras modalidades.
-- No se dispone de información sobre generación de código, matemáticas o razonamiento estructurado.
+- Segmentación de resonancia magnética cardíaca de cine en eje corto en tres estructuras: pool sanguíneo del ventrículo izquierdo, miocardio del ventrículo izquierdo y pool sanguíneo del ventrículo derecho.
+- Procesamiento de volúmenes en formato NIfTI con un único canal de entrada.
+- Inferencia con ensemble de cinco folds mediante promedio de predicciones, o con un solo fold para mayor velocidad.
+- Integración directa con el pipeline OpenHeart a través del paso `Segment`.
+- Carga estándar en nnU-Net mediante `nnUNetPredictor.initialize_from_trained_model_folder`.
+- Descarga selectiva de folds individuales mediante `allow_patterns` en `snapshot_download`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
+- No dispone de modo de razonamiento (thinking mode), visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- Evaluación exploratoria en investigación: dado que el repositorio pertenece a una institución académica y no declara uso previsto, el único caso razonable es la inspección directa de los pesos y la configuración para determinar qué tarea puede abordar el modelo.
-- Reproducción de experimentos académicos: si el modelo acompaña a una publicación de Imperial College London, podría emplearse para replicar resultados, aunque no se referencia ningún paper en la información disponible.
-- Fine-tuning experimental: la licencia MIT permite adaptar los pesos sin restricciones de uso comercial, siempre que se conozca previamente la arquitectura y el tokenizador, datos que habría que extraer de los archivos del repositorio.
-- Integración en pipelines de investigación: únicamente tras validar manualmente el formato de pesos y los requisitos de inferencia, ya que no se documenta ninguno de los dos.
-- Benchmarking comparativo interno: puede incluirse en evaluaciones propias frente a modelos conocidos, pero sin expectativas de rendimiento documentadas.
-- Docencia y formación: el repositorio puede servir como ejemplo de publicación de modelos en Hugging Face, aunque su model card incompleta no constituye una buena práctica a imitar.
+- Investigación en miocardiopatía hipertrófica: cuantificación automática de volúmenes y masa miocárdica del ventrículo izquierdo y derecho a partir de estudios de cine en eje corto, usando el ensemble de cinco folds para reducir la varianza de la segmentación.
+- Análisis de cohortes retrospectivas: procesamiento por lotes de conjuntos de NIfTI con `openheart run cases/ -o out/ --model "$MODEL"`, lo que permite segmentar cientos de estudios de forma reproducible y con licencia MIT.
+- Extracción de biomarcadores de imagen: obtención de las máscaras de LV, miocardio y RV que alimentan cálculos posteriores de fracción de eyección, volúmenes telediastólicos y telestólicos o grosor miocárdico en estudios de investigación.
+- Comparación de métodos de segmentación: al ser un modelo nnU-Net estándar, sirve como línea base reproducible frente a otros segmentadores cardíacos en publicaciones y evaluaciones.
+- Prototipado rápido en pipelines de investigación: integración del paso `Segment` dentro de OpenHeart para encadenar segmentación y análisis en un flujo de trabajo único, con la opción de un solo fold cuando se prioriza la velocidad.
+- Docencia y formación en imagen cardíaca: uso de las máscaras generadas como material de apoyo para revisar la anatomía de las cámaras y del miocardio en casos de HCM, siempre en contexto de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card. Al tratarse de una configuración 2D de nnU-Net, la huella de memoria por corte es moderada, pero no se especifica una cifra concreta.
+- GPU recomendadas: no disponible. La model card no indica GPU objetivo ni requisitos mínimos.
+- Compatibilidad con GPU de consumo: no confirmada; al ser una red 2D de nnU-Net, es plausible que quepa en GPU de consumo, pero este dato no está documentado y no debe asumirse.
+- Opciones de despliegue: nnU-Net v2 (`nnUNetPredictor`) y el pipeline OpenHeart (`openheart run`), ambos documentados en la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible. La model card solo indica que ejecutar un único fold es aproximadamente cinco veces más rápido que el ensemble de cinco folds, sin cifras absolutas.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamaño ni la tarea prevista del modelo, no es posible identificar alternativas comparables de forma rigurosa.
+No disponible. La información proporcionada no incluye resultados de benchmarks ni comparaciones con otros segmentadores cardíacos, por lo que no es posible establecer una comparativa rigurosa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe el modelo, su entrenamiento ni su uso previsto, lo que impide evaluar riesgos de sesgo, alucinación o toxicidad.
-- Sin evidencia de adopción: cero descargas y cero likes en el momento de la consulta, sin señales externas de validación por parte de la comunidad.
-- Idiomas y cobertura desconocidos: no se puede garantizar un comportamiento adecuado en castellano ni en ningún otro idioma.
-- Riesgo de alucinación: no evaluable sin datos de entrenamiento ni pruebas publicadas.
-- Licencia MIT: permite uso comercial y modificación, pero no exime al usuario de verificar el origen de los datos de entrenamiento y posibles obligaciones adicionales de terceros.
-- Fecha de creación futura en los metadatos (2026-11-02): conviene verificar la integridad del repositorio antes de descargar los pesos.
-- Para producción: no recomendable sin una evaluación previa exhaustiva por parte del equipo que lo adopte.
+- El modelo está entrenado exclusivamente en cohortes de miocardiopatía hipertrófica; su precisión en otras poblaciones (por ejemplo, sujetos sanos o pacientes con otras cardiopatías) no se ha evaluado según la model card.
+- Uso exclusivo en investigación: el autor indica explícitamente que no debe emplearse para decisiones clínicas.
+- No se documentan sesgos demográficos ni la composición detallada de los cinco centros, por lo que se desconoce su comportamiento en subpoblaciones no representadas en el entrenamiento.
+- Al ser un modelo de segmentación, no genera texto, por lo que el riesgo de alucinación en el sentido de los modelos de lenguaje no aplica; sin embargo, puede producir segmentaciones erróneas en casos atípicos o de baja calidad de imagen.
+- La licencia MIT permite uso comercial, pero la restricción de uso de investigación y la ausencia de validación clínica desaconsejan cualquier aplicación en producción sanitaria sin una validación externa adicional.
+- No se especifican requisitos de preprocesado más allá del formato NIfTI de entrada ni la resolución o espaciado esperados; se asume que el pipeline OpenHeart o nnU-Net aplican el preprocesado estándar.
+- El repositorio tiene 1,1 GB y cero descargas registradas en el momento de la consulta, lo que sugiere una adopción todavía muy limitada y escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ImperialCollegeLondon/OpenHeart
-- No se han encontrado papers, blogs, repositorios auxiliares ni demos en la información disponible.
+- Repositorio OpenHeart: https://github.com/ImperialCollegeLondon/OpenHeart
+- nnU-Net: https://github.com/MIC-DKFZ/nnUNet
+- Artículo de nnU-Net (Isensee et al., Nature Methods 18, 203-211, 2021): no se proporciona enlace directo en la información disponible.

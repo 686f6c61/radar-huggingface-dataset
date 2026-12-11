@@ -50,29 +50,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run2-gen2 · Hugging Face",
-      "url": "https://huggingface.co/HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run2-gen2",
-      "snippet": "Instructions to use HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run2-gen2 with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Transformers How to use HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run2-gen2 with Transformers:"
-    },
-    {
-      "title": "qwen_2.5_7b-cat_numbers-collapse_p10-run2-gen7 - Hugging Face",
-      "url": "https://huggingface.co/HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run2-gen7",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Qwen2.5-Coder Technical Report - arXiv.org",
-      "url": "https://arxiv.org/html/2409.12186v3",
-      "snippet": "2 Model Architecture Architecture The architecture of Qwen2.5-Coder is derived directly from Qwen2.5. Table 1 outlines the architecture of Qwen2.5-Coder across six different model sizes: 0.5B, 1.5B, 3B, 7B, 14B, and 32B parameters. While all sizes share the same architecture in terms of head size, they differ in several other key aspects."
-    },
-    {
-      "title": "LLM Leaderboard 2026: Compare 300+ Top AI Models by Intelligence, Speed ...",
-      "url": "https://llm-stats.com/leaderboards/llm-leaderboard",
-      "snippet": "The LLM Leaderboard — independent ranking of GPT, Claude, Gemini, Llama, DeepSeek and 300+ AI models by intelligence, speed and price. Filter by provider, license, modality and context window; sort by every benchmark. Composite LLM Stats Score updated continuously from public benchmarks and live API metrics."
-    },
-    {
-      "title": "GitHub - mx4ai/qwen2.5: Qwen2.5 is the large language model series ...",
-      "url": "https://github.com/mx4ai/qwen2.5",
-      "snippet": "Visit our Hugging Face or ModelScope organization (click links above), search checkpoints with names starting with Qwen2.5-or visit the Qwen2.5 collection, and you will find all you need! Enjoy! In the past three months since Qwen2&#x27;s release, numerous developers have built new models on the Qwen2 ..."
+      "title": "3 numbers explain why Nvidia stock is rising despite no Jensen …",
+      "url": "https://finance.yahoo.com/markets/stocks/article/3-numbers-explain-why-nvidia-stock-is-rising-despite-no-jensen-huang-on-the-earnings-call-115224556.html",
+      "snippet": "Nov 18, 2026 · Nvidia (NVDA) did its best late Tuesday on its earnings call to remind Wall Street that, for now, it's still the money …"
     }
   ]
 }

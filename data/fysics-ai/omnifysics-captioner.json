@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YouTube",
-      "url": "https://www.youtube.com/?gl=GB&hl=en-GB",
-      "snippet": "Enjoy the videos and music you love, upload original content and share it all with friends, family and the world on YouTube."
-    },
-    {
-      "title": "YouTube",
-      "url": "https://www.youtube.com/",
-      "snippet": "Enjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on YouTube."
-    },
-    {
-      "title": "YouTube - Google Accounts",
-      "url": "https://accounts.google.com/InteractiveLogin?service=youtube",
-      "snippet": "Share your videos with friends, family, and the world."
-    },
-    {
-      "title": "YouTube - Apps on Google Play",
-      "url": "https://play.google.com/store/apps/details?id=com.google.android.youtube&hl=en-GB",
-      "snippet": "Get the official YouTube app on Android phones and tablets. See what the world is watching -- from the hottest music videos to …"
-    },
-    {
-      "title": "PhysOmni: Physics-Grounded Multi-Object Scene Generation from a ...",
-      "url": "https://arxiv.org/html/2605.20290v2",
-      "snippet": "30.07.2026 ... Zhang, K. Zheng, A. Zhu, and Y. Zhu World simulation with video foundation models for physical ai. External Links: ..."
-    }
-  ]
+  "sources": []
 }

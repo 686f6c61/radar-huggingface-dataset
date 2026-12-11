@@ -2,48 +2,48 @@
 
 ## Resumen
 
-LatentMesh Blitz 2B v1 Vision es un modelo derivado por fine-tuning del modelo base Qwen/Qwen3.5-2B, publicado por el laboratorio LatentMesh-Labs en Hugging Face. Se distribuye con pesos en formato safetensors y un tamano de repositorio de 0,2 GB, lo que resulta coherente con un modelo de aproximadamente 2 mil millones de parametros en precision reducida. La ficha de Hugging Face no declara pipeline ni idiomas soportados, y el acceso esta restringido: es necesario aceptar las condiciones en la plataforma para descargar los pesos.
+LatentMesh Blitz 2B v1 Vision es un modelo de lenguaje multimodal desarrollado por LatentMesh-Labs, un laboratorio del que no se dispone de informacion publica adicional en la informacion proporcionada. Se trata de un ajuste fino (finetune) del modelo base Qwen/Qwen3.5-2B, lo que situa su arquitectura en la familia Qwen3.5 con aproximadamente 2.000 millones de parametros y capacidades de vision, segun indica el sufijo "vision" del identificador. El modelo resuelve tareas de comprension y generacion de texto combinadas con procesamiento de imagenes, si bien la model card publica no detalla el alcance exacto de las capacidades multimodales.
 
-El modelo se presenta como una variante orientada a vision (el sufijo "vision" en el identificador), aunque la informacion publica disponible no detalla la naturaleza exacta de esa adaptacion multimodal ni si incorpora un codificador visual adicional o un proyector. El tag `decision-index` y la licencia propietaria `latentmesh-blitz-evaluation` sugieren un uso acotado a evaluacion, no a produccion abierta.
+El modelo se distribuye bajo una licencia propia denominada "latentmesh-blitz-evaluation", con acceso restringido (gated) que exige aceptar condiciones en Hugging Face antes de la descarga. Esta licencia, por su nombre, parece orientada a evaluacion mas que a uso comercial en produccion, aunque los terminos exactos no estan disponibles en la informacion proporcionada. El repositorio ocupa 0,4 GB, un tamano coherente con pesos en precision reducida (probablemente bf16 o cuantizacion) para un modelo de 2B parametros.
 
-Por su tamano y su base Qwen3.5-2B, el interes principal esta en escenarios de prototipado y evaluacion de capacidades multimodales o de razonamiento en entornos con recursos limitados. No obstante, la ausencia de benchmarks, de documentacion tecnica y de idiomas declarados limita seriamente cualquier evaluacion rigurosa a partir de la informacion publicada.
+La relevancia de este modelo radica en su caracter de ajuste fino especializado sobre una base reciente (Qwen3.5-2B) con anadido de vision, lo que lo hace candidato para despliegues en hardware de consumo. No obstante, la ausencia de descargas, likes y documentacion tecnica publica limita seriamente cualquier evaluacion objetiva de su calidad en este momento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de Qwen/Qwen3.5-2B) |
-| Parametros totales | no disponible (aproximadamente 2B por el nombre y el modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se listan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | latentmesh-blitz-evaluation (licencia propietaria, acceso restringido) |
+| Arquitectura | Transformer (derivada de Qwen3.5-2B); detalles no disponibles |
+| Parametros totales | Aproximadamente 2.000 millones (inferido del nombre y del modelo base) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | latentmesh-blitz-evaluation (acceso restringido, requiere aceptacion) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publica sobre la arquitectura interna del modelo mas alla de su derivacion por fine-tuning del modelo base Qwen/Qwen3.5-2B, segun los tags de Hugging Face (`base_model:Qwen/Qwen3.5-2B`, `base_model:finetune:Qwen/Qwen3.5-2B`). No se especifica si se trata de un transformer denso, de una arquitectura hibrida ni de un modelo multimodal con codificador visual acoplado, pese al sufijo "vision" del identificador.
+La arquitectura exacta no esta documentada en la informacion disponible. Por el identificador y la etiqueta `base_model:Qwen/Qwen3.5-2B`, se trata de un finetune sobre la arquitectura de Qwen3.5 en su variante de 2B parametros, presumiblemente un transformer decoder-only con modulos de proyeccion visual para el procesamiento de imagenes. El sufijo "vision" sugiere la incorporacion de un encoder o adaptador visual, pero no se especifica si el ajuste anadio esta capacidad o si ya venia integrada en el modelo base.
 
-Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset, la posible aplicacion de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El tag `decision-index` no viene acompanado de explicacion en la informacion disponible.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La fecha de creacion (1 de noviembre de 2026) y de actualizacion (5 de noviembre de 2026) indican un lanzamiento muy reciente, lo que explica la ausencia de documentacion detallada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: heredadas presumiblemente del modelo base Qwen3.5-2B, aunque no se documentan explicitamente.
-- Capacidades de vision: el identificador del modelo incluye "vision", pero no se detalla si soporta entrada de imagenes, que tipo de tareas visuales cubre ni con que resolucion.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generacion de texto y razonamiento general, heredadas del modelo base Qwen3.5-2B.
+- Procesamiento de vision: el identificador "vision" sugiere capacidad de comprension de imagenes, aunque el alcance concreto (VQA, OCR, captioning, grounding) no esta documentado.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingues: no disponibles; el modelo base Qwen3.5 suele tener cobertura multilingue amplia, pero no se puede afirmar para este finetune.
+- Modo de razonamiento explicito (thinking mode): no confirmado; si el modelo base lo incorpora, podria conservarlo, pero no hay evidencia en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion comparativa de variantes fine-tuned de Qwen3.5-2B: el modelo puede emplearse en entornos de investigacion para medir el efecto del fine-tuning de LatentMesh-Labs frente al modelo base, siempre que se acepten las condiciones de acceso.
-- Prototipado de pipelines multimodales en recursos limitados: con aproximadamente 2B de parametros, cabe en GPUs de consumo y permite experimentar con tareas de vision-lenguaje sin infraestructura dedicada, aunque la falta de documentacion obliga a validar el comportamiento empiricamente.
-- Pruebas de integracion en frameworks de inferencia: al distribuirse en safetensors, puede cargarse con librerias como Transformers o vLLM para verificar compatibilidad y rendimiento antes de comprometerse con un modelo mayor.
-- Investigacion sobre licencias restrictivas: sirve como caso de estudio de modelos gated con licencia de evaluacion, util para equipos que disenan flujos de cumplimiento y aprovisionamiento de modelos.
-- Generacion de texto asistida en entornos de baja latencia: si el modelo conserva las capacidades del base, podria usarse para tareas de resumen o clasificacion en local, previa validacion de calidad.
-- Base para experimentos de destilacion o adaptadores: su tamano reducido lo hace manejable como punto de partida para LoRA u otras tecnicas de adaptacion en laboratorio.
+- Asistente multimodal en local para analisis de imagenes: gracias a sus aproximadamente 2B parametros, el modelo puede desplegarse en GPUs de consumo para tareas de descripcion de imagenes, respuesta a preguntas visuales o extraccion de informacion de capturas y documentos, siempre que se verifique primero su calidad real mediante evaluacion.
+- Prototipado rapido de aplicaciones vision-lenguaje: su tamano reducido permite iterar en entornos de desarrollo con recursos limitados antes de escalar a modelos mayores.
+- Clasificacion y etiquetado asistido de contenido visual: util para preprocesar grandes volumenes de imagenes en pipelines internos, generando descripciones o etiquetas que luego se revisan manualmente.
+- Educacion e investigacion: adecuado como modelo de referencia para experimentos de ajuste fino o comparativas academicas en entornos con restricciones de VRAM.
+- Procesamiento de documentos escaneados en el borde (edge): si su capacidad OCR es suficiente, podria integrarse en aplicaciones de digitalizacion de recibos o formularios, aunque esto requiere validacion previa.
+- Evaluacion comparativa de finetunes: util para investigadores que estudian el efecto de ajustes especializados sobre bases Qwen3.5 pequenas.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de aproximadamente 2B de parametros, una estimacion orientativa seria de unos 4-5 GB en FP16 y de 1,5-2,5 GB en cuantizaciones de 4 bits, aunque no se confirma que existan pesos cuantizados.
-- GPU recomendadas: no disponible. Por tamano, cabria en GPUs de consumo como RTX 3060 12 GB, RTX 4070 o RTX 4090, y en GPUs de datacenter como A100 o H100, pero no hay validacion publicada.
-- Cabe en GPU de consumo: probablemente si, en funcion de la cuantizacion, aunque no se documenta.
-- Opciones de despliegue: no disponible; al ser safetensors, seria compatible en principio con Transformers, vLLM o TGI, y con llama.cpp u Ollama solo si se generan conversiones GGUF, que no se ofrecen.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 4-5 GB en bf16/fp16 para los pesos de 2B parametros, mas overhead de KV cache y del modulo visual; en cuantizacion de 8 bits rondaria 2,5-3,5 GB, y en 4 bits aproximadamente 1,5-2,5 GB (estimaciones teoricas, no confirmadas por el autor).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues de mayor throughput.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas de VRAM, sujeto a verificacion empirica.
+- Opciones de despliegue: vLLM, llama.cpp, Ollama o TGI, siempre que existan conversiones compatibles; no se confirma que haya GGUF publicado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LatentMesh Blitz 2B v1 Vision | aprox. 2B (no confirmado) | no disponible | latentmesh-blitz-evaluation | Restringido (gated) | Fine-tune de Qwen3.5-2B, sin benchmarks publicos |
-| Qwen/Qwen3.5-2B (modelo base) | aprox. 2B | no disponible en esta ficha | segun Qwen (no verificada aqui) | Abierto en Hugging Face | Referencia directa del fine-tune |
-| Alternativas de 2B comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados para comparar |
+| LatentMesh Blitz 2B v1 Vision | ~2B | No disponible | Si (segun identificador) | latentmesh-blitz-evaluation (gated) | Restringida |
+| Qwen/Qwen3.5-2B (base) | ~2B | No disponible | No confirmado | Segun Qwen (no disponible aqui) | Publica |
+| Modelos VLM de ~2B (p. ej. familia Qwen2-VL-2B o similar) | ~2B | Variable | Si | Variable (a menudo Apache 2.0) | Publica |
+
+La comparativa detallada no es posible por falta de datos de rendimiento del modelo evaluado. Frente a alternativas publicas de tamano similar, la principal desventaja de LatentMesh Blitz es su acceso restringido y la ausencia de documentacion y benchmarks, lo que dificulta su adopcion frente a opciones abiertas y verificables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card con detalles de entrenamiento, datos, evaluacion ni limitaciones declaradas por el autor.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano; sin benchmarks no puede acotarse.
-- Capacidades de vision no verificadas: el sufijo "vision" no viene acompanado de especificacion de entradas, resoluciones ni tareas soportadas.
-- Idiomas no declarados: no puede garantizarse un rendimiento adecuado en castellano ni en otros idiomas.
-- Licencia restrictiva: `latentmesh-blitz-evaluation` sugiere uso limitado a evaluacion; debe revisarse el texto completo antes de cualquier uso comercial.
-- Acceso gated: requiere aceptar condiciones en Hugging Face, lo que anade friccion a la reproducibilidad y a la integracion en pipelines automatizados.
-- Sin datos de cuantizacion: no se ofrecen variantes GGUF, AWQ ni GPTQ, lo que limita el despliegue en hardware de consumo sin trabajo adicional de conversion.
-- Sesgos conocidos: no documentados por el autor; se heredarian en parte los del modelo base Qwen3.5-2B.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion y puede limitar su uso en entornos automatizados.
+- Licencia "latentmesh-blitz-evaluation": el nombre sugiere uso limitado a evaluacion; es imprescindible revisar los terminos exactos antes de cualquier uso comercial.
+- Ausencia total de benchmarks y documentacion tecnica: no es posible validar su calidad, capacidades reales de vision ni su comportamiento multilingue.
+- Riesgo de alucinacion: inherente a los modelos de ~2B parametros, especialmente en tareas de razonamiento complejo o lectura de imagenes con texto denso.
+- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no se pueden evaluar sesgos de genero, raza, idioma o dominio.
+- Idiomas no declarados: no se garantiza soporte de castellano ni de otros idiomas distintos del que se uso en el ajuste fino.
+- Modelo muy reciente y sin traccion (0 descargas, 0 likes): sin comunidad ni soporte, lo que aumenta el riesgo en produccion.
+- Posible dependencia de la licencia del modelo base Qwen3.5-2B: conviene verificar la compatibilidad de licencias entre el finetune y la base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LatentMesh-Labs/latentmesh-blitz-2b-v1-vision
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

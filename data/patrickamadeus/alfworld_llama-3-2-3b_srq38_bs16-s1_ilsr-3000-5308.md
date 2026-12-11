@@ -2,88 +2,95 @@
 
 ## Resumen
 
-El modelo `alfworld_Llama-3.2-3B_SRq38_bs16-s1_ILSR.3000.5308` es un ajuste fino (fine-tune) del modelo instructivo de Meta `meta-llama/Llama-3.2-3B-Instruct`, publicado por el usuario de Hugging Face `patrickamadeus`. El nombre del repositorio indica que se trata de un checkpoint intermedio de un proceso de entrenamiento orientado a ALFWorld, un entorno de referencia (benchmark) para agentes que ejecutan tareas de manipulación de objetos y navegación en mundos textuales simulados mediante instrucciones en lenguaje natural. El modelo se distribuye como pesos "solo inferencia": únicamente los pesos del paso 3.000 de un programa de 5.308 pasos, sin estado del optimizador.
+`alfworld_Llama-3.2-3B_SRq38_bs16-s1_ILSR.3000.5308` es un ajuste fino completo (full fine-tune) de `meta-llama/Llama-3.2-3B-Instruct` orientado a la resolucion de tareas de agente en el entorno ALFWorld (TextWorld, tareas domesticas). Lo publica el usuario `patrickamadeus` como parte del repositorio `imagined-experience`, cuyo objetivo es estudiar el entrenamiento de agentes con datos de experiencia imaginada (reflexiones generadas por un modelo mayor) combinados con trayectorias expertas reales.
 
-Se trata, por tanto, de un artefacto de investigación más que de un modelo listo para producción. No hay model card descriptiva, ni datos de evaluación, ni documentación de la composición del dataset de ajuste; el README se limita a indicar la procedencia del checkpoint (run `srralfq38_s1`, rama `repro/srreal` del repositorio `imagined-experience`) y que la configuración exacta de entrenamiento, los hashes del dataset y el commit de git están en el directorio `resume/`. La relevancia es acotada: sirve como referencia reproducible para quien investigue el ajuste de Llama 3.2 3B en tareas de agentes con ALFWorld, no como un modelo generalista.
+El checkpoint publicado corresponde al paso 3.000 de un calendario de 5.308 pasos (aproximadamente 1,13 epocas sobre 42.457 filas), por lo que es una instantanea intermedia y no el modelo final del run. El modelo base es un transformer denso de 3.606.752.256 parametros con ventana de contexto de 128.000 tokens (heredada de Llama 3.2), pero el entrenamiento se realizo con longitud maxima de 4.096 tokens.
 
-El tamaño real de parámetros declarado en los safetensors es de 3.606.752.256, coherente con la familia Llama 3.2 3B. El repositorio ocupa 7,2 GB, lo que sugiere pesos en precisión bf16/fp16 sin cuantizar. La licencia heredada es la Llama 3.2 Community License, con las restricciones habituales de Meta.
+Su relevancia es acotada pero concreta: es un artefacto de investigacion reproducible que documenta una receta de SFT para agentes (expertos + reflexiones filtradas) y reporta una tasa de exito del 77,3 % en 128 episodios del split *seen* de ALFWorld. No es un modelo de proposito general ni un lanzamiento de producto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.2; detalles de capas y cabezas no disponibles) |
+| Arquitectura | Transformer decoder-only denso (Llama 3.2) |
 | Parametros totales | 3.606.752.256 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Llama 3.2 3B Instruct soporta 128k tokens, pero no se confirma para este fine-tune) |
-| Tipos de cuantizacion | No disponible; el repo contiene safetensors en precision completa (7,2 GB) |
-| Idiomas soportados | No disponible (heredados del modelo base, sin confirmar) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 128.000 tokens en el modelo base; entrenado con max length 4.096 |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | no disponible (heredados del modelo base, sin evaluacion reportada) |
 | Licencia | llama3.2 (Llama 3.2 Community License) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `meta-llama/Llama-3.2-3B-Instruct`, un transformer decoder-only denso con normalización RMSNorm, activación SwiGLU, RoPE para codificación posicional y atención con GQA (grouped-query attention). El fine-tune se ha realizado sobre el checkpoint instructivo, no sobre el base, lo que implica que conserva las capacidades de instrucción y diálogo del original.
+Arquitectura transformer decoder-only densa, identica a Llama 3.2-3B-Instruct (atencion con RoPE, GQA, SwiGLU, RMSNorm). No hay modificaciones estructurales: el autor solo aplica SFT sobre los pesos completos.
 
-El entrenamiento corresponde al paso 3.000 de un schedule de 5.308 pasos, con nombre de run `srralfq38_s1`, brazo `SRreal` y rama `repro/srreal` del repositorio `imagined-experience` del autor. El prefijo `alfworld` y la nomenclatura `ILSR` (posiblemente *imitation learning* con *self-reward* o similar, no confirmado) apuntan a un ajuste orientado a tareas de agente en el entorno ALFWorld. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO, la tasa de aprendizaje ni el tamaño de batch efectivo (el sufijo `bs16` sugiere batch de 16). El repositorio incluye un directorio `resume/` con la configuración exacta, hashes del dataset y commit de git, lo que permite reproducir el entrenamiento, pero esos datos no están publicados en la model card.
+El entrenamiento usa LlamaFactory en modo full fine-tune, learning rate 1e-5, scheduler coseno con 3 % de warmup, precision bf16, AdamW 8-bit paginado, longitud maxima de 4.096 tokens y semilla 1, con 16 filas por paso (batch efectivo). El dataset de la etapa 1 (`ILSR`) mezcla y baraja 21.335 filas expertas liberadas de `osunlp/early-experience` (`alfworld/expert_sft.jsonl`) con 21.122 filas de reflexion generadas por Qwen3.8-27B-FP8 a partir de las alternativas propuestas por el propio modelo base y sus resultados reales, filtradas posteriormente con el modelo base (decisiones D-108 y D-122 del repositorio). El checkpoint publicado es una instantanea en el paso 3.000 de 5.308; el estado del optimizador no se publica, solo los pesos y la configuracion en `resume/`. No se reporta RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en lenguaje natural, heredados del modelo base instructivo.
-- Seguimiento de instrucciones multi-turno (capacidad del checkpoint instructivo original, presumiblemente preservada).
-- Ejecución de tareas de agente en entornos textuales tipo ALFWorld: el ajuste está orientado a este dominio, aunque no hay evaluación publicada que lo confirme.
-- Soporte de tool calling / function calling: no confirmado para este fine-tune; el modelo base Llama 3.2 3B Instruct sí lo soporta, pero el ajuste puede haber alterado este comportamiento.
-- Capacidades multilingües: no disponibles; el modelo base soporta varios idiomas, pero no se ha verificado su preservación tras el ajuste.
-- Modo thinking, visión o audio: no disponibles; el modelo es solo texto.
+- Generacion de texto y razonamiento en el dominio de tareas de agente sobre ALFWorld (navegacion, manipulacion de objetos, tareas domesticas de TextWorld).
+- Produccion de acciones estructuradas paso a paso dentro de un bucle de agente (formato de trayectoria experta de ALFWorld).
+- Razonamiento multi-paso con historial de observaciones y acciones, limitado en la practica a la ventana usada en entrenamiento (4.096 tokens).
+- Reflexion sobre alternativas de accion y sus consecuencias, inducida por el dataset de reflexiones sinteticas.
+- Capacidades generales del modelo base (codigo, matematicas, instrucciones) potencialmente degradadas por el ajuste estrecho; no se reporta evaluacion al respecto.
+- Soporte de tool calling: no disponible como capacidad verificada en este checkpoint.
+- Capacidades multilingues: no evaluadas.
+- Sin vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Investigación en agentes textuales: usar el checkpoint como punto de partida o referencia para reproducir experimentos de ajuste de Llama 3.2 3B en ALFWorld, comparando el paso 3.000 con el checkpoint final del schedule.
-- Reproducibilidad de experimentos: el directorio `resume/` con configuración, hashes y commit permite replicar el entrenamiento y auditar la metodología en publicaciones.
-- Evaluación de ajuste fino sobre modelos instructivos: sirve para estudiar cómo el fine-tune en tareas de agente afecta a las capacidades generales del modelo base (olvido catastrófico, degradación de instrucciones).
-- Prototipado de agentes de manipulación de objetos en entornos simulados: el modelo puede generar secuencias de acciones (ir a, coger, abrir, colocar) para tareas domésticas textuales, aunque sin garantías de calidad por falta de evaluación.
-- Baseline en comparativas de métodos de entrenamiento por imitación: útil como referencia intermedia en estudios que comparen distintas estrategias de ajuste para agentes.
-- Docencia y experimentación con recursos limitados: al ser un modelo de 3B parámetros, se puede ejecutar en una GPU de consumo para demostraciones de agentes basados en LLM sin infraestructura grande.
+- Evaluacion de agentes en ALFWorld: el modelo sirve como baseline reproducible para comparar recetas de SFT (expertos solos frente a expertos mas reflexiones) en el split *seen* con 128 episodios y 50 pasos.
+- Investigacion sobre datos sinteticos de reflexion: permite replicar el experimento del repositorio `imagined-experience` y medir el efecto de las 21.122 filas de reflexion filtradas frente a las 21.335 filas expertas.
+- Generacion de trayectorias de demostracion: puede usarse para producir rollouts de acciones en entornos TextWorld que sirvan como datos de arranque en frio para otros entrenamientos.
+- Estudio de degradacion por ajuste estrecho: util para medir cuanto pierde un Llama-3.2-3B-Instruct en tareas generales tras un SFT de 3.000 pasos sobre un unico dominio.
+- Prototipado de bucles de agente con contexto corto: al estar entrenado a 4.096 tokens, es adecuado para entornos donde el historial se trunca o resume, no para planificacion de horizonte largo.
+- Reproducibilidad de artefactos de investigacion: el nombre del checkpoint codifica benchmark, modelo, brazo experimental, batch y etapas, lo que facilita auditar el run y emparejarlo con la configuracion en `resume/`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de ALFWorld, MMLU, HumanEval ni ninguna otra evaluación, ni comparaciones con el modelo base o con el checkpoint final del entrenamiento.
+| Benchmark | Metrica | Resultado | Condiciones |
+|---|---|---|---|
+| ALFWorld (split seen) | Tasa de exito | 77,3 | 128 episodios, seeds 1000+, 50 pasos, temperatura 0,4, pesos en el update 3.000 de 5.308 |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible. No se dispone de comparaciones con modelos similares dentro de la documentacion del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 7,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 8 y 10 GB para contextos cortos.
-- Cuantización a 8 bits: alrededor de 4 GB de pesos; a 4 bits (GGUF Q4_K_M), alrededor de 2,2 GB, aunque no se distribuyen versiones cuantizadas en el repo.
-- GPU recomendadas: RTX 4090, RTX 3090, A100, H100 para inferencia en precisión completa; RTX 3060 de 12 GB o superior para cuantización 8 bits.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en bf16 y en 6 GB o más con cuantización 4 bits.
-- Opciones de despliegue: vLLM, TGI, llama.cpp (requiere conversión a GGUF), Ollama (previa conversión), transformers con `AutoModelForCausalLM`.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada en bf16: en torno a 7,2 GB solo para pesos, mas cache KV y activaciones; con 4.096 tokens de contexto conviene reservar 10-12 GB.
+- VRAM estimada en fp16/bf16 con margen para batching: 16-24 GB en GPUs de consumo alto.
+- Cuantizacion: no se publican variantes GGUF ni AWQ/GPTQ; habria que generarlas a partir de los safetensors.
+- GPU recomendadas: A100 40 GB u H100 para servir con vLLM o TGI con concurrencia; RTX 4090 (24 GB) o RTX 3090 (24 GB) para inferencia en bf16 de una sola instancia.
+- Cabe en GPU de consumo: si, en RTX 4090, 3090, 4080 (16 GB con contexto reducido) y en GPUs de 12 GB solo con cuantizacion de 8 bits.
+- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama (previo paso a GGUF), y transformers con `device_map` para pruebas.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| alfworld_Llama-3.2-3B_SRq38 (este) | 3,6B | No disponible | Llama 3.2 | Hugging Face, 0 descargas | Checkpoint intermedio de fine-tune para ALFWorld, sin evaluación |
-| meta-llama/Llama-3.2-3B-Instruct | 3,2B | 128k | Llama 3.2 | Hugging Face, ampliamente usado | Modelo base instructivo, evaluado y documentado |
-| Qwen2.5-3B-Instruct | 3,1B | 32k | Apache 2.0 | Hugging Face | Alternativa permisiva con buen rendimiento en código y multilingüe |
-| Phi-3.5-mini-instruct | 3,8B | 128k | MIT | Hugging Face | Alternativa permisiva con contexto largo |
+| Este checkpoint (alfworld Llama-3.2-3B SRq38) | 3,6 B | 128k (entrenado a 4k) | Agente ALFWorld, SFT con reflexiones | llama3.2 | Hugging Face, 34 descargas |
+| meta-llama/Llama-3.2-3B-Instruct | 3,2 B | 128k | Instrucciones generales | llama3.2 | Hugging Face, ampliamente usado |
+| Modelos de agente ALFWorld de `osunlp/early-experience` | no disponible | no disponible | Agente ALFWorld con datos expertos | no disponible | Hugging Face |
 
-La comparación con el modelo base es la más relevante: este checkpoint no aporta métricas que permitan afirmar una mejora sobre `Llama-3.2-3B-Instruct` en tareas generales, y su utilidad se limita al dominio ALFWorld. Frente a Qwen2.5-3B y Phi-3.5-mini, la licencia Llama 3.2 es más restrictiva para uso comercial a gran escala.
+No se dispone de datos de rendimiento de las alternativas en las mismas condiciones (128 episodios, seeds 1000+, 50 pasos, temperatura 0,4) dentro de la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluación publicada: no hay benchmarks, ni métricas de ALFWorld, ni comparación con el modelo base; no se puede afirmar que el fine-tune mejore ninguna capacidad.
-- Checkpoint intermedio: corresponde al paso 3.000 de 5.308, por lo que no es el modelo final del entrenamiento y puede presentar un rendimiento subóptimo respecto al checkpoint completo.
-- Riesgo de olvido catastrófico: el ajuste sobre un dominio estrecho (ALFWorld) puede degradar capacidades generales del modelo instructivo, como el diálogo abierto o el tool calling.
-- Sesgos: heredados del modelo base Llama 3.2, sin documentación específica ni mitigaciones aplicadas en este fine-tune.
-- Alucinación: riesgo presente como en cualquier LLM; en tareas de agente, puede generar acciones inválidas o secuencias incoherentes sin que haya validación publicada.
-- Idiomas: no se ha verificado el soporte multilingüe tras el ajuste; el entrenamiento en ALFWorld es probablemente en inglés.
-- Licencia: Llama 3.2 Community License impone restricciones (por ejemplo, obligaciones de atribución y límites para entidades con más de 700 millones de usuarios mensuales); revisar antes de uso comercial.
-- Reproducibilidad: la configuración de entrenamiento está en el directorio `resume/` del repo, pero no se detalla en la model card; la ausencia de estado del optimizador impide reanudar el entrenamiento exactamente.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni validación por la comunidad.
+- Es una instantanea intermedia (paso 3.000 de 5.308): el modelo final del run no esta publicado y el rendimiento puede diferir del reportado.
+- El ajuste esta especializado en ALFWorld; el rendimiento en tareas generales de instrucciones, codigo o matematicas no se ha evaluado y probablemente este degradado respecto al modelo base.
+- Entrenado con longitud maxima de 4.096 tokens pese a que el modelo base soporta 128k: el comportamiento mas alla de esa ventana no esta validado.
+- Riesgo de alucinacion en la generacion de acciones: el modelo puede emitir acciones no validas en el entorno si se sale de la distribucion de entrenamiento.
+- Sesgos: no se documenta ninguna evaluacion de sesgos; hereda los del corpus de Llama 3.2 y los del dataset de ALFWorld, de dominio muy restringido.
+- Licencia Llama 3.2 Community License: permite uso comercial con condiciones (politica de uso aceptable, obligaciones de atribucion "Built with Llama"), pero el modelo base impone restricciones adicionales que deben revisarse antes de produccion.
+- Solo se publican pesos y configuracion en `resume/`; no hay estado del optimizador, lo que impide reanudar el entrenamiento exactamente.
+- Sin variantes cuantizadas oficiales ni pipeline declarado en Hugging Face; el soporte de tooling de terceros es minimo.
+- El nombre del checkpoint y la documentacion asumen familiaridad con la convencion del repositorio; fuera de ese contexto la trazabilidad es limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/patrickamadeus/alfworld_Llama-3.2-3B_SRq38_bs16-s1_ILSR.3000.5308
+- Modelo en Hugging Face: https://huggingface.co/patrickamadeus/alfworld_Llama-3.2-3B_SRq38_bs16-s1_ILSR.3000.5308
+- Repositorio del proyecto: https://github.com/patrickamadeus/imagined-experience
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Repositorio de entrenamiento citado en la model card: https://github.com/patrickamadeus/imagined-experience (rama `repro/srreal`)
-- ALFWorld (benchmark): no se proporciona enlace en la información disponible; referencia habitual en la literatura de agentes textuales.
+- Dataset de experiencias expertas: https://huggingface.co/datasets/osunlp/early-experience
+- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/

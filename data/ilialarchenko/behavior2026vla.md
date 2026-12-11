@@ -2,100 +2,105 @@
 
 ## Resumen
 
-BEHAVIOR2026VLA es un checkpoint de política visión-lenguaje-acción (VLA) desarrollado por Ilia Larchenko para abordar las 100 tareas domésticas del 2026 BEHAVIOR Challenge, ejecutadas sobre un robot Galaxea R1Pro en el simulador OmniGibson. El modelo parte de Pi0.5 (Physical Intelligence) y se calienta desde la solución ganadora del reto de 2025 del mismo autor, lo que lo convierte en un artefacto de referencia para investigación en manipulación robótica simulada a gran escala.
+BEHAVIOR2026VLA es un checkpoint de politica vision-lenguaje-accion (VLA) desarrollado por Ilia Larchenko y el equipo Robot Learning Collective para el 2026 BEHAVIOR Challenge, una competicion de robotica de manipulacion domestica organizada en torno al simulador OmniGibson y el robot Galaxea R1Pro. El modelo resuelve una unica politica compartida para las 100 tareas domesticas del desafio, desde limpiar superficies hasta manipular objetos en entornos de cocina y bano, sin necesidad de un modelo distinto por tarea.
 
-La arquitectura combina un modelo visión-lenguaje PaliGemma con un experto de acción más pequeño entrenado mediante flow matching, sumando 2,9B parámetros. El modelo consume tres cámaras RGB de 224x224 (cabeza y muñecas), el estado del robot, la tarea y la etapa semántica actual, y produce chunks de 30 acciones sobre 21 grados de libertad. Es relevante ahora porque acompaña al conjunto de demos del challenge 2026 y documenta resultados locales medibles (q-score 0,389, éxito 21,8%) sobre las 100 tareas.
+Tecnicamente es una adaptacion de Pi0.5 (Physical Intelligence) con un backbone PaliGemma de vision-lenguaje y un experto de accion entrenado con flow matching, sumando 2,9 mil millones de parametros. La particularidad del diseno es que no usa prompts de texto: la tarea y la etapa semantica se inyectan como embeddings aprendidos (100 tareas y 413 etapas), lo que simplifica el despliegue y elimina la variabilidad de instrucciones en lenguaje natural.
 
-El checkpoint se distribuye en formato Orbax (10,7 GB) con pesos EMA, estadísticas de normalización y un tokenizador FAST de acciones. No es un modelo de propósito general: es una política especializada para un benchmark concreto, con condicionamiento por embeddings aprendidos para 100 tareas y 413 etapas semánticas, sin prompts de texto.
+Es relevante ahora porque demuestra que una sola politica puede cubrir un espectro amplio de tareas heterogeneas con un q-score de 0,392 en evaluacion local, y porque publica pesos, codigo y un informe tecnico completo bajo licencia Apache 2.0, algo poco habitual en el ambito de los modelos VLA de robotica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VLM PaliGemma + experto de acción con flow matching (VLA) |
-| Parámetros totales | 2,9B |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | VLA basada en Pi0.5: PaliGemma (vision-lenguaje) + experto de accion con flow matching |
+| Parametros totales | 2,9 mil millones |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en Orbax, sin variantes GGUF publicadas) |
-| Idiomas soportados | no disponible (condicionamiento por embeddings de tarea, sin texto libre) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (condicionamiento por embeddings de tarea y etapa, sin prompts de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Orbax (params/, 10,7 GB) |
+| Formato de pesos | Orbax (checkpoint EMA, 10,7 GB); tokenizador FAST en `assets/` |
+| Entradas | 3 camaras RGB 224x224 (cabeza y dos munecas), estado del robot, tarea, etapa actual |
+| Salidas | chunks de accion de 30 pasos sobre 21 grados de libertad (base 3, tronco 2, dos brazos 7 cada uno, dos pinzas 1 cada una) |
+| Condicionamiento | embeddings aprendidos para 100 tareas y 413 etapas semanticas (2-9 por tarea) |
+| Dataset de entrenamiento | behavior-1k/2026-challenge-demos (20.000 demostraciones) |
+| Tamano del repo | 10,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseño de Pi0.5: un backbone visión-lenguaje PaliGemma acoplado a un experto de acción de menor tamaño entrenado con flow matching. La entrada son tres cámaras RGB de 224x224 (cabeza y ambas muñecas), el estado del robot, la tarea y la etapa actual; la salida son chunks de 30 acciones sobre 21 grados de libertad (base 3, tronco 2, dos brazos de 7 cada uno, dos pinzas de 1 cada una). El condicionamiento se realiza mediante embeddings aprendidos para 100 tareas y 413 etapas semánticas (2-9 por tarea), sin usar prompts de texto.
+El modelo sigue el esquema de Pi0.5: un modelo vision-lenguaje PaliGemma procesa las tres vistas de camara y el estado del robot, y un experto de accion mas pequeno genera los chunks de accion mediante flow matching. La condicion de tarea no se pasa como texto, sino como embeddings aprendidos de tarea (100) y de etapa semantica (413), lo que estructura la politica en fases intermedias y reduce la ambiguedad de instrucciones. La salida son 30 pasos de accion sobre 21 grados de libertad del Galaxea R1Pro.
 
-El entrenamiento se realizó durante 200.000 pasos sobre las 20.000 demostraciones del dataset `behavior-1k/2026-challenge-demos`, partiendo de un checkpoint de 2025 convertido. Se usó AdamW con EMA 0,995, 10 muestras de flow con reducción de varianza por observación y pérdidas auxiliares de etapa y FAST (tokenizador de acciones incluido en `assets/b1k_2026/fast_tokenizer/`). Las estadísticas de normalización de estado y acción, junto con las matrices de correlación de acciones, se distribuyen en `norm_stats.json`.
+El entrenamiento se realizo durante 200.000 pasos sobre las 20.000 demostraciones del dataset del desafio 2026, partiendo de un checkpoint convertido de la solucion de 2025 (warm start). Se uso el optimizador AdamW con EMA de 0,995, 10 muestras de flujo con reduccion de varianza por observacion y perdidas auxiliares de etapa semantica y de tokenizacion FAST. El tokenizador FAST de acciones se emplea solo como perdida auxiliar de entrenamiento, no en inferencia.
 
 ## Capacidades
 
-- Control robótico de manipulación doméstica en simulación: ejecuta 100 tareas del benchmark BEHAVIOR 2026 sobre Galaxea R1Pro en OmniGibson.
-- Percepción visual multi-cámara: procesa tres flujos RGB de 224x224 simultáneamente.
-- Generación de acciones en chunks de 30 pasos sobre 21 grados de libertad, incluyendo base móvil, tronco, brazos y pinzas.
-- Condicionamiento por tarea y etapa semántica mediante embeddings aprendidos (100 tareas, 413 etapas).
-- Flow matching para generación de trayectorias de acción continuas.
-- Tokenización FAST de acciones como pérdida auxiliar de entrenamiento.
-- No soporta tool calling, function calling, agentes multi-paso, texto libre ni capacidades multilingües en el sentido de un LLM convencional.
+- Generacion de acciones de manipulacion robotica en chunks de 30 pasos sobre 21 grados de libertad.
+- Percepcion visual multi-camara: procesa simultaneamente vista de cabeza y de ambas munecas a 224x224.
+- Ejecucion de 100 tareas domesticas distintas con una sola politica, incluyendo tareas nuevas del desafio 2026.
+- Razonamiento implicito por etapas: la politica distingue entre 2 y 9 fases semanticas por tarea.
+- Control de base movil, tronco, dos brazos y dos pinzas en el robot Galaxea R1Pro dentro de OmniGibson.
+- No soporta tool calling ni function calling.
+- No soporta agentes conversacionales ni razonamiento multi-paso en lenguaje natural.
+- No tiene capacidades multilingues en el sentido habitual: no consume ni produce texto.
+- No dispone de modo de pensamiento (thinking), vision generativa ni audio.
 
 ## Casos de uso
 
-- Investigación en VLA para manipulación doméstica: sirve como baseline reproducible sobre el que comparar nuevas políticas en las 100 tareas del BEHAVIOR 2026, con métricas locales publicadas (q-score 0,389, éxito 21,8%).
-- Punto de partida para fine-tuning: el checkpoint calentado desde 2025 permite a otros equipos del challenge reanudar el entrenamiento con sus propios datos y comparar contra un punto de referencia conocido.
-- Estudio de condicionamiento por etapas: los embeddings de 413 etapas semánticas permiten analizar cómo la descomposición de tareas en fases mejora la ejecución de políticas de largo horizonte.
-- Evaluación de flow matching en robótica: útil para medir el efecto de 10 muestras de flow con reducción de varianza frente a alternativas de difusión o regresión directa.
-- Reproducción de resultados del challenge: combinado con el repositorio `behavior-1k-solution-2026`, permite replicar la evaluación local con el criterio oficial de éxito y q-score.
-- Análisis de brechas entre tareas: la separación entre tareas compartidas con 2025 (q-score 0,370) y nuevas de 2026 (0,407) ofrece material para estudiar transferencia y generalización entre ediciones del benchmark.
-- Integración en pipelines de simulación a escala: el formato Orbax y las estadísticas de normalización incluidas facilitan el despliegue en infraestructura de evaluación automatizada.
+- Investigacion en robotica de manipulacion domestica: sirve como linea base reproducible para comparar nuevas politicas VLA sobre las 100 tareas del BEHAVIOR Challenge, ya que publica pesos, normalizacion y tokenizador.
+- Benchmarking de tecnicas de flow matching: permite evaluar el impacto de muestras de flujo con reduccion de varianza y de perdidas auxiliares de etapa en una tarea de control continuo realista.
+- Entrenamiento por warm start: el checkpoint es un punto de partida util para fine-tuning en tareas de cocina, limpieza o manipulacion de objetos con pocas demostraciones adicionales.
+- Estudio de condicionamiento por embeddings frente a prompts de texto: al eliminar el lenguaje natural como entrada, facilita aislar el efecto del condicionamiento estructurado en tareas largas.
+- Desarrollo de sistemas de dos etapas: la propia solucion del equipo combina esta politica con un segundo modulo para las 14 tareas de peor rendimiento, un patron reutilizable en produccion robotica.
+- Simulacion a gran escala en OmniGibson: el modelo puede ejecutarse en pipelines de evaluacion automatizada con 10 episodios por tarea para medir q-score y tasa de exito.
+- Transferencia sim-to-real como linea de investigacion: la arquitectura y los pesos sirven de base para experimentos de adaptacion al robot fisico Galaxea R1Pro, aunque no hay evidencia publicada de resultados en hardware real.
 
 ## Benchmarks y rendimiento
 
-Evaluación local con el criterio oficial de éxito y q-score: 100 tareas, 10 episodios por tarea (instancias 301-310), solo política aprendida.
+Evaluacion local con el criterio oficial de exito y q-score: 100 tareas, 10 episodios por tarea (instancias 301-310), solo politica aprendida.
 
-| Conjunto | Tareas | q-score |
+| Tareas | Numero | q-score |
 |---|---|---|
-| Todas | 100 | 0,389 |
-| Compartidas con el reto 2025 | 50 | 0,370 |
-| Nuevas en 2026 | 50 | 0,407 |
+| Todas | 100 | 0,392 |
+| Compartidas con el desafio 2025 | 50 | 0,371 |
+| Nuevas en 2026 | 50 | 0,412 |
 
-Tasa de éxito global sobre todas las tareas: 21,8%. El q-score otorga 1 a un éxito completo y crédito parcial por la fracción de predicados de objetivo satisfechos.
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparaciones numéricas con modelos alternativos.
+El q-score otorga 1 a un exito completo y, en caso contrario, credito parcial proporcional a la fraccion de predicados de objetivo satisfechos. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, y no serian aplicables a un modelo de accion robotica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo de pesos ocupa 10,7 GB en Orbax, por lo que se requiere al menos ese espacio en memoria o disco para cargar el checkpoint.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño de 2,9B parámetros sugiere que podría caber en GPUs de 24 GB o superiores, pero no se confirma en la documentación.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el modelo se distribuye como pesos Orbax para su uso con el código del repositorio `behavior-1k-solution-2026`.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 2,9 mil millones de parametros en precision completa se situa en torno a 6-12 GB, pero el formato Orbax y las dependencias de Pi0.5 condicionan el despliegue.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, una GPU con 16-24 GB de memoria deberia ser suficiente para inferencia en FP16/BF16.
+- Cabe en GPU de consumo: probablemente si en RTX 4090 (24 GB) y RTX 3090 (24 GB); no confirmado por el autor.
+- Opciones de despliegue: el checkpoint esta en Orbax y requiere el codigo de behavior-1k-solution-2026; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a politicas VLA.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Entradas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BEHAVIOR2026VLA | 2,9B | no disponible | q-score 0,389 en BEHAVIOR 2026 | Apache 2.0 | Hugging Face (Orbax) |
-| Pi0.5 (base) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Solución 2025 del autor (`behavior_submission`) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| BEHAVIOR2026VLA | 2,9 B | no disponible | 3 camaras RGB, estado, tarea y etapa por embedding | Apache 2.0 | Pesos en HF, codigo en GitHub |
+| Pi0.5 (Physical Intelligence) | no disponible en la informacion | no disponible | vision, lenguaje, estado | no disponible | no disponible |
+| Solucion 2025 de IliaLarchenko (behavior_submission) | no disponible | no disponible | vision, estado | no disponible | Pesos en HF |
+| Otros VLA del BEHAVIOR Challenge | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos numéricos de Pi0.5 ni de la solución de 2025 en la información proporcionada para establecer una comparación cuantitativa. La comparativa se limita a la relación de derivación: BEHAVIOR2026VLA se calienta desde el checkpoint de 2025 y se basa en Pi0.5.
+No se dispone de datos de rendimiento comparables de Pi0.5 ni de otras politicas del desafio en la informacion proporcionada, por lo que la comparativa se limita a parametros, entradas y licencia.
 
 ## Limitaciones y advertencias
 
-- Es una política especializada para un benchmark concreto; no es un modelo de propósito general ni un LLM utilizable fuera del entorno OmniGibson con Galaxea R1Pro.
-- El condicionamiento es por embeddings de tarea y etapa, sin prompts de texto: no admite instrucciones en lenguaje natural.
-- La tasa de éxito global es del 21,8%; el q-score de 0,389 indica que la mayoría de ejecuciones son parciales, no completas.
-- El propio autor señala que la política es solo una parte de la solución; las 14 tareas con peor rendimiento se abordan con un segundo componente descrito en el repositorio y el informe técnico (marcado como TODO en la model card).
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas en el sentido de un modelo de lenguaje; el riesgo principal es la baja fiabilidad en tareas de largo horizonte.
-- Licencia Apache 2.0 permite uso comercial, pero la aplicabilidad fuera de simulación no está validada en la información disponible.
-- El informe técnico no está publicado (TODO), lo que limita la reproducibilidad completa de los resultados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa de la comunidad.
+- El q-score global de 0,392 implica que la mayoria de episodios no alcanzan exito completo; el modelo no es apto para despliegue autonomo sin supervision.
+- Las 14 tareas con peor rendimiento requieren un segundo modulo especifico descrito en el repositorio y el informe tecnico; la politica sola no las cubre de forma fiable.
+- Entrenado exclusivamente en simulacion (OmniGibson) con el robot Galaxea R1Pro; no hay evidencia de transferencia a hardware real.
+- No acepta prompts de texto: solo funciona con las 100 tareas y 413 etapas predefinidas, lo que limita su reutilizacion fuera del desafio.
+- Riesgo de sobreajuste a las instancias 301-310 y al dataset de demostraciones del desafio; el rendimiento fuera de esa distribucion no esta medido.
+- Sesgos conocidos: no documentados por el autor; al ser un modelo de accion, los sesgos relevantes serian de distribucion de escenas y objetos del dataset.
+- La licencia Apache 2.0 permite uso comercial, pero las dependencias de Pi0.5 y PaliGemma pueden tener condiciones adicionales que deben verificarse antes de produccion.
+- El formato Orbax y la ausencia de cuantizaciones publicadas complican el despliegue en entornos con requisitos de latencia estrictos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/IliaLarchenko/BEHAVIOR2026VLA
-- Checkpoint 2025 del autor: https://huggingface.co/IliaLarchenko/behavior_submission
-- Código de la solución 2026: https://github.com/Robot-Learning-Collective/behavior-1k-solution-2026
+- Modelo en Hugging Face: https://huggingface.co/IliaLarchenko/BEHAVIOR2026VLA
+- Checkpoint 2025 (warm start): https://huggingface.co/IliaLarchenko/behavior_submission
+- Codigo de la solucion: https://github.com/Robot-Learning-Collective/behavior-1k-solution-2026
+- Informe tecnico: https://arxiv.org/abs/2611.14432
 - Blog de Pi0.5: https://www.physicalintelligence.company/blog/pi05
 - BEHAVIOR Challenge: https://behavior.stanford.edu/challenge/
-- Perfil de GitHub del autor: https://github.com/IliaLarchenko
-- Perfil de Hugging Face del autor: https://huggingface.co/IliaLarchenko

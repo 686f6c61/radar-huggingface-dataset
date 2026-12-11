@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-MLX-6bit",
   "created_at": "2026-12-09T04:07:41.000Z",
-  "updated_at": "2026-12-10T05:23:11.000Z",
+  "updated_at": "2026-12-11T01:44:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -38,8 +38,8 @@
     "conversational",
     "en",
     "zh",
-    "base_model:master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored",
-    "base_model:quantized:master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored",
+    "base_model:Qwen/Qwen3.8-27B",
+    "base_model:quantized:Qwen/Qwen3.8-27B",
     "license:apache-2.0",
     "region:us"
   ],
@@ -51,7 +51,7 @@
   "storage_bytes": 22790689085,
   "storage_human": "22.8 GB",
   "context_length": null,
-  "base_model": "master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored",
+  "base_model": "Qwen/Qwen3.8-27B, master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored",
   "formats": [
     "mlx",
     "safetensors"

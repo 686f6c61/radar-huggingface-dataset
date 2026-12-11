@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF es una cuantizacion GGUF del modelo Qwen4-35B-A3B-AnyuLabsEdition1.0, un post-entrenamiento bilingue (ingles y chino) realizado por AnyuLabs sobre el modelo base Qwen/Qwen4-35B-A3B. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y 3.000 millones de parametros activos por token, disenado para generacion de texto, razonamiento, codigo y matematicas, con capacidad multimodal de entrada imagen-texto.
+Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF es la distribucion cuantizada en formato GGUF del modelo Qwen4-35B-A3B-AnyuLabsEdition1.0, un post-entrenamiento bilingue (ingles y chino) realizado por AnyuLabs sobre el modelo base Qwen/Qwen4-35B-A3B de Alibaba. Se trata de un transformer de tipo Mixture-of-Experts (MoE) con 35.896.231.808 parametros totales y aproximadamente 3.000 millones de parametros activos por token (denotado por el sufijo A3B), orientado a conversacion, generacion de codigo, uso de herramientas y entrada multimodal de imagen y texto.
 
-La relevancia de esta publicacion reside en su tecnica de cuantizacion KLC (Kullback-Leibler Calibration), que preserva a mayor precision las capas criticas de control, atencion, router y frontera (aproximadamente el 8% del modelo) mientras comprime los expertos enrutados del MoE. Segun la model card, esto evita el colapso de precision que sufren las cuantizaciones uniformes de 2 bits, y se valida sobre arquitectura NVIDIA Blackwell.
+La relevancia de esta publicacion reside en su metodologia de cuantizacion: AnyuLabs aplica una tecnica propia denominada KLC (Kullback-Leibler Calibration) que preserva a mayor precision las capas sensibles (control, atencion, router y frontera, en torno al 8% del total) mientras comprime los expertos enrutados del MoE. Segun la model card, esto evita el colapso de precision que sufren las cuantizaciones uniformes de 2 bits y permite desplegar el modelo en GPUs de consumo de 12 a 24 GB manteniendo una divergencia KL frente a BF16 entre 0,023 y 0,286 segun el nivel de compresion.
 
-El modelo se distribuye en varios niveles de cuantizacion (desde Q8_XL de 38,23 GB hasta IQ2_XXS de 12,84 GB), con una tabla PLE (Per-Layer Embedding) separada que se mantiene en RAM del host para no consumir VRAM. La licencia es Apache 2.0, heredada del modelo base, sin restricciones comerciales adicionales.
+El repositorio incluye una matriz de ficheros GGUF (desde Q8_XL de 38,23 GB hasta IQ2_XXS de 12,84 GB), una tabla PLE (Per-Layer Embeddings) separada que se descarga a RAM de host para no consumir VRAM, y un proyector multimodal `mmproj` de 902,8 MB para entrada de vision. La licencia es Apache 2.0, heredada del modelo base, sin restricciones comerciales adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts) |
-| Parametros totales | 35B (35.000 millones) |
-| Parametros activos | 3B (3.000 millones, A3B) |
-| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de llama.cpp con `-c 32768`); soporta pruebas de 18K segun la model card |
-| Tipos de cuantizacion | KLC-Pro-Q8_XL, KLC-Pro-Q4_XL, KLC-Ultra-IQ3_S, KLC-Ultra-IQ2_XS, KLC-Ultra-IQ2_XXS; PLE en Q8_0 e IQ4_NL |
-| Idiomas soportados | Ingles (en), chino (zh) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con PLE (Per-Layer Embeddings) separables |
+| Parametros totales | 35.896.231.808 |
+| Parametros activos | aproximadamente 3.000 millones (sufijo A3B; cifra no desglosada en la informacion disponible) |
+| Longitud de contexto | 32.768 tokens en el ejemplo de despliegue; contexto maximo del modelo base no disponible |
+| Tipos de cuantizacion | KLC-Pro-Q8_XL, KLC-Pro-Q4_XL, KLC-Ultra-IQ3_S, KLC-Ultra-IQ2_XS, KLC-Ultra-IQ2_XXS; PLE en Q8_0 e IQ4_NL; mmproj en BF16 |
+| Idiomas soportados | ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); mmproj BF16 para vision |
+| Formato de pesos | GGUF (llama.cpp); el modelo maestro en BF16 y otras variantes NVFP4 y MLX estan en repos separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con arquitectura MoE de 35B parametros totales y 3B activos por token, lo que permite un coste de inferencia cercano al de un modelo denso de 3B pese a la capacidad total. El post-entrenamiento fue realizado por AnyuLabs con enfoque bilingue ingles-chino. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo sigue una arquitectura de transformer con capas de mezcla de expertos (MoE), en la que solo una fraccion reducida de los parametros (los expertos enrutados) se activa por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. La variante Edition1.0 de AnyuLabs incorpora un post-entrenamiento bilingue (ingles y chino) orientado a conversacion, codigo y uso de herramientas, con supresion de repeticion entre turnos aprendida en los pesos, lo que permite prescindir del `presence_penalty=1.5` del modelo base en conversaciones multi-turno largas.
 
-La innovacion tecnica destacable es la cuantizacion KLC (Kullback-Leibler Calibration), que mantiene a mayor precision las capas sensibles (control, atencion, router y frontera, en torno al 8% del modelo) y comprime los expertos enrutados. Ademas, el modelo emplea una tabla PLE (Per-Layer Embedding) separada que debe residir en RAM del host mediante el flag `-ot per_layer_token_embd.weight=CPU`, evitando que ocupe VRAM. La model card advierte explicitamente de no usar PLE-Q2_0 por una degradacion de KLD de 7,5x. El modelo soporta modo de razonamiento (thinking mode) activable con `--reasoning on`, con parametros de muestreo diferenciados.
+Una innovacion destacable es el uso de PLE (Per-Layer Embeddings): una tabla de embeddings de 11,52 a 21,76 GB que puede mantenerse en RAM de host mediante el flag `-ot per_layer_token_embd.weight=CPU`, liberando VRAM en GPUs de 12 a 24 GB. La cuantizacion KLC de AnyuLabs protege las capas de control, atencion, router y frontera a mayor precision y comprime los expertos enrutados, con calibracion basada en divergencia KL frente a BF16. El modelo soporta modo de razonamiento (thinking mode) activable mediante `--reasoning on`, con parametros de muestreo distintos al modo no-thinking. No se dispone de informacion sobre el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking (chain-of-thought) activable.
-- Generacion de codigo (la model card reporta 9/10 en la suite de codigo para Q8_XL y Q4_XL).
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Razonamiento en cadena de pensamiento mediante modo thinking (`--reasoning on`), con etiquetas think.
+- Generacion y comprension de codigo (la model card reporta 9/10 en la suite de codigo para varias cuantizaciones).
 - Razonamiento matematico (8/8 en la suite de matematicas para IQ3_S).
-- Entrada multimodal imagen-texto mediante el fichero `mmproj-Qwen4-35B-A3B-BF16.gguf` y el flag `--mmproj`.
-- Capacidades bilingues: ingles y chino.
-- Soporte de contexto largo (pruebas de 18K tokens con 6/6 en la model card).
-- Modo no-thinking con parametros de muestreo especificos para conversaciones multi-turno largas.
+- Entrada multimodal de imagen y texto mediante el proyector `mmproj-Qwen4-35B-A3B-BF16.gguf` y el flag `--mmproj`.
+- Uso de herramientas y function calling (tag `tool-use`).
+- Capacidades de agente y razonamiento multi-paso.
+- Soporte de contexto largo de hasta 32.768 tokens en el ejemplo de despliegue.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: con 9/10 en la suite de codigo y soporte de llama.cpp, puede integrarse en pipelines de revision o autocompletado donde se requiera un modelo de 3B activos con capacidad de 35B.
-- Razonamiento matematico asistido: el modo thinking y los resultados de 8/8 en matematicas lo hacen adecuado para resolucion de problemas paso a paso en entornos educativos o de analisis.
-- Atencion al cliente bilingue: soporta conversaciones multi-turno en ingles y chino con contexto de hasta 32K tokens y parametros de muestreo ajustados para evitar repeticion entre turnos.
-- Analisis de imagenes y documentos: la entrada imagen-texto via mmproj permite describir imagenes, extraer texto o responder preguntas sobre capturas y diagramas.
-- Despliegue en hardware de consumo: las cuantizaciones IQ2_XXS (12,84 GB) e IQ3_S (18,45 GB) permiten ejecutar el modelo en GPUs de 12-24 GB manteniendo la tabla PLE en RAM del host.
-- Procesamiento de documentos largos: la ventana de 32K tokens y las pruebas de 18K lo habilitan para resumir o extraer informacion de contratos, informes o articulos extensos.
-- Asistente de desarrollo local: con llama-server y `--reasoning off`, puede servir como asistente de codigo en local sin dependencia de la nube, con latencia adecuada gracias a los 3B parametros activos.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno largas en ingles y chino con contexto de 32.768 tokens, y la supresion de repeticion aprendida en pesos evita aplicar penalizaciones manuales que degradan respuestas largas.
+- Generacion de codigo en produccion: con 9/10 en la suite de codigo de la model card y soporte de tool calling, puede integrarse en pipelines de CI/CD para autocompletado, revision de parches o generacion de tests.
+- Asistente de razonamiento con modo thinking: activando `--reasoning on` con temperatura 1,0 y top_p 0,95, el modelo produce cadenas de razonamiento adecuadas para tareas de matematicas y logica complejas.
+- Despliegue en estaciones de trabajo con GPU de consumo: la cuantizacion IQ3_S (18,45 GB de VRAM) con PLE en RAM de host permite servir el modelo en una GPU de 24 GB como la RTX 4090, con 27/30 en la suite de evaluacion.
+- Procesamiento de documentos con imagenes: usando el proyector mmproj, el modelo puede extraer informacion de capturas, diagramas o formularios en flujos de image-text-to-text.
+- Agentes autonomos con herramientas: el soporte de function calling y razonamiento multi-paso permite construir agentes que consultan APIs, ejecutan codigo y planifican tareas en entornos controlados.
+- Servicio local con llama.cpp, Ollama o LM Studio: los ficheros GGUF y la tabla PLE separada facilitan el despliegue en entornos sin GPUs de datacenter, manteniendo la tabla PLE en RAM de host.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles en la model card son mediciones internas de KLD frente a BF16 y una "Hard Suite" de 30 pruebas, no benchmarks estandar como MMLU o HumanEval.
+La model card reporta resultados de una "Hard Suite" de 30 tareas y divergencia KL frente a BF16. No se publican resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
 
-| Cuantizacion | VRAM nucleo | PLE (RAM host) | KLD vs BF16 | Hard Suite (30) | Codigo | Matematicas | 18K |
+| Cuantizacion | VRAM nucleo | PLE (RAM host) | KLD vs BF16 | Hard Suite (30) | Codigo | Matematicas | Contexto 18K |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | KLC-Pro-Q8_XL | 38,23 GB | 21,76 GB | 0,023 | 26/30 (86,7%) | 9/10 | no disponible | 6/6 |
 | KLC-Pro-Q4_XL | 25,14 GB | 11,52 GB | 0,047 | 25/30 (83,3%) | 9/10 | no disponible | 6/6 |
 | KLC-Ultra-IQ3_S | 18,45 GB | 11,52 GB | 0,116 | 27/30 (90,0%) | no disponible | 8/8 | 6/6 |
 | KLC-Ultra-IQ2_XS | 14,02 GB | 11,52 GB | 0,236 | 25/30 (83,3%) | 8/10 | no disponible | 6/6 |
 | KLC-Ultra-IQ2_XXS | 12,84 GB | 11,52 GB | 0,286 | 24/30 (80,0%) | no disponible | 7/8 | 6/6 |
-| Control uniforme IQ2_XS (no distribuido) | 11,6 GB | 11,52 GB | 0,571 | 9/30 | 1/10 | 1/8 | no disponible |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Control uniforme IQ2_XS (no distribuido) | 11,6 GB | 11,52 GB | 0,571 | 9/30 (30,0%) | 1/10 | 1/8 | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (nucleo del modelo): desde 12,84 GB (IQ2_XXS) hasta 38,23 GB (Q8_XL).
-- La tabla PLE debe residir en RAM del host (11,52 GB con IQ4_NL, 21,76 GB con Q8_0) y no consume VRAM si se aplica el flag `-ot per_layer_token_embd.weight=CPU`.
-- GPU objetivo segun la model card: 12-16 GB (IQ2_XXS), 16 GB (IQ2_XS), 24 GB (IQ3_S), 32 GB+ (Q4_XL), 48 GB+ (Q8_XL).
-- Cabe en GPU de consumo como RTX 4090 (24 GB) con IQ3_S o inferiores; la advertencia de OOM aplica a GPUs de 16-24 GB si no se usa el flag de offload de PLE.
-- Opciones de despliegue: llama.cpp (llama-server, llama-cli) con soporte de split-PLE para Qwen4; se requiere una build con dicha funcionalidad.
-- Vision opcional: anadir `--mmproj mmproj-Qwen4-35B-A3B-BF16.gguf` (902,8 MB).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: entre 12,84 GB (IQ2_XXS) y 38,23 GB (Q8_XL) para el nucleo del modelo, mas la tabla PLE en RAM de host (11,52 a 21,76 GB) y el proyector mmproj de 902,8 MB si se usa vision.
+- GPU recomendadas: 48 GB o mas (A6000, A100 80 GB, H100) para Q8_XL; 32 GB o mas (A100 40 GB, RTX 5090) para Q4_XL; 24 GB (RTX 4090, A10G, L4 con 24 GB) para IQ3_S; 16 GB (RTX 4080, RTX 4060 Ti 16 GB) para IQ2_XS; 12-16 GB para IQ2_XXS.
+- Cabe en GPU de consumo: si, desde IQ2_XXS en 12-16 GB hasta IQ3_S en 24 GB, siempre que la tabla PLE se mantenga en RAM de host.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), Ollama, LM Studio; requiere una build de llama.cpp con soporte de split-PLE de Qwen4.
+- Flag obligatorio: `--ple <PLE_FILE> -ot per_layer_token_embd.weight=CPU`; sin el, llama.cpp intenta cargar la tabla PLE en VRAM y produce OOM en GPUs de 16-24 GB.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---:|---:|---|---|---|
-| Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF | 35B | 3B | 32K | Apache 2.0 | GGUF | Cuantizacion KLC, bilingue en/zh, vision opcional |
-| Qwen/Qwen4-35B-A3B (base) | 35B | 3B | no disponible | Apache 2.0 | safetensors | Modelo base sin post-entrenamiento de AnyuLabs |
-| AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0 (BF16) | 35B | 3B | no disponible | Apache 2.0 | safetensors | Version maestra BF16 del mismo modelo |
-| AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-NVFP4 | 35B | 3B | no disponible | Apache 2.0 | NVFP4 | Cuantizacion NVFP4 del mismo modelo |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF | 35,9B totales, ~3B activos | 32.768 en ejemplo | Apache 2.0 | GGUF, NVFP4, MLX, BF16 | Cuantizacion KLC, PLE separables, vision opcional |
+| Qwen/Qwen4-35B-A3B (base) | 35,9B totales, ~3B activos | no disponible | Apache 2.0 | pesos BF16 | Sin post-entrenamiento bilingue de AnyuLabs ni cuantizacion KLC |
+| AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0 (BF16 maestro) | 35,9B totales, ~3B activos | no disponible | Apache 2.0 | BF16 | Misma edition, sin cuantizar; requiere mas VRAM |
 
-No se dispone de datos de benchmarks comparativos con modelos de otros autores en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y chino; no se declara soporte de castellano ni de otros idiomas.
-- El modo thinking puede aumentar la latencia y el consumo de tokens; requiere parametros de muestreo distintos (temperature 1.0, top_p 0.95).
-- Riesgo de alucinacion inherente a los modelos generativos; no se documentan tasas especificas.
-- La cuantizacion IQ2_XXS presenta un KLD de 0,286 frente a BF16 y un 80% en la Hard Suite, con degradacion notable respecto a Q8_XL.
-- Es obligatorio usar el flag `-ot per_layer_token_embd.weight=CPU`; sin el, llama.cpp intenta cargar la tabla PLE en VRAM y provoca OOM en GPUs de 16-24 GB.
-- No usar PLE-Q2_0 (degradacion de KLD de 7,5x medida).
-- Requiere una build de llama.cpp con soporte de Qwen4 split-PLE.
-- La licencia Apache 2.0 no impone restricciones comerciales adicionales, pero el uso en produccion debe validar el comportamiento del modelo en el dominio concreto.
-- No se documentan sesgos conocidos en la model card.
+- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo bilingue ingles-chino, el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion: inherente a los modelos generativos; no se reportan evaluaciones especificas de factualidad.
+- Limitaciones de contexto: el ejemplo de despliegue usa 32.768 tokens; el contexto maximo del modelo base no se especifica.
+- Limitaciones de idioma: solo se declaran ingles y chino; el castellano no figura entre los idiomas soportados oficialmente.
+- Restricciones de licencia: Apache 2.0 sin clausulas comerciales adicionales, atribucion ni limites de uso; se hereda del modelo base Qwen/Qwen4-35B-A3B.
+- Caveat critico de despliegue: es obligatorio pasar `--ple` y `-ot per_layer_token_embd.weight=CPU`; sin ello se produce OOM en GPUs de 16-24 GB.
+- No usar PLE-Q2_0: la model card reporta una degradacion de KLD de 7,5x.
+- La cuantizacion IQ2_XXS presenta KLD de 0,286 frente a BF16, lo que puede degradar tareas sensibles a precision.
+- Requiere una build de llama.cpp con soporte de split-PLE de Qwen4; versiones sin ese soporte no cargaran el modelo.
+- El modelo tiene 0 likes y 4.561 descargas en el momento de la consulta, lo que sugiere adopcion limitada y poca validacion comunitaria independiente.
 
 ## Enlaces
 
 - Hugging Face (GGUF): https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF
-- Modelo base BF16: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0
-- Version NVFP4: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-NVFP4
-- Version MLX-4bit: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-4bit
-- Version MLX-3bit: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-3bit
-- Version MLX-2bit-24GB: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-2bit-24GB
-- Modelo base original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo maestro BF16: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0
+- Variante NVFP4: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-NVFP4
+- Variante MLX-4bit: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-4bit
+- Variante MLX-3bit: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-3bit
+- Variante MLX-2bit-24GB: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-2bit-24GB
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B

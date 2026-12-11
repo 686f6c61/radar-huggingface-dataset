@@ -2,87 +2,101 @@
 
 ## Resumen
 
-ReFlowSET es un modelo de traducción de imagen SAR (radar de apertura sintética) a imagen óptica de observación terrestre (EO), desarrollado por el KAIST VICLab (Jeonghyeok Do y colaboradores). El modelo emplea un enfoque de flow matching condicional entrenado desde cero dentro del espacio latente de un autoencoder congelado de alta fidelidad, basado en la arquitectura del modelo FLUX.2-klein-base-4B de Black Forest Labs. Su objetivo es resolver el problema de convertir imágenes de radar en imágenes ópticas equivalentes, una tarea relevante en teledetección porque las imágenes SAR están disponibles independientemente de las condiciones meteorológicas o de iluminación, mientras que las ópticas ofrecen una interpretación visual más directa.
+ReFlowSET es un modelo de traduccion imagen-a-imagen de radar de apertura sintetica (SAR) a imagen optica (EO) desarrollado por el laboratorio KAIST-VICLab y publicado en IEEE Geoscience and Remote Sensing Letters (GRSL) en 2026. El modelo transforma una imagen SAR de un solo canal en una imagen EO realista, resolviendo el problema de la escasez de imagenes opticas en escenarios de observacion de la Tierra con cobertura nubosa o nocturna.
 
-El modelo se publica en dos variantes (checkpoints) que comparten arquitectura y autoencoder congelado: una entrenada en el dataset QXS-SAROPT a resolución 256×256 y otra en SAR2Opt a 512×512. El transformer principal tiene aproximadamente 509 millones de parámetros, más un autoencoder congelado de unos 84 millones. El repositorio incluye también los pesos de quince métodos previos de comparación, reentrenados bajo un protocolo unificado, lo que facilita la evaluación objetiva. La licencia de los pesos es CC BY-NC 4.0 (uso no comercial), mientras que el código es Apache-2.0.
+Tecnicamente es un transformer de difusion (DiT) con matching de flujo condicional, entrenado desde cero dentro del espacio latente de un autoencoder congelado de alta fidelidad. El modelo parte de `black-forest-labs/FLUX.2-klein-base-4B` como base declarada, con 509 millones de parametros desplegables mas 84 millones del autoencoder congelado. Se distribuye en cuatro variantes (Token y Channel, cada una con dos datasets) empaquetadas como pipelines completos de `diffusers`.
 
-La relevancia actual de ReFlowSET radica en que aborda la traducción SAR-EO con una arquitectura moderna de diffusion transformer y flow matching, superando en varias métricas a los métodos anteriores en los benchmarks reportados, y proporciona una implementación completa y reproducible en el ecosistema diffusers.
+La relevancia actual reside en que unifica bajo un mismo protocolo de evaluacion quince metodos previos, publica sus pesos y ofrece una alternativa entrenada desde cero frente a adaptaciones de modelos generativos de proposito general. El repositorio ocupa 42,4 GB e incluye tanto los checkpoints propios como los pesos de los metodos de comparacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) con flow matching; 24 bloques (8 double-stream + 16 single-stream), hidden size 1024, 16 cabezas de atención de dimensión 64, RoPE 2-D sobre ejes (32, 32) |
-| Parametros totales | 509,324,417 (transformer) + 84,046,115 (autoencoder congelado) = 593,370,532 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, sin soporte de texto) |
-| Licencia | Mixta: pesos de ReFlowSET bajo CC BY-NC 4.0; código bajo Apache-2.0; los pesos de los métodos de comparación en `baselines/` tienen sus propias licencias |
-| Formato de pesos | safetensors (según tags del repositorio) |
+| Arquitectura | DiT (transformer de difusion) con matching de flujo condicional; 8 bloques de doble flujo y 16 de flujo unico |
+| Parametros totales | 509.324.417 (Token) / 511.422.593 (Channel) + 84.046.115 del autoencoder congelado |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de imagen; resoluciones de 256x256 y 512x512) |
+| Tipos de cuantizacion | No disponible (pesos publicados en float32) |
+| Idiomas soportados | No disponible (modelo de imagen, no linguistico) |
+| Licencia | `other` / `mixed-see-model-card` (licencia mixta, consultar model card) |
+| Formato de pesos | safetensors, empaquetado como pipeline `diffusers` (`transformer/`, `vae/`, `scheduler/`, `model_index.json`) |
 
 ## Arquitectura y entrenamiento
 
-ReFlowSET es un DiT (Diffusion Transformer) con flow matching condicional. La arquitectura consta de 24 bloques: ocho bloques double-stream que procesan por separado las secuencias de tokens de las imágenes EO y SAR con proyecciones propias y atención conjunta, seguidos de dieciséis bloques single-stream sobre la secuencia concatenada. No existe un encoder SAR separado: la imagen SAR se codifica con el mismo autoencoder congelado que define el espacio latente de la imagen EO. El entrenamiento define un puente lineal `z_t = (1−t)·ε + t·z_e` y regresa la velocidad `u* = z_e − ε` condicionada en el latente SAR. El muestreo parte de ruido gaussiano `N(0, I)` e integra de `t: 0 → 1` con un paso de Euler explícito. Se aplicó classifier-free guidance anulando la condición SAR en el 10 % de las muestras de entrenamiento.
+El modelo es un DiT con tamano oculto 1024 y profundidad 24: ocho bloques de doble flujo que otorgan proyecciones propias a los flujos EO y SAR con atencion conjunta, seguidos de dieciseis bloques de flujo unico. Emplea 16 cabezas de dimension 64 y RoPE bidimensional sobre ejes (32, 32). La variante Token concatena ambos flujos en el eje de tokens antes de los bloques de flujo unico; la variante Channel los concatena en el eje de canales y reproyecta a anchura 1024, manteniendo un token por posicion. No existe un codificador SAR separado: la imagen SAR pasa por el mismo autoencoder congelado que define el espacio latente EO.
 
-Los datos de entrenamiento son exclusivamente los datasets QXS-SAROPT y SAR2Opt, uno por cada variante del modelo, sin corpus de preentrenamiento adicional. El checkpoint de QXS-SAROPT se entrenó durante 40,000 pasos con batch global de 64 (2.56 millones de muestras vistas), mientras que el de SAR2Opt se detuvo en 20,000 pasos con batch global de 32 (640,000 muestras) para mantener un presupuesto de muestras comparable dado su conjunto de entrenamiento más pequeño (1,450 imágenes). Los pesos publicados corresponden a los promedios EMA (exponential moving average); el proyector REPA usado solo durante el entrenamiento no se incluye.
+El entrenamiento define un puente lineal `z_t = (1−t)·ε + t·z_e` y regresiona la velocidad `u* = z_e − ε` condicionada al latente SAR; el muestreo parte de `N(0, I)` e integra `t: 0 → 1` con paso de Euler explicito. El guidance libre de clasificador se entreno anulando la condicion SAR en el 10 % de las filas. Los datos de entrenamiento son QXS-SAROPT (256x256, 40.000 pasos con batch global 64, 2,56 millones de muestras) y SAR2Opt (512x512, 20.000 pasos con batch global 32, 640.000 muestras; el conjunto de entrenamiento tiene 1.450 imagenes). Los pesos publicados son los parametros EMA; el proyector REPA de entrenamiento no se incluye. La variante Channel incorpora ademas una variante de la perdida de alineamiento REPA.
 
 ## Capacidades
 
-- Traducción de imagen SAR a imagen óptica (EO) de una sola pasada, con dos resoluciones disponibles: 256×256 (QXS-SAROPT) y 512×512 (SAR2Opt).
-- Generación condicional mediante flow matching con guidance, permitiendo ajustar la fidelidad frente a la diversidad mediante el parámetro `guidance_scale` (valor recomendado 1.5).
-- Soporte para muestreo rápido con NFE (number of function evaluations) reducido: NFE 4 ofrece una aceleración de 11× a 256² y 13× a 512² en comparación con NFE 50, a costa de peores métricas de distribución.
-- Integración completa con el ecosistema `diffusers` de Hugging Face: cada checkpoint es un pipeline autocontenido con su transformer, VAE, scheduler y `model_index.json`.
-- Incluye los pesos de quince métodos previos de comparación reentrenados bajo el mismo protocolo, lo que permite reproducir las evaluaciones comparativas.
-- No tiene capacidades de texto, tool calling, agentes ni razonamiento multimodal; es un modelo puramente de imagen a imagen.
+- Traduccion SAR a EO imagen-a-imagen condicionada, con dos variantes de fusion (Token y Channel) y dos resoluciones (256x256 y 512x512).
+- Generacion de imagenes opticas realistas en el espacio latente de un autoencoder congelado de alta fidelidad.
+- Muestreo por matching de flujo con integracion de Euler explicita y guidance libre de clasificador.
+- Preprocesado integrado del SAR: lectura sin conversion de color, colapso a un canal, recorte central sin reescalado, normalizacion `x / 127.5 − 1` y replicacion a tres canales.
+- Inferencia acelerada: NFE 4 frente a NFE 50, con 11x de aceleracion a 256² y 13x a 512².
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas o multimodales de texto.
 
 ## Casos de uso
 
-- Generación de imágenes ópticas sintéticas a partir de datos SAR para aplicaciones de observación terrestre: permite obtener visualizaciones ópticas de regiones donde la cobertura nubosa impide la captura óptica, útil para monitorización agrícola, forestal o urbana.
-- Aumento de datos para entrenamiento de modelos de visión por computadora en teledetección: las imágenes EO generadas pueden complementar datasets ópticos escasos, mejorando la robustez de clasificadores o segmentadores.
-- Análisis de catástrofes y emergencias: en situaciones de inundación, incendio o terremoto, las imágenes SAR están disponibles de inmediato; ReFlowSET puede generar una versión óptica aproximada para facilitar la interpretación por parte de equipos de respuesta.
-- Verificación cruzada de datos SAR y ópticos: al comparar la traducción generada con la imagen óptica real (si existe), se pueden detectar cambios en el terreno o anomalías entre adquisiciones de distintos sensores.
-- Investigación en teledetección: el modelo sirve como referencia reproducible para estudiar técnicas de flow matching aplicadas a traducción de dominio, gracias a la inclusión de los quince métodos comparativos y el protocolo de evaluación unificado.
-- Prototipado de pipelines de generación de imágenes en entornos con recursos limitados: al poder ejecutarse con NFE 4, es viable para aplicaciones en tiempo casi real en hardware de gama media, aunque la licencia no comercial limita su uso en productos comerciales.
+- Monitorizacion de cultivos y cobertura del suelo: el modelo convierte imagenes SAR de satelites como Sentinel-1 en vistas opticas sinteticas para inspeccion visual cuando la nubosidad impide la observacion optica directa.
+- Respuesta ante catastrofes: con SAR disponible de noche o con nubes, se generan vistas EO que facilitan la interpretacion por parte de analistas no especializados en radar.
+- Aumento de datos para entrenamiento: las imagenes EO sinteticas amplian conjuntos de datos escasos de pares SAR-EO para tareas de segmentacion y deteccion.
+- Validacion de pipelines de teledeteccion: sirve como referencia reproducible con pesos publicados y quince metodos de comparacion incluidos en el repositorio.
+- Investigacion en generacion condicionada: la arquitectura DiT con matching de flujo y las dos estrategias de fusion (Token y Channel) permiten estudiar el efecto de la fusion de flujos en tareas de traduccion entre dominios.
+- Analisis geoespacial a escala regional: con NFE 4 y 163 ms por imagen a 256² en una B200, es viable procesar mosaicos extensos en lotes.
+- Docencia y reproduccion de resultados: los cuatro checkpoints y los pesos de las lineas base permiten replicar la tabla comparativa del paper en un unico entorno.
 
 ## Benchmarks y rendimiento
 
-Los resultados reportados en la model card fueron obtenidos por los autores evaluando los mismos elementos de test que quince métodos previos, reentrenados bajo un protocolo unificado y puntuados por un único evaluador. La tabla siguiente muestra los valores de ReFlowSET; las celdas en negrita indican el mejor valor entre los dieciséis métodos de la tabla principal del paper.
+Resultados sobre los mismos items de test que quince metodos previos reentrenados bajo un protocolo unico y un solo evaluador.
 
-| Dataset | n | FID↓ | DISTS↓ | LPIPS↓ | SSIM↑ | PSNR↑ |
-|---|---|---|---|---|---|---|
-| QXS-SAROPT @256 | 3,999 | 19.1 | **0.2310** | 0.5344 | 0.3554 | 16.09 |
-| SAR2Opt @512 | 627 | **66.3** | **0.1847** | **0.5217** | 0.2871 | 16.06 |
+| Version | Dataset | n | FID↓ | DISTS↓ | LPIPS↓ | SSIM↑ | PSNR↑ |
+|---|---|---|---|---|---|---|---|
+| ReFlowSET (Token) | QXS-SAROPT @256 | 3.999 | 19,1 | 0,2310 | 0,5344 | 0,3554 | 16,09 |
+| ReFlowSET (Channel) | QXS-SAROPT @256 | 3.999 | 19,9 | 0,2317 | 0,5339 | 0,3585 | 16,10 |
+| ReFlowSET (Token) | SAR2Opt @512 | 627 | 66,3 | 0,1847 | 0,5217 | 0,2871 | 16,06 |
+| ReFlowSET (Channel) | SAR2Opt @512 | 627 | 66,7 | 0,1862 | 0,5219 | 0,2896 | 16,08 |
 
-Los autores advierten explícitamente que estos números no son comparables con los publicados en los papers originales de los métodos previos, debido a diferencias en splits, resoluciones y convenciones de evaluación. En particular, la métrica LPIPS tiene dos convenciones en esta literatura que difieren en aproximadamente 0.05: ReFlowSET alimenta la red LPIPS con valores `x*2−1`, mientras que varios evaluadores publicados usan el rango `[0,1]` con `normalize=False`, obteniendo valores sistemáticamente más bajos.
+Los autores advierten de que estas cifras no son comparables con las impresas en los papers originales, ya que difieren las particiones, resoluciones y convenciones del evaluador. En particular, LPIPS tiene dos convenciones en esta literatura que difieren en aproximadamente 0,05: aqui se alimenta `x*2−1` a la red LPIPS, mientras que varios evaluadores publicados usan `[0,1]` con `normalize=False` y obtienen cifras sistematicamente menores.
 
 ## Requisitos de hardware
 
-- El modelo tiene aproximadamente 593 millones de parámetros en total (transformer + autoencoder congelado). En precisión fp32, el uso de VRAM estimado sería del orden de 2.5–3 GB solo para los pesos, más la memoria de activaciones y el procesamiento de imágenes, por lo que podría caber en GPUs de consumo con 8 GB o más, aunque no se ha verificado oficialmente.
-- Las mediciones de latencia reportadas se realizaron en una GPU NVIDIA B200: 1,824 ms por imagen a 256² con NFE 50, y 4,807 ms a 512² con NFE 50. Con NFE 4, los tiempos bajan a 163 ms y 371 ms respectivamente (batch 1).
-- No se proporcionan requisitos mínimos de VRAM ni recomendaciones de GPU específicas en la documentación disponible.
-- Opciones de despliegue: el modelo se integra con `diffusers` (pipeline estándar), por lo que puede ejecutarse con cualquier backend que soporte esta librería (por ejemplo, PyTorch con CUDA). No se menciona soporte para vLLM, llama.cpp u Ollama, dado que no es un modelo de lenguaje.
-- Para uso en producción, se recomienda cuantizar los pesos (por ejemplo, a fp16 o int8) para reducir el consumo de memoria, aunque no se han publicado pruebas oficiales de cuantización.
+- VRAM estimada: no disponible de forma explicita; con 509 millones de parametros del transformer mas 84 millones del autoencoder en float32, el peso ronda los 2,4 GB, por lo que la VRAM necesaria depende del tamano de lote y la resolucion.
+- GPU de referencia en las mediciones: NVIDIA B200, con lote 1.
+- Latencia medida: NFE 50 con guidance 1,5 es la configuracion del resultado principal; 1.824 ms a 256² y 4.807 ms a 512². Con NFE 4, 163 ms a 256² y 371 ms a 512² (11x y 13x mas rapido respectivamente).
+- GPU de consumo: no se han publicado mediciones en GPU de consumo; el modelo deberia caber en tarjetas con suficiente VRAM para el pipeline completo en float32, pero no hay datos verificados.
+- Despliegue: `diffusers` con `DiffusionPipeline` y `custom_pipeline`, ya que las clases del pipeline, transformer, autoencoder y scheduler se distribuyen con el checkpoint y no forman parte de `diffusers`. Las clases tambien estan en GitHub bajo `src/reflowset/`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Carga: cada variante vive en un subdirectorio del mismo repositorio; se descarga con `snapshot_download` y `allow_patterns` y se carga como pipeline local.
 
 ## Comparativa con modelos similares
 
-No se dispone de información detallada sobre modelos comparables específicos en la documentación proporcionada. El paper de ReFlowSET incluye una comparación con quince métodos previos de traducción SAR-EO (cuyos pesos se incluyen en el repositorio bajo `baselines/`), pero no se listan sus nombres ni resultados individuales en la model card. Los autores afirman que ReFlowSET obtiene el mejor valor en DISTS en ambos datasets y en FID, LPIPS y SSIM en SAR2Opt, según su protocolo de evaluación unificado. Para una comparativa exhaustiva, se remite al paper y al archivo `MODEL_ZOO.md` del repositorio GitHub.
+| Modelo | Parametros | Contexto/resolucion | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ReFlowSET (Token/Channel) | 509 M + 84 M | 256² y 512² | SAR a EO | Mixta (`other`) | Pesos publicados en Hugging Face |
+| Quince metodos previos de comparacion | No disponible | No disponible | SAR a EO | Variable por metodo | Pesos en `baselines/` del repositorio |
+| `black-forest-labs/FLUX.2-klein-base-4B` (modelo base declarado) | No disponible | No disponible | Generacion de imagen | No disponible | Hugging Face |
+
+La comparativa cuantitativa completa, con los pesos y la licencia de cada metodo de comparacion, esta en `MODEL_ZOO.md` del repositorio de GitHub. No se dispone de datos de benchmarks de los metodos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia CC BY-NC 4.0 para los pesos: prohibido el uso comercial sin permiso explícito de los autores. El código es Apache-2.0, pero los pesos del modelo y los de los métodos de comparación tienen restricciones adicionales.
-- Los datasets de entrenamiento (QXS-SAROPT y SAR2Opt) no se redistribuyen; QXS-SAROPT requiere citar arXiv:2103.08259 para uso de investigación.
-- Los resultados de benchmarks no son directamente comparables con los de los papers originales de los métodos previos debido a diferencias en protocolos de evaluación; cualquier comparación debe realizarse bajo el mismo protocolo.
-- La métrica LPIPS es sensible a la convención de normalización de entrada; los valores reportados usan `x*2−1`, lo que puede diferir de otras implementaciones.
-- El modelo no tiene capacidades de texto ni razonamiento; es exclusivamente un traductor de imagen a imagen.
-- No se han documentado sesgos específicos, pero al estar entrenado únicamente en dos datasets de teledetección, su generalización a otras regiones geográficas o tipos de sensor puede ser limitada.
-- El muestreo con NFE reducido (4) degrada las métricas de distribución (FID, DISTS, LPIPS) aunque mejore las métricas de píxel (SSIM, PSNR); no deben mezclarse configuraciones de muestreo en una misma comparación.
+- Las cifras de benchmarks no son comparables con las de los papers originales por diferencias de particiones, resoluciones y convenciones del evaluador; en particular, la convencion de LPIPS puede variar en torno a 0,05.
+- Las metricas de pixeles son bajas en terminos absolutos (SSIM en torno a 0,29-0,36 y PSNR en torno a 16 dB), lo que refleja la dificultad intrinseca de la traduccion SAR-EO y limita el realismo fotometrico.
+- Las configuraciones de muestreo forman parte del resultado reportado, no son parametros libres: mezclar NFE 4 y NFE 50 en una misma comparacion invalida la evaluacion, ya que NFE 4 intercambia metricas de distribucion por metricas de pixel.
+- El SAR2Opt se entreno solo con 1.450 imagenes y se detuvo a 20.000 pasos para igualar el presupuesto de muestras, lo que puede limitar la generalizacion a otras zonas geograficas o sensores.
+- La entrada SAR debe ser un PNG de 8 bits de un canal sin conversion de color; el pipeline aplica recorte central y nunca reescalado, por lo que imagenes de otras resoluciones requieren preprocesado externo.
+- Licencia mixta (`other`, `mixed-see-model-card`): es imprescindible revisar la model card y las licencias de los pesos base antes de cualquier uso comercial.
+- No se han publicado datos sobre sesgos geograficos o de sensor, riesgo de alucinacion visual (artefactos plausibles pero inexistentes) ni evaluacion fuera de los dos datasets de entrenamiento.
+- El proyector REPA de entrenamiento no se incluye en los pesos publicados; solo se distribuyen los parametros EMA.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/JeonghyeokDo/ReFlowSET
-- Paper (arXiv): https://arxiv.org/abs/{{ARXIV_ID}} (el ID no está especificado en la model card)
-- Código fuente (GitHub): https://github.com/KAIST-VICLab/ReFlowSET
-- Página del proyecto: https://kaist-viclab.github.io/ReFlowSET_site/
-- README de los métodos de comparación: https://huggingface.co/JeonghyeokDo/ReFlowSET/blob/main/baselines/README.md
-- Model zoo con licencias de los métodos comparados: https://github.com/KAIST-VICLab/ReFlowSET/blob/main/MODEL_ZOO.md
+- Modelo en Hugging Face: https://huggingface.co/JeonghyeokDo/ReFlowSET
+- Paper en IEEE GRSL: https://ieeexplore.ieee.org/document/11780259
+- Preprint en arXiv: https://arxiv.org/abs/2609.00968
+- Codigo: https://github.com/KAIST-VICLab/ReFlowSET
+- Pagina del proyecto: https://kaist-viclab.github.io/ReFlowSET_site/
+- Pesos de metodos de comparacion: https://huggingface.co/JeonghyeokDo/ReFlowSET/tree/main/baselines
+- Tabla comparativa completa: https://github.com/KAIST-VICLab/ReFlowSET/blob/main/MODEL_ZOO.md
+- Modelo base declarado: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
+- Referencias adicionales citadas en los tags: arXiv:2103.08259, arXiv:2609.37496

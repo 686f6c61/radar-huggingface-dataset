@@ -2,84 +2,97 @@
 
 ## Resumen
 
-FPV gate racing es un modelo de control para drones de carreras FPV desarrollado por el usuario Abuudiii. Se trata de una red neuronal convolucional pequena (2,43 millones de parametros) que vuela un cuadricoptero a traves de un circuito de seis puertas utilizando unicamente la imagen de una camara FPV, emitiendo las cuatro ordenes de stick que daria un piloto humano (empuje y velocidades de alabeo, cabeceo y guinada) a 50 Hz.
+FPV gate racing es un modelo de aprendizaje por refuerzo (reinforcement learning) publicado por el usuario Abuudiii en Hugging Face. Consiste en una red neuronal convolucional (CNN) pequena que pilota un cuadricoptero a traves de circuitos de seis puertas usando unicamente la imagen de una camara FPV como entrada, emitiendo los cuatro comandos de mando que un piloto humano accionaria (empuje y velocidades de alabeo, cabeceo y guinada) a 50 Hz. No es un modelo de lenguaje: es una politica de control entrenada mediante imitacion de un profesor basado en estado (una politica PPO) y refinada con DAgger.
 
-El modelo se entrena por imitacion de un profesor basado en estado (una politica PPO que recibe 43 numeros exactos del entorno) mediante el algoritmo DAgger, sin funcion de recompensa para el alumno. Toda la fisica se simula en Crazyflow y el renderizado de camara se realiza en Project AirSim sobre Unreal Engine 5. La relevancia de este trabajo radica en que demuestra que un piloto puramente visual puede igualar practicamente a un profesor con acceso al estado privilegiado en un circuito simulado, con un 95,8 % de exito en episodios aleatorizados frente al 100 % del profesor.
+Todo el entrenamiento y la evaluacion ocurren en simulacion. La fisica la resuelve Crazyflow y el renderizado de la imagen de camara corre a cargo de Project AirSim sobre Unreal Engine 5. El modelo se distribuye en dos variantes: un estudiante afinado especificamente sobre dos circuitos (figura de ocho y subida-picado) y un estudiante entrenado solo con circuitos aleatorios y congelado, que se evalua en cuatro circuitos no vistos durante el entrenamiento.
 
-El repositorio es de tipo reinforcement-learning y no contiene pesos en formato safetensors ni GGUF, sino checkpoints en Python pickle con arrays de numpy. No se declara licencia ni idiomas soportados.
+La relevancia de esta publicacion es acotada pero concreta: documenta un caso de destilacion de politica estado-a-imagen para pilotaje de drones con metricas de exito y choque por circuito, videos de vuelo y un checkpoint de 2,44 M de parametros con latencia de 3,1 ms por llamada en una H100. Es material util para quien investigue imitation learning aplicado a robotica aerea, no para quien busque un modelo generativo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (6 capas convolucionales) + MLP; el profesor es un MLP 3 x 256 con actor y critico separados |
-| Parametros totales | 2,43 M (alumno) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; entrada de 3 frames RGB de 320 x 180 (camara inclinada 20 grados arriba, 110 grados de campo de vision horizontal) mas la accion previa |
+| Arquitectura | CNN (red convolucional) que procesa las ultimas 5 imagenes FPV y emite 4 comandos de mando; politica de control, no un transformer |
+| Parametros totales | 2,44 M (checkpoint `tracks/student_two/ckpt.pkl`) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica; usa las ultimas 5 frames de la camara como ventana de observacion |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | Python pickle (`.pkl`) con arrays de numpy y valores de configuracion planos |
+| Formato de pesos | `.pkl` (checkpoints de Flax/JAX) |
+| Frecuencia de control | 50 Hz |
+| Tamano del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El alumno es una red convolucional de 6 capas seguida de un MLP, con 2,43 M de parametros, que recibe los ultimos tres frames RGB de 320 x 180 y su accion anterior, y produce `[thrust, roll rate, pitch rate, yaw rate]` en el rango [-1, 1] a 50 Hz. El profesor es un MLP de 3 capas de 256 unidades con actor y critico separados, entrenado con PPO durante 6 mil millones de pasos en dos etapas de unos 13 minutos cada una en una H100 con 8.192 drones en paralelo. El profesor recibe como entrada velocidad, actitud, velocidades angulares del cuerpo, las esquinas de las dos puertas siguientes en el marco del cuerpo y la accion previa.
+El modelo es una CNN de 2,44 M de parametros implementada en JAX/Flax. Recibe las ultimas cinco imagenes de la camara FPV, con la siguiente puerta a atravesar dibujada en verde (el resto en magenta), y produce cuatro acciones continuas de mando a 50 Hz. La fisica del cuadricoptero la calcula Crazyflow y el renderizado de las imagenes lo genera Project AirSim sobre Unreal Engine 5.
 
-El alumno se entrena por imitacion supervisada del profesor con DAgger, sin recompensa. Primero se preentrena con un renderizador sintetico rapido y despues se ajusta fino sobre aproximadamente 291.000 frames de Unreal, con las ultimas tres rondas voladas por el propio alumno en Unreal. El preentrenamiento con el renderizador sintetico resulto determinante: con los mismos primeros 171.000 frames de Unreal, la red preentrenada completo tres vueltas en 24 de 24 episodios de prueba y una red entrenada desde cero no lo consiguio en ninguno. La inferencia tarda 5,8 ms por llamada en una H100, frente al paso de control de 20 ms.
+El entrenamiento combina aprendizaje por imitacion con DAgger sobre un profesor basado en estado entrenado previamente con PPO. El estudiante volaba, el profesor etiquetaba la accion correcta para cada estado y el estudiante se reentrenaba de forma iterativa. La variante afinada (`student_two`) partio del checkpoint entrenado con circuitos aleatorios y se ajusto sobre dos circuitos concretos, usando aproximadamente 447.000 frames de Unreal volados en cuatro rondas, mezclados al 30% de cada lote con frames anteriores de circuitos aleatorios. La variante congelada (`student_asis`) se entreno solo con circuitos generados aleatoriamente y no se ajusto despues.
 
 ## Capacidades
 
-- Control de vuelo end-to-end a partir de imagen FPV: genera empuje y velocidades de alabeo, cabeceo y guinada a 50 Hz.
-- Vuelo de circuito cerrado con historial de tres frames y realimentacion de la accion previa.
-- Generalizacion a layouts de puertas aleatorizados (desviaciones de mas o menos 0,3 m y mas o menos 0,2 rad por puerta), masa, empuje, resistencia y retardo de comando por episodio.
-- Vuelo de al menos tres vueltas en el 95,8 % de 192 episodios aleatorizados retenidos.
-- Capacidad de imitacion de una politica profesora basada en estado privilegiado.
-- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingues ni modos de razonamiento; no es un modelo de lenguaje.
+- Pilotaje autonomo de un cuadricoptero a traves de circuitos de seis puertas usando solo imagen de camara FPV.
+- Emision de cuatro comandos de mando (empuje, velocidad de alabeo, velocidad de cabeceo, velocidad de guinada) a 50 Hz.
+- Generalizacion a circuitos no vistos durante el entrenamiento, con degradacion medible segun la dificultad del trazado.
+- Tolerancia a aleatorizacion de fisica del dron, posiciones de puertas (±0,3 m, ±0,2 rad por puerta) y puntos de aparicion.
+- Deteccion implicita de la siguiente puerta mediante el resaltado en verde en la imagen de entrada.
+- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingues, vision general, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Investigacion en aprendizaje por imitacion: el par profesor-alumno sirve como banco de pruebas reproducible para estudiar DAgger y el efecto del preentrenamiento con renderizadores sinteticos frente a datos fotorrealistas.
-- Desarrollo de pilotos visuales para simulacion: el checkpoint del alumno puede integrarse en el bucle de Crazyflow y Project AirSim para volar el circuito Blocks y comparar politicas de control.
-- Generacion de datos de entrenamiento: el profesor basado en estado puede etiquetar trayectorias a gran escala (8.192 drones en paralelo) para alimentar futuros alumnos visuales.
-- Evaluacion de robustez ante aleatorizacion de dominio: el protocolo de episodios con variacion de masa, empuje, resistencia y retardo permite medir la degradacion de una politica visual de forma controlada.
-- Docencia y divulgacion: el video de vuelo y el grafico de trayectorias comparadas alumno-profesor facilitan explicar la diferencia entre politicas con estado privilegiado y politicas puramente visuales.
-- Base para transferencia a hardware real: aunque no se ha probado en un controlador de vuelo real, la arquitectura ligera (2,43 M de parametros, 5,8 ms en H100) es un punto de partida razonable para experimentos de simulación a realidad.
+- Investigacion en imitation learning para robotica aerea: sirve como referencia reproducible de destilacion estado-a-imagen con DAgger, con checkpoints y videos publicados para comparar metodologias.
+- Desarrollo de pilotos automaticos en simulacion: el modelo puede integrarse en un pipeline de Crazyflow + Project AirSim para validar controladores antes de trasladarlos a hardware real.
+- Benchmark de generalizacion en navegacion visual: los cuatro circuitos no vistos (circuit, slalom, clockwise, sprint into a hairpin) permiten medir la caida de rendimiento de una politica visual ante trazados fuera de distribucion.
+- Docencia y divulgacion de RL aplicado: los videos con vista del piloto, camara de persecucion y vista cenital facilitan explicar como una politica visual imita a un profesor basado en estado.
+- Estudio de robustez ante aleatorizacion de fisica: el modelo esta evaluado con fisica del dron y posiciones de puertas aleatorizadas, lo que lo hace util para analizar sensibilidad a perturbaciones.
+- Base para fine-tuning en circuitos especificos: el flujo documentado (partir del checkpoint aleatorio y afinar sobre dos pistas con cuatro rondas de DAgger) es replicable para nuevos trazados.
+- Analisis de modos de fallo en vuelo visual: el caso del circuito con horquilla, donde 31 de 35 choques ocurren en el tramo posterior a la horquilla por perdida de vision de la siguiente puerta, es un ejemplo concreto de fallo por oclusion para estudiar.
 
 ## Benchmarks y rendimiento
 
-| Piloto | Entrada | Aleatorizado: 3 o mas vueltas (192 episodios retenidos) | Choques | Tiempo por vuelta | Circuito nominal: 3 o mas vueltas (24 episodios) |
-|---|---|---|---|---|---|
-| Alumno (`student/ckpt.pkl`) | 3 frames de camara + accion previa | 95,8 % (184) | 4,2 % (8) | 4,60 s | 100 % |
-| Profesor (`teacher/ckpt_latest.pkl`) | estado exacto (43 numeros) | 100 % | 0 % | 4,59 s | 100 % |
+Resultados de la variante afinada (`student_two`), entrenada sobre los dos circuitos indicados. Episodios de 30 s con fisica y posiciones de puertas aleatorizadas, 96 episodios por circuito:
 
-Los 8 choques del alumno son impactos contra el marco de las puertas y 7 de ellos ocurren en los primeros 4 segundos, antes de la tercera puerta. El fichero `student/eval.json` cubre 216 episodios aleatorizados (96,3 % con tres vueltas); los primeros 24 repiten la semilla de una evaluacion anterior cuyos vuelos entraron en los datos de entrenamiento y quedan excluidos de la tabla (los 24 completaron tres vueltas).
+| Circuito (entrenado) | >= 3 vueltas [IC 95%] | Choques | Tiempo por vuelta | Circuito nominal, >= 3 vueltas (24 ep.) | Profesor, mismos episodios |
+|---|---|---|---|---|---|
+| Figura de ocho | 100% [96, 100] | 0% | 6,74 s | 100% | 100% (6,75 s) |
+| Subida y picado | 100% [96, 100] | 0% | 5,10 s | 100% | 100% (5,09 s) |
+
+Resultados de la variante congelada (`student_asis`), entrenada solo con circuitos aleatorios y evaluada en cuatro circuitos no vistos. 48 episodios por circuito:
+
+| Circuito (no entrenado) | >= 3 vueltas [IC 95%] | Choques | Tiempo por vuelta | Circuito nominal, >= 3 vueltas (24 ep.) | Profesor, mismos episodios |
+|---|---|---|---|---|---|
+| Circuit | 91,7% [80, 97] | 10,4% | 4,97 s | 100% | 100% |
+| Slalom | 79,2% [66, 88] | 27,1% | 6,62 s | 87,5% | 100% |
+| Clockwise | 72,9% [59, 83] | 33,3% | 5,10 s | 100% | 100% |
+| Sprint into a hairpin | 35,4% [23, 50] | 72,9% | 6,44 s | 8,3% | 100% |
+
+Con cero choques en 96 episodios, el intervalo de confianza admite una tasa de choque de hasta aproximadamente el 4%. En el circuito con horquilla, 31 de los 35 choques se producen en el tramo inmediatamente posterior a la horquilla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo tiene solo 2,43 M de parametros, por lo que el peso de los parametros es del orden de decenas de MB en precision completa.
-- GPU recomendadas: H100 para el bucle de evaluacion completo (5,8 ms por llamada de inferencia); no se especifican otros modelos.
-- Cabe en GPU de consumo: no disponible como dato explicito, aunque el tamano del modelo sugiere que si; no se ha verificado.
-- Opciones de despliegue: carga mediante `fpv/` del repositorio de GitHub junto con `jax`, `flax` y `optax`; el vuelo en bucle cerrado requiere Crazyflow y Project AirSim (Unreal Engine 5).
-- Latencia y throughput: 5,8 ms por llamada en una H100 frente a un paso de control de 20 ms a 50 Hz; no se publican cifras de throughput para otras GPU.
+- VRAM estimada para inferencia: no disponible; con 2,44 M de parametros el modelo es muy pequeno y cabe holgadamente en cualquier GPU moderna, aunque la cifra exacta no se publica.
+- GPU recomendadas: el autor reporta 3,1 ms por llamada en una NVIDIA H100. Por el tamano del modelo, GPUs de consumo como RTX 4090 o RTX 3090 deberian ser suficientes, aunque no se aportan mediciones en esas tarjetas.
+- Cabe en GPU de consumo: si, por el reducido numero de parametros, aunque no hay cifras publicadas de latencia en esas GPU.
+- Opciones de despliegue: el modelo esta implementado en JAX/Flax (checkpoints `.pkl`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de politica de control.
+- Latencia y throughput: 3,1 ms por llamada en H100, equivalente a unos 322 Hz de frecuencia de inferencia, muy por encima de los 50 Hz de control que requiere el pilotaje.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros modelos de pilotaje visual de drones comparables ni datos de referencia cruzada.
+No se dispone en la informacion proporcionada de modelos comparables de pilotaje visual de drones con metricas publicadas en las mismas condiciones (mismos circuitos, misma aleatorizacion y mismo profesor). El unico punto de comparacion interno es el profesor basado en estado, que alcanza el 100% de exito en todos los episodios evaluados, frente al estudiante visual, que rinde entre el 35,4% y el 100% segun el circuito. No hay datos para comparar con alternativas externas.
 
 ## Limitaciones y advertencias
 
-- Un unico circuito en una unica escena de Unreal (Blocks); otra pista u otro aspecto visual no esta probado.
-- Velocidad de crucero de unos 4 m/s sobre un dron simulado de clase Crazyflie (`cf21B_500`); no es pilotaje de carreras agresivo.
-- Solo simulacion: no se ha ejecutado contra firmware real de controlador de vuelo ni con una camara real.
-- Los checkpoints son pickles de Python; deserializarlos puede ejecutar codigo, por lo que solo deben cargarse desde una fuente de confianza.
-- No se declara licencia, lo que impide conocer las condiciones de uso comercial.
-- No se declaran sesgos conocidos ni tasas de alucinacion porque no es un modelo generativo de texto; el riesgo principal es el fallo de control (choques) en condiciones fuera de distribucion.
-- El 4,2 % de choques del alumno se concentra en los primeros segundos del episodio, lo que sugiere fragilidad en la fase de arranque.
+- Todo el entrenamiento y la evaluacion son en simulacion; no hay evidencia de transferencia a un dron real.
+- La variante congelada falla de forma acusada en el circuito con horquilla (35,4% de exito en tres vueltas, 72,9% de choques), con un modo de fallo identificado: perdida de vision de la siguiente puerta tras la horquilla.
+- El modelo depende de que la siguiente puerta este resaltada en verde en la imagen; sin esa marca, en circuitos no vistos la imagen por si sola no indica que puerta toca.
+- La ventana de observacion es de solo cinco frames, lo que limita la memoria temporal ante oclusiones o maniobras largas.
+- La licencia no esta disponible, por lo que no puede confirmarse el uso comercial.
+- No hay informacion sobre sesgos, alucinacion (concepto no aplicable a una politica de control) ni comportamiento fuera de los circuitos y condiciones de simulacion descritos.
+- El intervalo de confianza con cero choques en 96 episodios admite una tasa real de hasta el 4%, por lo que las cifras de exito no deben interpretarse como garantia absoluta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Abuudiii/fpv-gate-racing
 - Codigo y write-up: https://github.com/Abuudiii/rl-experiments/tree/main/fpv-racing
 - Crazyflow (motor de fisica): https://github.com/learnsyslab/crazyflow
-- Project AirSim (renderizado en Unreal Engine 5): https://github.com/iamaisim/ProjectAirSim
-- Video de vuelo: https://huggingface.co/Abuudiii/fpv-gate-racing/resolve/main/fpv_flight.mp4
+- Project AirSim (renderizado): https://github.com/iamaisim/ProjectAirSim

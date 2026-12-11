@@ -2,84 +2,86 @@
 
 ## Resumen
 
-TinyCyclic-400M-Base es un modelo de lenguaje de tipo base publicado en Hugging Face por el usuario ExtraX1. Por su nombre y su tamano declarado (400M), se trata de un modelo compacto orientado a experimentacion y a tareas de generacion de texto con requisitos de computo muy bajos, probablemente entrenado desde cero o mediante ajuste sobre una arquitectura pequena. La model card publicada no incluye informacion sobre arquitectura, datos de entrenamiento, tokenizador ni rendimiento, por lo que la mayor parte de sus especificaciones tecnicas no esta disponible.
+TinyCyclic-0.4B-Base es un modelo de lenguaje experimental desarrollado por ExtraX1 que emplea una arquitectura de transformer con bucles (looped transformer). En lugar de aumentar el número de parámetros, el modelo reutiliza un conjunto reducido de capas aplicándolas varias veces, de modo que consigue una profundidad efectiva mayor con un tamaño compacto. Según la model card, cuenta con aproximadamente 0,4 mil millones de parámetros, 14 capas únicas repetidas en 3 ciclos (profundidad efectiva de 30 capas) y un contexto de 4096 tokens.
 
-El modelo se distribuye bajo una licencia personalizada denominada "extra-lodl", vinculada a un fichero LICENSE en el propio repositorio. No se especifican idiomas soportados ni pipeline de inferencia en los metadatos de Hugging Face, y el repositorio no registra descargas ni interacciones en el momento de la consulta, lo que sugiere un lanzamiento muy reciente o un proyecto en fase inicial.
+El modelo se encuentra en estado de desarrollo activo ("under construction") y su objetivo declarado es servir como prueba de concepto (PoC) de la arquitectura looped, con planes de preentrenamiento progresivo y un ajuste fino posterior orientado a un carácter "cínico" y filosófico. Se entrenó sobre una mezcla equilibrada de 5.300 millones de tokens distribuidos en cuatro dominios principales (inglés, ruso, código y lógica/matemáticas, con una porción menor de chino), tokenizados con un BPE propio de 64.000 tokens.
 
-Su relevancia practica es limitada por la ausencia de documentacion y de resultados publicados, pero puede resultar interesante para quienes quieran experimentar con modelos de menos de 500 millones de parametros en entornos con recursos restringidos, siempre que se acepten las condiciones de la licencia personalizada y se valide su comportamiento de forma empirica.
+Es relevante ahora porque explora una vía alternativa al escalado convencional de parámetros: aumentar la profundidad efectiva mediante el reciclado de capas, una idea que ha ganado interés en la investigación reciente sobre eficiencia computacional. No obstante, al tratarse de un modelo pequeño y en fase temprana, sus resultados prácticos aún no están validados públicamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 400M (segun el nombre del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | extra-lodl (licencia personalizada, fichero LICENSE en el repositorio) |
-| Formato de pesos | no disponible |
+| Arquitectura | Looped Transformer (14 capas únicas, 3 ciclos, profundidad efectiva de 30 capas) |
+| Parametros totales | ~0,4B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens (fase PoC) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés, ruso, chino (según etiquetas y datos de entrenamiento); el campo de idiomas de Hugging Face figura como no disponible |
+| Licencia | ExtraLODL v1.1 (ExtraX0 Liberal Open Development License) LM Edition |
+| Formato de pesos | No disponible (el repositorio contiene chunks `.bin` de tokens preparados en `prepared_tokens/`; tamaño del repo: 63,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. El nombre sugiere un modelo de aproximadamente 400 millones de parametros, pero se desconoce si emplea un transformer denso, una variante con atencion eficiente, un esquema hibrido o alguna otra aproximacion. El termino "Cyclic" del nombre podria aludir a algun mecanismo recurrente o ciclico, pero no hay documentacion que lo confirme.
+La arquitectura es un transformer con capas recicladas: 14 capas únicas que se aplican en 3 ciclos, lo que da una profundidad efectiva de 30 capas sin incrementar el número de parámetros. Esta técnica busca mejorar la capacidad de representación y el razonamiento con un coste paramétrico reducido. El tokenizador es un BPE personalizado de 64.000 tokens, publicado de forma independiente en el repositorio ExtraX1/TinyCyclic-Tokenizer.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento (numero de tokens, composicion, proporciones de codigo o multilingualidad), sobre la existencia de fases de ajuste supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o destilacion. Toda esta seccion debe considerarse no disponible hasta que el autor publique documentacion adicional.
+El entrenamiento se realizó sobre una mezcla de 5.300 millones de tokens repartidos en cuatro dominios: inglés (2.400 millones, con FineWeb-Edu y un corpus de filosofía), ruso (1.400 millones, con Wikipedia en ruso y configuraciones del dataset DaruLM), código (750 millones, de The Stack v3) y lógica/matemáticas (500 millones, con OpenMathInstruct-2 y sus soluciones paso a paso). Se añade una porción de chino (250 millones, FineWeb-Edu-Chinese-V2.2) para mantener la multilingüidad del tokenizador. No se menciona en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: al tratarse de un modelo de tipo base, su capacidad principal esperada es la continuacion y generacion de texto, sin un ajuste instructivo documentado.
-- Razonamiento y codigo: no disponible; no hay evidencia publicada de capacidades especificas en matematicas, codigo o razonamiento multi-paso.
-- Tool calling / function calling: no disponible; no se documenta soporte de llamadas a herramientas.
-- Agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; los metadatos no declaran idiomas.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generación de texto en inglés, ruso y chino, con especial énfasis en contenido educativo y enciclopédico.
+- Razonamiento abstracto y filosófico, apoyado por el corpus de filosofía y los datos de DaruLM.
+- Generación de código, gracias a los 750 millones de tokens de The Stack v3.
+- Razonamiento matemático con cadenas de pensamiento, a partir de OpenMathInstruct-2.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües limitadas a los idiomas presentes en el corpus (inglés, ruso, chino).
+- Modo "thinking" o vision/audio: no disponible.
 
 ## Casos de uso
 
-- Experimentacion academica con modelos pequenos: el tamano de 400M permite entrenar, ajustar y evaluar el modelo en una unica GPU de consumo, lo que resulta util para estudiar dinamicas de entrenamiento o tecnicas de destilacion sobre arquitecturas compactas.
-- Prototipado rapido de pipelines de generacion de texto: puede integrarse en un entorno de pruebas para validar tokenizadores, plantillas de prompt y flujos de inferencia antes de migrar a modelos mayores.
-- Generacion de texto en dispositivos con recursos limitados: por su tamano, es candidato a ejecutarse en CPU o en GPUs de gama baja, siempre que se cuantice y se validen sus resultados de forma empirica.
-- Fine-tuning especifico de dominio: al ser un modelo base, puede servir como punto de partida para ajustes supervisados en tareas acotadas (clasificacion de texto, resumen de documentos cortos) con datasets pequenos.
-- Investigacion sobre licencias y modelos personalizados: el uso de una licencia "extra-lodl" lo convierte en un caso de estudio para analizar implicaciones legales en despliegues comerciales.
-- Educacion y docencia: util para ilustrar el ciclo completo de publicacion de un modelo en Hugging Face, desde la subida de pesos hasta la definicion de la model card y la licencia.
-
-En todos los casos, la ausencia de benchmarks y de documentacion obliga a realizar una evaluacion propia antes de cualquier uso en produccion.
+- Investigación sobre arquitecturas eficientes: el modelo sirve como banco de pruebas para estudiar si el reciclado de capas mejora el rendimiento por parámetro frente a transformers convencionales de tamaño similar.
+- Generación de texto educativo: puede emplearse para redactar explicaciones y resúmenes de contenido académico, aprovechando el peso de FineWeb-Edu y Wikipedia en su entrenamiento.
+- Prototipado de asistentes multilingües en ruso e inglés: su mezcla de datos permite experimentar con respuestas en ambos idiomas en entornos de bajo presupuesto de cómputo.
+- Generación y autocompletado de código en pipelines de desarrollo: los 750 millones de tokens de código permiten probar sugerencias de fragmentos en editores o scripts de CI/CD, aunque con validación humana obligatoria.
+- Razonamiento matemático asistido: útil para experimentar con resolución de problemas paso a paso en entornos de investigación, dado el uso de OpenMathInstruct-2.
+- Experimentación con ajuste fino filosófico: la hoja de ruta del autor prevé un SFT orientado a un carácter cínico, lo que lo hace adecuado para estudios sobre personalidad y estilo en modelos pequeños.
+- Docencia y demostraciones: al ser un modelo de 0,4B, puede ejecutarse en hardware modesto para clases o talleres sobre arquitecturas looped.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 400M en precision fp16 se puede estimar en torno a 1 GB de pesos, y en cuantizacion de 8 bits en torno a 0,5 GB, si bien estas cifras son estimaciones genericas y no estan confirmadas por el autor.
-- GPU recomendadas: no disponible; por tamano, cualquier GPU con al menos 4-8 GB de VRAM deberia poder alojarlo, incluidas GTX 1650, RTX 3060 o superiores.
-- Compatibilidad con GPU de consumo: probable por el tamano, aunque no confirmada.
-- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, y se desconoce el formato de pesos.
+- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de ~0,4B en precisión completa (fp32) se requerirían del orden de 1,6 GB solo para pesos, y en fp16/bf16 alrededor de 0,8 GB, sin contar caché de KV ni overhead.
+- GPU recomendadas: no disponible en la información proporcionada.
+- ¿Cabe en GPU de consumo? Por tamaño paramétrico, sí es plausible en GPUs de consumo con suficiente VRAM, aunque no hay confirmación oficial.
+- Opciones de despliegue: no disponible (no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| TinyCyclic-400M-Base | 400M (segun nombre) | no disponible | extra-lodl | Hugging Face |
-| Alternativas de ~400M | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con modelos de la misma categoria. Se recomienda consultar modelos base de tamano similar ampliamente documentados (por ejemplo, variantes pequenas de familias tipo GPT-2, Pythia o Qwen) para establecer una linea base de comparacion, aunque sus datos no forman parte de la informacion proporcionada.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de la misma categoría ni datos de rendimiento que permitan establecer una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se conocen arquitectura, datos de entrenamiento, tokenizador ni contexto maximo, lo que impide evaluar su idoneidad para tareas concretas.
-- Riesgo elevado de alucinacion: al ser un modelo base de 400M sin ajuste instructivo documentado, es esperable que genere texto plausible pero factualmente incorrecto.
-- Sesgos desconocidos: al no publicarse la composicion del corpus, no es posible anticipar sesgos de genero, raza, idioma o dominio.
-- Limitaciones de idioma: no se declaran idiomas soportados; el rendimiento en castellano es incierto.
-- Licencia restrictiva o poco clara: la licencia "extra-lodl" es personalizada y requiere revisar el fichero LICENSE del repositorio antes de cualquier uso comercial; no se garantiza permiso de uso comercial.
-- Falta de validacion externa: cero descargas y cero likes en el momento de la consulta implican ausencia de validacion por parte de la comunidad.
-- Sin garantias de soporte: no se documenta mantenimiento, versionado ni canal de soporte por parte del autor.
+- Modelo en desarrollo activo: la model card indica explícitamente el estado "under construction" y varias tareas de la hoja de ruta pendientes (preentrenamiento PoC, escalado a 5B tokens, SFT).
+- Tamaño reducido (~0,4B): capacidad limitada en comparación con modelos de mayor escala; riesgo elevado de alucinación y de respuestas superficiales.
+- Contexto corto (4096 tokens): restringe el uso en tareas que requieran ventanas largas.
+- Cobertura lingüística limitada: solo inglés, ruso y chino; no hay datos sobre castellano.
+- Licencia ExtraLODL v1.1: es una licencia personalizada ("other"), por lo que conviene revisar el archivo LICENSE antes de cualquier uso comercial; las condiciones exactas no se detallan en la información disponible.
+- Sin datos de benchmarks ni de alineación: no hay evidencia pública de rendimiento ni de mitigación de sesgos.
+- Repositorio de gran tamaño (63,2 GB) que incluye chunks de tokens preparados, lo que puede complicar la descarga y el despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ExtraX1/TinyCyclic-400M-Base
-- Fichero de licencia: https://huggingface.co/ExtraX1/TinyCyclic-400M-Base/blob/main/LICENSE
-- Perfil del autor: https://huggingface.co/ExtraX1
+- Tokenizador: https://huggingface.co/ExtraX1/TinyCyclic-Tokenizer
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset DaruLM: https://huggingface.co/datasets/dichspace/darulm
+- Dataset The Stack v3: https://huggingface.co/datasets/HuggingFaceCode/stack-v3-train
+- Dataset Philosophy Corpus: https://huggingface.co/datasets/LisaMegaWatts/philosophy-corpus
+- Dataset FineWeb-Edu-Chinese-V2.2: https://huggingface.co/datasets/opencsg/Fineweb-Edu-Chinese-V2.2
+- Dataset OpenMathInstruct-2: https://huggingface.co/datasets/nvidia/OpenMathInstruct-2

@@ -2,84 +2,89 @@
 
 ## Resumen
 
-Yousuf-quran-asr es una conversión al formato ggml (float16) del modelo `tarteel-ai/whisper-base-ar-quran`, un Whisper base ajustado para el reconocimiento automático de recitación del Corán en árabe. Lo publica el usuario Ahm20 en Hugging Face y su propósito es servir como motor de inferencia en dispositivo (on-device) para la aplicación islámica gratuita «يوسف», que verifica la recitación coránica en modo de memorización (hifz) sin enviar el audio fuera del teléfono.
+Yousuf-quran-asr es una conversion al formato ggml del modelo `tarteel-ai/whisper-base-ar-quran`, un Whisper base ajustado para el reconocimiento de recitacion coranica en arabe. Lo publica el usuario Ahm20 en Hugging Face y su proposito es servir de motor de transcripcion en el dispositivo (on-device) para la aplicacion movil gratuita «يوسف» (Yousuf), que verifica la recitacion del Coran en modo de memorizacion (hifz) sin que el audio salga nunca del telefono.
 
-El modelo no introduce fine-tuning ni modificación de pesos: es una conversión directa del checkpoint PyTorch original de Tarteel AI al formato binario que consume whisper.cpp, lo que permite ejecutarlo en CPU y en dispositivos móviles con requisitos de memoria muy bajos. Al derivar de Whisper base, hereda su arquitectura transformer encoder-decoder con aproximadamente 74 millones de parámetros y una ventana de contexto de audio de 30 segundos.
+El modelo no introduce ningun ajuste fino adicional: los pesos se convierten directamente desde el checkpoint PyTorch original a float16 en formato ggml y se ofrece ademas una cuantizacion q8_0 de 8 bits. Se apoya en la arquitectura encoder-decoder transformer de OpenAI Whisper en su variante base (unos 74 millones de parametros) y hereda las capacidades multilingues del original, aunque esta especializado en arabe coranico.
 
-Su relevancia es acotada pero clara: cubre un nicho concreto (ASR especializado en recitación coránica en árabe) y ofrece una vía de despliegue ligera y privada, con licencia Apache 2.0, para aplicaciones educativas o religiosas que necesiten funcionar sin conectividad ni servidores externos.
+Su relevancia practica reside en el binario compacto (81 MB en q8_0) y en la latencia medida en un telefono de gama media: entre 0,9 y 1,3 segundos para clips de 6 a 7 segundos con 6 hilos, frente a 1,5-2,0 segundos del f16, con salida identica en los clips de prueba. La licencia Apache 2.0 permite uso comercial y distribucion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder-decoder (Whisper base) |
-| Parámetros totales | Aproximadamente 74 millones (Whisper base) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana de audio de 30 segundos (estándar de Whisper) |
-| Tipos de cuantización | float16 (único formato publicado, ggml f16) |
-| Idiomas soportados | Árabe (ar) |
+| Parametros totales | ~74 millones (variante base de Whisper; no confirmado explicitamente en la model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | ventana de audio de 30 segundos (heredada de Whisper; no indicada en la model card) |
+| Tipos de cuantizacion | f16 y q8_0 (8 bits) en formato ggml |
+| Idiomas soportados | arabe (ar) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ggml (`ggml-tarteel-base-quran.bin`, 147.951.465 bytes) |
+| Formato de pesos | ggml (`.bin`); el checkpoint original en PyTorch esta en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de OpenAI Whisper en su variante base: un transformer encoder-decoder con atención completa, diseñado para transcripción de audio en fragmentos de 30 segundos. El modelo original de Tarteel AI fue ajustado sobre `whisper-base` para el dominio específico de la recitación coránica en árabe, aunque la información disponible no detalla el volumen ni la composición del dataset de ajuste, ni si se emplearon técnicas de RLHF o DPO.
+El modelo es una conversion de pesos, no un reentrenamiento. La arquitectura es la de Whisper base: un encoder que procesa espectrogramas mel de 80 canales y un decoder autorregresivo que genera tokens de texto, ambos con atencion multi-cabeza estandar. El checkpoint de origen, `tarteel-ai/whisper-base-ar-quran`, fue ajustado por Tarteel AI sobre Whisper base de OpenAI para recitacion coranica en arabe; los detalles del dataset y del procedimiento de ajuste no se recogen en la model card de esta conversion.
 
-La contribución de esta ficha es exclusivamente de formato: la conversión a ggml en float16 realizada por Ahm20 no modifica los pesos ni aplica entrenamiento adicional, y está pensada para su uso con whisper.cpp. No se documentan innovaciones técnicas propias (decodificación especulativa, atención lineal u otras) más allá de las inherentes a Whisper y a la optimización de inferencia que aporta whisper.cpp en CPU.
+La unica transformacion aplicada es la conversion de PyTorch a ggml en float16, sin fine-tuning ni otras modificaciones, y la posterior cuantizacion q8_0 mediante la herramienta `quantize` de whisper.cpp. El autor reporta que la salida del modelo q8_0 es identica a la del f16 en los clips de prueba, lo que sugiere que la cuantizacion a 8 bits no degrada la transcripcion en este dominio concreto.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) especializado en recitación del Corán en árabe.
-- Transcripción de audio en fragmentos de hasta 30 segundos por pasada.
-- Ejecución on-device en CPU mediante whisper.cpp, sin dependencia de GPU ni de servicios en la nube.
-- Verificación de recitación en modo memorización (hifz), que es el caso de uso declarado por la aplicación que lo integra.
-- Procesamiento local con privacidad por diseño: el audio no abandona el dispositivo.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio más allá del ASR ni modo thinking.
-- Capacidad multilingüe limitada al árabe; no se declaran otros idiomas.
+- Reconocimiento automatico de voz (ASR) de recitacion coranica en arabe, orientado a la verificacion de memorizacion (hifz).
+- Transcripcion de clips cortos de audio, con latencia inferior a 1,5 segundos en movil de gama media para clips de 6-7 segundos.
+- Inferencia completamente local y offline mediante whisper.cpp, sin envio de audio a servidores externos.
+- Ejecucion en CPU con hilos configurables (6 hilos en la prueba del autor).
+- Soporte de decodificacion greedy (configuracion usada en la prueba de latencia).
+- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio mas alla del ASR.
 
 ## Casos de uso
 
-- Verificación de recitación en aplicaciones de memorización (hifz): el modelo compara la recitación del usuario con el texto coránico esperado, y su ejecución local permite hacerlo sin conexión y sin exponer el audio, algo crítico en un contexto religioso y educativo.
-- Aplicaciones móviles sin conectividad: al pesar unos 148 MB en f16 y ejecutarse con whisper.cpp, puede integrarse en apps Android o iOS para entornos con red intermitente o inexistente.
-- Herramientas de estudio para madrasas y centros educativos: transcripción de sesiones de recitación para su revisión posterior por parte del profesor, con bajo coste de infraestructura al no requerir servidores GPU.
-- Corrección de pronunciación y tajwid: al estar ajustado al dominio coránico, sirve como base para sistemas que señalen discrepancias entre lo recitado y el texto de referencia.
-- Investigación en ASR de dominio específico: punto de partida ligero para experimentos de ajuste fino o evaluación en árabe coránico sin necesidad de infraestructura pesada.
-- Prototipado rápido en escritorio: con whisper.cpp se puede desplegar en portátiles convencionales para validar pipelines de audio antes de invertir en modelos mayores.
-- Archivado y búsqueda de recitaciones: transcripción por lotes de grabaciones para indexarlas y permitir búsquedas por texto en bibliotecas de audio.
+- Verificacion de memorizacion del Coran en aplicaciones moviles: el modelo transcribe la recitacion del usuario y la compara con el texto esperado, gracias a su tamano reducido (81 MB en q8_0) y a la inferencia offline, que preserva la privacidad del audio.
+- Aplicaciones educativas de aprendizaje de tajwid y recitacion: permite dar retroalimentacion inmediata sobre la pronunciacion sin depender de conectividad.
+- Herramientas de accesibilidad para personas con discapacidad visual que recitan el Coran y necesitan confirmacion automatica de su recitacion.
+- Dispositivos embebidos y de bajo consumo: el binario q8_0 y el soporte de whisper.cpp en CPU lo hacen viable en telefonos de gama media y en hardware sin GPU.
+- Transcripcion por lotes de grabaciones coranicas cortas en servidores sin GPU, usando whisper.cpp en modo CPU con multiples hilos.
+- Prototipado rapido de pipelines de ASR en arabe coranico dentro de proyectos de investigacion, al partir de un checkpoint ya ajustado y con licencia permisiva.
+- Distribucion en aplicaciones de escritorio o moviles de codigo abierto: la licencia Apache 2.0 permite integrar el modelo en productos comerciales y redistribuirlo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo aporta mediciones de latencia en un Galaxy A17 con 6 hilos y decodificacion greedy:
+
+| Configuracion | Tamano del archivo | Latencia (clips de 6-7 s) |
+|---|---|---|
+| q8_0 | 81.768.585 bytes | 0,9-1,3 s |
+| f16 | 147.951.465 bytes | 1,5-2,0 s |
+
+La salida fue identica entre ambas configuraciones en los clips de prueba.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica de forma directa, ya que el modelo está pensado para CPU; en GPU, el fichero f16 de aproximadamente 148 MB requiere menos de 1 GB de memoria.
-- GPU recomendadas: cualquiera con al menos 1 GB de memoria libre; el modelo es viable incluso en iGPU. Para CPU, cualquier procesador moderno de escritorio o móvil es suficiente.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo actual (RTX 3060, RTX 4090, etc.), con un uso de memoria marginal.
-- Opciones de despliegue: whisper.cpp (formato nativo ggml); también puede ejecutarse el checkpoint original de PyTorch con la librería transformers si se convierte de vuelta, aunque no es el propósito de esta publicación.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán del hardware y de la longitud del audio.
+- VRAM/RAM estimada: el modelo q8_0 ocupa unos 82 MB en disco y requiere un consumo de memoria similar en tiempo de ejecucion; el f16 ocupa unos 148 MB. Cabe holgadamente en cualquier telefono o equipo moderno.
+- GPU recomendadas: no requiere GPU; esta pensado para CPU. En caso de usarse GPU, cualquier tarjeta con mas de 1 GB de memoria es suficiente, aunque no se documentan aceleraciones.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer (RTX 4090, RTX 3060, etc.), aunque el caso de uso principal es CPU.
+- Opciones de despliegue: whisper.cpp (formato nativo ggml), con soporte de cuantizacion q8_0 y f16; no se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: 0,9-1,3 s por clip de 6-7 s en Galaxy A17 con 6 hilos (q8_0); 1,5-2,0 s con f16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de audio | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Ahm20/yousuf-quran-asr | ~74 M (Whisper base) | 30 s | Árabe | Apache 2.0 | ggml f16 |
-| tarteel-ai/whisper-base-ar-quran | ~74 M (Whisper base) | 30 s | Árabe | Apache 2.0 (según modelo base) | PyTorch (safetensors/bin) |
-| openai/whisper-base | ~74 M | 30 s | Multilingüe | MIT | PyTorch, ggml (conversiones de terceros) |
-| openai/whisper-small | ~244 M | 30 s | Multilingüe | MIT | PyTorch, ggml (conversiones de terceros) |
+| Ahm20/yousuf-quran-asr | ~74 M (base) | 30 s (heredado de Whisper) | arabe | Apache 2.0 | ggml |
+| tarteel-ai/whisper-base-ar-quran | ~74 M (base) | 30 s | arabe | Apache 2.0 | PyTorch |
+| openai/whisper-base | ~74 M | 30 s | multilingue (99 idiomas) | MIT | PyTorch, ggml (via whisper.cpp) |
 
-La comparación con `whisper-base` y `whisper-small` de OpenAI es pertinente por tamaño y tarea, pero no se dispone de datos de rendimiento comparativo en la información proporcionada.
+La diferencia principal frente al checkpoint original es el formato (ggml frente a PyTorch) y la cuantizacion q8_0, que reduce el tamano a la mitad con salida identica en las pruebas del autor. Frente a whisper-base original, este modelo esta especializado en arabe coranico, por lo que deberia rendir mejor en ese dominio concreto, aunque no se aportan metricas comparativas (WER) que lo confirmen.
 
 ## Limitaciones y advertencias
 
-- Es una conversión de formato sin reentrenamiento: hereda íntegramente los sesgos y errores del modelo original de Tarteel AI.
-- Riesgo de alucinación inherente a Whisper, especialmente con audio ruidoso, silencios o recitaciones muy alejadas del dominio de entrenamiento.
-- Especialización estrecha: está ajustado a recitación coránica en árabe y no debe esperarse un buen rendimiento en árabe coloquial, otros dialectos o en otros idiomas.
-- Ventana de audio limitada a 30 segundos por pasada, lo que exige segmentar recitaciones largas.
-- Solo se publica el formato ggml f16; no hay cuantizaciones de menor precisión (q5, q8, etc.) ni pesos en safetensors en este repositorio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (15 de noviembre de 2026): no hay evidencia de uso ni validación por parte de la comunidad.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene verificar las condiciones del modelo base y de Whisper (MIT) al redistribuir.
-- No se documentan métricas de calidad, evaluación ni procedencia detallada de los datos de ajuste del modelo original.
+- Especializado exclusivamente en arabe coranico; su rendimiento en arabe coloquial, arabe moderno estandar u otros idiomas no esta documentado y probablemente sea deficiente.
+- No se han publicado metricas de calidad (WER, CER) ni comparaciones con el checkpoint original, por lo que la mejora real en el dominio coranico no esta cuantificada.
+- Riesgo de alucinacion inherente a los modelos Whisper, especialmente en audio con ruido, silencios largos o recitacion no coranica.
+- La model card no documenta sesgos especificos, pero al derivar de Whisper base hereda los sesgos del modelo original y del ajuste de Tarteel AI.
+- El modelo solo transcribe; la verificacion de la recitacion (comparacion con el texto esperado) la realiza la aplicacion que lo integra, no el modelo.
+- La cuantizacion q8_0 se valido con clips de prueba limitados; no hay garantia de que la equivalencia con f16 se mantenga en todos los casos.
+- Licencia Apache 2.0 permite uso comercial, pero se debe mantener la atribucion a Tarteel AI y a OpenAI Whisper (MIT) segun indica el autor.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
 
 ## Enlaces
 

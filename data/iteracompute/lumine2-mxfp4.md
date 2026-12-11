@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Lumine2-MXFP4 es la versión cuantizada en formato OCP MXFP4 del modelo multimodal LumineResearch/Lumine2, publicada por IteraCompute. Se trata de un modelo de tipo image-text-to-text orientado a agentes generalistas y, de forma específica, a agentes que juegan videojuegos en tiempo real mediante control de teclado y ratón. El repositorio contiene 9.653.104.368 parámetros (aproximadamente 9,65 mil millones) y ocupa 9,2 GB en safetensors, de los cuales los pesos cuantizados y sus escalas suman 3,42 GiB y los tensores protegidos en BF16 suman 5,11 GiB repartidos en dos shards.
+Lumine2-MXFP4 es una cuantización de precisión mixta del modelo multimodal LumineResearch/Lumine2, publicada por IteraCompute. El modelo base es un sistema image-text-to-text orientado a agentes que interactúan con entornos gráficos mediante teclado y ratón en tiempo real, con capacidades de agente generalista y de agente de videojuegos. Esta variante reduce el peso de los pesos de 17,98 GiB (BF16) a 8,53 GiB, un 52,6% menos, lo que permite ejecutarlo en GPUs de consumo de 12-16 GB o coejecutarlo junto a juegos AAA en GPUs de 24-32 GB.
 
-La relevancia de esta ficha está en la cuantización: reduce el peso de los pesos de 17,98 GiB (BF16) a 8,53 GiB, un 52,6 % menos, lo que permite ejecutar el modelo en GPUs de consumo de 12–16 GB (RTX 4070 Ti, 4080, 5070 Ti, 5080) o co-residir con juegos AAA en GPUs de 24–32 GB. El checkpoint se exporta en el esquema `compressed-tensors` `mxfp4-pack-quantized` con `group_size=32` y escalas de bloque E8M0 en `uint8`, y funciona tanto con kernels nativos W4A4 FP4 en Blackwell como con kernels Marlin W4A16 en Ampere, Ada y Hopper, además de ROCm en AMD Instinct.
+La cuantización emplea el formato abierto OCP MXFP4 (grupo de 32 elementos, escalas E8M0 en uint8) exportado en el esquema `mxfp4-pack-quantized` de `compressed-tensors`, ejecutable en vLLM tanto con kernels nativos W4A4 en Blackwell como con kernels Marlin W4A16 en Ampere, Ada y Hopper, además de ROCm en AMD Instinct. El checkpoint conserva en BF16 íntegro el codificador visual, las compuertas de estado del Gated DeltaNet, el cabezal de acciones, `embed_tokens`, `lm_head` y el cabezal MTP de decodificación especulativa.
 
-El modelo base emplea una arquitectura híbrida con atención y capas recurrentes Gated DeltaNet, un codificador visual de 27 bloques, una cabeza de acción para teclado y ratón y una cabeza MTP de decodificación especulativa. La licencia es Apache 2.0 y los idiomas declarados son inglés y chino.
+El modelo cuenta con 9.653.104.368 parámetros totales y está publicado bajo licencia Apache 2.0, con soporte declarado de inglés y chino. Su relevancia actual radica en que permite desplegar un agente multimodal con control de teclado y ratón en hardware de consumo manteniendo una fidelidad de cuantización verificable (SQNR medio de 18,936 dB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido multimodal con capas Gated DeltaNet recurrentes, codificador visual de 27 bloques y cabeza de acción (etiqueta `qwen3_5` en el repo) |
-| Parametros totales | 9.653.104.368 (~9,65 mil millones) |
-| Parametros activos | no disponible (no se declara configuración MoE) |
-| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de despliegue con vLLM; no se documenta un máximo oficial distinto) |
-| Tipos de cuantizacion | MXFP4 W4A4 (Blackwell) y W4A16 Marlin (Ampere/Ada/Hopper), `group_size=32`, escalas E8M0 `uint8`; existe también una variante NVFP4 del mismo autor |
-| Idiomas soportados | inglés (en) y chino (zh) |
+| Arquitectura | Transformer multimodal con atención híbrida Gated DeltaNet (lineal) y atención completa; codificador visual de 27 bloques con merger; cabezal de acciones para teclado y ratón; cabezal MTP de decodificación especulativa |
+| Parametros totales | 9.653.104.368 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP4 (W4A4 nativo en Blackwell, W4A16 Marlin en Ampere/Ada/Hopper), grupo de 32, escalas E8M0; núcleo protegido en BF16 |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con `compressed-tensors` (`mxfp4-pack-quantized`), 2 shards, 9,2 GB de repo |
+| Formato de pesos | safetensors (compressed-tensors, esquema `mxfp4-pack-quantized`), 2 shards, 9,2 GB de repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Lumine2 combina atención con capas recurrentes Gated DeltaNet: el checkpoint cuantizado protege en BF16 las 24 compuertas de decaimiento de estado recurrentes (`in_proj_a`, `in_proj_b`, `conv1d`, `A_log`, `dt_bias`), lo que indica que el estado recurrente se mantiene en precisión completa. También se preservan íntegramente en BF16 el codificador visual y el merger (`model.visual.*`, 27 bloques), `embed_tokens`, `lm_head` (con un vocabulario de 85 controles de teclado y ratón y los tokens de modo de pensamiento y de acción), las RMSNorm y la cabeza MTP de decodificación especulativa (`mtp.*`). Solo se cuantizan las 200 matrices del backbone lingüístico.
+El modelo base combina bloques de atención con Gated DeltaNet, un mecanismo de estado recurrente con compuertas de decaimiento por bloque (`in_proj_a`, `in_proj_b`, `conv1d`, `A_log`, `dt_bias`), junto con un codificador visual de 27 bloques y un merger que proyecta las representaciones visuales al espacio del modelo de lenguaje. Dispone además de un cabezal de acciones especializado con un vocabulario de 85 tokens de control de teclado y ratón, y de tokens de modo `<|thought_start|>` y `<|action_start|>` para separar razonamiento y acción. Incorpora un cabezal MTP (multi-token prediction) para decodificación especulativa.
 
-La cuantización se realizó desde el commit fijado `64536d015fde3c5b519b05b314ada4c64beb646f` con una búsqueda de escala por bloque: cada bloque de 32 elementos evalúa tres candidatos de exponente E8M0 (`floor(log2(amax/6)) + {-1, 0, +1}`) y elige el que minimiza el error cuadrático de reconstrucción, con un SQNR medio de 18,936 dB. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+Esta variante es una cuantización post-entrenamiento, no un reentrenamiento: se generó a partir del commit `64536d015fde3c5b519b05b314ada4c64beb646f` del modelo base. Se cuantizaron 200 matrices del backbone lingüístico con una búsqueda de escala E8M0 por bloque de 32 elementos que evalúa tres candidatos de exponente potencia de dos (`floor(log2(amax/6)) + {-1, 0, +1}`) minimizando el error cuadrático de reconstrucción, lo que arroja un SQNR medio de 18,936 dB. Los tensores sensibles (codificador visual, compuertas de estado DeltaNet, embeddings, `lm_head`, RMSNorms y cabezal MTP) se preservan byte a byte en BF16. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: entrada de imagen y texto con salida de texto (pipeline `image-text-to-text`).
-- Comprensión de imágenes mediante un codificador visual de 27 bloques conservado en BF16.
-- Control de teclado y ratón: `lm_head` incluye un vocabulario de 85 controles para emitir acciones de juego.
-- Modos de pensamiento y de acción mediante tokens de modo dedicados (etiquetas think y tokens de inicio de acción).
-- Agente generalista con razonamiento multi-paso y ejecución de acciones en tiempo real.
-- Decodificación especulativa mediante la cabeza MTP incluida en el checkpoint.
+- Generación de texto y razonamiento multimodal: procesa imágenes y texto conjuntamente (pipeline image-text-to-text) y produce cadenas de razonamiento separadas de la acción mediante los tokens de modo correspondientes.
+- Control de interfaz gráfica: emite acciones de teclado y ratón a través de un vocabulario dedicado de 85 tokens, pensado para operar aplicaciones y juegos en tiempo real.
+- Agente generalista y agente de videojuegos: etiquetado explícitamente como `generalist-agent` y `game-agent`, con soporte para interacción multi-paso en entornos dinámicos.
+- Decodificación especulativa: el cabezal MTP en BF16 permite acelerar la generación en vLLM.
+- Capacidades multilingües limitadas a inglés y chino según la model card.
 - Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multilingües limitadas a inglés y chino.
-- Capacidades de audio: no disponibles.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Agentes que juegan videojuegos en tiempo real: el modelo emite eventos de teclado y ratón a partir de fotogramas de pantalla, y su cabeza de acción y su decodificación especulativa están pensadas para latencias bajas en bucle cerrado.
-- Co-residencia con juegos AAA en una sola GPU: con `--gpu-memory-utilization` entre 0,45 y 0,55 en GPUs de 24–32 GB (RTX 4090, RTX 5090) el checkpoint de 8,53 GiB libera unos 9,5 GiB de VRAM frente a BF16 para el juego.
-- Servicio dedicado de agente en GPU de consumo: en RTX 4070 Ti, 4080, 5070 Ti o 5080 (12–16 GB) cabe el modelo completo con caché KV en FP8 y contexto de 32.768 tokens.
-- Automatización de pruebas de interfaz gráfica: el modelo puede interpretar capturas de pantalla y generar secuencias de clics y pulsaciones para pruebas end-to-end de aplicaciones de escritorio.
-- Asistente visual para documentación técnica en inglés o chino: descripción de capturas, diagramas y pantallas con salida textual dentro de la ventana de contexto.
-- Despliegue en infraestructura AMD: los kernels ROCm permiten servir el modelo en AMD Instinct sin recompilar a otro formato.
-- Prototipado e investigación en agentes multimodales: al ser Apache 2.0 y con scripts de cuantización abiertos, permite reproducir y auditar el proceso de compresión.
+- Agentes de automatización de escritorio: el modelo puede observar capturas de pantalla y emitir eventos de teclado y ratón para completar tareas en aplicaciones de escritorio, aprovechando su cabezal de acciones específico y su naturaleza multimodal.
+- Pruebas automatizadas de videojuegos: sirve como agente jugador que interpreta el frame del juego y genera entradas de control en tiempo real, útil para QA de jugabilidad y detección de regresiones.
+- Copiloto de accesibilidad: traduce instrucciones en lenguaje natural a secuencias de control de interfaz para usuarios con movilidad reducida, con la ventaja de ejecutarse en una GPU de consumo de 12-16 GB.
+- Asistencia en tareas de oficina guiadas: automatiza flujos en suites ofimáticas o navegadores interpretando la pantalla y decidiendo el siguiente clic o atajo, con razonamiento intermedio auditable mediante los tokens de pensamiento.
+- Despliegue en estaciones de trabajo con GPU de consumo: al ocupar 8,53 GiB de pesos, cabe en RTX 4070 Ti, 4080, 5070 Ti o 5080, lo que permite servir el agente en hardware asequible sin depender de clústeres.
+- Coejecución con cargas gráficas intensivas: en GPUs de 24-32 GB libera unos 9,5 GiB de VRAM respecto a BF16, lo que posibilita mantener el agente activo mientras se ejecutan juegos AAA u otras aplicaciones 3D.
+- Investigación en agentes visuales: la preservación en BF16 del codificador visual y de las compuertas de estado facilita estudios de atribución y ablación sin el ruido de una cuantización agresiva en esas rutas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento publicados son métricas de cuantización y memoria:
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de fidelidad de cuantización:
 
-| Metrica | Lumine2 BF16 | Lumine2-NVFP4 | Lumine2-MXFP4 |
-|---|---|---|---|
-| Tamano safetensors | 17,98 GiB (19,31 GB) | 8,73 GiB (9,37 GB) | 8,53 GiB (9,15 GB) |
-| Reduccion vs BF16 | referencia | -51,5 % | -52,6 % |
-| SQNR lineal medio | referencia | 20,469 dB | 18,936 dB |
-| Ecosistemas GPU | 24–32 GB | Blackwell (`group_size=16`) | Blackwell W4A4, Ampere/Ada/Hopper Marlin W4A16, AMD ROCm |
+| Metrica | Valor |
+|---|---|
+| SQNR medio (200 matrices lineales) | 18,936 dB |
+| Tamano de pesos (safetensors) | 8,53 GiB (9,15 GB) |
+| Reduccion vs BF16 | -52,6% |
+| Tensores cuantizados MXFP4 + escalas E8M0 | 3,42 GiB |
+| Tensores protegidos en BF16 | 5,11 GiB |
 
 ## Requisitos de hardware
 
-- VRAM de pesos: 8,53 GiB en MXFP4; el resto del presupuesto se destina a caché KV (recomendado `--kv-cache-dtype fp8`) y a activaciones.
-- GPU Blackwell (SM100+): kernels nativos W4A4 FP4 con FlashInfer, incluidas RTX 50-series, RTX PRO 6000 y B200.
-- GPU Ampere, Ada y Hopper (SM80+): kernels W4A16 Marlin en RTX 3090, RTX 4090, A100, L40S y H100.
+- VRAM estimada: 8,53 GiB solo de pesos; con caché KV y overhead de vLLM se recomienda un mínimo de 12 GB para servicio dedicado y 16 GB para margen cómodo.
+- GPUs Blackwell (SM100+): ejecuta kernels nativos W4A4 FP4 con FlashInfer; incluye RTX 5090 y RTX PRO 6000.
+- GPUs Ampere, Ada y Hopper (SM80+): ejecuta kernels Marlin W4A16; incluye RTX 3090, RTX 4090, A100, L40S y H100.
 - AMD: soporte ROCm en AMD Instinct.
-- GPU de consumo: cabe en 12–16 GB (RTX 4070 Ti, 4080, 5070 Ti, 5080) para servicio dedicado; en 24–32 GB puede compartir GPU con juegos AAA ajustando `--gpu-memory-utilization` a 0,45–0,55.
-- Despliegue: vLLM con `--trust-remote-code`, `--tensor-parallel-size 1`, `--enable-prefix-caching`, `--max-model-len 32768` y `--gpu-memory-utilization 0.85` para uso dedicado. No se documentan opciones para llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- GPU de consumo: sí, cabe en RTX 4070 Ti, 4080, 5070 Ti y 5080; también en RTX 3090 y 4090.
+- Despliegue: vLLM es la vía soportada según la model card (`vllm serve` con `--trust-remote-code`); no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Peso en disco | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Lumine2-MXFP4 (este) | ~9,65 mil millones | 32.768 tokens (config. de despliegue) | 8,53 GiB | Apache 2.0 | Hugging Face, vLLM |
-| Lumine2-NVFP4 | ~9,65 mil millones (mismo base) | 32.768 tokens (config. de despliegue) | 8,73 GiB | Apache 2.0 | Hugging Face, vLLM, solo Blackwell |
-| Lumine2 (BF16) | ~9,65 mil millones | 32.768 tokens (config. de despliegue) | 17,98 GiB | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Peso en disco | SQNR / fidelidad | Licencia | Ecosistema GPU |
+|---|---|---|---|---|---|---|
+| Lumine2-MXFP4 (este) | 9.653.104.368 | no disponible | 8,53 GiB | 18,936 dB | Apache 2.0 | Blackwell W4A4, Ampere/Ada/Hopper Marlin, ROCm |
+| Lumine2-NVFP4 | 9.653.104.368 | no disponible | 8,73 GiB | 20,469 dB | Apache 2.0 | Blackwell (grupo de 16) |
+| Lumine2 (BF16) | 9.653.104.368 | no disponible | 17,98 GiB | Referencia | Apache 2.0 | 24-32 GB |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de tareas frente a modelos de otros autores de tamaño similar.
+No se dispone de información sobre otros modelos comparables de la misma categoría (agentes visuales con control de teclado y ratón).
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce pérdida de fidelidad: el SQNR medio de 18,936 dB es unos 1,5 dB inferior al de la variante NVFP4, lo que puede afectar a tareas sensibles a la precisión numérica.
-- Solo se declaran inglés y chino; el rendimiento en castellano no está documentado y no debería asumirse.
-- El modelo base está orientado a agentes de juego y control de teclado y ratón; su comportamiento fuera de ese dominio (tool calling, código, matemáticas) no está verificado en la información disponible.
-- Riesgo de alucinación y de acciones erróneas en entornos reales: al emitir eventos de teclado y ratón, un fallo del agente puede tener efectos directos en el sistema anfitrión; conviene sandboxing.
-- La licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base; verificar la model card de LumineResearch/Lumine2.
-- El despliegue requiere `--trust-remote-code` en vLLM, lo que implica ejecutar código del repositorio.
-- El soporte de kernels depende del hardware: W4A4 nativo solo en Blackwell; en otras GPU se usa Marlin W4A16, con posible diferencia de rendimiento.
-- No se documentan límites oficiales de contexto distintos de los 32.768 tokens usados en el ejemplo de servicio.
+- Idiomas: solo inglés y chino declarados; el rendimiento en castellano no está garantizado ni documentado.
+- Riesgo de alucinación: no cuantificado en la información disponible; en tareas de control de interfaz, una acción alucinada puede tener efectos reales sobre el sistema operativo.
+- Sesgos: no documentados en la model card.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y esta derivada no incluyen garantías; conviene revisar las condiciones del modelo original.
+- Longitud de contexto no especificada: limita la planificación de conversaciones o sesiones de agente prolongadas.
+- Ejecución de código remoto: el despliegue en vLLM requiere `--trust-remote-code`, lo que implica ejecutar código del repositorio; auditar antes en entornos de producción.
+- Fidelidad de cuantización: el SQNR de 18,936 dB es inferior al de la variante NVFP4 (20,469 dB); si la precisión es crítica y se dispone de Blackwell, NVFP4 es preferible.
+- Madurez: 43 descargas y 0 likes en el momento de la consulta, con fecha de creación muy reciente; no hay evidencia de validación independiente.
+- Uso en producción: al ser una cuantización de un modelo orientado a agentes, requiere sandboxing estricto de las acciones de teclado y ratón.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/IteraCompute/Lumine2-MXFP4
+- Hugging Face: https://huggingface.co/IteraCompute/Lumine2-MXFP4
 - Modelo base: https://huggingface.co/LumineResearch/Lumine2
 - Variante NVFP4: https://huggingface.co/IteraCompute/Lumine2-NVFP4
 - Toolkit de cuantización: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Colección de modelos FP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775

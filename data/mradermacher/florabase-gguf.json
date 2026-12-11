@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/FloraBase-GGUF",
+  "slug": "mradermacher-florabase-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/FloraBase-GGUF",
+  "created_at": "2024-12-18T08:41:03.000Z",
+  "updated_at": "2026-12-11T11:50:09.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:jeiku/FloraBase",
+    "base_model:quantized:jeiku/FloraBase",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 214,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929807360,
+  "storage_human": "63.9 GB",
+  "context_length": 32768,
+  "base_model": "jeiku/FloraBase",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

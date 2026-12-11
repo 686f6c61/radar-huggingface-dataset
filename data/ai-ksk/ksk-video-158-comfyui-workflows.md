@@ -2,49 +2,49 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-158-comfyui-workflows` no es un modelo de IA propiamente dicho, sino un repositorio de ficheros de flujo de trabajo (workflows) de ComfyUI publicados como complemento del episodio 158 del canal AI-KSK. Los ficheros JSON incluidos describen grafos de nodos para tareas de segmentación, traducción y síntesis de voz (TTS) sobre material audiovisual, presumiblemente orientados a doblaje o localización de vídeo a japonés, coreano, portugués y español.
+`AI-KSK/ksk-video-158-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de recursos asociado al episodio 158 del tutorial de ComfyUI del creador AI-KSK. El repositorio se presenta como un paquete de material didactico para flujos de trabajo de generacion de video con difusion, centrado en los modelos Wan 2.2 (con las variantes DaSiWa para anime y Remix 2.1 para endpoints de primer/ultimo fotograma) y en el soporte de cuantizacion de LTX-2. No contiene pesos de modelo, tokenizador, configuracion de arquitectura ni codigo de inferencia.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no incluye pesos, tokenizador ni configuración de inferencia. Los workflows hacen referencia a modelos externos (Wan 2.2, DaSiWa, Remix 2.1, LTX-2 según la model card) que deben existir previamente en el entorno de ComfyUI del usuario; el propio autor lo califica como "tutorial workflows, not packaged products".
+La model card indica explicitamente que el workflow JSON redistribuible de ComfyUI no esta disponible en el momento de la publicacion, por lo que el repositorio funciona principalmente como indice de enlaces a los videos del tutorial (YouTube y Bilibili) y a una imagen de despliegue en la nube de CompShare, que el autor identifica como enlace de referido. El contenido gira en torno a la inspeccion del movimiento generado antes de aplicar interpolacion o correccion de color, y a la eleccion entre rutas de generacion segun el tipo de plano.
 
-Por tanto, esta ficha documenta un artefacto de automatización de pipelines de vídeo, no un modelo entrenado. No hay información pública sobre arquitectura, parámetros, contexto ni datos de entrenamiento, y los datos de rendimiento son inexistentes.
+Por tanto, esta ficha documenta un artefacto de tipo tutorial/coleccion de recursos, no un modelo con parametros, contexto o licencia de pesos. Cualquier evaluacion tecnica del mismo debe remitirse a los modelos subyacentes que el tutorial utiliza (Wan 2.2, LTX-2), cuyas fichas y licencias son independientes de este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo neuronal; conjunto de workflows ComfyUI en JSON) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo; referencia flujos de difusion para video basados en Wan 2.2 y LTX-2) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los workflows incluyen variantes para japones, coreano, portugues y espanol) |
+| Tipos de cuantizacion | no disponible (la model card menciona soporte de cuantizacion para LTX-2, sin especificar formatos) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (ficheros `.json` de workflow de ComfyUI) |
+| Formato de pesos | no disponible (el autor indica que el workflow JSON de ComfyUI no esta disponible para redistribucion) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio contiene exclusivamente definiciones de grafos de ComfyUI en formato JSON: `merge_segments*.json`, `segment_manifest_*.json`, `source_segments_from_srt.json`, `source_segments_from_translation_source_text.json`, `translated_segments*.json` y `tts_pending_*.json`. Estos ficheros describen la orquestación de nodos (segmentación de subtítulos SRT, traducción por segmentos, generación de manifiestos y encolado de TTS) y no contienen pesos ni código de entrenamiento.
+No se describe arquitectura ni proceso de entrenamiento en la informacion proporcionada, porque el repositorio no aloja un modelo entrenado. El contenido tecnico se limita a la orquestacion de flujos de ComfyUI sobre modelos de difusion de video de terceros: Wan 2.2 en sus variantes DaSiWa (mejora para anime, ruta de cuatro pasos) y Remix 2.1 (ruta de primer y ultimo fotograma para endpoints planificados), ademas de soporte de cuantizacion para LTX-2. La model card recomienda inspeccionar el movimiento en bruto antes de activar interpolacion o correccion de color, lo que sugiere un pipeline de generacion, revision y postprocesado por etapas.
 
-Los modelos referenciados en la model card (Wan 2.2, DaSiWa, Remix 2.1, LTX-2) son modelos de generación de vídeo/imagen de terceros que el usuario debe instalar por separado en su instalación de ComfyUI. No se documenta ningún proceso de entrenamiento, ajuste fino ni dataset asociado a este repositorio.
+No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones de decodificacion propias de este repositorio. Toda la informacion de entrenamiento relevante perteneceria a las fichas de los modelos Wan 2.2 y LTX-2, que no se incluyen aqui.
 
 ## Capacidades
 
-- Orquestación de pipelines de segmentación de vídeo o audio a partir de ficheros SRT (`source_segments_from_srt.json`).
-- Segmentación desde texto fuente de traducción (`source_segments_from_translation_source_text.json`).
-- Fusión de segmentos con variantes por idioma: japonés, coreano, portugués y español (`merge_segments_*.json`).
-- Generación de manifiestos de segmentos por idioma (`segment_manifest_*.json`).
-- Encolado de trabajos de síntesis de voz por idioma (`tts_pending_*.json`).
-- Integración con modelos de generación de vídeo de terceros (Wan 2.2, DaSiWa, Remix 2.1, LTX-2) siempre que estén instalados en el entorno ComfyUI.
-- No incluye tool calling, function calling, agentes ni razonamiento multi-paso propios.
+- Orquestacion de flujos de generacion de video en ComfyUI mediante grafos de nodos, segun el tutorial del episodio 158.
+- Ruta de generacion para planos de anime con DaSiWa en cuatro pasos sobre Wan 2.2.
+- Ruta de generacion con primer y ultimo fotograma definidos mediante Remix 2.1, orientada a endpoints planificados.
+- Inspeccion del movimiento generado antes de aplicar interpolacion de fotogramas o correccion de color.
+- Soporte de cuantizacion para LTX-2 segun la model card.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni multilingue, al no tratarse de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Localización de vídeo a español: usar `source_segments_from_srt.json` para trocear los subtítulos originales, `translated_segments.json` para la traducción por segmento y `tts_pending_spanish.json` para encolar el doblaje sintético.
-- Doblaje multiidioma de un mismo material: reutilizar el manifiesto de segmentos y generar colas TTS independientes para japonés, coreano, portugués y español con los ficheros `tts_pending_*.json`.
-- Reensamblado de vídeo traducido: `merge_segments_spanish.json` (y sus equivalentes por idioma) permite unir los segmentos procesados respetando la estructura definida en el manifiesto.
-- Traducción basada en texto fuente en lugar de SRT: emplear `source_segments_from_translation_source_text.json` cuando se parte de un guion o transcripción en lugar de subtítulos temporizados.
-- Prototipado de pipelines de vídeo generativo: combinar estos workflows con modelos Wan 2.2 o LTX-2 instalados en ComfyUI para experimentar con generación de vídeo condicionada por segmentos.
-- Reproducción de tutoriales: seguir el episodio 158 del canal AI-KSK (YouTube/Bilibili) para replicar el flujo completo en una imagen cloud gratuita de Compshare.
+- Aprendizaje de flujos de video con ComfyUI: el repositorio sirve como punto de entrada a los videos del tutorial, donde se muestra paso a paso la construccion del grafo y la eleccion de rutas de generacion.
+- Generacion de planos de anime: la ruta DaSiWa en cuatro pasos permite producir clips de estilo anime con un numero reducido de pasos de muestreo, adecuado para iteracion rapida en previsualizacion.
+- Interpolacion de endpoints en produccion audiovisual: la ruta Remix 2.1 con primer y ultimo fotograma encaja en la generacion de transiciones controladas entre dos imagenes clave.
+- Evaluacion de movimiento antes de postprocesado: el flujo recomendado de inspeccionar el movimiento en bruto antes de interpolar o corregir color es util en control de calidad de pipelines de video generativo.
+- Despliegue en infraestructura cloud: la imagen de CompShare referenciada permite ejecutar el entorno sin montar GPU local, util para pruebas puntuales o para usuarios sin hardware dedicado.
+- Experimentacion con cuantizacion de LTX-2: el soporte de cuantizacion mencionado facilita probar modelos de video en GPUs de gama alta de consumo, como la RTX 4090 citada en el titulo del episodio.
+- Formacion de equipos tecnicos: el material puede usarse como guion de sesiones internas sobre pipelines de difusion de video en ComfyUI.
 
 ## Benchmarks y rendimiento
 
@@ -52,29 +52,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para este repositorio; depende enteramente de los modelos de terceros referenciados (Wan 2.2, LTX-2, etc.) que se carguen en los nodos.
-- GPU recomendadas: la model card menciona "4090 免费玩" (ejecutable en RTX 4090), pero sin especificar configuración ni cuantización.
-- Cabe en GPU de consumo: sí, según la referencia del autor a la RTX 4090, condicionado a los modelos concretos utilizados.
-- Opciones de despliegue: ComfyUI (requisito implícito); el autor ofrece una imagen cloud preconfigurada en Compshare.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible; la model card menciona una RTX 4090 en el contexto del despliegue en la nube del tutorial ("4090 免费玩"), sin especificar requisitos minimos.
+- Compatibilidad con GPU de consumo: no disponible como dato verificado; el material sugiere que el flujo es ejecutable en una RTX 4090 mediante la imagen de CompShare.
+- Opciones de despliegue: ComfyUI como entorno de ejecucion de los grafos; imagen de despliegue en la nube de CompShare (enlace de referido del creador). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado repositorios comparables de workflows ComfyUI con información pública verificable en la documentación proporcionada.
+No disponible. El repositorio no es un modelo y no existen alternativas directamente comparables de la misma categoria en la informacion proporcionada. Como referencia de categoria, los artefactos comparables serian otras colecciones de workflows de ComfyUI para video generativo, pero no se dispone de datos de parametros, contexto, rendimiento ni licencia de ninguna de ellas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, tokenizador ni configuración de inferencia; no puede ejecutarse por sí solo.
-- Dependencia de terceros: los workflows fallan si los modelos referenciados (Wan 2.2, DaSiWa, Remix 2.1, LTX-2) no están instalados en el entorno ComfyUI.
-- Licencia no declarada: la ausencia de licencia impide determinar si el uso comercial es posible; debe consultarse al autor.
-- Sin mantenimiento verificable: 0 descargas y 0 likes; creado y actualizado el mismo día (2026-11-15), sin historial de versiones.
-- Autor no afiliado: la model card indica explícitamente que es un lanzamiento independiente de AI-KSK, sin relación con los autores de los modelos ni con RunningHub.
-- Contenido tutorial: el propio autor lo describe como "tutorial workflows, not packaged products", por lo que no debe tratarse como un componente listo para producción.
-- Idiomas: aunque se incluyen variantes para cuatro idiomas, no se especifica la calidad de las traducciones ni el modelo de traducción subyacente.
+- El repositorio no contiene pesos de modelo ni un workflow JSON redistribuible; la model card lo declara explicitamente no disponible.
+- No se especifica licencia, lo que impide determinar condiciones de uso comercial del material del repositorio.
+- Los enlaces de despliegue de CompShare y de la plataforma 88API son enlaces de referido del creador, con comision declarada; no deben tratarse como recomendaciones neutrales.
+- El autor declara que la publicacion es independiente y no esta afiliada a los autores de los modelos ni a RunningHub, por lo que no hay respaldo oficial de los desarrolladores de Wan 2.2 o LTX-2.
+- Las capacidades reales dependen de los modelos subyacentes (Wan 2.2, LTX-2), cuyas licencias, sesgos y riesgos de alucinacion visual deben consultarse en sus fichas respectivas.
+- No hay informacion sobre idiomas, sesgos, calidad de generacion ni limites de contexto aplicables a este artefacto.
+- El titulo de la model card incluye terminos promocionales ("重磅", "无限制", "电影感爆棚") que no constituyen especificaciones tecnicas verificables.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-158-comfyui-workflows
-- YouTube (episodio 158): https://youtu.be/ugUmWZAr4-0
-- Bilibili (episodio 158): https://www.bilibili.com/video/BV1hCrsBsEVt/
-- Imagen cloud Compshare: https://www.compshare.cn/images/B3MJXnakTQHb?referral_code=A7fTQUYY9lCDFJwA6MMvoq
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-158-comfyui-workflows
+- Video en YouTube: https://youtu.be/ugUmWZAr4-0
+- Video en Bilibili: https://www.bilibili.com/video/BV1hCrsBsEVt/
+- Imagen de despliegue en CompShare (enlace de referido): https://www.compshare.cn/images/s7VdQrBYE5sn?referral_code=A7fTQUYY9lCDFJwA6MMvoq
+- Imagen gratuita en CompShare (enlace de referido): https://www.compshare.cn/images/B3MJXnakTQHb?referral_code=A7fTQUYY9lCDFJwA6MMvoq
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

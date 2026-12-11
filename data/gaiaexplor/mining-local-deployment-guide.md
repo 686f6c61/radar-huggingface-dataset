@@ -2,82 +2,82 @@
 
 ## Resumen
 
-`GaiaExplor/mining-local-deployment-guide` no es un modelo de IA, sino un repositorio de Hugging Face que aloja una guía metodológica en Markdown para la evaluacion y el despliegue local de sistemas de IA orientados al sector minero. Lo publica GaiaExplor (con contacto comercial en sales@gaiaexplor.com) y su version declarada es la 1.0, fechada el 13 de noviembre de 2026. El contenido es un checklist de compra (buyer-side) estructurado en seis bloques: evaluacion de necesidades, inventario de datos y residencia, eleccion de modelo y modo de alojamiento, aislamiento, operaciones y claves, y aceptacion.
+`GaiaExplor/mining-local-deployment-guide` no es un modelo de IA, sino un repositorio de Hugging Face que aloja una guia metodologica de despliegue local de sistemas de IA para el sector minero. Publicada por GaiaExplor (v1.0, 2026-11-13), la guia esta escrita desde la perspectiva del comprador y estructura un proceso de evaluacion en seis fases: evaluacion de necesidades, inventario de datos y residencia, eleccion de modelo y modo de alojamiento, aislamiento, operaciones y claves, y aceptacion.
 
-El documento describe una division de trabajo entre dos partes: Gaia, que aporta la base de agente, las llamadas a API y el despliegue local de modelos de lenguaje open source, y HOT, que se encarga de la venta o arrendamiento de hardware de computo y de la implementacion en sitio (FDE, forward deployed engineer). La guia insiste de forma explicita en que la instalacion local de un modelo no equivale a control operativo ni demuestra residencia de datos, cumplimiento legal o seguridad, y remite las conclusiones juridicas a asesoria legal por jurisdiccion.
+El documento describe una division de trabajo entre Gaia (base de agente, llamadas a API y despliegue local de modelos open source) y HOT (venta o alquiler de hardware de computo e implementacion en sitio mediante ingenieria de campo, FDE). La guia insiste en que la instalacion local de un modelo no equivale a control operativo ni demuestra por si sola residencia de datos, cumplimiento legal o seguridad.
 
-Por tanto, esta ficha documenta un artefacto documental, no un modelo con pesos, arquitectura o benchmarks. No se dispone de informacion sobre parametros, contexto, licencia de pesos ni capacidades de inferencia. Cualquier dato de hardware, rendimiento, precio, certificacion o plazo de entrega queda fuera del alcance declarado de la guia y debe confirmarse proyecto a proyecto. El repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+Es relevante ahora porque el interes en despliegues de IA en entornos regulados (mineria, energia, administracion) ha crecido, y este tipo de documento ayuda a las empresas a formular las preguntas correctas antes de aceptar un proyecto. No contiene especificaciones tecnicas de ningun modelo concreto, ni pesos, ni datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene una guia en Markdown, no un modelo) |
+| Arquitectura | no disponible (no es un modelo de IA; es un documento guia) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la guia menciona registrar la cuantizacion usada en la aceptacion, sin especificar formatos) |
-| Idiomas soportados | no disponibles (la guia existe en ingles y en una version companera en chino, `README.zh.md`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el documento esta redactado en ingles) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el artefacto es documentacion en Markdown) |
+| Formato de pesos | no disponible (el repositorio contiene documentacion, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado ni pesos. El contenido es una guia metodologica en Markdown (con version en ingles y version companera en chino) que define un proceso de evaluacion y aceptacion para proyectos de despliegue local de IA en mineria. No hay informacion sobre datos de entrenamiento, tokens, RLHF, DPO ni innovaciones de inferencia como decodificacion especulativa o atencion lineal.
+No aplica. El repositorio no contiene un modelo entrenado ni pesos. Es un documento de metodologia y una lista de verificacion (checklist) para proyectos de despliegue local de IA en mineria.
 
-La estructura interna de la guia si es concreta: seis fases (evaluacion de necesidades, inventario de datos y residencia, eleccion de modelo y hosting, aislamiento, operaciones y claves, aceptacion), con tablas de trabajo para flujo de datos, logs, acceso operativo y definiciones contractuales. Recomienda congelar una carga de prueba unica antes de comparar proveedores (mismas tareas, misma porcion de datos, misma version de modelo y ajustes, misma longitud de secuencia y concurrencia, misma ventana de medicion) y advierte que un pico aislado no constituye una afirmacion de capacidad.
+La informacion disponible no describe datos de entrenamiento, proceso de alineacion (RLHF/DPO) ni innovaciones tecnicas de inferencia. La guia menciona de forma generica que los modelos se eligen segun los requisitos del cliente, citando como ejemplo "Grok u otros modelos open source", pero no especifica versiones, tamanos ni arquitecturas.
 
 ## Capacidades
 
-- Proporciona un checklist escrito para evaluar proyectos de despliegue local de IA en entornos mineros.
-- Define una division de responsabilidades explicita entre Gaia (base de agente, API, despliegue local de modelos open source) y HOT (hardware, implementacion en sitio).
-- Incluye plantillas para inventariar flujos de datos, logs, accesos operativos y definiciones contractuales de residencia.
-- Propone criterios de aceptacion por fases, con minimo aceptable y condicion de fallo que detiene el go-live.
-- Recomienda verificar por separado las licencias de pesos, codigo, datos y uso comercial, distinguiendo "open source" de "open weights".
-- Plantea comprobaciones de portabilidad antes del go-live: capacidad de migrar la carga, exportar la memoria de la empresa y redirigir el agente.
-- No ofrece capacidades de generacion, razonamiento, codigo, vision ni tool calling: no es un modelo.
+- Proporcionar una metodologia de evaluacion en seis fases para proyectos de despliegue local de IA en mineria.
+- Ofrecer plantillas de tablas para inventariar flujos de datos, logs, accesos operativos y definiciones contractuales de residencia.
+- Ayudar a distinguir entre modos de alojamiento: llamadas a API, despliegue local de un modelo open source y una implementacion completa en sitio (FDE).
+- Recordar la diferencia entre "open source" y "open weights" a la hora de revisar licencias de pesos, codigo, datos y uso comercial.
+- Servir de base para congelar una carga de trabajo de prueba comun antes de comparar proveedores (mismas tareas, mismos datos, misma version de modelo, misma longitud de secuencia y concurrencia).
+- No incluye capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni agentes, porque no es un modelo.
 
 ## Casos de uso
 
-- Evaluacion de proveedores de IA para mineria: el equipo de compras usa el checklist para congelar una carga de prueba comun y comparar propuestas con los mismos datos, version de modelo y ventana de medicion, evitando comparar paquetes heterogeneos.
-- Definicion de residencia de datos: antes de aceptar una clausula de "residencia", el cliente completa las cuatro tablas (flujo de datos, logs, acceso operativo y definiciones contractuales) y exige evidencia escrita por cada una.
-- Diseno de la fase de aceptacion: se fija el minimo aceptable de la primera fase y la condicion de fallo que detiene el go-live, con propietario y evidencia aceptada por item.
-- Auditoria de acceso remoto: se documenta quien puede acceder al sistema, desde donde, bajo que aprobacion, durante cuanto tiempo y con que rastro de auditoria, incluido si una sesion de soporte copia datos fuera del emplazamiento.
-- Planificacion de portabilidad: se verifica de antemano si la carga puede migrar si el proveedor cambia de terminos, si la memoria de la empresa es exportable y si el agente puede redirigirse a otro backend.
-- Seleccion de modelo y modo de hosting: se elige entre llamadas a API, despliegue local de un modelo open source o implementacion completa en sitio (FDE), tratandolos como servicios distintos que no deben cotizarse ni aceptarse como un mismo paquete.
-- Gestion de claves y operaciones: se planifica el ciclo de vida de credenciales y la operacion continua, dado que la guia advierte que una instalacion local no incluye automaticamente operaciones continuadas.
+- Evaluacion previa de proveedores de IA para mineria: el equipo de compras usa la checklist de seis fases para documentar requisitos, responsables y criterios de aceptacion antes de firmar.
+- Definicion de residencia de datos: el area legal y de seguridad rellena las cuatro tablas (flujo de datos, logs, accesos operativos, definiciones contractuales) para aclarar que significa "residencia" en cada propuesta.
+- Seleccion de modelo y modo de despliegue: el equipo tecnico registra nombre exacto, version, cuantizacion, longitud de contexto y conjunto de evaluacion usados en la aceptacion.
+- Comparacion de paquetes de proveedores: se congela una carga de trabajo de prueba unica para comparar API, despliegue local y FDE con las mismas condiciones.
+- Planificacion de portabilidad: antes del go-live se comprueba si la carga de trabajo puede migrarse, si la memoria de la empresa puede exportarse y si el agente puede redirigirse a otro proveedor.
+- Auditoria de accesos remotos: se documenta quien accede al sistema, desde donde, con que aprobacion, durante cuanto tiempo y con que traza de auditoria.
+- Formacion interna: el documento sirve como material de trabajo para equipos que se enfrentan por primera vez a un proyecto de IA en entorno regulado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El documento declara explicitamente que no incluye cifras de hardware, rendimiento, precio, certificacion ni plazo de entrega, y que estos datos se confirman por proyecto.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. La guia no publica cifras de hardware; indica que se confirman por proyecto.
+- VRAM estimada para inferencia: no disponible (no hay modelo).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la guia contempla tres modos distintos (llamadas a API, despliegue local de modelo open source y implementacion en sitio tipo FDE), sin nombrar frameworks concretos como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible. La guia solo exige medirlos con una carga de prueba congelada y advierte que un pico aislado no es una afirmacion de capacidad.
+- Opciones de despliegue: no disponible.
+- Latencia y throughput: no disponible.
+
+La guia indica explicitamente que las cifras de hardware, rendimiento, precio, certificacion o plazo de entrega no se listan y se confirman por proyecto.
 
 ## Comparativa con modelos similares
 
-No disponible. El artefacto no es un modelo y no se han identificado en la informacion proporcionada guias comparables de despliegue local para el sector minero ni alternativas de la misma categoria.
+No disponible. Este repositorio no es un modelo de IA, por lo que no existe una categoria de modelos comparables. Su equivalente serian otras guias o checklists de despliegue de IA en entornos regulados, pero no se han identificado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede usarse para inferencia, generacion de texto ni ninguna tarea de IA.
-- No incluye especificaciones de producto, lista de precios, contrato, asesoria legal ni certificacion de seguridad o cumplimiento.
-- La guia declara de forma explicita que no garantiza seguridad absoluta ni cumplimiento automatico; las conclusiones legales por jurisdiccion requieren asesoria legal.
-- La instalacion local de un modelo no demuestra por si misma residencia de datos, cumplimiento legal ni seguridad.
-- Cualquier dato de hardware, rendimiento, precio, certificacion, SLA o plazo de entrega queda fuera del alcance del documento y debe confirmarse por proyecto.
-- La guia menciona "sovereign AI" como declaracion de direccion, no como afirmacion de que exista un paquete de flujos de trabajo en produccion.
-- Licencia de uso no disponible: al no constar licencia explicita, no puede asumirse permiso de uso comercial, redistribucion o modificacion del contenido.
-- El repositorio presenta 0 descargas y 0 likes, sin senales de adopcion ni mantenimiento por parte de la comunidad.
-- Los resultados de la busqueda web proporcionados no guardan relacion con el repositorio y no aportan informacion verificable adicional.
+- No es una especificacion de producto, lista de precios, contrato, asesoramiento legal ni certificacion de seguridad o cumplimiento.
+- No contiene pesos, codigo de inferencia ni datos de entrenamiento; no puede ejecutarse como modelo.
+- No garantiza seguridad absoluta ni cumplimiento automatico; las conclusiones legales dependen de la jurisdiccion y requieren asesoramiento juridico.
+- No incluye cifras de hardware, rendimiento, precio, certificacion ni plazos de entrega; se confirman por proyecto.
+- La licencia no esta declarada en la informacion disponible, por lo que el uso comercial del documento no puede verificarse.
+- El documento esta redactado en ingles; no se declaran otros idiomas.
+- Los nombres de modelos, hardware, catalogos de API, menus de servicio FDE, SLAs, garantias de residencia, certificados, plazos, precios y casos de cliente quedan fuera del alcance de la guia.
+- La propia guia advierte de que una maquina instalada en una ubicacion elegida no demuestra por si sola residencia de datos, cumplimiento legal ni seguridad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/GaiaExplor/mining-local-deployment-guide
-- Version en chino del documento: `README.zh.md` dentro del mismo repositorio
-- Canal GitHub: mencionado en la model card, sin URL concreta disponible
-- Contacto comercial: sales@gaiaexplor.com
+- GitHub: mencionado en la model card como canal de publicacion, sin URL concreta disponible
+- Contacto indicado por el autor: sales@gaiaexplor.com
+- Paper, blog, demo o repositorio adicional: no disponible

@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Ministral 3 8B Reasoning es la variante de razonamiento del modelo de 8B de la familia Ministral 3, publicada por Mistral AI y distribuida en este repositorio por el equipo de Keras como preset de KerasHub. La familia Ministral 3 esta disenada para despliegue en el borde y en entornos de bajos recursos, y se ofrece en tres tamanos (3B, 8B y 14B). Cada tamano combina un decodificador de texto (3.4B, 8.4B o 13.5B parametros) con un codificador de vision Pixtral de 0.4B parametros, de modo que los modelos aceptan imagenes ademas de texto.
+Ministral 3 8B Reasoning es la variante de razonamiento del modelo de 8 mil millones de parametros de la familia Ministral 3, publicada por Mistral AI y portada a KerasHub por el equipo de Keras. Se trata de un modelo multimodal que combina un decodificador de texto de 8,4B de parametros con un codificador visual Pixtral de 0,4B, alcanzando un total de 8,92B de parametros en 34 capas. Acepta entradas de texto e imagen y soporta una ventana de contexto de 256k tokens.
 
-Esta variante concreta, de 8B, corresponde al checkpoint de razonamiento, entrenado para pensar paso a paso en tareas de matematicas, programacion y STEM. Soporta una ventana de contexto de 256k tokens, system prompts, function calling nativo y salida JSON, lo que la orienta a casos de uso agenticos. El modelo se sirve en KerasHub mediante la arquitectura Mistral3 con embeddings rotatorios escalados con YaRN.
+La variante *reasoning* esta entrenada para razonar paso a paso, lo que la orienta a tareas de matematicas, programacion y STEM. Ademas, al igual que las variantes instruct, soporta system prompts, function calling nativo y salida en JSON, lo que la hace apta para flujos agenticos. El checkpoint aqui descrito es la conversión a KerasHub del modelo original de Mistral AI, servida mediante la arquitectura Mistral3 con embeddings rotatorios escalados por YaRN.
 
-La relevancia actual radica en que ofrece capacidades multimodales y de razonamiento de nivel 8B con una ventana de contexto muy amplia, en un formato integrado en el ecosistema Keras (carga, generacion, ajuste fino y tokenizador desde una unica API).
+Este repositorio concreto (`keras/ministral_3_8b_reasoning_2512_en`) es una conversión de pesos para su uso con la libreria `keras-hub`, no el checkpoint original de Mistral AI. Su relevancia radica en que permite ejecutar el modelo con Keras sobre backends JAX, TensorFlow o PyTorch, lo que facilita la integracion en pipelines ya existentes en el ecosistema Keras.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Mistral3) con codificador de vision Pixtral; embeddings rotatorios escalados con YaRN |
-| Parametros totales | 8.4B en el decodificador de texto + 0.4B en el codificador de vision |
+| Arquitectura | Transformer decoder multimodal (Mistral3) con codificador visual Pixtral y embeddings rotatorios escalados por YaRN |
+| Parametros totales | 8,92B (8,4B decodificador de texto + 0,4B codificador visual) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256k tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles, frances, espanol, aleman, italiano, portugues, neerlandes, chino, japones, coreano y arabe, entre docenas de idiomas |
-| Licencia | Apache 2.0 (pesos); codigo Keras bajo Apache 2.0 |
-| Formato de pesos | no disponible (preset de KerasHub; el repositorio ocupa 18.7 GB) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | Ingles, frances, espanol, aleman, italiano, portugues, neerlandes, chino, japones, coreano y arabe (segun la model card de la familia) |
+| Licencia | Apache 2.0 (pesos y codigo Keras) |
+| Formato de pesos | no disponible (repositorio de 18,7 GB para KerasHub) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer decoder-only (Mistral3) para el texto, acoplada a un codificador de vision Pixtral de 0.4B parametros que permite entrada multimodal. Emplea embeddings rotatorios escalados con YaRN, lo que habilita la ventana de contexto de 256k tokens. El checkpoint es la variante de razonamiento, entrenada especificamente para generar cadenas de razonamiento paso a paso orientadas a matematicas, codigo y STEM.
+El modelo sigue una arquitectura transformer decoder-only de 34 capas con 8,4B de parametros en el decodificador de texto, acoplada a un codificador visual Pixtral de 0,4B que procesa imagenes como tokens adicionales. La familia Ministral 3 emplea embeddings rotatorios escalados mediante YaRN, lo que permite extender la ventana de contexto hasta 256k tokens. La variante *reasoning* ha sido entrenada especificamente para generar cadenas de razonamiento paso a paso antes de la respuesta final, orientada a matematicas, codigo y tareas STEM.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre si se aplicaron tecnicas de RLHF o DPO. La model card remite a la model card original de Mistral AI para benchmarks, fuentes de datos y casos de uso previstos.
+La model card de la familia indica que existe una version base (pretrained), una instruct y una reasoning para cada tamano (3B, 8B, 14B). No se detalla en la informacion proporcionada el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO especificas para la variante reasoning. Tampoco se especifican innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento paso a paso (thinking) orientado a matematicas, programacion y STEM.
-- Procesamiento multimodal: acepta imagenes junto con texto mediante marcadores `[IMG]` en el prompt.
-- Soporte de system prompts.
-- Function calling nativo (tool calling).
-- Salida en formato JSON, util para integracion en pipelines y agentes.
-- Capacidades multilingues en docenas de idiomas, incluidos ingles, frances, espanol, aleman, italiano, portugues, neerlandes, chino, japones, coreano y arabe.
-- Ventana de contexto de 256k tokens para tareas de contexto largo.
-- Integracion con KerasHub: carga del preset, generacion con samplers personalizados (greedy, Top-K), ajuste fino con `fit()` y acceso directo al backbone y al tokenizador.
+- Generacion de texto y razonamiento paso a paso (thinking mode) orientado a matematicas, programacion y STEM.
+- Procesamiento multimodal: acepta imagenes junto a texto mediante el marcador `[IMG]` en el prompt.
+- Soporte de system prompts para definir el rol y las restricciones del modelo.
+- Function calling nativo y salida estructurada en JSON, apto para flujos agenticos.
+- Capacidades multilingues en mas de una decena de idiomas, incluyendo espanol, frances, aleman, italiano, portugues, chino, japones, coreano y arabe.
+- Generacion por lotes (batched prompts) y muestreo configurable (greedy, top-k con temperatura).
+- Ajuste fino sobre lotes mediante `fit()` en KerasHub.
 
 ## Casos de uso
 
-- Razonamiento matematico y STEM: el checkpoint de razonamiento genera cadenas de pensamiento paso a paso, adecuado para resolver problemas de matematicas y fisica con trazabilidad del razonamiento.
-- Generacion y asistencia de codigo: con soporte de function calling y salida JSON, puede integrarse en herramientas de autocompletado, revision o generacion de tests en pipelines de desarrollo.
-- Agentes multi-paso: la combinacion de tool calling nativo, salida JSON y contexto de 256k tokens permite construir agentes que encadenan llamadas a herramientas manteniendo el estado de la conversacion.
-- Analisis de documentos e imagenes: al aceptar imagenes junto a texto, sirve para tareas de comprension de documentos escaneados, capturas o diagramas combinados con instrucciones textuales.
-- Atencion al cliente multilingue: cubre docenas de idiomas y permite conversaciones multi-turno con contexto largo, lo que reduce la perdida de informacion en dialogos extensos.
-- Procesamiento de contexto largo: con 256k tokens puede resumir, extraer informacion o responder preguntas sobre documentos extensos sin fragmentacion.
-- Ajuste fino especifico de dominio: al estar disponible como preset de KerasHub, permite `fit()` sobre datos propios para adaptar el modelo a tareas concretas.
+- **Razonamiento matematico asistido**: el modelo puede resolver problemas paso a paso y explicar el procedimiento, util en herramientas educativas o de validacion de calculos en entornos financieros.
+- **Generacion y revision de codigo**: gracias a su entrenamiento en razonamiento y su soporte de function calling, puede integrarse en pipelines de CI/CD para sugerir parches, explicar errores o generar tests.
+- **Analisis de documentos con imagenes**: al aceptar entradas visuales, puede extraer informacion de capturas, diagramas o formularios y combinarla con texto en un mismo prompt.
+- **Agentes automatizados multi-paso**: la salida JSON y el function calling nativo permiten encadenar llamadas a herramientas en flujos agenticos con contexto largo de hasta 256k tokens.
+- **Atencion al cliente tecnica**: con 256k de contexto puede gestionar conversaciones multi-turno extensas y mantener el hilo de incidencias complejas, incluyendo capturas de pantalla del usuario.
+- **Investigacion y prototipado en Keras**: su integracion con `keras-hub` permite experimentar con fine-tuning y despliegue sobre backends JAX, TensorFlow o PyTorch sin salir del ecosistema Keras.
+- **Traduccion y localizacion multilingue**: cubre los principales idiomas europeos y asiaticos, adecuado para tareas de traduccion tecnica con matices.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +53,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de 8.4B parametros en bfloat16 requiere del orden de 17 GB solo para los pesos, a lo que se suma el codificador de vision de 0.4B y la memoria para el contexto (que crece con la ventana utilizada).
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; por el tamano en bfloat16 no cabria en GPUs de consumo con menos de 24 GB sin cuantizacion, aunque no se dispone de datos oficiales de cuantizacion.
-- Opciones de despliegue: KerasHub (carga via `Mistral3CausalLM.from_preset`, con soporte de URI `hf://`). No se especifican otros motores (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 18 GB solo para pesos, mas overhead de KV cache para contextos largos; con 256k de contexto la memoria adicional puede ser muy elevada.
+- Cuantizacion a 8 bits: en torno a 9-10 GB; a 4 bits: en torno a 5-6 GB (estimaciones orientativas, no confirmadas en la informacion proporcionada).
+- GPU recomendadas: A100 40/80 GB o H100 para contexto completo en fp16; RTX 4090 (24 GB) viable en fp16 para contextos moderados o con cuantizacion para contextos largos.
+- Cabe en GPU de consumo (RTX 3090/4090, 24 GB) si se usa cuantizacion y se limita la longitud de contexto.
+- Opciones de despliegue: KerasHub (`keras_hub.models.Mistral3CausalLM`), con backends JAX, TensorFlow o PyTorch. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la informacion proporcionada.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ministral 3 8B Reasoning (este) | 8.4B texto + 0.4B vision | 256k | Si | Apache 2.0 | KerasHub / Hugging Face |
-| Ministral 3 3B (variante de la familia) | 3.4B texto + 0.4B vision | 256k | Si | Apache 2.0 | KerasHub / Hugging Face |
-| Ministral 3 14B (variante de la familia) | 13.5B texto + 0.4B vision | 256k | Si | Apache 2.0 | KerasHub / Hugging Face |
+| Ministral 3 8B Reasoning (este) | 8,92B | 256k | Si (Pixtral) | Apache 2.0 | Variante reasoning, function calling y JSON |
+| Ministral 3 3B Reasoning | 3,85B | 256k | Si | Apache 2.0 | Menor huella, mismo contexto |
+| Ministral 3 14B Reasoning | 13,95B | 256k | Si | Apache 2.0 | Mayor capacidad, mas VRAM |
+| Ministral 3 8B Instruct | 8,92B | 256k | Si | Apache 2.0 | Orientado a chat, sin thinking mode explicito |
 
-No se dispone de datos de benchmarks ni de comparaciones con modelos de otros desarrolladores en la informacion proporcionada.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento numerico con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- No se han publicado en la informacion disponible datos sobre sesgos conocidos del modelo.
-- Riesgo de alucinacion inherente a los modelos generativos; no se documenta mitigacion especifica.
-- Aunque soporta docenas de idiomas, el nivel de calidad por idioma no esta cuantificado en la informacion disponible.
-- La licencia de los pesos es Apache 2.0, lo que permite uso comercial; el codigo Keras tambien es Apache 2.0. El campo de licencia del repositorio figura como no disponible, por lo que conviene verificar la model card original de Mistral AI.
-- No se dispone de informacion sobre cuantizaciones soportadas ni sobre el rendimiento en produccion, lo que limita la planificacion de despliegues con requisitos estrictos de memoria.
-- El modelo esta pensado para despliegue en el borde y bajos recursos, pero el contexto de 256k tokens puede elevar notablemente los requisitos de memoria en inferencia.
+- Riesgo de alucinacion inherente a los modelos generativos, especialmente en cadenas de razonamiento largas; conviene validar las salidas en produccion.
+- La variante reasoning puede generar cadenas de pensamiento extensas, lo que incrementa el consumo de tokens y la latencia.
+- No se detalla en la informacion proporcionada la composicion del dataset de entrenamiento ni los sesgos conocidos; se recomienda auditoria previa a usos sensibles.
+- El contexto de 256k es amplio pero el coste de KV cache crece con la longitud; no equivale a comprension perfecta de documentos muy largos.
+- Aunque la licencia es Apache 2.0, conviene revisar los terminos del checkpoint original de Mistral AI por si hubiera condiciones adicionales no reflejadas aqui.
+- Este repositorio es una conversion para KerasHub; para produccion a gran escala puede ser preferible el checkpoint original de Mistral AI con soporte de motores de inferencia especializados.
+- El soporte de cuantizacion y de motores como vLLM o llama.cpp no esta confirmado en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/keras/ministral_3_8b_reasoning_2512_en
-- Mistral AI: https://mistral.ai/
+- Documentacion de la API Mistral3 en KerasHub: https://keras.io/keras_hub/api/models/mistral3/
+- Model card de la familia Ministral 3 (Mistral AI): https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512
+- Guia de inicio de KerasHub: https://keras.io/guides/keras_hub/getting_started/
+- Guia de publicacion de modelos en KerasHub: https://keras.io/guides/keras_hub/upload/
+- Sitio de Mistral AI: https://mistral.ai/
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Licencia del codigo KerasHub: https://github.com/keras-team/keras-hub/blob/master/LICENSE
-- Cuaderno de inicio rapido de Ministral 3: enlace no disponible (referenciado en la model card sin URL completa)

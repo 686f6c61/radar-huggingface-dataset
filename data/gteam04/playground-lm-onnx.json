@@ -41,16 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LM Playground — Run LLMs locally on Android",
-      "url": "https://lmplayground.app/",
-      "snippet": "Free, open-source Android app for running LLMs on-device with llama.cpp. Offline and private."
-    },
-    {
-      "title": "PlaygroundLM - All AI Models, One Interface",
-      "url": "https://playgroundlm.com/",
-      "snippet": "All AI models, one interface. Switch between GPT-5, Claude, Gemini instantly. One subscription, endless AI power."
-    }
-  ]
+  "sources": []
 }

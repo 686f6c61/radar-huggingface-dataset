@@ -39,9 +39,9 @@
   "is_conversational": false,
   "gated": false,
   "disabled": false,
-  "removed": false,
-  "removed_at": null,
-  "removal_pattern": null,
+  "removed": true,
+  "removed_at": "2026-12-11T07:00:04.944Z",
+  "removal_pattern": "isolated",
   "renamed_to": "appliedCL/interseek-35m-3",
   "renamed_at": "2026-12-03T14:49:19.660Z",
   "benchmarks": [

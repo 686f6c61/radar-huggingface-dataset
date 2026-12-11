@@ -2,82 +2,87 @@
 
 ## Resumen
 
-NISAR SAR Change Detector es un modelo de investigación publicado por el usuario EscRq1 en Hugging Face que detecta cambios en la retrodispersión radar entre dos adquisiciones solapadas de NISAR L2 GCOV. El modelo recibe datos radar HH y HV co-registrados de una adquisición temprana (T0) y otra posterior (T1), y produce un mapa de puntuaciones de cambio a nivel de píxel que el explorador local umbraliza para generar una máscara de cambio.
+NISAR SAR Change Detector es un modelo de deteccion de cambios bi-temporal en imagenes de radar de apertura sintetica (SAR), desarrollado por el usuario EscRq1 y publicado en Hugging Face. El modelo compara dos adquisiciones del satelite NISAR (T0 y T1) sobre una misma zona geografica y genera un mapa denso de cambios en la retrodispersion radar. Su proposito es localizar donde se ha producido un cambio, no identificar su causa fisica ni asignar clases de cobertura del suelo.
 
-Técnicamente se apoya en un codificador compartido ViT-H/14 que procesa ambas fechas, adaptado a datos NISAR mediante preentrenamiento con autoencoder enmascarado (masked autoencoder). Una cabeza convolucional fusiona las características de las dos fechas y predice las puntuaciones de cambio. El detector opera sobre teselas solapadas de 224 × 224 píxeles que el runtime mezcla en un mapa continuo de puntuaciones.
+Arquitectonicamente combina un codificador Vision Transformer Huge (ViT-H/14) con pesos compartidos (esquema siames) y una cabeza convolucional de deteccion de cambios. El encoder fue adaptado al dominio SAR mediante preentrenamiento auto-supervisado con masked autoencoder (MAE) sobre datos NISAR. La inferencia se realiza por teselas solapadas de 224 x 224 pixeles que se fusionan para reconstruir un mapa continuo de puntuaciones de cambio.
 
-El modelo es relevante en el contexto de la teledetección SAR y la monitorización medioambiental, donde la detección automática de cambios entre pasadas de satélite es una tarea clave para seguimiento de inundaciones, deforestación o cambios de uso del suelo. No obstante, se trata de un modelo de investigación con cero descargas y sin métricas de validación independiente publicadas, por lo que su uso en producción requiere precaución.
+El modelo es relevante para la comunidad de teledeteccion porque aborda una tarea especifica (deteccion de cambios SAR) con un backbone de gran tamano adaptado al dominio, y porque se distribuye con un demo local funcional. No obstante, se trata de una publicacion con cero descargas y cero likes, sin licencia declarada y con validacion limitada a etiquetas generadas automaticamente, lo que condiciona su uso en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-H/14 (codificador compartido) + cabeza convolucional de fusión |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada por teselas de 224 × 224 píxeles) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo de visión/radar, no lingüístico) |
+| Arquitectura | Vision Transformer Huge (ViT-H/14) siames con cabeza convolucional de deteccion de cambios |
+| Parametros totales | no disponible (repo de 2.5 GB, coherente con un ViT-H; cifra exacta no publicada) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada por teselas de 224 x 224 pixeles) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de imagen, no linguistico) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`detector.safetensors`) |
+| Formato de pesos | safetensors (detector.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un codificador ViT-H/14 compartido entre las dos fechas de adquisición, adaptado al dominio NISAR mediante preentrenamiento con autoencoder enmascarado. Sobre las características extraídas de T0 y T1, una cabeza convolucional realiza la fusión y predice una puntuación de cambio por píxel. La inferencia se ejecuta sobre teselas solapadas de 224 × 224 píxeles que posteriormente se mezclan para producir un mapa continuo de puntuaciones.
+El modelo sigue un diseno bi-temporal con tres componentes. Primero, un codificador ViT-H/14 compartido entre ambas fechas (T0 y T1), que procesa teselas de 14 x 14 pixeles; una entrada de 224 x 224 genera una rejilla de 16 x 16 parches. Compartir pesos garantiza que ambas fechas se proyecten en el mismo espacio de representacion. Segundo, una rama de comparacion directa a nivel de pixel. Tercero, una cabeza convolucional que fusiona ambas ramas y produce un mapa de puntuaciones de cambio por pixel.
 
-No se especifica en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de ajuste fino adicionales como RLHF o DPO (no aplicables en este dominio). El checkpoint `detector.safetensors` incluye el codificador compartido, la cabeza convolucional de cambio y los metadatos de configuración y normalización del detector en un formato propio del proyecto.
+El entrenamiento se realizo en dos fases. En la primera, el backbone ViT-H/14 se inicializo desde un checkpoint MAE y se preentreno adicionalmente sobre teselas NISAR Level-2 GCOV mono-fecha con doble polarizacion (HH y HV). Durante este preentrenamiento el encoder solo ve parches visibles y un decodificador de reconstruccion predice el contenido oculto, con la perdida calculada sobre pixeles validos; este decodificador se descarta despues. En la segunda fase, con el encoder congelado, se entreno la cabeza convolucional durante cinco epocas con AdamW y una tasa de aprendizaje maxima de 1e-4. Los objetivos binarios de cambio se generaron a partir de diferencias de retrodispersion en ambas polarizaciones y dos escalas de suavizado, ignorando pixeles ambiguos o invalidos en la perdida de entropia cruzada binaria.
 
 ## Capacidades
 
-- Detección de cambios en retrodispersión radar entre dos adquisiciones NISAR L2 GCOV co-registradas.
-- Procesamiento conjunto de polarizaciones HH y HV.
-- Generación de mapas de puntuación de cambio a nivel de píxel.
-- Umbralización configurable para producir máscaras de cambio binarias.
-- Medición de estadísticas derivadas como cobertura válida y cambios emparejados HH/HV.
-- Cálculo de diferencias con signo (T1 − T0) para evaluar la dirección del cambio.
-- Operación sobre regiones de interés (ROI) definidas por coordenadas en píxeles nativos de T0.
-- No dispone de tool calling, capacidades de agente ni soporte multilingüe (es un modelo de visión/radar).
+- Deteccion bi-temporal de cambios en imagenes SAR: compara dos adquisiciones NISAR y localiza variaciones de retrodispersion radar.
+- Entrada multimodal por polarizacion: procesa HH y HV de ambas fechas.
+- Generacion de mapas continuos de puntuacion de cambio y mascaras binarias mediante umbral configurable.
+- Inferencia por teselas solapadas de 224 x 224 con fusion de solapamientos para reconstruir mapas continuos a nivel de region.
+- Demo local en navegador que carga productos NISAR L-SAR Level-2 GCOV en HDF5 y ejecuta el detector sobre una region seleccionada.
+- Soporte de ejecucion en GPU (CUDA) y CPU.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, texto, audio ni vision general fuera del dominio SAR.
+- No realiza clasificacion de cobertura del suelo ni atribucion causal del cambio.
 
 ## Casos de uso
 
-- Monitorización de inundaciones: el detector puede señalar píxeles donde la retrodispersión radar cambió entre dos pasadas, lo que en zonas llanas y con cobertura HH/HV puede indicar presencia de agua superficial; requiere validación con observaciones independientes para confirmar la causa.
-- Seguimiento de cambios de uso del suelo: comparando adquisiciones T0 y T1 sobre una misma ROI se obtienen máscaras de cambio que pueden priorizar áreas para inspección manual en estudios de deforestación o expansión urbana.
-- Investigación en teledetección SAR: sirve como componente de experimentación para evaluar técnicas de detección de cambios basadas en ViT y preentrenamiento autoencoder enmascarado sobre datos NISAR.
-- Análisis de series temporales de radar: integrado en pipelines que ingieren pares de productos GCOV, permite generar mapas de cambio sistemáticos sobre regiones de interés recurrentes.
-- Validación de co-registro y calidad de datos: las estadísticas de cobertura válida y cambios emparejados HH/HV que produce el explorador ayudan a diagnosticar problemas de alineación entre adquisiciones.
-- Docencia y prototipado: al ejecutarse localmente con un launcher y un explorador web, es adecuado para demostraciones de detección de cambios SAR en entornos académicos.
-- Priorización de inspecciones: las máscaras de cambio pueden usarse como filtro previo para dirigir la revisión humana hacia las zonas con mayor probabilidad de cambio, reduciendo el volumen de escenas a inspeccionar.
+- Monitorizacion de cambios en superficie tras eventos naturales: el modelo compara adquisiciones NISAR antes y despues de una inundacion o deslizamiento para localizar las zonas con alteracion de retrodispersion, aprovechando su encoder adaptado al dominio SAR.
+- Deteccion de deforestacion o cambios de vegetacion: con pares de imagenes L-band, el mapa de cambios permite priorizar areas para revision por analistas, aunque la causa debe confirmarse con otras fuentes.
+- Seguimiento de expansion urbana o construccion: la comparacion bi-temporal sobre teselas de 224 x 224 permite generar mascaras de cambio sobre regiones de interes para auditoria de infraestructura.
+- Apoyo a sistemas de alerta temprana: integrado en un pipeline que descargue productos GCOV y ejecute el detector por lotes, puede generar candidatos de cambio que un operador humano revise posteriormente.
+- Investigacion en teledeteccion SAR: sirve como punto de partida para experimentar con backbones ViT-H preentrenados con MAE sobre datos NISAR y para estudiar estrategias de fusion siamesa.
+- Analisis de cambios en areas agricolas: la doble polarizacion HH/HV permite detectar variaciones estacionales o anomalias en parcelas, siempre con revision experta de los resultados.
+- Prototipado y docencia: el demo local incluido facilita la experimentacion sin infraestructura cloud, cargando productos HDF5 propios y visualizando mascara y overlay sobre T0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente que el detector fue evaluado contra objetivos de cambio generados automáticamente, sin que se haya establecido su precisión en escenas revisadas de forma independiente.
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| F1 | 0.9727 | Umbral de score 0.5, pixeles validos, objetivos automaticos |
+| IoU | 0.9469 | Umbral de score 0.5, pixeles validos, objetivos automaticos |
+
+Estos resultados miden la concordancia con la heuristica de etiquetado usada para generar los objetivos, no con mascaras de cambio revisadas de forma independiente. No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 2,5 GB, lo que sugiere que el checkpoint en safetensors requiere al menos varios GB de memoria, pero no se confirma la cifra exacta.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; un ViT-H/14 suele requerir GPU con memoria suficiente, pero no hay datos publicados para este checkpoint concreto.
-- Opciones de despliegue: el proyecto proporciona su propio runtime (`launch.py`, `inference.py`) y un explorador web local en `http://127.0.0.1:8000`; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; un ViT-H/14 en precision completa requiere del orden de decenas de GB, aunque no se ha publicado la cifra oficial.
+- GPU recomendadas: no disponible. Por tamano del backbone, cabria esperar A100 o H100 para precision completa; no confirmado por el autor.
+- Cabe en GPU de consumo: no confirmado. Un ViT-H completo probablemente no quepa en GPUs de 24 GB sin cuantizacion o tecnicas de ahorro de memoria; no hay datos publicados.
+- Opciones de despliegue: el autor proporciona un demo propio en Python (con `detector.safetensors`) que selecciona CUDA si esta disponible y, en caso contrario, CPU. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de detección de cambios SAR con los que establecer una comparación fiable de parámetros, contexto, rendimiento o licencia.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El autor no incluye comparaciones con otras arquitecturas de deteccion de cambios SAR (por ejemplo, variantes siamesas CNN o transformers especificos del dominio), por lo que no es posible establecer una comparativa rigurosa con datos verificables.
 
 ## Limitaciones y advertencias
 
-- La máscara de cambio no identifica la dirección ni la causa del cambio; para evaluar la dirección deben usarse las mediciones con signo T1 − T0 y observaciones independientes para investigar causas físicas.
-- Las puntuaciones del detector no son probabilidades calibradas.
-- El modelo no debe usarse como mapa autónomo de inundaciones ni de cobertura del suelo.
-- La precisión en escenas revisadas de forma independiente no ha sido establecida; la evaluación se realizó contra objetivos de cambio generados automáticamente.
-- Licencia no especificada, lo que impide confirmar si se permite el uso comercial.
-- Modelo de investigación con cero descargas y cero likes en el momento de la consulta; madurez y mantenimiento inciertos.
-- Requiere datos de entrada muy específicos (productos NISAR L2 GCOV con HH y HV co-registrados) y un formato de checkpoint propio que solo carga el código del explorador del proyecto.
-- El directorio de salida debe ser nuevo y las coordenadas de ROI usan píxeles nativos de T0 con límites derecho e inferior exclusivos, lo que exige cuidado en la integración.
-- No se dispone de información sobre sesgos del modelo, ya que no es un modelo lingüístico y no se documentan sesgos de dominio.
+- Validacion limitada: las metricas F1 e IoU se calcularon contra objetivos generados automaticamente por una heuristica, no contra mascaras revisadas por expertos; el rendimiento real en cambios sutiles o de pequena escala no esta establecido.
+- Las puntuaciones de cambio no son probabilidades calibradas y no identifican la causa del cambio (inundacion, deforestacion, construccion, etc.).
+- Requiere que ambas adquisiciones esten alineadas en una rejilla espacial comun con la misma proyeccion y espaciado de pixel nativo; el demo alinea desplazamientos de pixel entero pero no reproyecta ni registra las imagenes.
+- Diferencias por datos faltantes o desalineacion pueden interpretarse erroneamente como cambio fisico.
+- Solo procesa productos NISAR L-SAR Level-2 GCOV con polarizaciones HH y HV; no es un modelo generico de vision ni acepta otras fuentes SAR sin adaptacion.
+- Licencia no declarada: no hay autorizacion explicita para uso comercial; debe contactarse con el autor antes de cualquier despliegue productivo.
+- Modelo con cero descargas y cero likes en Hugging Face, sin pipeline declarado ni idiomas; madurez y soporte de la comunidad no verificables.
+- No se han publicado datos sobre sesgos, robustez frente a distintas condiciones atmosfericas o estacionales, ni sobre calibracion del umbral.
+- El repositorio ocupa 2.5 GB y requiere Git LFS para su clonacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/EscRq1/nisar-seg-vith
-- Repositorio del proyecto (NISAR SAR Change Explorer): https://github.com/kimannavalerevna/nasa-nisar-project
-- Explorador local: http://127.0.0.1:8000 (solo tras lanzar el runtime en local)
+- Demo local: directorio `optional_demo/` dentro del repositorio del modelo (http://127.0.0.1:8000 tras el arranque)
+- Diagrama de arquitectura: `nisar-change-detection-architecture.png` en el repositorio del modelo

@@ -5,7 +5,7 @@
   "author": "nomikos-project",
   "url": "https://huggingface.co/nomikos-project/syriac-htr-calamari",
   "created_at": "2026-07-09T10:49:38.000Z",
-  "updated_at": "2026-09-07T14:09:27.000Z",
+  "updated_at": "2026-12-10T16:58:25.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-to-text",
@@ -17,6 +17,7 @@
     "calamari",
     "onnx",
     "handwritten-text-recognition",
+    "bibocr",
     "ocr",
     "syriac",
     "image-to-text",
@@ -25,12 +26,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 74,
+  "downloads_30d": 82,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 32189046,
-  "storage_human": "32 MB",
+  "storage_bytes": 53531332,
+  "storage_human": "54 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -44,32 +45,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Nomikos | AI-assisted manuscript annotation and HTR",
-      "url": "https://www.nomikos.app/",
-      "snippet": "Nomikos is the annotation platform behind the NOMOS project: a hosted editor, open HTR models on Hugging Face, and an optional command-line inference agent you install with uv tool install nomikos-inference. Pair it once with nomikos pair, then leave nomikos run working through the queue. New models arrive as a new release of the package."
+      "task": "Handwritten text recognition",
+      "dataset": null,
+      "metric": "Test CER (v2)",
+      "value": 0.0899
     },
     {
-      "title": "kkkamur07/syriac-htr-calamari · Hugging Face",
-      "url": "https://huggingface.co/kkkamur07/syriac-htr-calamari",
-      "snippet": "Syriac HTR (calamari) Handwritten text recognition checkpoint for syriac manuscripts, published from the nomicous Hub staging tree."
+      "task": "Handwritten text recognition",
+      "dataset": null,
+      "metric": "Test WER (v2)",
+      "value": 0.3593
     },
     {
-      "title": "GitHub - kkkamur07/greekOCR: AI-Assisted annotation, transcription ...",
-      "url": "https://github.com/kkkamur07/greekOCR",
-      "snippet": "AI-Assisted annotation, transcription & text-extraction of Greek, Coptic, Armenian & Syriac Languages. - GitHub - kkkamur07/greekOCR: AI-Assisted annotation, transcription & text-extraction of Greek, Coptic, Armenian & Syriac Languages."
-    },
-    {
-      "title": "GitHub - Calamari-OCR/calamari_models_experimental · GitHub",
-      "url": "https://github.com/Calamari-OCR/calamari_models_experimental",
-      "snippet": "calamari_models_experimental Intermediate results of experiments dealing with the training of mixed models for historical printed and handwritten material which seem to be somewhat promising/useful."
-    },
-    {
-      "title": "Home - Nomikos",
-      "url": "https://nomikos.ai/",
-      "snippet": "Nomikos AI turns contracts and negotiations into actionable business intelligence, helping legal and business teams manage deals, spot risks, speed decisions, and uncover hidden revenue Structured intelligence that enables business teams to progress contracts without waiting on manual review. Nomikos enforces..."
+      "task": "Handwritten text recognition",
+      "dataset": null,
+      "metric": "Test exact match (v2)",
+      "value": 0.2907
     }
-  ]
+  ],
+  "sources": []
 }

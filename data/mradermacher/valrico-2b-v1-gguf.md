@@ -2,81 +2,89 @@
 
 ## Resumen
 
-Valrico-2B-v1 es un modelo de lenguaje de tipo transformer orientado a la toma de decisiones estructuradas y calibradas, desarrollado por el usuario eppingt. Esta ficha concreta corresponde a la version cuantizada en formato GGUF publicada por mradermacher, un conocido creador de cuantizaciones para el ecosistema llama.cpp. El modelo base se distribuye bajo licencia Apache 2.0 y esta etiquetado como multimodal y con soporte para tool-use, lo que sugiere capacidad de procesar entradas de mas de una modalidad y de invocar herramientas externas en flujos de decision.
+Valrico-2B-v1-GGUF es la versión cuantizada en formato GGUF del modelo eppingt/Valrico-2B-v1, un modelo de lenguaje de aproximadamente 2.000 millones de parámetros orientado a la toma de decisiones estructuradas y calibradas, con soporte multimodal y de uso de herramientas (tool-use). Esta ficha describe concretamente la conversión a GGUF realizada por mradermacher, que permite ejecutar el modelo en entornos de inferencia local como llama.cpp u Ollama sin necesidad de GPUs de datacenter.
 
-El modelo resulta relevante para quienes necesitan desplegar un sistema de decision ligero en hardware modesto: su tamano reducido (etiquetado como 2B, aunque el recuento real de parametros en safetensors asciende a 4.628.569.635, es decir, aproximadamente 4,6 mil millones) permite ejecucion en GPU de consumo. La publicacion de cuantizaciones GGUF facilita su integracion en llama.cpp, Ollama y otros entornos de inferencia local.
+El interés de esta versión radica en que ofrece un abanico amplio de cuantizaciones estáticas (desde Q2_K hasta f16, además de los ficheros mmproj para la parte multimodal), lo que facilita desplegar el modelo en hardware de consumo. El repositorio ocupa 49,4 GB en total porque incluye todas las variantes de cuantización, aunque cada fichero individual ronda entre 3,1 GB y 9,4 GB.
 
-La informacion publica disponible es escasa: la model card del repositorio cuantizado se limita a describir el proceso de cuantizacion y no detalla arquitectura, datos de entrenamiento ni resultados de benchmarks. Esta ficha recoge unicamente los datos verificables y marca explicitamente como "no disponible" todo aquello que no consta en la informacion proporcionada.
+Cabe señalar que la model card del autor de la cuantización es puramente mecánica: indica el modelo base, las cuantizaciones generadas y enlaces de uso general, pero no aporta información sobre arquitectura, datos de entrenamiento ni benchmarks. Por tanto, muchos campos de esta ficha se marcan como "no disponible" al no poder confirmarse en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalle no disponible) |
-| Parametros totales | 4.628.569.635 (aprox. 4,6B segun safetensors del modelo base) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base eppingt/Valrico-2B-v1; etiquetado como multimodal y transformers) |
+| Parámetros totales | 4.628.569.635 (según safetensors del modelo base; el nombre comercial indica 2B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; ademas mmproj en Q8_0 y f16 |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en formato transformers/safetensors |
+| Tipos de cuantización | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K (más mmproj-f16 y mmproj-Q8_0 para la parte multimodal) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas); modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la documentacion proporcionada. Los tags del repositorio indican que se trata de un modelo "multimodal" con capacidades de "tool-use" y "structured-decisions", y la presencia de archivos mmproj (proyeccion multimodal) en las cuantizaciones confirma que el modelo incorpora un componente de proyeccion para procesar entradas multimodales, probablemente vision-lenguaje. El recuento real de parametros (4,6B) difiere de la denominacion comercial "2B", lo que puede deberse a que el nombre hace referencia a una variante o a un conteo distinto (por ejemplo, parametros no-embedding).
+No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada. Las etiquetas del repositorio indican que se trata de un modelo multimodal con capacidades de tool-use y decisiones estructuradas, construido sobre la librería transformers y distribuido originalmente por eppingt. La presencia de ficheros mmproj (proyección multimodal) en la conversión GGUF confirma que el modelo incorpora un componente de visión u otra modalidad además del texto.
 
-No consta el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La cuantizacion la ha realizado mradermacher con su pipeline habitual (convert_type hf, quantize_version 2), generando cuantizaciones estaticas; segun la model card, no hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion.
+Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineación. La model card de la cuantización no incluye ninguna de estas informaciones, y no se han encontrado detalles adicionales en la información suministrada. Cualquier afirmación sobre innovaciones técnicas (decodificación especulativa, atención lineal, etc.) sería especulativa y no se recoge aquí.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Toma de decisiones estructuradas y calibradas (tag "calibrated", "structured-decisions").
-- Soporte multimodal: la presencia de archivos mmproj indica capacidad de procesar entradas de imagen junto a texto.
-- Soporte de tool calling / function calling (tag "tool-use").
-- Capacidad de agentes y razonamiento multi-paso (inferido de los tags, no documentado en detalle).
-- Capacidades multilingues: limitadas al ingles segun la metadata.
-- No se documenta modo de razonamiento explicito (thinking mode), soporte de audio ni otras capacidades especiales.
+- Generación de texto conversacional en inglés (etiqueta "conversational").
+- Toma de decisiones estructuradas y calibradas (etiquetas "decision", "calibrated", "structured-decisions").
+- Uso de herramientas y function calling (etiqueta "tool-use").
+- Procesamiento multimodal: la presencia de ficheros mmproj sugiere entrada de imágenes u otra modalidad además de texto.
+- Integración con endpoints compatibles (etiqueta "endpoints_compatible").
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
+- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Clasificacion y decision estructurada: el modelo esta disenado para emitir decisiones calibradas, por lo que encaja en pipelines de enrutamiento de tickets, triaje de incidencias o seleccion de acciones con umbrales de confianza.
-- Agentes con tool calling: puede integrarse en flujos donde el modelo elige entre funciones externas (APIs, busquedas, calculadoras) y devuelve llamadas estructuradas, gracias a su tag de tool-use.
-- Asistente conversacional local: al estar cuantizado en GGUF, se puede ejecutar en un portatil con llama.cpp u Ollama para prototipos de chatbot en ingles sin depender de la nube.
-- Procesamiento de documentos con imagen: la proyeccion multimodal permite extraer informacion de capturas o formularios escaneados en tareas de decision (por ejemplo, validacion de documentos).
-- Evaluacion de politicas y reglas de negocio: su orientacion a decisiones calibradas lo hace util para motores de recomendacion o scoring que requieren salidas con nivel de confianza.
-- Prototipado rapido y experimentacion: el tamano contenido y la disponibilidad de cuantizaciones desde Q2_K hasta Q8_0 permiten probar el modelo en distintos presupuestos de memoria antes de escalar a produccion.
+- Enrutamiento y clasificación de decisiones estructuradas: el modelo está etiquetado explícitamente para "structured-decisions" y "calibrated", por lo que puede emplearse para emitir decisiones con puntuaciones de confianza en pipelines de automatización (por ejemplo, triaje de tickets o selección de acciones).
+- Agentes con tool calling en local: al soportar tool-use y distribuirse en GGUF, puede ejecutarse en llama.cpp u Ollama para orquestar llamadas a APIs en entornos con requisitos de privacidad, sin depender de servicios en la nube.
+- Procesamiento de documentos con componente visual: gracias a los ficheros mmproj, puede recibir imágenes junto con texto para tareas de extracción o descripción, siempre que el runtime GGUF soporte la parte multimodal.
+- Prototipado rápido en hardware de consumo: las cuantizaciones Q4_K_M (3,5 GB) permiten probar el modelo en portátiles con GPU modesta antes de escalar a un despliegue mayor.
+- Asistentes conversacionales especializados: su naturaleza conversacional y su licencia Apache 2.0 permiten integrarlo en productos comerciales de nicho en inglés.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece 12 variantes de cuantización más dos mmproj, lo que facilita estudiar el compromiso entre tamaño, velocidad y calidad en un mismo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia orientativa por tamano de cuantizacion, las variantes Q4_K_M rondarian los 2,5-3 GB y las Q8_0 los 5 GB aproximadamente (estimacion basada en el numero de parametros, no en datos publicados).
-- GPU recomendadas: no disponibles; por tamano, una GPU de consumo con 6-8 GB de VRAM seria suficiente para cuantizaciones bajas.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas tipo RTX 3060, RTX 4060 o superiores con cuantizaciones Q4/Q5.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin KV cache): Q2_K ≈ 3,1 GB; Q4_K_M ≈ 3,5 GB; Q6_K ≈ 3,9 GB; Q8_0 ≈ 5,0 GB; f16 ≈ 9,4 GB. Añadir los ficheros mmproj (0,7 GB en Q8_0 o 1,1 GB en f16) si se usa la parte multimodal.
+- GPU recomendadas: cualquier GPU consumer con 6-8 GB de VRAM puede ejecutar las cuantizaciones Q4/Q5; para f16 se recomienda una GPU con 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4090). En entornos de servidor, A100 o H100 no son necesarias por el tamaño del modelo.
+- Cabe en GPU consumer: sí, en la mayoría de tarjetas modernas con al menos 6 GB de VRAM usando cuantizaciones Q4_K_M o inferiores.
+- Opciones de despliegue: llama.cpp, Ollama, y otros runtimes compatibles con GGUF. La etiqueta "endpoints_compatible" sugiere compatibilidad con APIs de tipo OpenAI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa. Como referencia de categoria, se trata de un modelo multimodal de menos de 5B parametros con licencia Apache 2.0, pero no se dispone de datos objetivos para contrastarlo con alternativas concretas.
+No se dispone de datos de rendimiento del modelo base ni de alternativas directamente comparables en la información suministrada, por lo que la comparación cuantitativa no está disponible. A modo orientativo de formato y licencia:
+
+| Modelo | Parámetros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Valrico-2B-v1 (esta ficha, GGUF) | 4.628.569.635 según safetensors | no disponible | Apache 2.0 | GGUF |
+| Alternativas de ~2B en GGUF | no disponible | no disponible | variable | GGUF |
+
+No se han identificado en la información proporcionada modelos de la misma categoría (decisiones estructuradas calibradas con multimodal y tool-use) para establecer una comparativa fiable.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Sesgos: no documentados; al no publicarse la composicion del dataset, no es posible evaluar sesgos conocidos.
-- Riesgo de alucinacion: inherente a los modelos generativos; no hay evaluaciones publicadas que lo cuantifiquen.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar los terminos del modelo base y de los componentes multimodales.
-- Documentacion escasa: la model card del repositorio cuantizado no describe arquitectura, contexto ni entrenamiento, lo que dificulta la evaluacion en produccion.
-- Cuantizaciones estaticas: no hay versiones ponderadas/imatrix disponibles, lo que puede afectar a la calidad en cuantizaciones muy bajas (Q2_K, Q3_K_S).
-- Contexto: longitud de contexto no disponible, por lo que no se recomienda asumir ventanas largas sin verificacion previa.
+- Idioma: el modelo está etiquetado únicamente para inglés; el rendimiento en castellano no está garantizado.
+- Ausencia de documentación técnica: la model card de la cuantización no detalla arquitectura, entrenamiento ni evaluación, lo que dificulta validar su calidad antes de producción.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad; en tareas de decisión estructurada conviene añadir validación posterior y umbrales de confianza.
+- Naturaleza calibrada: la etiqueta "calibrated" sugiere que las probabilidades están calibradas, pero no se aportan métricas que lo confirmen.
+- Cuantizaciones de baja precisión: Q2_K y Q3_K pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso real.
+- Multimodalidad dependiente del runtime: no todos los motores GGUF soportan los ficheros mmproj; verificar compatibilidad antes de desplegar.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base eppingt/Valrico-2B-v1 por si añade restricciones adicionales.
+- Repositorio de 49,4 GB: descargar solo los ficheros necesarios para evitar consumo innecesario de disco y ancho de banda.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Valrico-2B-v1-GGUF
 - Modelo base: https://huggingface.co/eppingt/Valrico-2B-v1
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Valrico-2B-v1-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Valrico-2B-v1-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Comparativa de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

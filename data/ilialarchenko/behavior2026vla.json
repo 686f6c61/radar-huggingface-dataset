@@ -40,16 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "IliaLarchenko (Ilia Larchenko) · GitHub",
-      "url": "https://github.com/IliaLarchenko",
-      "snippet": "AI/ML leader and independent robotics researcher. NeurIPS BEHAVIOR '25 winner · ICRA LeHome '26: 1st sim / 2nd real · Kaggle top-20 · Director at Agoda - IliaLarchenko"
-    },
-    {
-      "title": "IliaLarchenko (Ilia Larchenko) - Hugging Face",
-      "url": "https://huggingface.co/IliaLarchenko",
-      "snippet": "I am a Data Science Director with a diverse technical and business background. I live in Bangkok and work in Agoda, where I lead multiple DS and ML teams. I was an active Kaggler in TOP-20 of a glo..."
-    }
-  ]
+  "sources": []
 }

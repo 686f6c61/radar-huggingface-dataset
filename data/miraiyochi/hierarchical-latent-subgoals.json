@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - miraiyochi-ai/hierarchical-latent-subgoals: Code for ...",
-      "url": "https://github.com/miraiyochi-ai/hierarchical-latent-subgoals",
-      "snippet": "Code for the UniReps 2026 workshop extended abstract \"Predicted Future Latents as Subgoals: Hierarchical Policies Outperform Flat Policies Beyond the Training Goal Distance\" (Takahiro Morimoto, Miraiyochi, inc.). A goal-conditioned imitation policy is split into two levels that run inside one network, with no test-time search."
-    },
-    {
-      "title": "Metro-WM: Long-Horizon Latent Planning with Realisable Sub-Goals",
-      "url": "https://arxiv.org/abs/2609.31868",
-      "snippet": "Model-predictive control with Joint-Embedding Predictive Architectures (JEPAs) provides a strong zero-shot goal-reaching planner, but it is only effective over short planning horizons. Hierarchical extensions attempt to bridge this gap by learning a macro planner to predict intermediate latent sub-goals to guide the micro planner. In this work, we demonstrate that unconstrained latent sub-goal ..."
-    }
-  ]
+  "sources": []
 }

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "ggamangpro101/nlp-qwen25-15b-general-v6",
+  "slug": "ggamangpro101-nlp-qwen25-15b-general-v6",
+  "author": "ggamangpro101",
+  "url": "https://huggingface.co/ggamangpro101/nlp-qwen25-15b-general-v6",
+  "created_at": "2026-12-11T07:05:40.000Z",
+  "updated_at": "2026-12-11T07:08:26.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "text-generation",
+    "conversational",
+    "ko",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-1.5B-Instruct",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 85333008,
+  "storage_human": "85 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

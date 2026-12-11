@@ -2,124 +2,121 @@
 
 ## Resumen
 
-RF-DETR es un modelo de deteccion de objetos e segmentacion de instancias en tiempo real desarrollado por Roboflow (publicado en 2025, paper arXiv:2511.09554). Combina un backbone DINOv2-small con atencion por ventanas, un proyector de escala unica y un decodificador de atencion deformable sobre entre 100 y 300 queries, eliminando por completo la necesidad de supresion no maxima (NMS) en la fase de post-proceso. El modelo produce directamente cajas, puntuaciones, etiquetas de clase COCO y, en las variantes Seg, mascaras de instancia.
+RF-DETR es una familia de modelos de detección de objetos e instancia en tiempo real desarrollada por Roboflow en 2025. Se trata de un detector end-to-end que elimina la necesidad de supresión de no máximos (NMS) en el postprocesado, combinando un backbone DINOv2-small con atención por ventanas, un proyector de una sola escala y un decodificador de atención deformable sobre 100 a 300 consultas. El resultado son cajas, puntuaciones y clases COCO directamente a la resolución de entrada, más máscaras de instancia en las variantes Seg.
 
-La ficha que nos ocupa, `fastforks/rfdetr`, no es el repositorio oficial de pesos: es una model card de terceros publicada por el usuario `fastforks` que documenta la integracion del modelo en el framework homonimo `fastforks`. El repositorio no aloja pesos; en su lugar, el codigo de `fastforks` descarga los pesos originales de Roboflow desde los enlaces del autor y verifica su integridad mediante SHA-256. Incluye diez variantes (cuatro de deteccion: N, S, M, L; seis de segmentacion: N, S, M, L, XL, 2XL), todas bajo licencia Apache-2.0 y con uso comercial permitido.
+La familia cubre diez variantes: cuatro de detección (N, S, M, L) y seis de segmentación de instancias (N, S, M, L, XL, 2XL). La imagen se redimensiona a un cuadrado de entre 384 y 768 píxeles según la variante, aunque el modelo acepta entradas de cualquier tamaño H x W mayor o igual a 32, con relleno hasta múltiplo de 32. La relevancia actual radica en su licencia Apache-2.0 para pesos y código, su naturaleza end-to-end sin NMS y su rendimiento en GPUs de consumo.
 
-La relevancia actual de esta ficha reside en que documenta una via de despliegue alternativa (backend `portable` y backend `kernels`) con mejoras de rendimiento medidas: hasta 4,2x de aceleracion frente al codigo original en la variante nano, con huellas de memoria reducidas. Es material util para equipos que quieran integrar RF-DETR en pipelines de vision por computador sin depender del repositorio oficial de Roboflow.
+Este repositorio concreto (`fastforks/rfdetr`) es únicamente una model card: no aloja pesos. El proyecto fastforks descarga los pesos de los autores desde los enlaces oficiales de Roboflow y los verifica contra hashes SHA-256. Se trata de un paquete de investigación, marcado como experimental, con backends `portable` y `kernels`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de deteccion end-to-end con backbone DINOv2-small, atencion por ventanas, proyector de escala unica y decodificador de atencion deformable sobre 100-300 queries; sin NMS |
+| Arquitectura | Transformer end-to-end con backbone DINOv2-small, atención por ventanas, proyector de una escala y decodificador de atención deformable |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se documenta ejecucion en fp16 y fp32) |
-| Idiomas soportados | no disponible (modelo de vision; clases COCO en ingles) |
-| Licencia | Apache-2.0 (codigo y pesos de las diez variantes) |
-| Formato de pesos | `.pth` (PyTorch); descargados desde los enlaces del autor, no alojados en el repo |
-| Pipeline | object-detection |
-| Tarea | Deteccion de objetos e segmentacion de instancias |
-| Entrada | Una imagen RGB; cualquier H x W >= 32, padding a multiplo de 32; redimensionado cuadrado interno de 384 a 768 px segun variante |
-| Salidas | `boxes`, `scores`, `labels`, `masks` (mascaras solo en variantes Seg) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | fp16 para inferencia portable (fp32 en el original); no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (modelo de visión, sin componente de lenguaje) |
+| Licencia | Apache-2.0 (código y pesos) |
+| Formato de pesos | `.pth` (PyTorch); no se distribuyen pesos en este repositorio |
+
+Otras especificaciones relevantes:
+
+| Parametro | Valor |
+|---|---|
+| Tarea | Detección de objetos y segmentación de instancias |
+| Variantes | Detección: N, S, M, L. Segmentación: N, S, M, L, XL, 2XL |
+| Resolución de entrada | Cuadrada de 384 a 768 px según variante; acepta cualquier H x W >= 32 (múltiplo de 32) |
+| Consultas | 100 a 300 según variante |
+| Salidas | `boxes`, `scores`, `labels`, `masks` |
 | Backends | `portable`, `kernels` |
-| Libreria | `fastforks` |
-| Tier | experimental |
+| Clases | COCO (80 clases) |
+| Librería | `fastforks` |
 
 ## Arquitectura y entrenamiento
 
-RF-DETR es un detector transformer end-to-end que prescinde de NMS. El backbone es un DINOv2-small preentrenado sobre LVD-142M (conjunto curado de imagenes web de DINOv2, no liberado publicamente), sobre el que se aplica atencion por ventanas. Un proyector de escala unica alimenta un decodificador de atencion deformable que opera sobre entre 100 y 300 queries, produciendo directamente cajas normalizadas, logits de clase y, en las variantes Seg, logits de mascara. La imagen se redimensiona a un cuadrado interno de 384 a 768 px segun la variante.
+RF-DETR emplea un backbone DINOv2-small preentrenado sobre LVD-142M (el conjunto de imágenes web curado por DINOv2, no publicado). Sobre ese backbone se aplica atención por ventanas y un proyector de una sola escala que alimenta un decodificador de atención deformable. El decodificador opera sobre entre 100 y 300 consultas y produce directamente cajas normalizadas, logits de clase y, en las variantes Seg, logits de máscara, sin necesidad de NMS. El módulo `module()` del paquete portable devuelve la red completa.
 
-El entrenamiento de deteccion utiliza COCO 2017 (train, anotaciones de instancia) y Objects365 (train, anotaciones de caja) para el preentrenamiento del detector, segun el paper. La procedencia completa de los datos intermedios de entrenamiento no esta declarada en la model card. No se documentan detalles sobre numero de tokens, composicion exacta del dataset, ni sobre si se aplico RLHF o DPO (tecnicas propias de modelos de lenguaje, no aplicables aqui). La innovacion tecnica destacable es la eliminacion de NMS y el uso de atencion deformable sobre queries, que simplifica el post-proceso y permite despliegues de baja latencia.
+En cuanto a datos de entrenamiento, la detección se entrena sobre COCO 2017 (anotaciones de instancia) y se preentrena en Objects365 (anotaciones de caja). El backbone DINOv2-small proviene del preentrenamiento sobre LVD-142M. La procedencia intermedia completa del entrenamiento no está detallada en la información disponible. No se documenta el uso de RLHF ni DPO, algo esperable en un modelo de visión. La innovación técnica principal es la eliminación del NMS gracias al enfoque end-to-end con consultas, junto con la atención deformable y el proyector de una sola escala, que reducen el coste computacional frente a arquitecturas multi-escala.
 
 ## Capacidades
 
-- Deteccion de objetos en tiempo real: produce cajas, etiquetas de clase COCO y puntuaciones sobre una imagen RGB.
-- Segmentacion de instancias: las seis variantes Seg (N, S, M, L, XL, 2XL) anaden mascaras de instancia por objeto.
-- Deteccion end-to-end sin NMS: el decodificador de queries evita el post-proceso de supresion no maxima.
-- Entrada de resolucion flexible: acepta cualquier H x W >= 32 con padding a multiplo de 32; probado hasta 3000x4000 px.
-- Dos backends de ejecucion: `portable` (compatible, menor huella de memoria) y `kernels` (acelerado mediante kernels dedicados).
-- Ejecucion en fp16 y fp32 sobre GPU CUDA.
-- Diez variantes de tamano para ajustar el compromiso entre precision y latencia.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual.
+- Detección de objetos en tiempo real con cajas, puntuaciones y etiquetas de las 80 clases COCO.
+- Segmentación de instancias con máscaras por objeto en las variantes Seg (N a 2XL).
+- Inferencia end-to-end sin NMS, lo que simplifica el postprocesado y reduce la latencia.
+- Entrada de resolución flexible: cualquier imagen RGB de tamaño H x W mayor o igual a 32, con relleno a múltiplo de 32.
+- Dos backends de ejecución: `portable` (compatible con PyTorch estándar) y `kernels` (kernels optimizados, con aceleraciones de hasta 4,4x).
+- Verificación de integridad de pesos mediante SHA-256 en la descarga.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Vigilancia y analitica de video en tiempo real: las variantes N y S, con latencias de 2,46 ms y 3,44 ms por frame (backend `kernels`, 800x1344), permiten procesar streams de video a alta frecuencia manteniendo deteccion end-to-end sin NMS.
-- Segmentacion de instancias en imagenes medicas o industriales: las variantes Seg XL y 2XL producen mascaras por objeto, utiles para contar y medir instancias en imagenes de alta resolucion (probado hasta 3000x4000 px).
-- Inspeccion de calidad en linea de produccion: la variante M, con 3,90 ms por inferencia en backend `kernels`, se integra en cadenas de montaje para detectar defectos con latencia inferior al ciclo de la cinta.
-- Deteccion en imagenes de satelite o dron: la entrada flexible (cualquier H x W >= 32, probado a 3000x4000) y la huella de memoria reducida (0,5 GiB pico en portable fp16 sobre RTX 5060 Ti) permiten procesar imagenes de alta resolucion en GPU consumer.
-- Automatizacion de anotacion de datasets: el modelo puede pre-etiquetar imagenes COCO para revision humana, reduciendo el coste de anotacion en proyectos de vision.
-- Despliegue en dispositivos de borde con GPU consumer: las variantes N y S caben en GPUs de gama media y pueden ejecutarse con backend `portable` en entornos con memoria limitada (114-126 MiB pico asignada en 800x1344).
-- Integracion en pipelines de vision con verificacion de integridad: el framework `fastforks` descarga los pesos del autor y verifica el SHA-256, lo que permite despliegues reproducibles en CI/CD.
+- Videovigilancia y análisis de aforo: el modelo detecta personas y objetos en flujos de vídeo con latencias de 2,4 a 26 ms por fotograma según variante y backend, lo que permite procesar múltiples cámaras en una sola GPU.
+- Automatización industrial y control de calidad: las variantes Seg permiten delimitar con precisión máscaras de piezas defectuosas sobre líneas de producción, con memoria pico inferior a 500 MiB incluso a 3000x4000.
+- Conteo y seguimiento en retail: la detección end-to-end sin NMS simplifica el pipeline de seguimiento multi-objeto, ya que las cajas salen directamente listas para asociar entre fotogramas.
+- Análisis de imágenes médicas o satelitales de alta resolución: la entrada flexible hasta 3000x4000 con solo 0,5 GiB de memoria pico permite procesar imágenes grandes sin trocear en exceso.
+- Robótica y vehículos autónomos: la variante N con backend `kernels` ofrece 2,39 ms por inferencia a 800x1344, adecuada para bucles de control en tiempo real.
+- Anotación asistida y preetiquetado de datasets: las variantes Seg generan máscaras de instancia que pueden servir como propuestas iniciales para revisión humana.
+- Aplicaciones de realidad aumentada: la segmentación de instancias en tiempo real permite recortar objetos del fondo para superponer capas virtuales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precision (mAP, etc.) en la informacion disponible. Si se documentan mediciones de latencia y memoria sobre entrada sintetica de 800x1344:
+No se han publicado resultados de benchmarks de precisión (mAP, AP50, etc.) en la información disponible. Sí se documentan métricas de velocidad y memoria sobre entradas sintéticas de 800x1344:
 
-| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Memoria pico original (MiB asig/res) | Portable (MiB) | Kernels (MiB) |
-|---|---|---|---|---|---|---|---|
-| rf-detr-l-coco | – | 11,8 | 5,36 | 2,2x | 219 / 240 | 148 / 166 | 146 / 206 |
-| rf-detr-m-coco | – | 11,8 | 3,90 | 3,0x | 140 / 174 | 136 / 156 | 133 / 180 |
-| rf-detr-n-coco | – | 10,5 | 2,46 | 4,2x | 118 / 160 | 114 / 140 | 114 / 142 |
-| rf-detr-s-coco | – | 11,2 | 3,44 | 3,2x | 189 / 238 | 126 / 148 | 125 / 170 |
-| rf-detr-seg-2xl-coco | – | 25,6 | 16,0 | 1,6x | 287 / 352 | 210 / 230 | 218 / 332 |
-| rf-detr-seg-l-coco | – | 15,3 | 6,75 | 2,3x | 459 / 492 | 150 / 168 | 151 / 228 |
-| rf-detr-seg-m-coco | – | 14,4 | 5,36 | 2,7x | 381 / 424 | 141 / 180 | 144 / 204 |
-| rf-detr-seg-n-coco | – | 13,0 | 3,75 | 3,5x | 255 / 298 | 123 / 148 | 126 / 190 |
-| rf-detr-seg-s-coco | – | 13,0 | 4,34 | 3,0x | 327 / 382 | 130 / 154 | 129 / 198 |
-| rf-detr-seg-xl-coco | – | 18,7 | 10,5 | 1,8x | 182 / 248 | 177 / 206 | 188 / 268 |
-
-Entrada de prueba de alta resolucion (3000x4000, portable fp16, RTX 5060 Ti 16 GB): 0,5 GiB pico asignada y 0,5 GiB reservada para las diez variantes.
+| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB asignada/reservada) |
+|---|---|---|---|---|---|
+| rf-detr-n-coco | 10,5 | 9,39 | 2,39 | 4,4x | 117 / 140 |
+| rf-detr-s-coco | 11,2 | 10,0 | 3,33 | 3,3x | 128 / 148 |
+| rf-detr-m-coco | 11,8 | 10,6 | 3,86 | 3,0x | 136 / 156 |
+| rf-detr-l-coco | 11,8 | 10,6 | 5,30 | 2,2x | 149 / 184 |
+| rf-detr-seg-n-coco | 13,0 | 11,7 | 3,68 | 3,5x | 125 / 148 |
+| rf-detr-seg-s-coco | 13,0 | 12,0 | 4,28 | 3,0x | 132 / 154 |
+| rf-detr-seg-m-coco | 14,4 | 13,3 | 5,31 | 2,7x | 141 / 180 |
+| rf-detr-seg-l-coco | 15,3 | 14,1 | 6,60 | 2,3x | 150 / 168 |
+| rf-detr-seg-xl-coco | 18,7 | 18,1 | 10,4 | 1,8x | 177 / 206 |
+| rf-detr-seg-2xl-coco | 25,6 | 26,0 | 16,0 | 1,6x | 207 / 228 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 114 y 218 MiB pico asignada en entrada 800x1344 segun variante y backend; hasta 0,5 GiB pico en entrada 3000x4000 (portable fp16).
-- GPU recomendadas: cualquier GPU NVIDIA con CUDA; probado sobre RTX 5060 Ti 16 GB. Para produccion de alta concurrencia, se recomiendan A100 o H100 por throughput, aunque la huella de memoria es lo bastante pequena para GPUs consumer.
-- Cabe en GPU consumer: si, todas las variantes caben en GPUs consumer modernas (la huella maxima medida es de 0,5 GiB en alta resolucion).
-- Opciones de despliegue: framework `fastforks` con backends `portable` y `kernels`; kernels dedicados publicados en `fastforks/kernels`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje).
-- Latencia y throughput: 2,46 ms (nano, kernels) a 16,0 ms (seg-2xl, kernels) por inferencia a 800x1344; el backend `kernels` ofrece entre 1,6x y 4,2x de aceleracion frente al codigo original.
-- Memoria de carga: los tiempos de carga y primera llamada estan documentados en la model card (tabla truncada en la informacion disponible).
+- VRAM estimada: entre 117 y 207 MiB de memoria pico asignada en backend portable para entradas de 800x1344, según variante. A 3000x4000 la memoria pico es de 0,5 GiB (asignada y reservada) para todas las variantes.
+- GPU recomendadas: cualquier GPU con soporte CUDA. Los datos de referencia se obtuvieron en una RTX 5060 Ti de 16 GB. Para producción de alto rendimiento se recomiendan A100, H100 o L40S.
+- Cabe holgadamente en GPUs de consumo: sí, todas las variantes caben en tarjetas con 4 GB o más de VRAM.
+- Opciones de despliegue: paquete `fastforks` con backends `portable` (PyTorch) y `kernels` (optimizado). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: entre 2,39 ms (N, kernels) y 26,0 ms (Seg 2XL, portable) por imagen a 800x1344. El backend `kernels` ofrece aceleraciones de 1,6x a 4,4x frente al original.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de precision (mAP) ni de comparaciones directas con otros detectores en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas como YOLO, DETR o RT-DETR. Los datos disponibles se limitan a latencia y memoria internas al framework `fastforks`.
+No se dispone de datos de benchmarks de precisión para comparar directamente con alternativas como DETR, Deformable DETR, YOLOv8/YOLOv11 o RT-DETR. La información proporcionada no incluye métricas de mAP ni comparaciones con otros detectores. Se indica "no disponible" para los campos de rendimiento comparado.
 
-| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RF-DETR (esta ficha) | no disponible | cualquier H x W >= 32, probado hasta 3000x4000 | 2,46-16,0 ms (kernels, 800x1344) | Apache-2.0 | pesos via Roboflow, framework fastforks |
-| Alternativas (YOLO, DETR, RT-DETR) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Licencia | End-to-end sin NMS | Pesos disponibles |
+|---|---|---|---|---|
+| RF-DETR (N a 2XL) | Detección + segmentación | Apache-2.0 | Sí | Sí (externos, vía Roboflow) |
+| DETR / Deformable DETR | Detección | Apache-2.0 | Sí | Sí |
+| YOLOv8 / YOLOv11 | Detección | AGPL-3.0 (Ultralytics) | No | Sí |
+| RT-DETR | Detección | Apache-2.0 | Sí | Sí |
 
 ## Limitaciones y advertencias
 
-- Repositorio de terceros: `fastforks/rfdetr` es una model card de integracion, no el repositorio oficial de Roboflow; los pesos se descargan de enlaces externos y se verifican por SHA-256.
-- Tier experimental: el framework `fastforks` califica esta integracion como experimental; no se garantiza estabilidad para produccion.
-- Sin datos de precision: no se publican resultados de mAP u otras metricas de calidad de deteccion en la informacion disponible, lo que impide evaluar la precision real frente a alternativas.
-- Clases limitadas a COCO: el modelo predice las 80 clases de COCO; no cubre dominios especializados sin reentrenamiento.
-- Sesgos: no documentados en la model card; al entrenarse sobre COCO 2017 y Objects365, hereda los sesgos de composicion y anotacion de esos datasets.
-- Riesgo de alucinacion: inherente a los detectores; pueden producirse falsos positivos en escenas ambiguas, agravado por la ausencia de NMS.
-- Licencia: Apache-2.0 en codigo y pesos, con uso comercial permitido; la model card advierte que el paquete es de uso de investigacion y recomienda revisar las cadenas de licencia originales antes de otros usos.
-- Procedencia de datos incompleta: la procedencia completa del entrenamiento intermedio no esta declarada; LVD-142M no esta liberado publicamente.
-- Idiomas: no aplica (modelo de vision); las etiquetas de clase estan en ingles.
-- Sin soporte de tool calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
+- El repositorio no aloja pesos: la descarga depende de enlaces externos de Roboflow y de la verificación SHA-256; si los enlaces cambian o caen, el modelo no se puede obtener.
+- Marcado como "experimental" y como paquete de investigación: no se garantiza estabilidad de API ni soporte para producción.
+- Solo detecta las 80 clases COCO; no hay clases personalizadas sin reentrenamiento.
+- No se documentan sesgos específicos, pero al entrenarse sobre COCO 2017 y Objects365 hereda los sesgos de representación de esos datasets.
+- Riesgo de alucinación: como detector, puede producir falsos positivos en escenas ambiguas u objetos parcialmente ocluidos; no se documentan umbrales de confianza calibrados.
+- La procedencia intermedia completa del entrenamiento no está detallada, lo que dificulta auditorías de datos.
+- La licencia Apache-2.0 permite uso comercial, pero la model card advierte que se revise la licencia antes de cualquier uso distinto de la investigación.
+- El backbone DINOv2-small se preentrenó sobre LVD-142M, un conjunto no publicado, lo que limita la trazabilidad completa de los datos.
+- No soporta entrada por lotes documentada ni otros formatos de imagen que RGB.
+- La resolución de entrada se redimensiona a cuadrado según variante, lo que puede distorsionar la relación de aspecto si no se gestiona externamente.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/rfdetr
-- Codigo del framework fastforks: https://github.com/kleinicke/fastforks
+- Repositorio en Hugging Face: https://huggingface.co/fastforks/rfdetr
+- Código de fastforks: https://github.com/kleinicke/fastforks
 - Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Codigo original de RF-DETR (Roboflow): https://github.com/roboflow/rf-detr
-- Paper RF-DETR: https://arxiv.org/abs/2511.09554
-- Pesos variante large: https://repo.roboflow.com/rfdetr/rf-detr-large-2026.pth
-- Pesos variante medium: https://repo.roboflow.com/rfdetr/medium_coco/checkpoint_best_regular.pth
-- Pesos variante nano: https://repo.roboflow.com/rfdetr/nano_coco/checkpoint_best_regular.pth
-- Pesos variante small: https://repo.roboflow.com/rfdetr/small_coco/checkpoint_best_regular.pth
-- Pesos seg-2xl: https://repo.roboflow.com/rfdetr/rf-detr-seg-2xl-ft.pth
-- Pesos seg-l: https://repo.roboflow.com/rfdetr/rf-detr-seg-l-ft.pth
-- Pesos seg-m: https://repo.roboflow.com/rfdetr/rf-detr-seg-m-ft.pth
-- Pesos seg-n: https://repo.roboflow.com/rfdetr/rf-detr-seg-n-ft.pth
-- Pesos seg-s: https://repo.roboflow.com/rfdetr/rf-detr-seg-s-ft.pth
-- Pesos seg-xl: https://repo.roboflow.com/rfdetr/rf-detr-seg-xl-ft.pth
+- Código original de Roboflow: https://github.com/roboflow/rf-detr (commit `5b22dfc09406`)
+- Paper de RF-DETR: https://arxiv.org/abs/2511.09554
+- Fichero `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/detection/models/rfdetr/card.toml
 - Evidencia de licencia: https://github.com/roboflow/rf-detr/blob/5b22dfc0940697ce1abdfa681a5f7392b3eddbfb/README.md#license
+- Pesos de detección: https://repo.roboflow.com/rfdetr/rf-detr-large-2026.pth, https://repo.roboflow.com/rfdetr/medium_coco/checkpoint_best_regular.pth, https://repo.roboflow.com/rfdetr/nano_coco/checkpoint_best_regular.pth, https://repo.roboflow.com/rfdetr/small_coco/checkpoint_best_regular.pth
+- Pesos de segmentación: https://repo.roboflow.com/rfdetr/rf-detr-seg-2xl-ft.pth, https://repo.roboflow.com/rfdetr/rf-detr-seg-xl-ft.pth, https://repo.roboflow.com/rfdetr/rf-detr-seg-l-ft.pth, https://repo.roboflow.com/rfdetr/rf-detr-seg-m-ft.pth, https://repo.roboflow.com/rfdetr/rf-detr-seg-s-ft.pth, https://repo.roboflow.com/rfdetr/rf-detr-seg-n-ft.pth

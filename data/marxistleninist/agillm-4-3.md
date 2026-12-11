@@ -2,59 +2,78 @@
 
 ## Resumen
 
-AGILLM-4.3 es un modelo de generación de texto de gran escala desarrollado por el usuario MarxistLeninist, publicado en Hugging Face con acceso restringido (gated). El modelo se presenta como un checkpoint de recuperación y entrenamiento continuado, con una arquitectura basada en Mixture-of-Experts (MoE) y bloques de difusión (DiffusionBlocks). Según el repositorio de GitHub asociado, AGILLM-4.3 es un warm start de AGILLM-4.2, es decir, continúa el entrenamiento desde los pesos de la versión anterior, incorporando expertos MoE compartidos y entrenamiento con DiffusionBlocks.
+AGILLM-4.3 es un checkpoint de generación de texto publicado en Hugging Face por el usuario MarxistLeninist. El modelo se distribuye con las etiquetas `agillm`, `checkpoint`, `recovery`, `diffusion-block` y `mixture-of-experts`, lo que sugiere una arquitectura híbrida que combina bloques de difusión con capas de mezcla de expertos (MoE). El repositorio tiene un tamaño de 1818,5 GB, un dato que apunta a un modelo de escala muy grande, aunque no se especifica el número exacto de parámetros.
 
-El tamaño del repositorio en Hugging Face es de 2612.9 GB, lo que sugiere un modelo de dimensiones muy grandes, aunque no se especifica el número de parámetros. La licencia se indica como "other", lo que implica condiciones particulares que deben aceptarse antes de acceder al modelo. No se proporcionan idiomas soportados ni documentación técnica detallada en la ficha de Hugging Face. El proyecto incluye además una rama experimental denominada EGGROLL, que añade un sidecar de estrategia de evolución para los routers MoE discretos, lo que indica un enfoque de investigación activa.
+La información pública disponible es muy limitada: no se han publicado resultados de benchmarks, no se detalla la composición del dataset de entrenamiento ni la longitud de contexto, y el acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos. El modelo no registra descargas ni likes en el momento de redactar esta ficha.
+
+A pesar de la escasez de datos técnicos verificables, la ficha se completa con la información disponible y se marcan explícitamente como "no disponible" todos aquellos parámetros que el autor no ha hecho públicos. Se recomienda precaución antes de evaluar su uso en producción, dado que no existe documentación técnica publicada ni resultados reproducibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con DiffusionBlocks |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y bloques de difusión, segun las etiquetas del repositorio |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (condiciones especificas, acceso restringido) |
-| Formato de pesos | no disponible (probablemente safetensors, no confirmado) |
+| Licencia | other (licencia personalizada, acceso restringido) |
+| Formato de pesos | no disponible (el repositorio contiene 1818,5 GB de datos) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de AGILLM-4.3 combina un enfoque Mixture-of-Experts con DiffusionBlocks, una técnica que integra mecanismos de difusión dentro de las capas del transformer. Según el repositorio de GitHub, el modelo es un warm start de AGILLM-4.2, lo que significa que se inicializó con los pesos de la versión anterior y se continuó su entrenamiento con expertos MoE compartidos y entrenamiento basado en DiffusionBlocks. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas de alineación como RLHF o DPO. El proyecto también incluye una variante experimental (EGGROLL) que implementa un sidecar de estrategia de evolución para los routers discretos top-1 de los MoE, preservando el camino de backpropagation y el entrenamiento con DiffusionBlocks. Esta característica sugiere que el modelo está en fase de investigación y desarrollo activo.
+Las etiquetas del repositorio indican una arquitectura de mezcla de expertos (`mixture-of-experts`) combinada con bloques de difusión (`diffusion-block`), lo que podría implicar un esquema de generación híbrido entre difusión y decodificación autorregresiva. La etiqueta `recovery` sugiere que el checkpoint está pensado para recuperación o reanudación de entrenamiento, no necesariamente para inferencia lista para producción.
+
+No se ha publicado información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas concretas como decodificación especulativa o atención lineal. Todos estos datos deben considerarse no disponibles.
 
 ## Capacidades
 
-No se ha publicado información detallada sobre las capacidades específicas del modelo en la documentación disponible. Basándose en la arquitectura declarada (MoE con DiffusionBlocks) y el pipeline de generación de texto, se puede inferir que el modelo está diseñado para tareas de generación de lenguaje natural, pero no se confirman capacidades concretas como razonamiento, generación de código, tool calling o soporte multilingüe. Tampoco se mencionan modos de pensamiento, visión o audio. La falta de benchmarks y ejemplos de uso impide una evaluación objetiva de sus capacidades reales.
+- Generación de texto: el pipeline declarado es `text-generation`.
+- Mezcla de expertos: la arquitectura MoE permite, en teoría, activar solo un subconjunto de parámetros por token, aunque no se especifica el ratio de activación.
+- Bloques de difusión: posible generación no autorregresiva o híbrida, sin documentación que lo confirme.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-No se dispone de información suficiente en la documentación proporcionada para describir casos de uso concretos y realistas. El modelo es de acceso restringido y no se han publicado ejemplos de aplicación, demos ni documentación de uso. Por tanto, no es posible recomendar escenarios prácticos sin datos verificables. Se recomienda consultar el repositorio de GitHub y la página de Hugging Face para obtener actualizaciones sobre casos de uso documentados.
+- Investigación en arquitecturas híbridas difusión-MoE: el modelo puede servir como objeto de estudio para analizar cómo se comportan los bloques de difusión dentro de un transformer con mezcla de expertos, aunque requiere acceso gated y recursos de cómputo considerables.
+- Reanudación de entrenamiento: la etiqueta `recovery` sugiere que el checkpoint puede utilizarse para continuar un entrenamiento interrumpido, siempre que se disponga de la configuración original y del optimizador.
+- Experimentación académica con modelos de gran escala: el tamaño del repositorio (1818,5 GB) lo hace adecuado para entornos con clústeres de GPU de alta gama, no para prototipado rápido.
+- Evaluación comparativa de arquitecturas MoE: permite contrastar el rendimiento de un MoE con bloques de difusión frente a transformers densos de tamaño similar, si se dispone de los recursos para servirlo.
+- Estudio de licencias y gobernanza de modelos abiertos: al usar una licencia `other` con acceso restringido, es un caso práctico para analizar las implicaciones legales de modelos gated en entornos comerciales.
+- Fine-tuning supervisado sobre dominios específicos: si el checkpoint es compatible con las herramientas estándar (no confirmado), podría adaptarse a tareas concretas, aunque la falta de documentación lo hace arriesgado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos sobre MMLU, HumanEval, GSM8K u otras evaluaciones estándar para este modelo. Tampoco se han encontrado comparaciones con modelos similares en la documentación accesible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se ha publicado información oficial sobre requisitos de hardware para AGILLM-4.3. El tamaño del repositorio (2612.9 GB) sugiere que el modelo es extremadamente grande, probablemente requiriendo múltiples GPUs de alta gama (como A100 o H100) con gran cantidad de VRAM, o incluso un clúster distribuido. Sin embargo, al no conocerse el número de parámetros ni la cuantización disponible, no es posible estimar la VRAM necesaria con precisión. Tampoco se han indicado opciones de despliegue (vLLM, llama.cpp, etc.) ni métricas de latencia o throughput.
+- VRAM estimada para inferencia: no disponible. Con un repositorio de 1818,5 GB, incluso en cuantización agresiva se requerirían múltiples GPUs de 80 GB (A100/H100) o más.
+- GPU recomendadas: no disponible; por el tamaño del repositorio, se anticipan clústeres con varias A100/H100 o equivalentes.
+- ¿Cabe en GPU de consumo? No disponible; el tamaño del repositorio hace muy improbable que quepa en una sola RTX 4090 (24 GB) sin cuantización extrema y aun así sería inviable.
+- Opciones de despliegue: no disponible (no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la misma categoría. Dado que AGILLM-4.3 es un modelo experimental con arquitectura híbrida MoE-DiffusionBlocks y acceso restringido, no se han encontrado alternativas directas con características equivalentes en la documentación disponible. Por tanto, la comparativa no está disponible.
+No disponible. No se han identificado modelos comparables con arquitectura híbrida difusión-MoE y licencia equivalente en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo requiere aceptar condiciones en Hugging Face antes de su descarga, lo que limita su uso público y puede implicar restricciones adicionales.
-- Licencia "other": la licencia no es una licencia open source estándar (como Apache 2.0 o MIT), por lo que los términos de uso comercial y redistribución son inciertos y deben revisarse caso por caso.
-- Documentación insuficiente: no se han publicado especificaciones técnicas detalladas, benchmarks, ni ejemplos de uso, lo que dificulta la evaluación de su rendimiento y fiabilidad.
-- Modelo experimental: la existencia de una rama experimental (EGGROLL) y el entrenamiento con DiffusionBlocks indican que el modelo está en fase de investigación, con posibles inestabilidades o comportamientos impredecibles.
-- Riesgo de alucinación y sesgos: al no haber información sobre el dataset de entrenamiento ni evaluaciones de sesgo, no se puede garantizar la ausencia de sesgos o alucinaciones.
-- Tamaño extremo: el tamaño del repositorio (2.6 TB) implica que su despliegue requiere infraestructura de alto coste, no apta para entornos de consumo.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que limita su uso inmediato.
+- Licencia `other`: no se detallan los términos, por lo que el uso comercial no está garantizado y debe revisarse la licencia personalizada.
+- Falta de documentación: no hay model card detallada, benchmarks ni especificaciones de contexto o idiomas.
+- Riesgo de alucinación: no evaluado; sin benchmarks no puede estimarse.
+- Sesgos conocidos: no disponibles.
+- Tamaño del repositorio: 1818,5 GB dificulta la descarga, el almacenamiento y el despliegue en infraestructuras modestas.
+- Idiomas: no declarados; no puede confirmarse soporte multilingüe.
+- Uso en producción: desaconsejado sin una evaluación previa debido a la ausencia de datos verificables.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MarxistLeninist/AGILLM-4.3
-- Repositorio GitHub principal: https://github.com/Marxist-Leninist/AGILLM4.3
-- Repositorio GitHub experimental EGGROLL: https://github.com/Marxist-Leninist/AGILLM4.3-EGGROLL-Experimental
-- Página de despliegue y hardware (OpenModelMap): https://openmodelmap.com/model/MarxistLeninist/AGILLM-4.3
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.

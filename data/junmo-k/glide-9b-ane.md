@@ -2,104 +2,92 @@
 
 ## Resumen
 
-GLiDE-9B para ANERun es un paquete de conversion a FP16 del modelo de decision GLiDE-9B de Fastino, empaquetado por junmo-k para ejecutarse de forma nativa sobre la Apple Neural Engine mediante la herramienta ANERun. No es un modelo de chat generativo al uso: recibe un estado y un conjunto de preguntas con respuestas candidatas, y devuelve decisiones con sus probabilidades asociadas. Esta version traslada el checkpoint original a las arquitecturas de silicio de Apple soportadas por ANERun, permitiendo inferencia local en hardware de escritorio de Apple sin GPU dedicada.
+GLiDE-9B para ANERun es una conversión independiente del modelo de decisión GLiDE-9B de Fastino, empaquetada en FP16 para ejecutarse de forma nativa sobre la Apple Neural Engine mediante el runtime ANERun. El modelo no es un generador de texto conversacional al uso: recibe un estado y un conjunto de preguntas con respuestas candidatas, y devuelve la decisión seleccionada junto con las probabilidades asociadas a cada opción. Está construido sobre componentes Qwen3.5-9B, de ahí su tamaño de 9B parámetros y su tag `qwen3_5_text`.
 
-El modelo base, fastino/GLiDE-9B, es un modelo de decision de 9.000 millones de parametros construido sobre componentes de Qwen3.5-9B, segun indica la propia model card. La conversion preserva la fidelidad numerica del original: en un conjunto de 52 entradas de prueba, las 52 seleccionaron la misma respuesta que el checkpoint original ejecutado en FP32 sobre CPU, con diferencias maximas de probabilidad del orden de 0,0024 en entradas cortas y 0,00099 en entradas largas.
+La relevancia de este paquete es de despliegue: demuestra que un modelo de decisión de 9B puede ejecutarse localmente en hardware Apple Silicon aprovechando la Neural Engine, con una fidelidad numérica muy alta respecto al checkpoint original en FP32. Según la model card, las 52 entradas de prueba evaluadas (44 cortas y 8 largas) seleccionaron la misma respuesta que el original, con diferencias máximas de probabilidad de 0,0024 en entradas cortas y 0,00099 en entradas largas.
 
-La relevancia de este paquete es practica: demuestra que un modelo de 9B puede desplegarse sobre la Neural Engine de Apple con una fidelidad de conversion muy alta y latencias de 521 ms (mediana) en entradas cortas y 6,3 s en entradas largas de hasta 3.105 tokens sobre un Mac Studio con M5 Ultra. La licencia es restrictiva (Fastino Community License) y el soporte de hardware esta limitado a dos arquitecturas concretas.
+El autor es junmo-k y el modelo base es fastino/GLiDE-9B. La licencia es la Fastino Community License, que exige atribución en uso comercial y un acuerdo separado con Fastino para uso comercial en producción por encima de un umbral de ingresos anuales. El paquete ocupa 31,8 GB en el repositorio y el instalador descarga aproximadamente 15,9 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bloque recurrente (componentes Qwen3.5-9B); tag `qwen3_5_text` |
-| Parametros totales | 9B (segun denominacion del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (probado con entradas de hasta 3.105 tokens) |
-| Tipos de cuantizacion | FP16 (paquete de origen); el instalador descarga aproximadamente 15,9 GB |
-| Idiomas soportados | no disponible oficialmente; el conjunto de prueba incluye 22 entradas en ingles y 22 en coreano |
-| Licencia | Fastino Community License (otros terminos); componentes Qwen3.5-9B bajo Apache 2.0 |
-| Formato de pesos | Grafo compilado para ANE a partir de paquete fuente FP16; no se indica safetensors ni GGUF |
-| Tamano del repo | 31,8 GB |
-| Hardware objetivo | Apple Neural Engine: `h16g` (M4 base) y `h17d` (M5 Ultra) |
-| Version minima de runtime | ANERun 0.3.6 o superior |
-| Sistema probado | macOS 27.0.1, Xcode 27, Metal Toolchain |
+| Arquitectura | Transformer derivado de Qwen3.5-9B, con bloque recurrente resuelto mediante complementos de Schur en la conversion (detalle exacto de la arquitectura base: no disponible) |
+| Parametros totales | 9B |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (la model card menciona entradas de prueba de hasta 3.105 tokens) |
+| Tipos de cuantizacion | FP16 (paquete convertido); el original se compara en FP32 |
+| Idiomas soportados | Ingles y coreano en el conjunto de evaluacion; cobertura oficial no disponible |
+| Licencia | Fastino Community License (fastino-community); componentes Qwen3.5-9B bajo Apache 2.0 |
+| Formato de pesos | Paquete de codigo fuente FP16 compilado por ANERun para la Neural Engine (no safetensors/GGUF estandar) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo base como un modelo de decision de 9B de Fastino construido sobre componentes de Qwen3.5-9B (texto). La arquitectura del paquete converted incluye un bloque recurrente que, en la conversion, se resuelve mediante complementos de Schur, y un escalado de operandos matriciales por potencias de dos para evitar que la Neural Engine redondee a cero productos por debajo del rango normal de FP16. Estos detalles tecnicos son propios de la conversion, no del entrenamiento del modelo original.
+El paquete es una conversion del checkpoint original fastino/GLiDE-9B, construido sobre componentes Qwen3.5-9B. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO; esa informacion corresponde al modelo original de Fastino y no se reproduce en esta ficha. Lo que si se describe es el proceso de conversion: se escalan los operandos matriciales por potencias de dos porque la Neural Engine descarta los productos por debajo del rango normal de FP16, y el bloque recurrente se resuelve mediante complementos de Schur.
 
-No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF, DPO u otras etapas de alineacion. La model card remite explicitamente a las evaluaciones de tarea del checkpoint original (fastino/GLiDE-9B) para conocer el rendimiento del modelo, y limita las metricas de este paquete a la fidelidad de la conversion.
+La innovacion tecnica destacable es el propio pipeline de conversion y validacion. El instalador compila los grafos para el dispositivo, verifica la colocacion en la ANE y ejecuta peticiones de prueba comparando las respuestas con el modelo original en FP32; solo activa el paquete cuando coinciden. El objetivo cualificado es el M5 Ultra Mac Studio (identificador `h17d`), probado en macOS 27.0.1 con Xcode 27 y el Metal Toolchain. ANERun 0.3.7 y posteriores permiten instalar en cualquier Mac Apple Silicon con macOS 27, aunque en chips no verificados se imprime un enlace a un informe de chip prellenado.
 
 ## Capacidades
 
-- Toma de decisiones sobre un estado dado: recibe un estado y preguntas con respuestas candidatas y devuelve la decision seleccionada junto con probabilidades por candidato.
-- Preguntas de opcion multiple y de tipo si/no, segun el conjunto de prueba descrito (22 ingles, 22 coreano).
-- Procesamiento de entradas largas: probado con entradas de 622 a 3.105 tokens.
-- Ejecucion local sobre Apple Neural Engine sin GPU dedicada.
-- No se documentan capacidades de generacion de texto libre, codigo, matematicas, vision, audio, tool calling ni razonamiento multi-paso en la informacion disponible.
+- Toma de decisiones sobre opciones: recibe un estado y preguntas con respuestas candidatas y devuelve la opcion seleccionada con sus probabilidades.
+- Preguntas de eleccion multiple y de tipo si/no, segun el conjunto de evaluacion (22 entradas en ingles y 22 en coreano).
+- Procesamiento de entradas largas: el conjunto de prueba incluye 8 entradas de entre 622 y 3.105 tokens.
+- Ejecucion local en Apple Silicon sobre la Neural Engine mediante ANERun.
+- No se documentan capacidades de generacion libre de texto, codigo, matematicas, vision, audio, tool calling ni razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Clasificacion y enrutamiento de decisiones en local: dado un estado del sistema y un conjunto de acciones candidatas, el modelo devuelve la accion mas probable, lo que permite construir selectores o routers deterministas sobre hardware Apple.
-- Respuestas si/no con umbral de confianza: al devolver probabilidades por candidato, se puede fijar un umbral y derivar casos ambiguos a revision humana, util en moderacion o validacion de formularios.
-- Procesamiento por lotes de entradas largas en escritorio: con latencias de 6,3 s para entradas de hasta 3.105 tokens en M5 Ultra, encaja en pipelines offline que clasifican documentos o transcripciones sin salir del equipo.
-- Prototipado e investigacion en silicio Apple: sirve para evaluar modelos de decision de 9B sobre Neural Engine antes de comprometerse con infraestructura GPU, gracias a la fidelidad de conversion documentada.
-- Evaluacion comparativa de fidelidad de conversion: el paquete incluye metodologia reproducible (44 entradas cortas, 8 largas) que puede reutilizarse para validar otras conversiones a ANE.
-- Asistentes de decision con contexto multilingue limitado: el conjunto de prueba cubre ingles y coreano, por lo que es adecuado para flujos bilingues en esos idiomas, no para cobertura amplia de idiomas.
-- Despliegue en estaciones de trabajo Mac Studio: al ejecutarse como servidor local (`anerun serve`), puede exponerse a aplicaciones internas que requieran inferencia de decision sin conexion a la nube.
+- Clasificacion y enrutamiento de decisiones: dado un estado del sistema y un conjunto de acciones candidatas, el modelo devuelve la accion con mayor probabilidad, lo que permite integrarlo en pipelines de decision automatizada con puntuaciones calibradas.
+- Moderacion o filtrado con opciones predefinidas: plantear preguntas de tipo si/no o de eleccion multiple sobre un texto de entrada y usar las probabilidades devueltas para fijar umbrales de actuacion.
+- Inferencia local en estaciones de trabajo Apple: al ejecutarse sobre la Neural Engine de un Mac Studio M5 Ultra, permite mantener los datos en el dispositivo sin enviarlos a la nube, adecuado para entornos con requisitos de privacidad.
+- Evaluacion de candidatos en procesos estructurados: formular preguntas con respuestas candidatas sobre un estado y registrar la distribucion de probabilidad para auditar decisiones.
+- Procesamiento de documentos largos con decision acotada: con entradas de hasta 3.105 tokens verificadas, se puede alimentar el estado con fragmentos extensos y obtener una decision puntual.
+- Prototipado de agentes con capa de decision separada: usar el modelo como componente que elige entre opciones propuestas por otro sistema, aprovechando su salida probabilistica en lugar de generacion libre.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks de tarea (MMLU, HumanEval, GSM8K u otros). Solo documenta fidelidad de conversion frente al checkpoint original en FP32 sobre CPU y latencias en Mac Studio con M5 Ultra.
+La model card no incluye resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Presenta, en cambio, una comparacion de fidelidad de la conversion frente al original en FP32 y metricas de latencia en el Mac Studio M5 Ultra:
 
-| Metrica | Entradas cortas (44) | Entradas largas (8) |
-|---|---:|---:|
-| Diferencia maxima absoluta de probabilidad (mediana) | 0,00034 | 0,00031 |
-| Diferencia maxima absoluta de probabilidad (percentil 90) | 0,0013 | 0,00095 |
-| Diferencia maxima absoluta de probabilidad (maximo) | 0,0024 | 0,00099 |
-| Latencia en servidor caliente (Mac Studio, M5 Ultra) | 521 ms (mediana) | 6,3 s |
+| Conjunto de entrada | Diferencia mediana | Percentil 90 | Diferencia maxima | Latencia mediana (servidor caliente) |
+|---|---:|---:|---:|---:|
+| 44 entradas cortas | 0,00034 | 0,0013 | 0,0024 | 521 ms |
+| 8 entradas largas | 0,00031 | 0,00095 | 0,00099 | 6,3 s |
 
-Las 52 respuestas del paquete coincidieron con la respuesta seleccionada por el original. El paquete anterior presentaba diferencias de hasta 0,019 en entradas cortas y 0,0065 en largas, lo que situa a esta version como una mejora sustancial de fidelidad.
+Las 52 respuestas seleccionaron la misma opcion que el original. El paquete anterior presentaba diferencias de hasta 0,019 en entradas cortas y 0,0065 en entradas largas. No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia se ejecuta sobre Apple Neural Engine, no sobre GPU con memoria dedicada.
-- GPU recomendadas: no aplica. El hardware objetivo son chips Apple con las arquitecturas `h16g` (M4 base) y `h17d` (M5 Ultra).
-- Cabe en consumer: si, en equipos con M4 base; no se soportan M4 Pro, M4 Max, M5, M5 Pro, M5 Max ni M1 a M3.
-- Espacio en disco: la instalacion descarga aproximadamente 15,9 GB; el repo ocupa 31,8 GB y se recomienda espacio adicional para activos derivados y cache nativa.
-- Despliegue: ANERun 0.3.6 o superior, con los comandos `anerun models install --model glide-9b` y `anerun serve --model glide-9b`.
-- Sistema: macOS 27.0.1 probado, Xcode 27 y Metal Toolchain.
-- Latencia: 521 ms mediana en entradas cortas y 6,3 s en entradas largas sobre Mac Studio con M5 Ultra. Throughput no disponible.
+- Objetivo cualificado: M5 Ultra Mac Studio (identificador `h17d`), macOS 27.0.1, Xcode 27 y Metal Toolchain.
+- Instalacion en cualquier Mac Apple Silicon con macOS 27 usando ANERun 0.3.7 o posterior; en chips no verificados (M4 Pro, M4 Max, M5, M5 Pro, M5 Max, M1 a M3) el instalador emite un informe de chip para validacion.
+- Espacio en disco: el instalador descarga aproximadamente 15,9 GB; hay que reservar espacio adicional para los activos derivados y la cache nativa. El repositorio completo ocupa 31,8 GB.
+- La inferencia se ejecuta sobre la Apple Neural Engine, no sobre GPU discretas; no aplican estimaciones de VRAM para A100, H100 o RTX 4090.
+- Despliegue mediante el runtime ANERun (`anerun models install --model glide-9b` y `anerun serve --model glide-9b`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia medida en el Mac Studio: 521 ms de mediana para entradas cortas y 6,3 s para entradas largas en servidor caliente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / destino | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| junmo-k/glide-9b-ane | 9B | no disponible | Grafo ANE (FP16 de origen) | Fastino Community | Hugging Face, 1.307 descargas |
-| fastino/GLiDE-9B (original) | 9B | no disponible | Checkpoint original (FP32 en CPU para la comparacion) | Fastino Community | Hugging Face |
-| Qwen3.5-9B (componente base) | 9B | no disponible | Pesos estandar | Apache 2.0 | Hugging Face |
+No se dispone de datos de modelos comparables en la informacion proporcionada. La comparacion documentada es exclusivamente contra el checkpoint original fastino/GLiDE-9B en FP32, que se recoge en la seccion de benchmarks.
 
-No se dispone de datos de rendimiento de tarea de estos modelos en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y formato de despliegue.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| junmo-k/glide-9b-ane | 9B | no disponible | Fastino Community | Hugging Face, runtime ANERun |
+| fastino/GLiDE-9B (original) | 9B | no disponible | Fastino Community | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Soporte de hardware muy restringido: solo M4 base (`h16g`) y M5 Ultra (`h17d`); quedan fuera M4 Pro, M4 Max, M5, M5 Pro, M5 Max y toda la gama M1 a M3.
-- Licencia Fastino Community: exige atribucion en uso comercial y un acuerdo separado con Fastino para uso comercial en produccion por entidades que superen el umbral de ingresos anuales especificado en la licencia. Los componentes Qwen3.5-9B mantienen Apache 2.0.
-- No es un modelo de proposito general: la salida son decisiones y probabilidades sobre candidatos, no texto libre; no debe emplearse como chatbot.
-- Cobertura idiomatica no documentada oficialmente; las pruebas solo cubren ingles y coreano.
-- Longitud de contexto no declarada; las pruebas llegan a 3.105 tokens, por lo que no hay garantia mas alla de ese rango.
-- Riesgo de alucinacion no evaluado en la informacion disponible; al tratarse de un modelo de decision, el riesgo se traslada a seleccionar candidatos incorrectos con alta confianza.
-- Sesgos no documentados.
-- La instalacion requiere compilar grafos para el dispositivo y verificar la colocacion en ANE, lo que anade tiempo y espacio en disco.
-- Las metricas de fidelidad miden conversion, no calidad de tarea; para evaluar el rendimiento real hay que remitirse al checkpoint original.
+- El modelo devuelve decisiones sobre opciones candidatas; no es un generador de texto libre y no debe usarse como tal.
+- La cobertura linguistica verificada se limita a ingles y coreano en el conjunto de prueba; el rendimiento en otros idiomas no esta documentado.
+- La fidelidad de la conversion se valido con 52 entradas; no hay garantia de equivalencia fuera de ese conjunto.
+- El uso comercial requiere atribucion y, para entidades por encima del umbral de ingresos anual de la licencia, un acuerdo separado con Fastino.
+- Los componentes Qwen3.5-9B conservan sus terminos Apache 2.0; conviene revisar el aviso de conversion y la licencia completa antes de redistribuir.
+- La instalacion en chips distintos del M5 Ultra no esta verificada y depende de la validacion automatica de ANERun.
+- No se documentan sesgos conocidos ni tasas de alucinacion en la informacion disponible.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/junmo-k/glide-9b-ane
+- Modelo en Hugging Face: https://huggingface.co/junmo-k/glide-9b-ane
 - Modelo base: https://huggingface.co/fastino/GLiDE-9B
 - Checkpoint original fijado: https://huggingface.co/fastino/GLiDE-9B/tree/ab54df5acba0eebf7df45560ffdaacd64e32df3b
 - Proyecto ANERun: https://github.com/junmo-kim/ANERun
-- Licencia: LICENSE (en el repositorio)
-- Aviso de conversion: NOTICE (en el repositorio)
-- Licencia del componente Qwen: licenses/Qwen3.5-9B-LICENSE (en el repositorio)
+- Licencia Qwen base: licenses/Qwen3.5-9B-LICENSE (incluida en el repositorio del modelo)

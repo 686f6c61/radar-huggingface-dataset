@@ -2,81 +2,90 @@
 
 ## Resumen
 
-AG99Live Qwen3.5-2B LoRA es un adaptador LoRA publicado por AkiPolaris777 que convierte al modelo base Qwen/Qwen3.5-2B-Base en un generador de secuencias de movimiento para avatares Live2D/VTS en el contexto del sistema AG99Live. El modelo recibe la transcripción de voz de un segmento de habla (junto con acciones y tendencias previas) y devuelve un JSON estructurado con una duración objetivo y una lista ordenada de pasos de animación, cada uno con valores numéricos por eje facial y corporal.
+Live2D Expression Model es un adaptador LoRA entrenado sobre el modelo base Qwen/Qwen3.5-2B-Base, desarrollado por el usuario AkiPolaris777 en el contexto del proyecto AG99live. Su funcion no es la generacion de texto conversacional al uso, sino la traduccion de dialogos, lineas de personaje y pistas de accion en un conjunto de valores objetivo sobre ejes semanticos de movimiento, que el sistema cliente mapea posteriormente a parametros de un avatar Live2D o de un sistema de control con parametros continuos.
 
-La relevancia del proyecto es acotada pero clara: resuelve el problema de mapear habla a animación facial y corporal continua sin un motor de animación procedural manual, delegando la decisión de ejes y pesos de duración en un modelo de lenguaje pequeño (2B parámetros) afinado con LoRA de rango 16. Al estar construido sobre Qwen3.5-2B-Base, hereda la licencia Apache 2.0 y un tamaño que permite inferencia en hardware modesto.
+El modelo resuelve un problema muy concreto: convertir lenguaje natural en animacion facial y corporal estructurada. Para ello, el llamante define en el mensaje de sistema los ejes disponibles (por ejemplo `head_yaw`, `eye_smile_left`, `mouth_smile`), su rango de valores, su valor neutro y la semantica de cada direccion. El modelo devuelve un JSON con una lista ordenada de pasos de movimiento (`motion_steps`) y una sugerencia de duracion total (`duration_hint_ms`), que el motor de animacion interpola y reproduce.
 
-El adaptador es extremadamente específico: entrenado con 929 ejemplos durante 3 épocas hasta una loss final de 0.4916, con un protocolo de entrada y salida fijo y un conjunto cerrado de 15 ejes de animación. No es un modelo de propósito general ni sustituye al modelo base para otras tareas; es un componente de un pipeline de VTubing.
+Se trata de un adaptador de muy bajo peso (el repositorio ocupa aproximadamente 0,1 GB) con rango LoRA 16 y alpha 32, entrenado sobre 929 muestras de movimiento continuo durante 3 epocas. Su relevancia radica en que demuestra un patron reutilizable: usar un modelo de lenguaje pequeno como planificador de acciones corporales para avatares virtuales, VTubers o asistentes con representacion visual, sin necesidad de un modelo grande ni de un motor de animacion propietario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 16, alpha 32) sobre transformer Qwen3.5-2B-Base |
-| Parametros totales | 2B (modelo base); el adaptador LoRA ocupa 0.1 GB en el repo |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion aplicable via el modelo base) |
-| Idiomas soportados | no disponible (la transcripcion de ejemplo esta en chino; el modelo procesa texto de entrada) |
+| Arquitectura | LoRA (adaptador PEFT) sobre transformer decoder-only Qwen3.5-2B-Base |
+| Parametros totales | no disponible (adaptador LoRA de rango 16 sobre un base de 2B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-2B-Base; no declarada en la model card) |
+| Tipos de cuantizacion | GGUF Q4_K_M disponible en repositorio separado; el adaptador se distribuye en safetensors |
+| Idiomas soportados | chino (`zh`); el resto no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA, libreria transformers + PEFT) |
+| Formato de pesos | safetensors (adaptador LoRA); GGUF en repositorio independiente |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-2B-Base, un transformer de 2.000 millones de parametros. La fina sintonia usa LoRA con rango 16 y alpha 32, lo que implica un numero reducido de parametros entrenables y un repo de solo 0.1 GB. El entrenamiento consistio en 929 ejemplos durante 3 epocas, con una loss final de 0.4916. No se documenta la composicion del dataset, el numero de tokens vistos ni si hubo etapas de RLHF o DPO; el autor indica explicitamente que el repositorio no incluye los datos de entrenamiento.
+El modelo es un adaptador LoRA de rango 16 y alpha 32 aplicado sobre Qwen/Qwen3.5-2B-Base, un transformer decoder-only de 2.000 millones de parametros. El adaptador no modifica la arquitectura del base: se carga mediante Transformers y PEFT sobre los pesos originales. El entrenamiento se realizo durante 3 epocas sobre 929 muestras de acciones continuas procedentes del proyecto AG99live, con una perdida final de entrenamiento de 0,4916.
 
-La innovacion tecnica no reside en la arquitectura sino en el protocolo de E/S: la entrada es un JSON con `segment.speech` (transcripcion), `segment.actions`, `segment.tendency` y un campo `user` para contexto adicional; la salida es un JSON con `duration_hint_ms` (entre 320 y 15000 ms) y `motion_steps`, una lista ordenada de pasos con `axis_values` y `duration_weight` entero de 1 a 3. El modelo debe generar pasos esparcidos, rellenando solo los ejes que cambian en cada paso, sobre un conjunto cerrado de 15 ejes: `head_yaw`, `head_pitch`, `head_roll`, `body_yaw`, `body_pitch`, `body_roll`, `gaze_x`, `gaze_y`, `eye_open_left`, `eye_open_right`, `eye_smile_left`, `eye_smile_right`, `mouth_smile`, `mouth_x` y `brow_bias`.
+La innovacion tecnica no reside en la arquitectura sino en el protocolo de entrada y salida. El modelo recibe un objeto JSON con un `segment` (acciones previas, habla del personaje y tendencias) y el texto del usuario, y devuelve exclusivamente dos campos: `duration_hint_ms` (entero entre 320 y 15000 milisegundos) y `motion_steps` (entre 1 y 4 pasos ordenados temporalmente, cada uno con `axis_values` y un `duration_weight` entero de 1 a 3). Los pasos deben ser dispersos: solo se incluyen los ejes que empiezan a controlarse o cambian en ese paso. La model card no documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de secuencias de movimiento Live2D/VTS en formato JSON estructurado a partir de transcripcion de voz.
-- Control numerico de 15 ejes de animacion facial y corporal con valores por paso.
-- Planificacion de duracion de animacion mediante `duration_hint_ms` (320-15000 ms) y pesos de duracion por paso (1-3).
-- Generacion de pasos esparcidos: solo emite los ejes que cambian en cada paso, reduciendo redundancia.
-- Aceptacion de contexto adicional mediante el campo `user` y de acciones y tendencias previas en la entrada.
-- No se documentan capacidades de tool calling, agentes multi-paso, vision, audio ni modo thinking.
-- Capacidades multilingues: no disponibles; el unico ejemplo de la model card esta en chino.
+- Generacion de poses clave sobre ejes semanticos configurables (`head_yaw`, `head_pitch`, `body_roll`, `gaze_x`, `eye_smile_left`, `mouth_smile`, `brow_bias`, entre otros).
+- Traduccion de dialogos y lineas de personaje en objetivos de animacion continuos.
+- Soporte de ejes personalizados definidos por el llamante, con rango, valor neutro y semantica direccional por eje.
+- Salida estructurada en JSON con validacion de forma, numero de pasos, ejes y rangos.
+- Planificacion de secuencias de movimiento de 1 a 4 pasos con pesos de duracion relativos.
+- Sugerencia de duracion total de la animacion en milisegundos.
+- Capacidad multilingue limitada al chino segun los metadatos de la model card.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- VTubing en directo con Live2D/VTS: el adaptador convierte cada segmento de habla transcrito en una secuencia de gestos faciales y corporales, permitiendo que el avatar reaccione de forma continua sin animacion manual por fotograma.
-- Integracion en el pipeline AG99Live: al recibir `segment.speech` y devolver `motion_steps` con `duration_weight`, encaja como etapa de decision de animacion entre el ASR y el motor de render del avatar.
-- Sincronizacion de expresiones con el habla: el campo `duration_hint_ms` permite al motor de render ajustar la reproduccion de los pasos a la duracion real del segmento de audio.
-- Personajes virtuales interactivos: combinado con un ASR y un TTS, el modelo puede poblar escenas conversacionales con gestos de cabeza, cuerpo, mirada, parpadeo y sonrisa coherentes con el texto.
-- Prototipado de animacion en produccion de contenido: para creadores que necesitan previsualizar movimientos de un personaje a partir de guiones o transcripciones, el modelo genera borradores de animacion en JSON que luego se revisan o editan.
-- Investigacion en mapeo texto-a-animacion: sirve como referencia reproducible (LoRA rank 16, 929 ejemplos, loss 0.4916) para estudiar la viabilidad de LLMs pequenos en la generacion de curvas de animacion estructuradas.
-- Control de avatares en entornos de bajo recursos: al ser un adaptador sobre un modelo de 2B, puede desplegarse en estaciones de trabajo con GPU de consumo, lo que facilita pruebas locales del pipeline completo.
+- Animacion de avatares Live2D en tiempo real: el modelo recibe la linea de dialogo del personaje y la entrada del usuario y devuelve los pasos de movimiento que el motor de interpolacion reproduce, sustituyendo reglas manuales o animaciones pregrabadas por poses generadas dinamicamente.
+- VTubers y streamers virtuales: integrado en un pipeline de captura de texto (chat o TTS), genera gestos de cabeza, mirada y expresion facial sincronizados con el habla, con duraciones sugeridas entre 320 y 15000 ms.
+- Companeros virtuales conversacionales: combinado con un LLM de dialogo, el adaptador anade la capa de expresion corporal, de modo que cada respuesta textual lleva asociada una pose coherente con su tono.
+- Prototipado de sistemas de control con parametros continuos: cualquier sistema con ejes numericos (robots sociales, instalaciones interactivas, personajes 3D) puede reutilizar el protocolo definiendo sus propios ejes y validando la salida antes de aplicarla.
+- Investigacion en generacion de movimiento desde lenguaje: el modelo sirve como linea base reproducible para experimentos de mapeo texto a parametros de animacion, con un conjunto de entrenamiento pequeno y documentado.
+- Pruebas de integracion y validacion de protocolos: los ejemplos de la model card (peticion de "bajar ligeramente la cabeza y volver") permiten verificar el cumplimiento de campos, rangos y semantica antes de conectar el modelo a un motor de animacion real.
+- Herramientas de autoria para animadores: generar poses clave iniciales a partir de descripciones textuales, que el animador revisa y ajusta manualmente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la loss final de entrenamiento de 0.4916 tras 3 epocas sobre 929 ejemplos.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card unicamente documenta dos comprobaciones cualitativas con cuantizacion Q4_K_M sobre dos configuraciones de ejes distintas: para la peticion "bajar ligeramente la cabeza y volver a la posicion", el modelo genero `head_pitch: 35` (rango [0, 100], neutro 50) en una configuracion y `avatar_nod: -0.16` (rango [-1, 1], neutro 0) en otra. En ambos casos los campos y rangos fueron correctos, pero solo se genero el paso de bajada, sin el retorno. La perdida final de entrenamiento fue de 0,4916.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; como referencia de orden de magnitud, un transformer de 2B en precision completa requiere aproximadamente 4 GB solo para pesos, cantidad que se reduce con cuantizacion del modelo base (el adaptador LoRA anade una fraccion minima).
-- GPU recomendadas: no disponibles; por tamano del modelo base, cabe en GPU de consumo con suficiente VRAM, pero no se documenta ninguna configuracion validada.
-- Cabe en consumer GPU: previsiblemente si, dado el tamano del modelo base, aunque no hay confirmacion del autor.
-- Opciones de despliegue: Transformers + PEFT segun la model card; el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este adaptador.
+- VRAM estimada para inferencia: el base Qwen3.5-2B-Base en precision completa requiere aproximadamente 4-5 GB; en cuantizacion Q4_K_M se situa en torno a 1,5-2 GB, a lo que se suma el adaptador LoRA, de tamano despreciable (repositorio de 0,1 GB).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM para el base en cuantizacion; 8 GB o mas para precision completa o FP16. GPUs de datacenter como A100 o H100 no son necesarias para este tamano.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores con la cuantizacion adecuada.
+- Opciones de despliegue: Transformers con PEFT para el adaptador safetensors; llama.cpp u Ollama con la version GGUF Q4_K_M publicada en repositorio separado; vLLM o TGI son compatibles con el base, aunque la model card no documenta su uso con el adaptador.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (adaptadores LoRA para generacion de movimiento Live2D/VTS sobre LLMs pequenos).
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Live2D Expression Model (LoRA) | 2B (base) + LoRA r16 | no disponible | Texto a ejes de animacion | Apache 2.0 | Hugging Face (adaptador y GGUF) |
+| Qwen3.5-2B-Base | 2B | no disponible | Generacion de texto general | Apache 2.0 | Hugging Face |
+| Alternativas especializadas en texto a animacion | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre otros adaptadores o modelos comparables de la misma categoria (mapeo de lenguaje a parametros de animacion de avatares) en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador es de dominio muy especifico: solo genera JSON de movimiento segun el protocolo AG99Live y el conjunto cerrado de 15 ejes; no es util para tareas generales de lenguaje.
-- Requiere que el llamante proporcione el system prompt de AG99Live y las restricciones de salida estructurada; sin ellos el modelo puede producir JSON invalido o ejes fuera de rango.
-- Entrenado con solo 929 ejemplos y 3 epocas, lo que limita la diversidad de comportamientos y aumenta el riesgo de sobreajuste a los patrones del dataset.
-- Riesgo de alucinacion en los valores de eje: el modelo puede emitir valores fuera de los rangos validos definidos por AG99Live, por lo que el motor consumidor debe validar y recortar.
-- Sesgos conocidos: no documentados; al derivar de Qwen3.5-2B-Base puede heredar sesgos del modelo base, no evaluados por el autor.
-- Idiomas: no se declaran idiomas soportados; el unico ejemplo esta en chino, por lo que el comportamiento con transcripciones en castellano no esta verificado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor aclara que Qwen y Alibaba Cloud no respaldan ni patrocinan el proyecto; deben conservarse `LICENSE` y `NOTICE`.
-- El repositorio no incluye datos de entrenamiento, lo que dificulta la auditoria del comportamiento.
-- Creado y actualizado el mismo dia (2026-11-08) con 0 descargas y 0 likes: no hay evidencia de uso en produccion ni validacion por terceros.
+- El entrenamiento se realizo con solo 929 muestras y 3 epocas, lo que limita la generalizacion a ejes, rangos y tipos de accion no vistos durante el entrenamiento.
+- Las comprobaciones documentadas muestran que el modelo puede generar solo el primer paso de una secuencia solicitada (bajada sin retorno), por lo que las secuencias de varios pasos deben validarse en cada caso de uso.
+- La salida debe validarse siempre en el cliente: forma del JSON, numero de pasos, identificadores de eje y rangos de valores, antes de entregarla al motor de animacion.
+- El idioma documentado es unicamente el chino; el rendimiento en castellano u otros idiomas no esta verificado.
+- Riesgo de alucinacion en forma de ejes inexistentes o valores fuera de rango si el mensaje de sistema no define con precision las restricciones.
+- La model card advierte de que los nuevos nombres de eje, rangos y tipos de accion requieren pruebas en el escenario real antes de usarse en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero el autor declara que Qwen y Alibaba no respaldan ni patrocinan el proyecto; deben conservarse los archivos LICENSE y NOTICE del base.
+- No se documentan sesgos especificos, pero al derivar de un modelo entrenado principalmente en chino puede heredar sesgos culturales y linguisticos del corpus del base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AkiPolaris777/live2d-expression-model-lora
+- Hugging Face (adaptador LoRA): https://huggingface.co/AkiPolaris777/live2d-expression-model-lora
+- Hugging Face (version GGUF): https://huggingface.co/AkiPolaris777/live2d-expression-model-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
-- No se han encontrado en la informacion proporcionada papers, blogs, repositorios ni demos adicionales.
+- Proyecto AG99live: https://github.com/murphys7017/AG99live

@@ -45,26 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "JaeWooShin (Jae Woo Shin) - Hugging Face",
-      "url": "https://huggingface.co/JaeWooShin/models",
-      "snippet": "User profile of Jae Woo Shin on Hugging Face"
-    },
-    {
-      "title": "Top 10 Fastest-Growing Niches for Fractional NFT Marketplaces in 2026",
-      "url": "https://community.nasscom.in/communities/blockchain/top-10-fastest-growing-niches-fractional-nft-marketplaces-2026",
-      "snippet": "Feb 10, 2026 · This blog explores the top 10 fastest-growing niches, highlighting why fractional NFTs are becoming a cornerstone of …"
-    },
-    {
-      "title": "LLM Leaderboard & AI Model Benchmarks — November 2026",
-      "url": "https://benchlm.ai/",
-      "snippet": "Compare 1016 AI models across 758 benchmarks, with 212 ranked scores, source evidence, API pricing, context windows, runtime, and head-to-head pages."
-    },
-    {
-      "title": "15 Best Tools to Track New and Trending NFT Projects in 2026",
-      "url": "https://geekflare.com/crypto/nft-tracking-tools/",
-      "snippet": "Mar 11, 2026 · It delivers reliable insights into NFT sales, volumes, rankings, and trends, helping users stay informed and competitive …"
-    }
-  ]
+  "sources": []
 }

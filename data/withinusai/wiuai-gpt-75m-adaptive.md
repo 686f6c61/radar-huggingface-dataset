@@ -2,52 +2,51 @@
 
 ## Resumen
 
-WIUAI-GPT-75M-Adaptive es un modelo de lenguaje causal publicado por WithinUsAI bajo licencia Apache 2.0. A pesar del sufijo "75M" en su nombre, los pesos en safetensors suman 116.501.387 parametros reales, una discrepancia notable que conviene tener en cuenta al planificar el despliegue. El modelo se presenta como un "autonomous ghost GPT" con mecanismos de computo adaptativo, auto-refinamiento y memoria rapida, orientado a generacion de texto conversacional en ingles.
+WIUAI-GPT-75M-Adaptive es un modelo de lenguaje causal de tipo decoder-only desarrollado por WithinUsAI, publicado en Hugging Face bajo licencia Apache 2.0. A pesar del "75M" en su nombre, los pesos en safetensors suman 116.501.387 parámetros (aproximadamente 116,5 millones), lo que lo sitúa en la categoría de modelos pequeños (SLM). Está entrenado desde cero ("from-scratch") y emplea un tokenizador compatible con gpt-oss-20b, lo que facilita su integración en pipelines existentes de ese ecosistema.
 
-La arquitectura es un transformer causal con grouped-query attention (GQA) y RoPE con escalado YaRN, lo que en teoria permite extender la ventana de contexto hasta 131.072 tokens. Utiliza el tokenizador de gpt-oss-20b, un detalle relevante porque facilita la compatibilidad con herramientas y pipelines ya construidos para esa familia. El repositorio incluye codigo personalizado (`custom_code`), por lo que no es un modelo que funcione con `transformers` sin mas: requiere cargar modulos propios del autor.
+El modelo se presenta como un "autonomous adaptive meta agent" con innovaciones declaradas como adaptive-compute, self-refinement, fast-memory y replay, además de atención con grouped-query attention (GQA) y RoPE escalado mediante YaRN para alcanzar una ventana de contexto declarada de 131.072 tokens. El repositorio incluye código personalizado (`custom_code`), por lo que su carga requiere confiar en implementaciones no estándar de la librería transformers.
 
-El modelo es relevante, mas que por su rendimiento bruto, por su propuesta de diseno: un modelo pequeno con tecnicas de meta-aprendizaje, replay y computo adaptativo que busca imitar comportamientos de modelos mayores mediante auto-refinamiento iterativo. No obstante, el acceso esta restringido (gated) y no se han publicado resultados de benchmarks, por lo que cualquier evaluacion practica exige probarlo directamente.
+Es relevante como objeto de estudio para investigadores interesados en arquitecturas adaptativas y mecanismos de auto-refinamiento en modelos de muy bajo coste computacional, así como para experimentación en entornos con recursos limitados. No obstante, el modelo tiene un acceso restringido (gated) y un historial de adopción prácticamente nulo (2 descargas, 0 likes en el momento de la ficha), lo que debe tenerse en cuenta antes de evaluarlo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con grouped-query attention (GQA) y RoPE con escalado YaRN |
-| Parametros totales | 116.501.387 (segun safetensors); el nombre comercial indica 75M |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
-| Longitud de contexto | 131.072 tokens (segun tag `context-131072` y configuracion YaRN) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no hay GGUF oficial) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer decoder-only causal con grouped-query attention (GQA) y YaRN-RoPE; módulos declarados de adaptive-compute, self-refinement, fast-memory y replay |
+| Parametros totales | 116.501.387 (según safetensors; el nombre comercial indica "75M") |
+| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Longitud de contexto | 131.072 tokens (declarado vía tag `context-131072` y YaRN-RoPE) |
+| Tipos de cuantizacion | no disponible (no se publican pesos GGUF ni AWQ/GPTQ en la información disponible) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PyTorch) |
+| Formato de pesos | safetensors (librería PyTorch, con `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal decoder-only con atencion de consultas agrupadas (GQA), lo que reduce el coste de memoria del KV cache frente a atencion multi-cabeza completa. Emplea RoPE con escalado YaRN para extender el contexto efectivo hasta 131.072 tokens, aunque a este tamano de modelo el contexto largo tiene mas valor para recuperacion de informacion que para razonamiento profundo sobre documentos extensos.
+La arquitectura es un transformer causal decoder-only con grouped-query attention, una técnica que reduce el coste de memoria del KV-cache compartiendo cabezas clave/valor entre varias cabezas de consulta, algo especialmente útil en contextos largos. El uso de YaRN sobre RoPE permite extrapolar la ventana de atención más allá de la longitud vista durante el preentrenamiento, hasta los 131.072 tokens declarados. El modelo se entrenó desde cero (no es un fine-tune de otro checkpoint, pese a que el campo base_model apunta a sí mismo) y utiliza el tokenizador de gpt-oss-20b.
 
-Los tags del repositorio sugieren un entrenamiento orientado a comportamientos "agenticos": `self-refinement` (auto-refinamiento de respuestas), `adaptive-compute` (asignacion variable de computo por token), `fast-memory` (mecanismo de memoria rapida), `meta-learning` y `replay`. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. El tokenizador es el de gpt-oss-20b, lo que implica un vocabulario grande para un modelo de este tamano y puede afectar a la eficiencia de la capa de embedding. El repositorio incluye codigo personalizado, senal de que parte de estos mecanismos no son estandar y requieren cargar modulos especificos del autor.
+Las etiquetas del repositorio mencionan mecanismos adicionales: adaptive-compute (cómputo variable según dificultad de la petición), self-refinement (iteración interna sobre la propia respuesta), fast-memory y replay (posiblemente memoria de trabajo o de episodios con repetición de experiencias), y un componente denominado meta-adaptive-core. También aparecen referencias a "distilaciones" de otros modelos (GPT_OSS_20B, GPT_Astra, GPT_SOL, GPT_Luna, GPT_5.5, GPT_OSS_120B), aunque no se especifica el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. No se han publicado detalles sobre el corpus, el número de tokens vistos ni la metodología de alineación.
 
 ## Capacidades
 
-- Generacion de texto causal y conversacional en ingles.
-- Auto-refinamiento: el modelo puede revisar y reescribir sus propias respuestas en pasadas sucesivas, segun el tag `self-refinement`.
-- Computo adaptativo: ajusta el esfuerzo de calculo por token o por peticion, segun el tag `adaptive-compute`.
-- Memoria rapida (`fast-memory`): mecanismo de almacenamiento y recuperacion de informacion dentro de la sesion.
-- Meta-aprendizaje y replay: orientado a adaptacion rapida a nuevas tareas a partir de ejemplos.
-- Soporte de contexto largo: hasta 131.072 tokens mediante YaRN.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Vision, audio o multimodalidad: no disponible.
-- Capacidades multilingues: limitadas al ingles segun los tags.
+- Generación de texto causal y conversacional en inglés.
+- Razonamiento de múltiples pasos y auto-refinamiento declarado (self-refinement), con posible iteración interna antes de responder.
+- Cómputo adaptativo (adaptive-compute): el modelo podría ajustar el esfuerzo de inferencia según la complejidad de la consulta.
+- Manejo de contextos largos de hasta 131.072 tokens gracias a YaRN-RoPE, adecuado para documentos extensos o historiales de conversación prolongados.
+- Memoria rápida y replay declarados, orientados a retener información entre turnos o episodios.
+- Soporte de agentes autónomos según las etiquetas (`autonmoud-agent`, `AutonmousAdaptiveMetaAgent`), aunque no se documenta una API de tool calling o function calling estándar.
+- Capacidades multilingües limitadas al inglés según la model card.
+- No se declaran capacidades de visión, audio ni modo thinking explícito con etiquetas think.
 
 ## Casos de uso
 
-- Prototipado de agentes conversacionales: su tamano reducido permite iterar rapidamente en local sobre bucles de dialogo multi-turno, usando la ventana de 131.072 tokens para mantener historial extenso sin truncar.
-- Experimentacion con auto-refinamiento: util como banco de pruebas para investigar como un modelo pequeno mejora respuestas mediante pasadas iterativas de revision, sin el coste de un modelo grande.
-- Extraccion de informacion en documentos largos: con contexto de 131.072 tokens puede procesar contratos o informes completos en una sola pasada, aunque la calidad en recuperacion a esa distancia debe validarse empiricamente.
-- Generacion de texto asistida en entornos con recursos limitados: al ser un modelo de ~116M de parametros, cabe en GPU de consumo y permite desplegar generacion de texto en portatiles o equipos sin aceleradores dedicados.
-- Investigacion en computo adaptativo: permite medir el equilibrio entre latencia y calidad cuando el modelo decide cuanto calcular por token, un area activa en eficiencia de inferencia.
-- Educacion y demostraciones: su licencia Apache 2.0 y su tamano lo hacen adecuado para cursos y talleres donde se ensena a cargar, ejecutar y evaluar modelos de lenguaje desde cero.
-- Base para fine-tuning ligero: al ser un modelo pequeno con licencia permisiva, sirve como punto de partida para ajustes especificos de dominio con LoRA en una sola GPU.
+- Experimentación académica en arquitecturas adaptativas: el modelo sirve como banco de pruebas de bajo coste para estudiar mecanismos de adaptive-compute y self-refinement en un transformer de ~116M de parámetros, sin necesidad de grandes clústeres.
+- Prototipado de asistentes conversacionales en inglés: su ventana de 131k tokens permite mantener historiales largos en demos y pruebas de concepto antes de migrar a modelos mayores.
+- Procesamiento de documentos extensos en local: con un contexto declarado de 131.072 tokens, puede resumir o extraer información de contratos, informes o artículos largos en una sola pasada, siempre que se valide la calidad real de la atención en longitudes extremas.
+- Investigación sobre agentes autónomos: las etiquetas de meta-agent y replay permiten usarlo como núcleo de experimentos con bucles de planificación y memoria episódica en entornos controlados.
+- Generación de texto de bajo coste en edge o CPU: con ~116M de parámetros, es viable en dispositivos con recursos limitados si se convierte a GGUF (aunque no se publican pesos cuantizados oficiales).
+- Educación y divulgación: útil para explicar el funcionamiento interno de un LLM pequeño con GQA y RoPE escalado, al ser entrenado desde cero y con licencia permisiva.
+- Fine-tuning específico de dominio: al ser Apache 2.0 y pequeño, se puede adaptar a tareas concretas (clasificación, extracción, generación de plantillas) con presupuestos modestos.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +54,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 0,25 GB solo para pesos (116,5M x 2 bytes), mas overhead de activaciones y KV cache.
-- VRAM estimada en fp32: aproximadamente 0,5 GB para pesos.
-- KV cache: con contexto de 131.072 tokens y GQA, el coste de cache puede superar ampliamente al de los pesos; conviene limitar la longitud efectiva segun la GPU disponible.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente para inferencia basica; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. En CPU tambien es viable para pruebas.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: PyTorch nativo con el codigo personalizado del repositorio; vLLM, llama.cpp, Ollama o TGI no estan confirmados porque no hay pesos GGUF ni integracion estandar declarada.
-- Latencia y throughput: no disponibles; al ser un modelo pequeno se espera una latencia baja en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en fp16: aproximadamente 0,23 GB solo para pesos (116,5M × 2 bytes), más overhead de activaciones y KV-cache; en la práctica, menos de 1 GB para contextos moderados.
+- VRAM estimada en fp32: alrededor de 0,47 GB para pesos, más overhead.
+- KV-cache: con 131.072 tokens de contexto, el coste del KV-cache puede dominar el uso de memoria; conviene limitar la longitud efectiva o usar atención con ventana deslizante si la implementación lo permite.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también cabe en GPUs de gama baja e incluso en CPU para inferencia por lotes pequeños.
+- Cabe en consumer GPU: sí, en todas las GPU consumer con al menos 2-4 GB de VRAM libres para contextos cortos.
+- Opciones de despliegue: PyTorch con transformers y `trust_remote_code=True` (obligatorio por `custom_code`); no se publican pesos GGUF, por lo que llama.cpp u Ollama requerirían conversión manual; vLLM y TGI no está garantizado que soporten el código personalizado sin adaptación.
+- Latencia y throughput estimados: no disponibles; por el tamaño, se espera un throughput alto en GPU (cientos a miles de tokens por segundo en lotes), pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| WIUAI-GPT-75M-Adaptive | 116,5M | 131.072 | Apache 2.0 | Gated en Hugging Face | Codigo personalizado, sin benchmarks |
-| GPT-2 (124M) | 124M | 1.024 | MIT | Abierto | Referencia clasica, sin GQA ni contexto largo |
-| SmolLM-135M | 135M | 2.048 | Apache 2.0 | Abierto | Entrenado con dataset publico, benchmarks disponibles |
-| Qwen2.5-0.5B | 494M | 32.768 | Apache 2.0 | Abierto | Mayor tamano, mejor rendimiento esperado, sin restriccion de acceso |
+| WIUAI-GPT-75M-Adaptive | 116,5M | 131.072 (declarado) | Apache 2.0 | Gated en HF, 2 descargas | Código personalizado, sin benchmarks publicados |
+| GPT-2 small | 124M | 1.024 | MIT | Abierto, ampliamente adoptado | Referencia clásica, sin GQA ni contexto largo |
+| SmolLM-135M | 135M | 2.048 | Apache 2.0 | Abierto | Entrenado con datos curated, benchmarks publicados |
+| Qwen2.5-0.5B | 494M | 32.768 | Apache 2.0 | Abierto | Mayor tamaño y contexto, buen rendimiento en inglés y multilingüe |
 
-La comparativa es aproximada: no hay datos de rendimiento del modelo de WithinUsAI, por lo que la eleccion frente a alternativas abiertas con benchmarks publicados (SmolLM, Qwen2.5) debe basarse en pruebas propias.
+La comparación directa es difícil porque WIUAI-GPT-75M-Adaptive no publica benchmarks ni pesos cuantizados, y su acceso está restringido. Frente a GPT-2 small y SmolLM-135M, ofrece un contexto declarado mucho mayor, pero carece de validación pública de calidad. Frente a Qwen2.5-0.5B, es más pequeño y barato de ejecutar, pero con menor capacidad demostrada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia entre el nombre (75M) y los parametros reales (116,5M): planificar memoria y coste con la cifra real.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que complica la automatizacion y la reproducibilidad.
-- Solo ingles: no hay soporte multilingue declarado, incluido el castellano.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas; el riesgo de alucinacion en un modelo de este tamano es alto y debe mitigarse con verificacion externa.
-- Codigo personalizado: la carga requiere `trust_remote_code` y modulos propios del autor, con el riesgo de seguridad y mantenimiento que ello implica.
-- Contexto largo teorico: los 131.072 tokens via YaRN no garantizan buena recuperacion a esa distancia en un modelo de 116M; validar empiricamente antes de confiar en el.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un modelo base sin garantias, el usuario asume la responsabilidad sobre sesgos y errores.
-- Sin cuantizaciones oficiales: no hay GGUF ni AWQ publicados, por lo que el despliegue en CPU o en GPUs muy limitadas exige convertir los pesos manualmente.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que añade fricción para uso en producción y para auditorías externas.
+- Requiere `trust_remote_code=True` por el uso de `custom_code`; esto implica ejecutar código no auditado del autor, con el riesgo de seguridad asociado.
+- Sin benchmarks publicados: no hay evidencia objetiva de calidad en MMLU, HumanEval, GSM8K ni tareas similares.
+- Solo inglés: la model card declara únicamente `en`, por lo que el rendimiento en castellano u otros idiomas no está garantizado.
+- Riesgo de alucinación: como todo modelo causal pequeño, la probabilidad de generar información falsa es alta, especialmente en tareas de conocimiento factual.
+- Ventana de contexto declarada de 131k: la calidad de la atención en longitudes extremas con YaRN no está validada; es probable que el rendimiento degrade en los extremos.
+- Adopción prácticamente nula (2 descargas, 0 likes): no hay comunidad, issues ni reportes de uso que permitan contrastar el comportamiento real.
+- Nomenclatura confusa: el nombre indica "75M" pero los pesos suman 116,5M; conviene verificar el checkpoint real antes de desplegar.
+- Etiquetas de "distilación" de modelos propietarios o no públicos (GPT_5.5, GPT_Luna, etc.) sin documentación: la procedencia de los datos de entrenamiento no está clara, lo que puede tener implicaciones legales.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de documentación sobre el dataset de entrenamiento impide descartar riesgos de contaminación o de derechos de terceros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/WithinUsAI/WIUAI-GPT-75M-Adaptive
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Tokenizador de referencia: https://huggingface.co/openai/gpt-oss-20b (tokenizador compatible declarado)
+- Repositorio del autor: no disponible
+- Paper o blog técnico: no disponible
+- Demo: no disponible

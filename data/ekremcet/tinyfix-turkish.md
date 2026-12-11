@@ -2,119 +2,112 @@
 
 ## Resumen
 
-TinyFix Turkish es un modelo compacto de corrección ortográfica y morfológica para turco desarrollado por ekremcet. Se trata de un transformer seq2seq a nivel de carácter, con 17,8 millones de parámetros, diseñado específicamente para restaurar diacríticos turcos (cok → çok), corregir palabras unidas o separadas indebidamente (herşey → her şey), resolver fenómenos de morfología aglutinante (asimilación sınıfda → sınıfta, suavización kitapı → kitabı, caída vocálica burunu → burnu) y reconstruir errores graves de tecleo. Su enfoque es puramente neuronal: no emplea diccionarios externos ni reglas regex.
+TinyFix Turkish es un modelo de autocorrección ortográfica para turco desarrollado por el usuario ekremcet. Se trata de un Seq2Seq Transformer asimétrico que opera a nivel de carácter, con 17,8 millones de parámetros, y que resuelve la corrección de texto turco sin depender de diccionarios externos ni de reglas regex: toda la lógica reside en los pesos neuronales. El modelo se distribuye como dos grafos ONNX cuantizados a int8 que suman 19,28 MB, lo que permite ejecutarlo tanto en CPU como en navegador mediante onnxruntime-web.
 
-El modelo se distribuye como un bundle ONNX int8 de 19,28 MB (encoder de 12,26 MB y decoder de 7,02 MB), lo que permite ejecución en navegador mediante onnxruntime-web (WASM/WebGPU) y en CPU convencional. Incluye una compuerta de limpieza (edit_head) en el encoder que decide si un fragmento requiere corrección antes de invocar el decoder, reduciendo latencia y falsos positivos. Está pensado para integrarse en pipelines de preprocesado de texto turco, sistemas de atención al cliente y aplicaciones web sin dependencias de servidor.
+La relevancia del modelo radica en su enfoque end-to-end para una lengua aglutinante como el turco, donde la morfología (armonía vocálica, asimilación, suavización consonántica, clíticos) complica enormemente los correctores basados en reglas. TinyFix maneja estas transformaciones de forma aprendida y añade una compuerta de limpieza en el encoder (`edit_head`) que decide si un fragmento necesita corrección antes de invocar el decoder, lo que reduce latencia y falsos positivos.
 
-Su relevancia actual reside en la combinación de tamaño reducido, licencia MIT limpia y resultados competitivos en corrección de turco, un idioma con morfología aglutinante compleja que los correctores genéricos multilingües suelen manejar mal. El modelo se entrenó sobre 3,59 millones de frases limpias de FineWeb-2 (tur_Latn) con corrupción sintética dinámica.
+El modelo se entrenó sobre 3,59 millones de frases turcas limpias muestreadas de FineWeb-2, con corrupción sintética dinámica. Su licencia MIT y su reducido tamaño lo hacen adecuado para integrarse en aplicaciones de escritura, teclados móviles o sistemas de atención al cliente en turco.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer seq2seq asimétrico a nivel de carácter (6 capas encoder / 3 capas decoder, d_model=384, 6 cabezas, RoPE, RMSNorm, SwiGLU) |
+| Arquitectura | Seq2Seq Transformer asimétrico a nivel de carácter (6 capas encoder / 3 capas decoder, d_model=384, 6 cabezas, RoPE, RMSNorm, SwiGLU) |
 | Parámetros totales | 17,8 M |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | max_src_tokens=360 (encoder); decoder hasta len(src_ids)+24 pasos |
+| Longitud de contexto | 360 tokens de entrada (`max_src_tokens=360`); salida hasta `len(src_ids) + 24` pasos |
 | Tipos de cuantización | int8 (ONNX) |
 | Idiomas soportados | turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (opset 17, int8) |
+| Formato de pesos | ONNX (opset 17): `encoder_int8.onnx` y `decoder_step_int8.onnx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer seq2seq asimétrico a nivel de carácter con 6 capas en el encoder y 3 en el decoder, dimensión de modelo 384, 6 cabezas de atención, embeddings rotatorios (RoPE), normalización RMSNorm y activación SwiGLU. El vocabulario es de 320 tokens con fallback a bytes UTF-8 combinado con caracteres turcos, y los embeddings están atados entre entrada y salida. La innovación principal es la compuerta de limpieza (edit_head) en el encoder: produce una probabilidad de edición (edit_prob) y, si cae por debajo del umbral tau, el fragmento se devuelve sin cambios sin ejecutar el decoder. Esto permite un modo "cautious" (tau=0.25) con cero falsos cortes de palabra en texto limpio.
+TinyFix Turkish emplea un Transformer Seq2Seq asimétrico que procesa texto a nivel de carácter. El encoder tiene 6 capas y el decoder 3, con dimensión de modelo 384 y 6 cabezas de atención. Incorpora RoPE para la codificación posicional, RMSNorm y SwiGLU en las capas feed-forward. El vocabulario está atado (tied) y consta de 320 tokens, combinando bytes UTF-8 con fallback y caracteres turcos específicos. Una innovación destacable es la compuerta de limpieza (`edit_head`) en el encoder: produce una probabilidad `edit_prob` y, si esta queda por debajo de un umbral `tau`, el fragmento se devuelve sin cambios sin ejecutar el decoder, lo que ahorra cómputo en texto ya correcto.
 
-El entrenamiento utilizó 3,59 millones de frases turcas limpias muestreadas de FineWeb-2 (subconjunto tur_Latn, licencia ODC-By 1.0), corrompidas dinámicamente con errores sintéticos que cubren diacríticos, deslizamientos de teclado, caídas vocálicas, unión y separación de palabras, partículas de/da/ki/mi, errores canónicos y morfología aglutinante (asimilación, suavización, armonía vocálica, sufijos con apóstrofo, contracciones coloquiales). No se usaron datos privados ni de clientes. El modelo no está diseñado para reescritura gramatical completa, sino para corrección ortográfica, diacrítica, morfológica y de límites de palabra.
+El entrenamiento se realizó sobre 3,59 millones de frases turcas limpias muestreadas de FineWeb-2 (subconjunto `tur_Latn`, licencia ODC-By 1.0). Sobre esas frases se aplicó corrupción sintética dinámica con múltiples tipos de error: pérdida de diacríticos, deslizamientos de teclado, caída de vocales, unión y separación incorrecta de palabras, confusión de clíticos (`de/da/ki/mi`) y errores ortográficos canónicos. No se menciona en la información disponible el uso de RLHF ni DPO. La decodificación es greedy (argmax) hasta `EOS_ID=2`, con caché KV explícita para self-attention y cross-attention precomputada.
 
 ## Capacidades
 
-- Corrección de diacríticos turcos ausentes (cok → çok, Turkiyede → Türkiye'de).
-- Corrección de palabras unidas o separadas (birş ey → bir şey, herşey → her şey, bölge de → bölgede).
-- Resolución de morfología aglutinante: asimilación (sınıfda → sınıfta), suavización (kitapı → kitabı), caída y estrechamiento vocálico (burunu → burnu, anlayorum → anlıyorum).
-- Manejo de sufijos con apóstrofo (2025te → 2025'te) y contracciones del habla coloquial (yapıcam → yapacağım, bilmiyom → bilmiyorum).
-- Corrección de errores ortográficos comunes (şöför → şoför, süpriz → sürpriz).
-- Reconstrucción de errores graves de tecleo (merhba nslsn → merhaba nasılsın).
-- Distinción de clíticos (bende geliyorum → ben de geliyorum frente a Kitap bende sin cambios).
-- Compuerta de limpieza que evita modificaciones innecesarias en texto correcto.
-- Ejecución en navegador (WASM/WebGPU) y CPU sin dependencias de diccionario.
-- No soporta tool calling, function calling, agentes, visión ni audio.
+- Corrección ortográfica a nivel de carácter en turco, incluyendo errores graves de tecleo (`merhba nslsn` → `merhaba nasılsın`).
+- Restauración de diacríticos turcos (`Cok guzel bir gun` → `Çok güzel bir gün`).
+- Corrección de palabras unidas o separadas incorrectamente (`birş ey` → `bir şey`, `herşey` → `her şey`).
+- Manejo de morfología aglutinante turca: asimilación consonántica (`sınıfda` → `sınıfta`), suavización (`kitapı` → `kitabı`), caída de vocal (`burunu` → `burnu`), verbos coloquiales (`yapıcam` → `yapacağım`).
+- Distinción del clítico `de/da` separado frente al locativo (`bende geliyorum` → `ben de geliyorum`, pero `Kitap bende` se mantiene).
+- Corrección de apóstrofos y sufijos en nombres propios y fechas (`Turkiyede` → `Türkiye'de`, `2025te` → `2025'te`).
+- Modo cauteloso (`cautious`, `tau=0.25`) que evita romper palabras correctas, con 0,00 palabras rotas por 10k en texto limpio.
+- Ejecución en navegador (WASM/WebGPU) y en CPU mediante onnxruntime.
+- No soporta tool calling, agentes, visión ni audio según la información disponible.
 
 ## Casos de uso
 
-- Preprocesado de corpus turcos: normalizar texto extraído de redes sociales o foros antes de alimentar pipelines de NLP, corrigiendo diacríticos y límites de palabra con la compuerta de limpieza activada para no alterar texto ya correcto.
-- Atención al cliente automatizada: normalizar mensajes de usuarios en turco coloquial (yapıcam, bilmiyom, glmdi) antes de pasarlos a un clasificador de intenciones o a un sistema de respuesta, mejorando la coincidencia con intenciones canónicas.
-- Corrección en formularios web: integrar el bundle ONNX en el navegador mediante onnxruntime-web para sugerir correcciones en tiempo real mientras el usuario escribe, con latencia de 5-15 ms cuando la compuerta de limpieza omite el decoder.
-- Limpieza de reseñas y opiniones: procesar reseñas reales de productos con errores de tecleo y morfología para análisis de sentimiento, usando el modo completo (tau=0.00) que alcanza F0.5 de 71,73 en el track reviews-real.
-- Normalización de transcripciones de call center: corregir texto procedente de ASR turco que carece de diacríticos y presenta palabras unidas, con F0.5 de 96,07 en el track call-center y cero falsos cortes.
-- Enriquecimiento de datasets de entrenamiento: aplicar el modelo como paso de limpieza sobre corpus turcos de bajo recursos antes de usarlos para entrenar otros modelos, sin dependencias de diccionarios externos.
-- Herramienta de escritorio o extensión de navegador: empaquetar el modelo ONNX de 19,28 MB en una extensión que corrija texto turco localmente sin enviar datos a servidores.
+- Corrección en teclados móviles y aplicaciones de escritura: el modelo cabe en 19,28 MB y corre en el navegador con onnxruntime-web, por lo que puede integrarse en un editor de texto o teclado para corregir en tiempo real mientras el usuario escribe en turco, con latencia de 5-15 ms cuando la compuerta de limpieza evita el decoder.
+- Preprocesado de reseñas y comentarios de usuarios: las reseñas reales turcas suelen contener errores de tecleo y diacríticos ausentes; TinyFix puede normalizar el texto antes de pasarlo a un analizador de sentimiento o a un sistema de búsqueda, mejorando la coincidencia léxica.
+- Limpieza de transcripciones de call center: el modelo obtiene F0.5 de 96,07 en la pista `call-center` del benchmark del autor, por lo que es adecuado para normalizar transcripciones de atención telefónica antes de su almacenamiento o análisis.
+- Normalización de formularios y entradas de usuario: corrección de campos de texto libre en aplicaciones turcas (direcciones, nombres, descripciones) para reducir duplicados y mejorar la calidad de los datos antes de insertarlos en bases de datos.
+- Preprocesado para pipelines de NLP en turco: al ser un modelo pequeño y determinista, puede colocarse como etapa previa a modelos mayores (LLMs, clasificadores) para reducir el ruido ortográfico y mejorar la tokenización, especialmente en textos informales de redes sociales.
+- Corrección de subtítulos y transcripciones automáticas: las salidas de ASR en turco suelen perder diacríticos y unir palabras; TinyFix restaura `ç/ğ/ı/ö/ş/ü` y separa palabras unidas, lo que mejora la legibilidad de subtítulos generados automáticamente.
+- Herramienta de accesibilidad para hablantes de turco con dificultades de escritura: el modo cauteloso con 0,00 palabras rotas por 10k en texto limpio permite ofrecer sugerencias sin degradar texto ya correcto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto sellado ekremcet/turkish-autocorrect-bench (1.558 ítems):
+Resultados publicados por el autor en el benchmark `ekremcet/turkish-autocorrect-bench` (1.558 ítems):
 
-| Track / Métrica | Full (tau=0.00) | Cautious (tau=0.25) |
+| Pista / métrica | Full (tau=0,00) | Cautious (tau=0,25) |
 |---|---:|---:|
-| F0.5 medio (tracks con error) | 89,33 | 87,21 |
-| clean: palabras rotas / 10k | 2,35 | 0,00 |
-| clean-tricky: palabras rotas / 10k | 0,00 | 0,00 |
-| no-turkish-letters F0.5 | 98,97 | 98,97 |
-| call-center F0.5 | 96,07 | 96,07 |
-| misspellings F0.5 | 91,84 | 84,03 |
-| typing-slips F0.5 | 90,48 | 90,23 |
-| joined-split F0.5 | 86,90 | 83,33 |
-| reviews-real F0.5 | 71,73 | 70,61 |
+| F0.5 medio (pistas con error) | 89,33 | 87,21 |
+| `clean` palabras rotas / 10k | 2,35 | 0,00 |
+| `clean-tricky` palabras rotas / 10k | 0,00 | 0,00 |
+| `no-turkish-letters` F0.5 | 98,97 | 98,97 |
+| `call-center` F0.5 | 96,07 | 96,07 |
+| `misspellings` F0.5 | 91,84 | 84,03 |
+| `typing-slips` F0.5 | 90,48 | 90,23 |
+| `joined-split` F0.5 | 86,90 | 83,33 |
+| `reviews-real` F0.5 | 71,73 | 70,61 |
 
-Resultados en la suite de morfología aglutinante turca (100 ítems, 8 tracks):
+Resultados en la suite de morfología aglutinante turca (100 ítems, 8 pistas):
 
-| Track | Full (tau=0.00) | Palabras rotas / 10k |
+| Pista | Full (tau=0,00) | Palabras rotas / 10k |
 |---|---:|---:|
 | F0.5 medio de morfología | 89,46 | 0,00 |
-| apostrophe-suffix | 100,00 | 0,00 |
-| assimilation | 95,59 | 0,00 |
-| spoken-verbs | 91,84 | 0,00 |
-| softening | 89,55 | 0,00 |
-| clitic-contrast | 85,94 | 0,00 |
-| vowel-drop-narrow | 83,33 | 0,00 |
-| suffix-harmony-split | 80,00 | 0,00 |
-| clean-morph-traps | 100% exacto | 0,00 |
+| `apostrophe-suffix` | 100,00 | 0,00 |
+| `assimilation` | 95,59 | 0,00 |
+| `spoken-verbs` | 91,84 | 0,00 |
+| `softening` | 89,55 | 0,00 |
+| `clitic-contrast` | 85,94 | 0,00 |
+| `vowel-drop-narrow` | 83,33 | 0,00 |
+| `suffix-harmony-split` | 80,00 | 0,00 |
+| `clean-morph-traps` | 100% exacto | 0,00 |
 
-Rendimiento de inferencia declarado: aproximadamente 60 ms por frase en CPU, 5-15 ms cuando la compuerta de limpieza omite el decoder, y 1,37 ms por ítem en modo batched sobre GPU.
+Rendimiento de inferencia declarado: ~60 ms por frase en CPU, ~5-15 ms cuando la compuerta de limpieza omite el decoder, y 1,37 ms por ítem en modo batched sobre GPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB; el bundle int8 completo ocupa 19,28 MB en disco.
-- GPU recomendadas: cualquier GPU moderna sirve; el modelo está pensado para CPU y navegador. En GPU se reporta 1,37 ms/ítem en modo batched.
-- Cabe en cualquier GPU de consumo, e incluso en CPU sin GPU dedicada.
-- Opciones de despliegue: onnxruntime (Python), onnxruntime-web (WASM/WebGPU), y cualquier runtime compatible con ONNX opset 17.
-- Latencia: ~60 ms/frase en CPU; 5-15 ms cuando la compuerta de limpieza evita el decoder.
-- Throughput: 1,37 ms/ítem en GPU en modo batched (dato de la model card).
+- VRAM estimada: inferior a 1 GB; el bundle int8 completo ocupa 19,28 MB en disco y los grafos ONNX son de 12,26 MB (encoder) y 7,02 MB (decoder).
+- GPU recomendadas: cualquier GPU moderna sirve; el autor reporta 1,37 ms por ítem en modo batched sobre GPU, sin especificar modelo de GPU.
+- Cabe en cualquier GPU de consumo e incluso en CPU y navegador; no requiere GPU dedicada.
+- Opciones de despliegue: onnxruntime (Python), onnxruntime-web (WASM/WebGPU), y el wrapper `tinyfix_tr.TinyFixTR` incluido en el repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: ~60 ms por frase en CPU, ~5-15 ms con la compuerta de limpieza activa, 1,37 ms por ítem en GPU con batching.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TinyFix Turkish | 17,8 M | 360 tokens (encoder) | Seq2seq carácter, turco específico | MIT | ONNX en Hugging Face |
-| Correctores ortográficos multilingües genéricos | no disponible | no disponible | Basados en diccionario o reglas | variable | variable |
-| Modelos de corrección neuronal de mayor tamaño | no disponible | no disponible | Seq2seq token-level | variable | variable |
-
-No se dispone de datos de benchmarks comparativos directos con alternativas en la información proporcionada.
+No se dispone de información sobre modelos comparables de autocorrección turca en la información proporcionada. Los correctores ortográficos tradicionales basados en diccionario y reglas (por ejemplo, herramientas de Hunspell con diccionario turco) no son modelos neuronales y no se han evaluado en el mismo benchmark en la información disponible. Se indica "no disponible" para una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Solo soporta turco; no está entrenado para otros idiomas.
-- No realiza reescritura gramatical completa ni corrección de estilo; se limita a ortografía, diacríticos, morfología y límites de palabra.
-- El track reviews-real muestra el rendimiento más bajo (F0.5 de 71,73 en modo full) y 6,7 palabras rotas por 10k, lo que indica mayor dificultad en texto real ruidoso.
-- El modo full (tau=0.00) produce 2,35 palabras rotas por 10k en texto limpio; para producción sobre texto ya correcto conviene el modo cautious (tau=0.25) con 0,00.
-- Riesgo de alucinación inherente a modelos seq2seq: puede generar correcciones plausibles pero incorrectas en entradas ambiguas o muy degradadas.
-- La ventana del encoder está limitada a 360 tokens; textos más largos deben fragmentarse.
-- Licencia MIT permite uso comercial sin restricciones adicionales, pero no se ofrece garantía alguna.
-- No soporta tool calling, agentes, visión ni audio.
-- El modelo tiene 60 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es aún escasa.
+- El modelo solo soporta turco; no se ha entrenado ni evaluado en otros idiomas.
+- El rendimiento en reseñas reales es notablemente inferior al resto de pistas (`reviews-real` F0.5 de 71,73 en modo full), lo que indica que el texto informal y ruidoso sigue siendo un punto débil.
+- El modo full rompe 2,35 palabras por 10k en texto limpio general y 6,7 por 10k en reseñas reales; para producción con texto ya correcto conviene usar el modo cauteloso.
+- El modo cauteloso reduce la cobertura en algunas pistas (`misspellings` baja de 91,84 a 84,03; `joined-split` de 86,90 a 83,33).
+- No se han publicado datos sobre sesgos demográficos o dialectales; el entrenamiento se basa en FineWeb-2, que puede infrarrepresentar variedades del turco distintas de la estándar.
+- Riesgo de alucinación: al ser un modelo generativo a nivel de carácter, podría introducir cambios no deseados en nombres propios, extranjerismos o jerga no vista en entrenamiento; el modo cauteloso mitiga parcialmente este riesgo.
+- La longitud de entrada está limitada a 360 tokens de carácter por fragmento, por lo que textos largos deben dividirse en trozos.
+- Licencia MIT: permite uso comercial sin restricciones, pero se recomienda verificar la procedencia de los datos de entrenamiento (FineWeb-2, ODC-By 1.0) si se redistribuye el modelo.
+- No dispone de soporte de tool calling, agentes ni multimodalidad; es exclusivamente un corrector de texto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ekremcet/tinyfix-turkish
-- Dataset de benchmarks: ekremcet/turkish-autocorrect-bench (referenciado en la model card)
-- Dataset de entrenamiento: HuggingFaceFW/fineweb-2 (subconjunto tur_Latn, ODC-By 1.0)
+- Modelo en Hugging Face: https://huggingface.co/ekremcet/tinyfix-turkish
+- Demo en navegador: https://ekrcet.com/autocorrect/
+- Benchmark del autor: https://huggingface.co/datasets/ekremcet/turkish-autocorrect-bench
+- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2

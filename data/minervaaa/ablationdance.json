@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Atlantis Berlin Hauptstadttaucher",
-      "url": "https://www.atlantis-berlin.de/",
-      "snippet": "Atlantis Berlin – Shops, Tauchschule, Service und Reisen Entdecke den Atlantis Onlineshop, unsere Tauchshops, die Tauchschule, …"
-    },
-    {
-      "title": "Tauchausrüstung, Service & Indoor Pool - Atlantis Berlin",
-      "url": "https://www.atlantis-berlin.de/berlin-lichtenberg/c-17.html",
-      "snippet": "Tauchshop Berlin Lichtenberg: Tauchausrüstung, Revisionen, Neoprenwerkstatt, Flaschenfüllungen, Leihausrüstung und Indoor Pool …"
-    },
-    {
-      "title": "Tauchshop Berlin Steglitz – Tauchausrüstung, Service & Tauchkurse",
-      "url": "https://www.atlantis-berlin.de/berlin-steglitz/c-18.html",
-      "snippet": "Tauchshop Berlin Steglitz: Tauchausrüstung, Tauchanzüge, Revisionen, Neoprenwerkstatt, Leihausrüstung, Flaschenfüllungen und …"
-    },
-    {
-      "title": "Atlantis Tauchshops Berlin | Tauchausrüstung, Beratung & Service",
-      "url": "https://www.atlantis-berlin.de/tauchshops/sh-2.html",
-      "snippet": "Atlantis Tauchshops in Berlin: Hochwertige Tauchausrüstung, persönliche Beratung, Tauchkurse, Atemregler-Revisionen und starker …"
-    },
-    {
-      "title": "Atlantis Onlineshop – Tauchausrüstung online kaufen",
-      "url": "https://www.atlantis-berlin.de/atlantis-onlineshop/c-151.html",
-      "snippet": "Atlantis Onlineshop: Tauchausrüstung, Schnorchelequipment und Wassersport-Zubehör online kaufen. Verständliche Informationen, …"
-    }
-  ]
+  "sources": []
 }

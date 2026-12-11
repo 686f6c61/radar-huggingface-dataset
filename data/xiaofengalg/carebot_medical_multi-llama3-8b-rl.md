@@ -2,50 +2,54 @@
 
 ## Resumen
 
-CareBot_Medical_multi-llama3-8b-rl es un ajuste fino (fine-tune) del modelo Llama 3 de 8B de parámetros, desarrollado por el usuario XiaofengAlg y publicado en Hugging Face. Se trata de una variante especializada en el dominio médico, construida sobre el modelo intermedio CareBot_Medical_multi-llama3-8b-instruct, que a su vez parte de la familia Llama 3 de Meta. El sufijo "rl" sugiere una etapa adicional de aprendizaje por refuerzo (reinforcement learning) sobre la versión instruct, orientada presumiblemente a mejorar la calidad y seguridad de las respuestas clínicas.
+CareBot_Medical_multi-llama3-8b-rl es un ajuste fino del modelo Llama 3 de 8B parámetros orientado al dominio médico y sanitario, desarrollado por XiaofengAlg. Parte de una versión instruct propia (CareBot_Medical_multi-llama3-8b-instruct) y aplica una etapa adicional de aprendizaje por refuerzo (RL/DPO) para alinear las respuestas con preferencias clínicas. El modelo está pensado para conversación bilingüe chino-inglés en contextos de salud, según indican las etiquetas del repositorio.
 
-El modelo resuelve el problema de adaptar un LLM generalista de 8B a conversaciones de temática sanitaria, un ámbito donde la precisión terminológica, la estructura de la respuesta y la cautela ante consejos médicos son críticas. Con 8.030.261.248 parámetros reales en safetensors y un repositorio de 16,1 GB, se posiciona en la franja de modelos que pueden desplegarse en hardware de gama alta de consumo mediante cuantización.
+Con 8.030.261.248 parámetros en formato safetensors y una arquitectura transformer decoder-only heredada de Llama 3, el modelo se posiciona en el segmento de asistentes médicos conversacionales de tamano medio, desplegable en hardware relativamente asequible. Su relevancia radica en que combina un modelo base ampliamente soportado por el ecosistema (llama.cpp, vLLM, TGI) con un ajuste específico de dominio y una fase de RL, algo poco frecuente en modelos médicos abiertos de este tamano.
 
-La relevancia actual del modelo es limitada: registra apenas 3 descargas y 0 likes, el acceso está restringido (gated) y no se han publicado resultados de benchmarks ni una model card detallada en la información disponible. Debe tratarse, por tanto, como un experimento de investigación más que como un modelo listo para producción clínica.
+El repositorio tiene muy poca tracción (4 descargas, 0 likes) y el acceso está restringido: requiere aceptar condiciones en Hugging Face antes de descargar los pesos. La licencia es la Llama 3, lo que impone restricciones de uso comercial y de redistribución que conviene revisar antes de cualquier despliegue en producción.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3) |
-| Parámetros totales | 8.030.261.248 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Llama 3, presumiblemente 8.192 tokens; sin confirmar) |
-| Tipos de cuantización | no disponible en la model card; compatible con GGUF/AWQ/GPTQ vía herramientas externas al ser arquitectura Llama |
-| Idiomas soportados | no disponibles |
-| Licencia | Llama 3 Community License (license:llama3) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (Llama 3) |
+| Parámetros totales | 8.030.261.248 (~8B) |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (heredada de Llama 3, presumiblemente 8K; no confirmado en la información) |
+| Tipos de cuantización | no disponible en la model card; compatible con cuantización estándar de Llama 3 (GGUF/AWQ/GPTQ) vía ecosistema |
+| Idiomas soportados | chino e inglés (según etiquetas del repositorio; la ficha de idiomas aparece como "no disponibles") |
+| Licencia | Llama 3 (llama3) |
+| Formato de pesos | safetensors (transformers); repo de 16,1 GB |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Librería | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3 de 8B: un transformer decoder-only con atención multi-cabeza agrupada (GQA), normalización RMSNorm y activación SwiGLU, tal como define Meta para esta familia. El modelo es un fine-tune en dos etapas: primero un ajuste instructivo (CareBot_Medical_multi-llama3-8b-instruct) y después una etapa de aprendizaje por refuerzo (sufijo "rl"), presumiblemente con optimización de preferencias humanas o retroalimentación automática sobre respuestas médicas. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset clínico utilizado ni los detalles del algoritmo de RL empleado.
+El modelo es un transformer decoder-only denso de 8B parámetros, con la arquitectura estándar de Llama 3 (atención multi-cabeza con RoPE, SwiGLU en el MLP y normalización RMSNorm). No se trata de un MoE ni de una arquitectura híbrida. El pipeline de entrenamiento consta de dos fases encadenadas: primero un ajuste supervisado (SFT) que produce el modelo instruct (CareBot_Medical_multi-llama3-8b-instruct), y después una etapa de aprendizaje por refuerzo (RL/DPO, según las etiquetas "dpo" y "rlhf") para alinear las respuestas con preferencias del dominio médico.
 
-El tag `arxiv:2412.15236` apunta a una publicación científica asociada que podría contener la metodología completa, pero sus contenidos no forman parte de la información proporcionada. No se documentan innovaciones técnicas adicionales como decodificación especulativa, atención lineal o modos de razonamiento explícito.
+Los datos de entrenamiento declarados en el repositorio son BAAI/IndustryCorpus2 y BAAI/IndustryInstruction_Health-Medicine, dos conjuntos del dominio sanitario en chino e inglés. No se especifica en la información disponible el número de tokens utilizados, la composición exacta del dataset ni los detalles del algoritmo de RL (si fue DPO puro, RLHF con modelo de recompensa o una variante). Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional en dominio médico (consulta-respuesta multi-turno).
-- Razonamiento clínico básico y explicación de conceptos sanitarios, heredado del modelo base Llama 3 8B.
-- Generación de código y matemáticas a nivel general (capacidad residual del modelo base, no reforzada).
-- Soporte de tool calling / function calling: no confirmado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingües: no confirmadas; los idiomas soportados figuran como no disponibles.
-- Capacidades especiales (visión, audio, thinking mode): no disponibles.
+- Generación de texto conversacional en el dominio médico y sanitario, en chino e inglés.
+- Respuestas multi-turno orientadas a consultas de salud, con alineación por preferencias (RL/DPO) para mejorar la utilidad clínica.
+- Razonamiento básico y explicación de conceptos médicos, dado el ajuste sobre instrucciones del dominio.
+- Capacidad multilingüe limitada a chino e inglés según las etiquetas del repositorio.
+- No se documenta soporte de tool calling ni function calling en la información disponible.
+- No se documenta soporte explícito de agentes o razonamiento multi-paso.
+- No se documentan capacidades de visión, audio ni modo "thinking" explícito.
+- Compatible con text-generation-inference y endpoints compatibles, según las etiquetas del repositorio.
 
 ## Casos de uso
 
-- Triaje conversacional preliminar: el modelo puede mantener diálogos multi-turno para recoger síntomas y orientar al usuario hacia el nivel de atención adecuado, aprovechando su ajuste específico en lenguaje clínico.
-- Educación sanitaria para pacientes: generación de explicaciones divulgativas sobre enfermedades, tratamientos o pruebas diagnósticas con terminología adaptada al público general.
-- Apoyo a la documentación clínica: borradores de resúmenes de consulta o notas estructuradas a partir de texto libre introducido por el profesional, sujeto siempre a revisión humana.
-- Investigación en NLP médico: banco de pruebas para estudiar el efecto del RL sobre la calidad y seguridad de respuestas sanitarias en modelos de 8B.
-- Asistencia a estudiantes de medicina: generación de preguntas de repaso y explicaciones razonadas de fisiopatología, con la cautela de verificar cada respuesta contra fuentes oficiales.
-- Prototipado de chatbots sanitarios internos: despliegue en entornos controlados (Ollama, llama.cpp o vLLM con cuantización) para evaluar la viabilidad de asistentes médicos antes de invertir en modelos mayores.
-- Filtrado y clasificación de consultas médicas: uso del modelo para categorizar mensajes entrantes por especialidad o urgencia en un sistema de atención al paciente.
+- Triaje conversacional de síntomas: el modelo puede mantener una conversación multi-turno en chino o inglés para recoger información inicial del paciente y sugerir el nivel de urgencia, aprovechando su ajuste sobre instrucciones sanitarias.
+- Educación para pacientes: generar explicaciones en lenguaje llano sobre diagnósticos, tratamientos o medicación, con la ventaja de estar alineado con preferencias clínicas en lugar de un modelo general.
+- Soporte a profesionales sanitarios: resumen y reformulación de notas clínicas o literatura médica en inglés y chino, como asistente de redacción dentro de un flujo supervisado por personal cualificado.
+- Preguntas frecuentes en portales de salud: automatizar respuestas a consultas recurrentes sobre prevención, vacunación o hábitos saludables, con contexto conversacional.
+- Generación de material divulgativo bilingüe: producir borradores de artículos o folletos sanitarios en ambos idiomas a partir de indicaciones breves.
+- Investigación en NLP médico: servir como baseline ajustado por RL para experimentos de evaluación de alineación en dominio sanitario, dado que el modelo base y los datasets son públicos.
+- Prototipado de asistentes de salud en entornos con recursos limitados: al ser un modelo de 8B, puede desplegarse en una sola GPU consumer o en CPU con cuantización, lo que facilita pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +57,41 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~16 GB en FP16/BF16; ~8-9 GB en cuantización de 8 bits; ~5-6 GB en Q4_K_M (GGUF).
-- GPU recomendadas: A100 40GB o H100 para servicio en FP16 con concurrencia; L40S o RTX 6000 Ada para despliegues de una sola GPU sin cuantizar.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en FP16 y en RTX 3090/4080 (16 GB) con cuantización 8 bits; en RTX 3060 12 GB o RTX 4060 Ti 16 GB con Q4.
-- Opciones de despliegue: vLLM y TGI para serving en FP16; llama.cpp y Ollama para cuantizaciones GGUF en local; transformers + bitsandbytes para prototipado.
-- Latencia y throughput: no disponibles; al ser un 8B denso, se espera un throughput típico de decenas de tokens por segundo en una RTX 4090 con Q4 y de cientos en A100 con vLLM, pero son estimaciones no verificadas para este modelo concreto.
+- VRAM estimada para inferencia en FP16/BF16: ~16 GB de pesos, más overhead de KV cache; se recomienda al menos 24 GB para contexto largo.
+- Cuantización a 8 bits (INT8/GPTQ/AWQ): ~8-9 GB de VRAM, viable en RTX 3090/4090 (24 GB) con margen.
+- Cuantización a 4 bits (GGUF Q4_K_M): ~5-6 GB, cabe en GPUs consumer de 8-12 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB) y en Apple Silicon con memoria unificada.
+- GPU recomendadas: A100 40/80 GB o H100 para serving de alta concurrencia en FP16; RTX 4090 para desarrollo y despliegue de baja latencia en cuantización.
+- Opciones de despliegue: transformers (referencia), text-generation-inference (etiqueta del repo), vLLM, llama.cpp/Ollama (previa conversión a GGUF), y endpoints compatibles.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| CareBot_Medical_multi-llama3-8b-rl | 8,03B | no disponible | Médico (fine-tune) | Llama 3 | Gated, 3 descargas |
-| Meta Llama 3 8B Instruct | 8,03B | 8.192 tokens | Generalista | Llama 3 | Abierto, muy extendido |
-| Meditron-7B | ~7B | 4.096 tokens | Médico | Llama 2 | Abierto |
-| BioMistral-7B | ~7B | 8.192 tokens (Mistral) | Biomédico | Apache 2.0 | Abierto |
+| CareBot_Medical_multi-llama3-8b-rl | ~8B | no disponible | Llama 3 | Restringido (gated) | Ajuste médico bilingüe zh/en con RL/DPO |
+| Meta Llama 3 8B Instruct | ~8B | 8K | Llama 3 | Abierto (gated en HF) | Modelo general, no especializado en dominio médico |
+| Meditron-7B (EPFL) | ~7B | 4K-8K | Llama 2 | Abierto | Ajuste médico sobre Llama 2, principalmente inglés |
+| BioMistral-7B | ~7B | 8K (Mistral) | Apache 2.0 (base Mistral) | Abierto | Ajuste biomédico, multilingüe limitado |
 
-Frente a Meditron-7B y BioMistral-7B, este modelo parte de Llama 3 (generación más reciente que Llama 2) e incorpora una etapa de RL, pero carece de benchmarks publicados y de tracción comunitaria, lo que dificulta una comparación rigurosa de rendimiento.
+La comparación con alternativas se basa en características públicas de cada modelo; no hay datos de benchmarks del modelo evaluado que permitan una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de su calidad frente al modelo base ni frente a alternativas médicas.
-- Riesgo elevado de alucinación en contenido clínico: ningún LLM de 8B debe usarse como fuente de consejo médico sin supervisión profesional.
-- Sesgos desconocidos: no se documenta la composición del dataset de ajuste ni posibles sesgos demográficos o geográficos.
-- Idiomas no confirmados: podría estar optimizado solo para inglés o chino, sin garantías en castellano.
-- Licencia Llama 3 Community License: impone restricciones de uso comercial (cláusula de 700 millones de usuarios mensuales), obligación de atribución y políticas de uso aceptable; requiere revisión legal antes de producción.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que limita la reproducibilidad y la auditoría independiente.
-- Actividad mínima (3 descargas, 0 likes, última actualización en 2026): no hay comunidad que valide el modelo ni reporte errores.
-- Contexto no confirmado: si hereda los 8.192 tokens de Llama 3, será insuficiente para historiales clínicos largos.
+- Acceso restringido: los pesos requieren aceptar condiciones en Hugging Face; no es descarga directa.
+- Licencia Llama 3: impone restricciones de uso comercial (límite de 700 millones de usuarios mensuales, obligación de atribución y de nombrar el modelo "Llama 3" en derivados) y condiciones de redistribución.
+- Riesgo elevado de alucinación en contexto médico: cualquier salida debe ser revisada por profesionales sanitarios; no apto para uso clínico autónomo.
+- Sesgos potenciales derivados de los datasets BAAI (IndustryCorpus2 e IndustryInstruction_Health-Medicine), con posible sobrerrepresentación del contexto sanitario chino.
+- Idiomas limitados a chino e inglés según las etiquetas; el rendimiento en castellano no está documentado y probablemente sea deficiente.
+- No se documentan evaluaciones de seguridad, sesgo ni robustez adversarial.
+- Tracción mínima del repositorio (4 descargas, 0 likes) y sin benchmarks publicados: la calidad real del ajuste no está validada de forma independiente.
+- No se especifica la longitud de contexto efectiva tras el ajuste; asumir la de Llama 3 sin confirmación puede provocar degradación en contextos largos.
+- El modelo no debe presentarse como dispositivo médico ni sustituir el juicio clínico; verificar requisitos regulatorios (MDR, FDA) antes de cualquier uso real.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/XiaofengAlg/CareBot_Medical_multi-llama3-8b-rl
-- Modelo base intermedio: https://huggingface.co/XiaofengAlg/CareBot_Medical_multi-llama3-8b-instruct
-- Paper referenciado (arXiv 2412.15236): https://arxiv.org/abs/2412.15236
-- Llama 3 (Meta): https://huggingface.co/meta-llama/Meta-Llama-3-8B
+- Modelo base (instruct): https://huggingface.co/XiaofengAlg/CareBot_Medical_multi-llama3-8b-instruct
+- Dataset BAAI/IndustryCorpus2: https://huggingface.co/datasets/BAAI/IndustryCorpus2
+- Dataset BAAI/IndustryInstruction_Health-Medicine: https://huggingface.co/datasets/BAAI/IndustryInstruction_Health-Medicine
+- Paper referenciado (arXiv:2412.15236): https://arxiv.org/abs/2412.15236
 - Licencia Llama 3: https://llama.meta.com/llama3/license/

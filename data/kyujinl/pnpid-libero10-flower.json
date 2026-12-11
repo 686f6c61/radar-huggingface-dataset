@@ -37,11 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Flower Model 0.1.0",
-      "url": "https://flower.ai/docs/model/",
-      "snippet": "Welcome to Flower Model documentation. Flower builds tools and models for collaborative AI · The Flower Community includes researchers, engineers, students, professionals, academics, and other people building collaborative AI systems"
-    }
-  ]
+  "sources": []
 }

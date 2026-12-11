@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/llama-3-typhoon-v1.5-8b-instruct-GGUF",
+  "slug": "mradermacher-llama-3-typhoon-v1-5-8b-instruct-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/llama-3-typhoon-v1.5-8b-instruct-GGUF",
+  "created_at": "2025-03-31T14:49:58.000Z",
+  "updated_at": "2026-12-11T06:05:26.000Z",
+  "license": "llama3",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en",
+    "th"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "instruct",
+    "chat",
+    "en",
+    "th",
+    "base_model:typhoon-ai/llama-3-typhoon-v1.5-8b-instruct",
+    "base_model:quantized:typhoon-ai/llama-3-typhoon-v1.5-8b-instruct",
+    "license:llama3",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 210,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820227712,
+  "storage_human": "71.8 GB",
+  "context_length": 8192,
+  "base_model": "typhoon-ai/llama-3-typhoon-v1.5-8b-instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

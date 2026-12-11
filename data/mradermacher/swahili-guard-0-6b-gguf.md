@@ -2,47 +2,50 @@
 
 ## Resumen
 
-Swahili-Guard-0.6B es un modelo de clasificacion y moderacion de contenido orientado al idioma suajili (sw), desarrollado originalmente por SwahiliBench y distribuido en formato GGUF por mradermacher. Con 596 millones de parametros, esta disenado para tareas de seguridad y moderacion (safety, moderation) en entornos de habla suajili, un idioma con cobertura limitada en los sistemas de moderacion comerciales habituales.
+Swahili-Guard-0.6B es un modelo de clasificacion y moderacion de contenido especializado en swahili, desarrollado originalmente por SwahiliBench y distribuido en formato GGUF por mradermacher. Con 596 millones de parametros, esta construido sobre la arquitectura Qwen3 (asi lo indica la etiqueta `qwen3` de la model card) y esta afinado especificamente para tareas de seguridad y moderacion en lengua swahili, un idioma con escasa representacion en los sistemas de moderacion comerciales.
 
-El modelo que documenta esta ficha es la version cuantizada publicada por mradermacher, un colaborador conocido por generar quants GGUF de modelos open source. El repositorio incluye un conjunto de cuantizaciones estaticas (de Q2_K a f16) generadas con la herramienta de cuantizacion de llama.cpp, lo que permite ejecutar el modelo en CPU y en GPUs de consumo con requisitos de memoria muy reducidos (desde 0,4 GB en Q2_K).
+La relevancia del modelo radica en su especializacion linguistica: la mayoria de los clasificadores de seguridad disponibles estan entrenados predominantemente en ingles y ofrecen un rendimiento degradado en idiomas de bajos recursos como el swahili. Este modelo cubre ese hueco con un tamano reducido que permite despliegue en hardware modesto, algo critico para organizaciones que operan en Africa Oriental.
 
-Su relevancia radica en dos factores: por un lado, cubre una necesidad practica de moderacion automatica en suajili, idioma con mas de 200 millones de hablantes y escasa representacion en herramientas de seguridad; por otro, su tamano compacto (0,6B) y su empaquetado en GGUF lo hacen desplegable en infraestructura modesta, incluso en entornos con recursos limitados.
+Esta ficha describe la version cuantizada en GGUF publicada por mradermacher, que facilita la ejecucion local mediante llama.cpp y herramientas compatibles, con 12 variantes de cuantizacion disponibles desde Q2_K hasta f16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de transformers; presumiblemente transformer, sin confirmar) |
+| Arquitectura | Transformer (familia Qwen3, segun etiqueta de la model card) |
 | Parametros totales | 596.049.920 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | suajili (sw) |
+| Idiomas soportados | sw (swahili) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base original en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base SwahiliBench/Swahili-Guard-0.6B en la documentacion proporcionada. El nombre y el tamano (0,6B) sugieren un transformer pequeno, probablemente derivado de una familia de modelos compactos, pero no se confirma la arquitectura exacta ni la composicion del dataset de entrenamiento.
+El modelo base SwahiliBench/Swahili-Guard-0.6B emplea una arquitectura transformer de la familia Qwen3, con 596 millones de parametros. La model card del repositorio GGUF no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La unica informacion disponible sobre el proceso de entrenamiento es su proposito declarado: seguridad y moderacion en swahili, segun las etiquetas `safety` y `moderation`.
 
-La model card del repositorio GGUF no incluye informacion sobre el proceso de entrenamiento: no se especifica el numero de tokens, la composicion del corpus, ni si se aplicaron tecnicas de RLHF, DPO o fine-tuning supervisado. Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica informacion tecnica disponible se refiere al proceso de cuantizacion: se han generado cuants estaticos (no ponderados/imatrix) con la herramienta de cuantizacion de llama.cpp, y el autor indica que los cuants ponderados no estan disponibles por el momento.
+La version aqui descrita es una conversion a GGUF realizada por mradermacher a partir del modelo original en transformers. Segun las notas de la model card, se trata de cuantizaciones estaticas (no ponderadas ni con imatrix), generadas con `quantize_version: 2` y `output_tensor_quantised: 1`. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o mecanismos de atencion alternativa.
 
 ## Capacidades
 
-- Clasificacion y moderacion de contenido en suajili: el modelo esta etiquetado como safety y moderation, lo que sugiere su uso para detectar contenido danino, toxico o inapropiado.
-- Procesamiento de texto en suajili: unico idioma declarado en la model card.
-- Formato conversacional: la etiqueta conversational indica soporte para plantillas de chat, aunque no se detalla el formato exacto.
-- Compatibilidad con endpoints: la etiqueta endpoints_compatible sugiere que puede desplegarse en infraestructuras de inferencia compatibles con la API de Hugging Face.
-- No se documentan capacidades de generacion de codigo, matematicas, vision, audio, tool calling ni razonamiento multi-paso.
+- Clasificacion de contenido para seguridad y moderacion en lengua swahili.
+- Deteccion de contenido potencialmente danino, segun el proposito declarado del modelo (etiquetas `safety` y `moderation`).
+- Procesamiento de conversaciones multi-turno (etiqueta `conversational`).
+- Compatibilidad con endpoints de inferencia (etiqueta `endpoints_compatible`).
+- Uso como modelo base para tareas derivadas de moderacion en swahili.
+- Capacidades generales de generacion de texto heredadas de la arquitectura Qwen3, aunque no documentadas explicitamente para esta variante.
+- No se documenta soporte de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Moderacion de comentarios en plataformas de habla suajili: el modelo puede clasificar mensajes de usuarios en foros, redes sociales o secciones de comentarios para detectar contenido toxico o inapropiado, aprovechando su entrenamiento especifico en safety para suajili.
-- Filtrado de contenido en comunidades online de Africa Oriental: foros y grupos de Kenia, Tanzania y otros paises donde el suajili es lengua franca pueden integrar el modelo como capa de pre-filtrado antes de la revision humana.
-- Moderacion en aplicaciones de mensajeria: dado su tamano reducido (0,5 GB en Q4_K_M), puede desplegarse en servidores modestos o incluso en dispositivos con recursos limitados para filtrar mensajes en tiempo real.
-- Pre-filtrado en pipelines de anotacion: el modelo puede actuar como primera etapa de clasificacion en flujos de moderacion con revision humana posterior, reduciendo la carga de los anotadores al priorizar los casos sospechosos.
-- Investigacion sobre seguridad en idiomas de bajos recursos: util como linea base para estudiar la eficacia de los modelos de moderacion en suajili y comparar con alternativas multilingues de mayor tamano.
-- Despliegue en entornos con hardware limitado: gracias a las cuantizaciones Q2_K a Q8_0, puede ejecutarse en CPU con llama.cpp o en GPUs de consumo, lo que facilita su adopcion en organizaciones con presupuesto de infraestructura reducido.
+- Moderacion de comunidades en swahili: el modelo puede clasificar mensajes de foros, redes sociales o chats como seguros o inseguros, aprovechando su afinado especifico en este idioma donde los filtros genericos fallan.
+- Filtrado de comentarios en plataformas de Africa Oriental: integrado en un pipeline de premoderacion, reduce la carga de revision humana al marcar contenido de riesgo antes de su publicacion.
+- Moderacion de contenido generado por usuarios en aplicaciones de mensajeria: su tamano de 0.6B permite ejecutarlo en servidores modestos con baja latencia para clasificacion en tiempo real.
+- Deteccion de discurso de odio en swahili: util como clasificador auxiliar en sistemas de confianza y seguridad que necesitan cobertura linguistica mas alla del ingles.
+- Investigacion en NLP de bajos recursos: sirve como punto de partida o baseline para estudios sobre moderacion multilingue y evaluacion de sesgos en lenguas africanas.
+- Despliegue en entornos con recursos limitados: las cuantizaciones Q4_K_M (0.5 GB) permiten ejecutar el modelo en CPU o en GPU de gama de entrada, adecuado para ONGs u organizaciones con infraestructura minima.
+- Filtrado previo en pipelines de datos: puede usarse para limpiar corpus en swahili antes de entrenar otros modelos, eliminando contenido toxico.
 
 ## Benchmarks y rendimiento
 
@@ -50,32 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,4 GB (Q2_K) y 1,3 GB (f16); las cuantizaciones recomendadas Q4_K_S y Q4_K_M ocupan aproximadamente 0,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar las cuantizaciones mas pequenas; para f16 se recomienda al menos 4 GB. No se requiere hardware de datacenter (A100, H100) para este modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1050 en adelante) e incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama (mediante importacion del GGUF), y servidores compatibles con GGUF; el modelo base es compatible con transformers.
-- Latencia y throughput estimados: no disponibles; al tratarse de un modelo de 0,6B, la latencia deberia ser muy baja en hardware moderno, pero no se aportan cifras concretas.
+- VRAM estimada para inferencia: aproximadamente 0.4-0.5 GB con cuantizaciones Q2_K a Q5_K_M; 0.6-0.7 GB con Q6_K y Q8_0; 1.3 GB con f16.
+- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente; tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1050, RTX 3050, RTX 4090, etc.) e incluso en Raspberry Pi con suficiente RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; el modelo base puede servirse con vLLM o TGI si se usa la version en safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia cualitativa, los modelos de moderacion multilingues de mayor tamano (por ejemplo, familias tipo Llama Guard) cubren mas idiomas pero requieren muchos mas recursos; este modelo se especializa en suajili con un coste computacional minimo. No se dispone de datos de rendimiento para establecer una comparacion cuantitativa.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Swahili-Guard-0.6B (este) | 596 M | no disponible | sw | no disponible | GGUF, safetensors |
+| Llama Guard 3 (Meta) | 8 B | 128 K | multilingue (8 idiomas, sin swahili confirmado) | Llama 3 Community License | safetensors |
+| ShieldGemma (Google) | 2 B / 9 B / 27 B | 8 K | ingles principalmente | Gemma Terms of Use | safetensors |
+
+La comparativa se basa en caracteristicas generales de clasificadores de seguridad conocidos; no se dispone de datos de rendimiento comparativo para Swahili-Guard-0.6B. Su ventaja principal es la especializacion en swahili y su tamano reducido; su desventaja es la falta de documentacion publica sobre evaluacion.
 
 ## Limitaciones y advertencias
 
-- Cobertura linguistica limitada: solo se declara soporte para suajili; su comportamiento en otros idiomas no esta documentado.
-- Licencia no disponible: no se especifica la licencia del modelo base ni de la cuantizacion, lo que impide confirmar si el uso comercial esta permitido. Es imprescindible verificar la licencia del modelo original antes de usarlo en produccion.
-- Sin benchmarks publicados: no hay datos que permitan evaluar su precision, recall o tasa de falsos positivos en tareas de moderacion.
-- Riesgo de alucinacion y sesgos: no documentado; al ser un modelo pequeno y especializado, es probable que tenga limitaciones en casos ambiguos o de dominio especifico.
-- Cuantizaciones estaticas: el autor indica que no hay cuants ponderados/imatrix, lo que puede implicar una ligera perdida de calidad frente a cuants ponderados en los niveles mas bajos (Q2_K, Q3_K).
-- Contexto desconocido: se desconoce la longitud maxima de contexto, lo que limita la planificacion de casos de uso con entradas largas.
-- Repositorio sin descargas ni likes: el modelo es muy reciente y no cuenta con validacion de la comunidad, por lo que su fiabilidad en produccion no esta contrastada.
+- No se documentan sesgos conocidos, pero al ser un modelo afinado en un unico idioma y presumiblemente con un dataset limitado, puede presentar sesgos derivados de la composicion de dichos datos.
+- Riesgo de alucinacion y falsos positivos/negativos en la clasificacion: no hay benchmarks publicados que permitan estimar su tasa de error.
+- Limitacion idiomatica: disenado exclusivamente para swahili; su uso en otros idiomas no esta soportado ni evaluado.
+- Longitud de contexto no documentada: se desconoce el maximo de tokens que puede procesar, lo que complica su uso en documentos largos.
+- Licencia no disponible: no se puede confirmar si permite uso comercial; es imprescindible verificar la licencia del modelo base SwahiliBench/Swahili-Guard-0.6B antes de desplegarlo en produccion.
+- Las cuantizaciones de baja calidad (Q2_K, Q3_K_M) pueden degradar notablemente el rendimiento; se recomienda Q4_K_M o superior para tareas de moderacion.
+- No hay informacion sobre el proceso de entrenamiento, lo que impide evaluar la robustez frente a ataques adversarios o evasion.
+- Modelo con muy pocas descargas (597) y sin likes: ecosistema de validacion practicamente inexistente.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Swahili-Guard-0.6B-GGUF
 - Modelo base: https://huggingface.co/SwahiliBench/Swahili-Guard-0.6B
 - Pagina de descargas del autor: https://hf.tst.eu/model#Swahili-Guard-0.6B-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

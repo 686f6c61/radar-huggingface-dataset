@@ -5,7 +5,7 @@
   "author": "baa-ai",
   "url": "https://huggingface.co/baa-ai/Gemma-4-26B-A4B-it-AIRM-14GB-MLX-Aligned-Wairua",
   "created_at": "2026-12-10T22:59:59.000Z",
-  "updated_at": "2026-12-10T23:21:23.000Z",
+  "updated_at": "2026-12-10T23:22:32.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

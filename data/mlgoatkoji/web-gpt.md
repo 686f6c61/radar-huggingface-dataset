@@ -2,76 +2,80 @@
 
 ## Resumen
 
-Web-GPT es un modelo publicado en Hugging Face por el usuario MLGOATKOJI bajo licencia Apache 2.0. La model card asociada no contiene ninguna descripción técnica: se limita a declarar la licencia, sin especificar arquitectura, tamaño, datos de entrenamiento ni capacidades. El repositorio no registra descargas ni interacciones en el momento de la consulta, lo que sugiere una publicación reciente y sin validación por parte de la comunidad.
+Web-GPT es un modelo publicado en Hugging Face por el usuario MLGOATKOJI bajo licencia Apache 2.0. La informacion disponible es extremadamente limitada: la model card unicamente declara la licencia y no incluye descripcion, arquitectura, datos de entrenamiento ni capacidades. El repositorio tiene un tamano de 42,3 GB, lo que sugiere pesos de un modelo de escala media (compatible con un transformer de aproximadamente 20-25 mil millones de parametros en precision de 16 bits, aunque esta estimacion no puede confirmarse con los datos publicados).
 
-No es posible determinar qué problema resuelve ni qué aporta frente a alternativas existentes, ya que no hay información sobre su diseño, su entrenamiento ni sus resultados. El nombre sugiere un posible enfoque hacia tareas web o generación de contenido para la web, pero se trata de una inferencia no confirmada por el autor.
+El modelo no registra descargas ni interacciones en el momento de la consulta y no tiene pipeline declarado, por lo que no es posible verificar su tarea principal ni su calidad. La fecha de creacion (noviembre de 2026) y la ausencia de documentacion tecnica impiden evaluar su procedencia, sus datos de entrenamiento o sus resultados en benchmarks.
 
-Dado el estado del repositorio, la ficha se limita a documentar los pocos metadatos disponibles y a señalar explícitamente los datos que faltan. Cualquier evaluación de idoneidad para producción requeriría información adicional que el autor no ha publicado.
+Por todo ello, esta ficha recoge la informacion verificable disponible y marca explicitamente como "no disponible" todos los parametros que el autor no ha publicado. No se recomienda su uso en produccion sin una evaluacion previa por parte del equipo que lo vaya a adoptar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Parametros totales | no disponible (el tamano del repo, 42,3 GB, es el unico dato) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (el repositorio ocupa 42,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens procesados ni la existencia de fases de alineación como RLHF o DPO. La model card únicamente contiene la declaración de licencia Apache 2.0.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante. Tampoco se indica el numero de parametros, la longitud de contexto nativa ni si incorpora mecanismos como atencion lineal o decodificacion especulativa.
 
-Tampoco hay referencias a innovaciones técnicas como decodificación especulativa, atención lineal, mezcla de expertos o entrenamiento multimodal. No es posible verificar si el modelo ha sido entrenado desde cero, ajustado a partir de una base existente o destilado.
+Respecto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composicion del corpus, el idioma o idiomas de entrenamiento, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o ajuste supervisado. El unico dato objetivo es el tamano del repositorio (42,3 GB), que podria corresponder a pesos en precision de 16 bits de un modelo de escala media, pero esta inferencia no esta confirmada por el autor.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No hay confirmación de soporte de tool calling o function calling.
-- No hay confirmación de soporte para agentes o razonamiento multi-paso.
-- No hay información sobre capacidades multilingües.
-- No se han descrito modos especiales (thinking mode, visión, audio u otros).
+- Generacion de texto: no confirmada por el autor; el nombre "Web-GPT" sugiere un modelo de lenguaje, pero no hay documentacion que lo respalde.
+- Razonamiento y matematicas: no disponible.
+- Generacion de codigo: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; el campo de idiomas no esta declarado.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Evaluación exploratoria en investigación: el modelo puede descargarse para inspeccionar sus pesos y determinar empíricamente su arquitectura y comportamiento, dado que el autor no los documenta.
-- Pruebas de integración en pipelines experimentales: al estar bajo Apache 2.0, puede incorporarse en prototipos internos sin restricciones de uso comercial, siempre que se validen sus resultados de forma independiente.
-- Comparación de referencia en estudios de evaluación: sirve como punto de partida para medir la calidad de modelos publicados sin model card detallada.
-- Generación de texto genérica (a validar): si el modelo resulta ser un LM causal, podría emplearse para tareas de completado de texto, aunque no hay evidencia publicada de su rendimiento.
-- Fine-tuning experimental: la licencia permisiva permite ajustarlo con datasets propios, previa verificación de que los pesos sean utilizables.
-- Docencia y análisis de repositorios: útil como ejemplo de publicación mínima en Hugging Face para discutir buenas prácticas de documentación de modelos.
+No es posible recomendar casos de uso concretos sin documentacion tecnica que acredite las capacidades del modelo. Los siguientes escenarios son hipoteticos y requeririan una evaluacion previa:
 
-En todos los casos, la idoneidad es hipotética y requiere validación empírica por parte del usuario.
+- Prototipado interno de generacion de texto: solo tras verificar manualmente la calidad de las respuestas en el dominio objetivo, dado que no hay benchmarks publicados.
+- Experimentacion academica con modelos de licencia permisiva: la licencia Apache 2.0 facilita su uso en investigacion, pero la falta de documentacion obliga a caracterizar el modelo desde cero.
+- Evaluacion comparativa propia: el equipo interesado deberia ejecutar sus propios benchmarks (MMLU, HumanEval, GSM8K) antes de considerar cualquier integracion.
+- Fine-tuning sobre datos propios: la licencia Apache 2.0 lo permite, pero sin conocer la arquitectura ni el formato de pesos no se puede planificar el proceso.
+- Despliegue en entornos con requisitos de trazabilidad: no recomendable, ya que se desconoce el origen de los datos de entrenamiento y los posibles sesgos.
+- Uso comercial: tecnicamente permitido por la licencia, pero desaconsejado sin una auditoria previa del modelo y de sus riesgos de alucinacion y sesgo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, al no conocerse el formato de pesos ni la arquitectura.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con precision. Como referencia orientativa, un repositorio de 42,3 GB en precision de 16 bits requeriria del orden de 45-50 GB de VRAM para cargar los pesos completos, mas el espacio para el KV cache; esta cifra es una estimacion basada unicamente en el tamano del repo y no esta confirmada.
+- GPU recomendadas: no disponibles. Por el tamano del repositorio, un despliegue en precision completa requeriria GPUs de clase A100 80 GB o H100; en consumer GPU solo seria viable mediante cuantizacion, cuya disponibilidad se desconoce.
+- Compatibilidad con consumer GPU: no confirmada; dependeria de la existencia de pesos cuantizados (GGUF, AWQ, GPTQ) que el autor no ha publicado.
+- Opciones de despliegue: no disponibles; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables sin conocer el tamaño, la arquitectura ni la tarea objetivo de Web-GPT.
+No disponible. No se conocen modelos comparables porque se desconoce la arquitectura, el tamano y la tarea del modelo, y no hay benchmarks publicados que permitan situarlo frente a alternativas de su categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card técnica: no hay información sobre arquitectura, entrenamiento, datos ni evaluación, lo que impide auditar sesgos o riesgos.
-- Riesgo elevado de alucinación no cuantificado: sin benchmarks ni descripción del entrenamiento, no puede estimarse la fiabilidad de las salidas.
-- Idiomas y cobertura lingüística desconocidos.
-- Sin evidencia de uso en producción ni validación por la comunidad (0 descargas, 0 likes en el momento de la consulta).
-- La licencia Apache 2.0 permite uso comercial y modificación, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo y sobre posibles reclamaciones derivadas de los datos de entrenamiento, que no se detallan.
-- Nombre y autoría sin verificar: no hay información sobre la identidad del desarrollador ni sobre el proceso de creación.
-- Fecha de creación registrada como 2026-11-01, posterior a la fecha habitual de consulta; conviene verificar la integridad del repositorio antes de su uso.
+- Ausencia total de documentacion tecnica: no se puede verificar la arquitectura, el entrenamiento ni las capacidades declaradas.
+- Riesgo de alucinacion desconocido: sin evaluaciones publicadas no es posible estimar la fiabilidad de las respuestas.
+- Sesgos desconocidos: se desconoce la composicion del corpus de entrenamiento y, por tanto, los sesgos que pueda reproducir.
+- Idiomas no declarados: no se puede garantizar un rendimiento aceptable en castellano ni en ningun otro idioma.
+- Contexto desconocido: se ignora la longitud maxima de contexto soportada.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero no exime al usuario de auditar el modelo antes de desplegarlo.
+- Sin traccion en la comunidad: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de encontrar soporte o incidencias resueltas.
+- Fecha de publicacion atipica: el modelo figura creado en noviembre de 2026, lo que conviene verificar antes de confiar en los metadatos del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MLGOATKOJI/Web-GPT
+- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.

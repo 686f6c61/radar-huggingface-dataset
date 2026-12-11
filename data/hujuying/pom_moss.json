@@ -5,7 +5,7 @@
   "author": "hujuying",
   "url": "https://huggingface.co/hujuying/PoM_Moss",
   "created_at": "2026-12-10T23:10:31.000Z",
-  "updated_at": "2026-12-10T23:10:34.000Z",
+  "updated_at": "2026-12-11T08:15:51.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -13,8 +13,7 @@
   "languages": [],
   "tags": [
     "safetensors",
-    "lora",
-    "mature",
+    "model",
     "region:us"
   ],
   "likes": 0,
@@ -22,8 +21,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 10932304464,
+  "storage_human": "10.9 GB",
   "context_length": null,
   "base_model": null,
   "formats": [

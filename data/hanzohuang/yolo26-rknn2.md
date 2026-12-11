@@ -2,51 +2,52 @@
 
 ## Resumen
 
-YOLO26-RKNN2 es una coleccion de exportaciones del modelo YOLO26 convertidas al formato RKNN2 para su ejecucion sobre NPUs Rockchip, concretamente en los SoCs RK3576 y RK3588. El repositorio lo publica el usuario HanzoHuang y esta orientado a despliegues de vision por computador en dispositivos de borde (edge computing) con aceleracion hardware nativa de Rockchip, en lugar de GPU convencionales.
+YOLO26-RKNN2 es una colección de exportaciones en formato RKNN del modelo YOLO26, compiladas específicamente para los SoC Rockchip RK3576 y RK3588 mediante RKNN Toolkit2 2.3.2. Lo publica el usuario HanzoHuang en Hugging Face y su propósito no es entrenar un modelo nuevo, sino ofrecer artefactos listos para ejecutar inferencia acelerada por NPU en placas basadas en esos dos chips, evitando al desarrollador el proceso de conversión desde ONNX.
 
-El paquete cubre seis tareas de vision: clasificacion (classify), estimacion de profundidad (depth), deteccion con cajas orientadas (obb), estimacion de pose (pose), segmentacion de instancias (segment) y segmentacion semantica (semantic). Cada tarea se distribuye en variantes y precisiones dentro de una jerarquia de directorios `models/<task>/<variant>/<chip>/<precision>/`, junto con un fichero `metadata.yaml` que registra checksums del modelo y de los metadatos.
+El repositorio cubre siete tareas de visión por computador: detección de objetos, clasificación, estimación de profundidad, cajas orientadas (OBB), pose, segmentación de instancias y segmentación semántica. Los artefactos se organizan por versión de toolkit, tarea, variante, chip objetivo y precisión, de modo que cada combinación tiene su propio directorio con el fichero `model.rknn` y un `metadata.yaml` asociado.
 
-La relevancia de este repositorio es practica: ofrece artefactos listos para desplegar en NPUs Rockchip sin necesidad de ejecutar el pipeline de conversion, que se realizo con RKNN Toolkit2 2.3.2. No se trata de un modelo de lenguaje ni de un modelo fundacional, sino de un conjunto de binarios de inferencia derivados de YOLO26, y no se dispone de informacion sobre arquitectura interna, parametros o contexto en la informacion proporcionada.
+La relevancia actual es práctica: RK3576 y RK3588 son plataformas habituales en dispositivos de borde (edge computing) y robótica de bajo consumo, y disponer de pesos ya convertidos y verificados con sumas de comprobación ahorra tiempo y evita errores de conversión. Conviene subrayar que no se trata de un modelo de lenguaje ni de un transformer: no hay parámetros en el sentido habitual, ni contexto, ni capacidades generativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de YOLO26; detalles internos no publicados en la model card) |
+| Arquitectura | Redes neuronales convolucionales de la familia YOLO26 (Ultralytics), exportadas a RKNN |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible (el repo organiza por `precision`, pero no se detallan los niveles) |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, sin contexto textual) |
+| Tipos de cuantizacion | no disponible (la precisión se codifica por directorio; el autor no detalla los modos en la información disponible) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | RKNN (`.rknn`), generado con RKNN Toolkit2 2.3.2; checkpoints originales en `source/` |
+| Formato de pesos | RKNN (`model.rknn`), con ONNX de origen en `source/onnx`; metadatos en `metadata.yaml` y `manifest.json` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base YOLO26 ni los datos de entrenamiento. La model card unicamente indica que se trata de exportaciones "Rockchip-guided and custom YOLO" convertidas con RKNN Toolkit2 2.3.2 para los SoCs RK3576 y RK3588. Los checkpoints originales, los scripts de conversion y su procedencia se encuentran en el directorio `source/` del repositorio, junto con `source/weights.json`.
+La ficha describe artefactos de despliegue, no un entrenamiento propio. Los modelos originales pertenecen a la familia YOLO26 de Ultralytics y fueron entrenados por dicho proyecto; este repositorio solo contiene el resultado de la conversión a RKNN. La conversión de los modelos de detección se realizó en un dispositivo Seeed-Dev con RKNN Toolkit2 2.3.2, partiendo de entradas ONNX suministradas por el Rockchip Model Zoo.
 
-El repositorio esta estructurado por tarea (classify, depth, obb, pose, segment, semantic), con variantes por modelo, chip y precision. Incluye un manifiesto con checksums del modelo y de los metadatos, lo que permite verificar la integridad de los artefactos descargados. No se especifica el numero de tokens, la composicion del dataset ni si hubo etapas de ajuste fino, RLHF o DPO, ya que no aplican o no se documentan.
+Los grafos ONNX de origen están en el directorio `source/onnx` y declaran sus versiones de exportador de Ultralytics y la licencia AGPL-3.0. El `manifest.json` registra las sumas de comprobación tanto de los ONNX de entrada como de los RKNN de salida, lo que permite verificar la integridad y la trazabilidad de cada artefacto. Los checkpoints originales, los scripts de conversión y la procedencia se recogen en `source`, con detalles adicionales en `source/weights.json`. No se documentan en la información disponible datos sobre el conjunto de entrenamiento, número de tokens (no aplica), ni técnicas de alineación como RLHF o DPO.
 
 ## Capacidades
 
-- Deteccion de objetos en imagen, a traves de las variantes de la tarea de deteccion incluidas en el paquete.
-- Deteccion con cajas orientadas (obb), adecuada para objetos rotados en imagenes aereas o de satelite.
-- Segmentacion de instancias (segment) y segmentacion semantica (semantic).
-- Estimacion de pose (pose), con puntos clave sobre personas u objetos.
-- Estimacion de profundidad (depth) por imagen.
-- Clasificacion de imagenes (classify).
-- Inferencia acelerada en NPU Rockchip RK3576 y RK3588 mediante el runtime RKNN2.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje, por tratarse de un modelo de vision.
+- Detección de objetos: localización y clasificación de instancias en imágenes.
+- Clasificación de imágenes: asignación de una clase a la imagen completa.
+- Estimación de profundidad: predicción de mapas de profundidad por píxel.
+- Cajas orientadas (oriented bounding boxes): detección con rotación, útil para objetos inclinados o vistas aéreas.
+- Estimación de pose: localización de puntos clave sobre personas u objetos.
+- Segmentación de instancias: máscaras por objeto individual.
+- Segmentación semántica: máscaras por clase a nivel de píxel.
+- Ejecución acelerada por NPU en RK3576 y RK3588 mediante RKNN Toolkit2.
+- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Vigilancia y analitica de video en el borde: despliegue de las variantes de deteccion y pose sobre dispositivos con RK3588 para procesar flujos de camara localmente, sin enviar video a la nube y con la NPU dedicada a la inferencia.
-- Inspeccion industrial: uso de las variantes de segmentacion y deteccion en lineas de produccion con SoCs RK3576, donde el bajo consumo y la NPU integrada permiten montar la inferencia junto a la camara.
-- Agricultura de precision y teledeteccion: las variantes obb permiten detectar objetos orientados (vehiculos, cultivos, infraestructuras) en imagenes aereas capturadas por drones con placa Rockchip.
-- Robotica y drones: la estimacion de profundidad y la segmentacion semantica proporcionan percepcion espacial a bordo para navegacion y evitacion de obstaculos en plataformas embebidas.
-- Analisis de personas y deporte: las variantes pose permiten extraer esqueletos y puntos clave en tiempo real para aplicaciones de fitness, ergonomia o analisis deportivo en dispositivos de bajo consumo.
-- Sistemas de conteo y clasificacion en retail o logistica: las variantes classify permiten clasificar productos o paquetes en cintas transportadoras con hardware Rockchip empotrado.
-- Prototipado rapido en edge AI: al incluir `metadata.yaml` con checksums y artefactos preconvertidos, el repositorio reduce el trabajo de integracion en pipelines de despliegue sobre RKNN2.
+- Vigilancia y conteo de personas en dispositivos de borde: usando la variante de detección para RK3588, el modelo corre sobre la NPU de la placa sin necesidad de GPU dedicada, lo que permite desplegar cámaras inteligentes con consumo reducido.
+- Control de calidad industrial: la variante de segmentación de instancias permite aislar piezas defectuosas en una línea de producción; al ejecutarse en RK3576 se puede integrar en el propio puesto de inspección.
+- Robótica móvil y navegación: la estimación de profundidad y la detección de obstáculos sobre RK3588 aportan percepción en tiempo real a robots de servicio o AGV con presupuesto térmico y energético limitado.
+- Análisis de imágenes aéreas o satelitales: las cajas orientadas (OBB) permiten detectar vehículos, barcos o edificios con rotación arbitraria en tomas cenitales procesadas a borde.
+- Análisis deportivo y biomecánica: la variante de pose extrae puntos clave de personas para evaluar posturas o movimientos, ejecutándose localmente sin enviar vídeo a la nube.
+- Segmentación de escenas para realidad aumentada o vehículos: la segmentación semántica por clase facilita separar cielo, carretera o vegetación en tiempo real sobre hardware Rockchip.
+- Clasificación rápida en dispositivos de bajo coste: la variante de clasificación sirve para filtrar o etiquetar imágenes en puertas de acceso o sistemas de archivo fotográfico.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPUs integradas en los SoCs Rockchip RK3576 y RK3588. El repositorio no esta pensado para GPU convencionales (A100, H100, RTX 4090) ni para CPU generica, ya que los pesos estan en formato RKNN.
-- VRAM estimada: no aplica; el consumo depende de la memoria compartida del SoC y del tamano de cada variante y precision, que no se detalla en la model card.
-- GPU recomendadas: no aplica. Se requiere un dispositivo con NPU Rockchip compatible y el runtime RKNN2.
-- Compatibilidad con GPU de consumo: no; el formato `.rknn` no es ejecutable directamente en GPUs NVIDIA o AMD.
-- Opciones de despliegue: runtime RKNN2 de Rockchip sobre RK3576 y RK3588. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Tamano del repositorio: 1,8 GB, lo que incluye los artefactos de todas las tareas, variantes, chips y precisiones, ademas de los checkpoints y scripts en `source/`.
+- Hardware objetivo: SoC Rockchip RK3576 y RK3588 con NPU integrada; no se contempla ejecución en GPU convencional.
+- VRAM estimada: no aplica; el modelo consume memoria del sistema y de la NPU del SoC, no VRAM de GPU.
+- GPU recomendadas: no aplica. El despliegue está pensado para la NPU del RK3576/RK3588.
+- Compatibilidad con GPU de consumo: no; el formato RKNN es específico de Rockchip y no se ejecuta en RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: runtime RKNN de Rockchip con RKNN Toolkit2 2.3.2; los ONNX de origen en `source/onnx` podrían ejecutarse con otros runtimes, pero no es el propósito del repositorio.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Hardware objetivo | Tareas | Licencia | Disponibilidad |
+| Modelo | Formato | Hardware objetivo | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLO26-RKNN2 (HanzoHuang) | Exportacion YOLO26 a RKNN2 | NPU Rockchip RK3576 / RK3588 | classify, depth, obb, pose, segment, semantic | AGPL-3.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| YOLO26 original | Modelo de vision | GPU / CPU genericas | deteccion y tareas asociadas | no disponible en la informacion proporcionada | no disponible |
-| Exportaciones YOLO a RKNN de otros autores | Exportacion a RKNN | NPU Rockchip | variable | variable | no disponible |
-
-No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas comparables en la informacion proporcionada.
+| YOLO26-RKNN2 (este) | RKNN | RK3576, RK3588 | Detección, clasificación, profundidad, OBB, pose, segmentación de instancias y semántica | AGPL-3.0 | Hugging Face |
+| YOLO26-RKNN2-Ultralytics | RKNN | RK3576, RK3588 | Exportaciones RKNN de Ultralytics (detalle no disponible) | AGPL-3.0 (según model card) | Hugging Face |
+| YOLO26 (Ultralytics, original) | PyTorch / ONNX | GPU y CPU genéricas | Detección y tareas asociadas de la familia | AGPL-3.0 | Repositorio de Ultralytics |
+| Rockchip Model Zoo (ONNX de origen) | ONNX | Conversión a RKNN | Modelos base usados para la conversión | Según cada modelo | Rockchip |
 
 ## Limitaciones y advertencias
 
-- La licencia AGPL-3.0 es copyleft fuerte: el uso comercial en servicios en red puede obligar a liberar el codigo fuente derivado. Conviene revisar las implicaciones legales antes de integrarlo en productos propietarios.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (2026-11-10); no hay evidencia de validacion por parte de la comunidad.
-- No se documentan resultados de benchmarks, tasas de error ni metricas de precision por tarea, por lo que no es posible evaluar la calidad de las exportaciones sin probarlas.
-- Los artefactos estan ligados a los SoCs RK3576 y RK3588; no son portables a otras plataformas sin reconversion.
-- No se detalla que niveles de cuantizacion contiene cada carpeta `precision`, lo que puede afectar a la precision del modelo en produccion.
-- No se especifican sesgos, riesgos de alucinacion ni limitaciones de idioma, ya que no es un modelo de lenguaje; los riesgos son los propios de los modelos de vision (falsos positivos, sensibilidad a condiciones de iluminacion, oclusiones, dominios no vistos).
-- La procedencia de los checkpoints originales se remite a `source/weights.json`; conviene verificar esa trazabilidad antes de un despliegue en produccion.
+- No es un modelo de lenguaje: no genera texto, no razona y no admite instrucciones en lenguaje natural.
+- Dependencia estricta del hardware: los ficheros RKNN solo funcionan en las NPU de RK3576 y RK3588 con la versión de toolkit adecuada; no son portables a otras plataformas sin reconversión.
+- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso comercial en servicios en red requiere evaluar con cuidado la distribución del código fuente derivado.
+- Trazabilidad limitada: el autor no publica métricas de precisión ni comparativas frente a los ONNX originales, por lo que la pérdida por cuantización no está cuantificada.
+- Riesgo de alucinación: no aplica en el sentido de los modelos generativos, pero sí existen falsos positivos y negativos propios de la detección visual.
+- Sesgos: no documentados; al heredar los datos de entrenamiento de Ultralytics, arrastra los sesgos de ese conjunto, no descritos en esta ficha.
+- Idiomas: no aplica; el modelo no procesa texto.
+- Verificación recomendada: comprobar las sumas de comprobación del `manifest.json` antes de desplegar, y validar `metadata.yaml` junto con `model.rknn` del mismo directorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/HanzoHuang/YOLO26-RKNN2
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Hugging Face: https://huggingface.co/HanzoHuang/YOLO26-RKNN2
+- Exportaciones de Ultralytics: https://huggingface.co/HanzoHuang/YOLO26-RKNN2-Ultralytics
+- Manifiesto de modelos: https://huggingface.co/HanzoHuang/YOLO26-RKNN2/blob/main/manifest.json
+- Grafos ONNX de origen: https://huggingface.co/HanzoHuang/YOLO26-RKNN2/tree/main/source/onnx
+- Procedencia y scripts: https://huggingface.co/HanzoHuang/YOLO26-RKNN2/tree/main/source
+- Detalles de checkpoints: https://huggingface.co/HanzoHuang/YOLO26-RKNN2/blob/main/source/weights.json
+- Licencia: https://huggingface.co/HanzoHuang/YOLO26-RKNN2/blob/main/LICENSE

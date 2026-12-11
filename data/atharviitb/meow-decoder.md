@@ -2,95 +2,94 @@
 
 ## Resumen
 
-Meow-decoder es un conjunto de cabezas de clasificación de audio, no un modelo generativo: dos regresiones logísticas multinomiales que reciben embeddings de audio y predicen la situación más probable de un maullido de gato entre tres clases (esperando comida, disfrutando de atención o estresado en un lugar nuevo). Lo desarrolla AtharvIITB (IIT Bombay) y se publica como complemento del repositorio de código `meow-decoder`, que descarga automáticamente los ficheros de pesos. Su relevancia es acotada: es una herramienta de bioacústica aplicada y un ejemplo de reutilización de codificadores de audio preentrenados (BEATs de Earth Species Project y AST de MIT) para una tarea de clasificación muy concreta.
+meow-decoder es un conjunto de cabezas clasificadoras de regresión logística multinomial que convierten el embedding acústico de un maullido en la situación más probable del gato: esperar comida, disfrutar de atención o estar estresado en un lugar nuevo. Lo desarrolla AtharvIITB (IIT Bombay) y se publica como complemento del paquete de código `meow-decoder`, que descarga automáticamente los pesos. No es un modelo de lenguaje ni un transformer generativo: son matrices NumPy de pequeño tamaño (440 embeddings de entrenamiento) que operan sobre la salida de un codificador de audio congelado.
 
-Técnicamente no hay un transformer entrenado desde cero ni un modelo de lenguaje: los ficheros `beats.npz` y `ast.npz` contienen arrays NumPy con los parámetros de una regresión logística (estandarización más clasificador), ajustada sobre 440 embeddings de maullidos del dataset CatMeows. El interés práctico está en la validación metodológica: la evaluación se hace con validación cruzada de 5 pliegues agrupada por gato, de modo que ningún maullido de test proviene de un gato visto en entrenamiento, y se compara contra la línea base de predecir siempre la clase mayoritaria (50,2 %).
+Su relevancia es acotada y muy específica: demuestra un flujo de clasificación bioacústica de bajo coste computacional sobre el dataset CatMeows, con evaluación honesta mediante validación cruzada de 5 folds agrupada por gato. La model card documenta de forma explícita que el rendimiento cae drásticamente fuera del dominio de entrenamiento (14% de acierto en grabaciones reales de internet), lo que lo convierte en un caso de estudio sobre generalización y calibración más que en una herramienta lista para producción.
 
-El contexto de uso es, por tanto, la investigación en comunicación animal y las aplicaciones de demostración, no el despliegue en producción de sistemas conversacionales. La licencia es mixta y depende del codificador subyacente: CC BY-NC-SA 4.0 para la cabeza BEATs (no comercial) y CC BY 4.0 para la cabeza AST.
+El modelo no soporta texto, visión ni tool calling. Su ámbito es exclusivamente la clasificación de audio de maullidos en tres clases, con licencias mixtas que condicionan el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresión logística multinomial sobre embeddings de audio (BEATs o AST) |
-| Parametros totales | No disponible (regresión logística de 3 clases sobre embeddings; el número exacto de coeficientes no se publica) |
+| Arquitectura | Regresión logística multinomial (softmax) sobre embeddings de audio congelados; dos variantes de encoder (BEATs y AST) |
+| Parametros totales | No disponible (cabezas lineales sobre vectores de embedding; el repo ocupa 0.0 GB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (audio de 8 kHz; el tamaño de ventana de los codificadores no se detalla) |
-| Tipos de cuantizacion | No aplica (pesos en arrays NumPy float, sin versiones GGUF/INT8 publicadas) |
-| Idiomas soportados | No aplica (clasificación de audio no lingüística) |
-| Licencia | Mixta: `beats.npz` CC BY-NC-SA 4.0; `ast.npz` CC BY 4.0 |
-| Formato de pesos | NumPy `.npz` (arrays `classes`, `mean`, `scale`, `coef`, `intercept`, `X`, `y`) |
+| Longitud de contexto | No aplica (entrada de audio de un solo maullido; audio de entrenamiento a 8 kHz) |
+| Tipos de cuantizacion | No disponible (pesos en NumPy float, sin cuantización publicada) |
+| Idiomas soportados | No disponible (clasificación de audio, no lingüística) |
+| Licencia | Mixta: `beats.npz` bajo CC BY-NC-SA 4.0 (hereda del encoder Earth Species Project); `ast.npz` bajo CC BY 4.0 (hereda del dataset CatMeows) |
+| Formato de pesos | Arrays NumPy en `.npz` sin pickle (`classes`, `mean`, `scale`, `coef`, `intercept`, `X`, `y`, `cats`, `train_only`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline de dos etapas. Primero, un codificador de audio preentrenado extrae un embedding del maullido: la cabeza `beats.npz` usa `esp_aves2_sl_beats_all` de Earth Species Project (BEATs entrenado sobre audio de aves) y la cabeza `ast.npz` usa un Audio Spectrogram Transformer (AST) de MIT afinado sobre AudioSet. Después, una regresión logística multinomial con estandarización previa (media y escala guardadas en el `.npz`) mapea ese embedding a una de tres clases. No hay fine-tuning del codificador ni entrenamiento de extremo a extremo.
+Cada cabeza es una regresión logística multinomial que estandariza el embedding de entrada (media y escala guardadas en el propio `.npz`) y aplica una transformación softmax sobre tres clases. La variante `beats.npz` usa el encoder `esp_aves2_sl_beats_all` de Earth Species Project; la variante `ast.npz` usa un Audio Spectrogram Transformer de MIT afinado sobre AudioSet. El encoder permanece congelado y solo se entrena la capa lineal final.
 
-Los datos de entrenamiento son los 440 maullidos de 21 gatos Maine Coon y European Shorthair del dataset CatMeows (Ludovico et al., 2020), con audio a 8 kHz, lo que implica que no hay información por encima de 4 kHz. Los ficheros conservan `X` e `y` (los 440 embeddings y sus etiquetas) para que la aplicación pueda reajustar el clasificador con maullidos del gato del usuario. La evaluación usa validación cruzada de 5 pliegues agrupada por gato (`splits.json` en el repositorio de código), y se reporta también el error de calibración.
+Los datos de entrenamiento provienen del dataset CatMeows (Ludovico et al., 2020): 440 maullidos de 21 gatos de raza Maine Coon y European Shorthair, bajo licencia CC BY 4.0. El audio está muestreado a 8 kHz, por lo que no contiene información por encima de 4 kHz. La evaluación se realiza con validación cruzada de 5 folds agrupada por gato completo (`splits.json`), de modo que ningún maullido de test proviene de un gato visto en entrenamiento. No se documenta uso de RLHF, DPO ni aumentación de datos activa en esta release (`train_only` no marca copias aumentadas).
 
 ## Capacidades
 
-- Clasificación de maullidos en tres situaciones: esperando comida, disfrutando de atención y estrés en un entorno nuevo.
-- Predicción con probabilidades calibradas (se reporta error de calibración de 2,2 % para BEATs y 4,7 % para AST).
-- Salida de top-2 de clases, útil cuando la primera predicción es ambigua.
-- Reajuste local: al conservar `X` e `y`, la aplicación puede reentrenar la cabeza con maullidos del propio gato.
-- API de una línea vía paquete Python: `Decoder("beats").predict("meow.wav")["results"]`.
-- No soporta tool calling, agentes, razonamiento multi-paso, generación de texto, código, matemáticas, visión ni audio en sentido generativo.
+- Clasificación de maullidos en tres situaciones: espera de comida, disfrute de atención y estrés en entorno nuevo.
+- Predicción con probabilidades calibradas (error de calibración de 2.2% en `beats.npz` y 4.7% en `ast.npz`).
+- Reajuste con los maullidos propios de un gato concreto: los arrays `X`, `y` y `cats` se incluyen para permitir refit local.
+- Ejecución de benchmark reproducible sin audio ni modelos de audio: `meow benchmark --from-weights`.
+- API Python simple: `Decoder("beats").predict("meow.wav")["results"]`.
+- No soporta tool calling, agentes, razonamiento multi-paso, texto, visión ni audio general.
 
 ## Casos de uso
 
-- Investigación en bioacústica: clasificar grabaciones de colonias felinas para estudiar la distribución de contextos vocales, aprovechando la validación agrupada por gato que evita la fuga de identidad del animal.
-- Aplicación de demostración para propietarios: registrar maullidos desde el móvil y obtener la situación más probable, con la opción de reajustar la cabeza con las grabaciones del propio gato para mejorar la personalización.
-- Etiquetado asistido de datasets: preanotar clips de audio con las tres clases para acelerar la revisión manual en proyectos de comunicación animal.
-- Docencia y divulgación: ejemplo mínimo de transferencia de codificadores de audio (BEATs, AST) a una tarea de pocas clases y pocos datos, con comparación de dos encoders y métricas de calibración.
-- Evaluación comparativa de encoders: usar las dos cabezas publicadas para medir qué codificador generaliza mejor en una tarea concreta de audio animal (65,9 % frente a 61,8 % en precisión top-1).
-- Prototipado de sistemas de monitorización de bienestar animal: detectar señales de estrés en un entorno nuevo como indicador preliminar, siempre con supervisión humana y sin valor diagnóstico.
+- Clasificación de estado de ánimo felino en aplicaciones de consumo: integrar el paquete `meow-decoder` en una app móvil o web para etiquetar maullidos grabados por el usuario en una de las tres categorías, aceptando la tasa de acierto del 65.9% en gatos no vistos.
+- Reajuste personalizado por mascota: usar los arrays `X`, `y` y `cats` incluidos para reentrenar la cabeza con grabaciones del gato del usuario, aprovechando que el modelo está pensado para refit local una vez el gato está "enseñado".
+- Investigación en bioacústica comparada: emplear las cabezas como línea base reproducible sobre CatMeows para comparar nuevos encoders de audio en una tarea de clasificación de emociones animales con evaluación agrupada por individuo.
+- Docencia y demostración de calibración: usar el error de calibración documentado (2.2% y 4.7%) y la caída de rendimiento fuera de dominio (14% en grabaciones de internet) como caso práctico de evaluación honesta y sesgo de dataset.
+- Prototipado de pipelines de audio de bajo coste: desplegar la inferencia en CPU sin GPU, ya que las cabezas son lineales y el encoder puede ejecutarse en hardware modesto.
+- Análisis de grabaciones de refugios o colonias felinas: clasificar de forma preliminar llamadas de solicitud de comida o estrés, siempre con supervisión humana y sin uso diagnóstico.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (validación cruzada de 5 pliegues agrupada por gato, es decir, gatos no vistos en entrenamiento):
+Resultados de la model card (validación cruzada de 5 folds agrupada por gato; intervalo del 95% por remuestreo de gatos):
 
-| Metrica | beats.npz (BEATs ESP) | ast.npz (MIT AST) | Linea base (clase mayoritaria) |
+| Metrica | `beats.npz` | `ast.npz` | Baseline (clase mayoritaria) |
 |---|---|---|---|
-| Precision top-1 | 65,9 % | 61,8 % | 50,2 % |
-| Precision top-2 | 89,1 % | 84,1 % | No disponible |
-| Error de calibracion | 2,2 % | 4,7 % | No disponible |
+| Primer acierto (gatos no vistos) | 65.9% (57–74%) | 61.8% (52–72%) | 50.2% |
+| Top dos | 89.1% | 84.1% | No disponible |
+| Macro recall | 58.1% | 53.2% | 33% |
+| Error de calibración | 2.2% | 4.7% | No disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparaciones con otros clasificadores de vocalizaciones felinas.
+En 58 maullidos reales de Wikimedia Commons y Freesound (45 subidores), `beats.npz` acertó el primer intento el 14% de las veces y clasificó como "comida" solo 2 de 48 maullidos de solicitud de comida. La heurística basada en el contorno de tono (`pitch.npz`, incluida en el paquete desde v0.5.0) alcanzó el 45% en 55 maullidos reales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el clasificador en sí es una regresión logística de 3 clases sobre embeddings, por lo que el coste dominante es el codificador de audio (BEATs o AST), no las cabezas.
-- GPU recomendadas: no especificadas por el autor. Cualquier GPU consumer reciente debería bastar para inferencia de los codificadores, pero no hay cifras publicadas.
-- ¿Cabe en GPU consumer? Sí, con alta probabilidad, dado el tamaño reducido de los codificadores y del clasificador; el autor no publica requisitos concretos.
-- Opciones de despliegue: paquete Python `meow-decoder` (descarga automática de los `.npz`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM para las cabezas: despreciable (arrays NumPy de pocos kilobytes); el coste real está en el encoder de audio.
+- VRAM para el encoder BEATs o AST: no especificada en la información disponible; típicamente requiere GPU para inferencia por lotes, aunque puede ejecutarse en CPU con latencia mayor.
+- GPU recomendadas: no disponibles en la documentación; el paquete está diseñado para ejecutarse sin modelos de audio en el modo `--from-weights`.
+- Cabe en GPU de consumo: sí para las cabezas; el encoder depende de su tamaño, no documentado aquí.
+- Opciones de despliegue: paquete Python `meow-decoder` (PyPI/GitHub); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tarea | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| meow-decoder (`beats.npz`) | Regresión logística sobre embeddings BEATs | No disponible | No aplica | 65,9 % top-1, 89,1 % top-2 | CC BY-NC-SA 4.0 | Hugging Face + GitHub |
-| meow-decoder (`ast.npz`) | Regresión logística sobre embeddings AST | No disponible | No aplica | 61,8 % top-1, 84,1 % top-2 | CC BY 4.0 | Hugging Face + GitHub |
-| Clasificadores de vocalizaciones animales basados en BEATs/AST (genéricos) | Fine-tuning supervisado de codificadores | No disponible | No aplica | No disponible | Depende del codificador | No disponible |
-| Modelos de audio generalistas (AST, BEATs) | Codificadores preentrenados | No disponible en la información proporcionada | No disponible | No disponible | Depende de la versión | Hugging Face / repositorios originales |
+| meow-decoder (`beats.npz`) | Clasificación de maullidos (3 clases) | Cabezas lineales | No aplica | 65.9% primer acierto en CV por gato | CC BY-NC-SA 4.0 | Hugging Face + GitHub |
+| meow-decoder (`ast.npz`) | Clasificación de maullidos (3 clases) | Cabezas lineales | No aplica | 61.8% primer acierto en CV por gato | CC BY 4.0 | Hugging Face + GitHub |
+| Heurística `pitch.npz` (mismo paquete) | Clasificación por contorno de tono | Reglas | No aplica | 45% en 55 maullidos reales | Incluida en el paquete | Dentro de `meow-decoder` v0.5.0+ |
 
-No se dispone de comparaciones publicadas con otros clasificadores específicos de maullidos en la información proporcionada.
+No se dispone de información sobre otros modelos públicos comparables de clasificación de maullidos en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo distingue tres situaciones; no detecta dolor ni enfermedad, y el autor lo advierte explícitamente.
-- Entrenado con gatos domésticos de un único dataset (21 gatos Maine Coon y European Shorthair); otras razas o gatos callejeros pueden sonar distinto y degradar la precisión.
-- Audio a 8 kHz: se pierde toda la información por encima de 4 kHz, lo que limita la señal acústica disponible.
-- La licencia es mixta y restrictiva en parte: `beats.npz` hereda CC BY-NC-SA 4.0, por lo que no permite uso comercial; `ast.npz` es CC BY 4.0. Hay que verificar la licencia del codificador subyacente antes de cualquier despliegue.
-- Riesgo de sobreajuste al gato y al entorno de grabación: la validación agrupada por gato mitiga parte del problema, pero no hay evaluación con datos externos al dataset CatMeows.
-- No es un modelo generativo ni conversacional: no admite instrucciones en lenguaje natural, tool calling ni razonamiento; cualquier expectativa de ese tipo es un error de uso.
-- Los pesos se distribuyen como arrays NumPy sin pickle, lo que es una buena práctica de seguridad, pero no hay versionado semántico ni garantías de compatibilidad futura del paquete.
-- Sin métricas de latencia, throughput ni requisitos de hardware publicados, lo que dificulta planificar un despliegue en producción.
+- Solo distingue tres situaciones; no detecta dolor ni enfermedad.
+- Entrenado con gatos de un único dataset (Maine Coon y European Shorthair); otras razas o gatos callejeros pueden sonar distinto.
+- El rendimiento cae drásticamente fuera de dominio: 14% de acierto en grabaciones reales de internet frente al 65.9% en validación cruzada.
+- Benchmark pequeño: solo 21 gatos, con intervalos de confianza amplios (57–74%).
+- Audio de entrenamiento a 8 kHz: no se captura información por encima de 4 kHz.
+- Licencia mixta: `beats.npz` es CC BY-NC-SA 4.0, lo que restringe el uso comercial; `ast.npz` es CC BY 4.0. Verificar la licencia del encoder subyacente antes de cualquier despliegue.
+- No apto para diagnóstico veterinario ni para decisiones automatizadas sobre el bienestar animal sin supervisión humana.
+- Riesgo de falsos positivos y negativos en clases minoritarias (macro recall del 58.1% en el mejor caso).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AtharvIITB/meow-decoder
+- Hugging Face: https://huggingface.co/AtharvIITB/meow-decoder
 - Repositorio de código: https://github.com/ATHARV-IIT-BOMBAY/meow-decoder
 - Dataset CatMeows (Ludovico et al., 2020): https://zenodo.org/records/4008297
-- Codificador BEATs de Earth Species Project: no disponible en la información proporcionada
-- Codificador Audio Spectrogram Transformer (MIT): no disponible en la información proporcionada

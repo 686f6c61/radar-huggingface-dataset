@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Este modelo es un clasificador de emociones multi-etiqueta desarrollado por el grupo BamNLP de la Universidad de Bamberg (Alemania), disponible en Hugging Face bajo el identificador `bamnlp/emotionhub-deberta-v3-base-emotion-channels-experiencer`. Forma parte de la colección de modelos de emotionanalysis.de y está especializado en detectar el canal emocional del "experiencer" (el personaje que experimenta la emoción) en textos de fan fiction, siguiendo la línea de investigación sobre canales de comunicación emocional en narrativa de Kim y Klinger (2019).
+EmotionHub DeBERTa-v3-base (experiencer) es un clasificador de emociones de etiqueta multiple en ingles, desarrollado por el grupo BamNLP de la Universidad de Bamberg dentro del proyecto emotionanalysis.de. Se construye sobre el modelo preentrenado microsoft/deberta-v3-base (184 millones de parametros) y se afina especificamente para detectar siete emociones (anger, disgust, fear, joy, sadness, surprise, trust) en textos narrativos de fan fiction, concretamente en el canal "experiencer", que recoge las emociones sentidas por los personajes.
 
-El modelo se basa en la arquitectura DeBERTa-v3-base de Microsoft, afinada para clasificación de texto con siete emociones: anger, disgust, fear, joy, sadness, surprise y trust. A diferencia de un clasificador multi-clase tradicional, emite una probabilidad independiente por emoción mediante una función sigmoide sobre los logits, y aplica umbrales ajustados por emoción para decidir cuáles se activan.
+El modelo resuelve un problema concreto de la literatura de procesamiento de emociones: la mayoria de clasificadores se entrenan sobre texto generico o redes sociales, mientras que este se especializa en narrativa de ficcion, donde las emociones se expresan de forma indirecta a traves de la perspectiva de los personajes. Es relevante para investigadores en analisis emocional, humanidades digitales y sistemas de recomendacion o analisis de contenido narrativo.
 
-Su relevancia radica en el análisis emocional de textos narrativos en inglés, una tarea útil para estudios de computación afectiva, análisis literario computacional y minería de texto en ficción. El modelo reporta un macro-F1 de validación de 0,374, un valor modesto que refleja la dificultad intrínseca de la tarea de detección de emociones en texto narrativo.
+Tecnicamente es un transformer encoder DeBERTa-v2 afinado como clasificador multi-etiqueta con activacion sigmoide y umbrales por clase ajustados. Su contexto de entrada esta limitado a 256 tokens en el ejemplo de uso, y su rendimiento es modesto (macro-F1 de 0,374 en validacion), lo que lo situa como una herramienta de investigacion mas que como un componente de produccion de alta precision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeBERTa-v3-base (transformer) para clasificacion de secuencias |
+| Arquitectura | Transformer encoder DeBERTa-v2 (base) |
 | Parametros totales | 184.427.527 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (el ejemplo de la model card usa max_length=256 tokens) |
-| Tipos de cuantizacion | float16 (pesos del repositorio) |
-| Idiomas soportados | Ingles |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (max_length en el ejemplo de uso; limite nativo de DeBERTa-v3-base no confirmado en la informacion disponible) |
+| Tipos de cuantizacion | pesos en float16; no se documentan otras cuantizaciones |
+| Idiomas soportados | en (ingles) |
 | Licencia | CC BY 4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de microsoft/deberta-v3-base, una variante del transformer DeBERTa que mejora BERT mediante mecanismos de atencion disociada (disentangled attention) y preentrenamiento con reemplazo de tokens electra-style (ELECTRA-style pretraining). Sobre este backbone se anade una cabeza de clasificacion con siete salidas, una por emocion.
+El modelo parte de microsoft/deberta-v3-base, un transformer encoder con atencion desacoplada (disentangled attention) y embeddings de posicion relativos, y anade una cabeza de clasificacion de secuencias para siete etiquetas con activacion sigmoide independiente por clase. Los pesos se almacenan en float16. La prediccion multi-etiqueta permite que un mismo texto active varias emociones simultaneamente, con umbrales ajustados por clase: anger 0,15; disgust 0,20; fear 0,60; joy 0,60; sadness 0,45; surprise 0,20; trust 0,20. Si ninguna etiqueta supera su umbral, se devuelve la mas probable.
 
-El entrenamiento se realizo sobre el corpus "Emotion channels in fan fiction (experiencer)", descrito en el articulo de Kim y Klinger (2019) presentado en el Storytelling Workshop. Este corpus anota las emociones del personaje que las experimenta (canal experiencer) en textos de fan fiction. La salida es multi-etiqueta: se aplica una sigmoide sobre los logits para obtener una probabilidad por emocion, y se predice una emocion si su probabilidad supera un umbral ajustado individualmente (anger 0,15; disgust 0,20; fear 0,60; joy 0,60; sadness 0,45; surprise 0,20; trust 0,20). Si ninguna emocion supera su umbral, se devuelve la mas probable. La semilla de entrenamiento documentada es 13.
+El entrenamiento se realizo con semilla 13 sobre el corpus de Kim y Klinger (2019), "An Analysis of Emotion Communication Channels in Fan-Fiction: Towards Emotional Storytelling" (Storytelling Workshop), en su variante "experiencer" del formato unificado de emotionanalysis.de. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; al tratarse de un clasificador supervisado, lo habitual es entrenamiento supervisado con perdida de entropia cruzada binaria por etiqueta, aunque este extremo no se confirma en la informacion disponible.
 
 ## Capacidades
 
-- Clasificacion multi-etiqueta de siete emociones en ingles: anger, disgust, fear, joy, sadness, surprise y trust.
-- Salida de probabilidad independiente por emocion (sigmoid sobre logits), lo que permite activar varias emociones simultaneas para un mismo texto.
-- Umbrales ajustados por emocion y proporcionados en el archivo card.json del repositorio, con logica de respaldo hacia la emocion mas probable.
-- Integracion directa con la libreria transformers de Hugging Face (AutoModelForSequenceClassification y AutoTokenizer).
-- Compatibilidad con text-embeddings-inference y endpoints de Hugging Face (endpoints_compatible).
-
-No es un modelo generativo: no produce texto, no razona, no genera codigo y no soporta tool calling, agentes ni modos de razonamiento extendido.
+- Clasificacion multi-etiqueta de emociones en ingles: devuelve una probabilidad por cada una de las siete emociones (anger, disgust, fear, joy, sadness, surprise, trust).
+- Deteccion de emociones en narrativa de ficcion, especialmente en el canal "experiencer" (emociones experimentadas por personajes).
+- Umbrales por clase ajustados, con fallback a la emocion mas probable cuando ninguna supera su umbral.
+- Entrada de texto con truncado a 256 tokens y procesamiento por lotes (padding).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades de vision, audio ni modo de razonamiento explicito.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Analisis emocional de narrativa en ingles: clasificar que emociones experimenta el personaje en fragmentos de fan fiction o relatos, tarea para la que fue entrenado especificamente.
-- Estudios de computacion afectiva sobre literatura: construir corpus anotados emocionalmente a gran escala para investigacion en analisis literario computacional, citando el corpus de Kim y Klinger (2019).
-- Anotacion automatica de emociones en pipelines de NLP: integrar el clasificador como componente de un pipeline de extraccion de rasgos emocionales en textos narrativos.
-- Visualizacion de arcos emocionales en historias: mapear la evolucion de las siete emociones a lo largo de capitulos o escenas para dashboard de analisis narrativo.
-- Filtrado y recomendacion de contenido por tono emocional: indexar textos de ficcion segun su perfil emocional para sistemas de busqueda o recomendacion.
-- Investigacion reproducible: replicar o extender los experimentos del articulo original gracias a la publicacion abierta de pesos bajo CC BY 4.0 y a la inclusion de umbrales y semilla de entrenamiento.
+- Analisis de narrativa de ficcion: procesar relatos de fan fiction para extraer el perfil emocional de los personajes y estudiar como se comunican las emociones a lo largo de la historia, aprovechando su entrenamiento especifico en el canal "experiencer".
+- Investigacion en humanidades digitales: analisis a escala de corpus narrativos para estudiar patrones emocionales en generos o autores, con la ventaja de disponer de umbrales calibrados por emocion.
+- Sistemas de recomendacion de contenido narrativo: etiquetar relatos por tono emocional para sugerir lecturas segun el estado de animo del usuario, usando las probabilidades por emocion como vector de caracteristicas.
+- Moderacion y analisis de contenido en plataformas de escritura: detectar contenido con alta carga de emociones negativas (anger, fear, sadness) para priorizar revision humana.
+- Anotacion asistida en proyectos de etiquetado: preetiquetar textos con las siete emociones para acelerar la anotacion manual, revisando los casos cercanos al umbral.
+- Analisis de sentimiento fino en encuestas abiertas o comentarios narrativos: sustituir clasificadores binarios positivo/negativo por un perfil de siete emociones cuando el texto tenga caracter narrativo.
+- Investigacion comparativa de modelos emocionales: servir como linea base especializada en narrativa frente a clasificadores entrenados en redes sociales.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +53,42 @@ No es un modelo generativo: no produce texto, no razona, no genera codigo y no s
 |---|---|
 | Macro-F1 (validacion) | 0,374 |
 
-No se han publicado en la informacion disponible comparaciones con otros modelos ni resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, etc.), algo esperable dado que se trata de un clasificador de tarea especifica y no de un modelo de lenguaje general.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 184,4 millones de parametros en float16, el modelo ocupa aproximadamente 0,4 GB; inferir en GPU requiere menos de 1 GB de VRAM. En float32 son unos 0,8 GB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no se necesita hardware especializado (una RTX 3060, T4 o superior sobra con diferencia). Tambien es viable su ejecucion en CPU.
-- Consumer GPUs: cabe comodamente en cualquier GPU de consumo con 2 GB de VRAM o mas.
-- Despliegue: compatible con la libreria transformers (PyTorch), con text-embeddings-inference y con los endpoints de inferencia de Hugging Face. No hay informacion sobre soporte nativo en vLLM, llama.cpp, Ollama o TGI; al ser un modelo de clasificacion basado en transformers, la via mas directa es transformers o TEI.
-- Latencia y throughput: no disponible. Al tratarse de un encoder de ~184M de parametros con secuencias cortas (256 tokens en el ejemplo), la latencia por texto es tipicamente de milisegundos en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,4-0,8 GB en float16 (184 millones de parametros), y alrededor de 0,2-0,4 GB si se cuantiza a 8 bits; en float32 seria del orden de 0,8-1,5 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior cubre el modelo con holgura. Para lotes grandes, A100 o H100 no son necesarias pero aceleran el throughput.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU para volumenes moderados.
+- Opciones de despliegue: transformers (pipeline de text-classification), Text Embeddings Inference (el modelo esta marcado como compatible con endpoints), y servidores de inferencia estandar de Hugging Face. No se documentan pesos GGUF para llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano y la arquitectura, se espera inferencia en milisegundos por lote pequeno en GPU consumer.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Base | Etiquetas | Licencia |
-|---|---|---|---|---|
-| bamnlp/emotionhub-deberta-v3-base-emotion-channels-experiencer | Clasificacion multi-etiqueta de emociones (canal experiencer, fan fiction) | DeBERTa-v3-base | 7 (anger, disgust, fear, joy, sadness, surprise, trust) | CC BY 4.0 |
-| j-hartmann/emotion-english-distilroberta-base | Clasificacion de emociones (texto general) | DistilRoBERTa | 7 (anger, disgust, fear, joy, neutral, sadness, surprise) | no disponible |
-| SamLowe/roberta-base-go_emotions | Clasificacion multi-etiqueta de emociones (GoEmotions) | RoBERTa-base | 28 emociones + neutral | no disponible |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| bamnlp/emotionhub-deberta-v3-base-emotion-channels-experiencer | 184 M | 256 tokens (uso) | Clasificacion multi-etiqueta de 7 emociones en narrativa | CC BY 4.0 | Hugging Face |
+| microsoft/deberta-v3-base | 184 M | 512 tokens (nativo) | Modelo base de propósito general | MIT | Hugging Face |
+| Clasificadores de emociones genericos (p. ej. basados en RoBERTa o BERT) | 100-350 M | 512 tokens | Clasificacion de emociones en texto generico o redes sociales | variable | Hugging Face |
 
-Frente a alternativas como el clasificador de j-hartmann (basado en DistilRoBERTa y entrenado sobre datos de texto general) o el modelo de SamLowe sobre GoEmotions (28 etiquetas, datos de Reddit), este modelo se distingue por su especializacion en narrativa de fan fiction y por distinguir el canal experiencer de la emocion, ademas de publicar umbrales ajustados por etiqueta. Sus datos de rendimiento no son directamente comparables con los de los otros modelos por la diferencia de corpus y de tarea.
+La comparativa con alternativas especificas de clasificacion emocional en narrativa no esta disponible en la informacion proporcionada; los datos de rendimiento de los modelos comparables tampoco se detallan.
 
 ## Limitaciones y advertencias
 
-- Rendimiento modesto: el macro-F1 de validacion es 0,374, por lo que las predicciones deben tratarse como senales debidas y no como etiquetas fiables de forma individual; conviene validarlo en el dominio de destino antes de usarlo en produccion.
-- Especializacion en dominio: fue entrenado unicamente con fan fiction en ingles; su comportamiento en otros generos (noticias, dialogo, texto tecnico) u otros idiomas no esta documentado y probablemente degrade.
-- Solo ingles: no soporta otros idiomas.
-- Multi-etiqueta con umbrales especificos: los umbrales (por ejemplo, fear 0,60 frente a anger 0,15) estan ajustados al corpus de entrenamiento; reutilizarlos en otro dominio puede desequilibrar la precision y la exhaustividad.
-- Licencia CC BY 4.0: permite uso comercial, pero exige atribucion y, segun la model card, se solicita citar los articulos de los corpus de entrenamiento (Kim y Klinger, 2019).
-- Riesgo de sesgo: el corpus de fan fiction puede incorporar sesgos de genero, tema y estilo propios de esa comunidad de escritura; no hay analisis de sesgo publicado.
-- Contexto de entrada limitado: el ejemplo oficial usa 256 tokens; textos mas largos deben truncarse o dividirse.
+- Rendimiento modesto: macro-F1 de 0,374 en validacion, lo que indica una precision limitada y un riesgo alto de falsos positivos y negativos en produccion.
+- Dominio restringido: entrenado sobre fan fiction en el canal "experiencer"; su comportamiento en otros generos o en texto no narrativo no esta validado.
+- Solo ingles: no soporta castellano ni otros idiomas.
+- Contexto corto: el ejemplo de uso trunca a 256 tokens, por lo que textos largos pierden informacion.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de clasificaciones espurias por umbrales ajustados a un corpus concreto.
+- Sesgos: no se documentan analisis de sesgos; al derivar de fan fiction, puede reflejar sesgos de genero, cultura o comunidad de esa fuente.
+- Licencia CC BY 4.0: permite uso comercial con atribucion, pero exige citar los papers de los corpus de entrenamiento (Kim y Klinger, 2019).
+- Pesos en float16: conviene convertir a float32 para evaluacion, como indica el propio ejemplo de la model card.
+- No apto como unico filtro en sistemas criticos: su baja F1 desaconseja usarlo sin revision humana en moderacion o decisiones sensibles.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-emotion-channels-experiencer
-- Sitio del proyecto: https://www.emotionanalysis.de/
+- Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-emotion-channels-experiencer
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-base
-- Corpus y paper de entrenamiento: Kim, E.; Klinger, R. (2019). "An Analysis of Emotion Communication Channels in Fan-Fiction: Towards Emotional Storytelling". Storytelling Workshop. (enlace no disponible en la informacion proporcionada)
+- Proyecto emotionanalysis.de: https://www.emotionanalysis.de/
+- Dataset (formato unificado, emotion channels experiencer): https://www.emotionanalysis.de/datasets/#emotion-channels@experiencer
+- Paper de Kim y Klinger (2019): https://aclanthology.org/W19-3406/

@@ -2,46 +2,47 @@
 
 ## Resumen
 
-El repositorio `EllaPriest45/LTX2.3_Actions` no contiene un modelo de inteligencia artificial completo, sino una colección de LoRAs (adaptaciones de bajo rango) de acciones para el modelo de generación de vídeo LTX-2.3, recopilados como respaldo de la plataforma Civitai. El autor, EllaPriest45, lo describe como un backup de "LoRAs de acciones interesantes" para LTX-2.3, con el fin de preservarlos ante una posible eliminación en la plataforma original. Todos los créditos pertenecen a los autores originales de cada LoRA.
+LTX2.3_Actions es un repositorio de pesos alojado en Hugging Face por el usuario EllaPriest45 que, segun la propia model card, constituye una copia de seguridad de LoRAs de acciones ("actions loras") para el modelo LTX 2.3, originalmente publicadas en Civitai. No se trata de un modelo fundacional entrenado desde cero, sino de un agregado de adaptadores de bajo rango (LoRA) orientados a controlar acciones o movimientos concretos dentro del modelo base LTX 2.3. El autor declara explicitamente que todos los creditos corresponden a los autores originales y que la motivacion es preservar el material ante una posible retirada de Civitai.
 
-LTX-2.3 es un modelo de vídeo generativo de código abierto desarrollado por LTX, basado en una arquitectura Diffusion Transformer (DiT). Este modelo permite generar vídeos con audio sincronizado y soporte nativo de vídeo vertical, y está diseñado para ofrecer calidad de nivel comercial sin las restricciones de los ecosistemas cerrados. Los LoRAs contenidos en este repositorio permiten modificar el comportamiento del modelo base para producir acciones o movimientos específicos en los vídeos generados, ampliando así sus capacidades de control creativo.
+El repositorio ocupa 148,0 GB y contiene unicamente ficheros en formato safetensors, lo que es coherente con un conjunto de adaptadores LoRA empaquetados. No se especifica pipeline, licencia ni idiomas soportados, y el numero de descargas registrado es cero en el momento de la consulta, aunque cuenta con 9 likes. La fecha de creacion es el 19 de mayo de 2026 y la ultima actualizacion el 8 de octubre de 2026.
 
-El repositorio tiene un tamaño de 192.4 GB, lo que sugiere una cantidad considerable de LoRAs, aunque no se proporciona un inventario detallado. Dado que se trata de un backup no oficial, carece de documentación técnica, licencia explícita y especificaciones de entrenamiento. A pesar de ello, resulta relevante para desarrolladores y creadores que trabajen con LTX-2.3 y necesiten acceder a una variedad de LoRAs de acciones sin depender de la disponibilidad de Civitai.
+La relevancia de esta ficha es limitada desde el punto de vista de evaluacion tecnica: al no existir model card detallada, ni especificaciones, ni benchmarks, la mayor parte de los parametros obligatorios quedan como "no disponible". Se documenta aqui lo que el repositorio declara y se advierte de las implicaciones practicas de usar un espejo no oficial de pesos de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (LoRAs para LTX-2.3, que es un Diffusion Transformer) |
-| Parametros totales | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (LoRAs) |
+| Arquitectura | no disponible (adaptadores LoRA sobre el modelo base LTX 2.3) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene LoRAs, que son adaptaciones de bajo rango diseñadas para modificar los pesos de un modelo base sin necesidad de reentrenarlo por completo. En este caso, el modelo base es LTX-2.3, una arquitectura de Diffusion Transformer (DiT) para generación de vídeo. Los LoRAs de acciones se entrenan típicamente sobre un conjunto de datos de vídeos que muestran movimientos o gestos concretos, y luego se combinan con el modelo base durante la inferencia para inducir esos comportamientos en la salida generada.
+La informacion disponible no describe la arquitectura interna de los adaptadores ni del modelo base LTX 2.3. Por la naturaleza declarada del repositorio (LoRAs de acciones), se trata de adaptadores de bajo rango que modifican el comportamiento de un modelo base preentrenado, presumiblemente orientado a generacion de video o animacion dado el nombre "LTX" y el concepto de "acciones". No se aportan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-No se dispone de información sobre el proceso de entrenamiento de estos LoRAs específicos, como el número de tokens, la composición del dataset o las técnicas de alineación empleadas. El autor solo indica que son "interesantes" y que provienen de Civitai, sin aportar detalles adicionales. Dado que es un backup, no se incluyen metadatos de entrenamiento ni documentación técnica.
+Tampoco se documenta cuantos adaptadores contiene el repositorio, como estan organizados los ficheros safetensors ni a que version concreta del modelo base corresponden. El unico dato estructural fiable es el tamano total del repositorio (148,0 GB) y el formato de los pesos.
 
 ## Capacidades
 
-- Generación de vídeo con acciones específicas: los LoRAs permiten añadir movimientos, gestos o comportamientos concretos a los personajes o elementos generados por LTX-2.3.
-- Control fino sobre la animación: al combinar distintos LoRAs, se puede modificar la forma en que los sujetos se mueven dentro del vídeo, lo que amplía las posibilidades creativas.
-- Compatibilidad con LTX-2.3: los LoRAs están diseñados para funcionar con este modelo base, que soporta generación de vídeo con audio sincronizado y formato vertical.
-- Flexibilidad de integración: al ser safetensors, pueden cargarse en entornos de inferencia que soporten este formato, como ComfyUI o scripts personalizados.
-- No se especifican capacidades de tool calling, agentes o razonamiento, ya que no es un modelo de lenguaje, sino un conjunto de adaptadores para vídeo.
+- No se documentan capacidades especificas en la informacion disponible.
+- Por el nombre del repositorio, se infiere que los adaptadores estarian destinados a controlar acciones o movimientos concretos en el modelo base LTX 2.3, pero no hay confirmacion tecnica.
+- No hay informacion sobre soporte de tool calling, function calling ni agentes.
+- No hay informacion sobre capacidades multilingues.
+- No hay informacion sobre modos especiales (thinking mode, vision, audio).
 
 ## Casos de uso
 
-- Creación de vídeos con coreografías específicas: un creador puede seleccionar un LoRA de "baile" para generar un personaje que ejecute una secuencia de movimientos determinada, útil para producción musical o contenido para redes sociales.
-- Animación de personajes para narrativa visual: los LoRAs de acciones permiten controlar gestos como saludar, caminar o correr, lo que facilita la generación de escenas coherentes para cortometrajes o storyboards.
-- Prototipado rápido de ideas publicitarias: al poder forzar acciones concretas, los equipos de marketing pueden generar vídeos conceptuales sin necesidad de rodar, acelerando el proceso de validación de conceptos.
-- Generación de contenido educativo: se pueden crear vídeos que muestren procesos físicos o mecánicos con movimientos precisos, como la rotación de un objeto o la interacción entre elementos.
-- Personalización de avatares para juegos o entornos virtuales: los LoRAs permiten definir el repertorio de movimientos de un personaje, útil para desarrolladores de experiencias inmersivas.
-- Investigación en generación de vídeo: los investigadores pueden usar estos LoRAs como base para estudiar el efecto de adaptaciones de bajo rango en la calidad y coherencia de las acciones generadas.
+- Preservacion de artefactos de la comunidad: el repositorio funciona como espejo de seguridad de LoRAs publicadas en Civitai, util si el autor original retira el contenido. Se usaria como archivo de consulta y descarga de respaldo.
+- Investigacion sobre adaptadores de bajo rango: permite estudiar como se estructuran y empaquetan LoRAs de acciones para un modelo base concreto, siempre que se disponga del modelo base compatible.
+- Reproduccion de resultados de terceros: un investigador que necesite exactamente los mismos adaptadores citados en un trabajo o demo de Civitai puede obtenerlos aqui, asumiendo la falta de garantias de integridad.
+- Pruebas de compatibilidad de versiones: util para verificar si un adaptador concreto carga correctamente sobre distintas versiones del modelo base LTX 2.3.
+- Auditoria de pesos de terceros: equipos de seguridad pueden inspeccionar los safetensors en busca de contenido malicioso antes de usarlos en produccion.
+- Documentacion de procedencia: sirve como referencia para rastrear el origen y la autoria de adaptadores concretos, aunque el repositorio no incluye metadatos de credito por fichero.
 
 ## Benchmarks y rendimiento
 
@@ -49,28 +50,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se dispone de requisitos específicos para los LoRAs, ya que dependen del modelo base LTX-2.3.
-- Para ejecutar LTX-2.3 se recomienda una GPU con al menos 24 GB de VRAM, aunque no se ha confirmado oficialmente en este repositorio.
-- Los LoRAs son archivos de pesos relativamente ligeros en comparación con el modelo base, por lo que el consumo adicional de memoria es mínimo.
-- Para el despliegue, se pueden utilizar herramientas compatibles con safetensors y Diffusers, como ComfyUI, aunque no se proporcionan instrucciones concretas.
-- No se especifican opciones de cuantización ni latencia esperada.
+- VRAM estimada para inferencia: no disponible. Depende del modelo base LTX 2.3 y del adaptador concreto, datos que no se proporcionan.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible. Al ser adaptadores LoRA en safetensors, requeririan el runtime del modelo base correspondiente, que no se especifica.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo base, sino una colección de LoRAs, por lo que no se puede comparar directamente con otros modelos de generación de vídeo.
+No disponible. No se conocen en la informacion proporcionada modelos comparables de la misma categoria (espejos de LoRAs de acciones para LTX 2.3) ni se dispone de datos de parametros, contexto, rendimiento o licencia para establecer una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Es un backup no oficial: el autor no garantiza la integridad, calidad o funcionalidad de los LoRAs, y no proporciona soporte técnico.
-- Falta de documentación: no se incluye información sobre qué acciones cubre cada LoRA, ni instrucciones de uso o instalación.
-- Licencia incierta: al no especificarse licencia, el uso comercial de estos LoRAs puede ser legalmente problemático, especialmente si los autores originales tienen restricciones.
-- Posibles sesgos o artefactos: al ser recopilados de fuentes externas, algunos LoRAs pueden generar resultados inconsistentes o contener sesgos no documentados.
-- Dependencia del modelo base: los LoRAs solo funcionan con LTX-2.3, por lo que su utilidad está limitada a ese ecosistema.
-- Tamaño del repositorio: 192.4 GB implica una descarga considerable, lo que puede ser un obstáculo para usuarios con ancho de banda limitado.
+- La model card es minima y no aporta especificaciones tecnicas, licencia ni condiciones de uso.
+- Se trata de un espejo no oficial de pesos de terceros: los creditos pertenecen a los autores originales de Civitai, pero el repositorio no detalla autoria por fichero ni permisos de redistribucion.
+- Ausencia de licencia explicita: no se puede asumir uso comercial permitido; en la practica, la redistribucion sin licencia clara es un riesgo legal.
+- Riesgo de integridad: al ser una copia de seguridad, no hay garantia de que los safetensors coincidan bit a bit con los originales ni de que esten libres de modificaciones.
+- Riesgo de seguridad: los ficheros safetensors pueden contener codigo o tensores maliciosos si no se auditan; conviene inspeccionarlos antes de cargarlos.
+- Cero descargas registradas: no hay evidencia de uso ni de validacion por parte de la comunidad.
+- Dependencia de un modelo base no identificado con version concreta: la compatibilidad de los adaptadores no esta garantizada.
+- No hay informacion sobre sesgos, alucinacion o limitaciones de contexto o idioma del modelo base.
+- El nombre del repositorio sugiere contenido de video o animacion, pero no se confirma; no debe asumirse ninguna capacidad concreta.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/EllaPriest45/LTX2.3_Actions
-- Página oficial de LTX-2.3: https://ltx.io/model/ltx-2-3
-- Repositorio de GitHub de LTX-2.3: https://github.com/desktop-LTX/LTX-2.3
-- Página de LTX-2 (modelo pro): https://ltx.io/model/ltx-2
+- Civitai (origen declarado de los LoRAs): https://civitai.com
+- Modelo base LTX 2.3: no disponible (no se enlaza en la model card)

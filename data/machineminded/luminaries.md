@@ -2,104 +2,90 @@
 
 ## Resumen
 
-MachineMinded/luminaries es un repositorio de modelo publicado en Hugging Face por el usuario MachineMinded, distribuido bajo licencia Apache 2.0. En el momento de redactar esta ficha, la model card asociada se limita a un mensaje de bienvenida y a la indicacion de que las peticiones se canalicen por la pestana Community o por mensaje directo; no incluye descripcion del modelo, arquitectura, datos de entrenamiento ni instrucciones de uso. El repositorio registra 0 descargas y 1 like, y ocupa 16,3 GB en disco.
+luminaries es un modelo publicado en Hugging Face por el usuario MachineMinded bajo licencia Apache 2.0. El repositorio tiene un tamano de 20,4 GB, lo que sugiere pesos en precision de 16 bits para un modelo de aproximadamente 10 000 millones de parametros, aunque el autor no confirma esta cifra en ningun momento. La model card es practicamente inexistente: se limita a una linea de bienvenida al repositorio y a invitar a publicar peticiones en la pestana Community o a contactar directamente con el autor. No se documenta arquitectura, contexto, datos de entrenamiento ni capacidades.
 
-No es posible determinar a partir de la informacion disponible que tipo de modelo es (transformer denso, MoE, SSM, modelo multimodal, difusion, etc.), cuantos parametros tiene, cual es su ventana de contexto ni que idiomas soporta. Tampoco se ha publicado informacion sobre el pipeline asociado, por lo que no consta que sea un modelo de generacion de texto, de vision o de otra naturaleza. El campo de idiomas aparece como no disponible y las etiquetas de Hugging Face solo recogen la licencia y la region.
+La relevancia de esta ficha es, por tanto, limitada y fundamentalmente cautelar. Un repositorio de 20,4 GB con licencia permisiva y ocho likes puede atraer a desarrolladores que busquen un modelo abierto de gran tamano, pero la ausencia total de documentacion tecnica impide validar su calidad, su procedencia o sus condiciones reales de uso. Cualquier evaluacion seria exige descargar los pesos, inspeccionar la configuracion (`config.json`, `tokenizer_config.json`) y ejecutar pruebas propias antes de considerarlo en produccion.
 
-La relevancia actual de esta ficha es, por tanto, limitada y de caracter preventivo: sirve para documentar el estado real de la publicacion, senalar la ausencia de informacion tecnica verificable y advertir de que cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requiere contactar con el autor o inspeccionar directamente los archivos del repositorio. Se recomienda no asumir ninguna caracteristica del modelo que no este confirmada por el autor.
+El modelo se creo el 25 de septiembre de 2026 y se actualizo el 25 de octubre de 2026, sin descargas registradas hasta la fecha de consulta. No hay pipeline declarado, ni idiomas, ni resultados de benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
+| Parametros totales | no disponible (el tamano del repo, 20,4 GB, es compatible con ~10 000 M en fp16, pero no confirmado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (no se publican pesos GGUF ni cuantizados en el repo) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 16,3 GB) |
-| Pipeline declarado | no disponible |
-| Fecha de creacion | 25 de septiembre de 2026 |
-| Ultima actualizacion | 25 de septiembre de 2026 |
-| Descargas | 0 |
-| Likes | 1 |
-
-Nota sobre el tamano: el unico dato cuantitativo publico es el tamano del repositorio (16,3 GB). A modo de referencia aritmetica, y sin que ello constituya una afirmacion sobre el modelo, un repositorio de pesos en fp16/bf16 de ese volumen corresponderia a un orden de magnitud de 8 000 millones de parametros, y en fp32 a unos 4 000 millones. Esta estimacion no esta confirmada por el autor y puede variar si el repositorio contiene varios formatos, ficheros duplicados, adaptadores o datos auxiliares.
+| Formato de pesos | no disponible (el autor no especifica safetensors, GGUF ni otro formato) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no menciona si se trata de un transformer denso, una arquitectura de mezcla de expertos (MoE), un modelo de espacio de estados (SSM), una arquitectura hibrida o un modelo multimodal. Tampoco se detalla el mecanismo de atencion, la estrategia de tokenizacion ni la implementacion de inferencia recomendada.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no menciona si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida con capas de estado o cualquier otra variante. Tampoco se documenta el tokenizador, la funcion de activacion, el esquema de atencion ni el uso de tecnicas como decodificacion especulativa o atencion lineal.
 
-Respecto al entrenamiento, no hay datos disponibles sobre el numero de tokens utilizados, la composicion del corpus, el uso de tecnicas de ajuste como RLHF, DPO o SFT, ni sobre innovaciones tecnicas destacables. La model card no incluye seccion de uso previsto, de limitaciones ni de consideraciones eticas, elementos habituales en publicaciones de modelos abiertos.
+Respecto al entrenamiento, se desconoce por completo el volumen de tokens, la composicion del corpus, la existencia de fases de ajuste supervisado, RLHF o DPO, y cualquier proceso de filtrado o deduplicacion. El unico dato objetivo es el tamano del repositorio (20,4 GB) y la licencia Apache 2.0 declarada en las etiquetas y en el README. Cualquier afirmacion adicional sobre el entrenamiento seria especulativa.
 
 ## Capacidades
 
-- No se ha publicado ninguna lista de capacidades en la informacion disponible.
-- No consta soporte de generacion de texto, razonamiento, generacion de codigo, matematicas o vision.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte para agentes ni para razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues ni sobre el idioma o idiomas de entrenamiento.
-- No consta la existencia de modos especiales como thinking mode, procesamiento de audio o entrada multimodal.
-
-Cualquier afirmacion sobre las capacidades del modelo requeriria verificacion directa sobre los pesos o una respuesta del autor en la pestana Community.
+- No se documenta ninguna capacidad especifica en la informacion disponible.
+- No se confirma soporte de generacion de texto, razonamiento, codigo o matematicas.
+- No se confirma soporte de tool calling ni function calling.
+- No se confirma soporte de agentes ni razonamiento multi-paso.
+- No se confirma capacidad multilingue ni se listan idiomas.
+- No se confirma modo de razonamiento extendido, vision, audio ni ninguna modalidad adicional.
+- La unica via de informacion ofrecida por el autor es la pestana Community del repositorio o el contacto directo.
 
 ## Casos de uso
 
-Dado que se desconoce la naturaleza del modelo, los siguientes escenarios son condicionales y se plantean unicamente como marco de evaluacion para el caso de que el autor confirme que se trata de un modelo de lenguaje. No deben interpretarse como casos de uso validados.
+- Evaluacion interna controlada: descargar los pesos, inspeccionar la configuracion y ejecutar una bateria propia de prompts para determinar si el modelo genera texto coherente y en que idiomas, antes de plantear cualquier uso.
+- Pruebas de integracion en pipelines de inferencia: verificar si los pesos cargan correctamente en vLLM, llama.cpp o TGI y que formato tienen, como paso previo a cualquier despliegue.
+- Investigacion sobre modelos no documentados: analizar el repositorio para estudiar practicas de publicacion en Hugging Face y los riesgos de distribuir pesos sin model card.
+- Prototipado exploratorio en entornos aislados: usar el modelo como banco de pruebas para comparar salidas con alternativas bien documentadas, sin exponerlo a usuarios finales.
+- Fine-tuning experimental: si los pesos resultan ser safetensors en fp16, podrian servir de base para ajuste con LoRA en tareas concretas, siempre que una evaluacion previa confirme que el modelo base es funcional.
+- Docencia y formacion: emplear el caso como ejemplo practico de por que la documentacion tecnica es imprescindible para evaluar un modelo open source.
 
-- Evaluacion interna de modelos abiertos: un equipo que monitoriza el ecosistema de modelos abiertos puede incorporar este repositorio a su cola de revision, descargar los archivos y determinar experimentalmente la arquitectura y el formato antes de decidir si merece una prueba de calidad.
-- Investigacion academica sobre publicaciones incompletas: el caso resulta util para estudiar como la ausencia de model card, de ficha de datos y de resultados de evaluacion afecta a la reproducibilidad y a la adopcion de modelos abiertos.
-- Analisis de licencias en entornos corporativos: al estar bajo Apache 2.0, el modelo seria en principio apto para uso comercial, pero un departamento legal necesitaria primero confirmar la procedencia de los pesos y de los datos de entrenamiento antes de aprobar su uso.
-- Pruebas de integracion en pipelines de inferencia: si los pesos resultaran compatibles con llama.cpp, vLLM o TGI, un ingeniero podria validar el proceso de carga, medir latencia y throughput y comprobar el consumo real de VRAM.
-- Experimentacion con cuantizacion: en caso de confirmarse un modelo de varios miles de millones de parametros, seria posible generar versiones en GGUF o AWQ y comparar la degradacion de calidad frente al formato original.
-- Docencia y formacion en MLOps: el repositorio puede usarse como ejemplo practico de publicacion deficiente y de los pasos necesarios para auditar un modelo antes de llevarlo a produccion.
-- Contacto con el autor para obtencion de documentacion: la propia model card invita a plantear peticiones en la pestana Community, lo que constituye la via recomendada para obtener la informacion tecnica que falta.
+En ningun caso se recomienda su uso en atencion al cliente, generacion de codigo en produccion, analisis de documentos o cualquier aplicacion con usuarios reales sin una validacion exhaustiva previa, dado que no existe informacion verificable sobre su comportamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion estandar, y no se han localizado resultados en la busqueda web. No se dispone tampoco de comparaciones con modelos de referencia, por lo que no procede construir una tabla comparativa con cifras.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende por completo de la arquitectura y del numero de parametros, que no se han publicado.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no determinable con la informacion actual. Un repositorio de 16,3 GB en fp16/bf16 implicaria pesos de varios gigabytes, lo que en una GPU de consumo de 24 GB (RTX 3090, RTX 4090) requeriria cuantizacion para dejar margen a la cache KV; en cualquier caso es una hipotesis sin confirmar.
-- Opciones de despliegue: no disponible. No consta compatibilidad con vLLM, llama.cpp, Ollama, TGI, Transformers ni ningun otro runtime.
-- Latencia y throughput estimados: no disponible.
-- Almacenamiento necesario: al menos 16,3 GB para el repositorio completo, mas el espacio adicional que requieran los formatos derivados.
+- VRAM estimada para inferencia: no disponible de forma fiable. Como referencia orientativa, un modelo denso de ~10 000 M de parametros en fp16 requiere del orden de 20 GB solo para los pesos, mas cache KV; en cuantizacion de 4 bits rondaria los 6-7 GB, pero se desconoce si existen pesos cuantizados.
+- GPU recomendadas: no disponible. Por tamano del repo, un modelo de este volumen en fp16 encajaria en A100 40 GB, H100 80 GB o L40S 48 GB, pero es una estimacion no confirmada.
+- Compatibilidad con GPU de consumo: no confirmada. Si los pesos son fp16, no cabria en una RTX 4090 de 24 GB sin cuantizar; con cuantizacion a 4 bits podria intentarse, pero no hay artefactos publicados.
+- Opciones de despliegue: no disponible. No se confirma compatibilidad con vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse la categoria del modelo (tamano, modalidad, tarea), no es posible seleccionar alternativas comparables de forma fundamentada.
+No es posible establecer una comparativa rigurosa porque se desconocen parametros, contexto y rendimiento del modelo. A modo de referencia estructural, se comparan alternativas abiertas bien documentadas de orden de magnitud similar:
 
-| Criterio | MachineMinded/luminaries | Alternativa comparable |
-|---|---|---|
-| Parametros | no disponible | no disponible |
-| Contexto | no disponible | no disponible |
-| Rendimiento | no disponible | no disponible |
-| Licencia | Apache 2.0 | no disponible |
-| Disponibilidad | Publicado en Hugging Face, 0 descargas, 1 like | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Documentacion |
+|---|---|---|---|---|
+| MachineMinded/luminaries | no disponible | no disponible | Apache 2.0 | practicamente inexistente |
+| Llama 3.1 8B | 8 000 M | 128 000 tokens | Llama 3.1 Community | model card completa y benchmarks |
+| Mistral 7B v0.3 | 7 200 M | 32 000 tokens | Apache 2.0 | model card completa y benchmarks |
+| Qwen2.5 7B | 7 600 M | 128 000 tokens | Apache 2.0 | model card completa y benchmarks |
+
+La comparacion se ofrece solo como marco de referencia; no implica equivalencia de rendimiento ni de arquitectura con luminaries.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card no describe arquitectura, entrenamiento, datos ni uso previsto, lo que impide cualquier evaluacion rigurosa.
-- Imposibilidad de verificar capacidades: no se puede confirmar que el modelo genere texto, procese imagenes o realice cualquier otra tarea.
-- Sesgos conocidos: no disponible. Sin informacion sobre el corpus de entrenamiento no es posible analizar sesgos de genero, raza, idioma o dominio.
-- Riesgo de alucinacion: no evaluable sin conocer la naturaleza del modelo y sus datos de entrenamiento.
-- Limitaciones de contexto e idioma: no disponible.
-- Restricciones de licencia: la licencia declarada es Apache 2.0, que permite uso comercial y modificacion con obligacion de conservar avisos de copyright y licencia. No obstante, la procedencia de los pesos y de los datos subyacentes no esta documentada, por lo que persiste un riesgo legal no resuelto para uso comercial.
-- Trazabilidad: la etiqueta de Hugging Face incluye region:us, sin mas metadatos de origen.
-- Advertencia sobre la busqueda web: los resultados obtenidos corresponden a entidades distintas (Luminary.ai, useluminary.ai, Multiverse Computing) y no guardan relacion con este repositorio. No deben usarse como fuente de informacion sobre el modelo.
-- Recomendacion para produccion: no desplegar este modelo en entornos productivos sin obtener antes del autor documentacion tecnica, resultados de evaluacion y confirmacion de la procedencia de los datos.
+- Ausencia total de model card: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluaciones, lo que impide auditar sesgos o comportamientos.
+- Riesgo elevado de alucinacion y de salidas impredecibles: sin benchmarks ni evaluaciones publicadas no puede estimarse la fiabilidad del modelo.
+- Procedencia de los datos de entrenamiento desconocida: no puede descartarse el uso de corpus con derechos de autor o con sesgos no mitigados.
+- Idiomas y contexto desconocidos: no es posible planificar su uso en aplicaciones multilingues ni con documentos largos.
+- Licencia Apache 2.0 declarada, lo que en principio permite uso comercial, pero al no existir documentacion sobre el origen de los pesos ni sobre posibles restricciones adicionales, conviene revisar el repositorio y contactar con el autor antes de un uso comercial.
+- Cero descargas registradas: no hay evidencia de comunidad, mantenimiento ni soporte.
+- El autor remite a la pestana Community o al contacto directo para obtener informacion, lo que indica que la documentacion puede ampliarse en el futuro; conviene revisar el repositorio antes de cualquier decision.
+- No se recomienda su uso en produccion sin una evaluacion propia exhaustiva de calidad, seguridad y sesgos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MachineMinded/luminaries
+- Repositorio en Hugging Face: https://huggingface.co/MachineMinded/luminaries
+- Pestana Community del repositorio: https://huggingface.co/MachineMinded/luminaries/discussions
 - Perfil del autor en Hugging Face: https://huggingface.co/MachineMinded
-- Pestana Community del modelo (via de contacto indicada por el autor): https://huggingface.co/MachineMinded/luminaries/discussions
-- Luminary (Physics AI): https://luminary.ai/ (no relacionado con este repositorio)
-- Luminary models: https://luminary.ai/models/ (no relacionado con este repositorio)
-- Luminary AI: https://www.useluminary.ai/ (no relacionado con este repositorio)
-- Multiverse Computing y Luminary: https://quantumzeitgeist.com/multiverse-computing-luminary-test-chatbot/ (no relacionado con este repositorio)

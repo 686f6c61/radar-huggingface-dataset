@@ -2,98 +2,83 @@
 
 ## Resumen
 
-`okatti/mioh-roi-refine` es un adaptador de tipo IC-LoRA (in-context LoRA) publicado por el usuario okatti sobre el modelo de vídeo `SulphurAI/Sulphur-2-base`, según los metadatos del repositorio. La etiqueta `ltx-video` indica que la familia base es LTX-Video, un modelo de difusión de vídeo, y la etiqueta `video-restoration` junto con el nombre `roi-refine` (refinado de región de interés) apunta a un uso orientado a restaurar o mejorar zonas concretas de un vídeo manteniendo coherencia temporal.
+`okatti/mioh-roi-refine` es un modelo publicado en Hugging Face por el usuario okatti, derivado del modelo base `SulphurAI/Sulphur-2-base`. Se distribuye bajo la licencia `ltx-2-community-license` y su acceso está restringido (gated): es necesario aceptar las condiciones en la plataforma antes de poder descargarlo. El repositorio ocupa aproximadamente 204,9 GB, lo que sitúa el modelo en la categoría de pesos de gran tamano, probablemente en precision completa o en varias variantes de pesos.
 
-El repositorio no incluye documentación técnica publicada: no hay pipeline declarado, no se especifican idiomas, no hay resultados de benchmarks y el número de descargas y de "me gusta" es cero en el momento de la consulta. El tamaño del repo es de 19,5 GB y el acceso está restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de descargarlo. La licencia declarada es `ltx-2-community-license`.
+La información pública disponible es muy limitada: no se especifican la arquitectura, el numero de parámetros, la longitud de contexto ni los idiomas soportados. El tag `coreai` sugiere un uso orientado a pipelines de IA generativa, y la nomenclatura `roi-refine` apunta a un ajuste fino (fine-tuning) especializado en refinamiento de regiones de interés, un patrón habitual en modelos de visión o de generación de imagen/vídeo. El tag `not-for-all-audiences` indica que el contenido asociado puede no ser apto para todo público.
 
-Su relevancia práctica es limitada y muy específica: se trata de un adaptador experimental para refinado de vídeo dentro del ecosistema LTX, no de un modelo de propósito general. Además, el tag `not-for-all-audiences` sugiere que el modelo base o sus datos de ajuste incluyen contenido para adultos, lo que condiciona su uso en entornos productivos y corporativos.
+Por su vinculación con `Sulphur-2-base` y por el tamano del repositorio, se trata de un modelo pesado pensado para despliegues con hardware de gama alta, no para inferencia en GPU de consumo sin cuantización agresiva. Esta ficha recoge únicamente los datos verificables en la información proporcionada y marca como "no disponible" todo aquello que no se ha publicado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador IC-LoRA sobre un modelo de difusión de vídeo de la familia LTX-Video (según tags `ltx-video`, `ic-lora`); arquitectura interna del modelo base no documentada en la información disponible |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de vídeo; depende de resolución, número de frames y latentes del modelo base) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | `ltx-2-community-license` (etiquetada también como `license:other`) |
-| Formato de pesos | No disponible |
-| Tamaño del repositorio | 19,5 GB |
-| Modelo base | `SulphurAI/Sulphur-2-base` (finetune del mismo) |
-| Tipo de artefacto | IC-LoRA / adaptador de refinado de vídeo (`video-restoration`, `roi-refine`) |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Fecha de creación / actualización | 2026-10-24 / 2026-10-24 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | ltx-2-community-license |
+| Formato de pesos | no disponible |
+| Modelo base | SulphurAI/Sulphur-2-base |
+| Tamano del repositorio | 204,9 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Descargas | 24 |
+| Likes | 4 |
+| Fecha de creacion | 2026-10-24 |
+| Ultima actualizacion | 2026-12-04 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del adaptador ni del modelo base. Por las etiquetas del repositorio se deduce que se trata de un IC-LoRA, es decir, un adaptador de bajo rango entrenado con una señal de contexto adicional que condiciona la generación, aplicado sobre un modelo de difusión de vídeo de la familia LTX-Video. El nombre `roi-refine` sugiere que el condicionamiento se centra en una región de interés del fotograma, de modo que el adaptador repinta o mejora esa zona concreta en lugar de regenerar el vídeo completo.
+No se ha publicado información sobre la arquitectura interna del modelo (transformer, MoE, híbrida u otra), el numero de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El único dato estructural disponible es que se trata de un derivado de `SulphurAI/Sulphur-2-base`, del cual hereda presumiblemente la arquitectura base y sobre el que se habría aplicado un ajuste fino orientado al refinamiento de regiones de interés, a juzgar por el sufijo `roi-refine` del identificador.
 
-No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas. Tampoco se documenta si el adaptador se entrenó sobre el modelo base completo o sobre un finetune intermedio, ni si requiere pasos de preprocesado específicos (máscaras de ROI, alineación temporal, etc.). Cualquier afirmación sobre el proceso de entrenamiento sería especulativa y no debe asumirse.
+Tampoco se detalla si el ajuste se realizó mediante fine-tuning supervisado, LoRA u otra técnica, ni si se emplearon datos propietarios. El tamano del repositorio (204,9 GB) es coherente con pesos en precision alta (por ejemplo, fp32 o múltiples variantes de pesos), pero no permite inferir el numero de parámetros sin conocer la arquitectura y el numero de ficheros de pesos.
 
 ## Capacidades
 
-- Refinado de vídeo por regiones: el nombre y el tag `video-restoration` indican que el adaptador está pensado para mejorar zonas concretas de un vídeo (rostros, texto, detalles finos) sin regenerar el fotograma completo.
-- Restauración de metraje: uso previsto en limpieza de ruido, artefactos de compresión o pérdida de detalle en vídeo.
-- Integración en pipelines de difusión de vídeo basados en LTX-Video mediante el mecanismo IC-LoRA.
-- Condicionamiento por contexto: al ser un IC-LoRA, se espera que acepte una referencia o contexto adicional además del prompt, aunque el formato exacto no está documentado.
-- Generación/edición de vídeo heredada del modelo base `Sulphur-2-base`: no verificable con la información disponible.
-- Soporte de tool calling / function calling: no disponible (no es una capacidad propia de un modelo de difusión de vídeo).
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; no se declara ningún idioma.
-- Capacidades especiales: ninguna documentada más allá del refinado por ROI. No se confirma soporte de audio, visión multimodal ni modo "thinking".
+- Generación y refinamiento de contenido dentro de regiones de interés (ROI), a partir de la nomenclatura del modelo.
+- Capacidad de generación de texto, razonamiento, código o matemáticas: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Restauración de archivo audiovisual: aplicar el adaptador sobre fotogramas o secuencias antiguas para recuperar detalle en zonas degradadas (rostros, rótulos, texturas) manteniendo la coherencia temporal que un modelo de imagen por fotograma no garantiza.
-- Refinado selectivo de planos en postproducción: repintar únicamente una región (por ejemplo, un rostro o un objeto) tras un primer pase de upscaling, evitando regenerar el plano completo y reduciendo el coste computacional.
-- Limpieza de artefactos de compresión: usar el adaptador como segundo pase sobre vídeo comprimido con bloqueos o banding, actuando solo en las áreas afectadas.
-- Reparación de contenido generado previamente: corregir zonas defectuosas de un vídeo sintetizado por LTX-Video sin rehacer la secuencia entera, algo útil en iteraciones de producción creativa.
-- Mejora de material para doblaje o subtitulado: recuperar nitidez en la zona de la boca o en rótulos antes de un proceso de sincronización o localización.
-- Investigación en adaptadores IC-LoRA: servir como punto de partida para estudiar cómo el condicionamiento por región de interés afecta a la consistencia temporal en modelos de difusión de vídeo.
-- Prototipado de pipelines de restauración: combinarlo con el modelo base para comparar resultados frente a un refinado global, siempre que se acepten las condiciones de acceso y licencia.
+- Refinamiento de regiones de interés en pipelines de visión por computador: el modelo podría emplearse para mejorar la calidad de recortes o regiones seleccionadas dentro de una imagen, dado el sufijo `roi-refine` del identificador, aunque no se confirma la modalidad.
+- Ajuste fino sobre `Sulphur-2-base` para tareas específicas de dominio: al ser un derivado del modelo base, puede servir como punto de partida para experimentación con fine-tuning adicional en entornos de investigación.
+- Investigación comparativa de variantes derivadas: útil para estudiar el efecto de un ajuste especializado sobre el modelo base en tareas de refinamiento.
+- Prototipado en entornos con hardware de gama alta: su tamano (204,9 GB de repositorio) lo hace adecuado para despliegues en clústeres con GPUs de datacenter, no para pruebas ligeras en local.
+- Evaluación de licencias comunitarias restrictivas: sirve como caso de estudio de modelos gated con licencia `ltx-2-community-license` para equipos que necesiten evaluar implicaciones legales antes de adoptarlos.
+- Uso interno en flujos creativos o de edición asistida: si el modelo opera sobre imagen o vídeo, podría integrarse en herramientas de postproducción para refinar regiones concretas, siempre que la licencia lo permita.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas objetivas (PSNR, SSIM, LPIPS, FVD), comparativas con otros adaptadores ni evaluaciones cualitativas documentadas. Tampoco se dispone de datos de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia aritmética, un repositorio de 19,5 GB requiere al menos ~20 GB de memoria para cargar los pesos en precisión de 16 bits, además de la memoria del modelo base y de los latentes de vídeo, por lo que el consumo real será considerablemente mayor.
-- GPU recomendadas: no disponibles. Por el tamaño del artefacto, se sitúa en el rango de GPU de datacenter (A100, H100, L40S) o de consumer de gama alta con 24 GB o más; no hay confirmación del autor.
-- ¿Cabe en GPU de consumo? No confirmado. Un artefacto de este tamaño difícilmente cabe en GPUs de 8-12 GB sin cuantización, y no se documentan variantes cuantizadas.
-- Opciones de despliegue: no disponibles. Al ser un adaptador para un modelo de difusión de vídeo, el despliegue dependería de las herramientas compatibles con LTX-Video y con el formato de pesos concreto, que no se especifica.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio (204,9 GB) sugiere requisitos muy elevados en precision completa.
+- GPU recomendadas: no disponible; por el tamano, previsiblemente GPUs de datacenter (A100, H100 o superiores) en configuraciones multi-GPU.
+- ¿Cabe en GPU de consumo? No disponible; con 204,9 GB de pesos, sería necesario cuantizar de forma agresiva para intentar encajarlo en GPUs de consumo, y no se confirma que existan pesos cuantizados.
+- Opciones de despliegue: no disponible (no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / frames | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `okatti/mioh-roi-refine` | IC-LoRA de refinado de vídeo (ROI) | No disponible | No disponible | `ltx-2-community-license` | Gated, 0 descargas |
-| `SulphurAI/Sulphur-2-base` | Modelo base de vídeo (LTX-Video) | No disponible | No disponible | No disponible en la información dada | Público en Hugging Face |
-| LTX-Video (Lightricks) | Modelo de difusión de vídeo | No disponible | No disponible | No disponible en la información dada | Público |
-| Adaptadores IC-LoRA genéricos para LTX | Adaptadores de bajo rango | No disponible | No disponible | Variable | Variable |
-
-No se dispone de datos verificables para comparar rendimiento, contexto o calidad con alternativas. La comparativa anterior es estructural (tipo de artefacto y disponibilidad), no de rendimiento.
+No disponible. No se han publicado datos de rendimiento ni especificaciones que permitan una comparación rigurosa con alternativas de la misma categoría. El único punto de referencia es el modelo base `SulphurAI/Sulphur-2-base`, del que este modelo deriva, pero no se dispone de sus especificaciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: sin model card detallada, sin ejemplos de uso, sin instrucciones de inferencia ni formato de pesos declarado.
-- Cero tracción: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación por parte de la comunidad.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede bloquear automatizaciones y despliegues corporativos.
-- Licencia `ltx-2-community-license`: es una licencia comunitaria con posibles restricciones de uso comercial, atribución o redistribución. Debe revisarse el texto completo antes de cualquier uso en producción; no se asume permiso comercial.
-- Etiqueta `not-for-all-audiences`: el modelo está marcado como no apto para todo público, lo que sugiere contenido para adultos en el modelo base o en el ajuste. Inadecuado para entornos corporativos, educativos o productos dirigidos a menores.
-- Riesgo de alucinación visual: como todo modelo generativo aplicado a restauración, puede inventar detalles plausibles pero falsos (textos, rasgos faciales) en las regiones refinadas, un problema serio en contextos forenses o documentales.
-- Coherencia temporal no garantizada: el refinado por ROI puede introducir parpadeo o inconsistencias entre fotogramas si la máscara o el contexto no son estables.
-- Idiomas no declarados: no se puede asumir soporte multilingüe en los prompts.
-- Sin benchmarks: imposible estimar calidad objetiva frente a alternativas.
-- Fecha de creación futura respecto a la mayoría de referencias del ecosistema (2026-10-24), lo que refuerza la falta de validación externa.
+- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face antes de su descarga.
+- Licencia `ltx-2-community-license`: es una licencia comunitaria con posibles restricciones para uso comercial; conviene revisar sus términos antes de cualquier despliegue en producción.
+- Tag `not-for-all-audiences`: el contenido asociado puede no ser apto para todo público, lo que exige controles adicionales en aplicaciones de cara al usuario.
+- Ausencia de documentación técnica: no se publican arquitectura, parámetros, contexto ni idiomas, lo que dificulta evaluar su idoneidad para tareas concretas.
+- Riesgo de alucinación y sesgos: no evaluable sin información sobre entrenamiento y evaluación.
+- Tamano muy elevado (204,9 GB): implica costes de almacenamiento, transferencia e inferencia considerables, y limita su uso a infraestructuras de gama alta.
+- Sin benchmarks publicados: no es posible validar su rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/okatti/mioh-roi-refine
+- Modelo en Hugging Face: https://huggingface.co/okatti/mioh-roi-refine
 - Modelo base: https://huggingface.co/SulphurAI/Sulphur-2-base
-- Referencia del tag `ltx-video` (Lightricks LTX-Video, no verificada en la búsqueda): https://github.com/Lightricks/LTX-Video
-- No se han encontrado en la búsqueda web papers, blogs, repositorios ni demos adicionales relevantes para este modelo.

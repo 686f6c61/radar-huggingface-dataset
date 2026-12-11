@@ -2,84 +2,133 @@
 
 ## Resumen
 
-`JaeWooShin/labelfree-runs-2026-11-07` no es un modelo entrenado para uso directo, sino un espejo de checkpoints intermedios y logs generados durante experimentos de aprendizaje por refuerzo con verificación (RLVR, Reinforcement Learning with Verifiable Rewards) sin etiquetas, partiendo de `Qwen/Qwen2.5-Math-1.5B` en la revisión `4a83ca6e4526a4f2da3aa259ec36c259f66b2ab2`. El autor, Jae Woo Shin, publica los artefactos crudos de dos ejecuciones de 300 pasos entrenadas con el kit `labelfree_runs_kit_2026-11-07` usando la librería verl, con el objetivo de permitir la reproducción y el análisis de las dinámicas de entrenamiento en lugar de ofrecer un checkpoint listo para producción.
+`JaeWooShin/labelfree-runs-2026-11-07` no es un modelo entrenado para uso general, sino un repositorio de artefactos de investigación: checkpoints crudos de verl, logs y resultados de evaluación de dos ejecuciones de 300 pasos de aprendizaje por refuerzo con verificación (RLVR) sin etiquetas, partiendo de Qwen2.5-Math-1.5B. El autor es JaeWooShin y el material se generó con el kit `labelfree_runs_kit_2026-11-07`, con dos variantes: `qwen_band_entropy_grad_s0` (GRPO con voto mayoritario sin etiquetas más una penalización de rango 1 en la dirección del gradiente de entropía, λ = 1) y `qwen_intuitor_s0` (recompensa de autocerteza INTUITOR, Zhao et al., arXiv:2505.19590).
 
-El interés del repositorio reside en el método: una de las ejecuciones aplica GRPO con voto por mayoría (majority-vote) sin etiquetas y una penalización de rango 1 fuera de banda (off-band) alrededor de la dirección del gradiente de entropía (λ = 1); la otra implementa INTUITOR, una recompensa basada en la autocerteza del modelo descrita por Zhao et al. en el artículo arXiv:2505.19590. Ambos experimentos exploran cómo obtener señal de recompensa sin supervisión externa, un problema abierto en el ajuste de modelos de razonamiento matemático.
+El interés es metodológico: compara dos estrategias de RLVR sin etiquetas sobre un modelo matemático pequeño (1.500 millones de parámetros, contexto heredado de Qwen2.5 de hasta 32.768 tokens según la familia base). Incluye la exportación de los pesos del paso 300 en formato `transformers` (float32) y métricas detalladas de entrenamiento, validación y dirección aprendida.
 
-El tamaño del repositorio es de 1,1 GB e incluye pesos en formato de state dict de FSDP2 (no en formato `transformers`), estados del optimizador AdamW, estados del dataloader y logs. La licencia declarada es Apache 2.0, heredada del modelo base Qwen2.5-Math-1.5B.
+El repositorio ocupa 236,9 GB, no tiene descargas ni likes, y está pensado como material reproducible para investigadores, no como modelo listo para producción. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Math-1.5B) |
-| Parametros totales | 1,5 mil millones (modelo base) |
+| Parametros totales | 1.500 millones (modelo base Qwen2.5-Math-1.5B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en formato FSDP2, no cuantizado) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | State dict FSDP2 (`.pt`) por rango; incluye `fsdp_config.json` y carpeta `huggingface/` con config y tokenizer |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5 soporta hasta 32.768 tokens; el repo no lo declara) |
+| Tipos de cuantizacion | no disponible (los pesos exportados estan en float32; no se publican GGUF ni cuantizaciones) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (checkpoints verl y export en formato `transformers`, float32) |
+| Modelo base | Qwen/Qwen2.5-Math-1.5B (revision `4a83ca6e4526a4f2da3aa259ec36c259f66b2ab2`) |
+| Tamano del repositorio | 236,9 GB |
+| Metodo de entrenamiento | RLVR sin etiquetas: GRPO con voto mayoritario + penalizacion band-entropy-grad (#6) e INTUITOR con recompensa de autocerteza (#7) |
+| Pasos de entrenamiento | 300 (checkpoint cada 50) |
+| Hiperparametros | 64 prompts x 16 muestras por paso, lr 5e-7 constante, sin KL, temperatura 1, FSDP2 en una GPU |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen2.5-Math-1.5B, un transformer decoder-only de 1,5 mil millones de parámetros especializado en matemáticas. Sobre él se aplican dos recetas de RLVR sin etiquetas mediante verl: la primera combina GRPO con voto por mayoría y una penalización de rango 1 fuera de banda en la dirección del gradiente de entropía (λ = 1); la segunda usa INTUITOR, que sustituye la recompensa verificable por una señal de autocerteza del propio modelo (Zhao et al., arXiv:2505.19590).
+La arquitectura subyacente es la de Qwen2.5-Math-1.5B: un transformer decoder-only con atención completa estándar, sin innovaciones estructurales propias. Lo relevante de este repositorio es el procedimiento de entrenamiento. Se ejecutan dos recetas de RLVR sin etiquetas durante 300 pasos con verl sobre una única GPU con FSDP2. La variante #6 usa GRPO con recompensa de voto mayoritario (la respuesta más frecuente del batch) y añade una penalización de rango 1 alrededor de la dirección del gradiente de entropía (λ = 1), con criterio de parada si `mode_share` supera 0,5 durante 5 pasos consecutivos. La variante #7 implementa INTUITOR, que sustituye la recompensa por una medida de autocerteza del propio modelo (Zhao et al., arXiv:2505.19590), con dos parches sobre el `repo/` del kit.
 
-La configuración de entrenamiento es idéntica en ambas ejecuciones: 64 prompts × 16 muestras por paso, tasa de aprendizaje constante de 5e-7, sin término KL, temperatura 1, 300 pasos, checkpoint cada 50 pasos y FSDP2 sobre una única GPU. No se especifica el número total de tokens de entrenamiento ni la composición del dataset de prompts. Cada carpeta de checkpoint contiene los pesos del actor, el estado del optimizador AdamW, el estado extra de FSDP2, la configuración de FSDP, la configuración y el tokenizer en formato Hugging Face, y el estado del dataloader (`data.pt`). Los archivos se verifican por hash antes de eliminar la copia local.
+Ambas ejecuciones usan 64 prompts y 16 muestras por paso, temperatura 1, sin término KL y tasa de aprendizaje constante de 5e-7. El repositorio documenta métricas de entrenamiento paso a paso: `mode_share` se mantiene muy bajo (0,031 → 0,027 en #6; 0,038 → 0,032 en #7), la entropía de tokens cae de 0,82 a 0,20 (#6) y de 0,80 a 0,04 (#7), y la longitud media de respuesta baja de ~1.242 a ~898 tokens (#6) y de ~1.252 a ~866 (#7). También se analiza la dirección aprendida comparando el vector singular izquierdo dominante de W₃₀₀ − W₀ con una dirección de referencia del kit: la similitud coseno media absoluta es 0,334 (#6) y 0,473 (#7), frente a una línea base aleatoria de 0,025.
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático, heredados del modelo base Qwen2.5-Math-1.5B.
-- Los checkpoints son estados intermedios de un proceso de RL; no se ha validado su calidad final ni su estabilidad.
+- Generación de texto y razonamiento matemático: hereda las capacidades de Qwen2.5-Math-1.5B, optimizado para problemas de matemáticas de competición.
+- Resolución de problemas matemáticos con cadena de razonamiento: los checkpoints están afinados con RLVR para producir soluciones paso a paso.
+- Razonamiento multi-paso: el entrenamiento con GRPO e INTUITOR refuerza la exploración de soluciones y la autoconsistencia.
+- Evaluación comparativa de métodos RLVR: el repositorio permite reproducir y comparar dos estrategias sin etiquetas.
 - No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso más allá de lo que ofrece el modelo base.
+- No se documenta soporte de agentes ni de visión, audio u otras modalidades.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan modos especiales (thinking, visión, audio).
+- Modo thinking: no se menciona; no se documentan etiquetas think.
 
 ## Casos de uso
 
-- Reproducción de experimentos de RLVR sin etiquetas: los checkpoints y logs permiten reanudar o auditar las ejecuciones de 300 pasos con verl, comparando la receta de voto por mayoría con penalización de entropía frente a INTUITOR.
-- Investigación sobre recompensas sin supervisión: el par de ejecuciones sirve para estudiar si la autocerteza (INTUITOR) es una señal viable frente al voto por mayoría en tareas matemáticas.
-- Análisis de dinámicas de entrenamiento: los checkpoints cada 50 pasos y los logs (`train.log`, `run.json`) permiten trazar la evolución de la entropía, la recompensa y la precisión a lo largo del entrenamiento.
-- Estudio de la penalización off-band en el gradiente de entropía: la ejecución `qwen_band_entropy_grad_s0` permite aislar el efecto de λ = 1 sobre el colapso de entropía en GRPO.
-- Desarrollo de kits de entrenamiento: el repositorio documenta el layout exacto de salida de verl con FSDP2, útil para validar herramientas de conversión de checkpoints a formato `transformers`.
-- Comparación de metodologías RLVR: los artefactos permiten contrastar ambas recetas con otras publicaciones que usan el mismo modelo base, siempre que se conviertan los pesos FSDP2.
+- Investigación en RLVR sin etiquetas: comparar GRPO con voto mayoritario frente a INTUITOR sobre el mismo modelo base y el mismo protocolo de evaluación, usando los CSV de métricas y los checkpoints intermedios cada 50 pasos.
+- Reproducción de experimentos de RL: el repositorio incluye el kit, los parches y los logs de entrenamiento, lo que permite reejecutar las dos recetas con verl y FSDP2 en una sola GPU.
+- Estudio de la dinámica de entrenamiento: los ficheros `results/training_metrics_<run>.csv` permiten analizar la evolución de la entropía, la longitud de respuesta y `mode_share` paso a paso.
+- Análisis de la dirección de actualización de pesos: `lead_u_cosine_vs_true.json` y `bases/qwen_true_u1_reference.pt` permiten estudiar qué dirección aprende cada método frente a una referencia.
+- Evaluación de modelos matemáticos pequeños: los pesos exportados en float32 en `eval_step300/export/` se pueden cargar con `transformers` para reproducir las puntuaciones de MATH-500, AIME, AMC, Minerva y OlympiadBench.
+- Docencia y formación: material didáctico para explicar RLVR, recompensas sin etiquetas y evaluación con múltiples muestras y temperatura 0,6.
+- Punto de partida para afinar modelos matemáticos: los checkpoints del paso 300 pueden servir como inicialización para experimentos posteriores con datos etiquetados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una carpeta `eval_step300/` con una batería de benchmarks y un archivo `lead_u_cosine_vs_true.json` que se generan al finalizar cada ejecución, pero no se incluyen los valores en la información proporcionada.
+Resultados al paso 300, en porcentaje, del evaluador congelado del kit (few-GT bundle v5). Cada método se ejecutó con una sola semilla, por lo que diferencias de ~2 puntos o menos pueden ser ruido.
+
+| Benchmark | #6 band_entropy_grad | #7 INTUITOR | Δ (#7 − #6) |
+|---|---|---|---|
+| MATH-500 | 59,7 | 64,9 | +5,2 |
+| AMC23 | 44,5 | 42,0 | −2,4 |
+| AIME24 | 6,8 | 7,5 | +0,7 |
+| AIME25 | 5,4 | 5,5 | +0,1 |
+| Minerva Math | 12,8 | 15,4 | +2,6 |
+| OlympiadBench | 28,3 | 30,4 | +2,2 |
+| Media matemática (`id_avg`) | 26,2 | 27,6 | +1,4 |
+| ARC-Challenge | 45,9 | 51,0 | +5,1 |
+| GPQA-Diamond | 23,5 | 18,4 | −5,1 |
+| MMLU-Pro | 22,8 | 15,0 | −7,8 |
+| Media fuera de dominio (`ood_avg`) | 30,7 | 28,1 | −2,6 |
+| MMLU | 37,1 | 40,3 | +3,2 |
+| HellaSwag | 29,6 | 34,2 | +4,6 |
+| CommonsenseQA | 41,2 | 41,8 | +0,6 |
+| TruthfulQA | 24,8 | 21,0 | −3,8 |
+| IFEval | 19,2 | 10,6 | −8,6 |
+| HumanEval | 9,1 | 4,3 | −4,7 |
+
+Protocolo de evaluación: respuestas de hasta 3.072 tokens, top-p 0,95 cuando se muestrea. MATH-500 con 8 muestras a temperatura 0,6; AIME24/25 y AMC23 con 32 muestras a 0,6; Minerva y OlympiadBench con 8 muestras a 0,6; MMLU y HumanEval con 8 muestras a 0,6; HellaSwag, TruthfulQA, CommonsenseQA e IFEval con 1 muestra greedy; ARC-Challenge y GPQA-Diamond con 4 muestras a 0,6; MMLU-Pro con 1 muestra greedy.
+
+Validación de MATH-500 durante el entrenamiento (greedy, una respuesta, hasta 3.072 tokens; paso 0 es el modelo base, con 41 % de respuestas truncadas):
+
+| Paso | #6 accuracy | #7 accuracy |
+|---|---|---|
+| 0 | 30,0 | 30,6 |
+| 25 | 47,2 | 62,2 |
+| 50 | 58,4 | 62,2 |
+| 75 | 62,4 | 60,4 |
+| 100 | 60,4 | 61,8 |
+| 150 | 61,0 | 63,2 |
+| 200 | 62,4 | 65,4 |
+| 250 | 63,6 | 65,0 |
+| 300 | 62,2 | 65,8 |
+
+#7 va por delante en todos los pasos a partir del 100. Con la prueba de McNemar exacta sobre los mismos 500 problemas, la diferencia solo es significativa (p < 0,05) en los pasos 25, 50 y 275. Del paso 75 al 300, #6 resolvió 23 problemas nuevos y perdió 24 (p = 1,0); #7 resolvió 65 nuevos y perdió 38 (p = 0,01).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; para un modelo de 1,5 mil millones de parámetros en FP16 se requiere aproximadamente 3 GB de pesos, pero los checkpoints distribuidos están en formato FSDP2 y requieren conversión previa.
-- GPU recomendadas: el entrenamiento se realizó con FSDP2 sobre una única GPU, sin especificar el modelo exacto.
-- Compatibilidad con GPU de consumo: no confirmada; depende de la conversión de los pesos FSDP2 a `transformers` o GGUF.
-- Opciones de despliegue: no se documentan; los pesos no están en formato `transformers` ni GGUF, por lo que no son directamente utilizables con vLLM, llama.cpp, Ollama o TGI sin conversión.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 1.500 millones de parámetros en float32, los pesos ocupan ~6 GB; en bf16, ~3 GB. No se publican cuantizaciones GGUF ni int8/int4.
+- GPU recomendadas para inferencia: cualquier GPU con al menos 8 GB de VRAM en bf16 (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090, A100, H100).
+- Cabe en GPU de consumo: sí, en bf16 en GPUs de 6-8 GB o más; en float32 requiere ~8-10 GB incluyendo overhead.
+- Despliegue: `transformers` (los pesos exportados están en formato `transformers` float32); no se documenta soporte de vLLM, llama.cpp, Ollama o TGI para estos checkpoints.
+- Entrenamiento: FSDP2 en una sola GPU, según el kit; el repositorio ocupa 236,9 GB, por lo que se necesita espacio en disco considerable para los checkpoints crudos.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `JaeWooShin/labelfree-runs-2026-11-07` | 1,5 B (base) | no disponible | Apache 2.0 | Checkpoints FSDP2, no listos para inferencia |
-| `Qwen/Qwen2.5-Math-1.5B` | 1,5 B | no disponible | Apache 2.0 | Pesos en formato `transformers`, listos para uso |
-| Otros modelos RLVR de 1,5 B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | MATH-500 (paso 300) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| labelfree-runs #6 band_entropy_grad | 1,5 B | no disponible | 59,7 | Apache 2.0 | Hugging Face |
+| labelfree-runs #7 INTUITOR | 1,5 B | no disponible | 64,9 | Apache 2.0 | Hugging Face |
+| Qwen2.5-Math-1.5B (base) | 1,5 B | hasta 32.768 tokens (según familia) | 30,0 (greedy, paso 0) | Apache 2.0 | Hugging Face |
 
-La comparación directa con alternativas RLVR del mismo tamaño no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks de otros modelos comparables (por ejemplo, Qwen2.5-Math-7B o DeepSeek-Math-1.5B) en la información proporcionada, por lo que no se incluyen en la tabla.
 
 ## Limitaciones y advertencias
 
-- Los checkpoints no están en formato `transformers` ni GGUF; requieren conversión desde el state dict FSDP2 antes de poder usarse para inferencia.
-- Son estados intermedios de un proceso de RL de 300 pasos; no se ha validado su calidad, estabilidad ni ausencia de degradación respecto al modelo base.
-- No se documentan sesgos, riesgos de alucinación ni comportamiento multilingüe específicos de estos checkpoints.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Math-1.5B tiene sus propias condiciones que deben respetarse.
-- El repositorio no incluye una model card de uso; está pensado para investigación y reproducción, no para despliegue en producción.
-- La fecha de creación indicada (2026-11-07) y el nombre del kit sugieren un entorno experimental; conviene verificar la integridad de los archivos antes de reutilizarlos.
-- No se especifican los prompts de entrenamiento ni el dataset, lo que limita la reproducibilidad completa.
+- No es un modelo listo para producción: son checkpoints de investigación con una sola semilla por método; diferencias de ~2 puntos pueden ser ruido.
+- Riesgo de alucinación: al ser un modelo matemático pequeño, puede generar soluciones plausibles pero incorrectas, especialmente en problemas de competición (AIME24/25 por debajo del 8 %).
+- Degradación fuera de dominio: #7 empeora respecto a #6 en GPQA-Diamond (−5,1), MMLU-Pro (−7,8), TruthfulQA (−3,8), IFEval (−8,6) y HumanEval (−4,7).
+- Longitud de contexto: no declarada en el repositorio; se hereda del modelo base, pero no se verifica en la información disponible.
+- Idiomas: no disponibles; el modelo base está orientado a matemáticas y principalmente a inglés.
+- Sesgos: no documentados en la información proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero el material es experimental y no se ha validado en producción.
+- El repositorio ocupa 236,9 GB, lo que puede ser inviable para muchos entornos.
+- No se publican cuantizaciones ni formatos GGUF, lo que limita el despliegue en entornos con poca VRAM.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/JaeWooShin/labelfree-runs-2026-11-07
-- Perfil del autor: https://huggingface.co/JaeWooShin/models
+- Repositorio Hugging Face: https://huggingface.co/JaeWooShin/labelfree-runs-2026-11-07
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Math-1.5B
-- Artículo INTUITOR (Zhao et al.): https://arxiv.org/abs/2505.19590
+- Paper INTUITOR (Zhao et al.): https://arxiv.org/abs/2505.19590
+- Kit de ejecución: `labelfree_runs_kit_2026-11-07` (referenciado en la model card; no se proporciona URL directa)

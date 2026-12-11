@@ -2,83 +2,93 @@
 
 ## Resumen
 
-Swimming pool detector OAM es un modelo de deteccion de objetos publicado en Hugging Face por el usuario AbdelrahmanU3. Se trata de un detector especializado en la identificacion de piscinas en imagenes, una tarea habitual en analisis de imagenes aereas y satelitales, valoracion inmobiliaria, catastro y verificacion de aseguradoras. El sufijo "OAM" en el nombre sugiere su uso sobre imagenes de ortofotos aereas, aunque el autor no ha documentado el dominio concreto de entrenamiento.
+Swimming Pool Detector (OAM, ONNX 512) es un detector de objetos de una sola etapa basado en YOLO11m, especializado en identificar piscinas exteriores en imagenes satelitales y aereas de muy alta resolucion. Lo publica AbdelrahmanU3 como exportacion ONNX de los pesos originales de `mozilla-ai/swimming-pool-detector`, sin reentrenamiento adicional. Su proposito es operar en el ecosistema de la plataforma fAIr de HOT (Humanitarian OpenStreetMap Team) y en chips de OpenAerialMap, facilitando la cartografia asistida de piscinas en OpenStreetMap.
 
-La model card del repositorio es practicamente inexistente: solo contiene la declaracion de licencia AGPL-3.0, sin descripcion de la arquitectura, del conjunto de datos de entrenamiento ni de metricas de evaluacion. El modelo no registra descargas ni likes en el momento de redactar esta ficha, y no se ha asociado a ninguna pipeline oficial de Hugging Face, por lo que no puede confirmarse si es un detector YOLO, un modelo de segmentacion u otra arquitectura de vision.
+El modelo resuelve un problema muy concreto: la deteccion de una unica clase (`swimming_pool`) sobre recortes de 512 x 512 pixeles a zoom 18, con una resolucion de ground sample distance de aproximadamente 0,30 m por pixel en el ecuador. Frente al checkpoint original de Ultralytics, esta version aporta un grafo ONNX de formas estaticas, simplificado con onnxslim y con opset 18, lo que simplifica el despliegue en entornos de inferencia sin dependencia del framework de entrenamiento.
 
-La relevancia de este tipo de modelos radica en la demanda de herramientas de analisis geoespacial automatizado: detectar piscinas sobre imagenes aereas permite estimar nivel socioeconomico de zonas, verificar coberturas de seguro de vivienda o auditar impuestos locales. No obstante, la falta total de documentacion exige una evaluacion propia por parte de cualquier equipo que quiera usarlo en produccion.
+Es relevante para equipos que necesitan un detector ligero (80,4 MB) y determinista para pipelines de teledeteccion, con inferencia via ONNX Runtime. No es un modelo de lenguaje ni un modelo multimodal: es exclusivamente un detector de cajas axis-aligned de una sola clase.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | YOLO11m (Ultralytics), detector de una etapa, 1 clase: `swimming_pool` |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no aplica) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada fija de 512 x 512) |
+| Tipos de cuantizacion | no disponible (el repo distribuye ONNX float32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | ONNX (opset 18, formas estaticas, simplificado con onnxslim); fichero `swimming_pool_yolo11m_512.onnx` de 80,4 MB |
 
 ## Arquitectura y entrenamiento
 
-La model card no aporta informacion sobre la arquitectura del modelo. Dado que el repositorio se etiqueta como detector de piscinas y no esta asociado a ninguna pipeline estandar de Hugging Face (object-detection, image-segmentation, etc.), no puede afirmarse si se trata de un detector tipo YOLO, un modelo basado en Transformer (DETR, RT-DETR), un clasificador por ventanas deslizantes o un modelo de segmentacion semantica. El nombre "OAM" podria referirse a Orthophoto Aerial Mapping o a un conjunto de datos concreto, pero el autor no lo ha aclarado.
+La arquitectura es YOLO11m de Ultralytics, un detector denso de una etapa con tres escalas de prediccion (64 x 64, 32 x 32 y 16 x 16 celdas), lo que da 5376 anclas por imagen. La entrada es un tensor `images` de forma fija `(1, 3, 512, 512)` en float32, RGB, NCHW y valores en [0, 1] (pixel dividido por 255). La salida es `output0` de forma `(1, 5, 5376)`: cuatro filas con `cx, cy, w, h` en pixeles de la entrada y una fila con la puntuacion de piscina tras sigmoide. El grafo no incluye filtrado por confianza ni supresion de no maximos, que debe aplicar el llamante.
 
-Tampoco hay datos sobre el entrenamiento: numero de imagenes, resolucion, procedencia del dataset (imagenes aereas, satelitales o fotografias terrestres), aumento de datos aplicado o metricas de validacion (mAP, IoU, precision/recall). Esta ausencia de documentacion es habitual en modelos subidos por usuarios individuales sin model card completa, y obliga a inspeccionar los ficheros del repositorio (config, pesos, scripts de inferencia) para inferir la arquitectura real.
+El entrenamiento lo realizo Mozilla AI partiendo de los pesos preentrenados `yolo11m.pt`, con fine-tuning sobre el dataset `mozilla-ai/osm-swimming-pools`: unas 7400 imagenes de 512 x 512 a zoom 18 procedentes de imagenes satelitales de Mapbox (estilo `satellite-v9`), con etiquetas derivadas de poligonos `leisure=swimming_pool` de OpenStreetMap convertidos a cajas delimitadoras y descartando piscinas interiores. La cobertura geografica se organiza en dos grupos, Galicia y Viana do Castelo (noroeste de la peninsula iberica). Los hiperparametros registrados en el checkpoint son 10 epocas, paciencia de early stopping de 3, batch de 16, optimizador AdamW, learning rate inicial 0,01 con schedule coseno, 3 epocas de warmup y aumento de datos con volteos vertical y horizontal a 0,5, mosaic a 1,0 (con `close_mosaic=10`) y perturbaciones HSV de 0,015/0,7/0,4. El export ONNX se genero con Ultralytics 8.4.191 sobre el checkpoint de Ultralytics 8.3.85 fechado el 2025-03-07.
 
 ## Capacidades
 
-- Deteccion de piscinas en imagenes, presumiblemente aereas u ortofotos, segun el nombre del modelo.
-- No hay documentacion de capacidades adicionales: no consta soporte de segmentacion de instancias, estimacion de dimensiones ni clasificacion de tipos de piscina.
-- No es un modelo de lenguaje: no tiene capacidades de generacion de texto, razonamiento, codigo ni matematicas.
-- No consta soporte de tool calling, agentes ni razonamiento multi-paso.
-- No consta soporte multilingue ni de modalidades de audio o video.
+- Deteccion de piscinas exteriores en imagenes satelitales y aereas, con cajas axis-aligned y una puntuacion de confianza por caja.
+- Salida determinista con formas estaticas, apta para pipelines de inferencia por lotes de tamano fijo.
+- Integracion con la plataforma fAIr de HOT y con chips de OpenAerialMap para flujos de mapeo asistido.
+- Inferencia via ONNX Runtime sin dependencia de PyTorch ni de Ultralytics en produccion.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues ni de generacion de texto.
+- No dispone de modo thinking, vision general, audio ni otras modalidades.
+- Una unica clase de objeto: no detecta piscinas interiores ni otras categorias.
 
 ## Casos de uso
 
-- **Catastro y fiscalidad local:** los ayuntamientos pueden usar el detector sobre ortofotos para identificar piscinas no declaradas y contrastarlas con los registros de tributos locales, reduciendo inspecciones manuales.
-- **Sector asegurador:** las aseguradoras pueden verificar si una vivienda declarada dispone de piscina, dato relevante para el calculo de primas y la evaluacion de riesgos (ahogamientos, responsabilidad civil).
-- **Analisis inmobiliario y valoracion:** las plataformas de tasacion pueden enriquecer automaticamente fichas de propiedades detectando piscinas en imagenes aereas del entorno, un atributo con impacto directo en el valor de mercado.
-- **Estudios socioeconomicos y ge marketing:** las empresas de analisis geoespacial pueden cuantificar la densidad de piscinas por seccion censal como variable proxy de renta para segmentacion comercial o estudios urbanisticos.
-- **Gestion de recursos hidricos:** en regiones con estrés hidrico, la administracion puede estimar el numero de piscinas por municipio para modelar el consumo de agua asociado a su llenado y mantenimiento.
-- **Mantenimiento de infraestructuras deportivas y comunitarias:** gestores de comunidades de vecinos o instalaciones publicas pueden auditar el estado y existencia de piscinas en grandes portfolios de inmuebles a partir de imagenes periodicas.
-
-En todos los casos, la falta de metricas publicadas exige validar la precision del detector sobre una muestra etiquetada propia antes de usarlo en produccion.
+- Mapeo asistido en OpenStreetMap: ejecutar el detector sobre chips de OAM y proponer poligonos o cajas de `leisure=swimming_pool` para revision humana en fAIr, reduciendo el trabajo manual de digitalizacion en zonas sin cobertura completa.
+- Control de calidad de datos OSM: comparar las detecciones con las piscinas ya registradas para localizar omisiones o geometrias desactualizadas en areas de interes.
+- Inventario municipal de piscinas exteriores: procesar ortofotos o teselas a zoom 18 de un termino municipal para obtener un censo preliminar con coordenadas y confianza por deteccion.
+- Planificacion de muestreo sobre grandes extensiones: aplicar el modelo como filtro previo para priorizar teselas candidatas antes de una inspeccion visual detallada, dado su bajo coste computacional por imagen.
+- Integracion en pipelines de teledeteccion: desplegar el ONNX con ONNX Runtime en un servicio que reciba teselas XYZ de zoom 18, las redimensione a 512 x 512 y devuelva cajas en coordenadas del recorte.
+- Analisis de series temporales de imagenes: repetir la deteccion sobre la misma tesela en distintas fechas para detectar altas o bajas de piscinas, siempre que la resolucion se normalice al escala de entrenamiento.
+- Prototipado en entornos sin GPU: la inferencia ONNX en CPU es viable por el tamano reducido del grafo (80,4 MB) y la entrada fija de 512 x 512.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de deteccion (mAP@0.5, mAP@0.5:0.95, precision, recall) ni comparativas con otros detectores de piscinas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al desconocer el tamano del modelo, no puede estimarse el consumo; los detectores de objetos ligeros (YOLOv8n/s, por ejemplo) suelen operar con menos de 4 GB de VRAM, pero esto es una referencia general, no un dato del modelo.
-- GPU recomendadas: no disponible. Dado el tipo de tarea, es probable que una GPU de consumo (RTX 3060, RTX 4060 o superior) sea suficiente, pero debe verificarse inspeccionando los pesos.
-- Consumer GPU: no disponible; sin datos de tamano no puede confirmarse, aunque los detectores especializados suelen ser ligeros.
-- Opciones de despliegue: no disponibles de forma documentada. Si el modelo usa formato estandar (PyTorch, ONNX o pesos YOLO), podria desplegarse con librerias como Ultralytics, Hugging Face Transformers o ONNX Runtime; habra que comprobar el formato real de los ficheros del repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con entrada fija de 512 x 512 y un grafo de 80,4 MB, el consumo es reducido y cabe holgadamente en GPUs de gama media.
+- GPU recomendadas: no documentadas por el autor; cualquier GPU con soporte de ONNX Runtime (CUDA o TensorRT) es suficiente por el tamano del modelo.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU consumer moderna con al menos unos pocos GB de VRAM; no se especifica un minimo concreto.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), con posibilidad de exportar a TensorRT u otros backends compatibles con ONNX; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Licencia | Documentacion |
-|---|---|---|---|---|
-| AbdelrahmanU3/swimming-pool-detector-OAM | Deteccion de piscinas | no disponible | AGPL-3.0 | Model card minima |
-| YOLOv8 (Ultralytics) ajustado a deteccion de piscinas | Deteccion de objetos generica, afinable a piscinas | 3,2M-68,2M segun variante | AGPL-3.0 (variantes open) | Documentacion extensa, benchmarks publicados |
-| RT-DETR (Baidu) ajustado a imagenes aereas | Deteccion de objetos en tiempo real | 20M-42M | Apache-2.0 | Documentacion extensa, benchmarks publicados |
+| Modelo | Arquitectura | Parametros | Contexto / entrada | Clases | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| AbdelrahmanU3/swimming-pool-detector-OAM | YOLO11m, ONNX estatico | no disponible | 512 x 512 fijo | 1 | AGPL-3.0 | Hugging Face |
+| mozilla-ai/swimming-pool-detector | YOLO11m, checkpoint Ultralytics | no disponible | 512 x 512 (entrenamiento) | 1 | no disponible en la informacion | Hugging Face |
+| yolo11m.pt (Ultralytics) | YOLO11m preentrenado generico | no disponible | configurable | 80 (COCO) | no disponible en la informacion | Ultralytics |
 
-No existen alternativas publicas ampliamente adoptadas dedicadas exclusivamente a deteccion de piscinas; la practica habitual es afinar detectores genericos (YOLO, DETR, Faster R-CNN) sobre datasets aereos etiquetados. Cualquiera de estas alternativas documentadas ofrece mayor trazabilidad que el modelo fichado.
+La comparativa se limita al modelo base y al checkpoint preentrenado del que deriva; no se dispone de datos de rendimiento de alternativas especificas para deteccion de piscinas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Documentacion ausente:** la model card no describe arquitectura, datos de entrenamiento ni metricas, lo que impide evaluar fiabilidad, sesgos o dominio de aplicacion antes de probarlo.
-- **Riesgo de dominio incorrecto:** si el modelo se entreno sobre fotografias terrestres y se aplica a ortofotos aereas (o viceversa), el rendimiento puede degradarse severamente.
-- **Sesgos potenciales:** los detectores entrenados sobre imagenes aereas de una region geografica concreta pueden fallar en regiones con estilos de construccion, climas o resoluciones de imagen distintos.
-- **Alucinaciones/falsos positivos:** en deteccion aerea, elementos como lagunas, cubiertas azules, lonas o sombras pueden confundirse con piscinas; sin metricas publicadas, la tasa de falsos positivos es desconocida.
-- **Licencia AGPL-3.0:** es una licencia de copyleft fuerte. Si se integra el modelo en un servicio accesible por red, la AGPL exige liberar el codigo fuente completo de la aplicacion derivada. Esto puede ser inviable para productos comerciales cerrados y debe revisarse con asesoramiento legal antes de uso en produccion.
-- **Sin soporte aparente:** cero descargas y cero likes indican un proyecto sin comunidad ni mantenimiento demostrado; no hay garantia de correccion de errores ni de actualizaciones.
-- **Fecha del repositorio:** la fecha de creacion indicada (2026-10-31) es posterior a la fecha de corte de esta ficha, por lo que los metadatos podrian no ser fiables.
+- Entrenado solo con imagenes del noroeste de la peninsula iberica (Galicia y Viana do Castelo); el rendimiento puede degradarse en otras regiones con tipologias de piscina, vegetacion o materiales distintos.
+- Requiere que la escala de ground sample distance coincida con la de entrenamiento (zoom 18, aproximadamente 0,30 m por pixel en el ecuador). Redimensionar un chip de zoom 20 sin ajustar la extension terrestre hace que las piscinas aparezcan unas cuatro veces mayores que en entrenamiento.
+- No detecta piscinas interiores ni ninguna otra clase de objeto.
+- El grafo no incluye filtrado por confianza ni supresion de no maximos; el llamante debe implementarlos, con el riesgo de duplicados o falsos positivos si se omite.
+- Riesgo de alucinacion en el sentido de falsos positivos sobre estructuras con firma visual similar (depositos, estanques, tejados azules); no se documentan metricas de precision o recall.
+- Sesgos conocidos: no se documentan analisis de sesgo por region, tipo de cubierta o estacion del ano.
+- Licencia AGPL-3.0: el uso comercial en servicios en red exige cumplir las obligaciones de copyleft de la AGPL, lo que puede condicionar su integracion en productos propietarios.
+- Modelo sin mantenimiento documentado y con cero descargas en el momento de la consulta; conviene validar su comportamiento en el dominio objetivo antes de usarlo en produccion.
+- Las etiquetas derivan de OSM, por lo que heredan sus sesgos de cobertura y calidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AbdelrahmanU3/swimming-pool-detector-OAM
-- Model card, paper o demo: no disponibles en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/AbdelrahmanU3/swimming-pool-detector-OAM
+- Modelo base: https://huggingface.co/mozilla-ai/swimming-pool-detector
+- Dataset de entrenamiento: https://huggingface.co/datasets/mozilla-ai/osm-swimming-pools
+- Herramienta de creacion del dataset: https://github.com/mozilla-ai/osm-ai-helper
+- Plataforma fAIr de HOT: https://github.com/hotosm/fAIr
+- OpenAerialMap: no disponible en la informacion proporcionada como enlace directo
+- Ultralytics (framework de entrenamiento y export): no disponible en la informacion proporcionada como enlace directo

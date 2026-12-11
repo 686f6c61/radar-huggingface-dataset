@@ -47,16 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Kai9987kai (Kai piper) - Hugging Face",
-      "url": "https://huggingface.co/Kai9987kai/models",
-      "snippet": "AI & ML interests ... Recent Activity updated a model 28 days ago ... published a model 28 days ago ... updated a dataset 3 months ago"
-    },
-    {
-      "title": "Kai9987kai (Kai piper) - Hugging Face",
-      "url": "https://huggingface.co/Kai9987kai",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 1 month ago ... published a model about 1 month ago ... updated a dataset 3 months ago"
-    }
-  ]
+  "sources": []
 }

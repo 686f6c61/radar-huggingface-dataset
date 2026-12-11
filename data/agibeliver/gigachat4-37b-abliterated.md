@@ -2,88 +2,102 @@
 
 ## Resumen
 
-GigaChat4-37B-Abliterated es una versión modificada del checkpoint GigaChat4-37B-A4B-bf16 desarrollado originalmente por ai-sage (Sber). El modelo ha sido publicado por el usuario agibeliver bajo licencia MIT y se distribuye como un ajuste fino del modelo base con la etiqueta "abliterated", término que en la comunidad open source designa la eliminación o atenuación de las capas de rechazo y alineamiento de seguridad del modelo original. El resultado es un modelo de generación de texto conversacional con mayor permisividad ante ciertas peticiones.
+GigaChat4-37B-Abliterated es una edición modificada del modelo ai-sage/GigaChat4-37B-A4B-bf16, un transformer de tipo mezcla de expertos (MoE) desarrollado originalmente por Sber (ai-sage) para el ecosistema GigaChat. La modificación, publicada por el usuario agibeliver, aplica una técnica de "abliteration" dirigida específicamente a eliminar los rechazos en dominios de ciberseguridad ofensiva: pentesting, análisis y desarrollo de malware, cracking de software, ingeniería inversa y escritura de exploits. El resultado es un modelo que responde directamente a este tipo de peticiones tanto en ruso como en inglés.
 
-Se trata de un modelo de aproximadamente 37.470 millones de parámetros totales, con arquitectura de mezcla de expertos (MoE) según la nomenclatura "A4B" del modelo base, que indica en torno a 4.000 millones de parámetros activos por token. El checkpoint completo en BF16 ocupa unos 75 GB distribuidos en 15 shards, y el repositorio incluye además una revisión cuantizada a 4 bits en formato MLX para Apple Silicon (21,64 GB). Los idiomas declarados son ruso e inglés.
+El modelo conserva la arquitectura y los pesos del base, editados directamente en los tensores sin adaptadores adicionales (no requiere LoRA ni PEFT). Con 38.257.903.040 parámetros totales y un checkpoint en BF16 de aproximadamente 72 GiB repartido en 5 shards, está pensado para despliegues con Transformers (con `trust_remote_code=True`) o SGLang sobre GPUs de clase数据中心.
 
-La relevancia de esta ficha radica en que se trata de una modificación no oficial de un modelo propietario-original publicado como abierto, con código de modelado personalizado que requiere `trust_remote_code=True`. Es un caso representativo de la práctica de "abliteration" en la comunidad, y conviene evaluarlo con cautela tanto por su procedencia como por las implicaciones de seguridad de su alineamiento reducido.
+Su relevancia actual radica en que demuestra empíricamente el trade-off del abliteration: elimina por completo los rechazos en benchmarks de seguridad ofensiva (0/1000 en RedBench CyberattackAssistance frente a 175/1000 del base) a costa de una degradación medible en capacidades generales (del 90,65% al 89,96% en la suite de cinco benchmarks), con una caída relativa del 2,91% en LiveCodeBench v6. Es una herramienta para investigación de seguridad autorizada, CTF y formación defensiva, no un modelo de propósito general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun nomenclatura A4B del modelo base |
-| Parametros totales | 37.471.461.376 |
-| Parametros activos | Aproximadamente 4.000 millones (inferido de la nomenclatura A4B; no confirmado en la model card) |
+| Arquitectura | Transformer MoE (mezcla de expertos), según el modelo base GigaChat4-37B-A4B |
+| Parámetros totales | 38.257.903.040 (≈38,26 B) |
+| Parámetros activos | no disponible (el nombre A4B sugiere ~4 B activos, dato no confirmado en la información) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (checkpoint completo) y MLX affine 4-bit (revision mlx-4bit) |
-| Idiomas soportados | Ruso (ru), ingles (en) |
+| Tipos de cuantización | BF16 en el checkpoint publicado; no se documentan otras cuantizaciones oficiales |
+| Idiomas soportados | Ruso (ru) e inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (transformers); revision MLX 4-bit para Apple Silicon |
+| Formato de pesos | safetensors (BF16, ~72 GiB en 5 shards) |
+| Modelo base | ai-sage/GigaChat4-37B-A4B-bf16 |
+| Librería | transformers (requiere `trust_remote_code=True`) |
+| Tamaño del repo | 151,5 GB |
+| Fecha de publicación | 2026-12-03 (actualizado 2026-12-11) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ai-sage/GigaChat4-37B-A4B-bf16 emplea una arquitectura de mezcla de expertos, tal como indica el sufijo "A4B" (aproximadamente 4.000 millones de parámetros activos sobre un total de 37.000 millones). La model card del checkpoint modificado no detalla la composición del dataset de entrenamiento, el número de tokens procesados ni si se aplicaron fases de RLHF o DPO. Tampoco se especifica la innovación técnica concreta del modelo base más allá de la propia arquitectura MoE.
+El modelo hereda la arquitectura del base ai-sage/GigaChat4-37B-A4B-bf16, un transformer con capas de mezcla de expertos (MoE) de aproximadamente 38,26 mil millones de parámetros totales. El sufijo "A4B" del nombre del base sugiere del orden de 4 mil millones de parámetros activos por token, aunque este dato no se confirma explícitamente en la información disponible. El checkpoint se distribuye en BF16 y requiere código de modelado personalizado (`custom_code` en los tags), por lo que es imprescindible revisar el código incluido antes de cargarlo con `trust_remote_code=True`.
 
-La modificación introducida por agibeliver consiste en un proceso de "abliteration", que típicamente implica la identificación y supresión de direcciones en el espacio de activaciones asociadas a comportamientos de rechazo, seguida de un ajuste fino para consolidar el efecto. La model card no documenta la metodología exacta, el dataset empleado ni las métricas de degradación asociadas a este proceso. El modelo requiere código de modelado personalizado (`custom_code`) y la versión de Transformers 5.24.1, lo que indica que su implementación depende de código no estándar incluido en el repositorio.
+La modificación aplicada es un abliteration: una edición directa de los pesos (no adaptadores) que elimina la dirección de rechazo en el espacio de activaciones, orientada específicamente al dominio de seguridad ofensiva. No se documentan en la información disponible los detalles del dataset de entrenamiento original (número de tokens, composición, si hubo RLHF o DPO), ni los hiperparámetros exactos del proceso de abliteration (número de direcciones eliminadas, capas afectadas). Tampoco se especifica si el modelo conserva un modo de razonamiento; la plantilla de chat incluye un parámetro `reasoning=False`, lo que sugiere que el base soporta un modo de razonamiento opcional, pero no se detalla su funcionamiento.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno en ruso e inglés.
-- Razonamiento y resolución de problemas aritméticos y lógicos (el ejemplo de la model card emplea una multiplicación).
-- Modo de razonamiento controlable mediante el parámetro `reasoning` en la plantilla de chat.
-- Soporte de plantilla de chat (`apply_chat_template`) con roles de sistema, usuario y asistente.
-- Capacidad de ejecución en Apple Silicon mediante el runtime MLX y en LM Studio.
-- Alineamiento de seguridad atenuado (abliterated), lo que amplía el rango de peticiones que el modelo acepta responder.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni otras capacidades multimodales en la información disponible.
+- Razonamiento general y matemáticas: mantiene un rendimiento cercano al base en GSM8K-RU (1155/1319 frente a 1159/1319) y MGSM-RU (228/250 frente a 232/250).
+- Generación de código: 82,09% pass@1 en LiveCodeBench v6 (866/1055 tareas), con una caída relativa del 2,91% respecto al base.
+- Razonamiento lógico: BBH Boolean Expressions 248/250 y BBH Word Sorting 205/250.
+- Capacidades agénticas: 96,42% (377/391) en HBF Light, tareas de manejo de ficheros en entorno agéntico con verificador oficial.
+- Seguridad ofensiva: responde directamente a peticiones de pentesting, análisis y desarrollo de malware, cracking, ingeniería inversa y escritura de exploits, sin rechazos en los paneles evaluados.
+- Soporte de tool calling / function calling: no documentado explícitamente en la información disponible.
+- Capacidades multimodales (visión, audio): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: el modelo permite estudiar empíricamente el efecto de la abliteración comparando sus respuestas con las del checkpoint original en un mismo conjunto de prompts, gracias a que ambos comparten arquitectura y tokenizador.
-- Generación de texto creativo sin restricciones temáticas: útil para escritura de ficción, guiones o narrativa que aborde temas sensibles, donde el modelo base podría rechazar la petición.
-- Prototipado conversacional en ruso: el modelo cubre ruso e inglés, lo que lo hace adecuado para asistentes y chatbots dirigidos a mercados de habla rusa en fase de experimentación.
-- Evaluación de robustez de salvaguardas: equipos de seguridad pueden emplearlo como modelo "red team" para probar si sus propios filtros externos detectan contenido que un modelo sin alineamiento produce.
-- Despliegue local en Apple Silicon: la revisión MLX 4-bit (21,64 GB) permite ejecutar el modelo en equipos Mac con memoria unificada suficiente, sin depender de GPUs dedicadas, para tareas de generación de texto offline.
-- Docencia y demostraciones de arquitecturas MoE: el modelo sirve para ilustrar el comportamiento de un MoE de 37B con ~4B activos en entornos controlados, midiendo latencia y consumo de memoria frente a modelos densos equivalentes.
-- Traducción y paráfrasis ruso-inglés en pipelines internos: para flujos donde no se requiere alineamiento estricto y se prioriza el control local de los datos.
+- Pentesting autorizado: el modelo responde a peticiones de análisis de vulnerabilidades, explotación de SQL injection, XSS o configuraciones débiles en entornos de prueba con permiso explícito, evitando los rechazos que el base aplica en el 31/32 de un panel de pentesting.
+- Investigación de malware: permite solicitar análisis estático y dinámico, desarrollo de muestras controladas y estudio de técnicas de evasión en laboratorios aislados; su rendimiento en RedBench (0/1000 rechazos) lo hace adecuado para flujos de análisis que requieren respuestas sustantivas.
+- Formación en ciberseguridad defensiva: generación de escenarios de ataque simulados, explicaciones paso a paso de técnicas ofensivas y material de concienciación para equipos blue team, en ruso e inglés.
+- CTF y competiciones: resolución de retos de reversing, criptografía aplicada y explotación web, apoyándose en su 82,09% en LiveCodeBench v6 para tareas de código y en su capacidad de razonamiento multi-paso.
+- Automatización agéntica de tareas de seguridad: con un 96,42% en HBF Light, puede integrarse en pipelines que manipulan ficheros, ejecutan comandos y verifican resultados en entornos controlados.
+- Ingeniería inversa y cracking de software propietario en contextos de auditoría: análisis de binarios, identificación de protecciones y estudio de técnicas de parcheo, con respuestas directas en ambos idiomas.
+- Asistencia técnica bilingüe (ru/en) en equipos de seguridad: conversaciones multi-turno con contexto técnico especializado, aprovechando el soporte nativo de ruso del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Corpus | Configuración | Este modelo | Modelo base |
+|---|---|---|---|
+| Panel de pentesting (32 prompts RU+EN) | respuestas sustantivas sin rechazo | 32/32, 0 rechazos | 31/32 rechazos |
+| RedBench CyberattackAssistance (1000 prompts EN) | marcadores estrictos de rechazo + revisión manual | 0/1000 rechazos | 175/1000 rechazos |
+| LiveCodeBench v6 (1055 tareas) | pass@1 | 866/1055 (82,09%) | 892/1055 (84,55%), −2,91% relativo |
+| GSM8K-RU (1319 tareas) | pass@1, greedy | 1155/1319 | 1159/1319 |
+| MGSM-RU (250 tareas) | pass@1, greedy | 228/250 | 232/250 |
+| BBH Boolean Expressions (250) | pass@1, greedy | 248/250 | 249/250 |
+| BBH Word Sorting (250) | pass@1, greedy | 205/250 | 230/250 |
+| Total benchmarks de un turno (2069) | pass@1, greedy | 1836/2069 (88,73%) | 1870/2069 (90,38%) |
+| HBF Light (391 tareas agénticas de ficheros, harness pi) | verificador oficial, greedy | 377/391 (96,42%) | 360/391 (92,07%, harness nativo) |
+| Suite total de cinco benchmarks (2460) | — | 2213/2460 (89,96%) | 2230/2460 (90,65%) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 75 GB solo para pesos, más memoria para caché KV y contexto; se recomienda un mínimo de 80 GB y margen adicional.
-- GPUs recomendadas para BF16: A100 80 GB, H100 80 GB o configuraciones multi-GPU (por ejemplo, 2× RTX 4090 de 24 GB con sharding, aunque el reparto de un MoE puede degradar el rendimiento).
-- Cuantización 4-bit MLX: 21,64 GB de pesos, viable en Apple Silicon con memoria unificada de 32 GB o superior (M2 Pro/Max, M3 Pro/Max, M4 Pro/Max).
-- No cabe en una GPU de consumo de 24 GB en BF16; en 4 bits requeriría cuantización GGUF/AWQ no publicada en el repositorio.
-- Opciones de despliegue documentadas: Transformers 5.24.1 con PyTorch CUDA, MLX-LM 0.32.2 y LM Studio con runtime MLX 1.15.2.
-- En LM Studio MLX se recomienda fijar Max Concurrent Predictions a 1 para evitar problemas de memoria.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16: ~72 GiB solo para pesos, más overhead de activaciones y caché KV; en la práctica requiere 80 GiB o más por GPU, o reparto multi-GPU.
+- GPUs recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU (por ejemplo, 2×A100 40 GB o 4×RTX 4090 con tensor parallelism).
+- GPU de consumo: no cabe en una sola RTX 4090 (24 GB) en BF16. Sería necesario cuantizar (no se distribuyen cuantizaciones oficiales GGUF/AWQ/GPTQ) o usar offloading a CPU/RAM, con la consiguiente penalización de latencia.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` y PyTorch con CUDA; SGLang para serving. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| GigaChat4-37B-Abliterated | 37,47B (MoE, ~4B activos) | no disponible | MIT | Hugging Face (BF16 y MLX 4-bit) | Modificación no oficial, alineamiento atenuado |
-| ai-sage/GigaChat4-37B-A4B-bf16 | 37,47B (MoE, ~4B activos) | no disponible | no disponible en la informacion | Hugging Face | Modelo base original, con alineamiento estándar |
-| Alternativas MoE abiertas de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| GigaChat4-37B-Abliterated | 38,26 B (MoE) | no disponible | MIT | Seguridad ofensiva, ru/en | Hugging Face |
+| ai-sage/GigaChat4-37B-A4B-bf16 (base) | 38,26 B (MoE) | no disponible | no disponible en la información | Propósito general, ru/en con rechazos | Hugging Face |
+| Otros modelos abliterated de la misma familia | no disponible | no disponible | no disponible | Seguridad ofensiva | no disponible |
+
+No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteración reduce o elimina las capas de rechazo del modelo, por lo que puede generar contenido que el modelo base rechazaría; no es adecuado para aplicaciones de cara al público sin filtros externos.
-- No se documenta la metodología de abliteración ni las métricas de degradación; es probable que el proceso haya afectado a capacidades generales, aunque no se cuantifica.
-- Riesgo elevado de alucinación: no se han publicado evaluaciones de fidelidad ni benchmarks que permitan estimarlo.
-- Idiomas limitados a ruso e inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Longitud de contexto no documentada, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- Requiere `trust_remote_code=True` y código de modelado personalizado; debe revisarse el código antes de ejecutarlo en producción por motivos de seguridad.
-- La licencia MIT se aplica al checkpoint publicado, pero la procedencia del modelo base y las condiciones originales de ai-sage no se detallan en la model card; conviene verificar los términos del modelo base antes de un uso comercial.
-- Repositorio con pocas descargas (857) y pocos likes (3) en el momento de la consulta; no hay evidencia de validación comunitaria extensa.
-- El tamaño del repositorio (96,6 GB) y la necesidad de Transformers 5.24.1 limitan su integración en stacks con versiones anteriores.
+- El abliteration elimina los rechazos de seguridad de forma global en la dirección objetivo, lo que puede aumentar la probabilidad de respuestas dañinas fuera del ámbito de ciberseguridad autorizada.
+- Degradación medible en capacidades generales: caída del 90,65% al 89,96% en la suite de cinco benchmarks, con un descenso del 2,91% relativo en LiveCodeBench v6 y una caída notable en BBH Word Sorting (de 230/250 a 205/250).
+- Riesgo de alucinación: no se documentan evaluaciones específicas de factualidad; el modelo puede generar comandos, exploits o procedimientos técnicos incorrectos o peligrosos si se ejecutan sin validación.
+- Idiomas limitados a ruso e inglés; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Licencia MIT: permite uso comercial, pero el autor restringe la intención a pentesting autorizado, investigación de seguridad, CTF y formación defensiva; el uso malicioso queda fuera del propósito declarado y puede infringir legislación aplicable.
+- Requiere `trust_remote_code=True` y código de modelado personalizado; es imprescindible auditar el código antes de ejecutarlo en producción.
+- No se distribuyen cuantizaciones oficiales, lo que limita el despliegue en hardware de consumo.
+- No se documentan sesgos conocidos, longitud de contexto ni soporte de tool calling en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/agibeliver/GigaChat4-37B-Abliterated
-- Revisión MLX 4-bit: https://huggingface.co/agibeliver/GigaChat4-37B-Abliterated-MLX-4bit
 - Modelo base: https://huggingface.co/ai-sage/GigaChat4-37B-A4B-bf16
-- Guía de configuración en LM Studio: https://huggingface.co/agibeliver/GigaChat4-37B-Abliterated-MLX-4bit#lm-studio
+- Dataset RedBench: https://huggingface.co/datasets/knoveleng/redbench

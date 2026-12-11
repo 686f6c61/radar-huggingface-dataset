@@ -2,78 +2,90 @@
 
 ## Resumen
 
-CADET es un conjunto de checkpoints de políticas de enrutamiento de PCB (printed circuit board) entrenadas por LG AI Research y publicadas junto al artículo del mismo nombre. No es un modelo de lenguaje generalista: son políticas de aprendizaje por refuerzo con arquitectura transformer decoder-only de 6 capas, d_model 256, 8 cabezas de atención y FFN de 1024, lo que suma 6,8 millones de parámetros. El modelo resuelve el problema de enrutar conexiones en placas de circuito impreso dentro del entorno de simulación PCBWorld, un dominio con restricciones geométricas y de reglas de diseño.
+CADET es una colección de checkpoints de políticas de enrutamiento de PCB (diseño de pistas de circuito impreso) entrenadas por LG AI Research y publicadas junto al artículo "CADET: Construction of PCB Routing Instances with Executable Demonstrations". No es un modelo de lenguaje de propósito general, sino un conjunto de políticas de aprendizaje por refuerzo e imitación que resuelven la tarea concreta de trazar rutas en placas de circuito impreso dentro del entorno de simulación PCBWorld.
 
-El repositorio incluye seis variantes de pesos: la política CADET (behavioral cloning sobre RouteDemos seguida de ajuste fino con PPO), CADET-BC (solo behavioral cloning), y cuatro políticas PPO entrenadas desde cero en distintos conjuntos de datos (RouteDemos, RouteDemos sin TryRoute, PCBWorld D2 y tableros reales D3-B ref). Cada fichero contiene el `policy_state_dict`, los argumentos de entrenamiento y una sonda de observación (`obs_probe`), todo con semilla 42.
+Cada checkpoint es una política basada en un transformer decoder-only de pequeño tamaño: 6 capas, dimensión de modelo 256, 8 cabezas de atención y FFN de 1024, lo que suma 6,8 millones de parámetros. El repositorio incluye seis variantes entrenadas con combinaciones distintas de imitación (behavior cloning sobre RouteDemos) y PPO, incluyendo entrenamiento desde cero y sobre datos reales de placas.
 
-Su relevancia es acotada pero específica: demuestra que políticas transformer pequeñas, entrenadas con imitación más RL, pueden abordar una tarea de automatización de diseño electrónico que tradicionalmente se resuelve con heurísticas o algoritmos de búsqueda. La licencia EXAONE 1.2-NC restringe el uso a investigación y educación, e incluso prohíbe el uso comercial de las placas enrutadas con el modelo.
+La relevancia del trabajo está en el dominio: automatizar el enrutamiento de PCB es un problema de optimización combinatoria con restricciones geométricas y eléctricas, y CADET demuestra que políticas transformer pequeñas, entrenadas con demostraciones ejecutables, pueden abordarlo. La licencia es restrictiva (EXAONE 1.2 NC, solo investigación y educación, sin uso comercial del modelo ni de las placas generadas).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (política de RL) |
-| Parámetros totales | 6,8 M (6 capas, d_model 256, 8 cabezas, FFN 1024) |
-| Parámetros activos | no aplica (no es MoE) |
+| Parametros totales | 6,8 M |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | EXAONE AI Model License Agreement 1.2 - NC (solo investigación y educación) |
 | Formato de pesos | PyTorch (`.pt` con `policy_state_dict`, `args` y `obs_probe`) |
 
+Detalles de la arquitectura: 6 capas, `d_model` 256, 8 cabezas de atención, FFN de 1024, semilla 42. Tamaño del repositorio: 0,2 GB.
+
 ## Arquitectura y entrenamiento
 
-La política es un transformer decoder-only de 6 capas con dimensión de modelo 256, 8 cabezas de atención y FFN de 1024, totalizando 6,8 M de parámetros. Se ejecuta dentro de PCBWorld, el entorno de simulación de enrutamiento de PCB publicado por el mismo grupo, y opera sobre observaciones del estado del tablero para emitir acciones de enrutamiento.
+La política es un transformer decoder-only que consume observaciones del entorno PCBWorld y produce acciones de enrutamiento. El modelo es deliberadamente compacto (6,8 M de parámetros) para permitir iteración rápida en un bucle de RL. Los seis checkpoints publicados corresponden a distintas estrategias de entrenamiento:
 
-El entrenamiento combina dos regímenes. CADET parte de behavioral cloning (BC) sobre el conjunto RouteDemos y después se ajusta con PPO (Proximal Policy Optimization). Las demás variantes aíslan componentes del pipeline: CADET-BC usa solo BC, y las políticas PPO se entrenan desde cero sobre RouteDemos, RouteDemos sin la acción TryRoute, PCBWorld D2 y tableros reales (D3-B ref). Todas las ejecuciones usan semilla 42. No se especifican en la información disponible el número de tokens, la composición exacta del dataset ni detalles del bucle de RL más allá del algoritmo y el conjunto de datos.
+| Fichero | Fila del paper | Entrenamiento |
+|---|---|---|
+| `cadet.pt` | CADET | Behavior cloning sobre RouteDemos + fine-tuning con PPO |
+| `cadet_bc.pt` | CADET-BC | Solo behavior cloning sobre RouteDemos |
+| `ppo_routedemos.pt` | PPO (RouteDemos) | PPO desde cero sobre RouteDemos |
+| `ppo_routedemos_no_tryroute.pt` | PPO (w/o TryRoute) | PPO desde cero sobre RouteDemos sin TryRoute |
+| `ppo_d2.pt` | PPO (D2) | PPO desde cero sobre PCBWorld D2 |
+| `ppo_real.pt` | PPO (real) | PPO desde cero sobre D3-B ref (placas reales) |
+
+La innovación metodológica del paper es la construcción de instancias de enrutamiento con demostraciones ejecutables (RouteDemos), que permiten combinar imitación y refuerzo. El entrenamiento se realiza dentro de PCBWorld, el simulador publicado por el mismo grupo. Cada fichero incluye además una sonda de observación (`obs_probe`) para verificar la coherencia del espacio de observaciones al cargar los pesos.
 
 ## Capacidades
 
-- Enrutamiento de conexiones en placas de circuito impreso dentro del entorno PCBWorld.
-- Toma de decisiones secuenciales como política de RL (observación → acción).
-- Aprendizaje por imitación de demostraciones humanas o heurísticas (RouteDemos) y ajuste por refuerzo con PPO.
-- Generalización a distintos dominios de tablero: desde el conjunto sintético D2 hasta tableros reales (D3-B ref).
-- Ablación de acciones: la variante sin TryRoute permite estudiar el efecto de esa acción concreta en el rendimiento.
-- No soporta tool calling, agentes multi-paso genéricos, capacidades multilingües, visión ni audio.
+- Enrutamiento de pistas en placas de PCB dentro del simulador PCBWorld.
+- Política de decisión secuencial (acción por paso) sobre observaciones del entorno de diseño.
+- Aprendizaje por imitación y por refuerzo: variantes BC, PPO y combinadas.
+- Generalización a placas reales en la variante `ppo_real.pt` (entrenada sobre D3-B ref).
+- No soporta tool calling, agentes, visión, audio ni generación de texto: no es un modelo de lenguaje.
+- No tiene capacidades multilingües ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Investigación en automatización de EDA: usar CADET como política de referencia en PCBWorld para comparar nuevos algoritmos de enrutamiento con una línea base reproducible (semilla 42, pesos publicados).
-- Estudio de behavioral cloning frente a RL: comparar `cadet_bc.pt` con `cadet.pt` para medir cuánto aporta el ajuste fino con PPO sobre la imitación pura en una tarea de enrutamiento.
-- Ablación de acciones en entornos de RL: emplear `ppo_routedemos_no_tryroute.pt` frente a `ppo_routedemos.pt` para analizar el impacto de la acción TryRoute en la política aprendida.
-- Transferencia a tableros reales: evaluar `ppo_real.pt`, entrenada sobre D3-B ref, como punto de partida para estudiar la brecha entre simulación y placas reales.
-- Docencia en aprendizaje por refuerzo: usar el repositorio como ejemplo compacto (6,8 M de parámetros) de pipeline BC + PPO con checkpoints intermedios y sonda de observación incluida.
-- Reproducción de resultados del artículo: descargar los seis checkpoints y ejecutarlos en PCBWorld para replicar las filas de la tabla del paper (CADET, CADET-BC, PPO RouteDemos, etc.).
-- Desarrollo de entornos de simulación: integrar la política como agente de prueba en PCBWorld para validar cambios en el simulador o en las reglas de diseño.
+- Automatización del enrutamiento en flujos de diseño de PCB: integrar la política en PCBWorld para generar rutas iniciales que un diseñador humano revise y refine, reduciendo el tiempo de trazado manual.
+- Investigación en RL aplicado a EDA (electronic design automation): usar los checkpoints como línea base reproducible para comparar nuevos algoritmos de enrutamiento.
+- Estudio de imitación frente a refuerzo: comparar `cadet_bc.pt` con `ppo_routedemos.pt` y `cadet.pt` para analizar cuánto aporta el fine-tuning con PPO sobre el behavior cloning.
+- Evaluación de robustez en placas reales: emplear `ppo_real.pt` para medir la transferencia de políticas entrenadas en simulación a geometrías de placas reales (D3-B ref).
+- Ablación de componentes del entorno: usar `ppo_routedemos_no_tryroute.pt` para cuantificar el impacto de la acción TryRoute en el rendimiento final.
+- Docencia y experimentación: dado el tamaño reducido (6,8 M de parámetros) y la licencia educativa, sirve para prácticas de RL e imitación en un dominio de ingeniería concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente mapea cada fichero de pesos a su fila correspondiente en el artículo (CADET, CADET-BC, PPO RouteDemos, PPO sin TryRoute, PPO D2, PPO real), sin incluir métricas numéricas.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite al paper (arXiv:2611.16913) para las métricas, pero no incluye cifras en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 6,8 M de parámetros en FP32 el modelo ocupa aproximadamente 27 MB, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte PyTorch; no se requiere hardware de datacenter (A100, H100) para la inferencia de la política.
-- Cabe en GPU consumer: sí, en cualquier modelo con al menos unos pocos cientos de MB de VRAM disponible, incluidas GPUs de gama baja.
-- Opciones de despliegue: PyTorch nativo cargando `policy_state_dict`; requiere el entorno PCBWorld para ejecutar la política sobre observaciones válidas. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: muy baja; con 6,8 M de parámetros los pesos ocupan decenas de MB, por lo que cualquier GPU consumer reciente es suficiente.
+- GPU recomendadas: no se especifican; una RTX 3060 o superior basta para inferencia. Para entrenamiento con PPO conviene una GPU con más memoria por el entorno de simulación, no por el modelo.
+- Cabe en cualquier GPU consumer y también en CPU para inferencia.
+- Despliegue: carga directa con PyTorch (`torch.load`) del `policy_state_dict` dentro de PCBWorld; no aplican vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada políticas de enrutamiento de PCB comparables publicadas con pesos abiertos ni modelos de la misma categoría con los que establecer una comparación de parámetros, contexto o rendimiento.
+No disponible. No se han identificado en la información proporcionada modelos comparables de enrutamiento de PCB con políticas transformer publicadas bajo el mismo entorno.
 
 ## Limitaciones y advertencias
 
-- Licencia EXAONE 1.2-NC: uso exclusivamente de investigación y educación. El uso comercial del modelo y de su salida, incluidas las placas enrutadas con él, no está permitido.
-- El código de CADET y PCBWorld tiene licencia separada; hay que consultar sus repositorios respectivos.
-- No es un modelo de lenguaje: no genera texto, no responde a prompts y no tiene capacidades multilingües ni de razonamiento general.
-- La política está acoplada al entorno PCBWorld y a su espacio de observación y acciones; fuera de ese simulador no es directamente utilizable.
-- Riesgo de sobreajuste a los conjuntos de entrenamiento (RouteDemos, D2, D3-B ref); la generalización a topologías de tablero no vistas no está cuantificada en la información disponible.
-- No se documentan sesgos, tasas de alucinación ni límites de contexto en la model card.
-- Solo se publican pesos; la reproducibilidad completa depende de disponer de PCBWorld y de la configuración de entrenamiento registrada en `args`.
+- Licencia EXAONE 1.2 NC: solo investigación y educación. No se permite el uso comercial del modelo ni de su salida, incluidas las placas enrutadas con él.
+- El código de CADET y PCBWorld tiene licencia separada; hay que revisar ambos repositorios antes de reutilizar.
+- No es un modelo de lenguaje: no genera texto, no responde a prompts y no tiene capacidades generales.
+- Dependencia fuerte del entorno PCBWorld: los pesos solo tienen sentido dentro de ese simulador y su espacio de observaciones.
+- Riesgo de sobreajuste a la distribución de entrenamiento (RouteDemos, D2 o D3-B ref); el rendimiento en placas fuera de esa distribución no está documentado en la información disponible.
+- Sin datos publicados de benchmarks ni de sesgos en el repositorio; la evaluación completa requiere consultar el paper.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica poca validación externa todavía.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LG-AI-Research/CADET
+- Hugging Face: https://huggingface.co/LG-AI-Research/CADET
+- Paper: https://huggingface.co/papers/2611.16913
+- Código CADET: https://github.com/LGAI-Research/CADET
+- Entorno PCBWorld: https://github.com/LGAI-Research/PCBWorld
 - Licencia: https://huggingface.co/LG-AI-Research/CADET/blob/main/LICENSE
-- Repositorio PCBWorld: https://github.com/LGAI-Research/PCBWorld
